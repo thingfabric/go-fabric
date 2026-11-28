@@ -686,10 +686,12 @@ func newEndpointStateRegistry(clk clock.Clock) *endpointStateRegistry {
 // stays. For a new instance it returns a renewed state ([endpointState.renewed]).
 // What the call would change in the registry — the first use's state, an
 // instance adopted by a state served without one, a new instance's state —
-// is install: the caller runs it once the assembly succeeded, so a failed
-// one leaves the registry as it was (issue #605). install is nil when
-// nothing is to be installed.
-func (r *endpointStateRegistry) stateFor(key SourceKey, instance any) (st *endpointState, install func()) {
+// is install: the caller runs it at the topology's commit
+// ([Topology.Commit]), so a failed or refused one leaves the registry as
+// it was (issue #605). install is nil when nothing is to be installed.
+// first reports the first use's state: no other topology reaches it
+// before its install.
+func (r *endpointStateRegistry) stateFor(key SourceKey, instance any) (st *endpointState, install func(), first bool) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	s := r.states[key]
@@ -702,11 +704,11 @@ func (r *endpointStateRegistry) stateFor(key SourceKey, instance any) (st *endpo
 				r.states[key] = s
 			}
 			r.mu.Unlock()
-		}
+		}, true
 	}
 	if !newInstance(s.instance, instance) {
 		if s.instance != nil || instance == nil {
-			return s, nil
+			return s, nil, false
 		}
 		return s, func() {
 			r.mu.Lock()
@@ -714,7 +716,7 @@ func (r *endpointStateRegistry) stateFor(key SourceKey, instance any) (st *endpo
 				s.instance = instance
 			}
 			r.mu.Unlock()
-		}
+		}, false
 	}
 	fresh := s.renewed(instance)
 	return fresh, func() {
@@ -724,7 +726,7 @@ func (r *endpointStateRegistry) stateFor(key SourceKey, instance any) (st *endpo
 			fresh.served.Store(fresh)
 		}
 		r.mu.Unlock()
-	}
+	}, false
 }
 
 // newInstance reports whether next names another instance than prev
@@ -741,26 +743,26 @@ func newInstance(prev, next any) bool {
 	return vp.Type() != vn.Type() || prev != next
 }
 
-// retain drops every state whose key is absent from keep, closing it.
-// Called after each assembly with the set of keys the assembly produced,
+// retain drops every state whose key is absent from keep and returns the
+// dropped states for the caller to close ([keyState.close]) once it holds
+// no lock a listener of theirs may wait for (P10S-conc-7103).
+// Called at each topology's commit ([Topology.Commit]) with the set of
+// keys the assembly produced,
 // so a removed / de-exposed endpoint releases its version — a later
 // re-add then gets a fresh random-seeded one, matching matter.js
 // destroying the Datasource on endpoint removal — and stops its Identify
 // countdown, matching matter.js disposing the IdentifyServer behavior.
 // Bounds registry growth to the live topology.
-func (r *endpointStateRegistry) retain(keep map[SourceKey]struct{}) {
+func (r *endpointStateRegistry) retain(keep map[SourceKey]struct{}) (dropped []*endpointState) {
 	r.mu.Lock()
-	var dropped []*endpointState
+	defer r.mu.Unlock()
 	for k, s := range r.states {
 		if _, ok := keep[k]; !ok {
 			dropped = append(dropped, s)
 			delete(r.states, k)
 		}
 	}
-	r.mu.Unlock()
-	for _, s := range dropped {
-		s.close()
-	}
+	return dropped
 }
 
 // ClusterDataVersion returns the stable per-(endpoint, cluster)

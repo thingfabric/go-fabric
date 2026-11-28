@@ -13,6 +13,7 @@ import (
 	"io"
 	"log/slog"
 	"net/netip"
+	"runtime/debug"
 	"slices"
 	"strings"
 	"sync"
@@ -1101,9 +1102,12 @@ func (f *flow) validateAttestation(ctx context.Context, actx attestation.Context
 	go func() {
 		// A panic in the host's store ends the validation with an error,
 		// which becomes the ValidationError finding the policy judges
-		// (review II, P10-err-6202); the value is named by type only.
+		// (review II, P10-err-6202); the value is named by type only. The
+		// stack goes to DEBUG, the value never (P10S-err-7302).
 		defer func() {
 			if r := recover(); r != nil {
+				f.log.Debug("matter.controller.commissioning.attestation_panicked",
+					slog.String("type", fmt.Sprintf("%T", r)), slog.String("stack", string(debug.Stack())))
 				done <- outcome{err: fmt.Errorf("commissioner: attestation validation panicked (%T)", r)}
 			}
 		}()

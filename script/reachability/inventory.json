@@ -1,6 +1,6 @@
 {
   "root_set": "test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)",
-  "entry_points": 11090,
+  "entry_points": 11101,
   "initializers": 374,
   "entry_packages": [
     ".",
@@ -298,9 +298,9 @@
     "transport/udp"
   ],
   "summary": {
-    "total_exported": 28813,
-    "reachable": 22377,
-    "whitelisted": 6414,
+    "total_exported": 28815,
+    "reachable": 22378,
+    "whitelisted": 6415,
     "unreachable": 22
   },
   "by_package": [
@@ -5531,7 +5531,7 @@
       "identifier": "TestMalformedHostElementCostsItsPathOnReadP10",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/valueenc_p10_test.go",
-      "line": 51
+      "line": 52
     },
     {
       "package": "bridge",
@@ -26160,7 +26160,7 @@
       "identifier": "TestAttestationStorePanicIsAFinding",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/commissioner/attestation_panic_p10_test.go",
-      "line": 28
+      "line": 31
     },
     {
       "package": "controller/commissioner",
@@ -30606,6 +30606,13 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "endpoint/materialize_edges_test.go",
       "line": 115
+    },
+    {
+      "package": "endpoint",
+      "identifier": "TestCommitClosesDroppedStatesOutsideCommitMu",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "endpoint/pending_commit_p10f_internal_test.go",
+      "line": 23
     },
     {
       "package": "endpoint",

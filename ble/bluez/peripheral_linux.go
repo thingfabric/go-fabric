@@ -784,7 +784,10 @@ func (p *peripheral) appMissing() bool {
 // commissioner to a node without the Matter service; each only while its
 // manager is present (gattGone, advGone). A work superseded while it
 // registered the application leaves the advertisement to the work that
-// superseded it. The unregisters'
+// superseded it while that work owes it (advLost); otherwise, as after a
+// removal naming GattManager1 alone, it registers the advertisement
+// itself (P10-fsm-6301). A superseded work that had logged a failed
+// round closes it with one Info record (P10S-doc-7501). The unregisters'
 // errors are ignored: a bluetoothd that ended without InterfacesRemoved
 // holds nothing, while a registration made on the returned adapter before
 // this signal was handled is held. A failed registration is retried with
@@ -846,13 +849,16 @@ func (p *peripheral) followAdapter(gen uint64, added, adv bool) {
 		if err == nil {
 			p.mu.Lock()
 			superseded := p.adapterGen != gen
+			owed := superseded && p.advLost
 			p.mu.Unlock()
-			if !superseded {
+			if !owed {
 				err = p.restoreAdvertisement()
 			}
 			if err == nil {
 				p.advMu.Unlock()
-				if !superseded {
+				if superseded {
+					rl.handedOn()
+				} else {
 					rl.held()
 				}
 				return
@@ -1054,6 +1060,15 @@ func (r *retryLog) failed(err error, pause time.Duration) {
 func (r *retryLog) held() {
 	if r.last != "" {
 		r.log.Info("bluez: registered " + r.what + " after a retry")
+	}
+}
+
+// handedOn closes the Warn of a work a later adapter signal superseded:
+// that signal's work owns what is left, and its first try that holds
+// logs nothing (P10S-doc-7501).
+func (r *retryLog) handedOn() {
+	if r.last != "" {
+		r.log.Info("bluez: stopped retrying " + r.what + ": a later adapter signal took them over")
 	}
 }
 

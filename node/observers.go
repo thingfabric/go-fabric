@@ -33,8 +33,10 @@ import (
 // They follow the node's one callback rule (ADR 0025 principle 8):
 // [Config].Observers and [Node.Observe] run on the goroutine of the event
 // — for the fabric events, inside the command that caused it and before
-// its response is sent — so an observer that may block registers with
-// [Node.ObserveAsync], which queues it on the node's callback goroutine.
+// its response is sent; for OnSurfaceChanged, after the assembly's locks
+// are released, possibly on another goroutine's delivery (see its doc) —
+// so an observer that may block registers with [Node.ObserveAsync], which
+// queues it on the node's callback goroutine.
 type Observers struct {
 	// OnFabricAdded runs after an AddNOC installed a fabric and the
 	// facade rebuilt the fabric's CASE identity and announced its
@@ -103,6 +105,16 @@ type Observers struct {
 	// BD-Matter-SurfaceChange-ConfigurationVersion); matter.js raises the
 	// versions and has no event for it, so a host that mirrors a change
 	// to its own pages (a stream event) observes it here.
+	//
+	// It runs after the assembly's locks are released, with no node lock
+	// held, so it may call back into the [Aggregator] (Add, Replace,
+	// Remove, Batch). Changes are delivered one at a time in the order
+	// they were announced, by one goroutine at a time: a change announced
+	// while another goroutine delivers — an observer's own call back into
+	// the Aggregator among them — is delivered by that goroutine once the
+	// observer it is in returned. Such a change's observers may therefore
+	// run after the call that caused it returned; with no delivery
+	// running, they run before it returns.
 	OnSurfaceChanged func(surface.SurfaceChange)
 	// OnSessionOpened runs after a CASE session was established — by a
 	// controller (the node as responder) or by the node re-establishing a
