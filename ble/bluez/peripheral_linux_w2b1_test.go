@@ -304,7 +304,9 @@ func TestPeripheralLogsRetriedRegistrationsW2B1(t *testing.T) {
 // TestPeripheralSupersededRetryLogsNoHeldP10 holds P10-doc-6302: a work
 // whose earlier round failed, superseded while its retried
 // RegisterApplication is in flight, leaves the advertisement to its
-// successor and so does not log that the registrations held.
+// successor and so does not log that the registrations held. It closes
+// its Warn with one Info record that a later adapter signal took the
+// registrations over (P10S-doc-7501).
 func TestPeripheralSupersededRetryLogsNoHeldP10(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		p, b, h := newLoggedPeripheralW2B1(t)
@@ -329,10 +331,14 @@ func TestPeripheralSupersededRetryLogsNoHeldP10(t *testing.T) {
 		release()
 		p.readvertising.Wait()
 
-		for _, m := range h.at(slog.LevelInfo) {
+		info := h.at(slog.LevelInfo)
+		for _, m := range info {
 			if strings.Contains(m, "after a retry") {
 				t.Fatalf("Info record %q from the superseded work", m)
 			}
+		}
+		if len(info) != 1 || !strings.Contains(info[0], "later adapter signal") {
+			t.Fatalf("Info records %q, want the one closing the superseded work's Warn", info)
 		}
 		if !advertised(p, b) {
 			t.Fatalf("the successor did not register the advertisement; calls %q", b.called())
