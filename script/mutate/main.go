@@ -179,9 +179,10 @@ func isGuard(x *ast.IfStmt) bool {
 }
 
 // goTest runs `go test` on pkgs with the overlay and returns the verdict
-// and the note. With maxRSS above zero (and where [watchSupported]) the run
-// gets its own process group, and [watchRSS] kills the group once its
-// resident memory passes maxRSS: KILLED, note "memory".
+// and the note. Where [watchSupported] the run gets its own process group,
+// which the deadline kills whole, watchdog or not (P10S-sup-7502); with
+// maxRSS above zero [watchRSS] also kills the group once its resident
+// memory passes maxRSS: KILLED, note "memory".
 func goTest(root, overlay string, pkgs []string, timeout time.Duration, maxRSS int64) (verdict, note string) {
 	ctx, cancel := context.WithTimeout(context.Background(), timeout+60*time.Second)
 	defer cancel()
@@ -191,10 +192,10 @@ func goTest(root, overlay string, pkgs []string, timeout time.Duration, maxRSS i
 	cmd.Env = append(os.Environ(), "CGO_ENABLED=0")
 	var buf bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &buf, &buf
-	watch := maxRSS > 0 && watchSupported
-	if watch {
+	if watchSupported {
 		ownGroup(cmd)
 	}
+	watch := maxRSS > 0 && watchSupported
 	err := cmd.Start()
 	overMem := false
 	if err == nil {

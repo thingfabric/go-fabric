@@ -32,7 +32,8 @@ import (
 type attributeReading struct {
 	// wire is the value as [defaultAttributeValueWriter] writes it; nil
 	// when the encoder failed ([encodeValueIsolated]: it panicked, left a
-	// container open or wrote other than one element). Two failing
+	// container open, wrote other than one element or tagged a
+	// container's members against the container's rule). Two failing
 	// readings then compare by raw, so a value that always fails is no
 	// change on every tick, and the chunker's FAILURE for its path (with
 	// its log line) is not repeated per tick (#625). Known edge, not

@@ -32,8 +32,11 @@ var ErrNotOneElement = errors.New("valueenc: the encoder did not write exactly o
 
 // ErrMalformed reports an encoder that wrote one complete anonymous
 // element whose tags break the container rules [tlv.Validate] holds: an
-// anonymous tag inside a Structure, a tagged member of an Array. It wraps
-// tlv's error.
+// anonymous member of a Structure, or a member of an Array under a
+// profile tag. A context-tagged Array member is refused here only when it
+// arrives as raw bytes ([tlv.Encoder.PutRawElement]); written through
+// tlv's encoder it panics there and answers [ErrPanic]. It wraps tlv's
+// error.
 var ErrMalformed = errors.New("valueenc: the encoder wrote a malformed element")
 
 // ErrPanic reports an encoder that panicked. The error is a
@@ -173,7 +176,9 @@ func encodeOn(enc *tlv.Encoder, write func(enc *tlv.Encoder, tag tlv.Tag)) (elem
 		return nil, err
 	}
 	if err := tlv.Validate(out); err != nil {
-		return nil, fmt.Errorf("%w: %w", ErrMalformed, err)
+		err = fmt.Errorf("%w: %w", ErrMalformed, err)
+		noteMalformed(out, err)
+		return nil, err
 	}
 	return out, nil
 }
