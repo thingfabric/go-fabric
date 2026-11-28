@@ -274,15 +274,63 @@ func (n *Node) announceSurface(ctx context.Context) {
 	}
 	// The observers run last, once every change is recorded and logged:
 	// an observer that reads Node.Surface sees the whole announcement.
-	obs := n.observerList()
-	for i := range announced {
-		c := &announced[i]
-		for _, o := range obs {
+	// They run from deliverSurfaceChanges, which the caller runs once the
+	// reassembly's locks are released: an observer may call back into
+	// the Aggregator (review II, P10-conc-6501, decision 768). Queued
+	// under announceMu, so the queue keeps the announcement order.
+	n.deliverMu.Lock()
+	n.deliverQ = append(n.deliverQ, announced...)
+	n.deliverMu.Unlock()
+}
+
+// deliverSurfaceChanges hands the queued surface changes to the
+// OnSurfaceChanged observers, one change at a time in announcement order,
+// with no node lock held. One goroutine delivers at a time: a caller that
+// finds a delivery running leaves its changes to it and returns, and the
+// running one takes them once the observer it is in returned — so a
+// change an observer causes is delivered after that observer, not inside
+// it. Called after announceSurface with announceMu and the Aggregator's
+// reassembleMu released.
+//
+// Mirrors matter.js packages/node/src/endpoint/properties/
+// EndpointLifecycle.ts:271-296 at db91886c: a change raised while one is
+// being emitted is enqueued (#queuedUpdates, "if we're currently
+// emitting, enqueue") and emitted by the running loop after the current
+// emit returns.
+func (n *Node) deliverSurfaceChanges() {
+	n.deliverMu.Lock()
+	if n.delivering {
+		n.deliverMu.Unlock()
+		return
+	}
+	n.delivering = true
+	finished := false
+	// An observer that ends its goroutine (runtime.Goexit) leaves the
+	// queue to the next caller rather than to no one.
+	defer func() {
+		if !finished {
+			n.deliverMu.Lock()
+			n.delivering = false
+			n.deliverMu.Unlock()
+		}
+	}()
+	for len(n.deliverQ) > 0 {
+		c := n.deliverQ[0]
+		n.deliverQ = n.deliverQ[1:]
+		n.deliverMu.Unlock()
+		for _, o := range n.observerList() {
 			if fn := o.OnSurfaceChanged; fn != nil {
-				observe(n.logger, "surface_changed", func() { fn(*c) })
+				observe(n.logger, "surface_changed", func() { fn(c) })
 			}
 		}
+		n.deliverMu.Lock()
 	}
+	// Found empty and released in one critical section: a change queued
+	// after it finds no delivery running and is delivered by its caller.
+	n.deliverQ = nil
+	n.delivering = false
+	finished = true
+	n.deliverMu.Unlock()
 }
 
 // descriptorClusterID is the Descriptor cluster (descriptor.element.ts,
