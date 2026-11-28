@@ -182,14 +182,18 @@ func (c Config) Validate() error {
 
 // Assembler turns snapshots of [Spec] values into a [Topology]. It is
 // safe for concurrent use, one assembly at a time: [Assembler.Assemble]
-// waits for one in progress, so a key's first state is built and
-// installed by one run before the next looks for it (issue #618).
+// waits for one in progress, so a key's first state is built by one run
+// and installed at its topology's commit ([Topology.Commit]) before the
+// next looks for it (issue #618); a commit the next assembly began
+// before is void ([Assembler.AssemblePending]).
 type Assembler struct {
 	store  Store
 	cfg    Config
 	logger *slog.Logger
 	// assembly runs the assemblies one at a time, from the first spec to
-	// the registry's installs and retain ([Assembler.enterAssembly]). A
+	// the topology's return ([Assembler.enterAssembly]); the registry's
+	// installs and retain follow at the topology's commit
+	// ([Topology.Commit]), inside the slot for [Assembler.Assemble]. A
 	// one-slot semaphore, so that the wait for it ends with the caller's
 	// context; made by [New].
 	assembly chan struct{}
@@ -538,8 +542,8 @@ func (a *Assembler) buildEndpoint(ctx context.Context, run *assemblyRun, scope s
 }
 
 // assemblyRun is what one [Assembler.Assemble] collects while it builds:
-// the keys its specs claimed, and the restores of the per-key state that
-// wait for the assembly to succeed.
+// the keys its specs claimed, and the installs and restores of the
+// per-key state that wait for the topology's commit ([Topology.Commit]).
 type assemblyRun struct {
 	seen     map[SourceKey]struct{}
 	restores []func()
