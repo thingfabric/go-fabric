@@ -50,7 +50,7 @@ notes. The dispositions table says how many items are held back.
 | 4 Parity | Behaviour of the hand-written servers and the IM against matter.js at the pin; every `by_design` row and Ahead marker re-read; mandatory requirements against `docs/certifiability.md`; the citation drifts on their ratchet. |
 | 5 Architecture, tests, docs | The API cut of `node` / `device` / `contract` against the architecture standard; test quality (tests that assert nothing, flakes, missing negative cases, required checks); every behavioural claim in `docs/` against the code; supply chain, workflows, release. |
 | 6 Full pass | Every hand-written package again, in the wave order of `../2026-11/README.md`, the packages Opus read first. Counts as convergence run 1. |
-| 7 Convergence | Repeat a full-cut run until one yields no new high or medium. |
+| 7 Convergence | Repeat a full-cut run until one yields no new high or medium. **Result (2026-11-28): converged at `265bda71a`** — phase 10's final run over `d411dbdc5..d1ab4e970` found 0 high / 2 medium, fix PR #646 (`1134d5cd5`), and the shrinking run over `d1ab4e970..265bda71a` found 0 high / 0 medium (`phase-7-register.md` §Phase 10; decisions 754, 766). Review II is closed. |
 
 ## Aspects
 
