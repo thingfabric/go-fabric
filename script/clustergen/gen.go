@@ -1321,7 +1321,6 @@ func (g *generator) attrDecoder(a *element) string {
 	return body
 }
 
-//nolint:funlen // a template: the definition literal, section by section
 func (g *generator) writeDefinition(w *writer) {
 	c := g.c
 	w.p("// Definition is the %s cluster definition.", c.Name)
