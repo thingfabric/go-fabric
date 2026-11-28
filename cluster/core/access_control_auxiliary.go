@@ -252,7 +252,12 @@ func (a *AccessControl) syncAuxiliaryAs(ctx, actor context.Context, emit bool, d
 			// initial synchronisation failed): a fabric no context names
 			// is taken as the registration's state — a change without a
 			// request context in this window is indistinguishable from
-			// it — and emits no event (P10-err-6102).
+			// it — and emits no event (P10-err-6102). A fabric a context
+			// names takes the two cases above even here, also when that
+			// context changed nothing for it (the closer of an auxiliary
+			// batch is the actor for its own fabric): against the nil
+			// baseline it emits one event whose entries are as they were
+			// (P10S-err-7301, kept).
 			continue
 		}
 		emitter.MatterEmitEvent(endpoint, accessControlClusterID, accessControlEventAuxiliaryAccessUpd,
