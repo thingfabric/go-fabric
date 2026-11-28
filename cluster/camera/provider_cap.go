@@ -6,6 +6,7 @@ package camera
 import (
 	"context"
 	"log/slog"
+	"slices"
 	"sync"
 	"time"
 
@@ -379,6 +380,23 @@ func (q *endQueue) release(fabric uint8) {
 		delete(q.held, fabric)
 	}
 	q.mu.Unlock()
+}
+
+// dropFabric removes fabric's queued Ends and gives back their slots; an
+// End in flight is sent and released as usual (P10S-bound-7405 (e)).
+func (q *endQueue) dropFabric(fabric uint8) {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	q.queue = slices.DeleteFunc(q.queue, func(e queuedEnd) bool {
+		if e.end.fabric != fabric {
+			return false
+		}
+		q.held[fabric]--
+		return true
+	})
+	if q.held[fabric] <= 0 {
+		delete(q.held, fabric)
+	}
 }
 
 // deliver queues a reserved End and starts the sender when none runs.

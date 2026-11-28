@@ -40,7 +40,10 @@ func heldFabrics[T any](entries []T, fabric func(T) uint8) []uint8 {
 // CurrentSessions whatever the port answers; the error is the port's.
 // matter.js strips the fabric's CurrentSessions entries on its deletion
 // (FabricScopedDataHandler.ts:41-73 at db91886c); the camera's stack is
-// told, so it stops streaming to the removed fabric's peer.
+// told, so it stops streaming to the removed fabric's peer. The fabric's
+// Ends still queued for its refused SolicitOffers and evicted sessions
+// are dropped and their share of the End queue given back; an End in
+// flight is not stopped.
 func (p *Provider) MatterDropFabric(ctx context.Context, fabricIndex uint8) error {
 	p.op.Lock()
 	defer p.op.Unlock()
@@ -53,6 +56,7 @@ func (p *Provider) MatterDropFabric(ctx context.Context, fabricIndex uint8) erro
 		}
 	}
 	p.mu.Unlock()
+	p.ends.dropFabric(fabricIndex) // the fabric's queued Ends go with it (P10S-bound-7405 (e))
 	var errs []error
 	for _, id := range ids {
 		// UnknownReason: no other value of the enum names the fabric's
