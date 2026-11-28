@@ -133,6 +133,13 @@ fabric events, that is inside the command that caused the event, before
 its response is sent, so a blocking observer delays the response.
 `Node.ObserveAsync` queues the same hooks on the node's callback
 goroutine instead. An observer returns nothing; its panic is logged.
+An `OnSurfaceChanged` observer runs after the reassembly that announced
+the change has released its locks, so it may call the Aggregator (`Add`,
+`Replace`, `Remove`, `Batch`); the change such a call causes is delivered
+after the observer returns, in announcement order. Changes are delivered by
+one goroutine at a time: when another goroutine is delivering, a change's
+observers run on that goroutine and may run after the call that caused
+the change returned.
 
 **`device.Device.OnChanged` callbacks** run on the server's own change
 notification, with the change's origin (`contract.Change.Origin`: the
@@ -147,7 +154,7 @@ report to a channel.
 **`client/discovery`** runs one goroutine per `Names` that holds all
 cache, service and scanner state. User callbacks never run on that loop.
 
-*Source: `endpoint/dispatcher.go` (`TopologyDispatcher.Read`, `Write`, `Invoke`), `bridge/session_order.go` (`leaveSessionOrder`), `bridge/receive.go`, `bridge/ackpump.go` (`owedInboundAck`, `refreshAckCounter`), `transport/mrp/ack.go` (`DefaultStandaloneAckDelay`), `im/subscription/engine.go` (`Manager.tick`), `cluster/onoff/server.go` (`Sink`, `Server.Set`), `node/observers.go` (`Observers`), `device/lifecycle.go` (`OnChanged`, `OnChangedAsync`), `device/queue.go`, `client/interaction/handler.go` (`Subscriptions.handleReport`), `client/interaction/subscribe.go` (`SubscribeRequest.Updated`), `examples/reference-controller/cli/interact.go` (`cmdSubscribe`), `client/discovery/doc.go` (the package doc).*
+*Source: `endpoint/dispatcher.go` (`TopologyDispatcher.Read`, `Write`, `Invoke`), `bridge/session_order.go` (`leaveSessionOrder`), `bridge/receive.go`, `bridge/ackpump.go` (`owedInboundAck`, `refreshAckCounter`), `transport/mrp/ack.go` (`DefaultStandaloneAckDelay`), `im/subscription/engine.go` (`Manager.tick`), `cluster/onoff/server.go` (`Sink`, `Server.Set`), `node/observers.go` (`Observers`), `node/surface_stability.go` (`deliverSurfaceChanges`), `device/lifecycle.go` (`OnChanged`, `OnChangedAsync`), `device/queue.go`, `client/interaction/handler.go` (`Subscriptions.handleReport`), `client/interaction/subscribe.go` (`SubscribeRequest.Updated`), `examples/reference-controller/cli/interact.go` (`cmdSubscribe`), `client/discovery/doc.go` (the package doc).*
 
 ## Changing the topology
 

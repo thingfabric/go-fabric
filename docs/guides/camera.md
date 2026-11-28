@@ -425,9 +425,10 @@ is answered with a session id and DeferredOffer false, the session is not
 entered in CurrentSessions, and the requestor is sent `End` with
 OutOfResources — the pair connectedhomeip's camera app answers at its
 bound of 5 ([Limits](limits.md#camera)). The Ends wait behind one sender
-in a queue of at most the bound and have no deadline of their own: the
-`PeerConnector`'s response timeouts bound them. A full queue, or no
-`PeerConnector`, makes `SolicitOffer` answer `RESOURCE_EXHAUSTED`.
+in one queue, in which each fabric holds at most the bound, and have no
+deadline of their own: the `PeerConnector`'s response timeouts bound them.
+The fabric's share full, or no `PeerConnector`, makes `SolicitOffer`
+answer `RESOURCE_EXHAUSTED`. A fabric's removal drops its queued Ends.
 Sessions the host sets are never refused.
 
 **Eviction at a bound.** By default nothing is evicted. With
