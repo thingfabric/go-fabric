@@ -80,8 +80,14 @@ func (p *Provider) MatterHeldFabrics() []uint8 {
 // (FabricScopedDataHandler.ts:41-73, on fabrics.events.deleting at
 // node/server/ServerEnvironment.ts:188-196, db91886c), and the port's End
 // is told of each with UnknownReason, after it left, as of a peer's End,
-// so the host tears the stream down.
+// so the host tears the stream down. A fabric that holds neither a
+// session nor a [Requestor.HoldUnknownSignals] hold has nothing to strip
+// and returns at once, without waiting for the signals at the port — the
+// node calls it at every fabric's addition too (P10S-conc-7401).
 func (r *Requestor) MatterDropFabric(ctx context.Context, fabricIndex uint8) error {
+	if !r.holdsFabric(fabricIndex) {
+		return nil
+	}
 	var gone []WebRTCSession
 	r.deliver.Lock() // after the fabric's signals at the port, as End (P10-conc-6601)
 	err := r.change(contract.OriginUnknown, func(sessions []WebRTCSession) ([]WebRTCSession, bool) {
@@ -104,6 +110,24 @@ func (r *Requestor) MatterDropFabric(ctx context.Context, fabricIndex uint8) err
 		}
 	}
 	return nil
+}
+
+// holdsFabric reports whether a session or a hold of fabricIndex exists:
+// a signal of the fabric at the port has a tracked session, or one the
+// host removed, which is owed no End; a held signal of the fabric may
+// still find its session registered.
+func (r *Requestor) holdsFabric(fabricIndex uint8) bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if slices.ContainsFunc(r.sessions, func(s WebRTCSession) bool { return s.FabricIndex == fabricIndex }) {
+		return true
+	}
+	for h := range r.holds {
+		if h.fabricIndex == fabricIndex {
+			return true
+		}
+	}
+	return false
 }
 
 // MatterHeldFabrics implements [contract.FabricScopedState]: the fabrics

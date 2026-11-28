@@ -81,8 +81,10 @@ type RequestorConfig struct {
 // and a fabric's ([Requestor.MatterDropFabric]), waits for the Offer,
 // Answer and IceCandidates calls at the port, so the port sees no signal
 // for a session after its End; a port that blocks in one of them holds
-// back every End and fabric removal meanwhile, and may itself call
-// UpsertSession or RemoveSession. The node installs
+// back meanwhile every End and every removal of a fabric that holds a
+// session or a hold (the node drops an index's state at a fabric's
+// addition too; a fabric with neither returns at once), and may itself
+// call UpsertSession or RemoveSession. The node installs
 // the Operate entry the peer needs in the fabrics its host grants
 // (node.WebRTCRequestorConfig.GrantFabric, node/webrtc_requestor_acl.go;
 // matter.js WebRtcTransportRequestorServer.ts:118-129 and :143-181 write
