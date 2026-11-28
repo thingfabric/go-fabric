@@ -173,7 +173,9 @@ func encodeOn(enc *tlv.Encoder, write func(enc *tlv.Encoder, tag tlv.Tag)) (elem
 		return nil, err
 	}
 	if err := tlv.Validate(out); err != nil {
-		return nil, fmt.Errorf("%w: %w", ErrMalformed, err)
+		err = fmt.Errorf("%w: %w", ErrMalformed, err)
+		noteMalformed(out, err)
+		return nil, err
 	}
 	return out, nil
 }

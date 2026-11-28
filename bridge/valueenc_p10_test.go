@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/valueenc"
 	"thingfabric.dev/go-fabric/tlv"
 	"thingfabric.dev/go-fabric/transport/message"
 )
@@ -53,6 +54,15 @@ func TestMalformedHostElementCostsItsPathOnReadP10(t *testing.T) {
 	for i, kind := range []string{"anonymous member of a Structure", "context-tagged member of an Array"} {
 		t.Run(kind, func(t *testing.T) {
 			t.Parallel()
+			// Declared to the tripwire (P10S-test-7202): the bridge encodes
+			// the value for the report, for change detection and for the log.
+			enc := tlv.NewEncoder()
+			malformedValueP10{kind: kind}.EncodeTLV(enc, tlv.AnonymousTag())
+			element, err := enc.Bytes()
+			if err != nil {
+				t.Fatal(err)
+			}
+			valueenc.ExpectMalformed(element)
 			b, logs := newLoggedBridgeW625(t, &malformedServerP10{kind: kind})
 			peerConn, peerAddr := newSubscribeTestPeer(t)
 			sent := answerAndDecodeW625(t, b, peerConn)

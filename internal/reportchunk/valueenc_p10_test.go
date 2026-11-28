@@ -78,8 +78,10 @@ func splitWithPanicP10(t *testing.T, pv any) {
 // TestSplitMalformedElementCostsOnePathP10 (P10-wire-6402): the writer
 // writes, for attribute 9, one balanced element with an anonymous member
 // in a Structure. FAILURE for 9; attribute 1 goes out. Red at d1ab4e970:
-// 9 went out as data with the malformed bytes.
+// 9 went out as data with the malformed bytes. The element is declared to
+// the tripwire (P10S-test-7202): Structure { anonymous uint8 1 }.
 func TestSplitMalformedElementCostsOnePathP10(t *testing.T) {
+	valueenc.ExpectMalformed([]byte{0x15, 0x04, 0x01, 0x18})
 	w := func(enc *tlv.Encoder, tag tlv.Tag, v im.AttributeValue) {
 		if s, ok := v.Value.(string); ok && s == "boom" {
 			enc.StartStruct(tag)
