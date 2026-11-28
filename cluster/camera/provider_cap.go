@@ -238,8 +238,9 @@ func (p *Provider) admitNew(ctx context.Context, fabric uint8) (refused, crossed
 // OutOfResources, whose error is logged and does not stop the offer (the
 // entry is gone whatever the port answers, as EndSession's), then the
 // requestor's End with OutOfResources through the End queue, detached from
-// the offer's context; without a PeerConnector, or with the queue full,
-// the eviction stands without an End (decision 707). Never under mu or pub
+// the offer's context; without a PeerConnector, or with the victim's
+// fabric's share of the queue full, the eviction stands without an End
+// (decision 707). Never under mu or pub
 // across a call out.
 func (p *Provider) evict(ctx context.Context, victim ProviderSession) (removed bool, err error) {
 	removed, err = p.removeSessionReport(contract.OriginCommand, victim.Id)
@@ -289,8 +290,9 @@ func (p *Provider) endQueueBound() int {
 // taken and answered without a deferred offer, the port is not asked and
 // CurrentSessions does not take the session, and once the response is out
 // the requestor's End with OutOfResources goes to the invoker's node and
-// fabric at its OriginatingEndpointID. Without a connector, or with the
-// End queue full, the command is RESOURCE_EXHAUSTED instead — a flood of
+// fabric at its OriginatingEndpointID. Without a connector, or with its
+// fabric's share of the End queue full, the command is RESOURCE_EXHAUSTED
+// instead — a flood of
 // offers costs neither a goroutine nor a session to the peer per offer.
 func (p *Provider) refuseSolicitOffer(ctx context.Context, req wpdef.SolicitOfferRequest, node uint64, fabric uint8, videos, audios *[]uint16) (any, error) {
 	p.mu.Lock()
