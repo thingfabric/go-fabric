@@ -74,9 +74,13 @@ func (p *Provider) EndLostPeer(ctx context.Context, fabricIndex uint8, peerNodeI
 	var errs []error
 	for _, id := range ids {
 		// The host's RemoveSession takes no op: an id it removed since the
-		// snapshot is neither ended again nor counted (P10-err-6603).
+		// snapshot — or removed and registered again for another
+		// requestor — is neither ended again nor counted (P10-err-6603,
+		// P10S-err-7404).
 		p.mu.Lock()
-		held := slices.ContainsFunc(p.sessions, func(s ProviderSession) bool { return s.Id == id })
+		held := slices.ContainsFunc(p.sessions, func(s ProviderSession) bool {
+			return s.Id == id && s.FabricIndex == fabricIndex && s.PeerNodeId == peerNodeID
+		})
 		p.mu.Unlock()
 		if !held {
 			continue
@@ -88,7 +92,7 @@ func (p *Provider) EndLostPeer(ctx context.Context, fabricIndex uint8, peerNodeI
 		if err != nil {
 			errs = append(errs, err)
 		}
-		if removed {
+		if removed && err == nil { // a refused table kept the session (P10S-err-7404)
 			ended++
 		}
 	}
