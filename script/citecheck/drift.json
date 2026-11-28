@@ -1197,7 +1197,7 @@
   },
   {
     "file": "cluster/camera/requestor.go",
-    "line": 421,
+    "line": 423,
     "citation": "packages/node/src/behavior/state/managed/values/ListManager.ts:461-478",
     "resolved": "packages/node/src/behavior/state/managed/values/ListManager.ts",
     "identifier": "createProxy",
@@ -3184,7 +3184,7 @@
   },
   {
     "file": "node/node.go",
-    "line": 1860,
+    "line": 1868,
     "citation": "GeneralDiagnosticsServer.ts:527",
     "resolved": "packages/node/src/behaviors/general-diagnostics/GeneralDiagnosticsServer.ts",
     "at": "db021da0",
