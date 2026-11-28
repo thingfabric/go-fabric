@@ -1209,3 +1209,9 @@ local). The dispositions are in `phase-7-register.md` § Phase 10.
 | 772 | Owner (wizard, recommended; follow-up plan Q4) | Accepted without change, each a register line: P10S-bound-7405 (a)–(d) (one sender, one FIFO, fabrics × bound — the shape of 620, 707, 761); `nolintlint` not enabled module-wide (7506); 6301's bluetoothd trigger stays unverified. |
 | 773 | Coordinator | fix-f5 Q1: the seven `valueenc_tripwire_test.go` TestMain failure lines read "… contained encoder panic(s) or malformed element(s) no test declared", since the tripwire counter now also counts an undeclared malformed element (P10S-test-7202). |
 | 774 | Coordinator | The five Fable diff reads of wave P10F-A found 0 blocking; their notes (all low / note) are register rows in the follow-up section, no repair round (follow-up plan §7: a low the read finds is a register row, not a round). |
+
+## 2026-11-28, the release v0.30.0
+
+| # | Subject | Decision |
+| --- | --- | --- |
+| 775 | Owner (wizard, recommended) | Release v0.30.0 after #648; the nested modules `ble/bluez`, `ble/esphome` and `wifi/wpasupplicant` follow in lockstep as `v0.30.0` (the procedure of #631), since `ble/bluez` carries the fixes of #648 F3. |

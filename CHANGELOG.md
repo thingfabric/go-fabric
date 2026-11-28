@@ -10,6 +10,10 @@ pseudo-version of `main`.
 
 ## [Unreleased]
 
+## [0.30.0] — 2026-11-28
+
+Review II phase 10 (decisions 749–775): the final convergence run over `d411dbdc5..d1ab4e970`, its fix pull request (#646), the shrinking run that found review II converged at `265bda71a` (#647), and the follow-up pull request with the out-of-delta deadlock and the shrinking run's rows (#648); plus the WebRTC requestor's ACL entry on reassembly (#642). `node`'s `OnSurfaceChanged` observers are delivered after the reassembly's locks are released, one at a time in announcement order — an observer that calls back into the Aggregator no longer deadlocks, and its change may be delivered after the call that caused it returned (**a behavioural change for an observer that relies on synchronous delivery of its own cascade**); a host value encoder that writes a malformed element answers FAILURE for its path instead of putting it on the wire; `endpoint` gains `AssemblePending` and `Topology.Commit`, so a topology the bridge refuses no longer releases the served endpoints' state; plus fixes in `cluster/core` (AccessControl, ICDManagement, OperationalCredentials), `cluster/camera`, `controller/commissioner`, `client/discovery` and `ble/bluez`. `make apidiff` reports no incompatible change against `v0.29.0`, and none in the nested modules against their `v0.27.0` tags. The root `go.mod` did not change since `v0.29.0`. The nested modules follow in lockstep as `v0.30.0` (decision 775).
+
 ### Added
 
 - `endpoint`: `(*Assembler).AssemblePending` and `(*Topology).Commit`. `AssemblePending` assembles like `Assemble` but leaves the topology's per-key state changes — a key's first state, a new instance, a restored NodeLabel or ConfigurationVersion, the release of removed keys — pending until `Commit`; the bridge commits a topology its Snapshotter returns this way only when it swaps the topology in. `Assemble` is unchanged (it commits at once); the `bridge.Snapshotter` doc example now uses `AssemblePending` (review II, P10-fsm-6001, decision 760).
@@ -7193,7 +7197,8 @@ consumer of an older pseudo-version should read.
   earlier than it was. Both fields are gone; the commit holding the file is
   its provenance.
 
-[Unreleased]: https://github.com/thingfabric/go-fabric/compare/v0.29.0...HEAD
+[Unreleased]: https://github.com/thingfabric/go-fabric/compare/v0.30.0...HEAD
+[0.30.0]: https://github.com/thingfabric/go-fabric/compare/v0.29.0...v0.30.0
 [0.29.0]: https://github.com/thingfabric/go-fabric/compare/v0.28.0...v0.29.0
 [0.28.0]: https://github.com/thingfabric/go-fabric/compare/v0.27.0...v0.28.0
 [0.27.0]: https://github.com/thingfabric/go-fabric/compare/v0.26.0...v0.27.0
