@@ -1033,3 +1033,47 @@ func TestProviderEvictRacingRemoval(t *testing.T) {
 		t.Fatalf("the port's EndSession %v, %d races", q.port.ended(), refill-200)
 	}
 }
+
+// TestProviderDropFabricPurgesItsQueuedEnds (review II, P10S-bound-7405
+// (e)): a fabric's removal drops its queued Ends and gives their share of
+// the End queue back, so an index handed out again starts with an empty
+// share and the old Ends are not sent under it; another fabric's queued
+// Ends are sent.
+func TestProviderDropFabricPurgesItsQueuedEnds(t *testing.T) {
+	t.Parallel()
+	a, b := peer(1, 0x55), peer(2, 0x66)
+	r := newEvictRig(t, bounds(2, 1))
+	gate := make(chan struct{})
+	var opened sync.Once
+	openGate := func() { opened.Do(func() { close(gate) }) }
+	t.Cleanup(openGate) // a failed test does not leave the sender blocked
+	r.peers.gate = gate
+	r.open(b, t)
+	r.open(a, t)
+	refuse := func(ctx context.Context, what string) uint16 {
+		t.Helper()
+		resp, err := solicitNew(ctx, t, r.p, 1)
+		if err != nil {
+			t.Fatalf("%s: %v", what, err)
+		}
+		return resp.WebRtcSessionId
+	}
+	b1 := refuse(b, "fabric 2's first refusal") // its End holds the sender at the gate
+	refuse(a, "fabric 1's first refusal")
+	refuse(a, "fabric 1's second refusal")
+	b2 := refuse(b, "fabric 2's second refusal")
+	if err := r.p.MatterDropFabric(context.Background(), 1); err != nil {
+		t.Fatal(err)
+	}
+	r.open(a, t) // the index handed out again
+	n1 := refuse(a, "the new fabric 1's first refusal: its share starts empty")
+	n2 := refuse(a, "the new fabric 1's second refusal")
+	openGate()
+	got := make([]uint16, 0, 4)
+	for range 4 {
+		got = append(got, r.nextEnd(t).req.WebRtcSessionId)
+	}
+	if want := []uint16{b1, b2, n1, n2}; !slices.Equal(got, want) {
+		t.Fatalf("Ends %v, want %v: the removed fabric's queued Ends are not sent", got, want)
+	}
+}
