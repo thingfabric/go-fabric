@@ -10,6 +10,10 @@ pseudo-version of `main`.
 
 ## [Unreleased]
 
+### Changed
+
+- `ble/bluez`, `ble/esphome`, `wifi/wpasupplicant`: the nested modules require go-fabric `v0.30.0` (was `v0.27.0`) and are tagged `ble/bluez/v0.30.0`, `ble/esphome/v0.30.0` and `wifi/wpasupplicant/v0.30.0` at this commit (decision 775); `examples/ble-wifi-light` requires the three at `v0.30.0`. `ble/bluez/v0.30.0` carries the `ble/bluez` fixes listed under `[0.30.0]`. The root `go.mod` and `go.sum` changed between `v0.27.0` and `v0.30.0` only in the dependency update of `v0.29.0` (#640); the nested modules' indirect requires already follow it.
+
 ## [0.30.0] — 2026-11-28
 
 Review II phase 10 (decisions 749–775): the final convergence run over `d411dbdc5..d1ab4e970`, its fix pull request (#646), the shrinking run that found review II converged at `265bda71a` (#647), and the follow-up pull request with the out-of-delta deadlock and the shrinking run's rows (#648); plus the WebRTC requestor's ACL entry on reassembly (#642). `node`'s `OnSurfaceChanged` observers are delivered after the reassembly's locks are released, one at a time in announcement order — an observer that calls back into the Aggregator no longer deadlocks, and its change may be delivered after the call that caused it returned (**a behavioural change for an observer that relies on synchronous delivery of its own cascade**); a host value encoder that writes a malformed element answers FAILURE for its path instead of putting it on the wire; `endpoint` gains `AssemblePending` and `Topology.Commit`, so a topology the bridge refuses no longer releases the served endpoints' state; plus fixes in `cluster/core` (AccessControl, ICDManagement, OperationalCredentials), `cluster/camera`, `controller/commissioner`, `client/discovery` and `ble/bluez`. `make apidiff` reports no incompatible change against `v0.29.0`, and none in the nested modules against their `v0.27.0` tags. The root `go.mod` did not change since `v0.29.0`. The nested modules follow in lockstep as `v0.30.0` (decision 775).
