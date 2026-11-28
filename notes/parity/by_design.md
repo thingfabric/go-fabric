@@ -1048,12 +1048,13 @@ locks (`reassembleMu`, `announceMu`) are released, one change at a time in
 announcement order and one deliverer at a time; a change an observer causes
 by calling back into the Aggregator is queued behind the change it observes
 (`node/surface_stability.go`, `deliverSurfaceChanges`; review II follow-up,
-P10-conc-6505, decision 768). matter.js's lifecycle event has that shape: a
-change raised while one is being emitted is enqueued (`#queuedUpdates`, "if
+P10-conc-6505, decision 768). Within one endpoint's lifecycle matter.js queues
+the same way: a change raised on it while one is being emitted is enqueued (`#queuedUpdates`, "if
 we're currently emitting, enqueue") and emitted by the running loop after the
 current emit returns
 (`packages/node/src/endpoint/properties/EndpointLifecycle.ts:271-296` at
-`db91886c`). The hand-over across goroutines — a caller that finds another
+`db91886c`); a child's change bubbled to its owner is emitted directly
+(`:225-227`), so the order across endpoints is this module's own. The hand-over across goroutines — a caller that finds another
 goroutine delivering leaves its change to it, so its observers may run after
 its call returned — is this module's own Go shape, not mirrored. Pinned by
 `node:TestSurfaceObserverReentersAggregator` and

@@ -276,7 +276,7 @@ func (n *Node) announceSurface(ctx context.Context) {
 	// an observer that reads Node.Surface sees the whole announcement.
 	// They run from deliverSurfaceChanges, which the caller runs once the
 	// reassembly's locks are released: an observer may call back into
-	// the Aggregator (review II, P10-conc-6501, decision 768). Queued
+	// the Aggregator (review II, P10-conc-6505, decision 768). Queued
 	// under announceMu, so the queue keeps the announcement order.
 	n.deliverMu.Lock()
 	n.deliverQ = append(n.deliverQ, announced...)

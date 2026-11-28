@@ -29,7 +29,7 @@ func testWait(t *testing.T) context.Context {
 	return ctx
 }
 
-// TestSurfaceObserverReentersAggregator (review II, P10-conc-6501's
+// TestSurfaceObserverReentersAggregator (review II, P10-conc-6505, the
 // out-of-delta deadlock, decisions 755 and 768): an inline OnSurfaceChanged
 // observer that calls back into the Aggregator — an Add, and a Replace
 // that changes another endpoint's surface — from the reassembly that
