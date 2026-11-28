@@ -686,10 +686,12 @@ func newEndpointStateRegistry(clk clock.Clock) *endpointStateRegistry {
 // stays. For a new instance it returns a renewed state ([endpointState.renewed]).
 // What the call would change in the registry — the first use's state, an
 // instance adopted by a state served without one, a new instance's state —
-// is install: the caller runs it once the assembly succeeded, so a failed
-// one leaves the registry as it was (issue #605). install is nil when
-// nothing is to be installed.
-func (r *endpointStateRegistry) stateFor(key SourceKey, instance any) (st *endpointState, install func()) {
+// is install: the caller runs it at the topology's commit
+// ([Topology.Commit]), so a failed or refused one leaves the registry as
+// it was (issue #605). install is nil when nothing is to be installed.
+// first reports the first use's state: no other topology reaches it
+// before its install.
+func (r *endpointStateRegistry) stateFor(key SourceKey, instance any) (st *endpointState, install func(), first bool) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	s := r.states[key]
@@ -702,11 +704,11 @@ func (r *endpointStateRegistry) stateFor(key SourceKey, instance any) (st *endpo
 				r.states[key] = s
 			}
 			r.mu.Unlock()
-		}
+		}, true
 	}
 	if !newInstance(s.instance, instance) {
 		if s.instance != nil || instance == nil {
-			return s, nil
+			return s, nil, false
 		}
 		return s, func() {
 			r.mu.Lock()
@@ -714,7 +716,7 @@ func (r *endpointStateRegistry) stateFor(key SourceKey, instance any) (st *endpo
 				s.instance = instance
 			}
 			r.mu.Unlock()
-		}
+		}, false
 	}
 	fresh := s.renewed(instance)
 	return fresh, func() {
@@ -724,7 +726,7 @@ func (r *endpointStateRegistry) stateFor(key SourceKey, instance any) (st *endpo
 			fresh.served.Store(fresh)
 		}
 		r.mu.Unlock()
-	}
+	}, false
 }
 
 // newInstance reports whether next names another instance than prev
