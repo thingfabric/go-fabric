@@ -182,14 +182,18 @@ func (c Config) Validate() error {
 
 // Assembler turns snapshots of [Spec] values into a [Topology]. It is
 // safe for concurrent use, one assembly at a time: [Assembler.Assemble]
-// waits for one in progress, so a key's first state is built and
-// installed by one run before the next looks for it (issue #618).
+// waits for one in progress, so a key's first state is built by one run
+// and installed at its topology's commit ([Topology.Commit]) before the
+// next looks for it (issue #618); a commit the next assembly began
+// before is void ([Assembler.AssemblePending]).
 type Assembler struct {
 	store  Store
 	cfg    Config
 	logger *slog.Logger
 	// assembly runs the assemblies one at a time, from the first spec to
-	// the registry's installs and retain ([Assembler.enterAssembly]). A
+	// the topology's return ([Assembler.enterAssembly]); the registry's
+	// installs and retain follow at the topology's commit
+	// ([Topology.Commit]), inside the slot for [Assembler.Assemble]. A
 	// one-slot semaphore, so that the wait for it ends with the caller's
 	// context; made by [New].
 	assembly chan struct{}
@@ -278,7 +282,11 @@ func (a *Assembler) Assemble(ctx context.Context, snapshots []Snapshot) (*Topolo
 // topology its caller refuses leaves that state as the topology served
 // before it. A bridge's Snapshotter returns it; the bridge commits the
 // topology where it swaps it in. A pending commit is void once the
-// assembler begins its next assembly.
+// assembler begins its next assembly: one assembler, one committer — an
+// assembly begun before the commit leaves the pending topology's new keys
+// unregistered (their restored NodeLabel and ConfigurationVersion are
+// served all the same), and the next assembly gives them a state of their
+// own.
 func (a *Assembler) AssemblePending(ctx context.Context, snapshots []Snapshot) (*Topology, error) {
 	release, err := a.enterAssembly(ctx)
 	if err != nil {
@@ -338,8 +346,8 @@ func (a *Assembler) assemble(ctx context.Context, snapshots []Snapshot) (*Topolo
 
 	topology.pending = &pendingCommit{run: func() { //nolint:contextcheck // the commit runs at the caller's swap, after the assembly's ctx is done; Identify.Close bounds itself and takes no ctx by contract
 		a.commitMu.Lock()
-		defer a.commitMu.Unlock()
 		if a.gen != gen {
+			a.commitMu.Unlock()
 			return
 		}
 		// The state of an endpoint is shared with the live topology's
@@ -357,8 +365,15 @@ func (a *Assembler) assemble(ctx context.Context, snapshots []Snapshot) (*Topolo
 		// matter.js destroying the Datasource on endpoint removal), a
 		// running Identify countdown stops, and the registry stays bounded
 		// to the live topology. State of endpoints still present in `seen`
-		// is retained, keeping their version stable.
-		a.states.retain(seen)
+		// is retained, keeping their version stable. The dropped states are
+		// closed after commitMu is released: Identify.Close waits for its
+		// countdown, whose attribute listener may call back into the
+		// assembler (P10S-conc-7103).
+		dropped := a.states.retain(seen)
+		a.commitMu.Unlock()
+		for _, s := range dropped {
+			s.close()
+		}
 	}}
 
 	sort.SliceStable(topology.Endpoints, func(i, j int) bool {
@@ -527,8 +542,8 @@ func (a *Assembler) buildEndpoint(ctx context.Context, run *assemblyRun, scope s
 }
 
 // assemblyRun is what one [Assembler.Assemble] collects while it builds:
-// the keys its specs claimed, and the restores of the per-key state that
-// wait for the assembly to succeed.
+// the keys its specs claimed, and the installs and restores of the
+// per-key state that wait for the topology's commit ([Topology.Commit]).
 type assemblyRun struct {
 	seen     map[SourceKey]struct{}
 	restores []func()
@@ -550,19 +565,22 @@ func (r *assemblyRun) claimKey(key SourceKey) error {
 	return nil
 }
 
-// restoredState returns the state bound to spec's key and queues, on run,
-// what the spec restores into it: the label the host restored for it
-// (Spec.NodeLabel), installed unless a controller has written one during
-// this process, and the ConfigurationVersion. The queue is applied once
-// the whole assembly succeeded (R2-C2-fsm-0451): the state is shared with
-// the live topology's endpoint of the same key.
+// restoredState returns the state bound to spec's key and what the spec
+// restores into it: the label the host restored for it (Spec.NodeLabel),
+// installed unless a controller has written one during this process, and
+// the ConfigurationVersion. A state shared with the live topology's
+// endpoint of the same key gets the restore queued on run, applied at the
+// topology's commit ([Topology.Commit]) (R2-C2-fsm-0451). A key's first
+// state is private until its install, which stays in the commit, so it is
+// restored here: the topology a bridge serves before it commits it
+// already carries the restored values (P10S-fsm-7101).
 func (a *Assembler) restoredState(run *assemblyRun, spec *Spec, instance any) *endpointState {
-	st, install := a.states.stateFor(spec.StableKey, instance)
+	st, install, first := a.states.stateFor(spec.StableKey, instance)
 	if install != nil {
 		run.restores = append(run.restores, install)
 	}
 	label, version := spec.NodeLabel, spec.ConfigurationVersion
-	run.restores = append(run.restores, func() {
+	restore := func() {
 		// The host's name is the Spec's again: a name set live
 		// (Endpoint.SetHostName) is what the Spec carries by now, and a
 		// stale one must not outlive the device that set it.
@@ -571,7 +589,12 @@ func (a *Assembler) restoredState(run *assemblyRun, spec *Spec, instance any) *e
 			st.restoreLabel(truncateLabel(label))
 		}
 		st.restoreConfigurationVersion(version)
-	})
+	}
+	if first {
+		restore()
+	} else {
+		run.restores = append(run.restores, restore)
+	}
 	return st
 }
 
