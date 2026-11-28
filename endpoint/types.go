@@ -741,26 +741,26 @@ func newInstance(prev, next any) bool {
 	return vp.Type() != vn.Type() || prev != next
 }
 
-// retain drops every state whose key is absent from keep, closing it.
-// Called after each assembly with the set of keys the assembly produced,
+// retain drops every state whose key is absent from keep and returns the
+// dropped states for the caller to close ([keyState.close]) once it holds
+// no lock a listener of theirs may wait for (P10S-conc-7103).
+// Called at each topology's commit ([Topology.Commit]) with the set of
+// keys the assembly produced,
 // so a removed / de-exposed endpoint releases its version — a later
 // re-add then gets a fresh random-seeded one, matching matter.js
 // destroying the Datasource on endpoint removal — and stops its Identify
 // countdown, matching matter.js disposing the IdentifyServer behavior.
 // Bounds registry growth to the live topology.
-func (r *endpointStateRegistry) retain(keep map[SourceKey]struct{}) {
+func (r *endpointStateRegistry) retain(keep map[SourceKey]struct{}) (dropped []*endpointState) {
 	r.mu.Lock()
-	var dropped []*endpointState
+	defer r.mu.Unlock()
 	for k, s := range r.states {
 		if _, ok := keep[k]; !ok {
 			dropped = append(dropped, s)
 			delete(r.states, k)
 		}
 	}
-	r.mu.Unlock()
-	for _, s := range dropped {
-		s.close()
-	}
+	return dropped
 }
 
 // ClusterDataVersion returns the stable per-(endpoint, cluster)

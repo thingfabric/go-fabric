@@ -338,8 +338,8 @@ func (a *Assembler) assemble(ctx context.Context, snapshots []Snapshot) (*Topolo
 
 	topology.pending = &pendingCommit{run: func() { //nolint:contextcheck // the commit runs at the caller's swap, after the assembly's ctx is done; Identify.Close bounds itself and takes no ctx by contract
 		a.commitMu.Lock()
-		defer a.commitMu.Unlock()
 		if a.gen != gen {
+			a.commitMu.Unlock()
 			return
 		}
 		// The state of an endpoint is shared with the live topology's
@@ -357,8 +357,15 @@ func (a *Assembler) assemble(ctx context.Context, snapshots []Snapshot) (*Topolo
 		// matter.js destroying the Datasource on endpoint removal), a
 		// running Identify countdown stops, and the registry stays bounded
 		// to the live topology. State of endpoints still present in `seen`
-		// is retained, keeping their version stable.
-		a.states.retain(seen)
+		// is retained, keeping their version stable. The dropped states are
+		// closed after commitMu is released: Identify.Close waits for its
+		// countdown, whose attribute listener may call back into the
+		// assembler (P10S-conc-7103).
+		dropped := a.states.retain(seen)
+		a.commitMu.Unlock()
+		for _, s := range dropped {
+			s.close()
+		}
 	}}
 
 	sort.SliceStable(topology.Endpoints, func(i, j int) bool {
