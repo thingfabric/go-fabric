@@ -1689,6 +1689,7 @@ func (a *Aggregator) reassemble(ctx context.Context) error {
 		defer a.reassembleMu.Unlock()
 		return a.reassembleLocked(ctx)
 	}()
+	a.n.deliverSurfaceChanges()
 	if err == nil {
 		a.ensureRequestorACL(ctx)
 	}
@@ -1711,6 +1712,7 @@ func (a *Aggregator) reassembleIfBehind(ctx context.Context) error {
 		}
 		return true, a.reassembleLocked(ctx)
 	}()
+	a.n.deliverSurfaceChanges()
 	if ran && err == nil {
 		a.ensureRequestorACL(ctx)
 	}

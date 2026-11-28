@@ -101,6 +101,13 @@ type Node struct {
 	announceMu sync.Mutex
 	changedMu  sync.Mutex
 	changed    []surface.SurfaceChange
+	// deliverQ holds the announced changes deliverSurfaceChanges has not
+	// yet handed to the OnSurfaceChanged observers; delivering is set
+	// while one goroutine delivers. Both under deliverMu, which no
+	// observer runs under (decision 768).
+	deliverMu  sync.Mutex
+	deliverQ   []surface.SurfaceChange
+	delivering bool
 	caseIDs    *caseIdentities
 	sec        *security
 	window     *commissioningHost
@@ -1445,6 +1452,7 @@ func (n *Node) startLocked(ctx context.Context) error {
 	// The assembled surface against the one a previous run persisted: a
 	// change raises the ConfigurationVersions (surface_stability.go).
 	n.announceSurface(ctx)
+	n.deliverSurfaceChanges()
 	if n.agg != nil {
 		n.agg.setStarted()
 	}
