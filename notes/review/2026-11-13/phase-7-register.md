@@ -1218,3 +1218,48 @@ this pull request are the 19 known rows, already public in this register or
 the phase notes, P10-fsm-6301 (a BlueZ registration order) and the
 out-of-delta deadlock (a host observer's re-entry) — none an open weakness
 a party on the network could use. No `heldcheck.py` was run for this phase.
+
+### The shrinking run over the fix pull request: converged (decision 766)
+
+The run over the fix pull request's diff only (`plan.md` §6) read
+`d1ab4e970..265bda71a` (S, the head of #646, CI green) in one workflow:
+four Fable units by path — `s-node` (G2, G2b, G10, G10c), `s-val` (G1,
+G1b), `s-core` (G3, G4), `s-cam` (G5) — and one Opus unit `o-rest` (G6–G9,
+G9b, the register texts), nothing left unread, and Fable's verify (stage 1).
+Result: **0 high, 0 medium** — no unit graded a row high or medium, so the
+refutation (stage 2) had no input and nothing was struck. Every P10 row the
+pull request fixed was graded closed by its unit; the verify re-read both
+mediums at S and found them closed (P10-err-6401:
+`internal/valueenc/tripwire.go:57-77`; P10-wire-6402:
+`internal/valueenc/valueenc.go:175-177`). **Review II converges at
+`265bda71a`** (merged as `1134d5cd5`). The 20 rows below (2 low, 18 note; the verify counted 19) go to the
+follow-up pull request with decisions 755 and 756, before the next release
+(decision 766). Severities are the units'; the verify re-read the two lows
+and did not raise them. The verify ran no probe; the units measured 7101 (the
+values), 7102, 7202, 7301, 7401 (the wait), 7501 and 7506 by probe or run; the
+rest was read; 7101's race, 7405 (e) and 7502 are inferred, 7401's deadlock is
+unverified.
+
+| ID | severity | status | where (at S) | what | disposition |
+| --- | --- | --- | --- | --- | --- |
+| P10S-fsm-7101 | low | fix-regression of P10-fsm-6001 (`2b08dce17`) | `bridge/bridge.go:1604` → `:1609` | the topology is served before its commit runs: for a key's first state a read in the window answers the default NodeLabel / ConfigurationVersion, which then changes; a host's `IncreaseConfigurationVersions` in the window persists the raised default over the stored value and the raise is lost (values measured by probe, the race inferred) | follow-up PR (766) |
+| P10S-fsm-7102 | note | fix-regression of P10-fsm-6001 | `endpoint/assembler.go:294-297`, `:339-344` | a host assembly on the same assembler between the Snapshotter's return and the bridge's `Commit` voids the commit silently; the served topology's new keys keep their defaults | follow-up PR (766) |
+| P10S-conc-7103 | note | fix-regression of P10-fsm-6001 | `endpoint/assembler.go:339-361` | `retain` closes removed keys' Identify under `commitMu`; a listener that calls `Assembler.Assemble` deadlocks with it on `commitMu`, which is not ctx-bound (read, not run; a host that drives its assembler from an attribute listener only) | follow-up PR (766) |
+| P10S-doc-7104 | note | fix-regression of P10-fsm-6001 | `endpoint/assembler.go:183-186`, `:191-194`, `:529-531`, `:553-558`; `endpoint/types.go:685-691`, `:744-745` | six comments still describe the commit as part of the assembly | follow-up PR (766) |
+| P10S-test-7105 | note | new | `node/aggregator.go:1714-1716` | the ensure after `reassembleIfBehind` is held by no test (`fable-diff-g2b.md` N1) | follow-up PR (766) |
+| P10S-doc-7201 | note | fix-regression of P10-wire-6402 (`b728687e2`) | `bridge/value_compare.go:33-35` | the `attributeReading.wire` doc does not list the mis-tagged element among the failures | follow-up PR (766) |
+| P10S-test-7202 | note | new | `internal/valueenc/valueenc.go:175-177`, `tripwire.go:13-20` | the tripwire counts panics only; a module encoder's `ErrMalformed` answers FAILURE uncounted | follow-up PR (766) |
+| P10S-err-7301 | note | new (residual of P10-err-6102, same at F) | `cluster/core/access_control_auxiliary.go:245-256` | in the never-applied-baseline window a fabric a context names still gets `AuxiliaryAccessUpdated` with unchanged entries | follow-up PR (766) |
+| P10S-err-7302 | note | new (`fable-diff-g4.md` N1) | `controller/commissioner/flow.go:1105-1109` | the recovered attestation panic is reported by type only, with no log line and no stack | follow-up PR (766) |
+| P10S-conc-7401 | low | fix-regression of P10-conc-6601 (`345e6c134`) | `cluster/camera/fabric_state.go:86` | `MatterDropFabric` takes `deliver` unconditionally, also on every fabric addition (`node/node.go:1046`); the wait is bounded by the host port, a deadlock is unverified | follow-up PR (766) |
+| P10S-doc-7402 | note | fix-regression of P10-bound-6602 (`16d338477`) | `docs/guides/camera.md:427-430` | the guide still describes one queue bound, not the bound per fabric | follow-up PR (766) |
+| P10S-err-7403 | note | new (`fix-g5.md` Differences) | `cluster/camera/provider_gone.go:78-85` | the held check and `port.EndSession` are two steps; a host `RemoveSession` between them still gets a second end | follow-up PR (766) |
+| P10S-err-7404 | note | new | `cluster/camera/provider_gone.go:79`, `:87-93` | `removeSessionReport` reports removed before the store; (a) on a refused store `EndLostPeer` counts a session that stayed; (b) the held check matches the id only, not (fabric, peer) as the snapshot does (`:67-71`), so an id the host removed and upserted for another requestor meanwhile gets ended (not opened by the diff: F ended every snapshot id) | follow-up PR (766) |
+| P10S-bound-7405 | note | new (`fable-diff-g5.md` 1, 2; shape decided 620, 707, 761) | `cluster/camera/provider_cap.go:262`, `:361-372`, `:395-409` | (a) one sender, one FIFO: one fabric's unanswered Ends still delay another's (no starvation, no reorder); (b) a send that never returns stops every fabric's Ends; (c) the queue holds fabrics × bound in all; (e) `Provider.MatterDropFabric` does not purge the dropped fabric's queued Ends, so they and `held[f]` outlive the fabric and a reused index starts with the old count (inferred) | follow-up PR (766) |
+| P10S-doc-7501 | note | new | `ble/bluez/peripheral_linux.go:853-858`, `:1041-1058` | a superseded registration that logged a retry Warn ends without a closing record | follow-up PR (766) |
+| P10S-sup-7502 | note | new | `script/mutate/main.go:194-197`, `watchdog_unix.go:22-28` | the group cancel applies only with the watchdog on; with `-maxrss 0` an orphan can keep `cmd.Wait` blocked | follow-up PR (766) |
+| P10S-doc-7503 | note | new | `CHANGELOG.md:19`; `internal/valueenc/valueenc.go:33-37` | the 6402 line and the `ErrMalformed` doc claim a context-tagged Array member as new; that case answered FAILURE at F already | follow-up PR (766) |
+| P10S-doc-7504 | note | new | `notes/parity/by_design.md:1135` | cites `internal/reportchunk/invoke.go:56-58`; the construct is at `:57-59` | follow-up PR (766) |
+| P10S-doc-7505 | note | new | `notes/parity/by_design.md:5841-5843` | BD-Matter-WebRtcRequestor-ACLThroughNode omits the install after each successful reassembly | follow-up PR (766) |
+| P10S-doc-7506 | note | new | `script/clustergen/gen.go:1324` | `//nolint:funlen` on `writeDefinition` is unused (measured by `nolintlint`) | follow-up PR (766) |
+
