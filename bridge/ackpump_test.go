@@ -20,6 +20,7 @@ import (
 
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/memnet"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/transport/message"
 	"thingfabric.dev/go-fabric/transport/mrp"
@@ -43,19 +44,12 @@ func buildMsgHdr(counter uint32) *message.Header {
 	return &message.Header{SessionID: 0, MessageCounter: counter, HasSourceNodeID: true, SourceNodeID: 0x5A5A}
 }
 
-// openPeerSocket opens a real loopback UDP socket and returns it plus its
-// address. The caller owns the socket and must close it after the test.
-func openPeerSocket(t *testing.T) (*net.UDPConn, *net.UDPAddr) {
+// openPeerSocket opens a peer socket on n and returns it plus its
+// address; the socket closes with the test.
+func openPeerSocket(t *testing.T, n *memnet.Network) (*memnet.Conn, *net.UDPAddr) {
 	t.Helper()
-	conn, err := net.ListenUDP("udp", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: 0})
-	if err != nil {
-		t.Fatalf("openPeerSocket: ListenUDP: %v", err)
-	}
-	addr, ok := conn.LocalAddr().(*net.UDPAddr)
-	if !ok {
-		conn.Close()
-		t.Fatalf("openPeerSocket: unexpected addr type %T", conn.LocalAddr())
-	}
+	conn := memPeer(t, n)
+	addr := conn.UDPAddr()
 	return conn, addr
 }
 
@@ -63,17 +57,19 @@ func openPeerSocket(t *testing.T) (*net.UDPConn, *net.UDPAddr) {
 // owedInboundAck does not panic and RunAckPumpOnce returns 0.
 func TestAckPump_NoTrackerNoOp(t *testing.T) {
 	t.Parallel()
-	b := newStartedBridge(t)
-	// No AttachAckTracker call — tracker is nil.
-	proto := buildNeedsAckProto(42, 1)
-	hdr := buildMsgHdr(1)
-	src := loopbackSrc()
-	// Must not panic.
-	b.owedInboundAck(src, hdr, proto)
-	// No tracker → nothing due.
-	if n := b.RunAckPumpOnce(time.Now()); n != 0 {
-		t.Errorf("RunAckPumpOnce without tracker: want 0, got %d", n)
-	}
+	inBubble(t, func(t *testing.T) {
+		b := newStartedBridge(t)
+		// No AttachAckTracker call — tracker is nil.
+		proto := buildNeedsAckProto(42, 1)
+		hdr := buildMsgHdr(1)
+		src := loopbackSrc()
+		// Must not panic.
+		b.owedInboundAck(src, hdr, proto)
+		// No tracker → nothing due.
+		if n := b.RunAckPumpOnce(time.Now()); n != 0 {
+			t.Errorf("RunAckPumpOnce without tracker: want 0, got %d", n)
+		}
+	})
 }
 
 // TestAckPump_OweAndEmit verifies that after wiring a tracker (delay=0),
@@ -81,65 +77,67 @@ func TestAckPump_NoTrackerNoOp(t *testing.T) {
 // one StandaloneAck datagram to the peer socket.
 func TestAckPump_OweAndEmit(t *testing.T) {
 	t.Parallel()
-	b := newStartedBridge(t)
-	tracker := mrp.NewAckTracker(0) // delay=0 → immediately due
-	b.AttachAckTracker(tracker)
+	inBubble(t, func(t *testing.T) {
+		b, nw := newStartedBridgeNet(t)
+		tracker := mrp.NewAckTracker(0) // delay=0 → immediately due
+		b.AttachAckTracker(tracker)
 
-	// Open a peer socket that will receive the StandaloneAck.
-	peerConn, peerAddr := openPeerSocket(t)
-	defer peerConn.Close()
+		// Open a peer socket that will receive the StandaloneAck.
+		peerConn, peerAddr := openPeerSocket(t, nw)
+		defer peerConn.Close()
 
-	const (
-		exchangeID uint16 = 7
-		msgCounter uint32 = 0xABCD
-	)
-	proto := buildNeedsAckProto(exchangeID, msgCounter)
-	hdr := buildMsgHdr(msgCounter)
+		const (
+			exchangeID uint16 = 7
+			msgCounter uint32 = 0xABCD
+		)
+		proto := buildNeedsAckProto(exchangeID, msgCounter)
+		hdr := buildMsgHdr(msgCounter)
 
-	b.owedInboundAck(peerAddr, hdr, proto)
+		b.owedInboundAck(peerAddr, hdr, proto)
 
-	n := b.RunAckPumpOnce(time.Now())
-	if n != 1 {
-		t.Fatalf("RunAckPumpOnce: want 1, got %d", n)
-	}
+		n := b.RunAckPumpOnce(time.Now())
+		if n != 1 {
+			t.Fatalf("RunAckPumpOnce: want 1, got %d", n)
+		}
 
-	// Receive the datagram from the peer socket.
-	if err := peerConn.SetReadDeadline(time.Now().Add(200 * time.Millisecond)); err != nil {
-		t.Fatalf("SetReadDeadline: %v", err)
-	}
-	buf := make([]byte, 512)
-	nRead, _, err := peerConn.ReadFromUDP(buf)
-	if err != nil {
-		t.Fatalf("ReadFromUDP: %v (no StandaloneAck datagram received)", err)
-	}
-	datagram := buf[:nRead]
+		// Receive the datagram from the peer socket.
+		if err := peerConn.SetReadDeadline(time.Now().Add(200 * time.Millisecond)); err != nil {
+			t.Fatalf("SetReadDeadline: %v", err)
+		}
+		buf := make([]byte, 512)
+		nRead, _, err := peerConn.ReadFromUDP(buf)
+		if err != nil {
+			t.Fatalf("ReadFromUDP: %v (no StandaloneAck datagram received)", err)
+		}
+		datagram := buf[:nRead]
 
-	// Parse the Message Header.
-	rxHdr, hdrLen, err := message.UnmarshalHeader(datagram)
-	if err != nil {
-		t.Fatalf("UnmarshalHeader: %v", err)
-	}
-	if rxHdr.SessionID != 0 {
-		t.Errorf("SessionID = %d, want 0", rxHdr.SessionID)
-	}
+		// Parse the Message Header.
+		rxHdr, hdrLen, err := message.UnmarshalHeader(datagram)
+		if err != nil {
+			t.Fatalf("UnmarshalHeader: %v", err)
+		}
+		if rxHdr.SessionID != 0 {
+			t.Errorf("SessionID = %d, want 0", rxHdr.SessionID)
+		}
 
-	// Parse the Protocol Header.
-	rxProto, _, err := message.UnmarshalProtocolHeader(datagram[hdrLen:])
-	if err != nil {
-		t.Fatalf("UnmarshalProtocolHeader: %v", err)
-	}
-	if rxProto.Opcode != mrp.StandaloneAckOpcode {
-		t.Errorf("Opcode = 0x%02X, want StandaloneAckOpcode (0x%02X)", rxProto.Opcode, mrp.StandaloneAckOpcode)
-	}
-	if rxProto.ProtocolID != mrp.SecureChannelProtocolID {
-		t.Errorf("ProtocolID = 0x%04X, want SecureChannelProtocolID (0x%04X)", rxProto.ProtocolID, mrp.SecureChannelProtocolID)
-	}
-	if !rxProto.HasAck {
-		t.Error("HasAck = false, want true")
-	}
-	if rxProto.AckCounter != msgCounter {
-		t.Errorf("AckCounter = %d, want %d", rxProto.AckCounter, msgCounter)
-	}
+		// Parse the Protocol Header.
+		rxProto, _, err := message.UnmarshalProtocolHeader(datagram[hdrLen:])
+		if err != nil {
+			t.Fatalf("UnmarshalProtocolHeader: %v", err)
+		}
+		if rxProto.Opcode != mrp.StandaloneAckOpcode {
+			t.Errorf("Opcode = 0x%02X, want StandaloneAckOpcode (0x%02X)", rxProto.Opcode, mrp.StandaloneAckOpcode)
+		}
+		if rxProto.ProtocolID != mrp.SecureChannelProtocolID {
+			t.Errorf("ProtocolID = 0x%04X, want SecureChannelProtocolID (0x%04X)", rxProto.ProtocolID, mrp.SecureChannelProtocolID)
+		}
+		if !rxProto.HasAck {
+			t.Error("HasAck = false, want true")
+		}
+		if rxProto.AckCounter != msgCounter {
+			t.Errorf("AckCounter = %d, want %d", rxProto.AckCounter, msgCounter)
+		}
+	})
 }
 
 // TestAckPump_EchoesPeerSourceNodeID verifies that when the inbound
@@ -149,49 +147,51 @@ func TestAckPump_OweAndEmit(t *testing.T) {
 // echo). Same rule sendReply enforces for piggybacked ACKs.
 func TestAckPump_EchoesPeerSourceNodeID(t *testing.T) {
 	t.Parallel()
-	b := newStartedBridge(t)
-	tracker := mrp.NewAckTracker(0)
-	b.AttachAckTracker(tracker)
+	inBubble(t, func(t *testing.T) {
+		b, nw := newStartedBridgeNet(t)
+		tracker := mrp.NewAckTracker(0)
+		b.AttachAckTracker(tracker)
 
-	peerConn, peerAddr := openPeerSocket(t)
-	defer peerConn.Close()
+		peerConn, peerAddr := openPeerSocket(t, nw)
+		defer peerConn.Close()
 
-	const (
-		exchangeID uint16 = 21
-		msgCounter uint32 = 0xDEAD
-		peerNodeID uint64 = 0xE6834AF097E578C1 // chip-tool-style ephemeral
-	)
-	proto := buildNeedsAckProto(exchangeID, msgCounter)
-	hdr := &message.Header{
-		SessionID:       0,
-		MessageCounter:  msgCounter,
-		HasSourceNodeID: true,
-		SourceNodeID:    peerNodeID,
-	}
+		const (
+			exchangeID uint16 = 21
+			msgCounter uint32 = 0xDEAD
+			peerNodeID uint64 = 0xE6834AF097E578C1 // chip-tool-style ephemeral
+		)
+		proto := buildNeedsAckProto(exchangeID, msgCounter)
+		hdr := &message.Header{
+			SessionID:       0,
+			MessageCounter:  msgCounter,
+			HasSourceNodeID: true,
+			SourceNodeID:    peerNodeID,
+		}
 
-	b.owedInboundAck(peerAddr, hdr, proto)
-	if n := b.RunAckPumpOnce(time.Now()); n != 1 {
-		t.Fatalf("RunAckPumpOnce: want 1, got %d", n)
-	}
+		b.owedInboundAck(peerAddr, hdr, proto)
+		if n := b.RunAckPumpOnce(time.Now()); n != 1 {
+			t.Fatalf("RunAckPumpOnce: want 1, got %d", n)
+		}
 
-	if err := peerConn.SetReadDeadline(time.Now().Add(200 * time.Millisecond)); err != nil {
-		t.Fatalf("SetReadDeadline: %v", err)
-	}
-	buf := make([]byte, 512)
-	nRead, _, err := peerConn.ReadFromUDP(buf)
-	if err != nil {
-		t.Fatalf("ReadFromUDP: %v", err)
-	}
-	rxHdr, _, err := message.UnmarshalHeader(buf[:nRead])
-	if err != nil {
-		t.Fatalf("UnmarshalHeader: %v", err)
-	}
-	if rxHdr.DestSize != message.DestNodeID {
-		t.Errorf("DestSize = %d, want DestNodeID(%d)", rxHdr.DestSize, message.DestNodeID)
-	}
-	if rxHdr.DestNodeID != peerNodeID {
-		t.Errorf("DestNodeID = 0x%X, want 0x%X", rxHdr.DestNodeID, peerNodeID)
-	}
+		if err := peerConn.SetReadDeadline(time.Now().Add(200 * time.Millisecond)); err != nil {
+			t.Fatalf("SetReadDeadline: %v", err)
+		}
+		buf := make([]byte, 512)
+		nRead, _, err := peerConn.ReadFromUDP(buf)
+		if err != nil {
+			t.Fatalf("ReadFromUDP: %v", err)
+		}
+		rxHdr, _, err := message.UnmarshalHeader(buf[:nRead])
+		if err != nil {
+			t.Fatalf("UnmarshalHeader: %v", err)
+		}
+		if rxHdr.DestSize != message.DestNodeID {
+			t.Errorf("DestSize = %d, want DestNodeID(%d)", rxHdr.DestSize, message.DestNodeID)
+		}
+		if rxHdr.DestNodeID != peerNodeID {
+			t.Errorf("DestNodeID = 0x%X, want 0x%X", rxHdr.DestNodeID, peerNodeID)
+		}
+	})
 }
 
 // TestAckPump_NoEchoWhenPeerHadNoSourceNodeID verifies that absent
@@ -207,65 +207,69 @@ func TestAckPump_EchoesPeerSourceNodeID(t *testing.T) {
 // refuses the other shapes with ErrUnsecuredNodeIDs).
 func TestAckPump_SourceFromTheInboundDestination(t *testing.T) {
 	t.Parallel()
-	b := newStartedBridge(t)
-	tracker := mrp.NewAckTracker(0)
-	b.AttachAckTracker(tracker)
-	peerConn, peerAddr := openPeerSocket(t)
-	defer peerConn.Close()
-	const (
-		exchangeID uint16 = 22
-		msgCounter uint32 = 0xBEEF
-		ourNodeID  uint64 = 0x1122334455667788
-	)
-	proto := buildNeedsAckProto(exchangeID, msgCounter)
-	hdr := &message.Header{SessionID: 0, MessageCounter: msgCounter, DestSize: message.DestNodeID, DestNodeID: ourNodeID}
-	b.owedInboundAck(peerAddr, hdr, proto)
-	if n := b.RunAckPumpOnce(time.Now()); n != 1 {
-		t.Fatalf("RunAckPumpOnce: want 1, got %d", n)
-	}
-	if err := peerConn.SetReadDeadline(time.Now().Add(200 * time.Millisecond)); err != nil {
-		t.Fatalf("SetReadDeadline: %v", err)
-	}
-	buf := make([]byte, 512)
-	nRead, _, err := peerConn.ReadFromUDP(buf)
-	if err != nil {
-		t.Fatalf("ReadFromUDP: %v", err)
-	}
-	ack, _, err := message.UnmarshalHeader(buf[:nRead])
-	if err != nil {
-		t.Fatalf("UnmarshalHeader: %v", err)
-	}
-	if !ack.HasSourceNodeID || ack.SourceNodeID != ourNodeID || ack.DestSize != message.DestNone {
-		t.Errorf("ack header = %+v, want source %#x and no destination", ack, ourNodeID)
-	}
+	inBubble(t, func(t *testing.T) {
+		b, nw := newStartedBridgeNet(t)
+		tracker := mrp.NewAckTracker(0)
+		b.AttachAckTracker(tracker)
+		peerConn, peerAddr := openPeerSocket(t, nw)
+		defer peerConn.Close()
+		const (
+			exchangeID uint16 = 22
+			msgCounter uint32 = 0xBEEF
+			ourNodeID  uint64 = 0x1122334455667788
+		)
+		proto := buildNeedsAckProto(exchangeID, msgCounter)
+		hdr := &message.Header{SessionID: 0, MessageCounter: msgCounter, DestSize: message.DestNodeID, DestNodeID: ourNodeID}
+		b.owedInboundAck(peerAddr, hdr, proto)
+		if n := b.RunAckPumpOnce(time.Now()); n != 1 {
+			t.Fatalf("RunAckPumpOnce: want 1, got %d", n)
+		}
+		if err := peerConn.SetReadDeadline(time.Now().Add(200 * time.Millisecond)); err != nil {
+			t.Fatalf("SetReadDeadline: %v", err)
+		}
+		buf := make([]byte, 512)
+		nRead, _, err := peerConn.ReadFromUDP(buf)
+		if err != nil {
+			t.Fatalf("ReadFromUDP: %v", err)
+		}
+		ack, _, err := message.UnmarshalHeader(buf[:nRead])
+		if err != nil {
+			t.Fatalf("UnmarshalHeader: %v", err)
+		}
+		if !ack.HasSourceNodeID || ack.SourceNodeID != ourNodeID || ack.DestSize != message.DestNone {
+			t.Errorf("ack header = %+v, want source %#x and no destination", ack, ourNodeID)
+		}
+	})
 }
 
 // TestAckPump_Discharge verifies that after dischargeOwedAck removes an
 // obligation, RunAckPumpOnce returns 0 (nothing to emit).
 func TestAckPump_Discharge(t *testing.T) {
 	t.Parallel()
-	b := newStartedBridge(t)
-	tracker := mrp.NewAckTracker(0)
-	b.AttachAckTracker(tracker)
+	inBubble(t, func(t *testing.T) {
+		b, nw := newStartedBridgeNet(t)
+		tracker := mrp.NewAckTracker(0)
+		b.AttachAckTracker(tracker)
 
-	peerConn, peerAddr := openPeerSocket(t)
-	defer peerConn.Close()
+		peerConn, peerAddr := openPeerSocket(t, nw)
+		defer peerConn.Close()
 
-	const (
-		exchangeID uint16 = 11
-		msgCounter uint32 = 99
-	)
-	proto := buildNeedsAckProto(exchangeID, msgCounter)
-	hdr := buildMsgHdr(msgCounter)
+		const (
+			exchangeID uint16 = 11
+			msgCounter uint32 = 99
+		)
+		proto := buildNeedsAckProto(exchangeID, msgCounter)
+		hdr := buildMsgHdr(msgCounter)
 
-	b.owedInboundAck(peerAddr, hdr, proto)
-	// Discharge before pump fires — simulates a piggybacked ACK on a reply.
-	// buildMsgHdr always sets SessionID 0, matching owedInboundAck's key.
-	b.dischargeOwedAck(0, exchangeID, true)
+		b.owedInboundAck(peerAddr, hdr, proto)
+		// Discharge before pump fires — simulates a piggybacked ACK on a reply.
+		// buildMsgHdr always sets SessionID 0, matching owedInboundAck's key.
+		b.dischargeOwedAck(0, exchangeID, true)
 
-	if n := b.RunAckPumpOnce(time.Now()); n != 0 {
-		t.Errorf("RunAckPumpOnce after Discharge: want 0, got %d", n)
-	}
+		if n := b.RunAckPumpOnce(time.Now()); n != 0 {
+			t.Errorf("RunAckPumpOnce after Discharge: want 0, got %d", n)
+		}
+	})
 }
 
 // TestAckPump_SessionScopedExchangeCollision verifies that two inbound
@@ -279,83 +283,85 @@ func TestAckPump_Discharge(t *testing.T) {
 // session no longer matches).
 func TestAckPump_SessionScopedExchangeCollision(t *testing.T) {
 	t.Parallel()
-	b := newStartedBridge(t)
-	tracker := mrp.NewAckTracker(0)
-	b.AttachAckTracker(tracker)
+	inBubble(t, func(t *testing.T) {
+		b, nw := newStartedBridgeNet(t)
+		tracker := mrp.NewAckTracker(0)
+		b.AttachAckTracker(tracker)
 
-	// Session 0 (unsecured/PASE pre-fabric) — this is the survivor and the
-	// only one that can actually round-trip over UDP without a wired
-	// operational session, so it doubles as proof-of-emission.
-	peerSurvivor, addrSurvivor := openPeerSocket(t)
-	defer peerSurvivor.Close()
-	// Session 99 — discharged before the pump runs; its socket must never
-	// see a datagram.
-	peerDischarged, addrDischarged := openPeerSocket(t)
-	defer peerDischarged.Close()
+		// Session 0 (unsecured/PASE pre-fabric) — this is the survivor and the
+		// only one that can actually round-trip over UDP without a wired
+		// operational session, so it doubles as proof-of-emission.
+		peerSurvivor, addrSurvivor := openPeerSocket(t, nw)
+		defer peerSurvivor.Close()
+		// Session 99 — discharged before the pump runs; its socket must never
+		// see a datagram.
+		peerDischarged, addrDischarged := openPeerSocket(t, nw)
+		defer peerDischarged.Close()
 
-	const (
-		exchangeID       uint16 = 30
-		survivorSession  uint16 = 0
-		dischargeSession uint16 = 99
-		survivorCounter  uint32 = 0x1111
-		dischargeCounter uint32 = 0x2222
-	)
+		const (
+			exchangeID       uint16 = 30
+			survivorSession  uint16 = 0
+			dischargeSession uint16 = 99
+			survivorCounter  uint32 = 0x1111
+			dischargeCounter uint32 = 0x2222
+		)
 
-	protoSurvivor := buildNeedsAckProto(exchangeID, survivorCounter)
-	hdrSurvivor := buildMsgHdr(survivorCounter) // SessionID 0
-	protoDischarged := buildNeedsAckProto(exchangeID, dischargeCounter)
-	hdrDischarged := &message.Header{SessionID: dischargeSession, MessageCounter: dischargeCounter}
+		protoSurvivor := buildNeedsAckProto(exchangeID, survivorCounter)
+		hdrSurvivor := buildMsgHdr(survivorCounter) // SessionID 0
+		protoDischarged := buildNeedsAckProto(exchangeID, dischargeCounter)
+		hdrDischarged := &message.Header{SessionID: dischargeSession, MessageCounter: dischargeCounter}
 
-	b.owedInboundAck(addrSurvivor, hdrSurvivor, protoSurvivor)
-	b.owedInboundAck(addrDischarged, hdrDischarged, protoDischarged)
+		b.owedInboundAck(addrSurvivor, hdrSurvivor, protoSurvivor)
+		b.owedInboundAck(addrDischarged, hdrDischarged, protoDischarged)
 
-	if got := tracker.Pending(); got != 2 {
-		t.Fatalf("Pending() = %d after two sessions on the same exchange, want 2", got)
-	}
+		if got := tracker.Pending(); got != 2 {
+			t.Fatalf("Pending() = %d after two sessions on the same exchange, want 2", got)
+		}
 
-	// Discharge session 99's obligation — session 0's must survive intact.
-	b.dischargeOwedAck(dischargeSession, exchangeID, true)
-	if got := tracker.Pending(); got != 1 {
-		t.Fatalf("Pending() = %d after discharging session %d, want 1 (session %d must survive)", got, dischargeSession, survivorSession)
-	}
+		// Discharge session 99's obligation — session 0's must survive intact.
+		b.dischargeOwedAck(dischargeSession, exchangeID, true)
+		if got := tracker.Pending(); got != 1 {
+			t.Fatalf("Pending() = %d after discharging session %d, want 1 (session %d must survive)", got, dischargeSession, survivorSession)
+		}
 
-	n := b.RunAckPumpOnce(time.Now())
-	if n != 1 {
-		t.Fatalf("RunAckPumpOnce: want 1 (only the surviving session's obligation), got %d", n)
-	}
+		n := b.RunAckPumpOnce(time.Now())
+		if n != 1 {
+			t.Fatalf("RunAckPumpOnce: want 1 (only the surviving session's obligation), got %d", n)
+		}
 
-	// The discharged session's peer must never receive a datagram.
-	if err := peerDischarged.SetReadDeadline(time.Now().Add(50 * time.Millisecond)); err != nil {
-		t.Fatalf("SetReadDeadline: %v", err)
-	}
-	buf := make([]byte, 512)
-	if _, _, err := peerDischarged.ReadFromUDP(buf); err == nil {
-		t.Error("discharged session's peer socket received a datagram; its reply target should be gone")
-	}
+		// The discharged session's peer must never receive a datagram.
+		if err := peerDischarged.SetReadDeadline(time.Now().Add(50 * time.Millisecond)); err != nil {
+			t.Fatalf("SetReadDeadline: %v", err)
+		}
+		buf := make([]byte, 512)
+		if _, _, err := peerDischarged.ReadFromUDP(buf); err == nil {
+			t.Error("discharged session's peer socket received a datagram; its reply target should be gone")
+		}
 
-	// The surviving session's peer must receive its own StandaloneAck,
-	// carrying its own counter — not the discharged session's.
-	if err := peerSurvivor.SetReadDeadline(time.Now().Add(200 * time.Millisecond)); err != nil {
-		t.Fatalf("SetReadDeadline: %v", err)
-	}
-	nRead, _, err := peerSurvivor.ReadFromUDP(buf)
-	if err != nil {
-		t.Fatalf("ReadFromUDP (surviving session): %v", err)
-	}
-	rxHdr, hdrLen, err := message.UnmarshalHeader(buf[:nRead])
-	if err != nil {
-		t.Fatalf("UnmarshalHeader: %v", err)
-	}
-	if rxHdr.SessionID != survivorSession {
-		t.Errorf("SessionID = %d, want %d", rxHdr.SessionID, survivorSession)
-	}
-	rxProto, _, err := message.UnmarshalProtocolHeader(buf[hdrLen:nRead])
-	if err != nil {
-		t.Fatalf("UnmarshalProtocolHeader: %v", err)
-	}
-	if rxProto.AckCounter != survivorCounter {
-		t.Errorf("AckCounter = 0x%X, want 0x%X (surviving session's own counter)", rxProto.AckCounter, survivorCounter)
-	}
+		// The surviving session's peer must receive its own StandaloneAck,
+		// carrying its own counter — not the discharged session's.
+		if err := peerSurvivor.SetReadDeadline(time.Now().Add(200 * time.Millisecond)); err != nil {
+			t.Fatalf("SetReadDeadline: %v", err)
+		}
+		nRead, _, err := peerSurvivor.ReadFromUDP(buf)
+		if err != nil {
+			t.Fatalf("ReadFromUDP (surviving session): %v", err)
+		}
+		rxHdr, hdrLen, err := message.UnmarshalHeader(buf[:nRead])
+		if err != nil {
+			t.Fatalf("UnmarshalHeader: %v", err)
+		}
+		if rxHdr.SessionID != survivorSession {
+			t.Errorf("SessionID = %d, want %d", rxHdr.SessionID, survivorSession)
+		}
+		rxProto, _, err := message.UnmarshalProtocolHeader(buf[hdrLen:nRead])
+		if err != nil {
+			t.Fatalf("UnmarshalProtocolHeader: %v", err)
+		}
+		if rxProto.AckCounter != survivorCounter {
+			t.Errorf("AckCounter = 0x%X, want 0x%X (surviving session's own counter)", rxProto.AckCounter, survivorCounter)
+		}
+	})
 }
 
 // TestAckPumpStandaloneAckCarriesTheBridgeExchangeRole pins the
@@ -394,43 +400,45 @@ func TestAckPumpStandaloneAckCarriesTheBridgeExchangeRole(t *testing.T) {
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			b := newStartedBridge(t)
-			b.AttachAckTracker(mrp.NewAckTracker(0))
+			inBubble(t, func(t *testing.T) {
+				b, nw := newStartedBridgeNet(t)
+				b.AttachAckTracker(mrp.NewAckTracker(0))
 
-			peerConn, peerAddr := openPeerSocket(t)
-			defer peerConn.Close()
+				peerConn, peerAddr := openPeerSocket(t, nw)
+				defer peerConn.Close()
 
-			const (
-				exchangeID uint16 = 64
-				msgCounter uint32 = 0x4242
-			)
-			proto := buildNeedsAckProto(exchangeID, msgCounter)
-			proto.Initiator = tc.peerInitiator
-			b.owedInboundAck(peerAddr, buildMsgHdr(msgCounter), proto)
-			if n := b.RunAckPumpOnce(time.Now()); n != 1 {
-				t.Fatalf("RunAckPumpOnce: want 1, got %d", n)
-			}
+				const (
+					exchangeID uint16 = 64
+					msgCounter uint32 = 0x4242
+				)
+				proto := buildNeedsAckProto(exchangeID, msgCounter)
+				proto.Initiator = tc.peerInitiator
+				b.owedInboundAck(peerAddr, buildMsgHdr(msgCounter), proto)
+				if n := b.RunAckPumpOnce(time.Now()); n != 1 {
+					t.Fatalf("RunAckPumpOnce: want 1, got %d", n)
+				}
 
-			if err := peerConn.SetReadDeadline(time.Now().Add(200 * time.Millisecond)); err != nil {
-				t.Fatalf("SetReadDeadline: %v", err)
-			}
-			buf := make([]byte, 512)
-			nRead, _, err := peerConn.ReadFromUDP(buf)
-			if err != nil {
-				t.Fatalf("ReadFromUDP: %v", err)
-			}
-			_, hdrLen, err := message.UnmarshalHeader(buf[:nRead])
-			if err != nil {
-				t.Fatalf("UnmarshalHeader: %v", err)
-			}
-			rxProto, _, err := message.UnmarshalProtocolHeader(buf[hdrLen:nRead])
-			if err != nil {
-				t.Fatalf("UnmarshalProtocolHeader: %v", err)
-			}
-			if rxProto.Initiator != tc.wantInitiator {
-				t.Errorf("StandaloneAck Initiator = %v, want %v (inbound Initiator=%v)",
-					rxProto.Initiator, tc.wantInitiator, tc.peerInitiator)
-			}
+				if err := peerConn.SetReadDeadline(time.Now().Add(200 * time.Millisecond)); err != nil {
+					t.Fatalf("SetReadDeadline: %v", err)
+				}
+				buf := make([]byte, 512)
+				nRead, _, err := peerConn.ReadFromUDP(buf)
+				if err != nil {
+					t.Fatalf("ReadFromUDP: %v", err)
+				}
+				_, hdrLen, err := message.UnmarshalHeader(buf[:nRead])
+				if err != nil {
+					t.Fatalf("UnmarshalHeader: %v", err)
+				}
+				rxProto, _, err := message.UnmarshalProtocolHeader(buf[hdrLen:nRead])
+				if err != nil {
+					t.Fatalf("UnmarshalProtocolHeader: %v", err)
+				}
+				if rxProto.Initiator != tc.wantInitiator {
+					t.Errorf("StandaloneAck Initiator = %v, want %v (inbound Initiator=%v)",
+						rxProto.Initiator, tc.wantInitiator, tc.peerInitiator)
+				}
+			})
 		})
 	}
 }
@@ -439,22 +447,24 @@ func TestAckPumpStandaloneAckCarriesTheBridgeExchangeRole(t *testing.T) {
 // produce two emissions from RunAckPumpOnce.
 func TestAckPump_MultipleExchanges(t *testing.T) {
 	t.Parallel()
-	b := newStartedBridge(t)
-	tracker := mrp.NewAckTracker(0)
-	b.AttachAckTracker(tracker)
+	inBubble(t, func(t *testing.T) {
+		b, nw := newStartedBridgeNet(t)
+		tracker := mrp.NewAckTracker(0)
+		b.AttachAckTracker(tracker)
 
-	peerConn, peerAddr := openPeerSocket(t)
-	defer peerConn.Close()
+		peerConn, peerAddr := openPeerSocket(t, nw)
+		defer peerConn.Close()
 
-	for i, exchangeID := range []uint16{1, 2} {
-		proto := buildNeedsAckProto(exchangeID, uint32(100+i))
-		hdr := buildMsgHdr(uint32(100 + i))
-		b.owedInboundAck(peerAddr, hdr, proto)
-	}
+		for i, exchangeID := range []uint16{1, 2} {
+			proto := buildNeedsAckProto(exchangeID, uint32(100+i))
+			hdr := buildMsgHdr(uint32(100 + i))
+			b.owedInboundAck(peerAddr, hdr, proto)
+		}
 
-	if n := b.RunAckPumpOnce(time.Now()); n != 2 {
-		t.Errorf("RunAckPumpOnce with two exchanges: want 2, got %d", n)
-	}
+		if n := b.RunAckPumpOnce(time.Now()); n != 2 {
+			t.Errorf("RunAckPumpOnce with two exchanges: want 2, got %d", n)
+		}
+	})
 }
 
 // TestAckPump_NoSrcDropsObligation verifies that an obligation added
@@ -465,35 +475,37 @@ func TestAckPump_MultipleExchanges(t *testing.T) {
 // loopback waited 50 ms for a datagram (F-db021da0-37).
 func TestAckPump_NoSrcDropsObligation(t *testing.T) {
 	t.Parallel()
-	b, err := New(wbEmptySnapshotter, mdns.NewNoop(), Config{Listen: "127.0.0.1:0"}, nil)
-	if err != nil {
-		t.Fatalf("New: %v", err)
-	}
-	socket := useOwnedSocket(t, b)
-	if err := b.Start(t.Context()); err != nil {
-		t.Fatalf("Start: %v", err)
-	}
-	t.Cleanup(func() { _ = b.Stop(context.Background()) })
-	sock := socket()
-	tracker := mrp.NewAckTracker(0)
-	b.AttachAckTracker(tracker)
+	inBubble(t, func(t *testing.T) {
+		b, err := New(wbEmptySnapshotter, mdns.NewNoop(), Config{Listen: "127.0.0.1:0"}, nil)
+		if err != nil {
+			t.Fatalf("New: %v", err)
+		}
+		socket := useOwnedSocketOn(t, b, newTestNet())
+		if err := b.Start(t.Context()); err != nil {
+			t.Fatalf("Start: %v", err)
+		}
+		t.Cleanup(func() { _ = b.Stop(context.Background()) })
+		sock := socket()
+		tracker := mrp.NewAckTracker(0)
+		b.AttachAckTracker(tracker)
 
-	// Add an obligation directly to the tracker — no src in exchangeSrcs.
-	const (
-		exchangeID uint16 = 77
-		msgCounter uint32 = 1234
-	)
-	tracker.Owe(msgCounter, 0, exchangeID, false, time.Now())
-	before := sock.writes.Load()
+		// Add an obligation directly to the tracker — no src in exchangeSrcs.
+		const (
+			exchangeID uint16 = 77
+			msgCounter uint32 = 1234
+		)
+		tracker.Owe(msgCounter, 0, exchangeID, false, time.Now())
+		before := sock.writes.Load()
 
-	// Pump should drain the obligation (returns 1) but not send to any peer.
-	n := b.RunAckPumpOnce(time.Now())
-	if n != 1 {
-		t.Errorf("RunAckPumpOnce: want 1 (drained), got %d", n)
-	}
-	if sent := sock.writes.Load() - before; sent != 0 {
-		t.Errorf("the pump sent %d datagram(s) for an obligation without a route; emitStandaloneAck should have dropped it", sent)
-	}
+		// Pump should drain the obligation (returns 1) but not send to any peer.
+		n := b.RunAckPumpOnce(time.Now())
+		if n != 1 {
+			t.Errorf("RunAckPumpOnce: want 1 (drained), got %d", n)
+		}
+		if sent := sock.writes.Load() - before; sent != 0 {
+			t.Errorf("the pump sent %d datagram(s) for an obligation without a route; emitStandaloneAck should have dropped it", sent)
+		}
+	})
 }
 
 // TestTickOutboundReliable_NilListener verifies that tickOutboundReliable
@@ -535,56 +547,58 @@ func TestTickOutboundReliable_NilListener(t *testing.T) {
 // requiresAck → sendStandaloneAckForMessage immediately).
 func TestAckPump_ExpediteDuplicateAck(t *testing.T) {
 	t.Parallel()
-	b := newStartedBridge(t)
-	tracker := mrp.NewAckTracker(mrp.DefaultStandaloneAckDelay)
-	b.AttachAckTracker(tracker)
+	inBubble(t, func(t *testing.T) {
+		b, nw := newStartedBridgeNet(t)
+		tracker := mrp.NewAckTracker(mrp.DefaultStandaloneAckDelay)
+		b.AttachAckTracker(tracker)
 
-	peerConn, peerAddr := openPeerSocket(t)
-	defer peerConn.Close()
+		peerConn, peerAddr := openPeerSocket(t, nw)
+		defer peerConn.Close()
 
-	const (
-		exchangeID uint16 = 88
-		msgCounter uint32 = 0x4242
-	)
-	proto := buildNeedsAckProto(exchangeID, msgCounter)
-	hdr := buildMsgHdr(msgCounter)
+		const (
+			exchangeID uint16 = 88
+			msgCounter uint32 = 0x4242
+		)
+		proto := buildNeedsAckProto(exchangeID, msgCounter)
+		hdr := buildMsgHdr(msgCounter)
 
-	b.owedInboundAck(peerAddr, hdr, proto)
+		b.owedInboundAck(peerAddr, hdr, proto)
 
-	// Negative control: the grace window has not elapsed, so an immediate
-	// pump pass must emit nothing.
-	if n := b.RunAckPumpOnce(time.Now()); n != 0 {
-		t.Fatalf("RunAckPumpOnce before expedite: want 0 (grace window not elapsed), got %d", n)
-	}
+		// Negative control: the grace window has not elapsed, so an immediate
+		// pump pass must emit nothing.
+		if n := b.RunAckPumpOnce(time.Now()); n != 0 {
+			t.Fatalf("RunAckPumpOnce before expedite: want 0 (grace window not elapsed), got %d", n)
+		}
 
-	// Simulate the duplicate-retransmit path: expedite, then pump.
-	b.expediteDuplicateAck(0, exchangeID, true)
-	if n := b.RunAckPumpOnce(time.Now()); n != 1 {
-		t.Fatalf("RunAckPumpOnce after expedite: want 1, got %d", n)
-	}
+		// Simulate the duplicate-retransmit path: expedite, then pump.
+		b.expediteDuplicateAck(0, exchangeID, true)
+		if n := b.RunAckPumpOnce(time.Now()); n != 1 {
+			t.Fatalf("RunAckPumpOnce after expedite: want 1, got %d", n)
+		}
 
-	if err := peerConn.SetReadDeadline(time.Now().Add(200 * time.Millisecond)); err != nil {
-		t.Fatalf("SetReadDeadline: %v", err)
-	}
-	buf := make([]byte, 512)
-	nRead, _, err := peerConn.ReadFromUDP(buf)
-	if err != nil {
-		t.Fatalf("ReadFromUDP: %v (no StandaloneAck datagram received)", err)
-	}
-	_, hdrLen, err := message.UnmarshalHeader(buf[:nRead])
-	if err != nil {
-		t.Fatalf("UnmarshalHeader: %v", err)
-	}
-	rxProto, _, err := message.UnmarshalProtocolHeader(buf[hdrLen:nRead])
-	if err != nil {
-		t.Fatalf("UnmarshalProtocolHeader: %v", err)
-	}
-	if rxProto.Opcode != mrp.StandaloneAckOpcode {
-		t.Errorf("Opcode = 0x%02X, want StandaloneAckOpcode (0x%02X)", rxProto.Opcode, mrp.StandaloneAckOpcode)
-	}
-	if rxProto.AckCounter != msgCounter {
-		t.Errorf("AckCounter = %d, want %d", rxProto.AckCounter, msgCounter)
-	}
+		if err := peerConn.SetReadDeadline(time.Now().Add(200 * time.Millisecond)); err != nil {
+			t.Fatalf("SetReadDeadline: %v", err)
+		}
+		buf := make([]byte, 512)
+		nRead, _, err := peerConn.ReadFromUDP(buf)
+		if err != nil {
+			t.Fatalf("ReadFromUDP: %v (no StandaloneAck datagram received)", err)
+		}
+		_, hdrLen, err := message.UnmarshalHeader(buf[:nRead])
+		if err != nil {
+			t.Fatalf("UnmarshalHeader: %v", err)
+		}
+		rxProto, _, err := message.UnmarshalProtocolHeader(buf[hdrLen:nRead])
+		if err != nil {
+			t.Fatalf("UnmarshalProtocolHeader: %v", err)
+		}
+		if rxProto.Opcode != mrp.StandaloneAckOpcode {
+			t.Errorf("Opcode = 0x%02X, want StandaloneAckOpcode (0x%02X)", rxProto.Opcode, mrp.StandaloneAckOpcode)
+		}
+		if rxProto.AckCounter != msgCounter {
+			t.Errorf("AckCounter = %d, want %d", rxProto.AckCounter, msgCounter)
+		}
+	})
 }
 
 // TestAckPump_ExpediteDuplicateAck_UnknownObligationNoOp verifies that
@@ -593,14 +607,16 @@ func TestAckPump_ExpediteDuplicateAck(t *testing.T) {
 // duplicate arriving without a prior owedInboundAck registration would take.
 func TestAckPump_ExpediteDuplicateAck_UnknownObligationNoOp(t *testing.T) {
 	t.Parallel()
-	b := newStartedBridge(t)
-	tracker := mrp.NewAckTracker(mrp.DefaultStandaloneAckDelay)
-	b.AttachAckTracker(tracker)
+	inBubble(t, func(t *testing.T) {
+		b := newStartedBridge(t)
+		tracker := mrp.NewAckTracker(mrp.DefaultStandaloneAckDelay)
+		b.AttachAckTracker(tracker)
 
-	b.expediteDuplicateAck(0, 4242, true)
-	if n := b.RunAckPumpOnce(time.Now()); n != 0 {
-		t.Errorf("RunAckPumpOnce after expediting an unknown obligation: want 0, got %d", n)
-	}
+		b.expediteDuplicateAck(0, 4242, true)
+		if n := b.RunAckPumpOnce(time.Now()); n != 0 {
+			t.Errorf("RunAckPumpOnce after expediting an unknown obligation: want 0, got %d", n)
+		}
+	})
 }
 
 // TestAckPump_PeerAckLeavesTheAckTheBridgeOwes: a peer's acknowledgement
@@ -610,37 +626,39 @@ func TestAckPump_ExpediteDuplicateAck_UnknownObligationNoOp(t *testing.T) {
 // acknowledgements, which only the bridge's own acknowledgement ends.
 func TestAckPump_PeerAckLeavesTheAckTheBridgeOwes(t *testing.T) {
 	t.Parallel()
-	b := newStartedBridge(t)
-	tracker := mrp.NewAckTracker(0)
-	b.AttachAckTracker(tracker)
+	inBubble(t, func(t *testing.T) {
+		b := newStartedBridge(t)
+		tracker := mrp.NewAckTracker(0)
+		b.AttachAckTracker(tracker)
 
-	const (
-		exchangeID uint16 = 55
-		msgCounter uint32 = 500
-	)
+		const (
+			exchangeID uint16 = 55
+			msgCounter uint32 = 500
+		)
 
-	// The bridge owes an acknowledgement on the exchange. The inbound
-	// StandaloneAck below carries Initiator=false (the peer is responding
-	// on an exchange WE opened), so our role on that exchange is
-	// initiator=true — the obligation is keyed the same way.
-	tracker.Owe(msgCounter, 0, exchangeID, true, time.Now())
-	if tracker.Pending() != 1 {
-		t.Fatalf("pre-condition: tracker.Pending() = %d, want 1", tracker.Pending())
-	}
+		// The bridge owes an acknowledgement on the exchange. The inbound
+		// StandaloneAck below carries Initiator=false (the peer is responding
+		// on an exchange WE opened), so our role on that exchange is
+		// initiator=true — the obligation is keyed the same way.
+		tracker.Owe(msgCounter, 0, exchangeID, true, time.Now())
+		if tracker.Pending() != 1 {
+			t.Fatalf("pre-condition: tracker.Pending() = %d, want 1", tracker.Pending())
+		}
 
-	proto := message.ProtocolHeader{
-		ProtocolID: mrp.SecureChannelProtocolID,
-		Opcode:     mrp.StandaloneAckOpcode,
-		ExchangeID: exchangeID,
-		HasAck:     true,
-		AckCounter: msgCounter,
-	}
-	hdr := buildMsgHdr(1)
-	_ = b.dispatchSecureChannel(loopbackSrc(), hdr, proto, nil)
+		proto := message.ProtocolHeader{
+			ProtocolID: mrp.SecureChannelProtocolID,
+			Opcode:     mrp.StandaloneAckOpcode,
+			ExchangeID: exchangeID,
+			HasAck:     true,
+			AckCounter: msgCounter,
+		}
+		hdr := buildMsgHdr(1)
+		_ = b.dispatchSecureChannel(loopbackSrc(), hdr, proto, nil)
 
-	if tracker.Pending() != 1 {
-		t.Errorf("tracker.Pending() = %d after the peer's acknowledgement; want 1 — the acknowledgement the bridge owes is still owed", tracker.Pending())
-	}
+		if tracker.Pending() != 1 {
+			t.Errorf("tracker.Pending() = %d after the peer's acknowledgement; want 1 — the acknowledgement the bridge owes is still owed", tracker.Pending())
+		}
+	})
 }
 
 // startIdlePump runs the ACK pump of a bridge on a fake clock with an
@@ -741,31 +759,33 @@ func TestUnsecuredStandaloneAckCarriesOneNodeID(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
-			b := newStartedBridge(t)
-			b.AttachAckTracker(mrp.NewAckTracker(0))
-			peerConn, peerAddr := openPeerSocket(t)
-			defer peerConn.Close()
-			b.owedInboundAck(peerAddr, &c.hdr, buildNeedsAckProto(88, c.hdr.MessageCounter))
-			if n := b.RunAckPumpOnce(time.Now().Add(time.Second)); n != 1 {
-				t.Fatalf("RunAckPumpOnce = %d, want 1", n)
-			}
-			_ = peerConn.SetReadDeadline(time.Now().Add(time.Second))
-			buf := make([]byte, 512)
-			n, _, err := peerConn.ReadFromUDP(buf)
-			if err != nil {
-				t.Fatal(err)
-			}
-			got, _, err := message.UnmarshalHeader(buf[:n])
-			if err != nil {
-				t.Fatal(err)
-			}
-			hasDest := got.DestSize == message.DestNodeID
-			if hasDest != c.wantDest || got.HasSourceNodeID == c.wantDest {
-				t.Fatalf("destination %v, source %v; want exactly the %s", hasDest, got.HasSourceNodeID, map[bool]string{true: "destination", false: "source"}[c.wantDest])
-			}
-			if id := map[bool]uint64{true: got.DestNodeID, false: got.SourceNodeID}[c.wantDest]; id != c.node {
-				t.Fatalf("node id %#x, want %#x", id, c.node)
-			}
+			inBubble(t, func(t *testing.T) {
+				b, nw := newStartedBridgeNet(t)
+				b.AttachAckTracker(mrp.NewAckTracker(0))
+				peerConn, peerAddr := openPeerSocket(t, nw)
+				defer peerConn.Close()
+				b.owedInboundAck(peerAddr, &c.hdr, buildNeedsAckProto(88, c.hdr.MessageCounter))
+				if n := b.RunAckPumpOnce(time.Now().Add(time.Second)); n != 1 {
+					t.Fatalf("RunAckPumpOnce = %d, want 1", n)
+				}
+				_ = peerConn.SetReadDeadline(time.Now().Add(time.Second))
+				buf := make([]byte, 512)
+				n, _, err := peerConn.ReadFromUDP(buf)
+				if err != nil {
+					t.Fatal(err)
+				}
+				got, _, err := message.UnmarshalHeader(buf[:n])
+				if err != nil {
+					t.Fatal(err)
+				}
+				hasDest := got.DestSize == message.DestNodeID
+				if hasDest != c.wantDest || got.HasSourceNodeID == c.wantDest {
+					t.Fatalf("destination %v, source %v; want exactly the %s", hasDest, got.HasSourceNodeID, map[bool]string{true: "destination", false: "source"}[c.wantDest])
+				}
+				if id := map[bool]uint64{true: got.DestNodeID, false: got.SourceNodeID}[c.wantDest]; id != c.node {
+					t.Fatalf("node id %#x, want %#x", id, c.node)
+				}
+			})
 		})
 	}
 }

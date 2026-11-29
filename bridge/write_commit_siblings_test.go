@@ -108,39 +108,45 @@ func TestWriteCommitSiblingsReportedOnceBesideAHostNotifier(t *testing.T) {
 	}
 	t.Run("FanControl PercentSetting, the host notifies inside ApplyFanSettings", func(t *testing.T) {
 		t.Parallel()
-		fan(t, true)
+		inBubble(t, func(t *testing.T) {
+			fan(t, true)
+		})
 	})
 	// Without a host notification only the commit's names report the
 	// siblings.
 	t.Run("FanControl PercentSetting, a host that does not notify", func(t *testing.T) {
 		t.Parallel()
-		fan(t, false)
+		inBubble(t, func(t *testing.T) {
+			fan(t, false)
+		})
 	})
 
 	t.Run("WindowCovering Mode, the endpoint source notifies after the write", func(t *testing.T) {
 		t.Parallel()
-		srv, err := cover.New(cover.Config{FeatureMap: uint32(wcdef.FeatureLift | wcdef.FeaturePositionAwareLift)})
-		if err != nil {
-			t.Fatal(err)
-		}
-		const windowCovering = 0x0202
-		n := &hostNotifier{}
-		h := newNotifyingAppHarness(t, notifyingAppDevice{appDevice{deviceType: windowCovering, servers: []contract.ClusterServer{srv}}, n})
-		epID := h.endpoints[windowCovering]
-		w := watchCluster(t, h, epID, wcdef.ClusterID)
-		writeThenNotify := func() {
-			write(h, epID, wcdef.ClusterID, wcdef.AttrMode, uint64(wcdef.ModeMotorDirectionReversed))()
-			n.fire()
-		}
-		advanced, reports := w.stepAll(writeThenNotify, wcdef.AttrMode, wcdef.AttrConfigStatus)
-		if advanced != 1 || reports[wcdef.AttrMode] != 1 || reports[wcdef.AttrConfigStatus] != 1 {
-			t.Errorf("the Mode write: DataVersion advanced %d, Mode reported %d times, ConfigStatus %d; want 1, 1 and 1",
-				advanced, reports[wcdef.AttrMode], reports[wcdef.AttrConfigStatus])
-		}
-		advanced, reports = w.stepAll(n.fire, wcdef.AttrMode, wcdef.AttrConfigStatus)
-		if advanced != 0 || len(reports) != 0 {
-			t.Errorf("a later notification that moved nothing: DataVersion advanced %d, reports %v; want none", advanced, reports)
-		}
+		inBubble(t, func(t *testing.T) {
+			srv, err := cover.New(cover.Config{FeatureMap: uint32(wcdef.FeatureLift | wcdef.FeaturePositionAwareLift)})
+			if err != nil {
+				t.Fatal(err)
+			}
+			const windowCovering = 0x0202
+			n := &hostNotifier{}
+			h := newNotifyingAppHarness(t, notifyingAppDevice{appDevice{deviceType: windowCovering, servers: []contract.ClusterServer{srv}}, n})
+			epID := h.endpoints[windowCovering]
+			w := watchCluster(t, h, epID, wcdef.ClusterID)
+			writeThenNotify := func() {
+				write(h, epID, wcdef.ClusterID, wcdef.AttrMode, uint64(wcdef.ModeMotorDirectionReversed))()
+				n.fire()
+			}
+			advanced, reports := w.stepAll(writeThenNotify, wcdef.AttrMode, wcdef.AttrConfigStatus)
+			if advanced != 1 || reports[wcdef.AttrMode] != 1 || reports[wcdef.AttrConfigStatus] != 1 {
+				t.Errorf("the Mode write: DataVersion advanced %d, Mode reported %d times, ConfigStatus %d; want 1, 1 and 1",
+					advanced, reports[wcdef.AttrMode], reports[wcdef.AttrConfigStatus])
+			}
+			advanced, reports = w.stepAll(n.fire, wcdef.AttrMode, wcdef.AttrConfigStatus)
+			if advanced != 0 || len(reports) != 0 {
+				t.Errorf("a later notification that moved nothing: DataVersion advanced %d, reports %v; want none", advanced, reports)
+			}
+		})
 	})
 }
 

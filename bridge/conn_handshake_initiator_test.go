@@ -20,43 +20,45 @@ import (
 // and only unique per initiator ([HandshakeKey]).
 func TestEvictedCASEResponderReleasesOnlyItsOwnConnectionHold(t *testing.T) {
 	t.Parallel()
-	b := newStartedBridgeWithSnapshotter(t, wbEmptySnapshotter)
-	b.AttachCaseHandler(sigma2ThenSuccessHandler{})
-	const exchange = uint16(0x0707)
-	type peer struct {
-		nodeID uint64
-		route  *connRoute
-	}
-	peers := []peer{{nodeID: 0xA1}, {nodeID: 0xB2}}
-	for i := range peers {
-		route, ok := b.routeFor(&fakeConn{}).(*connRoute)
-		if !ok {
-			t.Fatalf("route %T", route)
+	inBubble(t, func(t *testing.T) {
+		b := newStartedBridgeWithSnapshotter(t, wbEmptySnapshotter)
+		b.AttachCaseHandler(sigma2ThenSuccessHandler{})
+		const exchange = uint16(0x0707)
+		type peer struct {
+			nodeID uint64
+			route  *connRoute
 		}
-		peers[i].route = route
-		hdr := &message.Header{MessageCounter: 10, HasSourceNodeID: true, SourceNodeID: peers[i].nodeID}
-		proto := message.ProtocolHeader{
-			Initiator: true, NeedsAck: true, Opcode: mrp.SCOpcodeSigma1, ExchangeID: exchange, ProtocolID: mrp.SecureChannelProtocolID,
+		peers := []peer{{nodeID: 0xA1}, {nodeID: 0xB2}}
+		for i := range peers {
+			route, ok := b.routeFor(&fakeConn{}).(*connRoute)
+			if !ok {
+				t.Fatalf("route %T", route)
+			}
+			peers[i].route = route
+			hdr := &message.Header{MessageCounter: 10, HasSourceNodeID: true, SourceNodeID: peers[i].nodeID}
+			proto := message.ProtocolHeader{
+				Initiator: true, NeedsAck: true, Opcode: mrp.SCOpcodeSigma1, ExchangeID: exchange, ProtocolID: mrp.SecureChannelProtocolID,
+			}
+			if err := b.dispatchSecureChannel(route, hdr, proto, distinctSigma1(i)); err != nil { // a Sigma1 is held once across keys
+				t.Fatalf("Sigma1 of %#x: %v", peers[i].nodeID, err)
+			}
 		}
-		if err := b.dispatchSecureChannel(route, hdr, proto, distinctSigma1(i)); err != nil { // a Sigma1 is held once across keys
-			t.Fatalf("Sigma1 of %#x: %v", peers[i].nodeID, err)
+		held := func(r *connRoute) int {
+			b.routeBindMu.Lock()
+			defer b.routeBindMu.Unlock()
+			return r.liveHandshakesLocked(time.Now())
 		}
-	}
-	held := func(r *connRoute) int {
-		b.routeBindMu.Lock()
-		defer b.routeBindMu.Unlock()
-		return r.liveHandshakesLocked(time.Now())
-	}
-	for _, p := range peers {
-		if n := held(p.route); n != 1 {
-			t.Fatalf("connection of %#x holds %d handshakes after its Sigma1, want 1", p.nodeID, n)
+		for _, p := range peers {
+			if n := held(p.route); n != 1 {
+				t.Fatalf("connection of %#x holds %d handshakes after its Sigma1, want 1", p.nodeID, n)
+			}
 		}
-	}
-	b.ForgetSigma1Replied(HandshakeKey{InitiatorNodeID: peers[0].nodeID, ExchangeID: exchange})
-	if n := held(peers[0].route); n != 0 {
-		t.Errorf("connection of the evicted handshake holds %d handshakes, want 0", n)
-	}
-	if n := held(peers[1].route); n != 1 {
-		t.Errorf("connection of the other initiator's handshake holds %d handshakes, want 1: another initiator's eviction ended its hold", n)
-	}
+		b.ForgetSigma1Replied(HandshakeKey{InitiatorNodeID: peers[0].nodeID, ExchangeID: exchange})
+		if n := held(peers[0].route); n != 0 {
+			t.Errorf("connection of the evicted handshake holds %d handshakes, want 0", n)
+		}
+		if n := held(peers[1].route); n != 1 {
+			t.Errorf("connection of the other initiator's handshake holds %d handshakes, want 1: another initiator's eviction ended its hold", n)
+		}
+	})
 }

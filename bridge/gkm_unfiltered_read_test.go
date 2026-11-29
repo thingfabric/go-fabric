@@ -67,34 +67,36 @@ func fabricIndexesOf(t *testing.T, list tlvNode) []uint64 {
 // and NOCs follow here.
 func TestGroupKeyManagementUnfilteredReadsCoverEveryFabric(t *testing.T) {
 	t.Parallel()
-	gh := newGroupsHarness(t, 2)
-	ctx := context.Background()
-	lamps := gh.lampIDs()
-	gh.provisionGroup(t, 0x0011, make([]byte, 16), 0x0101, "Own", lamps[0])
+	inBubble(t, func(t *testing.T) {
+		gh := newGroupsHarness(t, 2)
+		ctx := context.Background()
+		lamps := gh.lampIDs()
+		gh.provisionGroup(t, 0x0011, make([]byte, 16), 0x0101, "Own", lamps[0])
 
-	other := addHarnessFabric(t, gh.store, 0x0000_0000_0000_0BAD, [8]byte{9, 9, 9, 9, 9, 9, 9, 9})
-	if err := gh.store.SetGroupKeyMapping(ctx, store.GroupKeyMapping{FabricIndex: other, GroupID: 0x0202, GroupKeySetID: 0x0022}); err != nil {
-		t.Fatal(err)
-	}
-	if err := gh.groups.AddEndpointForGroup(ctx, other, 0x0202, lamps[1], "Other"); err != nil {
-		t.Fatal(err)
-	}
+		other := addHarnessFabric(t, gh.store, 0x0000_0000_0000_0BAD, [8]byte{9, 9, 9, 9, 9, 9, 9, 9})
+		if err := gh.store.SetGroupKeyMapping(ctx, store.GroupKeyMapping{FabricIndex: other, GroupID: 0x0202, GroupKeySetID: 0x0022}); err != nil {
+			t.Fatal(err)
+		}
+		if err := gh.groups.AddEndpointForGroup(ctx, other, 0x0202, lamps[1], "Other"); err != nil {
+			t.Fatal(err)
+		}
 
-	for _, attr := range []uint32{0x0000, 0x0001} { // GroupKeyMap, GroupTable
-		filtered := fabricIndexesOf(t, gh.readAttributeData(t, 0, gkmCluster, attr, true))
-		if !slices.Equal(filtered, []uint64{uint64(gh.fabric)}) {
-			t.Errorf("attribute 0x%04X fabric-filtered: fabrics %v, want only %d", attr, filtered, gh.fabric)
+		for _, attr := range []uint32{0x0000, 0x0001} { // GroupKeyMap, GroupTable
+			filtered := fabricIndexesOf(t, gh.readAttributeData(t, 0, gkmCluster, attr, true))
+			if !slices.Equal(filtered, []uint64{uint64(gh.fabric)}) {
+				t.Errorf("attribute 0x%04X fabric-filtered: fabrics %v, want only %d", attr, filtered, gh.fabric)
+			}
+			all := fabricIndexesOf(t, gh.readAttributeData(t, 0, gkmCluster, attr, false))
+			if !slices.Equal(all, []uint64{uint64(gh.fabric), uint64(other)}) {
+				t.Errorf("attribute 0x%04X unfiltered: fabrics %v, want [%d %d]", attr, all, gh.fabric, other)
+			}
 		}
-		all := fabricIndexesOf(t, gh.readAttributeData(t, 0, gkmCluster, attr, false))
-		if !slices.Equal(all, []uint64{uint64(gh.fabric), uint64(other)}) {
-			t.Errorf("attribute 0x%04X unfiltered: fabrics %v, want [%d %d]", attr, all, gh.fabric, other)
+		// The other fabric's entries go out whole: no field of either struct
+		// is fabric-sensitive.
+		table := gh.readAttributeData(t, 0, gkmCluster, 0x0001, false)
+		foreign := table.Children[1]
+		if foreign.mustChild(t, 1).El.Uint != 0x0202 || foreign.mustChild(t, 3).El.String != "Other" {
+			t.Errorf("foreign GroupTable entry lost its fields: %+v", foreign)
 		}
-	}
-	// The other fabric's entries go out whole: no field of either struct
-	// is fabric-sensitive.
-	table := gh.readAttributeData(t, 0, gkmCluster, 0x0001, false)
-	foreign := table.Children[1]
-	if foreign.mustChild(t, 1).El.Uint != 0x0202 || foreign.mustChild(t, 3).El.String != "Other" {
-		t.Errorf("foreign GroupTable entry lost its fields: %+v", foreign)
-	}
+	})
 }

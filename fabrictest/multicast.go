@@ -9,6 +9,8 @@ import (
 	"net"
 	"net/netip"
 	"slices"
+
+	"thingfabric.dev/go-fabric/internal/memnet"
 )
 
 // The multicast model. A host's socket joins and leaves IPv6 multicast
@@ -91,7 +93,7 @@ func (n *Network) join(s *socket, group net.IP) error {
 			return err
 		}
 	}
-	host := s.key.Addr()
+	host := s.AddrPort().Addr()
 	n.mu.Lock()
 	set := n.members[host]
 	if set == nil {
@@ -102,7 +104,7 @@ func (n *Network) join(s *socket, group net.IP) error {
 	set[g] = struct{}{}
 	n.mu.Unlock()
 	if !had {
-		n.reportMembership(MembershipChange{Host: cloneAddr(s.local), Group: net.IP(g.AsSlice()), Join: true})
+		n.reportMembership(MembershipChange{Host: s.UDPAddr(), Group: net.IP(g.AsSlice()), Join: true})
 	}
 	return nil
 }
@@ -114,13 +116,13 @@ func (n *Network) leave(s *socket, group net.IP) error {
 	if !ok {
 		return fmt.Errorf("fabrictest: %v is not an IPv6 multicast address", group)
 	}
-	host := s.key.Addr()
+	host := s.AddrPort().Addr()
 	n.mu.Lock()
 	_, had := n.members[host][g]
 	delete(n.members[host], g)
 	n.mu.Unlock()
 	if had {
-		n.reportMembership(MembershipChange{Host: cloneAddr(s.local), Group: net.IP(g.AsSlice()), Join: false})
+		n.reportMembership(MembershipChange{Host: s.UDPAddr(), Group: net.IP(g.AsSlice()), Join: false})
 	}
 	return nil
 }
@@ -189,7 +191,7 @@ func (n *Network) Members(group net.IP) int {
 
 // groupsOf is the groups the host of addr holds, sorted.
 func (n *Network) groupsOf(addr *net.UDPAddr) []net.IP {
-	key, ok := addrPort(addr)
+	key, ok := memnet.AddrPort(addr)
 	if !ok {
 		return nil
 	}
@@ -205,16 +207,16 @@ func (n *Network) groupsOf(addr *net.UDPAddr) []net.IP {
 
 // memberSockets is the open socket on port of every host that holds
 // group, for a datagram sent to the group.
-func (n *Network) memberSockets(group netip.Addr, port uint16) []*socket {
+func (n *Network) memberSockets(group netip.Addr, port uint16) []*memnet.Conn {
 	n.mu.Lock()
 	defer n.mu.Unlock()
-	var out []*socket
+	var out []*memnet.Conn
 	for host, set := range n.members {
 		if _, in := set[group]; !in {
 			continue
 		}
-		if s := n.sockets[netip.AddrPortFrom(host, port)]; s != nil {
-			out = append(out, s)
+		if c := n.core.Lookup(netip.AddrPortFrom(host, port)); c != nil {
+			out = append(out, c)
 		}
 	}
 	return out
@@ -235,20 +237,16 @@ func (d *Device) MulticastGroups() []net.IP {
 // JoinGroup is the socket's membership surface the production listener
 // delegates to (transport/udp Listener.JoinGroup).
 func (s *socket) JoinGroup(group net.IP) error {
-	select {
-	case <-s.done:
+	if s.Closed() {
 		return net.ErrClosed
-	default:
 	}
 	return s.net.join(s, group)
 }
 
 // LeaveGroup is the counterpart of [socket.JoinGroup].
 func (s *socket) LeaveGroup(group net.IP) error {
-	select {
-	case <-s.done:
+	if s.Closed() {
 		return net.ErrClosed
-	default:
 	}
 	return s.net.leave(s, group)
 }
@@ -266,11 +264,9 @@ func (s *socket) SendMulticast(group net.IP, port int, payload []byte) error {
 	if _, ok := groupKey(group); !ok {
 		return fmt.Errorf("fabrictest: %v is not an IPv6 multicast address", group)
 	}
-	select {
-	case <-s.done:
+	if s.Closed() {
 		return net.ErrClosed
-	default:
 	}
-	s.net.send(s.local, &net.UDPAddr{IP: slices.Clone(group), Port: port}, payload)
+	s.net.send(s.UDPAddr(), &net.UDPAddr{IP: slices.Clone(group), Port: port}, payload)
 	return nil
 }

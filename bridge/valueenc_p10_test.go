@@ -54,30 +54,32 @@ func TestMalformedHostElementCostsItsPathOnReadP10(t *testing.T) {
 	for i, kind := range []string{"anonymous member of a Structure", "context-tagged member of an Array"} {
 		t.Run(kind, func(t *testing.T) {
 			t.Parallel()
-			// Declared to the tripwire (P10S-test-7202): the bridge encodes
-			// the value for the report, for change detection and for the log.
-			enc := tlv.NewEncoder()
-			malformedValueP10{kind: kind}.EncodeTLV(enc, tlv.AnonymousTag())
-			element, err := enc.Bytes()
-			if err != nil {
-				t.Fatal(err)
-			}
-			valueenc.ExpectMalformed(element)
-			b, logs := newLoggedBridgeW625(t, &malformedServerP10{kind: kind})
-			peerConn, peerAddr := newSubscribeTestPeer(t)
-			sent := answerAndDecodeW625(t, b, peerConn)
-			hdr := &message.Header{SessionID: paseTestSessionID, MessageCounter: uint32(900 + i)}
-			proto := message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeReadRequest, ExchangeID: uint16(0x6402 + i), Initiator: true}
-			req := im.ReadRequest{AttributeRequests: []im.ConcreteAttributePath{
-				{Endpoint: 0, HasEndpoint: true, Cluster: 0x0006, HasCluster: true, Attribute: 0, HasAttribute: true},
-				{Endpoint: 0, HasEndpoint: true, Cluster: 0x0006, HasCluster: true, Attribute: 1, HasAttribute: true},
-			}}
-			if err := b.dispatchReadRequest(context.Background(), peerAddr, hdr, proto, b.Dispatcher(), req); err != nil {
-				t.Fatalf("dispatchReadRequest: %v", err)
-			}
-			rd := nextSentW625(t, sent, im.OpcodeReportData).report
-			checkFailedAttributeW625(t, "read", rd.Reports)
-			waitLogW625(t, logs, encodeFailedLogW625)
+			inBubble(t, func(t *testing.T) {
+				// Declared to the tripwire (P10S-test-7202): the bridge encodes
+				// the value for the report, for change detection and for the log.
+				enc := tlv.NewEncoder()
+				malformedValueP10{kind: kind}.EncodeTLV(enc, tlv.AnonymousTag())
+				element, err := enc.Bytes()
+				if err != nil {
+					t.Fatal(err)
+				}
+				valueenc.ExpectMalformed(element)
+				b, logs, nw := newLoggedBridgeW625(t, &malformedServerP10{kind: kind})
+				peerConn, peerAddr := newSubscribeTestPeer(t, nw)
+				sent := answerAndDecodeW625(t, b, peerConn)
+				hdr := &message.Header{SessionID: paseTestSessionID, MessageCounter: uint32(900 + i)}
+				proto := message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeReadRequest, ExchangeID: uint16(0x6402 + i), Initiator: true}
+				req := im.ReadRequest{AttributeRequests: []im.ConcreteAttributePath{
+					{Endpoint: 0, HasEndpoint: true, Cluster: 0x0006, HasCluster: true, Attribute: 0, HasAttribute: true},
+					{Endpoint: 0, HasEndpoint: true, Cluster: 0x0006, HasCluster: true, Attribute: 1, HasAttribute: true},
+				}}
+				if err := b.dispatchReadRequest(context.Background(), peerAddr, hdr, proto, b.Dispatcher(), req); err != nil {
+					t.Fatalf("dispatchReadRequest: %v", err)
+				}
+				rd := nextSentW625(t, sent, im.OpcodeReportData).report
+				checkFailedAttributeW625(t, "read", rd.Reports)
+				waitLogW625(t, logs, encodeFailedLogW625)
+			})
 		})
 	}
 }

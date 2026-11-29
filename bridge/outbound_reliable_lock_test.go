@@ -24,22 +24,21 @@ func TestOutboundReliable_TickSendsWithoutTheLock(t *testing.T) {
 	var sent []byte
 	send := func(_ net.Addr, payload []byte) error {
 		sent = append(sent, payload[0])
+		// Tick sends with the lock released: the tracker's lock is free
+		// here. Under the lock TryLock fails — a deterministic signal,
+		// where an Ack taken here would deadlock.
+		if !tr.mu.TryLock() {
+			t.Error("Tick holds the tracker's lock while it sends")
+			return nil
+		}
+		tr.mu.Unlock()
 		// The Ack of both messages lands while the first resend is on
-		// the socket: under the lock this would deadlock.
+		// the socket.
 		tr.Ack(0, 7)
 		tr.Ack(0, 8)
 		return nil
 	}
-	done := make(chan struct{})
-	go func() {
-		tr.Tick(now.Add(time.Second), send)
-		close(done)
-	}()
-	select {
-	case <-done:
-	case <-time.After(10 * time.Second): // a held lock never releases: this bound only names the failure
-		t.Fatal("Tick holds the tracker's lock while it sends")
-	}
+	tr.Tick(now.Add(time.Second), send)
 	if len(sent) != 1 {
 		t.Fatalf("resent %x, want only the first: the second was acknowledged before its turn", sent)
 	}

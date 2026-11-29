@@ -5,7 +5,6 @@ package bridge_test
 
 import (
 	"context"
-	"runtime"
 	"testing"
 	"time"
 
@@ -42,6 +41,7 @@ type hostRig struct {
 	sessions *operational.Manager
 	gc       *core.GeneralCommissioning
 	clk      *clocktest.Fake
+	closed   chan uint16
 }
 
 func newHostRig(t *testing.T) *hostRig {
@@ -83,7 +83,8 @@ func newHostRig(t *testing.T) *hostRig {
 		return e.IsPASE(), true
 	}))
 	b.AttachAckTracker(mrp.NewAckTracker(mrp.DefaultStandaloneAckDelay))
-	b.AttachSessionRegistry(sessions)
+	r.closed = make(chan uint16, 16)
+	b.AttachSessionRegistry(signallingRegistry{Manager: sessions, closed: r.closed})
 	b.AttachRootClusters([]contract.ClusterServer{gc})
 
 	vc, err := spake2.NewVerifierContext(hostPasscode, hostSalt, hostIterations)
@@ -141,15 +142,36 @@ func (r *hostRig) commissioner(t *testing.T, fabricID uint64) *bridgetest.Commis
 	})
 }
 
-// waitFor yields until cond holds, failing after 10 s of real time.
-func waitFor(t *testing.T, what string, cond func() bool) {
+// signallingRegistry is the rig's session registry: the
+// operational.Manager, every method of it promoted, whose Close also
+// names the closed session on closed (without blocking: a full channel
+// drops it) — the event the test waits on instead of polling the
+// Manager. The rig stays on a kernel socket: bridgetest.Dial reaches the
+// bridge over one (#654, decision 6).
+type signallingRegistry struct {
+	*operational.Manager
+	closed chan uint16
+}
+
+func (r signallingRegistry) Close(sessionID uint16) error {
+	err := r.Manager.Close(sessionID)
+	select {
+	case r.closed <- sessionID:
+	default:
+	}
+	return err
+}
+
+// awaitPASEClosed waits until the registry holds no PASE session, woken
+// by each session the bridge closes; ctx bounds the wait.
+func (r *hostRig) awaitPASEClosed(ctx context.Context, t *testing.T, what string) {
 	t.Helper()
-	deadline := time.Now().Add(10 * time.Second)
-	for !cond() {
-		if time.Now().After(deadline) {
-			t.Fatalf("timed out waiting for %s", what)
+	for len(r.sessions.PASESessionIDs()) != 0 {
+		select {
+		case <-r.closed:
+		case <-ctx.Done():
+			t.Fatalf("%s: %v", what, ctx.Err())
 		}
-		runtime.Gosched()
 	}
 }
 
@@ -192,9 +214,7 @@ func TestHostWithoutTheFacadeBoundsAPASESession(t *testing.T) {
 
 	// The fail-safe expires: the bridge closes the PASE session.
 	r.clk.Advance(time.Duration(core.PaseSessionAutoArmSeconds+1) * time.Second)
-	waitFor(t, "the bridge to close the PASE session at the fail-safe's expiry", func() bool {
-		return len(r.sessions.PASESessionIDs()) == 0
-	})
+	r.awaitPASEClosed(ctx, t, "the bridge to close the PASE session at the fail-safe's expiry")
 	late, cancelLate := context.WithTimeout(ctx, 2*time.Second)
 	_, err = first.Read(late, breadcrumb)
 	cancelLate()

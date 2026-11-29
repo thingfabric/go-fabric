@@ -33,35 +33,37 @@ func (s *loadCountingStore) LoadServerSubscriptions(ctx context.Context) ([][]by
 // holds (review II, R2-C2-bound-0501).
 func TestSaveBoundsTheFabricWithoutLoadingRows(t *testing.T) {
 	t.Parallel()
-	b := newStartedBridge(t)
-	m := subscription.NewManager(subscription.Config{MaxSubscriptionsPerFabric: 3}, nil, nil)
-	b.AttachSubscriptionManager(m)
-	st := &loadCountingStore{Store: memstore.New()}
-	b.AttachSubscriptionStore(st)
-	b.beginSubscriptionRun()
-	st.loads.Store(0)
+	inBubble(t, func(t *testing.T) {
+		b := newStartedBridge(t)
+		m := subscription.NewManager(subscription.Config{MaxSubscriptionsPerFabric: 3}, nil, nil)
+		b.AttachSubscriptionManager(m)
+		st := &loadCountingStore{Store: memstore.New()}
+		b.AttachSubscriptionStore(st)
+		b.beginSubscriptionRun()
+		st.loads.Store(0)
 
-	save := func() uint32 {
-		id := liveSubscription(t, b, m, 0xA1, true)
-		b.persistSubscription(context.Background(), id)
-		return id
-	}
-	old := []uint32{save(), save(), save()}
-	// End them without terminating them: their rows stay, as a session
-	// loss leaves them.
-	for _, id := range old {
-		if err := m.Release(id); err != nil {
-			t.Fatal(err)
+		save := func() uint32 {
+			id := liveSubscription(t, b, m, 0xA1, true)
+			b.persistSubscription(context.Background(), id)
+			return id
 		}
-	}
-	b.restoreCreationOrder(context.Background(), nil)
-	n1, n2 := save(), save()
-	if n := st.loads.Load(); n != 0 {
-		t.Errorf("five saves and the order check loaded every row %d times, want 0", n)
-	}
-	if got, want := persistedIDs(t, st.Store), []uint32{old[2], n1, n2}; !slices.Equal(got, want) {
-		t.Fatalf("rows after the cap = %#x, want %#x", got, want)
-	}
+		old := []uint32{save(), save(), save()}
+		// End them without terminating them: their rows stay, as a session
+		// loss leaves them.
+		for _, id := range old {
+			if err := m.Release(id); err != nil {
+				t.Fatal(err)
+			}
+		}
+		b.restoreCreationOrder(context.Background(), nil)
+		n1, n2 := save(), save()
+		if n := st.loads.Load(); n != 0 {
+			t.Errorf("five saves and the order check loaded every row %d times, want 0", n)
+		}
+		if got, want := persistedIDs(t, st.Store), []uint32{old[2], n1, n2}; !slices.Equal(got, want) {
+			t.Fatalf("rows after the cap = %#x, want %#x", got, want)
+		}
+	})
 }
 
 // failingSaveStore refuses saves while fail is set.
@@ -82,18 +84,20 @@ func (s *failingSaveStore) SaveServerSubscription(ctx context.Context, id uint32
 // the rows again (review II, R2-C2-bound-0501).
 func TestFailedStoreWriteFallsBackToLoading(t *testing.T) {
 	t.Parallel()
-	b := newStartedBridge(t)
-	m := subscription.NewManager(subscription.Config{MaxSubscriptionsPerFabric: 3}, nil, nil)
-	b.AttachSubscriptionManager(m)
-	st := &failingSaveStore{loadCountingStore: loadCountingStore{Store: memstore.New()}}
-	b.AttachSubscriptionStore(st)
-	b.beginSubscriptionRun()
-	st.fail.Store(true)
-	b.persistSubscription(context.Background(), liveSubscription(t, b, m, 0xA1, true))
-	st.fail.Store(false)
-	st.loads.Store(0)
-	b.persistSubscription(context.Background(), liveSubscription(t, b, m, 0xA1, true))
-	if st.loads.Load() == 0 {
-		t.Error("the save after a failed one bounded the fabric from keys that may be wrong")
-	}
+	inBubble(t, func(t *testing.T) {
+		b := newStartedBridge(t)
+		m := subscription.NewManager(subscription.Config{MaxSubscriptionsPerFabric: 3}, nil, nil)
+		b.AttachSubscriptionManager(m)
+		st := &failingSaveStore{loadCountingStore: loadCountingStore{Store: memstore.New()}}
+		b.AttachSubscriptionStore(st)
+		b.beginSubscriptionRun()
+		st.fail.Store(true)
+		b.persistSubscription(context.Background(), liveSubscription(t, b, m, 0xA1, true))
+		st.fail.Store(false)
+		st.loads.Store(0)
+		b.persistSubscription(context.Background(), liveSubscription(t, b, m, 0xA1, true))
+		if st.loads.Load() == 0 {
+			t.Error("the save after a failed one bounded the fabric from keys that may be wrong")
+		}
+	})
 }

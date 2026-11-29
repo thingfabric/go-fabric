@@ -107,6 +107,13 @@ linters:
           - noctx
           - unparam
         path: _test\.go
+      # bridge's inBubble(t, func(t *testing.T) {...}) runs its body in a
+      # synctest bubble as synctest.Test does; the body is the test, not a
+      # helper, as a t.Run or synctest.Test body is (#654).
+      - linters:
+          - thelper
+        path: _test\.go
+        source: inBubble\(t, func\(t \*testing\.T\) \{
 issues:
   max-issues-per-linter: 0
   max-same-issues: 0

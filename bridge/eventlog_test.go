@@ -120,75 +120,77 @@ func TestBridge_EmitEvent_EventLogNumberConsistency(t *testing.T) {
 //	ReadRequest (EventPaths=[wildcard]) → ReportData (EventReports=[3 entries])
 func TestBridge_ReadEvent_ReturnsBufferedEvents(t *testing.T) {
 	t.Parallel()
-	b := newStartedBridge(t)
+	inBubble(t, func(t *testing.T) {
+		b := newStartedBridge(t)
 
-	// Emit three events before the ReadRequest arrives.
-	b.EmitEvent(0, 0x0028, 0x00, nil, contract.EventPriorityCritical) // StartUp
-	b.EmitEvent(0, 0x0033, 0x03, nil, contract.EventPriorityCritical) // BootReason
-	b.EmitEvent(1, 0x0039, 0x02, nil, contract.EventPriorityCritical) // ReachableChanged
+		// Emit three events before the ReadRequest arrives.
+		b.EmitEvent(0, 0x0028, 0x00, nil, contract.EventPriorityCritical) // StartUp
+		b.EmitEvent(0, 0x0033, 0x03, nil, contract.EventPriorityCritical) // BootReason
+		b.EmitEvent(1, 0x0039, 0x02, nil, contract.EventPriorityCritical) // ReachableChanged
 
-	// Encode a ReadRequest with a wildcard EventPath (no attribute requests).
-	// The TLV shape per Matter §10.6.4:
-	//   Struct {
-	//     [0] AttributeRequests = [] (array)   ← required even if empty
-	//     [1] EventRequests = [ List{} ]       ← wildcard EventPathIB
-	//     [3] FabricFiltered = false
-	//   }
-	enc := tlv.NewEncoder()
-	enc.StartStruct(tlv.AnonymousTag())
-	// AttributeRequests (tag 0) — empty array.
-	enc.StartArray(tlv.ContextTag(0))
-	_ = enc.EndContainer()
-	// EventRequests (tag 1) — one wildcard EventPathIB (empty list).
-	enc.StartArray(tlv.ContextTag(1))
-	enc.StartList(tlv.AnonymousTag())
-	_ = enc.EndContainer() // end EventPathIB
-	_ = enc.EndContainer() // end EventRequests array
-	// FabricFiltered (tag 3) = false.
-	enc.PutBool(tlv.ContextTag(3), false)
-	_ = enc.EndContainer() // end Struct
-	payload, err := enc.Bytes()
-	if err != nil {
-		t.Fatalf("encode ReadRequest: %v", err)
-	}
+		// Encode a ReadRequest with a wildcard EventPath (no attribute requests).
+		// The TLV shape per Matter §10.6.4:
+		//   Struct {
+		//     [0] AttributeRequests = [] (array)   ← required even if empty
+		//     [1] EventRequests = [ List{} ]       ← wildcard EventPathIB
+		//     [3] FabricFiltered = false
+		//   }
+		enc := tlv.NewEncoder()
+		enc.StartStruct(tlv.AnonymousTag())
+		// AttributeRequests (tag 0) — empty array.
+		enc.StartArray(tlv.ContextTag(0))
+		_ = enc.EndContainer()
+		// EventRequests (tag 1) — one wildcard EventPathIB (empty list).
+		enc.StartArray(tlv.ContextTag(1))
+		enc.StartList(tlv.AnonymousTag())
+		_ = enc.EndContainer() // end EventPathIB
+		_ = enc.EndContainer() // end EventRequests array
+		// FabricFiltered (tag 3) = false.
+		enc.PutBool(tlv.ContextTag(3), false)
+		_ = enc.EndContainer() // end Struct
+		payload, err := enc.Bytes()
+		if err != nil {
+			t.Fatalf("encode ReadRequest: %v", err)
+		}
 
-	// Dispatch through the bridge (SessionID=0 = unsecured; the dispatch
-	// path handles this without decryption, and the bridge writes the
-	// reply to the loopback addr which is reachable in the test env).
-	hdr := buildHeader(0, 1)
-	protoHdr := buildProtocolHeader(im.InteractionModelProtocolID, im.OpcodeReadRequest)
-	datagram := buildDatagram(hdr, protoHdr, payload)
-	src := loopbackSrc()
+		// Dispatch through the bridge (SessionID=0 = unsecured; the dispatch
+		// path handles this without decryption, and the bridge writes the
+		// reply to the loopback addr which is reachable in the test env).
+		hdr := buildHeader(0, 1)
+		protoHdr := buildProtocolHeader(im.InteractionModelProtocolID, im.OpcodeReadRequest)
+		datagram := buildDatagram(hdr, protoHdr, payload)
+		src := loopbackSrc()
 
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
 
-	// dispatch returns nil when the reply is sent successfully.
-	if err := b.dispatch(ctx, datagram, src); err != nil {
-		// Reply-send errors to loopback are acceptable in a test env
-		// (the bridge may not have a route to the ephemeral loopback
-		// port). What matters is that the EventRequests were evaluated.
-		// Fall through and check the EventLog instead.
-		t.Logf("dispatch: %v (expected in test env; checking EventLog)", err)
-	}
+		// dispatch returns nil when the reply is sent successfully.
+		if err := b.dispatch(ctx, datagram, src); err != nil {
+			// Reply-send errors to loopback are acceptable in a test env
+			// (the bridge may not have a route to the ephemeral loopback
+			// port). What matters is that the EventRequests were evaluated.
+			// Fall through and check the EventLog instead.
+			t.Logf("dispatch: %v (expected in test env; checking EventLog)", err)
+		}
 
-	// Regardless of whether the reply send succeeded, the EventLog must
-	// have the three emitted events buffered.
-	records := b.EventLog().Query(0xFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0)
-	if len(records) != 3 {
-		t.Fatalf("EventLog has %d records after 3 emits, want 3", len(records))
-	}
+		// Regardless of whether the reply send succeeded, the EventLog must
+		// have the three emitted events buffered.
+		records := b.EventLog().Query(0xFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0)
+		if len(records) != 3 {
+			t.Fatalf("EventLog has %d records after 3 emits, want 3", len(records))
+		}
 
-	// Also verify HandleReadEventRequest returns them from the ReadRequest.
-	req := im.ReadRequest{
-		EventRequests: []im.ConcreteEventPath{
-			{}, // wildcard
-		},
-	}
-	reports := im.HandleReadEventRequest(req, b.EventLog())
-	if len(reports) != 3 {
-		t.Fatalf("HandleReadEventRequest returned %d reports, want 3", len(reports))
-	}
+		// Also verify HandleReadEventRequest returns them from the ReadRequest.
+		req := im.ReadRequest{
+			EventRequests: []im.ConcreteEventPath{
+				{}, // wildcard
+			},
+		}
+		reports := im.HandleReadEventRequest(req, b.EventLog())
+		if len(reports) != 3 {
+			t.Fatalf("HandleReadEventRequest returned %d reports, want 3", len(reports))
+		}
+	})
 }
 
 // ---- TestBridge_ReadRequest_ParsesEventRequests --------------------------

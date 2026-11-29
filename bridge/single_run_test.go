@@ -19,30 +19,33 @@ import (
 // had closed.
 func TestStartAfterStopIsRefused(t *testing.T) {
 	t.Parallel()
-	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
-	defer cancel()
+	inBubble(t, func(t *testing.T) {
+		ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+		defer cancel()
 
-	ran := newTestBridge(t)
-	if err := ran.Start(ctx); err != nil {
-		t.Fatalf("Start: %v", err)
-	}
-	if err := ran.Stop(ctx); err != nil {
-		t.Fatalf("Stop: %v", err)
-	}
-	if err := ran.Start(ctx); !errors.Is(err, bridge.ErrStopped) {
-		_ = ran.Stop(ctx)
-		t.Fatalf("Start after Stop = %v, want ErrStopped", err)
-	}
-	if err := ran.Stop(ctx); err != nil {
-		t.Fatalf("a second Stop: %v", err)
-	}
+		ran := newTestBridge(t)
+		serveInMemory(t, ran)
+		if err := ran.Start(ctx); err != nil {
+			t.Fatalf("Start: %v", err)
+		}
+		if err := ran.Stop(ctx); err != nil {
+			t.Fatalf("Stop: %v", err)
+		}
+		if err := ran.Start(ctx); !errors.Is(err, bridge.ErrStopped) {
+			_ = ran.Stop(ctx)
+			t.Fatalf("Start after Stop = %v, want ErrStopped", err)
+		}
+		if err := ran.Stop(ctx); err != nil {
+			t.Fatalf("a second Stop: %v", err)
+		}
 
-	never := newTestBridge(t)
-	if err := never.Stop(ctx); err != nil {
-		t.Fatalf("Stop without Start: %v", err)
-	}
-	if err := never.Start(ctx); !errors.Is(err, bridge.ErrStopped) {
-		_ = never.Stop(ctx)
-		t.Fatalf("Start after a Stop without Start = %v, want ErrStopped", err)
-	}
+		never := newTestBridge(t)
+		if err := never.Stop(ctx); err != nil {
+			t.Fatalf("Stop without Start: %v", err)
+		}
+		if err := never.Start(ctx); !errors.Is(err, bridge.ErrStopped) {
+			_ = never.Stop(ctx)
+			t.Fatalf("Start after a Stop without Start = %v, want ErrStopped", err)
+		}
+	})
 }

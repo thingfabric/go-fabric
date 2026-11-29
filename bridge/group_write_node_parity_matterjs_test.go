@@ -49,30 +49,32 @@ func groupWriteIdentifyTimeAt(t *testing.T, node, seconds uint64) []byte {
 // (DataResponse.ts:57-62) — for a group session the group's fabric.
 func TestGroupWriteNamingAnotherNodeParity(t *testing.T) {
 	t.Parallel()
-	gh := newGroupsHarness(t, 2)
-	member := &fakeMulticastMember{joined: map[string]bool{}}
-	gh.bridge.startGroupNetworking(member)
-	gh.bridge.AttachGroupMessaging(gh.groups)
-	lamps := gh.lampIDs()
-	key := bytes.Repeat([]byte{0xA1}, 16)
-	gh.provisionGroup(t, 0x01A1, key, 0x0101, "Kitchen", lamps[0], lamps[1])
-	if err := gh.store.ReplaceACL(context.Background(), gh.fabric, []store.ACLEntry{
-		{FabricIndex: gh.fabric, Privilege: store.PrivilegeAdminister, AuthMode: store.AuthModeCASE, Subjects: []uint64{harnessControllerNodeID}},
-		{FabricIndex: gh.fabric, Privilege: store.PrivilegeOperate, AuthMode: store.AuthModeGroup, Subjects: []uint64{0x0101}},
-	}); err != nil {
-		t.Fatal(err)
-	}
-	sender := newGroupSender(t, key)
+	inBubble(t, func(t *testing.T) {
+		gh := newGroupsHarness(t, 2)
+		member := &fakeMulticastMember{joined: map[string]bool{}}
+		gh.bridge.startGroupNetworking(member)
+		gh.bridge.AttachGroupMessaging(gh.groups)
+		lamps := gh.lampIDs()
+		key := bytes.Repeat([]byte{0xA1}, 16)
+		gh.provisionGroup(t, 0x01A1, key, 0x0101, "Kitchen", lamps[0], lamps[1])
+		if err := gh.store.ReplaceACL(context.Background(), gh.fabric, []store.ACLEntry{
+			{FabricIndex: gh.fabric, Privilege: store.PrivilegeAdminister, AuthMode: store.AuthModeCASE, Subjects: []uint64{harnessControllerNodeID}},
+			{FabricIndex: gh.fabric, Privilege: store.PrivilegeOperate, AuthMode: store.AuthModeGroup, Subjects: []uint64{0x0101}},
+		}); err != nil {
+			t.Fatal(err)
+		}
+		sender := newGroupSender(t, key)
 
-	// The harness fabric's node id is 0x0B0B (addHarnessFabric).
-	gh.deliver(sender.seal(0x0101, im.OpcodeWriteRequest, groupWriteIdentifyTimeAt(t, 0x9999, 30)))
-	gh.expectSilence(t)
-	if a, b := gh.identifyTime(t, lamps[0]), gh.identifyTime(t, lamps[1]); a != 0 || b != 0 {
-		t.Fatalf("a group write naming another node set IdentifyTime %d/%d", a, b)
-	}
-	gh.deliver(sender.seal(0x0101, im.OpcodeWriteRequest, groupWriteIdentifyTimeAt(t, 0x0B0B, 30)))
-	gh.expectSilence(t)
-	if a, b := gh.identifyTime(t, lamps[0]), gh.identifyTime(t, lamps[1]); a == 0 || b == 0 {
-		t.Fatalf("a group write naming this node set IdentifyTime %d/%d, want both identifying", a, b)
-	}
+		// The harness fabric's node id is 0x0B0B (addHarnessFabric).
+		gh.deliver(sender.seal(0x0101, im.OpcodeWriteRequest, groupWriteIdentifyTimeAt(t, 0x9999, 30)))
+		gh.expectSilence(t)
+		if a, b := gh.identifyTime(t, lamps[0]), gh.identifyTime(t, lamps[1]); a != 0 || b != 0 {
+			t.Fatalf("a group write naming another node set IdentifyTime %d/%d", a, b)
+		}
+		gh.deliver(sender.seal(0x0101, im.OpcodeWriteRequest, groupWriteIdentifyTimeAt(t, 0x0B0B, 30)))
+		gh.expectSilence(t)
+		if a, b := gh.identifyTime(t, lamps[0]), gh.identifyTime(t, lamps[1]); a == 0 || b == 0 {
+			t.Fatalf("a group write naming this node set IdentifyTime %d/%d, want both identifying", a, b)
+		}
+	})
 }

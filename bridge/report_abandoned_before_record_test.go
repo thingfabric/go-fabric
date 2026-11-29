@@ -22,48 +22,50 @@ import (
 // II, R2-P4-nv-07).
 func TestReportAbandonedBeforeItsRecordIsAFailedUpdate(t *testing.T) {
 	t.Parallel()
-	r := newUndeliveredReportRig(t, 0x1601)
-	raw, ok := r.dev.br.routing.subTargets.Load(r.sub.ID)
-	if !ok {
-		t.Fatal("no routing target for the subscription")
-	}
-	target, ok := raw.(subTarget)
-	if !ok {
-		t.Fatalf("routing target %T", raw)
-	}
-	report := im.ReportData{SubscriptionID: r.sub.ID, HasSubscription: true}
-	report.Reports = []im.AttributeReport{{Path: undeliveredReportPath, Value: im.AttributeValue{Value: "x"}}}
-	counters, _, err := r.dev.br.sendInitiatedReport(target, report)
-	if err != nil {
-		t.Fatalf("send: %v", err)
-	}
-	if len(counters) == 0 {
-		t.Fatal("the report's message was not tracked")
-	}
-	// The message is abandoned before the record exists: the pump finds
-	// nothing to fail.
-	r.exhaust()
-	if n := r.outbound.Pending(); n != 0 {
-		t.Fatalf("%d entries pending after the exhaustion", n)
-	}
-	owed := &owedReport{subID: r.sub.ID, paths: []im.ConcreteAttributePath{undeliveredReportPath}}
-	r.dev.br.recordOngoingReport(r.reportSID, counters, owed)
-	if !owed.settled.Load() {
-		t.Error("the abandoned report's update is not settled")
-	}
+	inBubble(t, func(t *testing.T) {
+		r := newUndeliveredReportRig(t, 0x1601)
+		raw, ok := r.dev.br.routing.subTargets.Load(r.sub.ID)
+		if !ok {
+			t.Fatal("no routing target for the subscription")
+		}
+		target, ok := raw.(subTarget)
+		if !ok {
+			t.Fatalf("routing target %T", raw)
+		}
+		report := im.ReportData{SubscriptionID: r.sub.ID, HasSubscription: true}
+		report.Reports = []im.AttributeReport{{Path: undeliveredReportPath, Value: im.AttributeValue{Value: "x"}}}
+		counters, _, err := r.dev.br.sendInitiatedReport(target, report)
+		if err != nil {
+			t.Fatalf("send: %v", err)
+		}
+		if len(counters) == 0 {
+			t.Fatal("the report's message was not tracked")
+		}
+		// The message is abandoned before the record exists: the pump finds
+		// nothing to fail.
+		r.exhaust()
+		if n := r.outbound.Pending(); n != 0 {
+			t.Fatalf("%d entries pending after the exhaustion", n)
+		}
+		owed := &owedReport{subID: r.sub.ID, paths: []im.ConcreteAttributePath{undeliveredReportPath}}
+		r.dev.br.recordOngoingReport(r.reportSID, counters, owed)
+		if !owed.settled.Load() {
+			t.Error("the abandoned report's update is not settled")
+		}
 
-	if _, held := r.dev.br.reportCounterOwner.Load(reportCounterKey(r.reportSID, counters[len(counters)-1])); held {
-		t.Error("the abandoned report's record is still held")
-	}
-	failures, counted := r.dev.br.subSendErrorCount.Load(r.sub.ID)
-	if !counted || failures != 1 {
-		t.Fatalf("failed updates = %v (counted %v), want 1: a report abandoned before its record is a failed update", failures, counted)
-	}
-	// What it carried is owed again, and the next update carries it — a
-	// change starts it (F-db021da0-3).
-	r.dev.subs.OnAttributeChanged(undeliveredReportPath)
-	r.pending(t)
-	r.sessionsKept(t, "after the failed update")
+		if _, held := r.dev.br.reportCounterOwner.Load(reportCounterKey(r.reportSID, counters[len(counters)-1])); held {
+			t.Error("the abandoned report's record is still held")
+		}
+		failures, counted := r.dev.br.subSendErrorCount.Load(r.sub.ID)
+		if !counted || failures != 1 {
+			t.Fatalf("failed updates = %v (counted %v), want 1: a report abandoned before its record is a failed update", failures, counted)
+		}
+		// What it carried is owed again, and the next update carries it — a
+		// change starts it (F-db021da0-3).
+		r.dev.subs.OnAttributeChanged(undeliveredReportPath)
+		r.pending(t)
+		r.sessionsKept(t, "after the failed update")
+	})
 }
 
 // TestOutboundReliableRemembersAnAbandonedMessage: the tracker tells an

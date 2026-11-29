@@ -44,32 +44,34 @@ func TestRefusedSubscribeTearsDownFirst(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			b := newStartedBridgeWithSnapshotter(t, manyTempSensorsSnapshotterForTest())
-			bs, _ := identityTestPair(t, bridgeNode, peerNode, 0x10, 0x20)
-			b.AttachSessionLookup(identityTestLookup{
-				sess:    map[uint16]*channel.Session{sess: bs},
-				fabric:  map[uint16]uint8{sess: 1},
-				subject: map[uint16]uint64{sess: peerNode},
-			})
-			mgr := subscription.NewManager(subscription.Config{}, nil, nil)
-			b.AttachSubscriptionManager(mgr)
-			earlier, err := mgr.Subscribe(subscription.SubscribeArgs{FabricIndex: 1, PeerNodeID: peerNode, SessionID: sess, MaxIntervalCeiling: 60, AttributePaths: []im.ConcreteAttributePath{good}})
-			if err != nil {
-				t.Fatal(err)
-			}
-			peerConn, peerAddr := openPeerSocket(t)
-			t.Cleanup(func() { _ = peerConn.Close() })
-			proto := message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeSubscribeRequest, ExchangeID: 77, Initiator: true, NeedsAck: true}
-			req := im.SubscribeRequest{KeepSubscriptions: false, MaxIntervalCeiling: 60, AttributeRequests: tc.paths}
-			_ = b.handleSubscribeRequest(context.Background(), peerAddr, &message.Header{SessionID: sess}, proto, req)
+			inBubble(t, func(t *testing.T) {
+				b, nw := newStartedBridgeWithSnapshotterNet(t, manyTempSensorsSnapshotterForTest())
+				bs, _ := identityTestPair(t, bridgeNode, peerNode, 0x10, 0x20)
+				b.AttachSessionLookup(identityTestLookup{
+					sess:    map[uint16]*channel.Session{sess: bs},
+					fabric:  map[uint16]uint8{sess: 1},
+					subject: map[uint16]uint64{sess: peerNode},
+				})
+				mgr := subscription.NewManager(subscription.Config{}, nil, nil)
+				b.AttachSubscriptionManager(mgr)
+				earlier, err := mgr.Subscribe(subscription.SubscribeArgs{FabricIndex: 1, PeerNodeID: peerNode, SessionID: sess, MaxIntervalCeiling: 60, AttributePaths: []im.ConcreteAttributePath{good}})
+				if err != nil {
+					t.Fatal(err)
+				}
+				peerConn, peerAddr := openPeerSocket(t, nw)
+				t.Cleanup(func() { _ = peerConn.Close() })
+				proto := message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeSubscribeRequest, ExchangeID: 77, Initiator: true, NeedsAck: true}
+				req := im.SubscribeRequest{KeepSubscriptions: false, MaxIntervalCeiling: 60, AttributeRequests: tc.paths}
+				_ = b.handleSubscribeRequest(context.Background(), peerAddr, &message.Header{SessionID: sess}, proto, req)
 
-			_, getErr := mgr.Get(earlier.ID)
-			if gone := getErr != nil; gone != tc.tornDown {
-				t.Fatalf("earlier subscription gone=%v after the refused KeepSubscriptions=false request, want %v", gone, tc.tornDown)
-			}
-			if n := len(mgr.Snapshot()); n > 1 {
-				t.Fatalf("%d subscriptions after a refused request", n)
-			}
+				_, getErr := mgr.Get(earlier.ID)
+				if gone := getErr != nil; gone != tc.tornDown {
+					t.Fatalf("earlier subscription gone=%v after the refused KeepSubscriptions=false request, want %v", gone, tc.tornDown)
+				}
+				if n := len(mgr.Snapshot()); n > 1 {
+					t.Fatalf("%d subscriptions after a refused request", n)
+				}
+			})
 		})
 	}
 }

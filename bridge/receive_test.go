@@ -18,6 +18,7 @@ import (
 
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/memnet"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/tlv"
@@ -53,33 +54,28 @@ func wbEmptySnapshotter(ctx context.Context) (*endpoint.Topology, error) {
 // ─── helpers ─────────────────────────────────────────────────────────────
 
 // newStartedBridge constructs and starts a Bridge suitable for white-box
-// dispatch testing.
+// dispatch testing, on an in-memory network of its own: for a test that
+// reaches the bridge by dispatch and reads no socket. A test with peers
+// takes the network too ([newStartedBridgeNet]).
 func newStartedBridge(t *testing.T) *Bridge {
 	t.Helper()
-	b, err := New(
-		wbEmptySnapshotter,
-		mdns.NewNoop(),
-		Config{
-			// 127.0.0.1, where the tests reach it: a wildcard bind may share
-			// its port with another socket on 127.0.0.1 (owned_socket_test.go).
-			Listen: "127.0.0.1:0",
-		},
-		nil,
-	)
-	if err != nil {
-		t.Fatalf("New: %v", err)
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
-	if err := b.Start(ctx); err != nil {
-		t.Fatalf("Start: %v", err)
-	}
-	t.Cleanup(func() {
-		stopCtx, stopCancel := context.WithTimeout(context.Background(), 2*time.Second)
-		defer stopCancel()
-		_ = b.Stop(stopCtx)
-	})
+	b, _ := newStartedBridgeNet(t)
 	return b
+}
+
+// newStartedBridgeNet is [newStartedBridge] and the bridge's network,
+// where the test's peers open ([memPeer]).
+func newStartedBridgeNet(t *testing.T) (*Bridge, *memnet.Network) {
+	t.Helper()
+	n := newTestNet()
+	return newStartedBridgeOn(t, n), n
+}
+
+// newStartedBridgeOn is [newStartedBridge] serving n, for a test with
+// several bridges on one network.
+func newStartedBridgeOn(t *testing.T, n *memnet.Network) *Bridge {
+	t.Helper()
+	return startOn(t, n, wbEmptySnapshotter, mdns.NewNoop(), Config{Listen: "127.0.0.1:0"}, nil)
 }
 
 // buildHeader encodes a minimal Matter message header with the given
@@ -277,24 +273,28 @@ func openTestReply(t *testing.T, peerSess *channel.Session, got []byte) []byte {
 // header-decode error from dispatch.
 func TestDispatch_TooShortBuffer(t *testing.T) {
 	t.Parallel()
-	b := newStartedBridge(t)
-	err := b.dispatch(context.Background(), []byte{0x00, 0x01}, nil)
-	if err == nil {
-		t.Fatal("expected non-nil error for truncated header, got nil")
-	}
+	inBubble(t, func(t *testing.T) {
+		b := newStartedBridge(t)
+		err := b.dispatch(context.Background(), []byte{0x00, 0x01}, nil)
+		if err == nil {
+			t.Fatal("expected non-nil error for truncated header, got nil")
+		}
+	})
 }
 
 // TestDispatch_NilSrcDoesNotPanic verifies that a nil src address is
 // handled without panicking; any return value is acceptable.
 func TestDispatch_NilSrcDoesNotPanic(t *testing.T) {
 	t.Parallel()
-	b := newStartedBridge(t)
-	hdr := buildHeader(0, 0)
-	proto := buildProtocolHeader(im.InteractionModelProtocolID, im.OpcodeReadRequest)
-	payload := buildIMReadRequestPayload(t)
-	buf := buildDatagram(hdr, proto, payload)
-	// Must not panic — return value intentionally ignored.
-	_ = b.dispatch(context.Background(), buf, nil)
+	inBubble(t, func(t *testing.T) {
+		b := newStartedBridge(t)
+		hdr := buildHeader(0, 0)
+		proto := buildProtocolHeader(im.InteractionModelProtocolID, im.OpcodeReadRequest)
+		payload := buildIMReadRequestPayload(t)
+		buf := buildDatagram(hdr, proto, payload)
+		// Must not panic — return value intentionally ignored.
+		_ = b.dispatch(context.Background(), buf, nil)
+	})
 }
 
 // ─── SessionID==0 (unsecured) routing ────────────────────────────────────
@@ -303,33 +303,37 @@ func TestDispatch_NilSrcDoesNotPanic(t *testing.T) {
 // (ProtocolID=0x0000) returns nil error (handled by the stub).
 func TestDispatch_SecureChannelOpcode(t *testing.T) {
 	t.Parallel()
-	b := newStartedBridge(t)
-	// Opcode 0x10 is StandaloneAck in the SecureChannel protocol.
-	hdr := buildHeader(0, 1)
-	proto := buildProtocolHeader(mrp.SecureChannelProtocolID, 0x10)
-	// Non-empty payload so the pipeline does not early-return at the
-	// empty-body path that silently drops standalone-ACK frames.
-	payload := []byte{0xFF}
-	buf := buildDatagram(hdr, proto, payload)
-	err := b.dispatch(context.Background(), buf, nil)
-	if err != nil {
-		t.Errorf("expected nil from SecureChannel opcode, got %v", err)
-	}
+	inBubble(t, func(t *testing.T) {
+		b := newStartedBridge(t)
+		// Opcode 0x10 is StandaloneAck in the SecureChannel protocol.
+		hdr := buildHeader(0, 1)
+		proto := buildProtocolHeader(mrp.SecureChannelProtocolID, 0x10)
+		// Non-empty payload so the pipeline does not early-return at the
+		// empty-body path that silently drops standalone-ACK frames.
+		payload := []byte{0xFF}
+		buf := buildDatagram(hdr, proto, payload)
+		err := b.dispatch(context.Background(), buf, nil)
+		if err != nil {
+			t.Errorf("expected nil from SecureChannel opcode, got %v", err)
+		}
+	})
 }
 
 // TestDispatch_UnknownProtocolID verifies that an unknown ProtocolID
 // surfaces ErrUnknownProtocol.
 func TestDispatch_UnknownProtocolID(t *testing.T) {
 	t.Parallel()
-	b := newStartedBridge(t)
-	hdr := buildHeader(0, 2)
-	proto := buildProtocolHeader(0x9999, 0x01)
-	payload := []byte{0xAB}
-	buf := buildDatagram(hdr, proto, payload)
-	err := b.dispatch(context.Background(), buf, nil)
-	if !errors.Is(err, ErrUnknownProtocol) {
-		t.Errorf("want ErrUnknownProtocol, got %v", err)
-	}
+	inBubble(t, func(t *testing.T) {
+		b := newStartedBridge(t)
+		hdr := buildHeader(0, 2)
+		proto := buildProtocolHeader(0x9999, 0x01)
+		payload := []byte{0xAB}
+		buf := buildDatagram(hdr, proto, payload)
+		err := b.dispatch(context.Background(), buf, nil)
+		if !errors.Is(err, ErrUnknownProtocol) {
+			t.Errorf("want ErrUnknownProtocol, got %v", err)
+		}
+	})
 }
 
 // TestDispatch_VendorQualifiedProtocolCollisionRejected verifies that a
@@ -343,28 +347,30 @@ func TestDispatch_UnknownProtocolID(t *testing.T) {
 // switch would have invoked never sees the forged frame.
 func TestDispatch_VendorQualifiedProtocolCollisionRejected(t *testing.T) {
 	t.Parallel()
-	b := newStartedBridge(t)
-	h := &recordingPaseHandler{}
-	b.AttachPaseHandler(h)
+	inBubble(t, func(t *testing.T) {
+		b := newStartedBridge(t)
+		h := &recordingPaseHandler{}
+		b.AttachPaseHandler(h)
 
-	hdr := buildHeader(0, 10)
-	proto := message.ProtocolHeader{
-		HasVendorID: true,
-		VendorID:    0xFFF1,
-		ProtocolID:  mrp.SecureChannelProtocolID, // 0x0000 — collides with SecureChannel
-		Opcode:      mrp.SCOpcodePake1,
-		ExchangeID:  1,
-	}.Marshal()
-	payload := []byte{0x01}
-	buf := buildDatagram(hdr, proto, payload)
+		hdr := buildHeader(0, 10)
+		proto := message.ProtocolHeader{
+			HasVendorID: true,
+			VendorID:    0xFFF1,
+			ProtocolID:  mrp.SecureChannelProtocolID, // 0x0000 — collides with SecureChannel
+			Opcode:      mrp.SCOpcodePake1,
+			ExchangeID:  1,
+		}.Marshal()
+		payload := []byte{0x01}
+		buf := buildDatagram(hdr, proto, payload)
 
-	err := b.dispatch(context.Background(), buf, nil)
-	if !errors.Is(err, ErrUnknownProtocol) {
-		t.Errorf("want ErrUnknownProtocol, got %v", err)
-	}
-	if got := h.pake1Calls.Load(); got != 0 {
-		t.Errorf("pake1Calls = %d, want 0 — vendor-qualified protocol must not reach the PASE handler", got)
-	}
+		err := b.dispatch(context.Background(), buf, nil)
+		if !errors.Is(err, ErrUnknownProtocol) {
+			t.Errorf("want ErrUnknownProtocol, got %v", err)
+		}
+		if got := h.pake1Calls.Load(); got != 0 {
+			t.Errorf("pake1Calls = %d, want 0 — vendor-qualified protocol must not reach the PASE handler", got)
+		}
+	})
 }
 
 // TestDispatch_VendorIDZeroStillRoutesNormally verifies the boundary of
@@ -374,19 +380,21 @@ func TestDispatch_VendorQualifiedProtocolCollisionRejected(t *testing.T) {
 // still route into the IM handler as usual.
 func TestDispatch_VendorIDZeroStillRoutesNormally(t *testing.T) {
 	t.Parallel()
-	b := newStartedBridge(t)
-	proto := message.ProtocolHeader{
-		HasVendorID: true,
-		VendorID:    0,
-		ProtocolID:  im.InteractionModelProtocolID,
-		Opcode:      im.OpcodeReadRequest,
-		ExchangeID:  1,
-	}.Marshal()
-	payload := buildIMReadRequestPayload(t)
-	buf := secureTestDatagram(t, b, proto, payload)
-	if err := b.dispatch(context.Background(), buf, loopbackSrc()); err != nil {
-		t.Errorf("expected nil for VendorID=0 (Common vendor), got %v", err)
-	}
+	inBubble(t, func(t *testing.T) {
+		b := newStartedBridge(t)
+		proto := message.ProtocolHeader{
+			HasVendorID: true,
+			VendorID:    0,
+			ProtocolID:  im.InteractionModelProtocolID,
+			Opcode:      im.OpcodeReadRequest,
+			ExchangeID:  1,
+		}.Marshal()
+		payload := buildIMReadRequestPayload(t)
+		buf := secureTestDatagram(t, b, proto, payload)
+		if err := b.dispatch(context.Background(), buf, loopbackSrc()); err != nil {
+			t.Errorf("expected nil for VendorID=0 (Common vendor), got %v", err)
+		}
+	})
 }
 
 // ─── SessionID != 0 (encrypted) routing ──────────────────────────────────
@@ -395,16 +403,18 @@ func TestDispatch_VendorIDZeroStillRoutesNormally(t *testing.T) {
 // without a registered session returns ErrSessionMissing.
 func TestDispatch_SessionMissingSurfaces(t *testing.T) {
 	t.Parallel()
-	// Bridge without any attached session lookup → noopSessionLookup.
-	b := newStartedBridge(t)
-	hdr := buildHeader(42, 3)
-	proto := buildProtocolHeader(im.InteractionModelProtocolID, im.OpcodeReadRequest)
-	payload := buildIMReadRequestPayload(t)
-	buf := buildDatagram(hdr, proto, payload)
-	err := b.dispatch(context.Background(), buf, nil)
-	if !errors.Is(err, ErrSessionMissing) {
-		t.Errorf("want ErrSessionMissing, got %v", err)
-	}
+	inBubble(t, func(t *testing.T) {
+		// Bridge without any attached session lookup → noopSessionLookup.
+		b := newStartedBridge(t)
+		hdr := buildHeader(42, 3)
+		proto := buildProtocolHeader(im.InteractionModelProtocolID, im.OpcodeReadRequest)
+		payload := buildIMReadRequestPayload(t)
+		buf := buildDatagram(hdr, proto, payload)
+		err := b.dispatch(context.Background(), buf, nil)
+		if !errors.Is(err, ErrSessionMissing) {
+			t.Errorf("want ErrSessionMissing, got %v", err)
+		}
+	})
 }
 
 // TestAttachSessionLookup_NilRevertsToNoop verifies that attaching a
@@ -412,19 +422,21 @@ func TestDispatch_SessionMissingSurfaces(t *testing.T) {
 // encrypted dispatch to surface ErrSessionMissing.
 func TestAttachSessionLookup_NilRevertsToNoop(t *testing.T) {
 	t.Parallel()
-	b := newStartedBridge(t)
-	// Attach a real lookup (always misses), then revert to nil.
-	b.AttachSessionLookup(wbFakeSessionLookup{found: false})
-	b.AttachSessionLookup(nil)
+	inBubble(t, func(t *testing.T) {
+		b := newStartedBridge(t)
+		// Attach a real lookup (always misses), then revert to nil.
+		b.AttachSessionLookup(wbFakeSessionLookup{found: false})
+		b.AttachSessionLookup(nil)
 
-	hdr := buildHeader(42, 4)
-	proto := buildProtocolHeader(im.InteractionModelProtocolID, im.OpcodeReadRequest)
-	payload := buildIMReadRequestPayload(t)
-	buf := buildDatagram(hdr, proto, payload)
-	err := b.dispatch(context.Background(), buf, nil)
-	if !errors.Is(err, ErrSessionMissing) {
-		t.Errorf("want ErrSessionMissing after nil revert, got %v", err)
-	}
+		hdr := buildHeader(42, 4)
+		proto := buildProtocolHeader(im.InteractionModelProtocolID, im.OpcodeReadRequest)
+		payload := buildIMReadRequestPayload(t)
+		buf := buildDatagram(hdr, proto, payload)
+		err := b.dispatch(context.Background(), buf, nil)
+		if !errors.Is(err, ErrSessionMissing) {
+			t.Errorf("want ErrSessionMissing after nil revert, got %v", err)
+		}
+	})
 }
 
 // ─── IM opcode routing (secure PASE session; session 0 is dropped) ──────
@@ -437,33 +449,28 @@ func TestAttachSessionLookup_NilRevertsToNoop(t *testing.T) {
 // ExchangeManager.ts:391-412 (a security mismatch opens no exchange).
 func TestDispatch_IMReadRoutes(t *testing.T) {
 	t.Parallel()
-	b := newStartedBridge(t)
-	peerConn, err := net.ListenUDP("udp", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: 0})
-	if err != nil {
-		t.Fatalf("ListenUDP: %v", err)
-	}
-	t.Cleanup(func() { _ = peerConn.Close() })
-	peerAddr, ok := peerConn.LocalAddr().(*net.UDPAddr)
-	if !ok {
-		t.Fatalf("unexpected peer addr type %T", peerConn.LocalAddr())
-	}
-	proto := buildProtocolHeader(im.InteractionModelProtocolID, im.OpcodeReadRequest)
-	payload := buildIMReadRequestPayload(t)
+	inBubble(t, func(t *testing.T) {
+		b, nw := newStartedBridgeNet(t)
+		peerConn := memPeer(t, nw)
+		peerAddr := peerConn.UDPAddr()
+		proto := buildProtocolHeader(im.InteractionModelProtocolID, im.OpcodeReadRequest)
+		payload := buildIMReadRequestPayload(t)
 
-	unsecured := buildDatagram(buildHeader(0, 5), proto, payload)
-	if err := b.dispatch(context.Background(), unsecured, peerAddr); !errors.Is(err, ErrUnsecuredIM) {
-		t.Errorf("ReadRequest on session 0: err = %v, want ErrUnsecuredIM", err)
-	}
-	_ = peerConn.SetReadDeadline(time.Now().Add(300 * time.Millisecond))
-	rbuf := make([]byte, 1500)
-	if n, _, err := peerConn.ReadFromUDP(rbuf); err == nil {
-		t.Errorf("ReadRequest on session 0 was answered (%d-byte datagram); want it dropped", n)
-	}
+		unsecured := buildDatagram(buildHeader(0, 5), proto, payload)
+		if err := b.dispatch(context.Background(), unsecured, peerAddr); !errors.Is(err, ErrUnsecuredIM) {
+			t.Errorf("ReadRequest on session 0: err = %v, want ErrUnsecuredIM", err)
+		}
+		_ = peerConn.SetReadDeadline(time.Now().Add(300 * time.Millisecond))
+		rbuf := make([]byte, 1500)
+		if n, _, err := peerConn.ReadFromUDP(rbuf); err == nil {
+			t.Errorf("ReadRequest on session 0 was answered (%d-byte datagram); want it dropped", n)
+		}
 
-	secure := secureTestDatagram(t, b, proto, payload)
-	if err := b.dispatch(context.Background(), secure, loopbackSrc()); err != nil {
-		t.Errorf("expected nil for valid IM ReadRequest on a secure session, got %v", err)
-	}
+		secure := secureTestDatagram(t, b, proto, payload)
+		if err := b.dispatch(context.Background(), secure, loopbackSrc()); err != nil {
+			t.Errorf("expected nil for valid IM ReadRequest on a secure session, got %v", err)
+		}
+	})
 }
 
 // TestDispatch_IMResponseOpcodeIsUnsupported verifies that a response
@@ -474,7 +481,9 @@ func TestDispatch_IMReadRoutes(t *testing.T) {
 // InteractionModelEngine.cpp:1095-1099). Review 2026-11 W2-wire-02.
 func TestDispatch_IMResponseOpcodeIsUnsupported(t *testing.T) {
 	t.Parallel()
-	assertUnsupportedOpcodeAnswered(t, im.OpcodeReportData, 92)
+	inBubble(t, func(t *testing.T) {
+		assertUnsupportedOpcodeAnswered(t, im.OpcodeReportData, 92)
+	})
 }
 
 // assertUnsupportedOpcodeAnswered drives opcode from a CASE peer twice: as
@@ -482,8 +491,8 @@ func TestDispatch_IMResponseOpcodeIsUnsupported(t *testing.T) {
 // responder on an exchange nothing waits for (dropped, no reply).
 func assertUnsupportedOpcodeAnswered(t *testing.T, opcode uint8, sessionID uint16) {
 	t.Helper()
-	b := newStartedBridge(t)
-	peerConn, peerSess, peerAddr := chunkTestPeer(t, b, sessionID)
+	b, nw := newStartedBridgeNet(t)
+	peerConn, peerSess, peerAddr := chunkTestPeer(t, b, nw, sessionID)
 	request := encryptIMFromPeer(t, peerSess, sessionID, message.ProtocolHeader{
 		Opcode: opcode, ExchangeID: 0x2300, Initiator: true,
 	}, []byte{0x15, 0x18})
@@ -525,46 +534,41 @@ func assertUnsupportedOpcodeAnswered(t *testing.T, opcode uint8, sessionID uint1
 // path exercised here.
 func TestDispatch_IMSubscribeReplies(t *testing.T) {
 	t.Parallel()
-	b := newStartedBridge(t)
+	inBubble(t, func(t *testing.T) {
+		b, nw := newStartedBridgeNet(t)
 
-	peerConn, err := net.ListenUDP("udp", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: 0})
-	if err != nil {
-		t.Fatalf("ListenUDP: %v", err)
-	}
-	t.Cleanup(func() { _ = peerConn.Close() })
-	peerAddr, ok := peerConn.LocalAddr().(*net.UDPAddr)
-	if !ok {
-		t.Fatalf("unexpected peer addr type %T", peerConn.LocalAddr())
-	}
+		peerConn := memPeer(t, nw)
+		peerAddr := peerConn.UDPAddr()
 
-	proto := buildProtocolHeader(im.InteractionModelProtocolID, im.OpcodeSubscribeRequest)
-	payload := buildIMSubscribeRequestPayload(t)
-	buf := secureTestDatagram(t, b, proto, payload)
-	if err := b.dispatch(context.Background(), buf, peerAddr); err != nil {
-		t.Errorf("expected nil for SubscribeRequest, got %v", err)
-	}
+		proto := buildProtocolHeader(im.InteractionModelProtocolID, im.OpcodeSubscribeRequest)
+		payload := buildIMSubscribeRequestPayload(t)
+		buf := secureTestDatagram(t, b, proto, payload)
+		if err := b.dispatch(context.Background(), buf, peerAddr); err != nil {
+			t.Errorf("expected nil for SubscribeRequest, got %v", err)
+		}
 
-	_ = peerConn.SetReadDeadline(time.Now().Add(2 * time.Second))
-	rbuf := make([]byte, 1500)
-	n, _, err := peerConn.ReadFromUDP(rbuf)
-	if err != nil {
-		t.Fatalf("ReadFromUDP: %v", err)
-	}
-	got := openTestReplyFor(t, b, rbuf[:n])
-	_, hdrLen, err := message.UnmarshalHeader(got)
-	if err != nil {
-		t.Fatalf("UnmarshalHeader: %v", err)
-	}
-	rproto, protoLen, err := message.UnmarshalProtocolHeader(got[hdrLen:])
-	if err != nil {
-		t.Fatalf("UnmarshalProtocolHeader: %v", err)
-	}
-	if rproto.Opcode != im.OpcodeStatusResponse {
-		t.Fatalf("reply opcode = 0x%02X, want StatusResponse (0x%02X) — an empty Subscribe must be rejected, not established", rproto.Opcode, im.OpcodeStatusResponse)
-	}
-	if status := decodeStatusResponseCode(t, got[hdrLen+protoLen:]); status != im.StatusInvalidAction {
-		t.Errorf("StatusResponse status = %v, want StatusInvalidAction (0x80)", status)
-	}
+		_ = peerConn.SetReadDeadline(time.Now().Add(2 * time.Second))
+		rbuf := make([]byte, 1500)
+		n, _, err := peerConn.ReadFromUDP(rbuf)
+		if err != nil {
+			t.Fatalf("ReadFromUDP: %v", err)
+		}
+		got := openTestReplyFor(t, b, rbuf[:n])
+		_, hdrLen, err := message.UnmarshalHeader(got)
+		if err != nil {
+			t.Fatalf("UnmarshalHeader: %v", err)
+		}
+		rproto, protoLen, err := message.UnmarshalProtocolHeader(got[hdrLen:])
+		if err != nil {
+			t.Fatalf("UnmarshalProtocolHeader: %v", err)
+		}
+		if rproto.Opcode != im.OpcodeStatusResponse {
+			t.Fatalf("reply opcode = 0x%02X, want StatusResponse (0x%02X) — an empty Subscribe must be rejected, not established", rproto.Opcode, im.OpcodeStatusResponse)
+		}
+		if status := decodeStatusResponseCode(t, got[hdrLen+protoLen:]); status != im.StatusInvalidAction {
+			t.Errorf("StatusResponse status = %v, want StatusInvalidAction (0x80)", status)
+		}
+	})
 }
 
 // TestDispatch_IMInvalidOpcode verifies that an unknown IM opcode (0xFF)
@@ -572,7 +576,9 @@ func TestDispatch_IMSubscribeReplies(t *testing.T) {
 // response opcode is (W2-wire-02).
 func TestDispatch_IMInvalidOpcode(t *testing.T) {
 	t.Parallel()
-	assertUnsupportedOpcodeAnswered(t, 0xFF, 93)
+	inBubble(t, func(t *testing.T) {
+		assertUnsupportedOpcodeAnswered(t, 0xFF, 93)
+	})
 }
 
 // TestDispatch_NoDispatcherDropsSilently verifies that when the bridge
@@ -797,16 +803,18 @@ func TestCaptureSubTarget_SkipsZeroOrNil(t *testing.T) {
 // (R2-P6-test-0819).
 func TestUnsecuredReplayWindowNeedsASourceNodeID(t *testing.T) {
 	t.Parallel()
-	b := newStartedBridge(t)
-	for i := range 2 {
-		if _, dup, err := b.decryptIfNeeded(&message.Header{MessageCounter: 5, HasSourceNodeID: true, SourceNodeID: 0}, []byte{1}); err != nil || dup {
-			t.Fatalf("message %d from source node id 0: duplicate %v, err %v", i+1, dup, err)
+	inBubble(t, func(t *testing.T) {
+		b := newStartedBridge(t)
+		for i := range 2 {
+			if _, dup, err := b.decryptIfNeeded(&message.Header{MessageCounter: 5, HasSourceNodeID: true, SourceNodeID: 0}, []byte{1}); err != nil || dup {
+				t.Fatalf("message %d from source node id 0: duplicate %v, err %v", i+1, dup, err)
+			}
 		}
-	}
-	if _, dup, err := b.decryptIfNeeded(&message.Header{MessageCounter: 5, HasSourceNodeID: true, SourceNodeID: 0x77}, []byte{1}); err != nil || dup {
-		t.Fatalf("first message from 0x77: duplicate %v, err %v", dup, err)
-	}
-	if _, dup, _ := b.decryptIfNeeded(&message.Header{MessageCounter: 5, HasSourceNodeID: true, SourceNodeID: 0x77}, []byte{1}); !dup {
-		t.Fatal("0x77's repeated counter was not a duplicate")
-	}
+		if _, dup, err := b.decryptIfNeeded(&message.Header{MessageCounter: 5, HasSourceNodeID: true, SourceNodeID: 0x77}, []byte{1}); err != nil || dup {
+			t.Fatalf("first message from 0x77: duplicate %v, err %v", dup, err)
+		}
+		if _, dup, _ := b.decryptIfNeeded(&message.Header{MessageCounter: 5, HasSourceNodeID: true, SourceNodeID: 0x77}, []byte{1}); !dup {
+			t.Fatal("0x77's repeated counter was not a duplicate")
+		}
+	})
 }

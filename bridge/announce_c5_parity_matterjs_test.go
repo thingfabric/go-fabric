@@ -28,50 +28,52 @@ import (
 // attrsChanged — no requester decides it.
 func TestAnnounceIgnoresTheReassemblyCallersRequest(t *testing.T) {
 	t.Parallel()
-	srv, err := onoff.New(onoff.Config{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	plug := &endpoint.Endpoint{ID: 5}
-	plug.PublishClusterServers([]contract.ClusterServer{srv})
-	var mu sync.Mutex
-	withPlug := false
-	snap := func(context.Context) (*endpoint.Topology, error) {
-		mu.Lock()
-		defer mu.Unlock()
-		eps := []*endpoint.Endpoint{{ID: 0}, {ID: 2, Aggregator: true}}
-		if withPlug {
-			eps = append(eps, plug)
+	inBubble(t, func(t *testing.T) {
+		srv, err := onoff.New(onoff.Config{})
+		if err != nil {
+			t.Fatal(err)
 		}
-		return &endpoint.Topology{Endpoints: eps}, nil
-	}
-	b := newStartedBridgeWithSnapshotter(t, snap)
-	var reported []im.ConcreteAttributePath
-	mgr := subscription.NewManager(subscription.Config{}, func(_ context.Context, _ *subscription.Subscription, paths []im.ConcreteAttributePath) {
+		plug := &endpoint.Endpoint{ID: 5}
+		plug.PublishClusterServers([]contract.ClusterServer{srv})
+		var mu sync.Mutex
+		withPlug := false
+		snap := func(context.Context) (*endpoint.Topology, error) {
+			mu.Lock()
+			defer mu.Unlock()
+			eps := []*endpoint.Endpoint{{ID: 0}, {ID: 2, Aggregator: true}}
+			if withPlug {
+				eps = append(eps, plug)
+			}
+			return &endpoint.Topology{Endpoints: eps}, nil
+		}
+		b := newStartedBridgeWithSnapshotter(t, snap)
+		var reported []im.ConcreteAttributePath
+		mgr := subscription.NewManager(subscription.Config{}, func(_ context.Context, _ *subscription.Subscription, paths []im.ConcreteAttributePath) {
+			mu.Lock()
+			defer mu.Unlock()
+			reported = append(reported, paths...)
+		}, nil)
+		b.AttachSubscriptionManager(mgr)
+		onOff := im.ConcreteAttributePath{Endpoint: 5, Cluster: onoff.ClusterID, Attribute: onoff.AttrOnOff, HasEndpoint: true, HasCluster: true, HasAttribute: true}
+		if _, err := mgr.Subscribe(subscription.SubscribeArgs{
+			FabricIndex: 1, PeerNodeID: 1, SessionID: 1, MaxIntervalCeiling: 60,
+			AttributePaths: []im.ConcreteAttributePath{onOff},
+		}); err != nil {
+			t.Fatal(err)
+		}
+
+		mu.Lock()
+		withPlug = true
+		mu.Unlock()
+		refusing := im.WithAuthority(t.Context(), func(uint16, uint32, uint8) im.StatusCode { return im.StatusUnsupportedAccess })
+		if err := b.Reassemble(refusing); err != nil {
+			t.Fatalf("Reassemble: %v", err)
+		}
+		mgr.Tick(t.Context(), time.Now().Add(time.Minute))
 		mu.Lock()
 		defer mu.Unlock()
-		reported = append(reported, paths...)
-	}, nil)
-	b.AttachSubscriptionManager(mgr)
-	onOff := im.ConcreteAttributePath{Endpoint: 5, Cluster: onoff.ClusterID, Attribute: onoff.AttrOnOff, HasEndpoint: true, HasCluster: true, HasAttribute: true}
-	if _, err := mgr.Subscribe(subscription.SubscribeArgs{
-		FabricIndex: 1, PeerNodeID: 1, SessionID: 1, MaxIntervalCeiling: 60,
-		AttributePaths: []im.ConcreteAttributePath{onOff},
-	}); err != nil {
-		t.Fatal(err)
-	}
-
-	mu.Lock()
-	withPlug = true
-	mu.Unlock()
-	refusing := im.WithAuthority(t.Context(), func(uint16, uint32, uint8) im.StatusCode { return im.StatusUnsupportedAccess })
-	if err := b.Reassemble(refusing); err != nil {
-		t.Fatalf("Reassemble: %v", err)
-	}
-	mgr.Tick(t.Context(), time.Now().Add(time.Minute))
-	mu.Lock()
-	defer mu.Unlock()
-	if !slices.Contains(reported, onOff) {
-		t.Errorf("the added endpoint's OnOff was not announced under a caller's refusing access check (reported: %v)", reported)
-	}
+		if !slices.Contains(reported, onOff) {
+			t.Errorf("the added endpoint's OnOff was not announced under a caller's refusing access check (reported: %v)", reported)
+		}
+	})
 }

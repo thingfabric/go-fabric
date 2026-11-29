@@ -27,31 +27,35 @@ func TestFabricUpdateAbortsPendingHandshake(t *testing.T) {
 			t.Parallel()
 			t.Run("the updated fabric", func(t *testing.T) {
 				t.Parallel()
-				clk := clocktest.New(time.Unix(1_700_000_000, 0))
-				c := beginCASE(t, newUnsecuredRigOn(t, clk), clk, provided)
-				c.r.b.CloseFabricSessionsAfterUpdate(context.Background(), completedCaseFabricIndex)
-				if c.recordHeld() {
-					t.Fatal("the aborted handshake's record is held")
-				}
-				if err := c.controller.send(mrp.SCOpcodeSigma3, completedCaseExchange, c.sigma3, &c.sigma2Counter); err != nil {
-					t.Fatal(err)
-				}
-				if n := c.sessions.Load(); n != 0 {
-					t.Fatalf("the aborted handshake's Sigma3 installed %d sessions", n)
-				}
+				inBubble(t, func(t *testing.T) {
+					clk := clocktest.New(time.Unix(1_700_000_000, 0))
+					c := beginCASE(t, newUnsecuredRigOn(t, clk), clk, provided)
+					c.r.b.CloseFabricSessionsAfterUpdate(context.Background(), completedCaseFabricIndex)
+					if c.recordHeld() {
+						t.Fatal("the aborted handshake's record is held")
+					}
+					if err := c.controller.send(mrp.SCOpcodeSigma3, completedCaseExchange, c.sigma3, &c.sigma2Counter); err != nil {
+						t.Fatal(err)
+					}
+					if n := c.sessions.Load(); n != 0 {
+						t.Fatalf("the aborted handshake's Sigma3 installed %d sessions", n)
+					}
+				})
 			})
 			t.Run("another fabric", func(t *testing.T) {
 				t.Parallel()
-				clk := clocktest.New(time.Unix(1_700_000_000, 0))
-				c := beginCASE(t, newUnsecuredRigOn(t, clk), clk, provided)
-				c.r.b.CloseFabricSessionsAfterUpdate(context.Background(), completedCaseFabricIndex+1)
-				if err := c.controller.send(mrp.SCOpcodeSigma3, completedCaseExchange, c.sigma3, &c.sigma2Counter); err != nil {
-					t.Fatal(err)
-				}
-				c.expectReport(t, c.controller, mrp.SCStatusGeneralSuccess, "the report on Sigma3")
-				if n := c.sessions.Load(); n != 1 {
-					t.Fatalf("the handshake on another fabric installed %d sessions, want 1", n)
-				}
+				inBubble(t, func(t *testing.T) {
+					clk := clocktest.New(time.Unix(1_700_000_000, 0))
+					c := beginCASE(t, newUnsecuredRigOn(t, clk), clk, provided)
+					c.r.b.CloseFabricSessionsAfterUpdate(context.Background(), completedCaseFabricIndex+1)
+					if err := c.controller.send(mrp.SCOpcodeSigma3, completedCaseExchange, c.sigma3, &c.sigma2Counter); err != nil {
+						t.Fatal(err)
+					}
+					c.expectReport(t, c.controller, mrp.SCStatusGeneralSuccess, "the report on Sigma3")
+					if n := c.sessions.Load(); n != 1 {
+						t.Fatalf("the handshake on another fabric installed %d sessions, want 1", n)
+					}
+				})
 			})
 		})
 	}

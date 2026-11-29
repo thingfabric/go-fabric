@@ -62,59 +62,61 @@ func identityTestPair(t *testing.T, bridgeNode, peerNode uint64, k1, k2 byte) (b
 // db021da0).
 func TestSubscribeAttributesToTheSessionPeerNotTheHeader(t *testing.T) {
 	t.Parallel()
-	const (
-		bridgeNode, nodeA, nodeB uint64 = 0x1111, 0xAAAA, 0xBBBB
-		sessA, sessB             uint16 = 10, 11
-	)
-	b := newStartedBridgeWithSnapshotter(t, manyTempSensorsSnapshotterForTest())
-	b.chunkStatusResponseTimeoutOverride = time.Minute
-	bA, pA := identityTestPair(t, bridgeNode, nodeA, 0x10, 0x20)
-	bB, _ := identityTestPair(t, bridgeNode, nodeB, 0x30, 0x40)
-	b.AttachSessionLookup(identityTestLookup{
-		sess:    map[uint16]*channel.Session{sessA: bA, sessB: bB},
-		fabric:  map[uint16]uint8{sessA: 1, sessB: 1},
-		subject: map[uint16]uint64{sessA: nodeA, sessB: nodeB},
-	})
-	mgr := subscription.NewManager(subscription.Config{}, nil, nil)
-	b.AttachSubscriptionManager(mgr)
-	path := []im.ConcreteAttributePath{{HasEndpoint: true, Endpoint: 0, HasCluster: true, Cluster: 0x001D, HasAttribute: true, Attribute: 0}}
-	victim, err := mgr.Subscribe(subscription.SubscribeArgs{FabricIndex: 1, PeerNodeID: nodeB, SessionID: sessB, MaxIntervalCeiling: 60, AttributePaths: path})
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { b.SessionClosed(sessA) }) // ends the attacker's priming wait
-
-	conn, _ := newSubscribeTestPeer(t)
-	bridgeAddr, err := net.ResolveUDPAddr("udp4", b.LocalAddr())
-	if err != nil {
-		t.Fatal(err)
-	}
-	enc := tlv.NewEncoder()
-	im.SubscribeRequest{KeepSubscriptions: false, MaxIntervalCeiling: 60, AttributeRequests: path}.MarshalTLV(enc)
-	payload, err := enc.Bytes()
-	if err != nil {
-		t.Fatal(err)
-	}
-	proto := message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeSubscribeRequest, ExchangeID: 77, Initiator: true, NeedsAck: true}
-	hdr := message.Header{SessionID: sessA, HasSourceNodeID: true, SourceNodeID: nodeB}
-	sealed, err := pA.Encrypt(&hdr, securityFlagsByte(&hdr), append(proto.Marshal(), payload...))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := conn.WriteToUDP(append(hdr.Marshal(), sealed.Ciphertext...), bridgeAddr); err != nil {
-		t.Fatal(err)
-	}
-	// The teardown runs before the priming report: the attacker's first
-	// reply means it is done.
-	if _, _, ok := readOneIMDatagramFrom(t, conn, bridgeAddr, pA, 3*time.Second); !ok {
-		t.Fatal("no reply to the SubscribeRequest reached session A's peer")
-	}
-	if _, err := mgr.Get(victim.ID); err != nil {
-		t.Fatalf("session B's subscription is gone after a request on session A named B's node id in its header: %v", err)
-	}
-	for _, in := range mgr.Snapshot() {
-		if in.SessionID == sessA && in.PeerNodeID != nodeA {
-			t.Errorf("session A's subscription %d is recorded under peer %#x, want the session's peer %#x", in.ID, in.PeerNodeID, nodeA)
+	inBubble(t, func(t *testing.T) {
+		const (
+			bridgeNode, nodeA, nodeB uint64 = 0x1111, 0xAAAA, 0xBBBB
+			sessA, sessB             uint16 = 10, 11
+		)
+		b, nw := newStartedBridgeWithSnapshotterNet(t, manyTempSensorsSnapshotterForTest())
+		b.chunkStatusResponseTimeoutOverride = time.Minute
+		bA, pA := identityTestPair(t, bridgeNode, nodeA, 0x10, 0x20)
+		bB, _ := identityTestPair(t, bridgeNode, nodeB, 0x30, 0x40)
+		b.AttachSessionLookup(identityTestLookup{
+			sess:    map[uint16]*channel.Session{sessA: bA, sessB: bB},
+			fabric:  map[uint16]uint8{sessA: 1, sessB: 1},
+			subject: map[uint16]uint64{sessA: nodeA, sessB: nodeB},
+		})
+		mgr := subscription.NewManager(subscription.Config{}, nil, nil)
+		b.AttachSubscriptionManager(mgr)
+		path := []im.ConcreteAttributePath{{HasEndpoint: true, Endpoint: 0, HasCluster: true, Cluster: 0x001D, HasAttribute: true, Attribute: 0}}
+		victim, err := mgr.Subscribe(subscription.SubscribeArgs{FabricIndex: 1, PeerNodeID: nodeB, SessionID: sessB, MaxIntervalCeiling: 60, AttributePaths: path})
+		if err != nil {
+			t.Fatal(err)
 		}
-	}
+		t.Cleanup(func() { b.SessionClosed(sessA) }) // ends the attacker's priming wait
+
+		conn, _ := newSubscribeTestPeer(t, nw)
+		bridgeAddr, err := net.ResolveUDPAddr("udp4", b.LocalAddr())
+		if err != nil {
+			t.Fatal(err)
+		}
+		enc := tlv.NewEncoder()
+		im.SubscribeRequest{KeepSubscriptions: false, MaxIntervalCeiling: 60, AttributeRequests: path}.MarshalTLV(enc)
+		payload, err := enc.Bytes()
+		if err != nil {
+			t.Fatal(err)
+		}
+		proto := message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeSubscribeRequest, ExchangeID: 77, Initiator: true, NeedsAck: true}
+		hdr := message.Header{SessionID: sessA, HasSourceNodeID: true, SourceNodeID: nodeB}
+		sealed, err := pA.Encrypt(&hdr, securityFlagsByte(&hdr), append(proto.Marshal(), payload...))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := conn.WriteToUDP(append(hdr.Marshal(), sealed.Ciphertext...), bridgeAddr); err != nil {
+			t.Fatal(err)
+		}
+		// The teardown runs before the priming report: the attacker's first
+		// reply means it is done.
+		if _, _, ok := readOneIMDatagramFrom(t, conn, bridgeAddr, pA, 3*time.Second); !ok {
+			t.Fatal("no reply to the SubscribeRequest reached session A's peer")
+		}
+		if _, err := mgr.Get(victim.ID); err != nil {
+			t.Fatalf("session B's subscription is gone after a request on session A named B's node id in its header: %v", err)
+		}
+		for _, in := range mgr.Snapshot() {
+			if in.SessionID == sessA && in.PeerNodeID != nodeA {
+				t.Errorf("session A's subscription %d is recorded under peer %#x, want the session's peer %#x", in.ID, in.PeerNodeID, nodeA)
+			}
+		}
+	})
 }

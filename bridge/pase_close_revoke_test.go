@@ -9,7 +9,6 @@ import (
 	"crypto/sha256"
 	"encoding/binary"
 	"errors"
-	"net"
 	"testing"
 	"time"
 
@@ -23,14 +22,15 @@ import (
 // revokePeer is the commissioner's side of the PASE session: its socket
 // and its half of the session, keyed by the peer's session id.
 type revokePeer struct {
-	conn  *net.UDPConn
+	conn  deadlineConn
+	from  string // the bridge's address, what every datagram comes from
 	peers map[uint16]*channel.Session
 }
 
 // read decrypts what reaches the commissioner until it stays quiet.
 func (p revokePeer) read(t *testing.T) []peerDatagram {
 	t.Helper()
-	return readPeerDatagrams(t, p.conn, 300*time.Millisecond, p.peers)
+	return readPeerDatagrams(t, p.conn, p.from, 300*time.Millisecond, p.peers)
 }
 
 // revokePASEDevice is a started bridge with one un-adopted PASE session
@@ -45,12 +45,8 @@ func revokePASEDevice(t *testing.T) (dev *resumeDevice, w *CommissioningWindow, 
 // device starts.
 func revokePASEDeviceWith(t *testing.T, configure func(*Bridge, *operational.Manager)) (dev *resumeDevice, w *CommissioningWindow, sid, peerSID uint16, peer revokePeer) {
 	t.Helper()
-	dev = startResumeDevice(t, newMemSubscriptionStore(), configure)
-	conn, err := net.ListenUDP("udp", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1)})
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = conn.Close() })
+	dev = startResumeDevice(t, newTestNet(), newMemSubscriptionStore(), configure)
+	conn := memPeer(t, dev.net)
 	const (
 		peerSessionID = uint16(0x0E07)
 		bridgeNodeID  = uint64(1)
@@ -75,7 +71,7 @@ func revokePASEDeviceWith(t *testing.T, configure func(*Bridge, *operational.Man
 	dev.br.bindSessionRoute(e.SessionID, conn.LocalAddr())
 	w = NewCommissioningWindow()
 	dev.br.AttachCommissioningWindow(w)
-	return dev, w, e.SessionID, peerSessionID, revokePeer{conn: conn, peers: map[uint16]*channel.Session{peerSessionID: peerSess}}
+	return dev, w, e.SessionID, peerSessionID, revokePeer{conn: conn, from: dev.br.LocalAddr(), peers: map[uint16]*channel.Session{peerSessionID: peerSess}}
 }
 
 // assertOneCloseSession holds got to exactly one datagram, on peerSID: a
@@ -142,45 +138,51 @@ func TestRevokeWindowSendsCloseSessionOnThePASESession(t *testing.T) {
 	t.Parallel()
 	t.Run("revoked over CASE", func(t *testing.T) {
 		t.Parallel()
-		dev, w, sid, peerSID, peer := revokePASEDevice(t)
-		if err := w.RevokeWindow(context.Background()); err != nil {
-			t.Fatalf("RevokeWindow: %v", err)
-		}
-		assertOneCloseSession(t, peer.read(t), peerSID)
-		assertPASEClosed(t, dev.sessions, sid)
+		inBubble(t, func(t *testing.T) {
+			dev, w, sid, peerSID, peer := revokePASEDevice(t)
+			if err := w.RevokeWindow(context.Background()); err != nil {
+				t.Fatalf("RevokeWindow: %v", err)
+			}
+			assertOneCloseSession(t, peer.read(t), peerSID)
+			assertPASEClosed(t, dev.sessions, sid)
+		})
 	})
 	t.Run("revoked over the PASE session itself", func(t *testing.T) {
 		t.Parallel()
-		// The close, and with it the CloseSession, follows the
-		// command's response (matter.js NodeSession.ts:455-462 at
-		// db91886c: the deferred close runs when the last exchange ends).
-		dev, w, sid, peerSID, peer := revokePASEDevice(t)
-		after := &im.AfterResponse{}
-		ctx := im.WithAfterResponse(im.WithAuthModePASE(core.WithInvokeSessionID(context.Background(), sid)), after)
-		if err := w.RevokeWindow(ctx); err != nil {
-			t.Fatalf("RevokeWindow: %v", err)
-		}
-		if got := peer.read(t); len(got) != 0 {
-			t.Fatalf("datagrams before the response: %+v, want none", got)
-		}
-		if _, err := dev.sessions.Get(sid); err != nil {
-			t.Fatalf("PASE session before the response: %v, want open", err)
-		}
-		after.Run()
-		assertOneCloseSession(t, peer.read(t), peerSID)
-		assertPASEClosed(t, dev.sessions, sid)
+		inBubble(t, func(t *testing.T) {
+			// The close, and with it the CloseSession, follows the
+			// command's response (matter.js NodeSession.ts:455-462 at
+			// db91886c: the deferred close runs when the last exchange ends).
+			dev, w, sid, peerSID, peer := revokePASEDevice(t)
+			after := &im.AfterResponse{}
+			ctx := im.WithAfterResponse(im.WithAuthModePASE(core.WithInvokeSessionID(context.Background(), sid)), after)
+			if err := w.RevokeWindow(ctx); err != nil {
+				t.Fatalf("RevokeWindow: %v", err)
+			}
+			if got := peer.read(t); len(got) != 0 {
+				t.Fatalf("datagrams before the response: %+v, want none", got)
+			}
+			if _, err := dev.sessions.Get(sid); err != nil {
+				t.Fatalf("PASE session before the response: %v, want open", err)
+			}
+			after.Run()
+			assertOneCloseSession(t, peer.read(t), peerSID)
+			assertPASEClosed(t, dev.sessions, sid)
+		})
 	})
 	t.Run("the host's closer runs after the farewell", func(t *testing.T) {
 		t.Parallel()
-		// A silent CloseFabric(0) as the host's closer runs after the
-		// bridge closed the idle PASE session with its CloseSession: the
-		// farewell still goes out.
-		dev, w, sid, peerSID, peer := revokePASEDevice(t)
-		w.SetPaseSessionCloser(facadePaseCloser{dev.sessions})
-		if err := w.RevokeWindow(context.Background()); err != nil {
-			t.Fatalf("RevokeWindow: %v", err)
-		}
-		assertOneCloseSession(t, peer.read(t), peerSID)
-		assertPASEClosed(t, dev.sessions, sid)
+		inBubble(t, func(t *testing.T) {
+			// A silent CloseFabric(0) as the host's closer runs after the
+			// bridge closed the idle PASE session with its CloseSession: the
+			// farewell still goes out.
+			dev, w, sid, peerSID, peer := revokePASEDevice(t)
+			w.SetPaseSessionCloser(facadePaseCloser{dev.sessions})
+			if err := w.RevokeWindow(context.Background()); err != nil {
+				t.Fatalf("RevokeWindow: %v", err)
+			}
+			assertOneCloseSession(t, peer.read(t), peerSID)
+			assertPASEClosed(t, dev.sessions, sid)
+		})
 	})
 }

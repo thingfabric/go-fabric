@@ -35,41 +35,44 @@ func activeOperationalInstances(noop *mdns.Noop) map[string]bool {
 // db021da0.
 func TestWithdrawFabric_RemovesAnnouncedOperationalRecord(t *testing.T) {
 	t.Parallel()
-	noop := mdns.NewNoop()
-	b, err := bridge.New(emptySnapshotter, noop, bridge.Config{
-		Listen: "127.0.0.1:0",
-	}, nil)
-	if err != nil {
-		t.Fatalf("New: unexpected error: %v", err)
-	}
+	inBubble(t, func(t *testing.T) {
+		noop := mdns.NewNoop()
+		b, err := bridge.New(emptySnapshotter, noop, bridge.Config{
+			Listen: "127.0.0.1:0",
+		}, nil)
+		if err != nil {
+			t.Fatalf("New: unexpected error: %v", err)
+		}
 
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
-	if err := b.Start(ctx); err != nil {
-		t.Fatalf("Start: unexpected error: %v", err)
-	}
-	t.Cleanup(func() {
-		stopCtx, stopCancel := context.WithTimeout(context.Background(), 2*time.Second)
-		defer stopCancel()
-		_ = b.Stop(stopCtx)
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		serveInMemory(t, b)
+		if err := b.Start(ctx); err != nil {
+			t.Fatalf("Start: unexpected error: %v", err)
+		}
+		t.Cleanup(func() {
+			stopCtx, stopCancel := context.WithTimeout(context.Background(), 2*time.Second)
+			defer stopCancel()
+			_ = b.Stop(stopCtx)
+		})
+
+		compressedID := [8]byte{0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77, 0x88}
+		nodeID := uint64(0x0102030405060708)
+
+		b.AnnounceFabric(ctx, 1, compressedID, nodeID)
+		svc := mdns.BuildOperationalService(mdns.OperationalServiceConfig{
+			CompressedFabricID: compressedID,
+			NodeID:             nodeID,
+		})
+		if !activeOperationalInstances(noop)[svc.InstanceName] {
+			t.Fatalf("AnnounceFabric: instance %q not found in Active() after publish", svc.InstanceName)
+		}
+
+		b.WithdrawFabric(ctx, 1, compressedID, nodeID)
+		if activeOperationalInstances(noop)[svc.InstanceName] {
+			t.Errorf("WithdrawFabric: instance %q still present in Active() after withdraw", svc.InstanceName)
+		}
 	})
-
-	compressedID := [8]byte{0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77, 0x88}
-	nodeID := uint64(0x0102030405060708)
-
-	b.AnnounceFabric(ctx, 1, compressedID, nodeID)
-	svc := mdns.BuildOperationalService(mdns.OperationalServiceConfig{
-		CompressedFabricID: compressedID,
-		NodeID:             nodeID,
-	})
-	if !activeOperationalInstances(noop)[svc.InstanceName] {
-		t.Fatalf("AnnounceFabric: instance %q not found in Active() after publish", svc.InstanceName)
-	}
-
-	b.WithdrawFabric(ctx, 1, compressedID, nodeID)
-	if activeOperationalInstances(noop)[svc.InstanceName] {
-		t.Errorf("WithdrawFabric: instance %q still present in Active() after withdraw", svc.InstanceName)
-	}
 }
 
 // TestWithdrawFabric_NeverAnnounced_NoPanic verifies that withdrawing an
@@ -79,25 +82,28 @@ func TestWithdrawFabric_RemovesAnnouncedOperationalRecord(t *testing.T) {
 // WithdrawFabric] logs and returns rather than propagating the error.
 func TestWithdrawFabric_NeverAnnounced_NoPanic(t *testing.T) {
 	t.Parallel()
-	noop := mdns.NewNoop()
-	b, err := bridge.New(emptySnapshotter, noop, bridge.Config{
-		Listen: "127.0.0.1:0",
-	}, nil)
-	if err != nil {
-		t.Fatalf("New: unexpected error: %v", err)
-	}
+	inBubble(t, func(t *testing.T) {
+		noop := mdns.NewNoop()
+		b, err := bridge.New(emptySnapshotter, noop, bridge.Config{
+			Listen: "127.0.0.1:0",
+		}, nil)
+		if err != nil {
+			t.Fatalf("New: unexpected error: %v", err)
+		}
 
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
-	if err := b.Start(ctx); err != nil {
-		t.Fatalf("Start: unexpected error: %v", err)
-	}
-	t.Cleanup(func() {
-		stopCtx, stopCancel := context.WithTimeout(context.Background(), 2*time.Second)
-		defer stopCancel()
-		_ = b.Stop(stopCtx)
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		serveInMemory(t, b)
+		if err := b.Start(ctx); err != nil {
+			t.Fatalf("Start: unexpected error: %v", err)
+		}
+		t.Cleanup(func() {
+			stopCtx, stopCancel := context.WithTimeout(context.Background(), 2*time.Second)
+			defer stopCancel()
+			_ = b.Stop(stopCtx)
+		})
+
+		// No AnnounceFabric call preceded this — must not panic.
+		b.WithdrawFabric(ctx, 1, [8]byte{0xAA, 0xBB}, 0xDEADBEEF)
 	})
-
-	// No AnnounceFabric call preceded this — must not panic.
-	b.WithdrawFabric(ctx, 1, [8]byte{0xAA, 0xBB}, 0xDEADBEEF)
 }

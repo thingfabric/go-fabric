@@ -112,23 +112,27 @@ func TestPaseAdapter_PBKDFParamRequestWithoutMandatoryFieldRejected(t *testing.T
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
-			op, body, err := adapter().ProcessPBKDFParamRequest(pbkdfRequestWith(t, c.overrides...))
-			if !errors.Is(err, spake2.ErrWireMalformed) {
-				t.Fatalf("err = %v, want ErrWireMalformed", err)
-			}
-			if op != 0 || body != nil {
-				t.Fatalf("refused request returned opcode 0x%02X, %d bytes; want (0, nil) so handlePase answers it", op, len(body))
-			}
+			inBubble(t, func(t *testing.T) {
+				op, body, err := adapter().ProcessPBKDFParamRequest(pbkdfRequestWith(t, c.overrides...))
+				if !errors.Is(err, spake2.ErrWireMalformed) {
+					t.Fatalf("err = %v, want ErrWireMalformed", err)
+				}
+				if op != 0 || body != nil {
+					t.Fatalf("refused request returned opcode 0x%02X, %d bytes; want (0, nil) so handlePase answers it", op, len(body))
+				}
+			})
 		})
 	}
 	t.Run("counted through the router", func(t *testing.T) {
 		t.Parallel()
-		b := newStartedBridge(t)
-		b.AttachPaseHandler(adapter())
-		req := pbkdfRequestWith(t, absent(3), absent(4))
-		_ = b.dispatchSecureChannel(loopbackSrc(), scHdr(), scProto(mrp.SCOpcodePBKDFParamRequest, 7, false, 0), req)
-		if got := b.failedAttempts.Load(); got != 1 {
-			t.Fatalf("failedAttempts = %d, want 1", got)
-		}
+		inBubble(t, func(t *testing.T) {
+			b := newStartedBridge(t)
+			b.AttachPaseHandler(adapter())
+			req := pbkdfRequestWith(t, absent(3), absent(4))
+			_ = b.dispatchSecureChannel(loopbackSrc(), scHdr(), scProto(mrp.SCOpcodePBKDFParamRequest, 7, false, 0), req)
+			if got := b.failedAttempts.Load(); got != 1 {
+				t.Fatalf("failedAttempts = %d, want 1", got)
+			}
+		})
 	})
 }

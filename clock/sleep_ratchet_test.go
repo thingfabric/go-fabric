@@ -35,8 +35,8 @@ import (
 // test, and a removed one fails it until the constant is lowered in the same
 // commit, so the count only falls.
 const (
-	sleepRatchet = 58
-	afterRatchet = 124
+	sleepRatchet = 57
+	afterRatchet = 102
 )
 
 // nestedRatchets holds, per nested module (a directory under the root

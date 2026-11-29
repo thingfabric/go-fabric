@@ -20,24 +20,26 @@ import (
 // (packages/protocol/src/interaction/FabricAccessControl.ts:189-191).
 func TestReadAuthorizedResults_AdoptedPASEKeepsAdminister(t *testing.T) {
 	t.Parallel()
-	fake := &aclStoreFake{entries: []store.ACLEntry{
-		{FabricIndex: 2, Privilege: store.PrivilegeAdminister, AuthMode: store.AuthModeCASE, Subjects: []uint64{0x1122334455667788}},
-	}}
-	b := newACLTestBridge(t, fake)
+	inBubble(t, func(t *testing.T) {
+		fake := &aclStoreFake{entries: []store.ACLEntry{
+			{FabricIndex: 2, Privilege: store.PrivilegeAdminister, AuthMode: store.AuthModeCASE, Subjects: []uint64{0x1122334455667788}},
+		}}
+		b := newACLTestBridge(t, fake)
 
-	ctx := im.WithFabricFilter(context.Background(), true, 2)
-	ctx = im.WithSubject(ctx, 0, nil)
-	ctx = im.WithAuthModePASE(ctx)
+		ctx := im.WithFabricFilter(context.Background(), true, 2)
+		ctx = im.WithSubject(ctx, 0, nil)
+		ctx = im.WithAuthModePASE(ctx)
 
-	got := b.readAuthorizedResults(ctx, b.Dispatcher(), accessControlACLPath())
-	if len(got) != 1 {
-		t.Fatalf("adopted PASE subscribe read: want 1 result, got %d: %+v", len(got), got)
-	}
+		got := b.readAuthorizedResults(ctx, b.Dispatcher(), accessControlACLPath())
+		if len(got) != 1 {
+			t.Fatalf("adopted PASE subscribe read: want 1 result, got %d: %+v", len(got), got)
+		}
 
-	// Negative control: the same fabric and node-id 0 over CASE stays denied.
-	caseCtx := im.WithFabricFilter(context.Background(), true, 2)
-	caseCtx = im.WithSubject(caseCtx, 0, nil)
-	if got := b.readAuthorizedResults(caseCtx, b.Dispatcher(), accessControlACLPath()); len(got) != 0 {
-		t.Fatalf("CASE node-id 0 subscribe read: want 0 results, got %d: %+v", len(got), got)
-	}
+		// Negative control: the same fabric and node-id 0 over CASE stays denied.
+		caseCtx := im.WithFabricFilter(context.Background(), true, 2)
+		caseCtx = im.WithSubject(caseCtx, 0, nil)
+		if got := b.readAuthorizedResults(caseCtx, b.Dispatcher(), accessControlACLPath()); len(got) != 0 {
+			t.Fatalf("CASE node-id 0 subscribe read: want 0 results, got %d: %+v", len(got), got)
+		}
+	})
 }

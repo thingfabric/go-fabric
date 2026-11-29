@@ -27,37 +27,40 @@ func TestFabricRemoveFromSession(t *testing.T) {
 
 	t.Run("removes all sessions when removing fabric", func(t *testing.T) {
 		t.Parallel()
-		dev := startResumeDevice(t, newMemSubscriptionStore(), nil)
-		const (
-			session1 = uint16(1) // FabricTest.ts:149-160
-			session2 = uint16(2) // FabricTest.ts:163-174, the exchange's session
-		)
-		for _, sid := range []uint16{session1, session2} {
-			if _, err := sessionseam.OpenAt(dev.sessions, sid, false, resumeFabricIndex, resumeDeviceNode, resumeCtrlNode, 0x8d4b, nil, peerLossKeys(t)); err != nil {
-				t.Fatal(err)
+		inBubble(t, func(t *testing.T) {
+			nw := newTestNet()
+			dev := startResumeDevice(t, nw, newMemSubscriptionStore(), nil)
+			const (
+				session1 = uint16(1) // FabricTest.ts:149-160
+				session2 = uint16(2) // FabricTest.ts:163-174, the exchange's session
+			)
+			for _, sid := range []uint16{session1, session2} {
+				if _, err := sessionseam.OpenAt(dev.sessions, sid, false, resumeFabricIndex, resumeDeviceNode, resumeCtrlNode, 0x8d4b, nil, peerLossKeys(t)); err != nil {
+					t.Fatal(err)
+				}
 			}
-		}
-		deleted := false
-		dev.br.SetOnFabricRemoved(func(idx uint8) { deleted = idx == resumeFabricIndex })
+			deleted := false
+			dev.br.SetOnFabricRemoved(func(idx uint8) { deleted = idx == resumeFabricIndex })
 
-		after := &im.AfterResponse{}
-		ctx := mattercore.WithInvokeSessionID(im.WithAfterResponse(context.Background(), after), session2)
-		dev.br.EmitFabricRemovedContext(ctx, resumeFabricIndex)
+			after := &im.AfterResponse{}
+			ctx := mattercore.WithInvokeSessionID(im.WithAfterResponse(context.Background(), after), session2)
+			dev.br.EmitFabricRemovedContext(ctx, resumeFabricIndex)
 
-		if _, err := dev.sessions.Get(session1); !errors.Is(err, operational.ErrSessionNotFound) {
-			t.Errorf("session 1: %v, want deleted", err)
-		}
-		// Not destroyed directly: the session of the fabric removal closes
-		// once its exchange ends (FabricTest.ts:199-201).
-		if _, err := dev.sessions.Get(session2); err != nil {
-			t.Errorf("session 2 before its exchange ended: %v, want open", err)
-		}
-		if !deleted {
-			t.Error("fabric deleted event not emitted")
-		}
-		after.Run()
-		if _, err := dev.sessions.Get(session2); !errors.Is(err, operational.ErrSessionNotFound) {
-			t.Errorf("session 2 after its exchange: %v, want closed", err)
-		}
+			if _, err := dev.sessions.Get(session1); !errors.Is(err, operational.ErrSessionNotFound) {
+				t.Errorf("session 1: %v, want deleted", err)
+			}
+			// Not destroyed directly: the session of the fabric removal closes
+			// once its exchange ends (FabricTest.ts:199-201).
+			if _, err := dev.sessions.Get(session2); err != nil {
+				t.Errorf("session 2 before its exchange ended: %v, want open", err)
+			}
+			if !deleted {
+				t.Error("fabric deleted event not emitted")
+			}
+			after.Run()
+			if _, err := dev.sessions.Get(session2); !errors.Is(err, operational.ErrSessionNotFound) {
+				t.Errorf("session 2 after its exchange: %v, want closed", err)
+			}
+		})
 	})
 }

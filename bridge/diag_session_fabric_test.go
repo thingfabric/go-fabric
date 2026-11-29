@@ -58,57 +58,63 @@ func TestSessionEventsNameTheirFabric(t *testing.T) {
 		}
 		t.Run("Sigma3"+suffix, func(t *testing.T) {
 			t.Parallel()
-			r := newUnsecuredRig(t)
-			ring := diagevent.NewRing(16)
-			r.b.AttachDiagnosticEvents(ring)
-			if known {
-				r.b.mu.Lock()
-				r.b.sessions = table
-				r.b.mu.Unlock()
-			}
-			r.b.AttachCaseHandler(establishedSuccessHandler{sid: sid})
-			hdr, proto := r.request(mrp.SCOpcodeSigma1, 0x5009)
-			if err := r.b.dispatchSecureChannel(r.peer.LocalAddr(), hdr, proto, []byte{0x15, 0x18}); err != nil {
-				t.Fatalf("Sigma1: %v", err)
-			}
-			hdr, proto = r.request(mrp.SCOpcodeSigma3, 0x5009)
-			if err := r.b.dispatchSecureChannel(r.peer.LocalAddr(), hdr, proto, []byte{0x15, 0x18}); err != nil {
-				t.Fatalf("Sigma3: %v", err)
-			}
-			check(t, ring, want)
+			inBubble(t, func(t *testing.T) {
+				r := newUnsecuredRig(t)
+				ring := diagevent.NewRing(16)
+				r.b.AttachDiagnosticEvents(ring)
+				if known {
+					r.b.mu.Lock()
+					r.b.sessions = table
+					r.b.mu.Unlock()
+				}
+				r.b.AttachCaseHandler(establishedSuccessHandler{sid: sid})
+				hdr, proto := r.request(mrp.SCOpcodeSigma1, 0x5009)
+				if err := r.b.dispatchSecureChannel(r.peer.LocalAddr(), hdr, proto, []byte{0x15, 0x18}); err != nil {
+					t.Fatalf("Sigma1: %v", err)
+				}
+				hdr, proto = r.request(mrp.SCOpcodeSigma3, 0x5009)
+				if err := r.b.dispatchSecureChannel(r.peer.LocalAddr(), hdr, proto, []byte{0x15, 0x18}); err != nil {
+					t.Fatalf("Sigma3: %v", err)
+				}
+				check(t, ring, want)
+			})
 		})
 		t.Run("CloseSession"+suffix, func(t *testing.T) {
 			t.Parallel()
-			b := newStartedBridge(t)
-			ring := diagevent.NewRing(16)
-			b.AttachDiagnosticEvents(ring)
-			b.AttachSessionRegistry(&fakeSessionRegistry{})
-			if known {
-				b.mu.Lock()
-				b.sessions = table
-				b.mu.Unlock()
-			}
-			hdr := scHdr()
-			hdr.SessionID = sid
-			body := mrp.EncodeStatusReport(mrp.SCStatusGeneralSuccess, uint32(mrp.SecureChannelProtocolID), scStatusProtocolCloseSession, nil)
-			if err := b.dispatchSecureChannel(loopbackSrc(), hdr, scProto(mrp.SCOpcodeStatusReport, 3, false, 0), body); err != nil {
-				t.Fatalf("CloseSession: %v", err)
-			}
-			check(t, ring, want)
+			inBubble(t, func(t *testing.T) {
+				b := newStartedBridge(t)
+				ring := diagevent.NewRing(16)
+				b.AttachDiagnosticEvents(ring)
+				b.AttachSessionRegistry(&fakeSessionRegistry{})
+				if known {
+					b.mu.Lock()
+					b.sessions = table
+					b.mu.Unlock()
+				}
+				hdr := scHdr()
+				hdr.SessionID = sid
+				body := mrp.EncodeStatusReport(mrp.SCStatusGeneralSuccess, uint32(mrp.SecureChannelProtocolID), scStatusProtocolCloseSession, nil)
+				if err := b.dispatchSecureChannel(loopbackSrc(), hdr, scProto(mrp.SCOpcodeStatusReport, 3, false, 0), body); err != nil {
+					t.Fatalf("CloseSession: %v", err)
+				}
+				check(t, ring, want)
+			})
 		})
 		t.Run("TCP drop"+suffix, func(t *testing.T) {
 			t.Parallel()
-			b := newStartedBridge(t)
-			ring := diagevent.NewRing(16)
-			b.AttachDiagnosticEvents(ring)
-			b.AttachSessionRegistry(&fakeSessionRegistry{})
-			if known {
-				b.mu.Lock()
-				b.sessions = table
-				b.mu.Unlock()
-			}
-			b.evictSession(sid, &connRoute{})
-			check(t, ring, want)
+			inBubble(t, func(t *testing.T) {
+				b := newStartedBridge(t)
+				ring := diagevent.NewRing(16)
+				b.AttachDiagnosticEvents(ring)
+				b.AttachSessionRegistry(&fakeSessionRegistry{})
+				if known {
+					b.mu.Lock()
+					b.sessions = table
+					b.mu.Unlock()
+				}
+				b.evictSession(sid, &connRoute{})
+				check(t, ring, want)
+			})
 		})
 	}
 }

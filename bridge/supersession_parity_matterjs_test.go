@@ -108,119 +108,127 @@ func TestServerSubscriptionSupersessionReporter(t *testing.T) {
 
 	t.Run("counts failed updates anew on a newer session", func(t *testing.T) {
 		t.Parallel()
-		b, m, sub := setup(t, nil)
-		t0 := time.Now()
-		for i := range sendErrorRetryLimit {
+		inBubble(t, func(t *testing.T) {
+			b, m, sub := setup(t, nil)
+			t0 := time.Now()
+			for i := range sendErrorRetryLimit {
+				m.OnAttributeChanged(attrPath)
+				m.Tick(context.Background(), t0.Add(time.Duration(i+1)*sub.SendInterval()))
+			}
+			if n := failures(b, sub.ID); n != sendErrorRetryLimit {
+				t.Fatalf("%d failed updates counted on the former session; want %d", n, sendErrorRetryLimit)
+			}
+			b.SessionSuperseded(former, newer)
+			if got := routedOn(b, sub.ID); got != newer {
+				t.Fatalf("routed on session %d; want %d", got, newer)
+			}
+			if n := failures(b, sub.ID); n != 0 {
+				t.Fatalf("%d failed updates counted after the move; want 0", n)
+			}
 			m.OnAttributeChanged(attrPath)
-			m.Tick(context.Background(), t0.Add(time.Duration(i+1)*sub.SendInterval()))
-		}
-		if n := failures(b, sub.ID); n != sendErrorRetryLimit {
-			t.Fatalf("%d failed updates counted on the former session; want %d", n, sendErrorRetryLimit)
-		}
-		b.SessionSuperseded(former, newer)
-		if got := routedOn(b, sub.ID); got != newer {
-			t.Fatalf("routed on session %d; want %d", got, newer)
-		}
-		if n := failures(b, sub.ID); n != 0 {
-			t.Fatalf("%d failed updates counted after the move; want 0", n)
-		}
-		m.OnAttributeChanged(attrPath)
-		m.Tick(context.Background(), t0.Add(10*sub.SendInterval()))
-		if sub.IsClosed() || failures(b, sub.ID) != 1 {
-			t.Fatalf("after a failure on the newer session: closed %v, %d counted; want open, 1", sub.IsClosed(), failures(b, sub.ID))
-		}
+			m.Tick(context.Background(), t0.Add(10*sub.SendInterval()))
+			if sub.IsClosed() || failures(b, sub.ID) != 1 {
+				t.Fatalf("after a failure on the newer session: closed %v, %d counted; want open, 1", sub.IsClosed(), failures(b, sub.ID))
+			}
+		})
 	})
 
 	t.Run("resends at once on its new session when a send on the session it left fails", func(t *testing.T) {
 		t.Parallel()
-		var (
-			mu      sync.Mutex
-			lookups []uint16
-			b       *Bridge
-		)
-		// The subscriber sets up a newer session while the first send is
-		// under way on the former one.
-		b, m, sub := setup(t, func(id uint16) {
+		inBubble(t, func(t *testing.T) {
+			var (
+				mu      sync.Mutex
+				lookups []uint16
+				b       *Bridge
+			)
+			// The subscriber sets up a newer session while the first send is
+			// under way on the former one.
+			b, m, sub := setup(t, func(id uint16) {
+				mu.Lock()
+				first := len(lookups) == 0
+				if len(lookups) == 0 || lookups[len(lookups)-1] != id {
+					lookups = append(lookups, id)
+				}
+				mu.Unlock()
+				if first {
+					supersedeQuietly(b)
+				}
+			})
+			m.OnAttributeChanged(attrPath)
+			m.Tick(context.Background(), time.Now().Add(time.Second))
+
 			mu.Lock()
-			first := len(lookups) == 0
-			if len(lookups) == 0 || lookups[len(lookups)-1] != id {
-				lookups = append(lookups, id)
-			}
+			got := slices.Clone(lookups)
 			mu.Unlock()
-			if first {
-				supersedeQuietly(b)
+			if !slices.Equal(got, []uint16{former, newer}) {
+				t.Fatalf("sends looked up sessions %v in one pass; want [%d %d]: the resend at once on the newer session", got, former, newer)
+			}
+			// The failure on the former session is not counted, the one on the
+			// newer session is.
+			if n := failures(b, sub.ID); n != 1 || sub.IsClosed() {
+				t.Fatalf("%d failed updates counted, closed %v; want 1, open", n, sub.IsClosed())
 			}
 		})
-		m.OnAttributeChanged(attrPath)
-		m.Tick(context.Background(), time.Now().Add(time.Second))
-
-		mu.Lock()
-		got := slices.Clone(lookups)
-		mu.Unlock()
-		if !slices.Equal(got, []uint16{former, newer}) {
-			t.Fatalf("sends looked up sessions %v in one pass; want [%d %d]: the resend at once on the newer session", got, former, newer)
-		}
-		// The failure on the former session is not counted, the one on the
-		// newer session is.
-		if n := failures(b, sub.ID); n != 1 || sub.IsClosed() {
-			t.Fatalf("%d failed updates counted, closed %v; want 1, open", n, sub.IsClosed())
-		}
 	})
 
 	t.Run("does not count a failure on the session it left towards giving up (characterization)", func(t *testing.T) {
 		t.Parallel()
-		var (
-			b     *Bridge
-			mu    sync.Mutex
-			sends []uint16
-		)
-		b, m, sub := setup(t, func(id uint16) {
+		inBubble(t, func(t *testing.T) {
+			var (
+				b     *Bridge
+				mu    sync.Mutex
+				sends []uint16
+			)
+			b, m, sub := setup(t, func(id uint16) {
+				mu.Lock()
+				sends = append(sends, id)
+				first := len(sends) == 1
+				mu.Unlock()
+				if first {
+					supersedeQuietly(b)
+				}
+			})
+			sent := func() int {
+				mu.Lock()
+				defer mu.Unlock()
+				return len(sends)
+			}
+			// The first send fails after the subscriber set up a newer session,
+			// the next two on that one: three failures, of which two count —
+			// one short of giving up.
+			t0 := time.Now()
+			for i := 0; i < 5 && sent() < 3; i++ {
+				m.OnAttributeChanged(attrPath)
+				m.Tick(context.Background(), t0.Add(time.Duration(i+1)*sub.SendInterval()))
+			}
 			mu.Lock()
-			sends = append(sends, id)
-			first := len(sends) == 1
+			got := slices.Clone(sends)
 			mu.Unlock()
-			if first {
-				supersedeQuietly(b)
+			if !slices.Equal(got, []uint16{former, newer, newer}) {
+				t.Fatalf("sends on sessions %v; want [%d %d %d]", got, former, newer, newer)
+			}
+			if sub.IsClosed() {
+				t.Fatal("the subscription gave up although only its failures on the newer session count")
+			}
+			if n := failures(b, sub.ID); n != sendErrorRetryLimit {
+				t.Fatalf("%d failed updates counted; want %d, the newer session's", n, sendErrorRetryLimit)
 			}
 		})
-		sent := func() int {
-			mu.Lock()
-			defer mu.Unlock()
-			return len(sends)
-		}
-		// The first send fails after the subscriber set up a newer session,
-		// the next two on that one: three failures, of which two count —
-		// one short of giving up.
-		t0 := time.Now()
-		for i := 0; i < 5 && sent() < 3; i++ {
-			m.OnAttributeChanged(attrPath)
-			m.Tick(context.Background(), t0.Add(time.Duration(i+1)*sub.SendInterval()))
-		}
-		mu.Lock()
-		got := slices.Clone(sends)
-		mu.Unlock()
-		if !slices.Equal(got, []uint16{former, newer, newer}) {
-			t.Fatalf("sends on sessions %v; want [%d %d %d]", got, former, newer, newer)
-		}
-		if sub.IsClosed() {
-			t.Fatal("the subscription gave up although only its failures on the newer session count")
-		}
-		if n := failures(b, sub.ID); n != sendErrorRetryLimit {
-			t.Fatalf("%d failed updates counted; want %d, the newer session's", n, sendErrorRetryLimit)
-		}
 	})
 
 	t.Run("follows a move that came before its route was captured", func(t *testing.T) {
 		t.Parallel()
-		// Not a matter.js row: the route is stored after the manager's
-		// Subscribe, so a supersession in between reaches the manager only.
-		b, m, sub := setup(t, nil)
-		b.routing.subTargets.Delete(sub.ID)
-		b.SessionSuperseded(former, newer)
-		b.routing.subTargets.Store(sub.ID, subTarget{src: peerAddr, sessionID: former, fabricIndex: 1, subjectNodeID: 0xBBBB4444})
-		b.followMovedSession(m, sub.ID)
-		if got := routedOn(b, sub.ID); got != newer {
-			t.Fatalf("routed on session %d; want %d", got, newer)
-		}
+		inBubble(t, func(t *testing.T) {
+			// Not a matter.js row: the route is stored after the manager's
+			// Subscribe, so a supersession in between reaches the manager only.
+			b, m, sub := setup(t, nil)
+			b.routing.subTargets.Delete(sub.ID)
+			b.SessionSuperseded(former, newer)
+			b.routing.subTargets.Store(sub.ID, subTarget{src: peerAddr, sessionID: former, fabricIndex: 1, subjectNodeID: 0xBBBB4444})
+			b.followMovedSession(m, sub.ID)
+			if got := routedOn(b, sub.ID); got != newer {
+				t.Fatalf("routed on session %d; want %d", got, newer)
+			}
+		})
 	})
 }

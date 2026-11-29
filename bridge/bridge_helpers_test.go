@@ -77,51 +77,57 @@ func TestUDPPort_NonNumericPort_FallsBack(t *testing.T) {
 
 func TestSignalStatusResponseRX_NoPendingWait_IsNoop(t *testing.T) {
 	t.Parallel()
-	b := newStartedBridge(t)
-	// No wait is registered — must not panic.
-	b.signalStatusResponseRX(0, 7, true, im.StatusSuccess)
+	inBubble(t, func(t *testing.T) {
+		b := newStartedBridge(t)
+		// No wait is registered — must not panic.
+		b.signalStatusResponseRX(0, 7, true, im.StatusSuccess)
+	})
 }
 
 func TestSignalStatusResponseRX_ClosesChannel(t *testing.T) {
 	t.Parallel()
-	b := newStartedBridge(t)
-	const (
-		sess = uint16(1)
-		exch = uint16(42)
-	)
-	ch := make(chan statusAnswer, 1)
-	b.routing.statusResponseWaits.Store(mrp.ExchangeKey{SessionID: sess, ExchangeID: exch, Initiator: true}, ch)
-	b.signalStatusResponseRX(sess, exch, true, im.StatusInvalidSubscription)
-	// The channel should carry the status and be closed.
-	select {
-	case answer, open := <-ch:
-		if !open || answer.status != im.StatusInvalidSubscription || answer.undecodable {
-			t.Errorf("waiter received (%+v, open=%v), want the signalled status InvalidSubscription", answer, open)
+	inBubble(t, func(t *testing.T) {
+		b := newStartedBridge(t)
+		const (
+			sess = uint16(1)
+			exch = uint16(42)
+		)
+		ch := make(chan statusAnswer, 1)
+		b.routing.statusResponseWaits.Store(mrp.ExchangeKey{SessionID: sess, ExchangeID: exch, Initiator: true}, ch)
+		b.signalStatusResponseRX(sess, exch, true, im.StatusInvalidSubscription)
+		// The channel should carry the status and be closed.
+		select {
+		case answer, open := <-ch:
+			if !open || answer.status != im.StatusInvalidSubscription || answer.undecodable {
+				t.Errorf("waiter received (%+v, open=%v), want the signalled status InvalidSubscription", answer, open)
+			}
+		default:
+			t.Error("signalStatusResponseRX did not release the registered channel")
 		}
-	default:
-		t.Error("signalStatusResponseRX did not release the registered channel")
-	}
-	if _, open := <-ch; open {
-		t.Error("signalStatusResponseRX did not close the registered channel")
-	}
-	// Entry should be deleted from the map.
-	if _, loaded := b.routing.statusResponseWaits.Load(mrp.ExchangeKey{SessionID: sess, ExchangeID: exch, Initiator: true}); loaded {
-		t.Error("signalStatusResponseRX should have deleted the map entry")
-	}
+		if _, open := <-ch; open {
+			t.Error("signalStatusResponseRX did not close the registered channel")
+		}
+		// Entry should be deleted from the map.
+		if _, loaded := b.routing.statusResponseWaits.Load(mrp.ExchangeKey{SessionID: sess, ExchangeID: exch, Initiator: true}); loaded {
+			t.Error("signalStatusResponseRX should have deleted the map entry")
+		}
+	})
 }
 
 func TestSignalStatusResponseRX_IdempotentOnClosedChannel(t *testing.T) {
 	t.Parallel()
-	b := newStartedBridge(t)
-	const (
-		sess = uint16(1)
-		exch = uint16(55)
-	)
-	ch := make(chan statusAnswer, 1)
-	close(ch) // already closed
-	b.routing.statusResponseWaits.Store(mrp.ExchangeKey{SessionID: sess, ExchangeID: exch, Initiator: true}, ch)
-	// Must not panic despite closed channel.
-	b.signalStatusResponseRX(sess, exch, true, im.StatusSuccess)
+	inBubble(t, func(t *testing.T) {
+		b := newStartedBridge(t)
+		const (
+			sess = uint16(1)
+			exch = uint16(55)
+		)
+		ch := make(chan statusAnswer, 1)
+		close(ch) // already closed
+		b.routing.statusResponseWaits.Store(mrp.ExchangeKey{SessionID: sess, ExchangeID: exch, Initiator: true}, ch)
+		// Must not panic despite closed channel.
+		b.signalStatusResponseRX(sess, exch, true, im.StatusSuccess)
+	})
 }
 
 // TestStatusResponseWait_SessionScopedExchangeCollision verifies that two
@@ -132,29 +138,31 @@ func TestSignalStatusResponseRX_IdempotentOnClosedChannel(t *testing.T) {
 // scoped to its owning session.
 func TestStatusResponseWait_SessionScopedExchangeCollision(t *testing.T) {
 	t.Parallel()
-	b := newStartedBridge(t)
-	const exch = uint16(5)
+	inBubble(t, func(t *testing.T) {
+		b := newStartedBridge(t)
+		const exch = uint16(5)
 
-	waitCh := b.armStatusResponseWait(10, exch, true)
+		waitCh := b.armStatusResponseWait(10, exch, true)
 
-	// A StatusResponse for a different session on the same exchange ID
-	// must not release the waiter.
-	b.signalStatusResponseRX(20, exch, true, im.StatusSuccess)
-	select {
-	case <-waitCh:
-		t.Fatal("waitCh closed after signal for an unrelated session; want still open")
-	default:
-		// OK — still open.
-	}
+		// A StatusResponse for a different session on the same exchange ID
+		// must not release the waiter.
+		b.signalStatusResponseRX(20, exch, true, im.StatusSuccess)
+		select {
+		case <-waitCh:
+			t.Fatal("waitCh closed after signal for an unrelated session; want still open")
+		default:
+			// OK — still open.
+		}
 
-	// The StatusResponse for the actual owning session releases it.
-	b.signalStatusResponseRX(10, exch, true, im.StatusSuccess)
-	select {
-	case <-waitCh:
-		// OK — closed.
-	default:
-		t.Fatal("waitCh still open after signal for the owning session; want closed")
-	}
+		// The StatusResponse for the actual owning session releases it.
+		b.signalStatusResponseRX(10, exch, true, im.StatusSuccess)
+		select {
+		case <-waitCh:
+			// OK — closed.
+		default:
+			t.Fatal("waitCh still open after signal for the owning session; want closed")
+		}
+	})
 }
 
 // ─── protocolHeaderSize ───────────────────────────────────────────────────────
@@ -251,12 +259,14 @@ func TestSecurityFlagsByte_SessionType(t *testing.T) {
 
 func TestAnnounceFabric_NilAdvertiser_NoPanic(t *testing.T) {
 	t.Parallel()
-	b := newStartedBridge(t) // noop advertiser is not nil, but we test without it
-	// newStartedBridge uses mdns.NewNoop() which satisfies the advertiser interface.
-	// Call should not panic.
-	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
-	defer cancel()
-	b.AnnounceFabric(ctx, 1, [8]byte{}, 0xDEAD)
+	inBubble(t, func(t *testing.T) {
+		b := newStartedBridge(t) // noop advertiser is not nil, but we test without it
+		// newStartedBridge uses mdns.NewNoop() which satisfies the advertiser interface.
+		// Call should not panic.
+		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+		defer cancel()
+		b.AnnounceFabric(ctx, 1, [8]byte{}, 0xDEAD)
+	})
 }
 
 func TestAnnounceCommissioning_NilBridge_NoPanic(t *testing.T) {
@@ -271,22 +281,24 @@ func TestAnnounceCommissioning_NilBridge_NoPanic(t *testing.T) {
 
 func TestAnnounceAndWithdrawCommissioning_RoundTrip(t *testing.T) {
 	t.Parallel()
-	b := newStartedBridge(t)
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
+	inBubble(t, func(t *testing.T) {
+		b := newStartedBridge(t)
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
 
-	params := CommissioningAdvertisement{
-		Discriminator: 0xABC,
-		VendorID:      0x1234,
-		ProductID:     0x5678,
-		NodeLabel:     "test",
-	}
-	if err := b.AnnounceCommissioning(ctx, params); err != nil {
-		t.Fatalf("AnnounceCommissioning: %v", err)
-	}
-	// Withdraw should be idempotent and not panic.
-	b.WithdrawCommissioning(ctx)
-	b.WithdrawCommissioning(ctx) // second call: no-op
+		params := CommissioningAdvertisement{
+			Discriminator: 0xABC,
+			VendorID:      0x1234,
+			ProductID:     0x5678,
+			NodeLabel:     "test",
+		}
+		if err := b.AnnounceCommissioning(ctx, params); err != nil {
+			t.Fatalf("AnnounceCommissioning: %v", err)
+		}
+		// Withdraw should be idempotent and not panic.
+		b.WithdrawCommissioning(ctx)
+		b.WithdrawCommissioning(ctx) // second call: no-op
+	})
 }
 
 // ─── noop-vs-real advertiser log-level distinction ───────────────────────────
@@ -459,10 +471,12 @@ func TestAnnounceFabric_RealAdvertiser_LogsPublished(t *testing.T) {
 
 func TestMatterEmitEvent_IsAliasOfEmitEvent(t *testing.T) {
 	t.Parallel()
-	b := newStartedBridge(t)
-	// MatterEmitEvent is an alias of EmitEvent; calling it must not panic.
-	// No subscription manager is wired in tests so the event is only logged.
-	b.MatterEmitEvent(0, 0x0028, 0x00, nil, contract.EventPriorityInfo)
+	inBubble(t, func(t *testing.T) {
+		b := newStartedBridge(t)
+		// MatterEmitEvent is an alias of EmitEvent; calling it must not panic.
+		// No subscription manager is wired in tests so the event is only logged.
+		b.MatterEmitEvent(0, 0x0028, 0x00, nil, contract.EventPriorityInfo)
+	})
 }
 
 // ─── endpointCount ───────────────────────────────────────────────────────────
@@ -483,10 +497,12 @@ func TestEndpointCount_NilTopology_ReturnsZero(t *testing.T) {
 // neither is a bridged device.
 func TestEndpointCount_StartedBridgeWithoutSources_IsZero(t *testing.T) {
 	t.Parallel()
-	b := newStartedBridge(t)
-	if got := b.endpointCount(); got != 0 {
-		t.Errorf("started bridge without sources: want 0, got %d", got)
-	}
+	inBubble(t, func(t *testing.T) {
+		b := newStartedBridge(t)
+		if got := b.endpointCount(); got != 0 {
+			t.Errorf("started bridge without sources: want 0, got %d", got)
+		}
+	})
 }
 
 // ─── replyTimedStatus ────────────────────────────────────────────────────────
@@ -495,11 +511,13 @@ func TestEndpointCount_StartedBridgeWithoutSources_IsZero(t *testing.T) {
 // does not panic when src is nil (send fails; error is returned).
 func TestReplyTimedStatus_NilSrc_DoesNotPanic(t *testing.T) {
 	t.Parallel()
-	b := newStartedBridge(t)
-	hdr := &message.Header{SessionID: 0, MessageCounter: 1, HasSourceNodeID: true, SourceNodeID: 0x5A5A}
-	proto := message.ProtocolHeader{ExchangeID: 1}
-	// nil src → sendReply will fail; function must not panic.
-	_ = b.replyTimedStatus(nil, hdr, proto, "test", im.StatusSuccess)
+	inBubble(t, func(t *testing.T) {
+		b := newStartedBridge(t)
+		hdr := &message.Header{SessionID: 0, MessageCounter: 1, HasSourceNodeID: true, SourceNodeID: 0x5A5A}
+		proto := message.ProtocolHeader{ExchangeID: 1}
+		// nil src → sendReply will fail; function must not panic.
+		_ = b.replyTimedStatus(nil, hdr, proto, "test", im.StatusSuccess)
+	})
 }
 
 // TestReplyTimedStatus_WithSrc_DoesNotPanic verifies that replyTimedStatus
@@ -507,10 +525,12 @@ func TestReplyTimedStatus_NilSrc_DoesNotPanic(t *testing.T) {
 // out on the wire; session=0 so no encryption needed).
 func TestReplyTimedStatus_WithSrc_DoesNotPanic(t *testing.T) {
 	t.Parallel()
-	b := newStartedBridge(t)
-	hdr := &message.Header{SessionID: 0, MessageCounter: 2, HasSourceNodeID: true, SourceNodeID: 0x5A5A}
-	proto := message.ProtocolHeader{ExchangeID: 2}
-	_ = b.replyTimedStatus(loopbackSrc(), hdr, proto, "test", im.StatusSuccess)
+	inBubble(t, func(t *testing.T) {
+		b := newStartedBridge(t)
+		hdr := &message.Header{SessionID: 0, MessageCounter: 2, HasSourceNodeID: true, SourceNodeID: 0x5A5A}
+		proto := message.ProtocolHeader{ExchangeID: 2}
+		_ = b.replyTimedStatus(loopbackSrc(), hdr, proto, "test", im.StatusSuccess)
+	})
 }
 
 // ─── handlerContext ───────────────────────────────────────────────────────────
@@ -522,18 +542,20 @@ func TestReplyTimedStatus_WithSrc_DoesNotPanic(t *testing.T) {
 // got context.Background.
 func TestHandlerContext_AfterStop_IsCancelled(t *testing.T) {
 	t.Parallel()
-	b := newStartedBridge(t)
-	if err := b.handlerContext().Err(); err != nil {
-		t.Fatalf("handlerContext on a started bridge: %v, want a live context", err)
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
-	if err := b.Stop(ctx); err != nil {
-		t.Fatalf("Stop: %v", err)
-	}
-	if err := b.handlerContext().Err(); err != context.Canceled { //nolint:errorlint // Err returns the sentinel itself
-		t.Fatalf("handlerContext after Stop: Err() = %v, want context.Canceled", err)
-	}
+	inBubble(t, func(t *testing.T) {
+		b := newStartedBridge(t)
+		if err := b.handlerContext().Err(); err != nil {
+			t.Fatalf("handlerContext on a started bridge: %v, want a live context", err)
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		if err := b.Stop(ctx); err != nil {
+			t.Fatalf("Stop: %v", err)
+		}
+		if err := b.handlerContext().Err(); err != context.Canceled { //nolint:errorlint // Err returns the sentinel itself
+			t.Fatalf("handlerContext after Stop: Err() = %v, want context.Canceled", err)
+		}
+	})
 }
 
 // TestHandlerContext_NilCtx_ReturnsBackground verifies that a bridge
@@ -551,11 +573,13 @@ func TestHandlerContext_NilCtx_ReturnsBackground(t *testing.T) {
 // Start, handlerContext returns a non-nil, non-Background context.
 func TestHandlerContext_StartedBridge_ReturnsNonNil(t *testing.T) {
 	t.Parallel()
-	b := newStartedBridge(t)
-	ctx := b.handlerContext()
-	if ctx == nil {
-		t.Error("handlerContext on started bridge: returned nil")
-	}
+	inBubble(t, func(t *testing.T) {
+		b := newStartedBridge(t)
+		ctx := b.handlerContext()
+		if ctx == nil {
+			t.Error("handlerContext on started bridge: returned nil")
+		}
+	})
 }
 
 // ─── handleDatagram ───────────────────────────────────────────────────────────
@@ -565,9 +589,11 @@ func TestHandlerContext_StartedBridge_ReturnsNonNil(t *testing.T) {
 // handleDatagram discards).
 func TestHandleDatagram_TooShortDoesNotPanic(t *testing.T) {
 	t.Parallel()
-	b := newStartedBridge(t)
-	// Must not panic; errors are silently dropped by handleDatagram.
-	b.handleDatagram([]byte{0x00}, loopbackSrc())
+	inBubble(t, func(t *testing.T) {
+		b := newStartedBridge(t)
+		// Must not panic; errors are silently dropped by handleDatagram.
+		b.handleDatagram([]byte{0x00}, loopbackSrc())
+	})
 }
 
 // ─── AttachRootClusters / AttachAggregatorClusters with live topology ─────────
@@ -578,21 +604,25 @@ func TestHandleDatagram_TooShortDoesNotPanic(t *testing.T) {
 
 func TestAttachRootClusters_WithStartedBridge_TopologyPath(t *testing.T) {
 	t.Parallel()
-	b := newStartedBridge(t)
-	// After Start, b.topology is non-nil (initial Reassemble ran).
-	// Attaching clusters must not panic and must update the root endpoint.
-	c := &noopCluster{id: 0x0028}
-	b.AttachRootClusters([]contract.ClusterServer{c})
-	// A second call exercises the overwrite path.
-	b.AttachRootClusters(nil)
+	inBubble(t, func(t *testing.T) {
+		b := newStartedBridge(t)
+		// After Start, b.topology is non-nil (initial Reassemble ran).
+		// Attaching clusters must not panic and must update the root endpoint.
+		c := &noopCluster{id: 0x0028}
+		b.AttachRootClusters([]contract.ClusterServer{c})
+		// A second call exercises the overwrite path.
+		b.AttachRootClusters(nil)
+	})
 }
 
 func TestAttachAggregatorClusters_WithStartedBridge_TopologyPath(t *testing.T) {
 	t.Parallel()
-	b := newStartedBridge(t)
-	c := &noopCluster{id: 0x001D}
-	b.AttachAggregatorClusters([]contract.ClusterServer{c})
-	b.AttachAggregatorClusters(nil)
+	inBubble(t, func(t *testing.T) {
+		b := newStartedBridge(t)
+		c := &noopCluster{id: 0x001D}
+		b.AttachAggregatorClusters([]contract.ClusterServer{c})
+		b.AttachAggregatorClusters(nil)
+	})
 }
 
 // noopCluster is a minimal MatterClusterServer for topology-path tests.

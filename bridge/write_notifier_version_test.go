@@ -297,68 +297,78 @@ func TestControllerWriteAdvancesOnceBesideAHostNotifier(t *testing.T) {
 
 	t.Run("LevelControl OnLevel, the port notifies inside SetOnLevel", func(t *testing.T) {
 		t.Parallel()
-		port := &notifyingLevelPort{}
-		srv := levelcontrol.NewServer(levelcontrol.Config{Source: port})
-		h := newAppHarness(t, appDevice{deviceType: 0x0101, servers: []contract.ClusterServer{srv}})
-		epID := h.endpoints[0x0101]
-		w := watchCluster(t, h, epID, lvldef.ClusterID)
-		w.expect("the OnLevel write", write(h, epID, lvldef.ClusterID, lvldef.AttrOnLevel, 77), lvldef.AttrOnLevel, 1, 1)
-		w.expect("a later notification that moved nothing", port.fire, lvldef.AttrOnLevel, 0, 0)
+		inBubble(t, func(t *testing.T) {
+			port := &notifyingLevelPort{}
+			srv := levelcontrol.NewServer(levelcontrol.Config{Source: port})
+			h := newAppHarness(t, appDevice{deviceType: 0x0101, servers: []contract.ClusterServer{srv}})
+			epID := h.endpoints[0x0101]
+			w := watchCluster(t, h, epID, lvldef.ClusterID)
+			w.expect("the OnLevel write", write(h, epID, lvldef.ClusterID, lvldef.AttrOnLevel, 77), lvldef.AttrOnLevel, 1, 1)
+			w.expect("a later notification that moved nothing", port.fire, lvldef.AttrOnLevel, 0, 0)
+		})
 	})
 
 	t.Run("FanControl PercentSetting, the host notifies inside ApplyFanSettings", func(t *testing.T) {
 		t.Parallel()
-		dev := &notifyingFanHost{}
-		h := newAppHarness(t, appDevice{deviceType: matterfan.DeviceTypeFan, servers: []contract.ClusterServer{newNotifyingFan(t, dev)}})
-		epID := h.endpoints[matterfan.DeviceTypeFan]
-		w := watchCluster(t, h, epID, matterfan.ClusterID)
-		w.expect("the PercentSetting write", write(h, epID, matterfan.ClusterID, matterfan.AttrPercentSetting, 50), matterfan.AttrPercentSetting, 1, 1)
-		w.expect("a later notification that moved nothing", dev.fire, matterfan.AttrPercentSetting, 0, 0)
-		// FanMode Auto moves PercentSetting (to null) with it: one commit, one
-		// advance, and the attribute the host moved is reported.
-		w.expect("the FanMode write, PercentSetting moved with it", write(h, epID, matterfan.ClusterID, matterfan.AttrFanMode, uint64(matterfan.FanModeAuto)), matterfan.AttrPercentSetting, 1, 1)
+		inBubble(t, func(t *testing.T) {
+			dev := &notifyingFanHost{}
+			h := newAppHarness(t, appDevice{deviceType: matterfan.DeviceTypeFan, servers: []contract.ClusterServer{newNotifyingFan(t, dev)}})
+			epID := h.endpoints[matterfan.DeviceTypeFan]
+			w := watchCluster(t, h, epID, matterfan.ClusterID)
+			w.expect("the PercentSetting write", write(h, epID, matterfan.ClusterID, matterfan.AttrPercentSetting, 50), matterfan.AttrPercentSetting, 1, 1)
+			w.expect("a later notification that moved nothing", dev.fire, matterfan.AttrPercentSetting, 0, 0)
+			// FanMode Auto moves PercentSetting (to null) with it: one commit, one
+			// advance, and the attribute the host moved is reported.
+			w.expect("the FanMode write, PercentSetting moved with it", write(h, epID, matterfan.ClusterID, matterfan.AttrFanMode, uint64(matterfan.FanModeAuto)), matterfan.AttrPercentSetting, 1, 1)
+		})
 	})
 
 	t.Run("a host change of another cluster inside the write advances that cluster once", func(t *testing.T) {
 		t.Parallel()
-		temp := &hostTemperature{hostNotifier: &hostNotifier{}}
-		dev := &notifyingFanHost{also: temp.move}
-		h := newAppHarness(t, appDevice{deviceType: matterfan.DeviceTypeFan, servers: []contract.ClusterServer{newNotifyingFan(t, dev), temp}})
-		epID := h.endpoints[matterfan.DeviceTypeFan]
-		w := watchCluster(t, h, epID, tempdef.ClusterID)
-		fan := h.bridge.Topology().FindByID(epID)
-		w.expect("a host change outside a write", temp.move, tempdef.AttrMeasuredValue, 1, 1)
-		fanV := fan.ClusterDataVersion(matterfan.ClusterID)
-		w.expect("the PercentSetting write, MeasuredValue moved by the host", write(h, epID, matterfan.ClusterID, matterfan.AttrPercentSetting, 50), tempdef.AttrMeasuredValue, 1, 1)
-		if d := fan.ClusterDataVersion(matterfan.ClusterID) - fanV; d != 1 {
-			t.Errorf("FanControl DataVersion advanced %d, want 1", d)
-		}
+		inBubble(t, func(t *testing.T) {
+			temp := &hostTemperature{hostNotifier: &hostNotifier{}}
+			dev := &notifyingFanHost{also: temp.move}
+			h := newAppHarness(t, appDevice{deviceType: matterfan.DeviceTypeFan, servers: []contract.ClusterServer{newNotifyingFan(t, dev), temp}})
+			epID := h.endpoints[matterfan.DeviceTypeFan]
+			w := watchCluster(t, h, epID, tempdef.ClusterID)
+			fan := h.bridge.Topology().FindByID(epID)
+			w.expect("a host change outside a write", temp.move, tempdef.AttrMeasuredValue, 1, 1)
+			fanV := fan.ClusterDataVersion(matterfan.ClusterID)
+			w.expect("the PercentSetting write, MeasuredValue moved by the host", write(h, epID, matterfan.ClusterID, matterfan.AttrPercentSetting, 50), tempdef.AttrMeasuredValue, 1, 1)
+			if d := fan.ClusterDataVersion(matterfan.ClusterID) - fanV; d != 1 {
+				t.Errorf("FanControl DataVersion advanced %d, want 1", d)
+			}
+		})
 	})
 
 	t.Run("a verdict of unchanged leaves the host's notified change advanced and reported", func(t *testing.T) {
 		t.Parallel()
-		dev := &notifyingFanHost{}
-		h := newAppHarness(t, appDevice{deviceType: matterfan.DeviceTypeFan, servers: []contract.ClusterServer{unchangedVerdictFan{newNotifyingFan(t, dev)}}})
-		epID := h.endpoints[matterfan.DeviceTypeFan]
-		w := watchCluster(t, h, epID, matterfan.ClusterID)
-		w.expect("the PercentSetting write", write(h, epID, matterfan.ClusterID, matterfan.AttrPercentSetting, 50), matterfan.AttrPercentSetting, 1, 1)
-		w.expect("a later notification that moved nothing", dev.fire, matterfan.AttrPercentSetting, 0, 0)
+		inBubble(t, func(t *testing.T) {
+			dev := &notifyingFanHost{}
+			h := newAppHarness(t, appDevice{deviceType: matterfan.DeviceTypeFan, servers: []contract.ClusterServer{unchangedVerdictFan{newNotifyingFan(t, dev)}}})
+			epID := h.endpoints[matterfan.DeviceTypeFan]
+			w := watchCluster(t, h, epID, matterfan.ClusterID)
+			w.expect("the PercentSetting write", write(h, epID, matterfan.ClusterID, matterfan.AttrPercentSetting, 50), matterfan.AttrPercentSetting, 1, 1)
+			w.expect("a later notification that moved nothing", dev.fire, matterfan.AttrPercentSetting, 0, 0)
+		})
 	})
 
 	t.Run("OnOff OnTime, the endpoint source notifies after the write", func(t *testing.T) {
 		t.Parallel()
-		srv, err := onoff.New(onoff.Config{Features: onoff.FeatureLT, Bridged: true})
-		if err != nil {
-			t.Fatal(err)
-		}
-		n := &hostNotifier{}
-		h := newNotifyingAppHarness(t, notifyingAppDevice{appDevice{deviceType: 0x0100, servers: []contract.ClusterServer{srv}}, n})
-		epID := h.endpoints[0x0100]
-		w := watchCluster(t, h, epID, onoff.ClusterID)
-		w.expect("a notification before any write", n.fire, onoff.AttrOnTime, 0, 0)
-		w.expect("the OnTime write", write(h, epID, onoff.ClusterID, onoff.AttrOnTime, 50), onoff.AttrOnTime, 1, 1)
-		w.expect("the next notification, which moved nothing", n.fire, onoff.AttrOnTime, 0, 0)
-		w.expect("a second notification", n.fire, onoff.AttrOnTime, 0, 0)
+		inBubble(t, func(t *testing.T) {
+			srv, err := onoff.New(onoff.Config{Features: onoff.FeatureLT, Bridged: true})
+			if err != nil {
+				t.Fatal(err)
+			}
+			n := &hostNotifier{}
+			h := newNotifyingAppHarness(t, notifyingAppDevice{appDevice{deviceType: 0x0100, servers: []contract.ClusterServer{srv}}, n})
+			epID := h.endpoints[0x0100]
+			w := watchCluster(t, h, epID, onoff.ClusterID)
+			w.expect("a notification before any write", n.fire, onoff.AttrOnTime, 0, 0)
+			w.expect("the OnTime write", write(h, epID, onoff.ClusterID, onoff.AttrOnTime, 50), onoff.AttrOnTime, 1, 1)
+			w.expect("the next notification, which moved nothing", n.fire, onoff.AttrOnTime, 0, 0)
+			w.expect("a second notification", n.fire, onoff.AttrOnTime, 0, 0)
+		})
 	})
 }
 

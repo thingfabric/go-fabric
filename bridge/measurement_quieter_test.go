@@ -50,16 +50,7 @@ func newQuietMeterRig(t *testing.T, attr uint32) *quietMeterRig {
 			FriendlyName: "Meter", ChannelAddress: "M:1", Measurement: r.src,
 		}}}})
 	}
-	r.b, err = New(r.snap, nil, Config{Listen: "127.0.0.1:0", Clock: r.clk}, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
-	defer cancel()
-	if err := r.b.Start(ctx); err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = r.b.Stop(context.WithoutCancel(t.Context())) })
+	r.b = startOn(t, newTestNet(), r.snap, nil, Config{Listen: "127.0.0.1:0", Clock: r.clk}, nil)
 	r.mgr = subscription.NewManager(subscription.Config{Clock: r.clk}, func(_ context.Context, _ *subscription.Subscription, paths []im.ConcreteAttributePath) {
 		r.reported <- paths
 	}, nil)
@@ -130,19 +121,21 @@ func (r *quietMeterRig) step(t *testing.T, when string, v0, advance uint32, repo
 // R2-P4-nv-05b, R2-P4-dr-sub-03.
 func TestProjectedQuieterAttributeIsThrottled(t *testing.T) {
 	t.Parallel()
-	r := newQuietMeterRig(t, epmActivePower)
-	v0 := r.version()
-	r.src.setPower(10) // null → value: at once
-	r.step(t, "a change from null", v0, 1, true)
-	r.clk.Advance(100 * time.Millisecond)
-	r.src.setPower(20) // within the second: held
-	r.src.setPower(30) // still held, reported once
-	r.step(t, "changes within a second of the last report", v0, 3, false)
-	r.clk.Advance(900 * time.Millisecond)
-	r.step(t, "after the second", v0, 3, true)
-	r.clk.Advance(cluster.QuietMinimumInterval + time.Millisecond)
-	r.src.setPower(40) // more than a second later: at once
-	r.step(t, "a change after a quiet second", v0, 4, true)
+	inBubble(t, func(t *testing.T) {
+		r := newQuietMeterRig(t, epmActivePower)
+		v0 := r.version()
+		r.src.setPower(10) // null → value: at once
+		r.step(t, "a change from null", v0, 1, true)
+		r.clk.Advance(100 * time.Millisecond)
+		r.src.setPower(20) // within the second: held
+		r.src.setPower(30) // still held, reported once
+		r.step(t, "changes within a second of the last report", v0, 3, false)
+		r.clk.Advance(900 * time.Millisecond)
+		r.step(t, "after the second", v0, 3, true)
+		r.clk.Advance(cluster.QuietMinimumInterval + time.Millisecond)
+		r.src.setPower(40) // more than a second later: at once
+		r.step(t, "a change after a quiet second", v0, 4, true)
+	})
 }
 
 // TestHeldQuieterChangeSurvivesReassemble: a change of a projected
@@ -166,24 +159,26 @@ func TestProjectedQuieterAttributeIsThrottled(t *testing.T) {
 // Endpoint.ts lines above), not a read of every caller of reset or close.
 func TestHeldQuieterChangeSurvivesReassemble(t *testing.T) {
 	t.Parallel()
-	r := newQuietMeterRig(t, epmActivePower)
-	v0 := r.version()
-	r.src.setPower(10)
-	r.step(t, "a change from null", v0, 1, true)
-	r.clk.Advance(100 * time.Millisecond)
-	r.src.setPower(20) // held
-	r.step(t, "a change within the second", v0, 2, false)
-	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
-	defer cancel()
-	if err := r.b.Reassemble(ctx); err != nil {
-		t.Fatal(err)
-	}
-	r.step(t, "after the re-wiring", v0, 2, false)
-	r.clk.Advance(900 * time.Millisecond)
-	r.step(t, "after the second", v0, 2, true)
-	r.clk.Advance(100 * time.Millisecond)
-	r.src.setPower(30) // within the second of the last report: held
-	r.step(t, "a change after the re-wiring within the second", v0, 3, false)
+	inBubble(t, func(t *testing.T) {
+		r := newQuietMeterRig(t, epmActivePower)
+		v0 := r.version()
+		r.src.setPower(10)
+		r.step(t, "a change from null", v0, 1, true)
+		r.clk.Advance(100 * time.Millisecond)
+		r.src.setPower(20) // held
+		r.step(t, "a change within the second", v0, 2, false)
+		ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+		defer cancel()
+		if err := r.b.Reassemble(ctx); err != nil {
+			t.Fatal(err)
+		}
+		r.step(t, "after the re-wiring", v0, 2, false)
+		r.clk.Advance(900 * time.Millisecond)
+		r.step(t, "after the second", v0, 2, true)
+		r.clk.Advance(100 * time.Millisecond)
+		r.src.setPower(30) // within the second of the last report: held
+		r.step(t, "a change after the re-wiring within the second", v0, 3, false)
+	})
 }
 
 // TestQuieterChangeInTheRewiringGapIsReportedAtAttach: a change of a
@@ -196,26 +191,28 @@ func TestHeldQuieterChangeSurvivesReassemble(t *testing.T) {
 // II, R2-P4-rr-im-04.
 func TestQuieterChangeInTheRewiringGapIsReportedAtAttach(t *testing.T) {
 	t.Parallel()
-	r := newQuietMeterRig(t, epmActivePower)
-	v0 := r.version()
-	r.src.setPower(10)
-	r.step(t, "a change from null", v0, 1, true)
-	r.clk.Advance(cluster.QuietMinimumInterval + time.Millisecond)
-	// The change no live wiring sees: the source's notification reached
-	// the path while it was parked.
-	r.src.mu.Lock()
-	r.src.power = 20
-	r.src.mu.Unlock()
-	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
-	defer cancel()
-	if err := r.b.Reassemble(ctx); err != nil {
-		t.Fatal(err)
-	}
-	r.step(t, "the re-wiring that takes the path up", v0, 2, true)
-	if err := r.b.Reassemble(ctx); err != nil {
-		t.Fatal(err)
-	}
-	r.step(t, "a re-wiring with nothing changed", v0, 2, false)
+	inBubble(t, func(t *testing.T) {
+		r := newQuietMeterRig(t, epmActivePower)
+		v0 := r.version()
+		r.src.setPower(10)
+		r.step(t, "a change from null", v0, 1, true)
+		r.clk.Advance(cluster.QuietMinimumInterval + time.Millisecond)
+		// The change no live wiring sees: the source's notification reached
+		// the path while it was parked.
+		r.src.mu.Lock()
+		r.src.power = 20
+		r.src.mu.Unlock()
+		ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+		defer cancel()
+		if err := r.b.Reassemble(ctx); err != nil {
+			t.Fatal(err)
+		}
+		r.step(t, "the re-wiring that takes the path up", v0, 2, true)
+		if err := r.b.Reassemble(ctx); err != nil {
+			t.Fatal(err)
+		}
+		r.step(t, "a re-wiring with nothing changed", v0, 2, false)
+	})
 }
 
 // TestQuieterChangesInTheRewiringGapAdvanceTheirClusterOnce: two quieter
@@ -228,20 +225,22 @@ func TestQuieterChangeInTheRewiringGapIsReportedAtAttach(t *testing.T) {
 // db021da0). Review II, R2-P4-fr-im-04.
 func TestQuieterChangesInTheRewiringGapAdvanceTheirClusterOnce(t *testing.T) {
 	t.Parallel()
-	r := newQuietMeterRig(t, epmActivePower)
-	v0 := r.version()
-	r.src.mu.Lock()
-	r.src.power, r.src.powered = 10, true
-	r.src.voltage, r.src.volted = 230, true
-	r.src.mu.Unlock()
-	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
-	defer cancel()
-	if err := r.b.Reassemble(ctx); err != nil {
-		t.Fatal(err)
-	}
-	if got := r.version(); got != v0+1 {
-		t.Fatalf("the re-wiring that takes up two changed quieter paths of one cluster: DataVersion %d, want %d", got, v0+1)
-	}
+	inBubble(t, func(t *testing.T) {
+		r := newQuietMeterRig(t, epmActivePower)
+		v0 := r.version()
+		r.src.mu.Lock()
+		r.src.power, r.src.powered = 10, true
+		r.src.voltage, r.src.volted = 230, true
+		r.src.mu.Unlock()
+		ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+		defer cancel()
+		if err := r.b.Reassemble(ctx); err != nil {
+			t.Fatal(err)
+		}
+		if got := r.version(); got != v0+1 {
+			t.Fatalf("the re-wiring that takes up two changed quieter paths of one cluster: DataVersion %d, want %d", got, v0+1)
+		}
+	})
 }
 
 // TestStoppedBridgeQuieterPathIsSilent: once the bridge stopped, a
@@ -251,18 +250,20 @@ func TestQuieterChangesInTheRewiringGapAdvanceTheirClusterOnce(t *testing.T) {
 // bridge tore down. Review II, R2-P4-dr-sub-05.
 func TestStoppedBridgeQuieterPathIsSilent(t *testing.T) {
 	t.Parallel()
-	r := newQuietMeterRig(t, epmActivePower)
-	v0 := r.version()
-	r.src.setPower(10)
-	r.step(t, "a change from null", v0, 1, true)
-	if err := r.b.Stop(context.WithoutCancel(t.Context())); err != nil {
-		t.Fatal(err)
-	}
-	r.clk.Advance(2 * cluster.QuietMinimumInterval)
-	r.src.setPower(20) // fakeMeter's unsubscribe detaches nothing
-	r.step(t, "a notification after Stop", v0, 1, false)
-	r.clk.Advance(2 * cluster.QuietMinimumInterval)
-	r.step(t, "an interval after it", v0, 1, false)
+	inBubble(t, func(t *testing.T) {
+		r := newQuietMeterRig(t, epmActivePower)
+		v0 := r.version()
+		r.src.setPower(10)
+		r.step(t, "a change from null", v0, 1, true)
+		if err := r.b.Stop(context.WithoutCancel(t.Context())); err != nil {
+			t.Fatal(err)
+		}
+		r.clk.Advance(2 * cluster.QuietMinimumInterval)
+		r.src.setPower(20) // fakeMeter's unsubscribe detaches nothing
+		r.step(t, "a notification after Stop", v0, 1, false)
+		r.clk.Advance(2 * cluster.QuietMinimumInterval)
+		r.step(t, "an interval after it", v0, 1, false)
+	})
 }
 
 // epmActivePower and epmVoltage are ElectricalPowerMeasurement's
@@ -308,23 +309,25 @@ func TestPowerSourceBatteryQuietInterval(t *testing.T) {
 // cluster server that forwards its notifier both cover the path.
 func TestProjectedElectricalReadingsAreReported(t *testing.T) {
 	t.Parallel()
-	r := newQuietMeterRig(t, epmVoltage)
-	for _, attr := range []uint32{0x0004, 0x0005, 0x000E} { // Voltage, ActiveCurrent, Frequency
-		if !slices.Contains(endpoint.ReportablePaths(r.ep()), im.ConcreteAttributePath{
-			Endpoint: r.ep().ID, Cluster: measurement.ClusterElectricalPower, Attribute: attr,
-			HasEndpoint: true, HasCluster: true, HasAttribute: true,
-		}) {
-			t.Errorf("attribute 0x%04X of ElectricalPowerMeasurement is not change-reported", attr)
+	inBubble(t, func(t *testing.T) {
+		r := newQuietMeterRig(t, epmVoltage)
+		for _, attr := range []uint32{0x0004, 0x0005, 0x000E} { // Voltage, ActiveCurrent, Frequency
+			if !slices.Contains(endpoint.ReportablePaths(r.ep()), im.ConcreteAttributePath{
+				Endpoint: r.ep().ID, Cluster: measurement.ClusterElectricalPower, Attribute: attr,
+				HasEndpoint: true, HasCluster: true, HasAttribute: true,
+			}) {
+				t.Errorf("attribute 0x%04X of ElectricalPowerMeasurement is not change-reported", attr)
+			}
 		}
-	}
-	v0 := r.version()
-	r.src.setVoltage(230) // null → value: at once
-	r.step(t, "Voltage from null", v0, 1, true)
-	r.clk.Advance(100 * time.Millisecond)
-	r.src.setVoltage(231) // within the second: held, the version advanced once
-	r.step(t, "Voltage within a second of the last report", v0, 2, false)
-	r.clk.Advance(900 * time.Millisecond)
-	r.step(t, "after the second", v0, 2, true)
+		v0 := r.version()
+		r.src.setVoltage(230) // null → value: at once
+		r.step(t, "Voltage from null", v0, 1, true)
+		r.clk.Advance(100 * time.Millisecond)
+		r.src.setVoltage(231) // within the second: held, the version advanced once
+		r.step(t, "Voltage within a second of the last report", v0, 2, false)
+		r.clk.Advance(900 * time.Millisecond)
+		r.step(t, "after the second", v0, 2, true)
+	})
 }
 
 // fakeLowBat is a battery's LOWBAT reading that notifies its changes.
@@ -371,37 +374,30 @@ func (f *fakeLowBat) set(low bool) {
 // db021da0, advanceVersion in the commit's first phase).
 func TestProjectedChangeAdvancesItsVersionOnce(t *testing.T) {
 	t.Parallel()
-	src := &fakeLowBat{}
-	asm, err := endpoint.New(endpointtest.NewFakeStore(), endpointtest.AssemblerConfig(), nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	snap := func(ctx context.Context) (*endpoint.Topology, error) {
-		return asm.Assemble(ctx, []endpoint.Snapshot{{Scope: "s", Endpoints: []endpoint.Spec{{
-			StableKey: endpoint.StringKey("bat"), DeviceAddress: "B", DeviceType: 0x0011,
-			FriendlyName: "Battery", ChannelAddress: "B:1", Measurement: src,
-		}}}})
-	}
-	b, err := New(snap, nil, Config{Listen: "127.0.0.1:0"}, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
-	defer cancel()
-	if err := b.Start(ctx); err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = b.Stop(context.WithoutCancel(ctx)) })
-	b.AttachSubscriptionManager(subscription.NewManager(subscription.Config{}, nil, nil))
-	ep := b.Topology().Bridged()[0]
-	const powerSource = 0x002F
-	v0 := ep.ClusterDataVersion(powerSource)
-	src.set(true)
-	if got := ep.ClusterDataVersion(powerSource); got != v0+1 {
-		t.Fatalf("one change of BatChargeLevel: DataVersion %d, want %d (one advance)", got, v0+1)
-	}
-	src.set(true) // no change
-	if got := ep.ClusterDataVersion(powerSource); got != v0+1 {
-		t.Fatalf("a notification without a change: DataVersion %d, want %d", got, v0+1)
-	}
+	inBubble(t, func(t *testing.T) {
+		src := &fakeLowBat{}
+		asm, err := endpoint.New(endpointtest.NewFakeStore(), endpointtest.AssemblerConfig(), nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		snap := func(ctx context.Context) (*endpoint.Topology, error) {
+			return asm.Assemble(ctx, []endpoint.Snapshot{{Scope: "s", Endpoints: []endpoint.Spec{{
+				StableKey: endpoint.StringKey("bat"), DeviceAddress: "B", DeviceType: 0x0011,
+				FriendlyName: "Battery", ChannelAddress: "B:1", Measurement: src,
+			}}}})
+		}
+		b := startOn(t, newTestNet(), snap, nil, Config{Listen: "127.0.0.1:0"}, nil)
+		b.AttachSubscriptionManager(subscription.NewManager(subscription.Config{}, nil, nil))
+		ep := b.Topology().Bridged()[0]
+		const powerSource = 0x002F
+		v0 := ep.ClusterDataVersion(powerSource)
+		src.set(true)
+		if got := ep.ClusterDataVersion(powerSource); got != v0+1 {
+			t.Fatalf("one change of BatChargeLevel: DataVersion %d, want %d (one advance)", got, v0+1)
+		}
+		src.set(true) // no change
+		if got := ep.ClusterDataVersion(powerSource); got != v0+1 {
+			t.Fatalf("a notification without a change: DataVersion %d, want %d", got, v0+1)
+		}
+	})
 }

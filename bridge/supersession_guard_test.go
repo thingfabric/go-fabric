@@ -86,21 +86,25 @@ func TestSessionSupersededGuards(t *testing.T) {
 	}
 	t.Run("closes what moved onto a newer session already closed", func(t *testing.T) {
 		t.Parallel()
-		reg := &supersessionRegistry{live: map[uint16]bool{former: true}, subjects: map[uint16]uint64{former: subject, newer: subject}}
-		b, sub := setup(t, reg)
-		b.SessionSuperseded(former, newer)
-		if !sub.IsClosed() {
-			t.Fatalf("the subscription moved onto closed session %d lives on (on %d)", newer, sub.CurrentSessionID())
-		}
+		inBubble(t, func(t *testing.T) {
+			reg := &supersessionRegistry{live: map[uint16]bool{former: true}, subjects: map[uint16]uint64{former: subject, newer: subject}}
+			b, sub := setup(t, reg)
+			b.SessionSuperseded(former, newer)
+			if !sub.IsClosed() {
+				t.Fatalf("the subscription moved onto closed session %d lives on (on %d)", newer, sub.CurrentSessionID())
+			}
+		})
 	})
 	t.Run("moves onto a live newer session", func(t *testing.T) {
 		t.Parallel()
-		reg := &supersessionRegistry{live: map[uint16]bool{former: true, newer: true}, subjects: map[uint16]uint64{former: subject, newer: subject}}
-		b, sub := setup(t, reg)
-		b.SessionSuperseded(former, newer)
-		if sub.IsClosed() || sub.CurrentSessionID() != newer {
-			t.Fatalf("closed %v, on %d; want open on %d", sub.IsClosed(), sub.CurrentSessionID(), newer)
-		}
+		inBubble(t, func(t *testing.T) {
+			reg := &supersessionRegistry{live: map[uint16]bool{former: true, newer: true}, subjects: map[uint16]uint64{former: subject, newer: subject}}
+			b, sub := setup(t, reg)
+			b.SessionSuperseded(former, newer)
+			if sub.IsClosed() || sub.CurrentSessionID() != newer {
+				t.Fatalf("closed %v, on %d; want open on %d", sub.IsClosed(), sub.CurrentSessionID(), newer)
+			}
+		})
 	})
 	// F-b25ed960-42: a newer session the lookup still holds is judged, not
 	// waved through. matter.js supersedes only with a CASE session of the
@@ -130,20 +134,24 @@ func TestSessionSupersededGuards(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			b, sub := setup(t, tc.reg())
+			inBubble(t, func(t *testing.T) {
+				b, sub := setup(t, tc.reg())
+				b.SessionSuperseded(former, newer)
+				if sub.IsClosed() || sub.CurrentSessionID() != former {
+					t.Fatalf("closed %v, on %d; want left open on %d", sub.IsClosed(), sub.CurrentSessionID(), former)
+				}
+			})
+		})
+	}
+	t.Run("moves nothing onto a session of another subject", func(t *testing.T) {
+		t.Parallel()
+		inBubble(t, func(t *testing.T) {
+			reg := &supersessionRegistry{live: map[uint16]bool{former: true, newer: true}, subjects: map[uint16]uint64{former: subject, newer: 0xCCCC}}
+			b, sub := setup(t, reg)
 			b.SessionSuperseded(former, newer)
 			if sub.IsClosed() || sub.CurrentSessionID() != former {
 				t.Fatalf("closed %v, on %d; want left open on %d", sub.IsClosed(), sub.CurrentSessionID(), former)
 			}
 		})
-	}
-	t.Run("moves nothing onto a session of another subject", func(t *testing.T) {
-		t.Parallel()
-		reg := &supersessionRegistry{live: map[uint16]bool{former: true, newer: true}, subjects: map[uint16]uint64{former: subject, newer: 0xCCCC}}
-		b, sub := setup(t, reg)
-		b.SessionSuperseded(former, newer)
-		if sub.IsClosed() || sub.CurrentSessionID() != former {
-			t.Fatalf("closed %v, on %d; want left open on %d", sub.IsClosed(), sub.CurrentSessionID(), former)
-		}
 	})
 }

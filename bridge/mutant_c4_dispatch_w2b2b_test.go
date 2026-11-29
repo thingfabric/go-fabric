@@ -44,25 +44,27 @@ func drainPrimingW2B2b(ctx context.Context, b *Bridge, req im.SubscribeRequest) 
 // path. Kills subscribe_dispatch.go:197 (|| → &&, both operators).
 func TestPrimingLeavesDeniedWildcardResultsOutW2B2b(t *testing.T) {
 	t.Parallel()
-	b := newACLTestBridge(t, &aclStoreFake{entries: []store.ACLEntry{
-		{FabricIndex: 1, Privilege: store.PrivilegeView, AuthMode: store.AuthModeCASE},
-	}})
-	ctx := fabricSubjectCtxW2B2b()
-	for _, path := range []im.ConcreteAttributePath{
-		{HasEndpoint: true, Endpoint: 0, HasCluster: true, Cluster: accessControlClusterW2B2b},        // wildcard attribute
-		{HasCluster: true, Cluster: accessControlClusterW2B2b, HasAttribute: true, Attribute: 0x0000}, // wildcard endpoint, ACL (Administer)
-	} {
-		for _, rep := range drainPrimingW2B2b(ctx, b, im.SubscribeRequest{AttributeRequests: []im.ConcreteAttributePath{path}}) {
-			if rep.IsStatus {
-				t.Errorf("path %+v: a denied result of a wildcard path was answered %v at %+v", path, rep.Status.Status, rep.Path)
+	inBubble(t, func(t *testing.T) {
+		b := newACLTestBridge(t, &aclStoreFake{entries: []store.ACLEntry{
+			{FabricIndex: 1, Privilege: store.PrivilegeView, AuthMode: store.AuthModeCASE},
+		}})
+		ctx := fabricSubjectCtxW2B2b()
+		for _, path := range []im.ConcreteAttributePath{
+			{HasEndpoint: true, Endpoint: 0, HasCluster: true, Cluster: accessControlClusterW2B2b},        // wildcard attribute
+			{HasCluster: true, Cluster: accessControlClusterW2B2b, HasAttribute: true, Attribute: 0x0000}, // wildcard endpoint, ACL (Administer)
+		} {
+			for _, rep := range drainPrimingW2B2b(ctx, b, im.SubscribeRequest{AttributeRequests: []im.ConcreteAttributePath{path}}) {
+				if rep.IsStatus {
+					t.Errorf("path %+v: a denied result of a wildcard path was answered %v at %+v", path, rep.Status.Status, rep.Path)
+				}
 			}
 		}
-	}
-	// The concrete ACL attribute itself is answered with its denial.
-	reps := drainPrimingW2B2b(ctx, b, im.SubscribeRequest{AttributeRequests: []im.ConcreteAttributePath{accessControlACLPath()}})
-	if len(reps) != 1 || !reps[0].IsStatus {
-		t.Fatalf("the concrete denied path was answered %+v, want one status", reps)
-	}
+		// The concrete ACL attribute itself is answered with its denial.
+		reps := drainPrimingW2B2b(ctx, b, im.SubscribeRequest{AttributeRequests: []im.ConcreteAttributePath{accessControlACLPath()}})
+		if len(reps) != 1 || !reps[0].IsStatus {
+			t.Fatalf("the concrete denied path was answered %+v, want one status", reps)
+		}
+	})
 }
 
 // TestPrimingDataVersionFilterSkipsOnlyAnUnchangedClusterW2B2b: a cluster
@@ -71,28 +73,30 @@ func TestPrimingLeavesDeniedWildcardResultsOutW2B2b(t *testing.T) {
 // (== → !=, the second && → ||) and :243 (guard off, == → !=).
 func TestPrimingDataVersionFilterSkipsOnlyAnUnchangedClusterW2B2b(t *testing.T) {
 	t.Parallel()
-	b := newACLTestBridge(t, &aclStoreFake{})
-	ctx := im.WithAuthModePASE(context.Background())
-	values := im.ConcreteAttributePath{HasEndpoint: true, Endpoint: 0, HasCluster: true, Cluster: accessControlClusterW2B2b, HasAttribute: true, Attribute: 0x0000}
-	missing := values
-	missing.Attribute = 0x0FFE // no such attribute: a status
-	plain := drainPrimingW2B2b(ctx, b, im.SubscribeRequest{AttributeRequests: []im.ConcreteAttributePath{values}})
-	if len(plain) != 1 || plain[0].IsStatus || !plain[0].HasDataVersion {
-		t.Fatalf("unfiltered priming of the ACL attribute = %+v, want one value with a DataVersion", plain)
-	}
-	v := plain[0].DataVersion
-	filtered := func(version uint32) []im.AttributeReport {
-		return drainPrimingW2B2b(ctx, b, im.SubscribeRequest{
-			AttributeRequests:  []im.ConcreteAttributePath{missing, values},
-			DataVersionFilters: []im.DataVersionFilter{{Endpoint: 0, Cluster: accessControlClusterW2B2b, DataVersion: version}},
-		})
-	}
-	if got := filtered(v); len(got) != 1 || !got[0].IsStatus {
-		t.Errorf("filter at the cluster's version: reports %+v, want only the missing attribute's status", got)
-	}
-	if got := filtered(v + 1); len(got) != 2 {
-		t.Errorf("filter at another version: %d reports, want the status and the value", len(got))
-	}
+	inBubble(t, func(t *testing.T) {
+		b := newACLTestBridge(t, &aclStoreFake{})
+		ctx := im.WithAuthModePASE(context.Background())
+		values := im.ConcreteAttributePath{HasEndpoint: true, Endpoint: 0, HasCluster: true, Cluster: accessControlClusterW2B2b, HasAttribute: true, Attribute: 0x0000}
+		missing := values
+		missing.Attribute = 0x0FFE // no such attribute: a status
+		plain := drainPrimingW2B2b(ctx, b, im.SubscribeRequest{AttributeRequests: []im.ConcreteAttributePath{values}})
+		if len(plain) != 1 || plain[0].IsStatus || !plain[0].HasDataVersion {
+			t.Fatalf("unfiltered priming of the ACL attribute = %+v, want one value with a DataVersion", plain)
+		}
+		v := plain[0].DataVersion
+		filtered := func(version uint32) []im.AttributeReport {
+			return drainPrimingW2B2b(ctx, b, im.SubscribeRequest{
+				AttributeRequests:  []im.ConcreteAttributePath{missing, values},
+				DataVersionFilters: []im.DataVersionFilter{{Endpoint: 0, Cluster: accessControlClusterW2B2b, DataVersion: version}},
+			})
+		}
+		if got := filtered(v); len(got) != 1 || !got[0].IsStatus {
+			t.Errorf("filter at the cluster's version: reports %+v, want only the missing attribute's status", got)
+		}
+		if got := filtered(v + 1); len(got) != 2 {
+			t.Errorf("filter at another version: %d reports, want the status and the value", len(got))
+		}
+	})
 }
 
 // TestPrimingDataVersionFiltersForAnotherNodeW2B2b: a filter naming
@@ -129,22 +133,24 @@ func TestReadDenialStatusWithoutCheckerOrFabricW2B2b(t *testing.T) {
 // three rows node killed (bridge-blind).
 func TestPrimingMatchesOnEventPathsW2B2b(t *testing.T) {
 	t.Parallel()
-	aclEvent := im.SubscribeRequest{EventRequests: []im.ConcreteEventPath{{
-		Endpoint: 0, HasEndpoint: true, Cluster: accessControlClusterW2B2b, HasCluster: true, Event: 0x00, HasEvent: true,
-	}}}
-	ctx := fabricSubjectCtxW2B2b()
-	view := newACLTestBridge(t, &aclStoreFake{entries: []store.ACLEntry{
-		{FabricIndex: 1, Privilege: store.PrivilegeView, AuthMode: store.AuthModeCASE},
-	}})
-	if view.primingMatches(ctx, view.Dispatcher(), aclEvent) {
-		t.Error("a View subject's AccessControlEntryChanged subscription matched")
-	}
-	admin := newACLTestBridge(t, &aclStoreFake{entries: []store.ACLEntry{
-		{FabricIndex: 1, Privilege: store.PrivilegeAdminister, AuthMode: store.AuthModeCASE},
-	}})
-	if !admin.primingMatches(ctx, admin.Dispatcher(), aclEvent) {
-		t.Error("an Administer subject's AccessControlEntryChanged subscription did not match")
-	}
+	inBubble(t, func(t *testing.T) {
+		aclEvent := im.SubscribeRequest{EventRequests: []im.ConcreteEventPath{{
+			Endpoint: 0, HasEndpoint: true, Cluster: accessControlClusterW2B2b, HasCluster: true, Event: 0x00, HasEvent: true,
+		}}}
+		ctx := fabricSubjectCtxW2B2b()
+		view := newACLTestBridge(t, &aclStoreFake{entries: []store.ACLEntry{
+			{FabricIndex: 1, Privilege: store.PrivilegeView, AuthMode: store.AuthModeCASE},
+		}})
+		if view.primingMatches(ctx, view.Dispatcher(), aclEvent) {
+			t.Error("a View subject's AccessControlEntryChanged subscription matched")
+		}
+		admin := newACLTestBridge(t, &aclStoreFake{entries: []store.ACLEntry{
+			{FabricIndex: 1, Privilege: store.PrivilegeAdminister, AuthMode: store.AuthModeCASE},
+		}})
+		if !admin.primingMatches(ctx, admin.Dispatcher(), aclEvent) {
+			t.Error("an Administer subject's AccessControlEntryChanged subscription did not match")
+		}
+	})
 }
 
 // TestLatestEventNumberOfTheDataEventsW2B2b: the highest number among the
@@ -187,44 +193,46 @@ func TestEventPathAllowedWithoutDispatcherW2B2b(t *testing.T) {
 // != / == rows node killed (bridge-blind).
 func TestSubscribeResponseMaxIntervalIsTheSubscriptionsW2B2b(t *testing.T) {
 	t.Parallel()
-	b := newStartedBridge(t)
-	mgr := subscription.NewManager(subscription.Config{}, nil, nil)
-	b.AttachSubscriptionManager(mgr)
-	sub, err := mgr.Subscribe(subscription.SubscribeArgs{FabricIndex: 0, PeerNodeID: 0x5A5A, MaxIntervalCeiling: 100, AttributePaths: noMatchPathsW2B2b(1), Priming: true})
-	if err != nil {
-		t.Fatal(err)
-	}
-	send := func(b *Bridge, subID uint32) uint16 {
-		t.Helper()
-		c := &fakeConn{}
-		hdr := &message.Header{MessageCounter: 3, HasSourceNodeID: true, SourceNodeID: 0x5A5A}
-		proto := message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeSubscribeRequest, ExchangeID: 0x5400, Initiator: true}
-		if err := b.sendSubscribeResponse(&connRoute{conn: c}, hdr, proto, im.SubscribeRequest{MaxIntervalCeiling: 60}, subID, im.ReportData{}); err != nil {
-			t.Fatalf("sendSubscribeResponse: %v", err)
-		}
-		c.mu.Lock()
-		defer c.mu.Unlock()
-		if len(c.sent) != 1 {
-			t.Fatalf("%d datagrams sent, want the SubscribeResponse", len(c.sent))
-		}
-		_, hdrLen, err := message.UnmarshalHeader(c.sent[0])
+	inBubble(t, func(t *testing.T) {
+		b := newStartedBridge(t)
+		mgr := subscription.NewManager(subscription.Config{}, nil, nil)
+		b.AttachSubscriptionManager(mgr)
+		sub, err := mgr.Subscribe(subscription.SubscribeArgs{FabricIndex: 0, PeerNodeID: 0x5A5A, MaxIntervalCeiling: 100, AttributePaths: noMatchPathsW2B2b(1), Priming: true})
 		if err != nil {
 			t.Fatal(err)
 		}
-		_, protoLen, err := message.UnmarshalProtocolHeader(c.sent[0][hdrLen:])
-		if err != nil {
-			t.Fatal(err)
+		send := func(b *Bridge, subID uint32) uint16 {
+			t.Helper()
+			c := &fakeConn{}
+			hdr := &message.Header{MessageCounter: 3, HasSourceNodeID: true, SourceNodeID: 0x5A5A}
+			proto := message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeSubscribeRequest, ExchangeID: 0x5400, Initiator: true}
+			if err := b.sendSubscribeResponse(&connRoute{conn: c}, hdr, proto, im.SubscribeRequest{MaxIntervalCeiling: 60}, subID, im.ReportData{}); err != nil {
+				t.Fatalf("sendSubscribeResponse: %v", err)
+			}
+			c.mu.Lock()
+			defer c.mu.Unlock()
+			if len(c.sent) != 1 {
+				t.Fatalf("%d datagrams sent, want the SubscribeResponse", len(c.sent))
+			}
+			_, hdrLen, err := message.UnmarshalHeader(c.sent[0])
+			if err != nil {
+				t.Fatal(err)
+			}
+			_, protoLen, err := message.UnmarshalProtocolHeader(c.sent[0][hdrLen:])
+			if err != nil {
+				t.Fatal(err)
+			}
+			resp, err := im.UnmarshalSubscribeResponseTLV(tlv.NewDecoder(c.sent[0][hdrLen+protoLen:]))
+			if err != nil {
+				t.Fatal(err)
+			}
+			return resp.MaxInterval
 		}
-		resp, err := im.UnmarshalSubscribeResponseTLV(tlv.NewDecoder(c.sent[0][hdrLen+protoLen:]))
-		if err != nil {
-			t.Fatal(err)
+		if got := send(b, sub.ID); got != 100 {
+			t.Errorf("MaxInterval = %d, want the subscription's 100", got)
 		}
-		return resp.MaxInterval
-	}
-	if got := send(b, sub.ID); got != 100 {
-		t.Errorf("MaxInterval = %d, want the subscription's 100", got)
-	}
-	if got := send(unstartedBridgeW2B2b(t), 7); got != 60 {
-		t.Errorf("without a manager: MaxInterval = %d, want the requested 60", got)
-	}
+		if got := send(unstartedBridgeW2B2b(t), 7); got != 60 {
+			t.Errorf("without a manager: MaxInterval = %d, want the requested 60", got)
+		}
+	})
 }

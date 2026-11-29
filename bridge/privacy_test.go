@@ -46,16 +46,18 @@ func TestRefuseUnicastPrivacy(t *testing.T) {
 // first (review II, R2-P6-err-0312, R2-P6-err-0810).
 func TestPrivacy_UnicastWithPBitIsDroppedThroughDispatch(t *testing.T) {
 	t.Parallel()
-	b := newStartedBridge(t)
-	sess, err := channel.New(channel.Config{EncryptKey: bytes.Repeat([]byte{0xAA}, 16), DecryptKey: bytes.Repeat([]byte{0xBB}, 16), LocalNodeID: 1, PeerNodeID: 2})
-	if err != nil {
-		t.Fatal(err)
-	}
-	b.AttachSessionLookup(sessionLookupFunc(func(uint16) (*channel.Session, bool) { return sess, true }))
-	datagram := append((&message.Header{SessionID: 0x1234, MessageCounter: 1, Privacy: true}).Marshal(), bytes.Repeat([]byte{0xCC}, 32)...)
-	if err := b.dispatch(context.Background(), datagram, loopbackSrc()); !errors.Is(err, errPrivacyOnUnicast) {
-		t.Fatalf("dispatch of a unicast P frame: %v, want errPrivacyOnUnicast", err)
-	}
+	inBubble(t, func(t *testing.T) {
+		b := newStartedBridge(t)
+		sess, err := channel.New(channel.Config{EncryptKey: bytes.Repeat([]byte{0xAA}, 16), DecryptKey: bytes.Repeat([]byte{0xBB}, 16), LocalNodeID: 1, PeerNodeID: 2})
+		if err != nil {
+			t.Fatal(err)
+		}
+		b.AttachSessionLookup(sessionLookupFunc(func(uint16) (*channel.Session, bool) { return sess, true }))
+		datagram := append((&message.Header{SessionID: 0x1234, MessageCounter: 1, Privacy: true}).Marshal(), bytes.Repeat([]byte{0xCC}, 32)...)
+		if err := b.dispatch(context.Background(), datagram, loopbackSrc()); !errors.Is(err, errPrivacyOnUnicast) {
+			t.Fatalf("dispatch of a unicast P frame: %v, want errPrivacyOnUnicast", err)
+		}
+	})
 }
 
 // TestSendReply_NeverSetsThePrivacyFlag: the unicast reply carries no P
@@ -68,49 +70,51 @@ func TestPrivacy_UnicastWithPBitIsDroppedThroughDispatch(t *testing.T) {
 // (review 2026-11 W6-reg-07).
 func TestSendReply_NeverSetsThePrivacyFlag(t *testing.T) {
 	t.Parallel()
-	b := newStartedBridge(t)
-	const (
-		localSessionID uint16 = 7
-		peerSessionID  uint16 = 0x1234
-	)
-	bridgeSess, peerSess := activitySessionPair(t, peerSessionID)
-	b.AttachSessionLookup(sessionLookupFunc(func(id uint16) (*channel.Session, bool) {
-		if id == localSessionID {
-			return bridgeSess, true
+	inBubble(t, func(t *testing.T) {
+		b, nw := newStartedBridgeNet(t)
+		const (
+			localSessionID uint16 = 7
+			peerSessionID  uint16 = 0x1234
+		)
+		bridgeSess, peerSess := activitySessionPair(t, peerSessionID)
+		b.AttachSessionLookup(sessionLookupFunc(func(id uint16) (*channel.Session, bool) {
+			if id == localSessionID {
+				return bridgeSess, true
+			}
+			return nil, false
+		}))
+
+		peerConn, peerAddr := newSubscribeTestPeer(t, nw)
+		requestHdr := &message.Header{SessionID: localSessionID, MessageCounter: 42, Privacy: true}
+		requestProto := message.ProtocolHeader{
+			Initiator:  true,
+			ExchangeID: 1,
+			ProtocolID: im.InteractionModelProtocolID,
 		}
-		return nil, false
-	}))
+		body, err := EncodeStatusResponse(im.StatusResponse{Status: im.StatusSuccess})
+		if err != nil {
+			t.Fatalf("EncodeStatusResponse: %v", err)
+		}
+		if err := b.sendReply(peerAddr, requestHdr, requestProto, im.OpcodeStatusResponse, body); err != nil {
+			t.Fatalf("sendReply: %v", err)
+		}
 
-	peerConn, peerAddr := newSubscribeTestPeer(t)
-	requestHdr := &message.Header{SessionID: localSessionID, MessageCounter: 42, Privacy: true}
-	requestProto := message.ProtocolHeader{
-		Initiator:  true,
-		ExchangeID: 1,
-		ProtocolID: im.InteractionModelProtocolID,
-	}
-	body, err := EncodeStatusResponse(im.StatusResponse{Status: im.StatusSuccess})
-	if err != nil {
-		t.Fatalf("EncodeStatusResponse: %v", err)
-	}
-	if err := b.sendReply(peerAddr, requestHdr, requestProto, im.OpcodeStatusResponse, body); err != nil {
-		t.Fatalf("sendReply: %v", err)
-	}
-
-	_ = peerConn.SetReadDeadline(time.Now().Add(2 * time.Second))
-	rbuf := make([]byte, 1500)
-	n, _, err := peerConn.ReadFromUDP(rbuf)
-	if err != nil {
-		t.Fatalf("ReadFromUDP: %v", err)
-	}
-	datagram := rbuf[:n]
-	if datagram[3]&secFlagPrivacyBit != 0 {
-		t.Fatal("the unicast reply carries the P bit")
-	}
-	hdr, hdrLen, err := message.UnmarshalHeader(datagram)
-	if err != nil {
-		t.Fatalf("UnmarshalHeader: %v", err)
-	}
-	if _, _, err := peerSess.Decrypt(&hdr, datagram[3], datagram[hdrLen:]); err != nil {
-		t.Fatalf("peer Decrypt of the reply: %v", err)
-	}
+		_ = peerConn.SetReadDeadline(time.Now().Add(2 * time.Second))
+		rbuf := make([]byte, 1500)
+		n, _, err := peerConn.ReadFromUDP(rbuf)
+		if err != nil {
+			t.Fatalf("ReadFromUDP: %v", err)
+		}
+		datagram := rbuf[:n]
+		if datagram[3]&secFlagPrivacyBit != 0 {
+			t.Fatal("the unicast reply carries the P bit")
+		}
+		hdr, hdrLen, err := message.UnmarshalHeader(datagram)
+		if err != nil {
+			t.Fatalf("UnmarshalHeader: %v", err)
+		}
+		if _, _, err := peerSess.Decrypt(&hdr, datagram[3], datagram[hdrLen:]); err != nil {
+			t.Fatalf("peer Decrypt of the reply: %v", err)
+		}
+	})
 }

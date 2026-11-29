@@ -49,89 +49,97 @@ func TestCASEResponderEstablishment(t *testing.T) {
 	for name, provided := range map[string]bool{"singleton": false, "provider": true} {
 		t.Run("full handshake, "+name, func(t *testing.T) {
 			t.Parallel()
-			c := beginCASE(t, newUnsecuredRig(t), clock.System{}, provided)
-			var a *CaseAdapter
-			if provided {
-				a, _ = c.provider.Resolve(HandshakeKey{InitiatorNodeID: completedCaseInitiator, ExchangeID: completedCaseExchange}).(*CaseAdapter)
-			} else {
-				a, _ = c.r.b.caseHandler.(*CaseAdapter)
-			}
-			if a == nil {
-				t.Fatal("no CASE adapter for the handshake")
-			}
-			rec := &completions{}
-			a.setOnCompletion(rec.hook)
-			if err := c.controller.send(mrp.SCOpcodeSigma3, completedCaseExchange, c.sigma3, &c.sigma2Counter); err != nil {
-				t.Fatal(err)
-			}
-			c.expectReport(t, c.controller, mrp.SCStatusGeneralSuccess, "the report on Sigma3")
-			// The controller has not acknowledged the Success: the host was
-			// told at its first transmission.
-			if got := rec.snapshot(); len(got) != 1 || got[0].sessionID != completedCaseSessionID || !got[0].completed {
-				t.Fatalf("completions %+v, want one for session %#x, completed", got, completedCaseSessionID)
-			}
+			inBubble(t, func(t *testing.T) {
+				c := beginCASE(t, newUnsecuredRig(t), clock.System{}, provided)
+				var a *CaseAdapter
+				if provided {
+					a, _ = c.provider.Resolve(HandshakeKey{InitiatorNodeID: completedCaseInitiator, ExchangeID: completedCaseExchange}).(*CaseAdapter)
+				} else {
+					a, _ = c.r.b.caseHandler.(*CaseAdapter)
+				}
+				if a == nil {
+					t.Fatal("no CASE adapter for the handshake")
+				}
+				rec := &completions{}
+				a.setOnCompletion(rec.hook)
+				if err := c.controller.send(mrp.SCOpcodeSigma3, completedCaseExchange, c.sigma3, &c.sigma2Counter); err != nil {
+					t.Fatal(err)
+				}
+				c.expectReport(t, c.controller, mrp.SCStatusGeneralSuccess, "the report on Sigma3")
+				// The controller has not acknowledged the Success: the host was
+				// told at its first transmission.
+				if got := rec.snapshot(); len(got) != 1 || got[0].sessionID != completedCaseSessionID || !got[0].completed {
+					t.Fatalf("completions %+v, want one for session %#x, completed", got, completedCaseSessionID)
+				}
+			})
 		})
 		t.Run("resumption completed by the initiator's Success, "+name, func(t *testing.T) {
 			t.Parallel()
-			rr, sigma1 := newResumeRig(t, provided)
-			rec := &completions{}
-			setResumeCompletion(t, rr, provided, rec)
-			if err := rr.p.send(mrp.SCOpcodeSigma1, 0x0400, sigma1, nil); err != nil {
-				t.Fatal(err)
-			}
-			_, counter, _ := rr.p.recv(mrp.SCOpcodeSigma2Resume, "Sigma2_Resume")
-			if got := rec.snapshot(); len(got) != 0 {
-				t.Fatalf("completions %+v before the initiator's Success, want none", got)
-			}
-			report := mrp.EncodeStatusReport(mrp.SCStatusGeneralSuccess, uint32(mrp.SecureChannelProtocolID), mrp.SCStatusProtocolSessionEstablishmentSuccess, nil)
-			if err := rr.p.send(mrp.SCOpcodeStatusReport, 0x0400, report, &counter); err != nil {
-				t.Fatal(err)
-			}
-			if got := rec.snapshot(); len(got) != 1 || got[0].sessionID != 0x2001 || !got[0].completed {
-				t.Fatalf("completions %+v, want one for session 0x2001, completed", got)
-			}
-			// A retransmission of the Success completes nothing again.
-			if err := rr.p.send(mrp.SCOpcodeStatusReport, 0x0400, report, &counter); err != nil {
-				t.Fatal(err)
-			}
-			if got := rec.snapshot(); len(got) != 1 {
-				t.Fatalf("completions %+v after a repeated Success, want one", got)
-			}
+			inBubble(t, func(t *testing.T) {
+				rr, sigma1 := newResumeRig(t, provided)
+				rec := &completions{}
+				setResumeCompletion(t, rr, provided, rec)
+				if err := rr.p.send(mrp.SCOpcodeSigma1, 0x0400, sigma1, nil); err != nil {
+					t.Fatal(err)
+				}
+				_, counter, _ := rr.p.recv(mrp.SCOpcodeSigma2Resume, "Sigma2_Resume")
+				if got := rec.snapshot(); len(got) != 0 {
+					t.Fatalf("completions %+v before the initiator's Success, want none", got)
+				}
+				report := mrp.EncodeStatusReport(mrp.SCStatusGeneralSuccess, uint32(mrp.SecureChannelProtocolID), mrp.SCStatusProtocolSessionEstablishmentSuccess, nil)
+				if err := rr.p.send(mrp.SCOpcodeStatusReport, 0x0400, report, &counter); err != nil {
+					t.Fatal(err)
+				}
+				if got := rec.snapshot(); len(got) != 1 || got[0].sessionID != 0x2001 || !got[0].completed {
+					t.Fatalf("completions %+v, want one for session 0x2001, completed", got)
+				}
+				// A retransmission of the Success completes nothing again.
+				if err := rr.p.send(mrp.SCOpcodeStatusReport, 0x0400, report, &counter); err != nil {
+					t.Fatal(err)
+				}
+				if got := rec.snapshot(); len(got) != 1 {
+					t.Fatalf("completions %+v after a repeated Success, want one", got)
+				}
+			})
 		})
 		t.Run("resumption ended by the initiator's failure report, "+name, func(t *testing.T) {
 			t.Parallel()
-			rr, sigma1 := newResumeRig(t, provided)
-			rec := &completions{}
-			setResumeCompletion(t, rr, provided, rec)
-			if err := rr.p.send(mrp.SCOpcodeSigma1, 0x0400, sigma1, nil); err != nil {
-				t.Fatal(err)
-			}
-			_, counter, _ := rr.p.recv(mrp.SCOpcodeSigma2Resume, "Sigma2_Resume")
-			report := mrp.EncodeStatusReport(mrp.SCStatusGeneralFailure, uint32(mrp.SecureChannelProtocolID), mrp.SCStatusProtocolInvalidParameter, nil)
-			if err := rr.p.send(mrp.SCOpcodeStatusReport, 0x0400, report, &counter); err != nil {
-				t.Fatal(err)
-			}
-			if got := rec.snapshot(); len(got) != 1 || got[0].sessionID != 0x2001 || got[0].completed {
-				t.Fatalf("completions %+v, want one for session 0x2001, failed", got)
-			}
+			inBubble(t, func(t *testing.T) {
+				rr, sigma1 := newResumeRig(t, provided)
+				rec := &completions{}
+				setResumeCompletion(t, rr, provided, rec)
+				if err := rr.p.send(mrp.SCOpcodeSigma1, 0x0400, sigma1, nil); err != nil {
+					t.Fatal(err)
+				}
+				_, counter, _ := rr.p.recv(mrp.SCOpcodeSigma2Resume, "Sigma2_Resume")
+				report := mrp.EncodeStatusReport(mrp.SCStatusGeneralFailure, uint32(mrp.SecureChannelProtocolID), mrp.SCStatusProtocolInvalidParameter, nil)
+				if err := rr.p.send(mrp.SCOpcodeStatusReport, 0x0400, report, &counter); err != nil {
+					t.Fatal(err)
+				}
+				if got := rec.snapshot(); len(got) != 1 || got[0].sessionID != 0x2001 || got[0].completed {
+					t.Fatalf("completions %+v, want one for session 0x2001, failed", got)
+				}
+			})
 		})
 	}
 	t.Run("a Success on another exchange completes nothing", func(t *testing.T) {
 		t.Parallel()
-		rr, sigma1 := newResumeRig(t, false)
-		rec := &completions{}
-		setResumeCompletion(t, rr, false, rec)
-		if err := rr.p.send(mrp.SCOpcodeSigma1, 0x0400, sigma1, nil); err != nil {
-			t.Fatal(err)
-		}
-		rr.p.recv(mrp.SCOpcodeSigma2Resume, "Sigma2_Resume")
-		report := mrp.EncodeStatusReport(mrp.SCStatusGeneralSuccess, uint32(mrp.SecureChannelProtocolID), mrp.SCStatusProtocolSessionEstablishmentSuccess, nil)
-		if err := rr.p.send(mrp.SCOpcodeStatusReport, 0x0401, report, nil); err != nil {
-			t.Fatal(err)
-		}
-		if got := rec.snapshot(); len(got) != 0 {
-			t.Fatalf("completions %+v, want none", got)
-		}
+		inBubble(t, func(t *testing.T) {
+			rr, sigma1 := newResumeRig(t, false)
+			rec := &completions{}
+			setResumeCompletion(t, rr, false, rec)
+			if err := rr.p.send(mrp.SCOpcodeSigma1, 0x0400, sigma1, nil); err != nil {
+				t.Fatal(err)
+			}
+			rr.p.recv(mrp.SCOpcodeSigma2Resume, "Sigma2_Resume")
+			report := mrp.EncodeStatusReport(mrp.SCStatusGeneralSuccess, uint32(mrp.SecureChannelProtocolID), mrp.SCStatusProtocolSessionEstablishmentSuccess, nil)
+			if err := rr.p.send(mrp.SCOpcodeStatusReport, 0x0401, report, nil); err != nil {
+				t.Fatal(err)
+			}
+			if got := rec.snapshot(); len(got) != 0 {
+				t.Fatalf("completions %+v, want none", got)
+			}
+		})
 	})
 }
 
@@ -184,67 +192,77 @@ func TestCASEResumeWaitsForSuccessUntilItsDeadline(t *testing.T) {
 	}
 	t.Run("closes the session by entry at the deadline when the Success never comes", func(t *testing.T) {
 		t.Parallel()
-		rr, rec := acked(t, true)
-		wait := rr.r.b.caseSigma3Wait(false)
-		rr.clk.Advance(wait - time.Millisecond)
-		if got := rec.snapshot(); len(got) != 0 {
-			t.Fatalf("completions %+v before the deadline", got)
-		}
-		rr.clk.Advance(time.Millisecond)
-		if got := rec.snapshot(); len(got) != 1 || got[0].sessionID != 0x2001 || got[0].completed {
-			t.Fatalf("completions %+v at the deadline, want session 0x2001 failed", got)
-		}
-		if got := rr.closed(); len(got) != 0 {
-			t.Fatalf("closed %v by id; the hook closes by entry", got)
-		}
-		rr.clk.Advance(sessionIdleTimeoutForTest)
-		if len(rec.snapshot()) != 1 {
-			t.Fatal("the deadline fired more than once")
-		}
+		inBubble(t, func(t *testing.T) {
+			rr, rec := acked(t, true)
+			wait := rr.r.b.caseSigma3Wait(false)
+			rr.clk.Advance(wait - time.Millisecond)
+			if got := rec.snapshot(); len(got) != 0 {
+				t.Fatalf("completions %+v before the deadline", got)
+			}
+			rr.clk.Advance(time.Millisecond)
+			if got := rec.snapshot(); len(got) != 1 || got[0].sessionID != 0x2001 || got[0].completed {
+				t.Fatalf("completions %+v at the deadline, want session 0x2001 failed", got)
+			}
+			if got := rr.closed(); len(got) != 0 {
+				t.Fatalf("closed %v by id; the hook closes by entry", got)
+			}
+			rr.clk.Advance(sessionIdleTimeoutForTest)
+			if len(rec.snapshot()) != 1 {
+				t.Fatal("the deadline fired more than once")
+			}
+		})
 	})
 	t.Run("has no deadline for a host that installs established", func(t *testing.T) {
 		t.Parallel()
-		rr, _ := acked(t, false)
-		rr.clk.Advance(2 * rr.r.b.caseSigma3Wait(false))
-		if got := rr.closed(); len(got) != 0 {
-			t.Fatalf("closed %v: the session was installed established", got)
-		}
+		inBubble(t, func(t *testing.T) {
+			rr, _ := acked(t, false)
+			rr.clk.Advance(2 * rr.r.b.caseSigma3Wait(false))
+			if got := rr.closed(); len(got) != 0 {
+				t.Fatalf("closed %v: the session was installed established", got)
+			}
+		})
 	})
 	t.Run("a Success before the deadline stops it", func(t *testing.T) {
 		t.Parallel()
-		rr, rec := acked(t, true)
-		report := mrp.EncodeStatusReport(mrp.SCStatusGeneralSuccess, uint32(mrp.SecureChannelProtocolID), mrp.SCStatusProtocolSessionEstablishmentSuccess, nil)
-		if err := rr.p.send(mrp.SCOpcodeStatusReport, 0x0400, report, nil); err != nil {
-			t.Fatal(err)
-		}
-		rr.clk.Advance(2 * rr.r.b.caseSigma3Wait(false))
-		if got := rec.snapshot(); len(got) != 1 || !got[0].completed {
-			t.Fatalf("completions %+v, want one, completed", got)
-		}
+		inBubble(t, func(t *testing.T) {
+			rr, rec := acked(t, true)
+			report := mrp.EncodeStatusReport(mrp.SCStatusGeneralSuccess, uint32(mrp.SecureChannelProtocolID), mrp.SCStatusProtocolSessionEstablishmentSuccess, nil)
+			if err := rr.p.send(mrp.SCOpcodeStatusReport, 0x0400, report, nil); err != nil {
+				t.Fatal(err)
+			}
+			rr.clk.Advance(2 * rr.r.b.caseSigma3Wait(false))
+			if got := rec.snapshot(); len(got) != 1 || !got[0].completed {
+				t.Fatalf("completions %+v, want one, completed", got)
+			}
+		})
 	})
 	t.Run("another message on the exchange fails the resumption", func(t *testing.T) {
 		t.Parallel()
-		rr, rec := acked(t, true)
-		if err := rr.p.send(mrp.SCOpcodeSigma3, 0x0400, []byte{0x15, 0x18}, nil); err != nil {
-			t.Fatal(err)
-		}
-		if got := rec.snapshot(); len(got) != 1 || got[0].sessionID != 0x2001 || got[0].completed {
-			t.Fatalf("completions %+v, want session 0x2001 failed", got)
-		}
+		inBubble(t, func(t *testing.T) {
+			rr, rec := acked(t, true)
+			if err := rr.p.send(mrp.SCOpcodeSigma3, 0x0400, []byte{0x15, 0x18}, nil); err != nil {
+				t.Fatal(err)
+			}
+			if got := rec.snapshot(); len(got) != 1 || got[0].sessionID != 0x2001 || got[0].completed {
+				t.Fatalf("completions %+v, want session 0x2001 failed", got)
+			}
+		})
 	})
 	t.Run("the Sigma2_Resume's give-up closes the session by entry", func(t *testing.T) {
 		t.Parallel()
-		rr, sigma1 := newResumeRig(t, false)
-		rec := &completions{}
-		setResumeCompletion(t, rr, false, rec)
-		if err := rr.p.send(mrp.SCOpcodeSigma1, 0x0400, sigma1, nil); err != nil {
-			t.Fatal(err)
-		}
-		rr.p.recv(mrp.SCOpcodeSigma2Resume, "Sigma2_Resume")
-		rr.giveUp()
-		if got := rec.snapshot(); len(got) != 1 || got[0].sessionID != 0x2001 || got[0].completed {
-			t.Fatalf("completions %+v, want session 0x2001 failed", got)
-		}
+		inBubble(t, func(t *testing.T) {
+			rr, sigma1 := newResumeRig(t, false)
+			rec := &completions{}
+			setResumeCompletion(t, rr, false, rec)
+			if err := rr.p.send(mrp.SCOpcodeSigma1, 0x0400, sigma1, nil); err != nil {
+				t.Fatal(err)
+			}
+			rr.p.recv(mrp.SCOpcodeSigma2Resume, "Sigma2_Resume")
+			rr.giveUp()
+			if got := rec.snapshot(); len(got) != 1 || got[0].sessionID != 0x2001 || got[0].completed {
+				t.Fatalf("completions %+v, want session 0x2001 failed", got)
+			}
+		})
 	})
 }
 
@@ -265,73 +283,79 @@ func TestCASEResumeGiveUpClosesByEntryOnly(t *testing.T) {
 	t.Parallel()
 	t.Run("the give-up ends the wait", func(t *testing.T) {
 		t.Parallel()
-		rr, sigma1 := newResumeRig(t, false)
-		rec := &completions{}
-		setResumeCompletion(t, rr, false, rec)
-		if err := rr.p.send(mrp.SCOpcodeSigma1, 0x0400, sigma1, nil); err != nil {
-			t.Fatal(err)
-		}
-		rr.p.recv(mrp.SCOpcodeSigma2Resume, "Sigma2_Resume")
-		rr.giveUp()
-		if got := rec.snapshot(); len(got) != 1 || got[0].sessionID != 0x2001 || got[0].completed {
-			t.Fatalf("completions %+v, want session 0x2001 failed", got)
-		}
-		if got := rr.closed(); len(got) != 0 {
-			t.Fatalf("closed %v by id; the hook closed the session by entry", got)
-		}
+		inBubble(t, func(t *testing.T) {
+			rr, sigma1 := newResumeRig(t, false)
+			rec := &completions{}
+			setResumeCompletion(t, rr, false, rec)
+			if err := rr.p.send(mrp.SCOpcodeSigma1, 0x0400, sigma1, nil); err != nil {
+				t.Fatal(err)
+			}
+			rr.p.recv(mrp.SCOpcodeSigma2Resume, "Sigma2_Resume")
+			rr.giveUp()
+			if got := rec.snapshot(); len(got) != 1 || got[0].sessionID != 0x2001 || got[0].completed {
+				t.Fatalf("completions %+v, want session 0x2001 failed", got)
+			}
+			if got := rr.closed(); len(got) != 0 {
+				t.Fatalf("closed %v by id; the hook closed the session by entry", got)
+			}
+		})
 	})
 	t.Run("the wait was ended by entry before the give-up", func(t *testing.T) {
 		t.Parallel()
-		rr, sigma1 := newResumeRig(t, false)
-		rec := &completions{}
-		setResumeCompletion(t, rr, false, rec)
-		if err := rr.p.send(mrp.SCOpcodeSigma1, 0x0400, sigma1, nil); err != nil {
-			t.Fatal(err)
-		}
-		rr.p.recv(mrp.SCOpcodeSigma2Resume, "Sigma2_Resume")
-		// The wait ends by entry while the Sigma2_Resume is still
-		// unacknowledged — as its deadline or a failure on another path
-		// ends it.
-		if id, byEntry := rr.r.b.endAwaitedResume(HandshakeKey{InitiatorNodeID: 0xD00D, ExchangeID: 0x0400}); id != 0x2001 || !byEntry {
-			t.Fatalf("ended %#x by entry %v, want 0x2001 by entry", id, byEntry)
-		}
-		// The id is free again; a later session may hold it. The give-up
-		// of the unacknowledged Sigma2_Resume must not close it.
-		rr.giveUp()
-		if got := rr.closed(); len(got) != 0 {
-			t.Fatalf("closed %v by id after the wait ended by entry", got)
-		}
-		if got := rec.snapshot(); len(got) != 1 {
-			t.Fatalf("completions %+v, want the one of the ended wait", got)
-		}
+		inBubble(t, func(t *testing.T) {
+			rr, sigma1 := newResumeRig(t, false)
+			rec := &completions{}
+			setResumeCompletion(t, rr, false, rec)
+			if err := rr.p.send(mrp.SCOpcodeSigma1, 0x0400, sigma1, nil); err != nil {
+				t.Fatal(err)
+			}
+			rr.p.recv(mrp.SCOpcodeSigma2Resume, "Sigma2_Resume")
+			// The wait ends by entry while the Sigma2_Resume is still
+			// unacknowledged — as its deadline or a failure on another path
+			// ends it.
+			if id, byEntry := rr.r.b.endAwaitedResume(HandshakeKey{InitiatorNodeID: 0xD00D, ExchangeID: 0x0400}); id != 0x2001 || !byEntry {
+				t.Fatalf("ended %#x by entry %v, want 0x2001 by entry", id, byEntry)
+			}
+			// The id is free again; a later session may hold it. The give-up
+			// of the unacknowledged Sigma2_Resume must not close it.
+			rr.giveUp()
+			if got := rr.closed(); len(got) != 0 {
+				t.Fatalf("closed %v by id after the wait ended by entry", got)
+			}
+			if got := rec.snapshot(); len(got) != 1 {
+				t.Fatalf("completions %+v, want the one of the ended wait", got)
+			}
+		})
 	})
 	t.Run("a provider's wait whose record is gone ends at its deadline", func(t *testing.T) {
 		t.Parallel()
-		// With a provider the give-up finds the adapter through the
-		// handshake's record; once that is gone it finds none, and the
-		// deadline armed at the send is the only close.
-		rr, sigma1 := newResumeRig(t, true)
-		rec := &completions{}
-		setResumeCompletion(t, rr, true, rec)
-		if err := rr.p.send(mrp.SCOpcodeSigma1, 0x0400, sigma1, nil); err != nil {
-			t.Fatal(err)
-		}
-		rr.p.recv(mrp.SCOpcodeSigma2Resume, "Sigma2_Resume")
-		key := HandshakeKey{InitiatorNodeID: 0xD00D, ExchangeID: 0x0400}
-		rr.r.b.mu.Lock()
-		delete(rr.r.b.sigma1Replied, key)
-		rr.r.b.mu.Unlock()
-		rr.giveUp()
-		if got := rr.closed(); len(got) != 0 {
-			t.Fatalf("closed %v by id at the give-up", got)
-		}
-		rr.clk.Advance(rr.r.b.caseSigma3Wait(false) + unsecuredEntryLifetime)
-		if got := rec.snapshot(); len(got) != 1 || got[0].sessionID != 0x2001 || got[0].completed {
-			t.Fatalf("completions %+v after the deadline, want session 0x2001 failed", got)
-		}
-		if got := rr.closed(); len(got) != 0 {
-			t.Fatalf("closed %v by id", got)
-		}
+		inBubble(t, func(t *testing.T) {
+			// With a provider the give-up finds the adapter through the
+			// handshake's record; once that is gone it finds none, and the
+			// deadline armed at the send is the only close.
+			rr, sigma1 := newResumeRig(t, true)
+			rec := &completions{}
+			setResumeCompletion(t, rr, true, rec)
+			if err := rr.p.send(mrp.SCOpcodeSigma1, 0x0400, sigma1, nil); err != nil {
+				t.Fatal(err)
+			}
+			rr.p.recv(mrp.SCOpcodeSigma2Resume, "Sigma2_Resume")
+			key := HandshakeKey{InitiatorNodeID: 0xD00D, ExchangeID: 0x0400}
+			rr.r.b.mu.Lock()
+			delete(rr.r.b.sigma1Replied, key)
+			rr.r.b.mu.Unlock()
+			rr.giveUp()
+			if got := rr.closed(); len(got) != 0 {
+				t.Fatalf("closed %v by id at the give-up", got)
+			}
+			rr.clk.Advance(rr.r.b.caseSigma3Wait(false) + unsecuredEntryLifetime)
+			if got := rec.snapshot(); len(got) != 1 || got[0].sessionID != 0x2001 || got[0].completed {
+				t.Fatalf("completions %+v after the deadline, want session 0x2001 failed", got)
+			}
+			if got := rr.closed(); len(got) != 0 {
+				t.Fatalf("closed %v by id", got)
+			}
+		})
 	})
 }
 
@@ -341,24 +365,26 @@ func TestCASEResumeGiveUpClosesByEntryOnly(t *testing.T) {
 // resumption claim, P6-D): Stop does not touch the wait's timer.
 func TestCASEResumeWaitOutlivesStop(t *testing.T) {
 	t.Parallel()
-	rr, sigma1 := newResumeRig(t, false)
-	rec := &completions{}
-	setResumeCompletion(t, rr, false, rec)
-	if err := rr.p.send(mrp.SCOpcodeSigma1, 0x0400, sigma1, nil); err != nil {
-		t.Fatal(err)
-	}
-	_, counter, _ := rr.p.recv(mrp.SCOpcodeSigma2Resume, "Sigma2_Resume")
-	if err := rr.p.send(mrp.StandaloneAckOpcode, 0x0400, nil, &counter); err != nil {
-		t.Fatal(err)
-	}
-	if err := rr.r.b.Stop(t.Context()); err != nil {
-		t.Fatal(err)
-	}
-	if got := rec.snapshot(); len(got) != 0 {
-		t.Fatalf("completions %+v at Stop, want none yet", got)
-	}
-	rr.clk.Advance(rr.r.b.caseSigma3Wait(false))
-	if got := rec.snapshot(); len(got) != 1 || got[0].sessionID != 0x2001 || got[0].completed {
-		t.Fatalf("completions %+v after the deadline, want session 0x2001 failed", got)
-	}
+	inBubble(t, func(t *testing.T) {
+		rr, sigma1 := newResumeRig(t, false)
+		rec := &completions{}
+		setResumeCompletion(t, rr, false, rec)
+		if err := rr.p.send(mrp.SCOpcodeSigma1, 0x0400, sigma1, nil); err != nil {
+			t.Fatal(err)
+		}
+		_, counter, _ := rr.p.recv(mrp.SCOpcodeSigma2Resume, "Sigma2_Resume")
+		if err := rr.p.send(mrp.StandaloneAckOpcode, 0x0400, nil, &counter); err != nil {
+			t.Fatal(err)
+		}
+		if err := rr.r.b.Stop(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+		if got := rec.snapshot(); len(got) != 0 {
+			t.Fatalf("completions %+v at Stop, want none yet", got)
+		}
+		rr.clk.Advance(rr.r.b.caseSigma3Wait(false))
+		if got := rec.snapshot(); len(got) != 1 || got[0].sessionID != 0x2001 || got[0].completed {
+			t.Fatalf("completions %+v after the deadline, want session 0x2001 failed", got)
+		}
+	})
 }

@@ -55,37 +55,39 @@ func (s *fakeContact) set(v bool) {
 // not change the value emits nothing.
 func TestBooleanStateChangeEvent(t *testing.T) {
 	t.Parallel()
-	src := &fakeContact{}
-	asm, err := endpoint.New(endpointtest.NewFakeStore(), endpointtest.AssemblerConfig(), nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	snap := func(ctx context.Context) (*endpoint.Topology, error) {
-		return asm.Assemble(ctx, []endpoint.Snapshot{{Scope: "s", Endpoints: []endpoint.Spec{{
-			StableKey: endpoint.StringKey("contact"), DeviceAddress: "C", DeviceType: 0x0015,
-			FriendlyName: "Contact", ChannelAddress: "C:1", Measurement: src,
-		}}}})
-	}
-	b := newStartedBridgeWithSnapshotter(t, snap)
-	b.AttachSubscriptionManager(subscription.NewManager(subscription.Config{}, nil, nil))
-	var ep uint16
-	for _, e := range b.Topology().Bridged() {
-		ep = e.ID
-	}
-	count := func() int {
-		return len(b.EventLog().Query(ep, 0x0045, 0x00, 0))
-	}
-	if fm, _ := readFeatureMap(t, b, ep); fm != 1 {
-		t.Fatalf("BooleanState FeatureMap = %d, want 1 (ChangeEvent)", fm)
-	}
-	src.set(true)
-	if n := count(); n != 1 {
-		t.Fatalf("after a change: %d StateChange events, want 1", n)
-	}
-	src.set(true)
-	if n := count(); n != 1 {
-		t.Fatalf("after an unchanged notification: %d StateChange events, want still 1", n)
-	}
+	inBubble(t, func(t *testing.T) {
+		src := &fakeContact{}
+		asm, err := endpoint.New(endpointtest.NewFakeStore(), endpointtest.AssemblerConfig(), nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		snap := func(ctx context.Context) (*endpoint.Topology, error) {
+			return asm.Assemble(ctx, []endpoint.Snapshot{{Scope: "s", Endpoints: []endpoint.Spec{{
+				StableKey: endpoint.StringKey("contact"), DeviceAddress: "C", DeviceType: 0x0015,
+				FriendlyName: "Contact", ChannelAddress: "C:1", Measurement: src,
+			}}}})
+		}
+		b := newStartedBridgeWithSnapshotter(t, snap)
+		b.AttachSubscriptionManager(subscription.NewManager(subscription.Config{}, nil, nil))
+		var ep uint16
+		for _, e := range b.Topology().Bridged() {
+			ep = e.ID
+		}
+		count := func() int {
+			return len(b.EventLog().Query(ep, 0x0045, 0x00, 0))
+		}
+		if fm, _ := readFeatureMap(t, b, ep); fm != 1 {
+			t.Fatalf("BooleanState FeatureMap = %d, want 1 (ChangeEvent)", fm)
+		}
+		src.set(true)
+		if n := count(); n != 1 {
+			t.Fatalf("after a change: %d StateChange events, want 1", n)
+		}
+		src.set(true)
+		if n := count(); n != 1 {
+			t.Fatalf("after an unchanged notification: %d StateChange events, want still 1", n)
+		}
+	})
 }
 
 func readFeatureMap(t *testing.T, b *Bridge, ep uint16) (uint32, bool) {
@@ -165,31 +167,33 @@ func TestOccupancyChangedEvent(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
-			asm, err := endpoint.New(endpointtest.NewFakeStore(), endpointtest.AssemblerConfig(), nil)
-			if err != nil {
-				t.Fatal(err)
-			}
-			snap := func(ctx context.Context) (*endpoint.Topology, error) {
-				return asm.Assemble(ctx, []endpoint.Snapshot{{Scope: "s", Endpoints: []endpoint.Spec{{
-					StableKey: endpoint.StringKey("occ"), DeviceAddress: "O", DeviceType: 0x0107,
-					FriendlyName: "Occupancy", ChannelAddress: "O:1", Measurement: c.src,
-				}}}})
-			}
-			b := newStartedBridgeWithSnapshotter(t, snap)
-			b.AttachSubscriptionManager(subscription.NewManager(subscription.Config{}, nil, nil))
-			var ep uint16
-			for _, e := range b.Topology().Bridged() {
-				ep = e.ID
-			}
-			count := func() int { return len(b.EventLog().Query(ep, 0x0406, 0x00, 0)) }
-			c.src.set(true)
-			if n := count(); n != c.want {
-				t.Fatalf("after a change: %d OccupancyChanged events, want %d", n, c.want)
-			}
-			c.src.set(true)
-			if n := count(); n != c.want {
-				t.Fatalf("after an unchanged notification: %d OccupancyChanged events, want still %d", n, c.want)
-			}
+			inBubble(t, func(t *testing.T) {
+				asm, err := endpoint.New(endpointtest.NewFakeStore(), endpointtest.AssemblerConfig(), nil)
+				if err != nil {
+					t.Fatal(err)
+				}
+				snap := func(ctx context.Context) (*endpoint.Topology, error) {
+					return asm.Assemble(ctx, []endpoint.Snapshot{{Scope: "s", Endpoints: []endpoint.Spec{{
+						StableKey: endpoint.StringKey("occ"), DeviceAddress: "O", DeviceType: 0x0107,
+						FriendlyName: "Occupancy", ChannelAddress: "O:1", Measurement: c.src,
+					}}}})
+				}
+				b := newStartedBridgeWithSnapshotter(t, snap)
+				b.AttachSubscriptionManager(subscription.NewManager(subscription.Config{}, nil, nil))
+				var ep uint16
+				for _, e := range b.Topology().Bridged() {
+					ep = e.ID
+				}
+				count := func() int { return len(b.EventLog().Query(ep, 0x0406, 0x00, 0)) }
+				c.src.set(true)
+				if n := count(); n != c.want {
+					t.Fatalf("after a change: %d OccupancyChanged events, want %d", n, c.want)
+				}
+				c.src.set(true)
+				if n := count(); n != c.want {
+					t.Fatalf("after an unchanged notification: %d OccupancyChanged events, want still %d", n, c.want)
+				}
+			})
 		})
 	}
 }

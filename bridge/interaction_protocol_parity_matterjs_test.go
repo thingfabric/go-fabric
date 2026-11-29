@@ -193,15 +193,17 @@ func TestInteractionProtocolBridgeParityMatterJS(t *testing.T) {
 	// without CommandFields runs the command.
 	t.Run("invoke command with no args", func(t *testing.T) {
 		t.Parallel()
-		h, srv, ep := newScriptedHarness(t)
-		op, payload, ok := h.exchange(im.OpcodeInvokeRequest, encodeInvokeEntries(t, false, ep, invokeEntry{cmd: 0x01}))
-		if !ok || op != im.OpcodeInvokeResponse {
-			t.Fatalf("reply opcode 0x%02X (ok=%v), want InvokeResponse", op, ok)
-		}
-		st := invokeResponses(t, payload)[0].mustChild(t, 1).mustChild(t, 1).mustChild(t, 0).El.Uint
-		if im.StatusCode(st) != im.StatusSuccess || !srv.isOn() {
-			t.Fatalf("status %d, on %v, want SUCCESS and on", st, srv.isOn())
-		}
+		inBubble(t, func(t *testing.T) {
+			h, srv, ep := newScriptedHarness(t)
+			op, payload, ok := h.exchange(im.OpcodeInvokeRequest, encodeInvokeEntries(t, false, ep, invokeEntry{cmd: 0x01}))
+			if !ok || op != im.OpcodeInvokeResponse {
+				t.Fatalf("reply opcode 0x%02X (ok=%v), want InvokeResponse", op, ok)
+			}
+			st := invokeResponses(t, payload)[0].mustChild(t, 1).mustChild(t, 1).mustChild(t, 0).El.Uint
+			if im.StatusCode(st) != im.StatusSuccess || !srv.isOn() {
+				t.Fatalf("status %d, on %v, want SUCCESS and on", st, srv.isOn())
+			}
+		})
 	})
 
 	// InteractionProtocolTest.ts:2313-2330 at b25ed960: under
@@ -209,26 +211,30 @@ func TestInteractionProtocolBridgeParityMatterJS(t *testing.T) {
 	// nothing.
 	t.Run("sends no response under SuppressResponse when a command throws", func(t *testing.T) {
 		t.Parallel()
-		h, srv, ep := newScriptedHarness(t)
-		if op, _, ok := h.exchange(im.OpcodeInvokeRequest, encodeInvokeEntries(t, true, ep, invokeEntry{cmd: cmdThrows, fields: true})); ok {
-			t.Fatalf("reply opcode 0x%02X, want none", op)
-		}
-		if srv.isOn() {
-			t.Fatal("state changed")
-		}
+		inBubble(t, func(t *testing.T) {
+			h, srv, ep := newScriptedHarness(t)
+			if op, _, ok := h.exchange(im.OpcodeInvokeRequest, encodeInvokeEntries(t, true, ep, invokeEntry{cmd: cmdThrows, fields: true})); ok {
+				t.Fatalf("reply opcode 0x%02X, want none", op)
+			}
+			if srv.isOn() {
+				t.Fatal("state changed")
+			}
+		})
 	})
 
 	// InteractionProtocolTest.ts:2332-2345 at b25ed960: a command that
 	// answers with a status only runs and sends nothing.
 	t.Run("sends no response under SuppressResponse when only a status is generated", func(t *testing.T) {
 		t.Parallel()
-		h, srv, ep := newScriptedHarness(t)
-		if op, _, ok := h.exchange(im.OpcodeInvokeRequest, encodeInvokeEntries(t, true, ep, invokeEntry{cmd: 0x01, fields: true})); ok {
-			t.Fatalf("reply opcode 0x%02X, want none", op)
-		}
-		if !srv.isOn() {
-			t.Fatal("command did not run")
-		}
+		inBubble(t, func(t *testing.T) {
+			h, srv, ep := newScriptedHarness(t)
+			if op, _, ok := h.exchange(im.OpcodeInvokeRequest, encodeInvokeEntries(t, true, ep, invokeEntry{cmd: 0x01, fields: true})); ok {
+				t.Fatalf("reply opcode 0x%02X, want none", op)
+			}
+			if !srv.isOn() {
+				t.Fatal("command did not run")
+			}
+		})
 	})
 
 	// InteractionProtocolTest.ts:2347-2361 at b25ed960 (#5011, matter.js
@@ -238,29 +244,33 @@ func TestInteractionProtocolBridgeParityMatterJS(t *testing.T) {
 	// CommandDataIB.
 	t.Run("sends no response under SuppressResponse when a CommandDataIB is generated", func(t *testing.T) {
 		t.Parallel()
-		h, srv, ep := newScriptedHarness(t)
-		if op, _, ok := h.exchange(im.OpcodeInvokeRequest, encodeInvokeEntries(t, true, ep,
-			invokeEntry{cmd: 0x01, fields: true, ref: 0, hasRef: true},
-			invokeEntry{cmd: cmdData, fields: true, ref: 1, hasRef: true})); ok {
-			t.Fatalf("reply opcode 0x%02X, want none", op)
-		}
-		if !srv.isOn() || srv.dataCalls() != 1 {
-			t.Fatalf("on %v, data command runs %d, want on and 1", srv.isOn(), srv.dataCalls())
-		}
+		inBubble(t, func(t *testing.T) {
+			h, srv, ep := newScriptedHarness(t)
+			if op, _, ok := h.exchange(im.OpcodeInvokeRequest, encodeInvokeEntries(t, true, ep,
+				invokeEntry{cmd: 0x01, fields: true, ref: 0, hasRef: true},
+				invokeEntry{cmd: cmdData, fields: true, ref: 1, hasRef: true})); ok {
+				t.Fatalf("reply opcode 0x%02X, want none", op)
+			}
+			if !srv.isOn() || srv.dataCalls() != 1 {
+				t.Fatalf("on %v, data command runs %d, want on and 1", srv.isOn(), srv.dataCalls())
+			}
+		})
 	})
 
 	// :2401-2416: a StatusResponseError(Busy) is the command's BUSY status.
 	t.Run("handles StatusResponseError gracefully", func(t *testing.T) {
 		t.Parallel()
-		h, _, ep := newScriptedHarness(t)
-		op, payload, ok := h.exchange(im.OpcodeInvokeRequest, encodeInvokeEntries(t, false, ep, invokeEntry{cmd: cmdBusy, fields: true}))
-		if !ok || op != im.OpcodeInvokeResponse {
-			t.Fatalf("reply opcode 0x%02X (ok=%v), want InvokeResponse", op, ok)
-		}
-		st := invokeResponses(t, payload)[0].mustChild(t, 1).mustChild(t, 1).mustChild(t, 0).El.Uint
-		if im.StatusCode(st) != im.StatusBusy {
-			t.Fatalf("status 0x%02X, want BUSY", st)
-		}
+		inBubble(t, func(t *testing.T) {
+			h, _, ep := newScriptedHarness(t)
+			op, payload, ok := h.exchange(im.OpcodeInvokeRequest, encodeInvokeEntries(t, false, ep, invokeEntry{cmd: cmdBusy, fields: true}))
+			if !ok || op != im.OpcodeInvokeResponse {
+				t.Fatalf("reply opcode 0x%02X (ok=%v), want InvokeResponse", op, ok)
+			}
+			st := invokeResponses(t, payload)[0].mustChild(t, 1).mustChild(t, 1).mustChild(t, 0).El.Uint
+			if im.StatusCode(st) != im.StatusBusy {
+				t.Fatalf("status 0x%02X, want BUSY", st)
+			}
+		})
 	})
 
 	// :2570-2595 and :2597-2614: a group invoke that ran but whose command
@@ -268,17 +278,19 @@ func TestInteractionProtocolBridgeParityMatterJS(t *testing.T) {
 	// source address of its own message (Groupcast §11.27.7.6.3).
 	t.Run("group invoke reports accessAllowed:true when the dispatched command returns a non-Success status", func(t *testing.T) {
 		t.Parallel()
-		src := net.ParseIP("fd00::7")
-		path := im.ConcreteCommandPath{Cluster: 6, Command: 1, HasCluster: true, HasCommand: true}
-		ran := im.InvokeResult{Path: im.ConcreteCommandPath{Endpoint: 3, Cluster: 6, Command: 1, HasEndpoint: true, HasCluster: true, HasCommand: true}, Status: im.StatusBusy}
-		evs := invokeOutcomeEvents(&groups.Message{FabricIndex: 1, GroupID: 7, HasValidMapping: true, Endpoints: []uint16{3}}, src,
-			im.GroupInvokeReport{Processed: true, Requested: []im.ConcreteCommandPath{path}, Dispatched: []im.InvokeResult{ran}})
-		if len(evs) != 1 || evs[0].AccessAllowed == nil || !*evs[0].AccessAllowed {
-			t.Fatalf("events %+v, want one with AccessAllowed true", evs)
-		}
-		if !evs[0].SourceIP.Equal(src) {
-			t.Fatalf("source %v, want %v", evs[0].SourceIP, src)
-		}
+		inBubble(t, func(t *testing.T) {
+			src := net.ParseIP("fd00::7")
+			path := im.ConcreteCommandPath{Cluster: 6, Command: 1, HasCluster: true, HasCommand: true}
+			ran := im.InvokeResult{Path: im.ConcreteCommandPath{Endpoint: 3, Cluster: 6, Command: 1, HasEndpoint: true, HasCluster: true, HasCommand: true}, Status: im.StatusBusy}
+			evs := invokeOutcomeEvents(&groups.Message{FabricIndex: 1, GroupID: 7, HasValidMapping: true, Endpoints: []uint16{3}}, src,
+				im.GroupInvokeReport{Processed: true, Requested: []im.ConcreteCommandPath{path}, Dispatched: []im.InvokeResult{ran}})
+			if len(evs) != 1 || evs[0].AccessAllowed == nil || !*evs[0].AccessAllowed {
+				t.Fatalf("events %+v, want one with AccessAllowed true", evs)
+			}
+			if !evs[0].SourceIP.Equal(src) {
+				t.Fatalf("source %v, want %v", evs[0].SourceIP, src)
+			}
+		})
 	})
 }
 
@@ -291,87 +303,89 @@ func TestInteractionProtocolBridgeParityMatterJS(t *testing.T) {
 // both entries with the session's fabric index.
 func TestChunkedWriteAcrossMessagesParityMatterJS(t *testing.T) {
 	t.Parallel()
-	gh := newGroupcastHarness(t, 1)
-	aclPath := func(appendEntry bool) im.ConcreteAttributePath {
-		return im.ConcreteAttributePath{Endpoint: 0, Cluster: 0x001F, Attribute: 0, HasEndpoint: true, HasCluster: true, HasAttribute: true, HasListIndex: appendEntry, ListAppend: appendEntry}
-	}
-	entry := func(enc *tlv.Encoder, tag tlv.Tag, privilege, authMode, subject uint64) {
-		enc.StartStruct(tag)
-		enc.PutUint(tlv.ContextTag(1), privilege)
-		enc.PutUint(tlv.ContextTag(2), authMode)
-		if subject != 0 {
-			enc.StartArray(tlv.ContextTag(3))
-			enc.PutUint(tlv.AnonymousTag(), subject)
+	inBubble(t, func(t *testing.T) {
+		gh := newGroupcastHarness(t, 1)
+		aclPath := func(appendEntry bool) im.ConcreteAttributePath {
+			return im.ConcreteAttributePath{Endpoint: 0, Cluster: 0x001F, Attribute: 0, HasEndpoint: true, HasCluster: true, HasAttribute: true, HasListIndex: appendEntry, ListAppend: appendEntry}
+		}
+		entry := func(enc *tlv.Encoder, tag tlv.Tag, privilege, authMode, subject uint64) {
+			enc.StartStruct(tag)
+			enc.PutUint(tlv.ContextTag(1), privilege)
+			enc.PutUint(tlv.ContextTag(2), authMode)
+			if subject != 0 {
+				enc.StartArray(tlv.ContextTag(3))
+				enc.PutUint(tlv.AnonymousTag(), subject)
+				_ = enc.EndContainer()
+			} else {
+				enc.PutNull(tlv.ContextTag(3))
+			}
+			enc.PutNull(tlv.ContextTag(4))
+			enc.PutUint(tlv.ContextTag(254), 7) // overwritten by the session's fabric
 			_ = enc.EndContainer()
-		} else {
-			enc.PutNull(tlv.ContextTag(3))
 		}
-		enc.PutNull(tlv.ContextTag(4))
-		enc.PutUint(tlv.ContextTag(254), 7) // overwritten by the session's fabric
-		_ = enc.EndContainer()
-	}
-	chunk := func(more bool, data func(enc *tlv.Encoder)) []byte {
-		enc := tlv.NewEncoder()
-		enc.StartStruct(tlv.AnonymousTag())
-		enc.PutBool(tlv.ContextTag(0), false)
-		enc.PutBool(tlv.ContextTag(1), false)
-		enc.StartArray(tlv.ContextTag(2))
-		data(enc)
-		_ = enc.EndContainer()
-		enc.PutBool(tlv.ContextTag(3), more)
-		enc.PutUint(tlv.ContextTag(0xFF), 12)
-		_ = enc.EndContainer()
-		body, err := enc.Bytes()
-		if err != nil {
-			t.Fatal(err)
-		}
-		return body
-	}
-	first := chunk(true, func(enc *tlv.Encoder) {
-		enc.StartStruct(tlv.AnonymousTag())
-		aclPath(false).MarshalTLV(enc, tlv.ContextTag(1))
-		enc.StartArray(tlv.ContextTag(2))
-		_ = enc.EndContainer()
-		_ = enc.EndContainer()
-	})
-	second := chunk(false, func(enc *tlv.Encoder) {
-		for _, e := range []struct{ privilege, authMode, subject uint64 }{{5, 2, harnessControllerNodeID}, {1, 3, 0}} {
+		chunk := func(more bool, data func(enc *tlv.Encoder)) []byte {
+			enc := tlv.NewEncoder()
 			enc.StartStruct(tlv.AnonymousTag())
-			aclPath(true).MarshalTLV(enc, tlv.ContextTag(1))
-			entry(enc, tlv.ContextTag(2), e.privilege, e.authMode, e.subject)
+			enc.PutBool(tlv.ContextTag(0), false)
+			enc.PutBool(tlv.ContextTag(1), false)
+			enc.StartArray(tlv.ContextTag(2))
+			data(enc)
 			_ = enc.EndContainer()
+			enc.PutBool(tlv.ContextTag(3), more)
+			enc.PutUint(tlv.ContextTag(0xFF), 12)
+			_ = enc.EndContainer()
+			body, err := enc.Bytes()
+			if err != nil {
+				t.Fatal(err)
+			}
+			return body
+		}
+		first := chunk(true, func(enc *tlv.Encoder) {
+			enc.StartStruct(tlv.AnonymousTag())
+			aclPath(false).MarshalTLV(enc, tlv.ContextTag(1))
+			enc.StartArray(tlv.ContextTag(2))
+			_ = enc.EndContainer()
+			_ = enc.EndContainer()
+		})
+		second := chunk(false, func(enc *tlv.Encoder) {
+			for _, e := range []struct{ privilege, authMode, subject uint64 }{{5, 2, harnessControllerNodeID}, {1, 3, 0}} {
+				enc.StartStruct(tlv.AnonymousTag())
+				aclPath(true).MarshalTLV(enc, tlv.ContextTag(1))
+				entry(enc, tlv.ContextTag(2), e.privilege, e.authMode, e.subject)
+				_ = enc.EndContainer()
+			}
+		})
+		const xid = 0x7000
+		statuses := func(payload []byte) []uint64 {
+			children := decodeTLVTree(t, payload).mustChild(t, 0).Children
+			out := make([]uint64, 0, len(children))
+			for _, st := range children {
+				out = append(out, st.mustChild(t, 1).mustChild(t, 0).El.Uint)
+			}
+			return out
+		}
+		op, payload, ok := gh.exchangeOn(xid, im.OpcodeWriteRequest, first)
+		if !ok || op != im.OpcodeWriteResponse {
+			t.Fatalf("first chunk answered 0x%02X (ok=%v), want WriteResponse", op, ok)
+		}
+		if got := statuses(payload); len(got) != 1 || got[0] != 0 {
+			t.Fatalf("first WriteResponse statuses %v, want one SUCCESS", got)
+		}
+		op, payload, ok = gh.exchangeOn(xid, im.OpcodeWriteRequest, second)
+		if !ok || op != im.OpcodeWriteResponse {
+			t.Fatalf("second chunk answered 0x%02X (ok=%v), want WriteResponse", op, ok)
+		}
+		if got := statuses(payload); len(got) != 2 || got[0] != 0 || got[1] != 0 {
+			t.Fatalf("second WriteResponse statuses %v, want two SUCCESS", got)
+		}
+		acl, err := gh.store.ListACL(context.Background(), gh.fabric)
+		if err != nil || len(acl) != 2 {
+			t.Fatalf("ACL %+v (%v), want two entries", acl, err)
+		}
+		for _, e := range acl {
+			if e.FabricIndex != gh.fabric {
+				t.Fatalf("entry %+v, want the session's fabric %d", e, gh.fabric)
+			}
 		}
 	})
-	const xid = 0x7000
-	statuses := func(payload []byte) []uint64 {
-		children := decodeTLVTree(t, payload).mustChild(t, 0).Children
-		out := make([]uint64, 0, len(children))
-		for _, st := range children {
-			out = append(out, st.mustChild(t, 1).mustChild(t, 0).El.Uint)
-		}
-		return out
-	}
-	op, payload, ok := gh.exchangeOn(xid, im.OpcodeWriteRequest, first)
-	if !ok || op != im.OpcodeWriteResponse {
-		t.Fatalf("first chunk answered 0x%02X (ok=%v), want WriteResponse", op, ok)
-	}
-	if got := statuses(payload); len(got) != 1 || got[0] != 0 {
-		t.Fatalf("first WriteResponse statuses %v, want one SUCCESS", got)
-	}
-	op, payload, ok = gh.exchangeOn(xid, im.OpcodeWriteRequest, second)
-	if !ok || op != im.OpcodeWriteResponse {
-		t.Fatalf("second chunk answered 0x%02X (ok=%v), want WriteResponse", op, ok)
-	}
-	if got := statuses(payload); len(got) != 2 || got[0] != 0 || got[1] != 0 {
-		t.Fatalf("second WriteResponse statuses %v, want two SUCCESS", got)
-	}
-	acl, err := gh.store.ListACL(context.Background(), gh.fabric)
-	if err != nil || len(acl) != 2 {
-		t.Fatalf("ACL %+v (%v), want two entries", acl, err)
-	}
-	for _, e := range acl {
-		if e.FabricIndex != gh.fabric {
-			t.Fatalf("entry %+v, want the session's fabric %d", e, gh.fabric)
-		}
-	}
 }

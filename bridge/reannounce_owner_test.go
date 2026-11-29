@@ -32,26 +32,29 @@ func (a *slowReannouncer) TriggerReannounce(ctx context.Context) {
 // the advertiser closes.
 func TestStopWaitsForTheSessionReannounce(t *testing.T) {
 	t.Parallel()
-	adv := &slowReannouncer{Noop: mdns.NewNoop(), entered: make(chan struct{})}
-	b, err := New(wbEmptySnapshotter, adv, Config{
-		Listen:           "127.0.0.1:0",
-		AdvertiseTimeout: time.Hour, // only Stop's cancel ends the round
-	}, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-	defer cancel()
-	if err := b.Start(ctx); err != nil {
-		t.Fatal(err)
-	}
-	b.triggerSessionReannounce(1)
-	<-adv.entered
-	if err := b.Stop(ctx); err != nil {
-		t.Fatal(err)
-	}
-	if !adv.returned.Load() {
-		t.Fatal("Stop returned while the session re-announce still ran")
-	}
-	b.triggerSessionReannounce(1) // stopped: starts nothing
+	inBubble(t, func(t *testing.T) {
+		adv := &slowReannouncer{Noop: mdns.NewNoop(), entered: make(chan struct{})}
+		b, err := New(wbEmptySnapshotter, adv, Config{
+			Listen:           "127.0.0.1:0",
+			AdvertiseTimeout: time.Hour, // only Stop's cancel ends the round
+		}, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+		defer cancel()
+		serveInMemory(t, b)
+		if err := b.Start(ctx); err != nil {
+			t.Fatal(err)
+		}
+		b.triggerSessionReannounce(1)
+		<-adv.entered
+		if err := b.Stop(ctx); err != nil {
+			t.Fatal(err)
+		}
+		if !adv.returned.Load() {
+			t.Fatal("Stop returned while the session re-announce still ran")
+		}
+		b.triggerSessionReannounce(1) // stopped: starts nothing
+	})
 }

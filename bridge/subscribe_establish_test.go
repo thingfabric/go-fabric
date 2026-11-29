@@ -42,7 +42,7 @@ import (
 // The wait is keyed on the outbound datagram's own (session, exchange,
 // Initiator) triple, which is exactly what sendReplyOpts stamps
 // (reply.go:153) and what armStatusResponseWait registers.
-func answerReportChunks(b *Bridge, peerConn *net.UDPConn) <-chan uint8 {
+func answerReportChunks(b *Bridge, peerConn deadlineConn) <-chan uint8 {
 	opcodes := make(chan uint8, 8)
 	go func() {
 		defer close(opcodes)
@@ -63,7 +63,7 @@ func answerReportChunks(b *Bridge, peerConn *net.UDPConn) <-chan uint8 {
 // readSubscribeReply reads the next datagram the bridge sent to the peer
 // within d and returns its headers; on the PASE test session the reply is
 // sealed and is opened first.
-func readSubscribeReply(b *Bridge, peerConn *net.UDPConn, d time.Duration) (message.Header, message.ProtocolHeader, error) {
+func readSubscribeReply(b *Bridge, peerConn deadlineConn, d time.Duration) (message.Header, message.ProtocolHeader, error) {
 	_ = peerConn.SetReadDeadline(time.Now().Add(d))
 	rbuf := make([]byte, 1500)
 	n, _, err := peerConn.ReadFromUDP(rbuf)
@@ -93,16 +93,11 @@ func readSubscribeReply(b *Bridge, peerConn *net.UDPConn, d time.Duration) (mess
 // the test when none arrives.
 func nextSubscribeOpcode(t *testing.T, opcodes <-chan uint8) uint8 {
 	t.Helper()
-	select {
-	case op, ok := <-opcodes:
-		if !ok {
-			t.Fatal("peer saw no further datagram before its read deadline")
-		}
-		return op
-	case <-time.After(3 * time.Second):
-		t.Fatal("timed out waiting for the next datagram")
-		return 0
+	op, ok := recvWithin(t, opcodes, 3*time.Second, "the next datagram")
+	if !ok {
+		t.Fatal("peer saw no further datagram before its read deadline")
 	}
+	return op
 }
 
 // TestHandleSubscribeRequest_MatchingPath_EstablishesAndReplies is the
@@ -114,37 +109,39 @@ func nextSubscribeOpcode(t *testing.T, opcodes <-chan uint8) uint8 {
 // SubscribeResponse, with the subscription registered in the manager.
 func TestHandleSubscribeRequest_MatchingPath_EstablishesAndReplies(t *testing.T) {
 	t.Parallel()
-	fake := &aclStoreFake{} // PASE bypasses ACL entirely; empty entries is fine.
-	b := newACLTestBridge(t, fake)
-	mgr := subscription.NewManager(subscription.Config{}, nil, nil)
-	b.AttachSubscriptionManager(mgr)
-	attachPASETestPeer(t, b) // the PASE auth mode, not fabric 0, grants (W2-sec-03)
+	inBubble(t, func(t *testing.T) {
+		fake := &aclStoreFake{} // PASE bypasses ACL entirely; empty entries is fine.
+		b, nw := newACLTestBridgeNet(t, fake)
+		mgr := subscription.NewManager(subscription.Config{}, nil, nil)
+		b.AttachSubscriptionManager(mgr)
+		attachPASETestPeer(t, b) // the PASE auth mode, not fabric 0, grants (W2-sec-03)
 
-	peerConn, peerAddr := newSubscribeTestPeer(t)
-	hdr := &message.Header{SessionID: paseTestSessionID, MessageCounter: 102}
-	proto := message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeSubscribeRequest, ExchangeID: 1}
-	req := im.SubscribeRequest{
-		AttributeRequests:  []im.ConcreteAttributePath{accessControlACLPath()},
-		MinIntervalFloor:   0,
-		MaxIntervalCeiling: 60,
-	}
+		peerConn, peerAddr := newSubscribeTestPeer(t, nw)
+		hdr := &message.Header{SessionID: paseTestSessionID, MessageCounter: 102}
+		proto := message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeSubscribeRequest, ExchangeID: 1}
+		req := im.SubscribeRequest{
+			AttributeRequests:  []im.ConcreteAttributePath{accessControlACLPath()},
+			MinIntervalFloor:   0,
+			MaxIntervalCeiling: 60,
+		}
 
-	opcodes := answerReportChunks(b, peerConn)
-	done := make(chan error, 1)
-	go func() { done <- b.handleSubscribeRequest(context.Background(), peerAddr, hdr, proto, req) }()
+		opcodes := answerReportChunks(b, peerConn)
+		done := make(chan error, 1)
+		go func() { done <- b.handleSubscribeRequest(context.Background(), peerAddr, hdr, proto, req) }()
 
-	if op := nextSubscribeOpcode(t, opcodes); op != im.OpcodeReportData {
-		t.Fatalf("first reply opcode = 0x%02X, want ReportData (0x%02X)", op, im.OpcodeReportData)
-	}
-	if op := nextSubscribeOpcode(t, opcodes); op != im.OpcodeSubscribeResponse {
-		t.Fatalf("second reply opcode = 0x%02X, want SubscribeResponse (0x%02X)", op, im.OpcodeSubscribeResponse)
-	}
-	if err := <-done; err != nil {
-		t.Fatalf("handleSubscribeRequest: %v", err)
-	}
-	if n := mgr.Active(); n != 1 {
-		t.Errorf("mgr.Active() = %d, want 1 — a Subscribe matching a real path must register", n)
-	}
+		if op := nextSubscribeOpcode(t, opcodes); op != im.OpcodeReportData {
+			t.Fatalf("first reply opcode = 0x%02X, want ReportData (0x%02X)", op, im.OpcodeReportData)
+		}
+		if op := nextSubscribeOpcode(t, opcodes); op != im.OpcodeSubscribeResponse {
+			t.Fatalf("second reply opcode = 0x%02X, want SubscribeResponse (0x%02X)", op, im.OpcodeSubscribeResponse)
+		}
+		if err := <-done; err != nil {
+			t.Fatalf("handleSubscribeRequest: %v", err)
+		}
+		if n := mgr.Active(); n != 1 {
+			t.Errorf("mgr.Active() = %d, want 1 — a Subscribe matching a real path must register", n)
+		}
+	})
 }
 
 // TestHandleSubscribeRequest_PrimingReportRefused_EstablishesNothing: the
@@ -161,46 +158,48 @@ func TestHandleSubscribeRequest_MatchingPath_EstablishesAndReplies(t *testing.T)
 // SubscribeResponse is never sent.
 func TestHandleSubscribeRequest_PrimingReportRefused_EstablishesNothing(t *testing.T) {
 	t.Parallel()
-	b := newACLTestBridge(t, &aclStoreFake{})
-	mgr := subscription.NewManager(subscription.Config{}, nil, nil)
-	b.AttachSubscriptionManager(mgr)
-	attachPASETestPeer(t, b)
+	inBubble(t, func(t *testing.T) {
+		b, nw := newACLTestBridgeNet(t, &aclStoreFake{})
+		mgr := subscription.NewManager(subscription.Config{}, nil, nil)
+		b.AttachSubscriptionManager(mgr)
+		attachPASETestPeer(t, b)
 
-	peerConn, peerAddr := newSubscribeTestPeer(t)
-	hdr := &message.Header{SessionID: paseTestSessionID, MessageCounter: 102}
-	proto := message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeSubscribeRequest, ExchangeID: 1}
-	req := im.SubscribeRequest{
-		AttributeRequests:  []im.ConcreteAttributePath{accessControlACLPath()},
-		MaxIntervalCeiling: 60,
-	}
+		peerConn, peerAddr := newSubscribeTestPeer(t, nw)
+		hdr := &message.Header{SessionID: paseTestSessionID, MessageCounter: 102}
+		proto := message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeSubscribeRequest, ExchangeID: 1}
+		req := im.SubscribeRequest{
+			AttributeRequests:  []im.ConcreteAttributePath{accessControlACLPath()},
+			MaxIntervalCeiling: 60,
+		}
 
-	done := make(chan error, 1)
-	go func() { done <- b.handleSubscribeRequest(context.Background(), peerAddr, hdr, proto, req) }()
+		done := make(chan error, 1)
+		go func() { done <- b.handleSubscribeRequest(context.Background(), peerAddr, hdr, proto, req) }()
 
-	chunkHdr, chunk, err := readSubscribeReply(b, peerConn, 3*time.Second)
-	if err != nil {
-		t.Fatalf("no priming report: %v", err)
-	}
-	if chunk.Opcode != im.OpcodeReportData {
-		t.Fatalf("first reply opcode = 0x%02X, want ReportData (0x%02X)", chunk.Opcode, im.OpcodeReportData)
-	}
-	if n := mgr.Active(); n != 1 {
-		t.Fatalf("mgr.Active() = %d while the priming report is out, want 1 (admitted before its data is read)", n)
-	}
-	b.signalStatusResponseRX(chunkHdr.SessionID, chunk.ExchangeID, chunk.Initiator, im.StatusInvalidSubscription)
+		chunkHdr, chunk, err := readSubscribeReply(b, peerConn, 3*time.Second)
+		if err != nil {
+			t.Fatalf("no priming report: %v", err)
+		}
+		if chunk.Opcode != im.OpcodeReportData {
+			t.Fatalf("first reply opcode = 0x%02X, want ReportData (0x%02X)", chunk.Opcode, im.OpcodeReportData)
+		}
+		if n := mgr.Active(); n != 1 {
+			t.Fatalf("mgr.Active() = %d while the priming report is out, want 1 (admitted before its data is read)", n)
+		}
+		b.signalStatusResponseRX(chunkHdr.SessionID, chunk.ExchangeID, chunk.Initiator, im.StatusInvalidSubscription)
 
-	if err := <-done; !errors.Is(err, errChunkRejected) {
-		t.Fatalf("handleSubscribeRequest = %v, want the chunk's rejection", err)
-	}
-	// The handler has returned, so whatever it sent is on the socket.
-	if _, after, err := readSubscribeReply(b, peerConn, 100*time.Millisecond); err == nil {
-		t.Errorf("opcode 0x%02X followed the refused priming report, want nothing (no SubscribeResponse, no further chunk)", after.Opcode)
-	} else if nerr, ok := errors.AsType[net.Error](err); !ok || !nerr.Timeout() {
-		t.Errorf("reading after the refusal: %v, want a read timeout", err)
-	}
-	if n := mgr.Active(); n != 0 {
-		t.Errorf("mgr.Active() = %d after the refused priming report, want 0", n)
-	}
+		if err := <-done; !errors.Is(err, errChunkRejected) {
+			t.Fatalf("handleSubscribeRequest = %v, want the chunk's rejection", err)
+		}
+		// The handler has returned, so whatever it sent is on the socket.
+		if _, after, err := readSubscribeReply(b, peerConn, 100*time.Millisecond); err == nil {
+			t.Errorf("opcode 0x%02X followed the refused priming report, want nothing (no SubscribeResponse, no further chunk)", after.Opcode)
+		} else if nerr, ok := errors.AsType[net.Error](err); !ok || !nerr.Timeout() {
+			t.Errorf("reading after the refusal: %v, want a read timeout", err)
+		}
+		if n := mgr.Active(); n != 0 {
+			t.Errorf("mgr.Active() = %d after the refused priming report, want 0", n)
+		}
+	})
 }
 
 // TestHandleSubscribeRequest_DataVersionFilterFullSuppression_StillEstablishes
@@ -223,62 +222,64 @@ func TestHandleSubscribeRequest_PrimingReportRefused_EstablishesNothing(t *testi
 // the wire.
 func TestHandleSubscribeRequest_DataVersionFilterFullSuppression_StillEstablishes(t *testing.T) {
 	t.Parallel()
-	fake := &aclStoreFake{}
-	b := newACLTestBridge(t, fake)
-	mgr := subscription.NewManager(subscription.Config{}, nil, nil)
-	b.AttachSubscriptionManager(mgr)
+	inBubble(t, func(t *testing.T) {
+		fake := &aclStoreFake{}
+		b, nw := newACLTestBridgeNet(t, fake)
+		mgr := subscription.NewManager(subscription.Config{}, nil, nil)
+		b.AttachSubscriptionManager(mgr)
 
-	attachPASETestPeer(t, b) // the PASE auth mode, not fabric 0, grants (W2-sec-03)
-	path := accessControlACLPath()
-	results := b.readAuthorizedResults(im.WithAuthModePASE(context.Background()), b.Dispatcher(), path)
-	if len(results) != 1 || results[0].Status != im.StatusSuccess {
-		t.Fatalf("precondition: want exactly 1 successful read of AccessControl.ACL, got %+v", results)
-	}
-	dv := results[0].DataVersion
-	// contract.DataVersionTracker seeds a uniformly-random non-zero
-	// uint32 (see pkg/hmtypes/dataversion.go); the DataVersionFilter
-	// suppression guard in buildInitialReport only fires for
-	// DataVersion > 1 (the sentinel floor for clusters without
-	// per-instance tracking). A value <= 1 here would mean the random
-	// seed degenerated or AccessControl stopped tracking its own
-	// DataVersion — either way the test cannot exercise suppression and
-	// must fail loudly rather than silently pass on an empty report for
-	// the wrong reason.
-	if dv <= 1 {
-		t.Fatalf("precondition: AccessControl DataVersion = %d, want > 1", dv)
-	}
+		attachPASETestPeer(t, b) // the PASE auth mode, not fabric 0, grants (W2-sec-03)
+		path := accessControlACLPath()
+		results := b.readAuthorizedResults(im.WithAuthModePASE(context.Background()), b.Dispatcher(), path)
+		if len(results) != 1 || results[0].Status != im.StatusSuccess {
+			t.Fatalf("precondition: want exactly 1 successful read of AccessControl.ACL, got %+v", results)
+		}
+		dv := results[0].DataVersion
+		// contract.DataVersionTracker seeds a uniformly-random non-zero
+		// uint32 (see pkg/hmtypes/dataversion.go); the DataVersionFilter
+		// suppression guard in buildInitialReport only fires for
+		// DataVersion > 1 (the sentinel floor for clusters without
+		// per-instance tracking). A value <= 1 here would mean the random
+		// seed degenerated or AccessControl stopped tracking its own
+		// DataVersion — either way the test cannot exercise suppression and
+		// must fail loudly rather than silently pass on an empty report for
+		// the wrong reason.
+		if dv <= 1 {
+			t.Fatalf("precondition: AccessControl DataVersion = %d, want > 1", dv)
+		}
 
-	peerConn, peerAddr := newSubscribeTestPeer(t)
-	hdr := &message.Header{SessionID: paseTestSessionID, MessageCounter: 103}
-	proto := message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeSubscribeRequest, ExchangeID: 1}
-	req := im.SubscribeRequest{
-		AttributeRequests: []im.ConcreteAttributePath{path},
-		DataVersionFilters: []im.DataVersionFilter{
-			{Endpoint: path.Endpoint, Cluster: path.Cluster, DataVersion: dv},
-		},
-		MinIntervalFloor:   0,
-		MaxIntervalCeiling: 60,
-	}
+		peerConn, peerAddr := newSubscribeTestPeer(t, nw)
+		hdr := &message.Header{SessionID: paseTestSessionID, MessageCounter: 103}
+		proto := message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeSubscribeRequest, ExchangeID: 1}
+		req := im.SubscribeRequest{
+			AttributeRequests: []im.ConcreteAttributePath{path},
+			DataVersionFilters: []im.DataVersionFilter{
+				{Endpoint: path.Endpoint, Cluster: path.Cluster, DataVersion: dv},
+			},
+			MinIntervalFloor:   0,
+			MaxIntervalCeiling: 60,
+		}
 
-	opcodes := answerReportChunks(b, peerConn)
-	done := make(chan error, 1)
-	go func() { done <- b.handleSubscribeRequest(context.Background(), peerAddr, hdr, proto, req) }()
+		opcodes := answerReportChunks(b, peerConn)
+		done := make(chan error, 1)
+		go func() { done <- b.handleSubscribeRequest(context.Background(), peerAddr, hdr, proto, req) }()
 
-	// Must still be ReportData (suppressed to zero AttributeReports) then
-	// SubscribeResponse — NOT StatusResponse(InvalidAction). If
-	// buildInitialReport's matched count were computed AFTER suppression
-	// instead of before, this all-cached re-subscribe would misfire into
-	// rejectSubscribeInvalidAction here.
-	if op := nextSubscribeOpcode(t, opcodes); op != im.OpcodeReportData {
-		t.Fatalf("first reply opcode = 0x%02X, want ReportData (0x%02X) — an all-cached re-subscribe must still establish", op, im.OpcodeReportData)
-	}
-	if op := nextSubscribeOpcode(t, opcodes); op != im.OpcodeSubscribeResponse {
-		t.Fatalf("second reply opcode = 0x%02X, want SubscribeResponse (0x%02X)", op, im.OpcodeSubscribeResponse)
-	}
-	if err := <-done; err != nil {
-		t.Fatalf("handleSubscribeRequest: %v", err)
-	}
-	if n := mgr.Active(); n != 1 {
-		t.Errorf("mgr.Active() = %d, want 1 — a fully-suppressed but matched Subscribe must still register", n)
-	}
+		// Must still be ReportData (suppressed to zero AttributeReports) then
+		// SubscribeResponse — NOT StatusResponse(InvalidAction). If
+		// buildInitialReport's matched count were computed AFTER suppression
+		// instead of before, this all-cached re-subscribe would misfire into
+		// rejectSubscribeInvalidAction here.
+		if op := nextSubscribeOpcode(t, opcodes); op != im.OpcodeReportData {
+			t.Fatalf("first reply opcode = 0x%02X, want ReportData (0x%02X) — an all-cached re-subscribe must still establish", op, im.OpcodeReportData)
+		}
+		if op := nextSubscribeOpcode(t, opcodes); op != im.OpcodeSubscribeResponse {
+			t.Fatalf("second reply opcode = 0x%02X, want SubscribeResponse (0x%02X)", op, im.OpcodeSubscribeResponse)
+		}
+		if err := <-done; err != nil {
+			t.Fatalf("handleSubscribeRequest: %v", err)
+		}
+		if n := mgr.Active(); n != 1 {
+			t.Errorf("mgr.Active() = %d, want 1 — a fully-suppressed but matched Subscribe must still register", n)
+		}
+	})
 }

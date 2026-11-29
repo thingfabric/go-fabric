@@ -14,6 +14,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/memnet"
 	"thingfabric.dev/go-fabric/secure/operational"
 	"thingfabric.dev/go-fabric/tlv"
 	"thingfabric.dev/go-fabric/transport/message"
@@ -66,7 +67,8 @@ func encodeArmFailSafe(t *testing.T, expirySeconds uint16) []byte {
 func newFailSafeRig(t *testing.T) *failSafeRig {
 	t.Helper()
 	r := &failSafeRig{clk: clocktest.New(time.Unix(1000, 0))}
-	r.b = newStartedBridge(t)
+	var nw *memnet.Network
+	r.b, nw = newStartedBridgeNet(t)
 	r.b.AttachACLLister(endpoint.UnenforcedACL{})
 	gc, err := core.NewGeneralCommissioning(core.GeneralCommissioningConfig{
 		LocationCapability: core.RegulatoryIndoor, FailSafeMaxSeconds: 600, Clock: r.clk,
@@ -81,7 +83,7 @@ func newFailSafeRig(t *testing.T) *failSafeRig {
 		operational.SessionInfo{SessionID: failSafeRigCASE, FabricIndex: 1},
 	)
 	r.b.AttachSessionRegistry(r.reg)
-	peerConn, peerSess, peerAddr := chunkTestPeer(t, r.b, failSafeRigCASE)
+	peerConn, peerSess, peerAddr := chunkTestPeer(t, r.b, nw, failSafeRigCASE)
 	r.b.mu.RLock()
 	inner := r.b.sessions
 	r.b.mu.RUnlock()
@@ -127,68 +129,76 @@ func TestFailSafeExpiryThroughTheBridgeClosesThePASESessions(t *testing.T) {
 	t.Parallel()
 	t.Run("the timer", func(t *testing.T) {
 		t.Parallel()
-		r := newFailSafeRig(t)
-		r.send(0x3001, 10)
-		if !r.gc.FailSafeArmed() {
-			t.Fatal("ArmFailSafe(10) did not arm the fail-safe: the test checks nothing")
-		}
-		// An armed fail-safe closes nothing: the commissioning it covers
-		// is still running.
-		r.clk.Advance(5 * time.Second)
-		r.clk.Yield() // whatever the five seconds made runnable has run
-		if got := r.reg.closedIDs(); len(got) != 0 {
-			t.Fatalf("sessions closed while the fail-safe is armed = %v, want none", got)
-		}
-		r.clk.Advance(6 * time.Second)
-		if got := r.waitClosed(t); !slices.Equal(got, []uint16{failSafeRigPASE}) {
-			t.Fatalf("sessions closed after the fail-safe's timer = %v, want the PASE session [%d] alone", got, failSafeRigPASE)
-		}
+		inBubble(t, func(t *testing.T) {
+			r := newFailSafeRig(t)
+			r.send(0x3001, 10)
+			if !r.gc.FailSafeArmed() {
+				t.Fatal("ArmFailSafe(10) did not arm the fail-safe: the test checks nothing")
+			}
+			// An armed fail-safe closes nothing: the commissioning it covers
+			// is still running.
+			r.clk.Advance(5 * time.Second)
+			r.clk.Yield() // whatever the five seconds made runnable has run
+			if got := r.reg.closedIDs(); len(got) != 0 {
+				t.Fatalf("sessions closed while the fail-safe is armed = %v, want none", got)
+			}
+			r.clk.Advance(6 * time.Second)
+			if got := r.waitClosed(t); !slices.Equal(got, []uint16{failSafeRigPASE}) {
+				t.Fatalf("sessions closed after the fail-safe's timer = %v, want the PASE session [%d] alone", got, failSafeRigPASE)
+			}
+		})
 	})
 	t.Run("ArmFailSafe with expiry 0", func(t *testing.T) {
 		t.Parallel()
-		r := newFailSafeRig(t)
-		r.send(0x3002, 60)
-		r.send(0x3003, 0)
-		if r.gc.FailSafeArmed() {
-			t.Fatal("ArmFailSafe(0) did not disarm the fail-safe: the test checks nothing")
-		}
-		if got := r.waitClosed(t); !slices.Equal(got, []uint16{failSafeRigPASE}) {
-			t.Fatalf("sessions closed after ArmFailSafe(0) = %v, want the PASE session [%d] alone", got, failSafeRigPASE)
-		}
+		inBubble(t, func(t *testing.T) {
+			r := newFailSafeRig(t)
+			r.send(0x3002, 60)
+			r.send(0x3003, 0)
+			if r.gc.FailSafeArmed() {
+				t.Fatal("ArmFailSafe(0) did not disarm the fail-safe: the test checks nothing")
+			}
+			if got := r.waitClosed(t); !slices.Equal(got, []uint16{failSafeRigPASE}) {
+				t.Fatalf("sessions closed after ArmFailSafe(0) = %v, want the PASE session [%d] alone", got, failSafeRigPASE)
+			}
+		})
 	})
 	t.Run("ExpireFailSafe", func(t *testing.T) {
 		t.Parallel()
-		r := newFailSafeRig(t)
-		r.send(0x3004, 60)
-		r.gc.ExpireFailSafe(context.Background())
-		if got := r.waitClosed(t); !slices.Equal(got, []uint16{failSafeRigPASE}) {
-			t.Fatalf("sessions closed after ExpireFailSafe = %v, want the PASE session [%d] alone", got, failSafeRigPASE)
-		}
+		inBubble(t, func(t *testing.T) {
+			r := newFailSafeRig(t)
+			r.send(0x3004, 60)
+			r.gc.ExpireFailSafe(context.Background())
+			if got := r.waitClosed(t); !slices.Equal(got, []uint16{failSafeRigPASE}) {
+				t.Fatalf("sessions closed after ExpireFailSafe = %v, want the PASE session [%d] alone", got, failSafeRigPASE)
+			}
+		})
 	})
 	t.Run("a host hook that calls FailSafeExpired as well", func(t *testing.T) {
 		t.Parallel()
-		// The wiring the second wave documented: the host's own hook
-		// calls Bridge.FailSafeExpired. It keeps working beside the
-		// bridge's hook, on the timer too — whose context is the one of
-		// the ArmFailSafe that armed it, an interaction long answered.
-		r := newFailSafeRig(t)
-		hostRan := make(chan struct{}, 1)
-		r.gc.SetOnFailSafeExpired(func(ctx context.Context, _ uint8) { //nolint:staticcheck // the deprecated host hook, kept for its window
-			r.b.FailSafeExpired(ctx)
-			hostRan <- struct{}{}
+		inBubble(t, func(t *testing.T) {
+			// The wiring the second wave documented: the host's own hook
+			// calls Bridge.FailSafeExpired. It keeps working beside the
+			// bridge's hook, on the timer too — whose context is the one of
+			// the ArmFailSafe that armed it, an interaction long answered.
+			r := newFailSafeRig(t)
+			hostRan := make(chan struct{}, 1)
+			r.gc.SetOnFailSafeExpired(func(ctx context.Context, _ uint8) { //nolint:staticcheck // the deprecated host hook, kept for its window
+				r.b.FailSafeExpired(ctx)
+				hostRan <- struct{}{}
+			})
+			r.send(0x3005, 10)
+			r.clk.Advance(11 * time.Second)
+			ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+			defer cancel()
+			select {
+			case <-hostRan:
+			case <-ctx.Done():
+				t.Fatal("the host's fail-safe-expiry hook did not run")
+			}
+			if got := r.waitClosed(t); !slices.Equal(got, []uint16{failSafeRigPASE}) {
+				t.Fatalf("sessions closed after the fail-safe's timer = %v, want the PASE session [%d] alone", got, failSafeRigPASE)
+			}
 		})
-		r.send(0x3005, 10)
-		r.clk.Advance(11 * time.Second)
-		ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
-		defer cancel()
-		select {
-		case <-hostRan:
-		case <-ctx.Done():
-			t.Fatal("the host's fail-safe-expiry hook did not run")
-		}
-		if got := r.waitClosed(t); !slices.Equal(got, []uint16{failSafeRigPASE}) {
-			t.Fatalf("sessions closed after the fail-safe's timer = %v, want the PASE session [%d] alone", got, failSafeRigPASE)
-		}
 	})
 }
 

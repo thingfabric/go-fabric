@@ -30,27 +30,7 @@ import (
 // bridged endpoint keyed to (central, address).
 func newReachabilityBridge(t *testing.T, ep *endpointpkg.Endpoint) *Bridge {
 	t.Helper()
-	b, err := New(
-		wbEmptySnapshotter,
-		nil,
-		Config{
-			Listen: "127.0.0.1:0",
-		},
-		nil,
-	)
-	if err != nil {
-		t.Fatalf("New: %v", err)
-	}
-	ctx, cancel := context.WithCancel(context.Background())
-	t.Cleanup(func() {
-		cancel()
-		stopCtx, stopCancel := context.WithTimeout(context.Background(), 2*time.Second)
-		defer stopCancel()
-		_ = b.Stop(stopCtx)
-	})
-	if err := b.Start(ctx); err != nil {
-		t.Fatalf("Start: %v", err)
-	}
+	b := startOn(t, newTestNet(), wbEmptySnapshotter, nil, Config{Listen: "127.0.0.1:0"}, nil)
 	b.mu.Lock()
 	b.topology = &endpointpkg.Topology{
 		Endpoints: []*endpointpkg.Endpoint{
@@ -68,61 +48,65 @@ func newReachabilityBridge(t *testing.T, ep *endpointpkg.Endpoint) *Bridge {
 // matching bridged endpoint with ReachableNewValue=false.
 func TestNotifyDeviceReachable_FiresReachableChanged(t *testing.T) {
 	t.Parallel()
-	ep := &endpointpkg.Endpoint{
-		ID:            7,
-		DeviceType:    0x010A,
-		SourceKey:     endpointpkg.StringKey("ccu-1|00021BE9957782|1|custom|STATE"),
-		Scope:         "ccu-1",
-		DeviceAddress: "00021BE9957782",
-	}
-	b := newReachabilityBridge(t, ep)
+	inBubble(t, func(t *testing.T) {
+		ep := &endpointpkg.Endpoint{
+			ID:            7,
+			DeviceType:    0x010A,
+			SourceKey:     endpointpkg.StringKey("ccu-1|00021BE9957782|1|custom|STATE"),
+			Scope:         "ccu-1",
+			DeviceAddress: "00021BE9957782",
+		}
+		b := newReachabilityBridge(t, ep)
 
-	b.NotifyDeviceReachable("ccu-1", "00021BE9957782", false)
+		b.NotifyDeviceReachable("ccu-1", "00021BE9957782", false)
 
-	records := b.EventLog().Query(0xFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0)
-	if len(records) != 1 {
-		t.Fatalf("EventLog: got %d records, want 1", len(records))
-	}
-	r := records[0]
-	if r.Endpoint != 7 {
-		t.Errorf("Endpoint=%d, want 7", r.Endpoint)
-	}
-	if r.Cluster != 0x0039 {
-		t.Errorf("Cluster=0x%04X, want 0x0039 (BridgedDeviceBasicInformation)", r.Cluster)
-	}
-	if r.EventID != 0x0003 {
-		t.Errorf("EventID=0x%02X, want 0x0003 (ReachableChanged)", r.EventID)
-	}
-	evt, ok := r.Payload.(core.ReachableChangedEvent)
-	if !ok {
-		t.Fatalf("Payload=%T, want core.ReachableChangedEvent", r.Payload)
-	}
-	if evt.ReachableNewValue {
-		t.Error("ReachableNewValue=true, want false")
-	}
+		records := b.EventLog().Query(0xFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0)
+		if len(records) != 1 {
+			t.Fatalf("EventLog: got %d records, want 1", len(records))
+		}
+		r := records[0]
+		if r.Endpoint != 7 {
+			t.Errorf("Endpoint=%d, want 7", r.Endpoint)
+		}
+		if r.Cluster != 0x0039 {
+			t.Errorf("Cluster=0x%04X, want 0x0039 (BridgedDeviceBasicInformation)", r.Cluster)
+		}
+		if r.EventID != 0x0003 {
+			t.Errorf("EventID=0x%02X, want 0x0003 (ReachableChanged)", r.EventID)
+		}
+		evt, ok := r.Payload.(core.ReachableChangedEvent)
+		if !ok {
+			t.Fatalf("Payload=%T, want core.ReachableChangedEvent", r.Payload)
+		}
+		if evt.ReachableNewValue {
+			t.Error("ReachableNewValue=true, want false")
+		}
+	})
 }
 
 // TestNotifyDeviceReachable_IgnoresNonMatchingDevice verifies that a flip on
 // a device that does not back any bridged endpoint fires no event.
 func TestNotifyDeviceReachable_IgnoresNonMatchingDevice(t *testing.T) {
 	t.Parallel()
-	ep := &endpointpkg.Endpoint{
-		ID:            7,
-		DeviceType:    0x010A,
-		SourceKey:     endpointpkg.StringKey("ccu-1|AAAA|1|custom|STATE"),
-		Scope:         "ccu-1",
-		DeviceAddress: "AAAA",
-	}
-	b := newReachabilityBridge(t, ep)
+	inBubble(t, func(t *testing.T) {
+		ep := &endpointpkg.Endpoint{
+			ID:            7,
+			DeviceType:    0x010A,
+			SourceKey:     endpointpkg.StringKey("ccu-1|AAAA|1|custom|STATE"),
+			Scope:         "ccu-1",
+			DeviceAddress: "AAAA",
+		}
+		b := newReachabilityBridge(t, ep)
 
-	// Different address: no matching endpoint.
-	b.NotifyDeviceReachable("ccu-1", "BBBB", false)
-	// Different central: no matching endpoint.
-	b.NotifyDeviceReachable("ccu-2", "AAAA", false)
+		// Different address: no matching endpoint.
+		b.NotifyDeviceReachable("ccu-1", "BBBB", false)
+		// Different central: no matching endpoint.
+		b.NotifyDeviceReachable("ccu-2", "AAAA", false)
 
-	if records := b.EventLog().Query(0xFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0); len(records) != 0 {
-		t.Fatalf("EventLog: got %d records, want 0", len(records))
-	}
+		if records := b.EventLog().Query(0xFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0); len(records) != 0 {
+			t.Fatalf("EventLog: got %d records, want 0", len(records))
+		}
+	})
 }
 
 // reachAttrReporterSpy records every dirty-path report the subscription
@@ -152,61 +136,63 @@ func (s *reachAttrReporterSpy) report(_ context.Context, _ *subscription.Subscri
 // an explicit write would.
 func TestNotifyDeviceReachable_DirtiesReachableAttribute(t *testing.T) {
 	t.Parallel()
-	ep := &endpointpkg.Endpoint{
-		ID:            7,
-		DeviceType:    0x010A,
-		SourceKey:     endpointpkg.StringKey("ccu-1|00021BE9957782|1|custom|STATE"),
-		Scope:         "ccu-1",
-		DeviceAddress: "00021BE9957782",
-	}
-	b := newReachabilityBridge(t, ep)
+	inBubble(t, func(t *testing.T) {
+		ep := &endpointpkg.Endpoint{
+			ID:            7,
+			DeviceType:    0x010A,
+			SourceKey:     endpointpkg.StringKey("ccu-1|00021BE9957782|1|custom|STATE"),
+			Scope:         "ccu-1",
+			DeviceAddress: "00021BE9957782",
+		}
+		b := newReachabilityBridge(t, ep)
 
-	spy := &reachAttrReporterSpy{}
-	mgr := subscription.NewManager(subscription.Config{}, spy.report, nil)
-	sub, err := mgr.Subscribe(subscription.SubscribeArgs{
-		FabricIndex:        0,
-		PeerNodeID:         1,
-		SessionID:          1,
-		MinIntervalFloor:   0,
-		MaxIntervalCeiling: 60,
-		AttributePaths: []im.ConcreteAttributePath{
-			{
-				HasEndpoint:  true,
-				HasCluster:   true,
-				HasAttribute: true,
-				Endpoint:     7,
-				Cluster:      core.BridgedDeviceBasicInformationClusterID,
-				Attribute:    0x0011,
+		spy := &reachAttrReporterSpy{}
+		mgr := subscription.NewManager(subscription.Config{}, spy.report, nil)
+		sub, err := mgr.Subscribe(subscription.SubscribeArgs{
+			FabricIndex:        0,
+			PeerNodeID:         1,
+			SessionID:          1,
+			MinIntervalFloor:   0,
+			MaxIntervalCeiling: 60,
+			AttributePaths: []im.ConcreteAttributePath{
+				{
+					HasEndpoint:  true,
+					HasCluster:   true,
+					HasAttribute: true,
+					Endpoint:     7,
+					Cluster:      core.BridgedDeviceBasicInformationClusterID,
+					Attribute:    0x0011,
+				},
 			},
-		},
+		})
+		if err != nil {
+			t.Fatalf("Subscribe: %v", err)
+		}
+		b.AttachSubscriptionManager(mgr)
+
+		b.NotifyDeviceReachable("ccu-1", "00021BE9957782", false)
+
+		// Drive the engine synchronously with a wall-clock offset rather than
+		// waiting in real time: Manager.Subscribe stamps lastReport=now at
+		// admission (so the very first tick after Subscribe never fires a
+		// spurious keepalive — see manager.go); a tick well past admission
+		// drains the dirty paths whatever floor a host configures.
+		mgr.Tick(context.Background(), time.Now().Add(2*time.Second))
+
+		spy.mu.Lock()
+		defer spy.mu.Unlock()
+		if len(spy.calls) != 1 {
+			t.Fatalf("reporter invocations = %d, want 1 (dirty-path report for subscription %d)", len(spy.calls), sub.ID)
+		}
+		got := spy.calls[0]
+		if len(got) != 1 {
+			t.Fatalf("dirty paths = %d, want 1: %+v", len(got), got)
+		}
+		p := got[0]
+		if p.Endpoint != 7 || p.Cluster != core.BridgedDeviceBasicInformationClusterID || p.Attribute != 0x0011 {
+			t.Errorf("dirty path = %+v, want {Endpoint:7 Cluster:0x0039 Attribute:0x0011}", p)
+		}
 	})
-	if err != nil {
-		t.Fatalf("Subscribe: %v", err)
-	}
-	b.AttachSubscriptionManager(mgr)
-
-	b.NotifyDeviceReachable("ccu-1", "00021BE9957782", false)
-
-	// Drive the engine synchronously with a wall-clock offset rather than
-	// waiting in real time: Manager.Subscribe stamps lastReport=now at
-	// admission (so the very first tick after Subscribe never fires a
-	// spurious keepalive — see manager.go); a tick well past admission
-	// drains the dirty paths whatever floor a host configures.
-	mgr.Tick(context.Background(), time.Now().Add(2*time.Second))
-
-	spy.mu.Lock()
-	defer spy.mu.Unlock()
-	if len(spy.calls) != 1 {
-		t.Fatalf("reporter invocations = %d, want 1 (dirty-path report for subscription %d)", len(spy.calls), sub.ID)
-	}
-	got := spy.calls[0]
-	if len(got) != 1 {
-		t.Fatalf("dirty paths = %d, want 1: %+v", len(got), got)
-	}
-	p := got[0]
-	if p.Endpoint != 7 || p.Cluster != core.BridgedDeviceBasicInformationClusterID || p.Attribute != 0x0011 {
-		t.Errorf("dirty path = %+v, want {Endpoint:7 Cluster:0x0039 Attribute:0x0011}", p)
-	}
 }
 
 // TestForgetSigma1Replied_ClearsEntry verifies the exported wrapper drops

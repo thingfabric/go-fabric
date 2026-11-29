@@ -62,36 +62,38 @@ func TestDisplacedAckIsSentAfterItsSuccessorWasPiggybacked(t *testing.T) {
 	for name, piggyback := range piggybacks {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			b := newStartedBridge(t)
-			b.AttachAckTracker(mrp.NewAckTracker(time.Hour)) // attached after Start: no pump
-			peerConn, peerAddr := openPeerSocket(t)
-			defer peerConn.Close()
+			inBubble(t, func(t *testing.T) {
+				b, nw := newStartedBridgeNet(t)
+				b.AttachAckTracker(mrp.NewAckTracker(time.Hour)) // attached after Start: no pump
+				peerConn, peerAddr := openPeerSocket(t, nw)
+				defer peerConn.Close()
 
-			proto := buildNeedsAckProto(exchangeID, first)
-			proto.Initiator = true
-			b.owedInboundAck(peerAddr, buildMsgHdr(first), proto)
-			b.owedInboundAck(peerAddr, buildMsgHdr(second), proto)
-			piggyback(b)
+				proto := buildNeedsAckProto(exchangeID, first)
+				proto.Initiator = true
+				b.owedInboundAck(peerAddr, buildMsgHdr(first), proto)
+				b.owedInboundAck(peerAddr, buildMsgHdr(second), proto)
+				piggyback(b)
 
-			if n := b.RunAckPumpOnce(time.Now()); n != 1 {
-				t.Fatalf("RunAckPumpOnce = %d obligations, want the displaced one", n)
-			}
-			if err := peerConn.SetReadDeadline(time.Now().Add(500 * time.Millisecond)); err != nil {
-				t.Fatal(err)
-			}
-			got, ok := readStandaloneAck(t, func(buf []byte) (int, error) {
-				n, _, err := peerConn.ReadFromUDP(buf)
-				return n, err
+				if n := b.RunAckPumpOnce(time.Now()); n != 1 {
+					t.Fatalf("RunAckPumpOnce = %d obligations, want the displaced one", n)
+				}
+				if err := peerConn.SetReadDeadline(time.Now().Add(500 * time.Millisecond)); err != nil {
+					t.Fatal(err)
+				}
+				got, ok := readStandaloneAck(t, func(buf []byte) (int, error) {
+					n, _, err := peerConn.ReadFromUDP(buf)
+					return n, err
+				})
+				if !ok {
+					t.Fatalf("no standalone ack for the displaced counter %d reached the peer: its reply route was released with the piggyback", first)
+				}
+				if got != first {
+					t.Fatalf("standalone ack acknowledges %d, want the displaced counter %d", got, first)
+				}
+				if n := routesOfExchange(b, 0, exchangeID); n != 0 {
+					t.Errorf("reply routes of the exchange once nothing is owed = %d, want 0", n)
+				}
 			})
-			if !ok {
-				t.Fatalf("no standalone ack for the displaced counter %d reached the peer: its reply route was released with the piggyback", first)
-			}
-			if got != first {
-				t.Fatalf("standalone ack acknowledges %d, want the displaced counter %d", got, first)
-			}
-			if n := routesOfExchange(b, 0, exchangeID); n != 0 {
-				t.Errorf("reply routes of the exchange once nothing is owed = %d, want 0", n)
-			}
 		})
 	}
 }
@@ -102,40 +104,42 @@ func TestDisplacedAckIsSentAfterItsSuccessorWasPiggybacked(t *testing.T) {
 // of the pass released the route and the others were dropped.
 func TestDisplacedAcksOfOnePassAreAllSent(t *testing.T) {
 	t.Parallel()
-	const exchangeID uint16 = 0x4412
-	b := newStartedBridge(t)
-	b.AttachAckTracker(mrp.NewAckTracker(0)) // due at once; attached after Start: no pump
-	peerConn, peerAddr := openPeerSocket(t)
-	defer peerConn.Close()
+	inBubble(t, func(t *testing.T) {
+		const exchangeID uint16 = 0x4412
+		b, nw := newStartedBridgeNet(t)
+		b.AttachAckTracker(mrp.NewAckTracker(0)) // due at once; attached after Start: no pump
+		peerConn, peerAddr := openPeerSocket(t, nw)
+		defer peerConn.Close()
 
-	proto := buildNeedsAckProto(exchangeID, 10)
-	proto.Initiator = true
-	for _, counter := range []uint32{10, 11, 12} {
-		b.owedInboundAck(peerAddr, buildMsgHdr(counter), proto)
-	}
-	if n := b.RunAckPumpOnce(time.Now()); n != 3 {
-		t.Fatalf("RunAckPumpOnce = %d obligations, want 3", n)
-	}
-	got := map[uint32]bool{}
-	for range 3 {
-		if err := peerConn.SetReadDeadline(time.Now().Add(500 * time.Millisecond)); err != nil {
-			t.Fatal(err)
+		proto := buildNeedsAckProto(exchangeID, 10)
+		proto.Initiator = true
+		for _, counter := range []uint32{10, 11, 12} {
+			b.owedInboundAck(peerAddr, buildMsgHdr(counter), proto)
 		}
-		counter, ok := readStandaloneAck(t, func(buf []byte) (int, error) {
-			n, _, err := peerConn.ReadFromUDP(buf)
-			return n, err
-		})
-		if !ok {
-			break
+		if n := b.RunAckPumpOnce(time.Now()); n != 3 {
+			t.Fatalf("RunAckPumpOnce = %d obligations, want 3", n)
 		}
-		got[counter] = true
-	}
-	if !got[10] || !got[11] || !got[12] {
-		t.Fatalf("standalone acks reached the peer for %v, want counters 10, 11 and 12", got)
-	}
-	if n := routesOfExchange(b, 0, exchangeID); n != 0 {
-		t.Errorf("reply routes of the exchange once nothing is owed = %d, want 0", n)
-	}
+		got := map[uint32]bool{}
+		for range 3 {
+			if err := peerConn.SetReadDeadline(time.Now().Add(500 * time.Millisecond)); err != nil {
+				t.Fatal(err)
+			}
+			counter, ok := readStandaloneAck(t, func(buf []byte) (int, error) {
+				n, _, err := peerConn.ReadFromUDP(buf)
+				return n, err
+			})
+			if !ok {
+				break
+			}
+			got[counter] = true
+		}
+		if !got[10] || !got[11] || !got[12] {
+			t.Fatalf("standalone acks reached the peer for %v, want counters 10, 11 and 12", got)
+		}
+		if n := routesOfExchange(b, 0, exchangeID); n != 0 {
+			t.Errorf("reply routes of the exchange once nothing is owed = %d, want 0", n)
+		}
+	})
 }
 
 // TestReplyRouteSurvivesAnArrivalRacingItsRelease: a reliable message
@@ -145,37 +149,39 @@ func TestDisplacedAcksOfOnePassAreAllSent(t *testing.T) {
 // (check, then delete) and leave an obligation without a route.
 func TestReplyRouteSurvivesAnArrivalRacingItsRelease(t *testing.T) {
 	t.Parallel()
-	const exchangeID uint16 = 0x4413
-	b := newStartedBridge(t)
-	tracker := mrp.NewAckTracker(time.Hour) // attached after Start: no pump
-	b.AttachAckTracker(tracker)
-	_, peerAddr := openPeerSocket(t)
-	proto := buildNeedsAckProto(exchangeID, 0)
-	proto.Initiator = true
+	inBubble(t, func(t *testing.T) {
+		const exchangeID uint16 = 0x4413
+		b, nw := newStartedBridgeNet(t)
+		tracker := mrp.NewAckTracker(time.Hour) // attached after Start: no pump
+		b.AttachAckTracker(tracker)
+		_, peerAddr := openPeerSocket(t, nw)
+		proto := buildNeedsAckProto(exchangeID, 0)
+		proto.Initiator = true
 
-	for i := range 20000 {
-		counter := uint32(2*i + 1)
-		b.owedInboundAck(peerAddr, buildMsgHdr(counter), proto)
-		start := make(chan struct{})
-		done := make(chan struct{}, 2)
-		go func() {
-			<-start
-			b.takeOwedAck(0, exchangeID, false)
-			done <- struct{}{}
-		}()
-		go func() {
-			<-start
-			b.owedInboundAck(peerAddr, buildMsgHdr(counter+1), proto)
-			done <- struct{}{}
-		}()
-		close(start)
-		<-done
-		<-done
-		if tracker.Owes(0, exchangeID, false) && routesOfExchange(b, 0, exchangeID) == 0 {
-			t.Fatalf("iteration %d: an obligation is owed on the exchange and its reply route is gone", i)
+		for i := range 20000 {
+			counter := uint32(2*i + 1)
+			b.owedInboundAck(peerAddr, buildMsgHdr(counter), proto)
+			start := make(chan struct{})
+			done := make(chan struct{}, 2)
+			go func() {
+				<-start
+				b.takeOwedAck(0, exchangeID, false)
+				done <- struct{}{}
+			}()
+			go func() {
+				<-start
+				b.owedInboundAck(peerAddr, buildMsgHdr(counter+1), proto)
+				done <- struct{}{}
+			}()
+			close(start)
+			<-done
+			<-done
+			if tracker.Owes(0, exchangeID, false) && routesOfExchange(b, 0, exchangeID) == 0 {
+				t.Fatalf("iteration %d: an obligation is owed on the exchange and its reply route is gone", i)
+			}
+			// Leave nothing behind for the next round.
+			tracker.Due(time.Now().Add(2 * time.Hour))
+			b.routing.exchangeSrcs.Delete(mrp.ExchangeKey{SessionID: 0, ExchangeID: exchangeID, Initiator: false})
 		}
-		// Leave nothing behind for the next round.
-		tracker.Due(time.Now().Add(2 * time.Hour))
-		b.routing.exchangeSrcs.Delete(mrp.ExchangeKey{SessionID: 0, ExchangeID: exchangeID, Initiator: false})
-	}
+	})
 }

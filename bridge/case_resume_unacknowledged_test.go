@@ -47,7 +47,7 @@ func newResumeRig(t *testing.T, provided bool) (rr *resumeRig, sigma1 []byte) {
 	} else {
 		r.b.AttachCaseHandler(adapter())
 	}
-	return &resumeRig{r: r, clk: clk, reg: reg, p: newPipelinePeer(t, r.b, 0xD00D)}, sigma1Bytes
+	return &resumeRig{r: r, clk: clk, reg: reg, p: newPipelinePeer(t, r.b, r.net, 0xD00D)}, sigma1Bytes
 }
 
 // giveUp moves the clock past every retransmission of what the bridge
@@ -73,18 +73,20 @@ func TestR2P6Sec3320Closes(t *testing.T) {
 	for name, provided := range map[string]bool{"singleton": false, "provider": true} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			rr, sigma1 := newResumeRig(t, provided)
-			if err := rr.p.send(mrp.SCOpcodeSigma1, 0x0400, sigma1, nil); err != nil {
-				t.Fatal(err)
-			}
-			rr.p.recv(mrp.SCOpcodeSigma2Resume, "Sigma2_Resume")
-			if got := rr.closed(); len(got) != 0 {
-				t.Fatalf("closed %v before the Sigma2_Resume was given up", got)
-			}
-			rr.giveUp()
-			if got := rr.closed(); !slices.Equal(got, []uint16{0x2001}) {
-				t.Fatalf("closed %v after the Sigma2_Resume was given up, want [0x2001]", got)
-			}
+			inBubble(t, func(t *testing.T) {
+				rr, sigma1 := newResumeRig(t, provided)
+				if err := rr.p.send(mrp.SCOpcodeSigma1, 0x0400, sigma1, nil); err != nil {
+					t.Fatal(err)
+				}
+				rr.p.recv(mrp.SCOpcodeSigma2Resume, "Sigma2_Resume")
+				if got := rr.closed(); len(got) != 0 {
+					t.Fatalf("closed %v before the Sigma2_Resume was given up", got)
+				}
+				rr.giveUp()
+				if got := rr.closed(); !slices.Equal(got, []uint16{0x2001}) {
+					t.Fatalf("closed %v after the Sigma2_Resume was given up, want [0x2001]", got)
+				}
+			})
 		})
 	}
 }
@@ -96,32 +98,36 @@ func TestR2P6Sec3320KeepsAcknowledged(t *testing.T) {
 	t.Parallel()
 	t.Run("acknowledged", func(t *testing.T) {
 		t.Parallel()
-		rr, sigma1 := newResumeRig(t, false)
-		if err := rr.p.send(mrp.SCOpcodeSigma1, 0x0400, sigma1, nil); err != nil {
-			t.Fatal(err)
-		}
-		_, counter, _ := rr.p.recv(mrp.SCOpcodeSigma2Resume, "Sigma2_Resume")
-		report := mrp.EncodeStatusReport(mrp.SCStatusGeneralSuccess, uint32(mrp.SecureChannelProtocolID), mrp.SCStatusProtocolSessionEstablishmentSuccess, nil)
-		if err := rr.p.send(mrp.SCOpcodeStatusReport, 0x0400, report, &counter); err != nil {
-			t.Fatal(err)
-		}
-		rr.giveUp()
-		if got := rr.closed(); len(got) != 0 {
-			t.Fatalf("closed %v after the Sigma2_Resume was acknowledged", got)
-		}
+		inBubble(t, func(t *testing.T) {
+			rr, sigma1 := newResumeRig(t, false)
+			if err := rr.p.send(mrp.SCOpcodeSigma1, 0x0400, sigma1, nil); err != nil {
+				t.Fatal(err)
+			}
+			_, counter, _ := rr.p.recv(mrp.SCOpcodeSigma2Resume, "Sigma2_Resume")
+			report := mrp.EncodeStatusReport(mrp.SCStatusGeneralSuccess, uint32(mrp.SecureChannelProtocolID), mrp.SCStatusProtocolSessionEstablishmentSuccess, nil)
+			if err := rr.p.send(mrp.SCOpcodeStatusReport, 0x0400, report, &counter); err != nil {
+				t.Fatal(err)
+			}
+			rr.giveUp()
+			if got := rr.closed(); len(got) != 0 {
+				t.Fatalf("closed %v after the Sigma2_Resume was acknowledged", got)
+			}
+		})
 	})
 	t.Run("closed first", func(t *testing.T) {
 		t.Parallel()
-		rr, sigma1 := newResumeRig(t, false)
-		if err := rr.p.send(mrp.SCOpcodeSigma1, 0x0400, sigma1, nil); err != nil {
-			t.Fatal(err)
-		}
-		rr.p.recv(mrp.SCOpcodeSigma2Resume, "Sigma2_Resume")
-		rr.r.b.SessionClosed(0x2001)
-		rr.giveUp()
-		if got := rr.closed(); len(got) != 0 {
-			t.Fatalf("closed %v: the session had closed before its Sigma2_Resume was given up", got)
-		}
+		inBubble(t, func(t *testing.T) {
+			rr, sigma1 := newResumeRig(t, false)
+			if err := rr.p.send(mrp.SCOpcodeSigma1, 0x0400, sigma1, nil); err != nil {
+				t.Fatal(err)
+			}
+			rr.p.recv(mrp.SCOpcodeSigma2Resume, "Sigma2_Resume")
+			rr.r.b.SessionClosed(0x2001)
+			rr.giveUp()
+			if got := rr.closed(); len(got) != 0 {
+				t.Fatalf("closed %v: the session had closed before its Sigma2_Resume was given up", got)
+			}
+		})
 	})
 }
 
@@ -145,42 +151,50 @@ func TestR2P6Sec3320Ends(t *testing.T) {
 	}
 	t.Run("expired", func(t *testing.T) {
 		t.Parallel()
-		rr := resumed(t)
-		rr.clk.Advance(unsecuredEntryLifetime + time.Second)
-		rr.r.b.tickOutboundReliable(rr.r.b.outboundReliable, rr.clk.Now())
-		if got := rr.closed(); !slices.Equal(got, []uint16{0x2001}) {
-			t.Fatalf("closed %v after the entry's lifetime, want [0x2001]", got)
-		}
+		inBubble(t, func(t *testing.T) {
+			rr := resumed(t)
+			rr.clk.Advance(unsecuredEntryLifetime + time.Second)
+			rr.r.b.tickOutboundReliable(rr.r.b.outboundReliable, rr.clk.Now())
+			if got := rr.closed(); !slices.Equal(got, []uint16{0x2001}) {
+				t.Fatalf("closed %v after the entry's lifetime, want [0x2001]", got)
+			}
+		})
 	})
 	t.Run("ended from outside", func(t *testing.T) {
 		t.Parallel()
-		rr := resumed(t)
-		rr.r.b.ForgetSigma1Replied(HandshakeKey{InitiatorNodeID: 0xD00D, ExchangeID: 0x0400})
-		if got := rr.closed(); !slices.Equal(got, []uint16{0x2001}) {
-			t.Fatalf("closed %v after the handshake was ended, want [0x2001]", got)
-		}
+		inBubble(t, func(t *testing.T) {
+			rr := resumed(t)
+			rr.r.b.ForgetSigma1Replied(HandshakeKey{InitiatorNodeID: 0xD00D, ExchangeID: 0x0400})
+			if got := rr.closed(); !slices.Equal(got, []uint16{0x2001}) {
+				t.Fatalf("closed %v after the handshake was ended, want [0x2001]", got)
+			}
+		})
 	})
 	t.Run("evicted", func(t *testing.T) {
 		t.Parallel()
-		rr := resumed(t)
-		for i := range unsecuredEntryLimit {
-			rr.r.b.outboundReliable.trackUnsecured(uint32(0x9000+i), HandshakeKey{InitiatorNodeID: 0xE00E, ExchangeID: uint16(0x7000 + i)}, []byte{1}, rr.p.conn.LocalAddr(), rr.clk.Now(), nil)
-		}
-		rr.giveUp()
-		if got := rr.closed(); len(got) != 0 {
-			t.Fatalf("closed %v after the entry lost its place", got)
-		}
+		inBubble(t, func(t *testing.T) {
+			rr := resumed(t)
+			for i := range unsecuredEntryLimit {
+				rr.r.b.outboundReliable.trackUnsecured(uint32(0x9000+i), HandshakeKey{InitiatorNodeID: 0xE00E, ExchangeID: uint16(0x7000 + i)}, []byte{1}, rr.p.conn.LocalAddr(), rr.clk.Now(), nil)
+			}
+			rr.giveUp()
+			if got := rr.closed(); len(got) != 0 {
+				t.Fatalf("closed %v after the entry lost its place", got)
+			}
+		})
 	})
 	t.Run("send failed", func(t *testing.T) {
 		t.Parallel()
-		rr, sigma1 := newResumeRig(t, false)
-		hdr := message.Header{MessageCounter: 1, HasSourceNodeID: true, SourceNodeID: 0xD00D}
-		proto := message.ProtocolHeader{Initiator: true, NeedsAck: true, Opcode: mrp.SCOpcodeSigma1, ExchangeID: 0x0400, ProtocolID: mrp.SecureChannelProtocolID}
-		datagram := append(append(hdr.Marshal(), proto.Marshal()...), sigma1...)
-		// A route the bridge cannot send on: the reply's send fails.
-		_ = rr.r.b.dispatch(t.Context(), datagram, &net.IPAddr{IP: net.IPv6loopback})
-		if got := rr.closed(); !slices.Equal(got, []uint16{0x2001}) {
-			t.Fatalf("closed %v after the Sigma2_Resume's send failed, want [0x2001]", got)
-		}
+		inBubble(t, func(t *testing.T) {
+			rr, sigma1 := newResumeRig(t, false)
+			hdr := message.Header{MessageCounter: 1, HasSourceNodeID: true, SourceNodeID: 0xD00D}
+			proto := message.ProtocolHeader{Initiator: true, NeedsAck: true, Opcode: mrp.SCOpcodeSigma1, ExchangeID: 0x0400, ProtocolID: mrp.SecureChannelProtocolID}
+			datagram := append(append(hdr.Marshal(), proto.Marshal()...), sigma1...)
+			// A route the bridge cannot send on: the reply's send fails.
+			_ = rr.r.b.dispatch(t.Context(), datagram, &net.IPAddr{IP: net.IPv6loopback})
+			if got := rr.closed(); !slices.Equal(got, []uint16{0x2001}) {
+				t.Fatalf("closed %v after the Sigma2_Resume's send failed, want [0x2001]", got)
+			}
+		})
 	})
 }

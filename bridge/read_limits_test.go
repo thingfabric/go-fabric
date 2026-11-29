@@ -35,32 +35,34 @@ func decodeStatusResponsePayload(t *testing.T, payload []byte) im.StatusCode {
 // path is expanded.
 func TestReadRequestAbovePathCeilingIsRejectedWithPathsExhausted(t *testing.T) {
 	t.Parallel()
-	const sessionID uint16 = 79
-	b := newStartedBridge(t)
-	peerConn, peerSess, peerAddr := chunkTestPeer(t, b, sessionID)
+	inBubble(t, func(t *testing.T) {
+		const sessionID uint16 = 79
+		b, nw := newStartedBridgeNet(t)
+		peerConn, peerSess, peerAddr := chunkTestPeer(t, b, nw, sessionID)
 
-	enc := tlv.NewEncoder()
-	im.ReadRequest{AttributeRequests: make([]im.ConcreteAttributePath, im.MaxReadPaths+1)}.MarshalTLV(enc)
-	payload, err := enc.Bytes()
-	if err != nil {
-		t.Fatalf("ReadRequest.MarshalTLV: %v", err)
-	}
-	request := encryptIMFromPeer(t, peerSess, sessionID, message.ProtocolHeader{
-		Opcode: im.OpcodeReadRequest, ExchangeID: 0x2101, Initiator: true,
-	}, payload)
-	if err := b.dispatch(context.Background(), request, peerAddr); err != nil {
-		t.Fatalf("dispatch: %v", err)
-	}
-	proto, body, ok := readOneIMDatagram(t, peerConn, peerSess, time.Second)
-	if !ok {
-		t.Fatal("no reply reached the peer")
-	}
-	if proto.Opcode != im.OpcodeStatusResponse {
-		t.Fatalf("reply opcode = %#x, want StatusResponse %#x (the oversized read was served instead of rejected)", proto.Opcode, im.OpcodeStatusResponse)
-	}
-	if got := decodeStatusResponsePayload(t, body); got != im.StatusPathsExhausted {
-		t.Errorf("status = %v, want PathsExhausted", got)
-	}
+		enc := tlv.NewEncoder()
+		im.ReadRequest{AttributeRequests: make([]im.ConcreteAttributePath, im.MaxReadPaths+1)}.MarshalTLV(enc)
+		payload, err := enc.Bytes()
+		if err != nil {
+			t.Fatalf("ReadRequest.MarshalTLV: %v", err)
+		}
+		request := encryptIMFromPeer(t, peerSess, sessionID, message.ProtocolHeader{
+			Opcode: im.OpcodeReadRequest, ExchangeID: 0x2101, Initiator: true,
+		}, payload)
+		if err := b.dispatch(context.Background(), request, peerAddr); err != nil {
+			t.Fatalf("dispatch: %v", err)
+		}
+		proto, body, ok := readOneIMDatagram(t, peerConn, peerSess, time.Second)
+		if !ok {
+			t.Fatal("no reply reached the peer")
+		}
+		if proto.Opcode != im.OpcodeStatusResponse {
+			t.Fatalf("reply opcode = %#x, want StatusResponse %#x (the oversized read was served instead of rejected)", proto.Opcode, im.OpcodeStatusResponse)
+		}
+		if got := decodeStatusResponsePayload(t, body); got != im.StatusPathsExhausted {
+			t.Errorf("status = %v, want PathsExhausted", got)
+		}
+	})
 }
 
 // TestSubscribeRequestAbovePathCeilingIsRejectedWithPathsExhausted is
@@ -68,35 +70,37 @@ func TestReadRequestAbovePathCeilingIsRejectedWithPathsExhausted(t *testing.T) {
 // :635-641 at db021da0).
 func TestSubscribeRequestAbovePathCeilingIsRejectedWithPathsExhausted(t *testing.T) {
 	t.Parallel()
-	const sessionID uint16 = 80
-	b := newStartedBridge(t)
-	peerConn, peerSess, peerAddr := chunkTestPeer(t, b, sessionID)
+	inBubble(t, func(t *testing.T) {
+		const sessionID uint16 = 80
+		b, nw := newStartedBridgeNet(t)
+		peerConn, peerSess, peerAddr := chunkTestPeer(t, b, nw, sessionID)
 
-	enc := tlv.NewEncoder()
-	im.SubscribeRequest{
-		MaxIntervalCeiling: 60,
-		AttributeRequests:  make([]im.ConcreteAttributePath, im.MaxReadPaths+1),
-	}.MarshalTLV(enc)
-	payload, err := enc.Bytes()
-	if err != nil {
-		t.Fatalf("SubscribeRequest.MarshalTLV: %v", err)
-	}
-	request := encryptIMFromPeer(t, peerSess, sessionID, message.ProtocolHeader{
-		Opcode: im.OpcodeSubscribeRequest, ExchangeID: 0x2102, Initiator: true,
-	}, payload)
-	if err := b.dispatch(context.Background(), request, peerAddr); err != nil {
-		t.Fatalf("dispatch: %v", err)
-	}
-	proto, body, ok := readOneIMDatagram(t, peerConn, peerSess, time.Second)
-	if !ok {
-		t.Fatal("no reply reached the peer")
-	}
-	if proto.Opcode != im.OpcodeStatusResponse {
-		t.Fatalf("reply opcode = %#x, want StatusResponse %#x (the oversized subscribe was served instead of rejected)", proto.Opcode, im.OpcodeStatusResponse)
-	}
-	if got := decodeStatusResponsePayload(t, body); got != im.StatusPathsExhausted {
-		t.Errorf("status = %v, want PathsExhausted", got)
-	}
+		enc := tlv.NewEncoder()
+		im.SubscribeRequest{
+			MaxIntervalCeiling: 60,
+			AttributeRequests:  make([]im.ConcreteAttributePath, im.MaxReadPaths+1),
+		}.MarshalTLV(enc)
+		payload, err := enc.Bytes()
+		if err != nil {
+			t.Fatalf("SubscribeRequest.MarshalTLV: %v", err)
+		}
+		request := encryptIMFromPeer(t, peerSess, sessionID, message.ProtocolHeader{
+			Opcode: im.OpcodeSubscribeRequest, ExchangeID: 0x2102, Initiator: true,
+		}, payload)
+		if err := b.dispatch(context.Background(), request, peerAddr); err != nil {
+			t.Fatalf("dispatch: %v", err)
+		}
+		proto, body, ok := readOneIMDatagram(t, peerConn, peerSess, time.Second)
+		if !ok {
+			t.Fatal("no reply reached the peer")
+		}
+		if proto.Opcode != im.OpcodeStatusResponse {
+			t.Fatalf("reply opcode = %#x, want StatusResponse %#x (the oversized subscribe was served instead of rejected)", proto.Opcode, im.OpcodeStatusResponse)
+		}
+		if got := decodeStatusResponsePayload(t, body); got != im.StatusPathsExhausted {
+			t.Errorf("status = %v, want PathsExhausted", got)
+		}
+	})
 }
 
 // TestSubscribeCountsItsPathsBeforeValidatingThem: a Subscribe over the
@@ -107,35 +111,37 @@ func TestSubscribeRequestAbovePathCeilingIsRejectedWithPathsExhausted(t *testing
 // InvalidAction (im's TestValidateReadPaths_IllegalPathWinsOverCeiling).
 func TestSubscribeCountsItsPathsBeforeValidatingThem(t *testing.T) {
 	t.Parallel()
-	const sessionID uint16 = 81
-	b := newStartedBridge(t)
-	peerConn, peerSess, peerAddr := chunkTestPeer(t, b, sessionID)
+	inBubble(t, func(t *testing.T) {
+		const sessionID uint16 = 81
+		b, nw := newStartedBridgeNet(t)
+		peerConn, peerSess, peerAddr := chunkTestPeer(t, b, nw, sessionID)
 
-	paths := make([]im.ConcreteAttributePath, im.MaxReadPaths+1)
-	// A wildcard cluster with a concrete non-global attribute: illegal.
-	paths[0] = im.ConcreteAttributePath{HasEndpoint: true, Endpoint: 0, HasAttribute: true, Attribute: 0}
-	enc := tlv.NewEncoder()
-	im.SubscribeRequest{MaxIntervalCeiling: 60, AttributeRequests: paths}.MarshalTLV(enc)
-	payload, err := enc.Bytes()
-	if err != nil {
-		t.Fatalf("SubscribeRequest.MarshalTLV: %v", err)
-	}
-	request := encryptIMFromPeer(t, peerSess, sessionID, message.ProtocolHeader{
-		Opcode: im.OpcodeSubscribeRequest, ExchangeID: 0x2103, Initiator: true,
-	}, payload)
-	if err := b.dispatch(context.Background(), request, peerAddr); err != nil {
-		t.Fatalf("dispatch: %v", err)
-	}
-	proto, body, ok := readOneIMDatagram(t, peerConn, peerSess, time.Second)
-	if !ok {
-		t.Fatal("no reply reached the peer")
-	}
-	if proto.Opcode != im.OpcodeStatusResponse {
-		t.Fatalf("reply opcode = %#x, want StatusResponse %#x", proto.Opcode, im.OpcodeStatusResponse)
-	}
-	if got := decodeStatusResponsePayload(t, body); got != im.StatusPathsExhausted {
-		t.Errorf("status = %v, want PathsExhausted: the count is checked before the paths", got)
-	}
+		paths := make([]im.ConcreteAttributePath, im.MaxReadPaths+1)
+		// A wildcard cluster with a concrete non-global attribute: illegal.
+		paths[0] = im.ConcreteAttributePath{HasEndpoint: true, Endpoint: 0, HasAttribute: true, Attribute: 0}
+		enc := tlv.NewEncoder()
+		im.SubscribeRequest{MaxIntervalCeiling: 60, AttributeRequests: paths}.MarshalTLV(enc)
+		payload, err := enc.Bytes()
+		if err != nil {
+			t.Fatalf("SubscribeRequest.MarshalTLV: %v", err)
+		}
+		request := encryptIMFromPeer(t, peerSess, sessionID, message.ProtocolHeader{
+			Opcode: im.OpcodeSubscribeRequest, ExchangeID: 0x2103, Initiator: true,
+		}, payload)
+		if err := b.dispatch(context.Background(), request, peerAddr); err != nil {
+			t.Fatalf("dispatch: %v", err)
+		}
+		proto, body, ok := readOneIMDatagram(t, peerConn, peerSess, time.Second)
+		if !ok {
+			t.Fatal("no reply reached the peer")
+		}
+		if proto.Opcode != im.OpcodeStatusResponse {
+			t.Fatalf("reply opcode = %#x, want StatusResponse %#x", proto.Opcode, im.OpcodeStatusResponse)
+		}
+		if got := decodeStatusResponsePayload(t, body); got != im.StatusPathsExhausted {
+			t.Errorf("status = %v, want PathsExhausted: the count is checked before the paths", got)
+		}
+	})
 }
 
 // TestReadChunkLoopAbortsWhenThePeerNeverAnswers pins that a chunk the
@@ -147,37 +153,34 @@ func TestSubscribeCountsItsPathsBeforeValidatingThem(t *testing.T) {
 // the whole report.
 func TestReadChunkLoopAbortsWhenThePeerNeverAnswers(t *testing.T) {
 	t.Parallel()
-	const sessionID uint16 = 81
-	b := newStartedBridgeWithSnapshotter(t, manyTempSensorsSnapshotterForTest())
-	b.chunkStatusResponseTimeoutOverride = 200 * time.Millisecond
-	peerConn, peerSess, peerAddr := chunkTestPeer(t, b, sessionID)
-	// The wildcard read must be authorized to fill more than one chunk:
-	// without a fabric the session has to be PASE (the IM ACL gate fails
-	// closed otherwise, im.checkSubjectACL).
-	markPASE(b, sessionID)
+	inBubble(t, func(t *testing.T) {
+		const sessionID uint16 = 81
+		b, nw := newStartedBridgeWithSnapshotterNet(t, manyTempSensorsSnapshotterForTest())
+		b.chunkStatusResponseTimeoutOverride = 200 * time.Millisecond
+		peerConn, peerSess, peerAddr := chunkTestPeer(t, b, nw, sessionID)
+		// The wildcard read must be authorized to fill more than one chunk:
+		// without a fabric the session has to be PASE (the IM ACL gate fails
+		// closed otherwise, im.checkSubjectACL).
+		markPASE(b, sessionID)
 
-	request := encryptIMFromPeer(t, peerSess, sessionID, message.ProtocolHeader{
-		Opcode: im.OpcodeReadRequest, ExchangeID: 0x2103, Initiator: true,
-	}, buildWildcardReadRequestPayload(t))
+		request := encryptIMFromPeer(t, peerSess, sessionID, message.ProtocolHeader{
+			Opcode: im.OpcodeReadRequest, ExchangeID: 0x2103, Initiator: true,
+		}, buildWildcardReadRequestPayload(t))
 
-	done := make(chan error, 1)
-	go func() { done <- b.dispatch(context.Background(), request, peerAddr) }()
+		done := make(chan error, 1)
+		go func() { done <- b.dispatch(context.Background(), request, peerAddr) }()
 
-	if _, _, ok := readOneIMDatagram(t, peerConn, peerSess, 2*time.Second); !ok {
-		t.Fatal("no ReportData chunk reached the peer")
-	}
-	// The peer stays silent. Nothing more may follow on the exchange.
-	if extra, _, got := readOneIMDatagram(t, peerConn, peerSess, time.Second); got {
-		t.Errorf("a further datagram (opcode %#x) followed an unanswered chunk; the read must be aborted", extra.Opcode)
-	}
-	select {
-	case err := <-done:
-		if err == nil {
+		if _, _, ok := readOneIMDatagram(t, peerConn, peerSess, 2*time.Second); !ok {
+			t.Fatal("no ReportData chunk reached the peer")
+		}
+		// The peer stays silent. Nothing more may follow on the exchange.
+		if extra, _, got := readOneIMDatagram(t, peerConn, peerSess, time.Second); got {
+			t.Errorf("a further datagram (opcode %#x) followed an unanswered chunk; the read must be aborted", extra.Opcode)
+		}
+		if err, _ := recvWithin(t, done, 2*time.Second, "read dispatch still running after the first chunk went unanswered"); err == nil {
 			t.Error("dispatch returned nil for a read the peer never acknowledged; want the abort surfaced")
 		}
-	case <-time.After(2 * time.Second):
-		t.Fatal("read dispatch still running 2 s after the first chunk went unanswered")
-	}
+	})
 }
 
 // paseResolvingLookup marks one session of an attached lookup as PASE.

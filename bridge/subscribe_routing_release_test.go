@@ -73,21 +73,23 @@ func TestSubscriptionCloseReleasesBridgeRouting(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			b := newStartedBridge(t)
-			m := subscription.NewManager(subscription.Config{}, b.SubscriptionReporter(), nil)
-			b.AttachSubscriptionManager(m)
+			inBubble(t, func(t *testing.T) {
+				b := newStartedBridge(t)
+				m := subscription.NewManager(subscription.Config{}, b.SubscriptionReporter(), nil)
+				b.AttachSubscriptionManager(m)
 
-			subID := subscribeAndCapture(t, b, m, 9, 4)
-			b.reportCounterOwner.Store(reportCounterKey(9, 4242), &owedReport{subID: subID})
+				subID := subscribeAndCapture(t, b, m, 9, 4)
+				b.reportCounterOwner.Store(reportCounterKey(9, 4242), &owedReport{subID: subID})
 
-			tc.close(m, subID)
+				tc.close(m, subID)
 
-			if _, ok := b.routing.subTargets.Load(subID); ok {
-				t.Errorf("subTarget for subscription %d survived %s", subID, tc.name)
-			}
-			if _, ok := b.reportCounterOwner.Load(reportCounterKey(9, 4242)); ok {
-				t.Errorf("reportCounterOwner entry for subscription %d survived %s", subID, tc.name)
-			}
+				if _, ok := b.routing.subTargets.Load(subID); ok {
+					t.Errorf("subTarget for subscription %d survived %s", subID, tc.name)
+				}
+				if _, ok := b.reportCounterOwner.Load(reportCounterKey(9, 4242)); ok {
+					t.Errorf("reportCounterOwner entry for subscription %d survived %s", subID, tc.name)
+				}
+			})
 		})
 	}
 }

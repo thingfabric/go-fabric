@@ -44,79 +44,81 @@ func sendAtCounter(p *pipelinePeer, counter uint32, opcode uint8, exchangeID uin
 // the lockout.
 func TestUnsecuredWindowLivesWithItsHandshake(t *testing.T) {
 	t.Parallel()
-	r := newUnsecuredRig(t)
-	const (
-		passcode   = uint32(20202021)
-		iterations = 1000
-	)
-	salt := []byte("SPAKE2P Key Salt")
-	pase := newPaseAdapterWithVerifier(t)
-	pase.SetPBKDFParams(iterations, salt, 1)
-	r.b.AttachPaseHandler(pase)
+	inBubble(t, func(t *testing.T) {
+		r := newUnsecuredRig(t)
+		const (
+			passcode   = uint32(20202021)
+			iterations = 1000
+		)
+		salt := []byte("SPAKE2P Key Salt")
+		pase := newPaseAdapterWithVerifier(t)
+		pase.SetPBKDFParams(iterations, salt, 1)
+		r.b.AttachPaseHandler(pase)
 
-	for i := range maxUnsecuredWindows {
-		s := newPipelinePeer(t, r.b, 0x1_0000_0000+uint64(i))
-		_ = s.send(mrp.StandaloneAckOpcode, uint16(0x4000+i), nil, nil)
-	}
-	strangers := r.b.unsecuredWindows.len()
+		for i := range maxUnsecuredWindows {
+			s := newPipelinePeer(t, r.b, r.net, 0x1_0000_0000+uint64(i))
+			_ = s.send(mrp.StandaloneAckOpcode, uint16(0x4000+i), nil, nil)
+		}
+		strangers := r.b.unsecuredWindows.len()
 
-	commissioner := newPipelinePeer(t, r.b, 0xC0FFEE)
-	const paseExchange = uint16(0x0101)
-	initRand := make([]byte, spake2.PBKDFRandomSize)
-	if _, err := rand.Read(initRand); err != nil {
-		t.Fatal(err)
-	}
-	pbkdfReq := buildTestPBKDFParamRequest(t, initRand)
-	if err := commissioner.send(mrp.SCOpcodePBKDFParamRequest, paseExchange, pbkdfReq, nil); err != nil {
-		t.Fatal(err)
-	}
-	pbkdfResp, counter, _ := commissioner.recv(mrp.SCOpcodePBKDFParamResponse, "PBKDFParamResponse")
-	h := sha256.New()
-	h.Write([]byte(spake2.MatterContext))
-	h.Write(pbkdfReq)
-	h.Write(pbkdfResp)
-	prover, err := spake2.NewProver(passcode, salt, iterations, nil, nil, h.Sum(nil))
-	if err != nil {
-		t.Fatal(err)
-	}
-	pA, err := prover.GeneratePake1()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := commissioner.send(mrp.SCOpcodePake1, paseExchange, spake2.EncodePake1(pA), &counter); err != nil {
-		t.Fatal(err)
-	}
-	pake2, counter, _ := commissioner.recv(mrp.SCOpcodePake2, "Pake2")
-	pB, cB, err := spake2.DecodePake2(pake2)
-	if err != nil {
-		t.Fatal(err)
-	}
-	cA, err := prover.ProcessPake2(pB, cB)
-	if err != nil {
-		t.Fatal(err)
-	}
-	const pake3Counter = 88888
-	if err := sendAtCounter(commissioner, pake3Counter, mrp.SCOpcodePake3, paseExchange, spake2.EncodePake3(cA), &counter); err != nil {
-		t.Fatalf("Pake3: %v", err)
-	}
-	status, _, _ := commissioner.recv(mrp.SCOpcodeStatusReport, "StatusReport")
-	if general, _, code, _ := decodeStatusReport(status); general != 0 || code != 0 {
-		t.Fatalf("Pake3 answered general=%d code=%d, want success", general, code)
-	}
+		commissioner := newPipelinePeer(t, r.b, r.net, 0xC0FFEE)
+		const paseExchange = uint16(0x0101)
+		initRand := make([]byte, spake2.PBKDFRandomSize)
+		if _, err := rand.Read(initRand); err != nil {
+			t.Fatal(err)
+		}
+		pbkdfReq := buildTestPBKDFParamRequest(t, initRand)
+		if err := commissioner.send(mrp.SCOpcodePBKDFParamRequest, paseExchange, pbkdfReq, nil); err != nil {
+			t.Fatal(err)
+		}
+		pbkdfResp, counter, _ := commissioner.recv(mrp.SCOpcodePBKDFParamResponse, "PBKDFParamResponse")
+		h := sha256.New()
+		h.Write([]byte(spake2.MatterContext))
+		h.Write(pbkdfReq)
+		h.Write(pbkdfResp)
+		prover, err := spake2.NewProver(passcode, salt, iterations, nil, nil, h.Sum(nil))
+		if err != nil {
+			t.Fatal(err)
+		}
+		pA, err := prover.GeneratePake1()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := commissioner.send(mrp.SCOpcodePake1, paseExchange, spake2.EncodePake1(pA), &counter); err != nil {
+			t.Fatal(err)
+		}
+		pake2, counter, _ := commissioner.recv(mrp.SCOpcodePake2, "Pake2")
+		pB, cB, err := spake2.DecodePake2(pake2)
+		if err != nil {
+			t.Fatal(err)
+		}
+		cA, err := prover.ProcessPake2(pB, cB)
+		if err != nil {
+			t.Fatal(err)
+		}
+		const pake3Counter = 88888
+		if err := sendAtCounter(commissioner, pake3Counter, mrp.SCOpcodePake3, paseExchange, spake2.EncodePake3(cA), &counter); err != nil {
+			t.Fatalf("Pake3: %v", err)
+		}
+		status, _, _ := commissioner.recv(mrp.SCOpcodeStatusReport, "StatusReport")
+		if general, _, code, _ := decodeStatusReport(status); general != 0 || code != 0 {
+			t.Fatalf("Pake3 answered general=%d code=%d, want success", general, code)
+		}
 
-	// The success report is lost: the commissioner retransmits Pake3.
-	if err := sendAtCounter(commissioner, pake3Counter, mrp.SCOpcodePake3, paseExchange, spake2.EncodePake3(cA), &counter); err != nil {
-		t.Fatalf("retransmitted Pake3 reached the handshake handler: %v", err)
-	}
-	if n := r.b.failedAttempts.Load(); n != 0 {
-		t.Fatalf("retransmitted Pake3 counted %d PASE failures, want 0", n)
-	}
-	if n := pendingOnUnsecuredExchange(r.b, paseExchange); n != 1 {
-		t.Fatalf("%d entries pending on the PASE exchange after the retransmission, want 1 (the success report)", n)
-	}
-	if strangers != 0 {
-		t.Fatalf("%d unsecured windows after datagrams that started no handshake, want 0", strangers)
-	}
+		// The success report is lost: the commissioner retransmits Pake3.
+		if err := sendAtCounter(commissioner, pake3Counter, mrp.SCOpcodePake3, paseExchange, spake2.EncodePake3(cA), &counter); err != nil {
+			t.Fatalf("retransmitted Pake3 reached the handshake handler: %v", err)
+		}
+		if n := r.b.failedAttempts.Load(); n != 0 {
+			t.Fatalf("retransmitted Pake3 counted %d PASE failures, want 0", n)
+		}
+		if n := pendingOnUnsecuredExchange(r.b, paseExchange); n != 1 {
+			t.Fatalf("%d entries pending on the PASE exchange after the retransmission, want 1 (the success report)", n)
+		}
+		if strangers != 0 {
+			t.Fatalf("%d unsecured windows after datagrams that started no handshake, want 0", strangers)
+		}
+	})
 }
 
 // TestUnsecuredWindowEndsWithItsHandshake — once the handshake's last reply
@@ -125,25 +127,27 @@ func TestUnsecuredWindowLivesWithItsHandshake(t *testing.T) {
 // the table.
 func TestUnsecuredWindowEndsWithItsHandshake(t *testing.T) {
 	t.Parallel()
-	r := newUnsecuredRig(t)
-	r.b.AttachPaseHandler(newPaseAdapterWithVerifier(t))
-	peer := newPipelinePeer(t, r.b, 0xC0FFEE)
-	const exchange = uint16(0x0202)
-	// A Pake1 of a begun handshake whose PBKDFParamRequest the adapter did
-	// not see: the handshake answers with a failure report, which waits for
-	// its acknowledgement — the window lives with it.
-	beginPase(t, r.b, HandshakeKey{InitiatorNodeID: 0xC0FFEE, ExchangeID: exchange})
-	_ = peer.send(mrp.SCOpcodePake1, exchange, []byte{0x15, 0x18}, nil)
-	if n := r.b.unsecuredWindows.len(); n != 1 {
-		t.Fatalf("%d unsecured windows while the failure report waits for its acknowledgement, want 1", n)
-	}
-	_, reportCounter, _ := peer.recv(mrp.SCOpcodeStatusReport, "StatusReport")
-	if err := peer.send(mrp.StandaloneAckOpcode, exchange, nil, &reportCounter); err != nil {
-		t.Fatalf("ack: %v", err)
-	}
-	if n := r.b.unsecuredWindows.len(); n != 0 {
-		t.Fatalf("%d unsecured windows after the handshake's last message was acknowledged, want 0", n)
-	}
+	inBubble(t, func(t *testing.T) {
+		r := newUnsecuredRig(t)
+		r.b.AttachPaseHandler(newPaseAdapterWithVerifier(t))
+		peer := newPipelinePeer(t, r.b, r.net, 0xC0FFEE)
+		const exchange = uint16(0x0202)
+		// A Pake1 of a begun handshake whose PBKDFParamRequest the adapter did
+		// not see: the handshake answers with a failure report, which waits for
+		// its acknowledgement — the window lives with it.
+		beginPase(t, r.b, HandshakeKey{InitiatorNodeID: 0xC0FFEE, ExchangeID: exchange})
+		_ = peer.send(mrp.SCOpcodePake1, exchange, []byte{0x15, 0x18}, nil)
+		if n := r.b.unsecuredWindows.len(); n != 1 {
+			t.Fatalf("%d unsecured windows while the failure report waits for its acknowledgement, want 1", n)
+		}
+		_, reportCounter, _ := peer.recv(mrp.SCOpcodeStatusReport, "StatusReport")
+		if err := peer.send(mrp.StandaloneAckOpcode, exchange, nil, &reportCounter); err != nil {
+			t.Fatalf("ack: %v", err)
+		}
+		if n := r.b.unsecuredWindows.len(); n != 0 {
+			t.Fatalf("%d unsecured windows after the handshake's last message was acknowledged, want 0", n)
+		}
+	})
 }
 
 // TestUnsecuredWindowOutlivesAnotherExchangeOfItsSource (review II,
@@ -154,39 +158,41 @@ func TestUnsecuredWindowEndsWithItsHandshake(t *testing.T) {
 // again, not counted towards the PASE lockout.
 func TestUnsecuredWindowOutlivesAnotherExchangeOfItsSource(t *testing.T) {
 	t.Parallel()
-	r := newUnsecuredRig(t)
-	r.b.AttachPaseHandler(newPaseAdapterWithVerifier(t))
-	peer := newPipelinePeer(t, r.b, 0xC0FFEE)
-	const (
-		exchange     = uint16(0x0202)
-		pake1Counter = 4242
-	)
-	// A Pake1 of a begun handshake whose PBKDFParamRequest the adapter did
-	// not see: the failure report waits for its acknowledgement, so the
-	// handshake's exchange is live.
-	beginPase(t, r.b, HandshakeKey{InitiatorNodeID: 0xC0FFEE, ExchangeID: exchange})
-	_ = sendAtCounter(peer, pake1Counter, mrp.SCOpcodePake1, exchange, []byte{0x15, 0x18}, nil)
-	failures := r.b.failedAttempts.Load()
-	if !r.b.unsecuredExchangeLive(HandshakeKey{InitiatorNodeID: 0xC0FFEE, ExchangeID: exchange}) {
-		t.Fatal("the handshake's exchange holds no state after its failure report")
-	}
+	inBubble(t, func(t *testing.T) {
+		r := newUnsecuredRig(t)
+		r.b.AttachPaseHandler(newPaseAdapterWithVerifier(t))
+		peer := newPipelinePeer(t, r.b, r.net, 0xC0FFEE)
+		const (
+			exchange     = uint16(0x0202)
+			pake1Counter = 4242
+		)
+		// A Pake1 of a begun handshake whose PBKDFParamRequest the adapter did
+		// not see: the failure report waits for its acknowledgement, so the
+		// handshake's exchange is live.
+		beginPase(t, r.b, HandshakeKey{InitiatorNodeID: 0xC0FFEE, ExchangeID: exchange})
+		_ = sendAtCounter(peer, pake1Counter, mrp.SCOpcodePake1, exchange, []byte{0x15, 0x18}, nil)
+		failures := r.b.failedAttempts.Load()
+		if !r.b.unsecuredExchangeLive(HandshakeKey{InitiatorNodeID: 0xC0FFEE, ExchangeID: exchange}) {
+			t.Fatal("the handshake's exchange holds no state after its failure report")
+		}
 
-	// The other datagram carries the next counter: it keeps the
-	// handshake's counter inside the window, so what it can remove is the
-	// window itself. (One far from it rolls the window, which is shared
-	// by every message of the source — transport/mrp/window.go diff.)
-	other := newPipelinePeer(t, r.b, 0xC0FFEE)
-	_ = sendAtCounter(other, pake1Counter+1, mrp.StandaloneAckOpcode, 0x7777, nil, nil)
-	if n := r.b.unsecuredWindows.len(); n != 1 {
-		t.Fatalf("%d unsecured windows after a datagram of the same source on another exchange, want the handshake's 1", n)
-	}
+		// The other datagram carries the next counter: it keeps the
+		// handshake's counter inside the window, so what it can remove is the
+		// window itself. (One far from it rolls the window, which is shared
+		// by every message of the source — transport/mrp/window.go diff.)
+		other := newPipelinePeer(t, r.b, r.net, 0xC0FFEE)
+		_ = sendAtCounter(other, pake1Counter+1, mrp.StandaloneAckOpcode, 0x7777, nil, nil)
+		if n := r.b.unsecuredWindows.len(); n != 1 {
+			t.Fatalf("%d unsecured windows after a datagram of the same source on another exchange, want the handshake's 1", n)
+		}
 
-	if err := sendAtCounter(peer, pake1Counter, mrp.SCOpcodePake1, exchange, []byte{0x15, 0x18}, nil); err != nil {
-		t.Fatalf("the retransmission reached the handshake handler: %v", err)
-	}
-	if n := r.b.failedAttempts.Load(); n != failures {
-		t.Fatalf("the retransmission counted %d PASE failures, want %d: it was not a duplicate", n, failures)
-	}
+		if err := sendAtCounter(peer, pake1Counter, mrp.SCOpcodePake1, exchange, []byte{0x15, 0x18}, nil); err != nil {
+			t.Fatalf("the retransmission reached the handshake handler: %v", err)
+		}
+		if n := r.b.failedAttempts.Load(); n != failures {
+			t.Fatalf("the retransmission counted %d PASE failures, want %d: it was not a duplicate", n, failures)
+		}
+	})
 }
 
 // TestUnsecuredWindowExchangesAreBounded (review II, R2-P2-rr-dev-02): while

@@ -30,7 +30,9 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
+	"thingfabric.dev/go-fabric/internal/memnet"
 	"thingfabric.dev/go-fabric/internal/sessionseam"
+	"thingfabric.dev/go-fabric/internal/udpseam"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/secure/operational"
@@ -204,7 +206,7 @@ type reportSeen struct {
 type fakeController struct {
 	t    *testing.T
 	fab  resumeFabric
-	conn *net.UDPConn
+	conn udpseam.PacketConn
 	addr *net.UDPAddr
 
 	mu       sync.Mutex
@@ -233,9 +235,11 @@ type fakeController struct {
 	secureOut func(msg []byte) error
 }
 
-func newFakeController(t *testing.T, fab resumeFabric) *fakeController {
+// newFakeController is a controller of fab on n.
+func newFakeController(t *testing.T, n *memnet.Network, fab resumeFabric) *fakeController {
 	t.Helper()
-	conn, addr := newSubscribeTestPeer(t)
+	peer := memPeer(t, n)
+	conn, addr := udpseam.PacketConn(peer), peer.UDPAddr()
 	c := &fakeController{
 		t: t, fab: fab, conn: conn, addr: addr, answer: im.StatusSuccess,
 		reports: make(chan reportSeen, 16),
@@ -446,18 +450,14 @@ func (c *fakeController) handleUnsecured(hdr *message.Header, body []byte) {
 // MRP budget runs out.
 func (c *fakeController) awaitStatusAck(t *testing.T) {
 	t.Helper()
-	deadline := time.After(3 * time.Second)
+	deadline := time.Now().Add(3 * time.Second)
 	for {
-		select {
-		case n := <-c.acked:
-			c.mu.Lock()
-			want := c.statusSent
-			c.mu.Unlock()
-			if n == want {
-				return
-			}
-		case <-deadline:
-			t.Fatal("the device never acknowledged the CASE StatusReport")
+		n, _ := recvWithin(t, c.acked, time.Until(deadline), "the device never acknowledged the CASE StatusReport")
+		c.mu.Lock()
+		want := c.statusSent
+		c.mu.Unlock()
+		if n == want {
+			return
 		}
 	}
 }
@@ -478,13 +478,8 @@ func (c *fakeController) subscribe(req im.SubscribeRequest) {
 
 func (c *fakeController) nextReport(t *testing.T, within time.Duration) reportSeen {
 	t.Helper()
-	select {
-	case r := <-c.reports:
-		return r
-	case <-time.After(within):
-		t.Fatal("controller saw no ReportData in time")
-		return reportSeen{}
-	}
+	r, _ := recvWithin(t, c.reports, within, "controller saw no ReportData in time")
+	return r
 }
 
 // decodeReportSummary reads SubscriptionId (context tag 0) and counts the
@@ -546,6 +541,7 @@ func reportSuppressesResponse(payload []byte) bool {
 // subscribe to, and the shared subscription store.
 type resumeDevice struct {
 	br       *Bridge
+	net      *memnet.Network
 	sessions *operational.Manager
 	subs     *subscription.Manager
 }
@@ -564,14 +560,16 @@ func (nopResumptionStore) GetResumptionByPeer(context.Context, uint8, uint64) (s
 
 func (nopResumptionStore) RemoveResumption(context.Context, uint8, uint64) error { return nil }
 
-func startResumeDevice(t *testing.T, st SubscriptionStore, configure func(*Bridge, *operational.Manager)) *resumeDevice {
+// startResumeDevice starts a device serving n; a test whose controller
+// and devices share one network opens it first.
+func startResumeDevice(t *testing.T, n *memnet.Network, st SubscriptionStore, configure func(*Bridge, *operational.Manager)) *resumeDevice {
 	t.Helper()
-	return startResumeDeviceWith(t, st, []store.ACLEntry{{FabricIndex: resumeFabricIndex, Privilege: store.PrivilegeAdminister, AuthMode: store.AuthModeCASE}}, nil, configure)
+	return startResumeDeviceWith(t, n, st, []store.ACLEntry{{FabricIndex: resumeFabricIndex, Privilege: store.PrivilegeAdminister, AuthMode: store.AuthModeCASE}}, nil, configure)
 }
 
 // startResumeDeviceWith is [startResumeDevice] with the fabric's ACL
 // entries and further root cluster servers beside AccessControl.
-func startResumeDeviceWith(t *testing.T, st SubscriptionStore, entries []store.ACLEntry, extra []contract.ClusterServer, configure func(*Bridge, *operational.Manager)) *resumeDevice {
+func startResumeDeviceWith(t *testing.T, n *memnet.Network, st SubscriptionStore, entries []store.ACLEntry, extra []contract.ClusterServer, configure func(*Bridge, *operational.Manager)) *resumeDevice {
 	t.Helper()
 	br, err := New(wbEmptySnapshotter, mdns.NewNoop(), Config{Listen: "127.0.0.1:0"}, nil)
 	if err != nil {
@@ -609,6 +607,7 @@ func startResumeDeviceWith(t *testing.T, st SubscriptionStore, entries []store.A
 	sessions.SetOnSessionClose(subs.CloseSession)
 	br.AttachSessionRegistry(sessions)
 	br.AttachSubscriptionStore(st)
+	serveOn(t, br, n)
 	if configure != nil {
 		configure(br, sessions)
 	}
@@ -617,7 +616,7 @@ func startResumeDeviceWith(t *testing.T, st SubscriptionStore, entries []store.A
 	if err := br.Start(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	d := &resumeDevice{br: br, sessions: sessions, subs: subs}
+	d := &resumeDevice{br: br, net: n, sessions: sessions, subs: subs}
 	t.Cleanup(func() {
 		d.stop()
 		cancel()
@@ -715,39 +714,19 @@ func subscribeOverCASEWith(t *testing.T, dev *resumeDevice, ctrl *fakeController
 	if priming.attrs == 0 {
 		t.Fatal("first-run priming report carried no attribute")
 	}
-	select {
-	case id := <-ctrl.subResp:
-		if id == 0 || id != priming.subID {
-			t.Fatalf("SubscribeResponse id %#x, priming id %#x", id, priming.subID)
-		}
-		return id
-	case <-time.After(3 * time.Second):
-		t.Fatal("no SubscribeResponse")
-		return 0
+	id, _ := recvWithin(t, ctrl.subResp, 3*time.Second, "no SubscribeResponse")
+	if id == 0 || id != priming.subID {
+		t.Fatalf("SubscribeResponse id %#x, priming id %#x", id, priming.subID)
 	}
-}
-
-// waitFor polls cond on the wall clock for up to five seconds. It is the
-// package's one poll: the bridge tests run real bridges on UDP and TCP
-// loopback sockets (Config{Listen: "127.0.0.1:0"}), whose reads no
-// synctest bubble holds and no site paces; the in-memory subjects (the
-// providers' reapers, the windows' timers, the health probe) run in
-// synctest bubbles instead.
-func waitFor(t *testing.T, what string, cond func() bool) {
-	t.Helper()
-	deadline := time.Now().Add(5 * time.Second)
-	for !cond() {
-		if time.Now().After(deadline) {
-			t.Fatalf("timed out waiting for %s", what)
-		}
-		time.Sleep(10 * time.Millisecond)
-	}
+	return id
 }
 
 // TestSubscriptionResumption_RestartEndToEnd is the restart scenario the
 // whole feature exists for.
 func TestSubscriptionResumption_RestartEndToEnd(t *testing.T) {
-	runRestartEndToEnd(t, false)
+	inBubble(t, func(t *testing.T) {
+		runRestartEndToEnd(t, false)
+	})
 }
 
 // TestSubscriptionResumption_RestartEndToEndWithMRP runs the same restart
@@ -755,14 +734,17 @@ func TestSubscriptionResumption_RestartEndToEnd(t *testing.T) {
 // priming report travel reliably and the controller's replies carry the
 // piggybacked acknowledgements.
 func TestSubscriptionResumption_RestartEndToEndWithMRP(t *testing.T) {
-	runRestartEndToEnd(t, true)
+	inBubble(t, func(t *testing.T) {
+		runRestartEndToEnd(t, true)
+	})
 }
 
 func runRestartEndToEnd(t *testing.T, withMRP bool) {
 	t.Helper()
 	fab := newResumeFabric(t)
 	st := newMemSubscriptionStore()
-	ctrl := newFakeController(t, fab)
+	nw := newTestNet()
+	ctrl := newFakeController(t, nw, fab)
 	mrpWiring := func(br *Bridge) {
 		if withMRP {
 			br.AttachAckTracker(mrp.NewAckTracker(mrp.DefaultStandaloneAckDelay))
@@ -770,10 +752,10 @@ func runRestartEndToEnd(t *testing.T, withMRP bool) {
 	}
 
 	// --- run 1: subscribe, persist ---------------------------------------
-	run1 := startResumeDevice(t, st, func(br *Bridge, _ *operational.Manager) { mrpWiring(br) })
+	run1 := startResumeDevice(t, nw, st, func(br *Bridge, _ *operational.Manager) { mrpWiring(br) })
 	ctrl.setBridge(run1.addr(t))
 	subID := subscribeOverCASE(t, run1, ctrl)
-	waitFor(t, "the subscription to be persisted", func() bool { return slices.Equal(st.ids(), []uint32{subID}) })
+	settle(t, "the subscription to be persisted", func() bool { return slices.Equal(st.ids(), []uint32{subID}) })
 
 	// --- restart: the session closes with the bridge, the record stays ----
 	run1.stop()
@@ -782,7 +764,7 @@ func runRestartEndToEnd(t *testing.T, withMRP bool) {
 	}
 
 	resolverCalls := make(chan [8]byte, 2)
-	run2 := startResumeDevice(t, st, func(br *Bridge, sessions *operational.Manager) {
+	run2 := startResumeDevice(t, nw, st, func(br *Bridge, sessions *operational.Manager) {
 		mrpWiring(br)
 		br.AttachCaseInitiatorProvider(resumeInitiatorProvider(fab, sessions))
 		br.AttachOperationalResolver(staticResolver{addr: ctrl.addr, calls: resolverCalls})
@@ -837,66 +819,72 @@ func runRestartEndToEnd(t *testing.T, withMRP bool) {
 // report with InvalidSubscription; the subscription is not re-created and
 // not recorded again (matter.js drops it).
 func TestSubscriptionResumption_InvalidSubscriptionDropsTheRecord(t *testing.T) {
-	fab := newResumeFabric(t)
-	st := newMemSubscriptionStore()
-	ctrl := newFakeController(t, fab)
-	run1 := startResumeDevice(t, st, nil)
-	ctrl.setBridge(run1.addr(t))
-	subID := subscribeOverCASE(t, run1, ctrl)
-	waitFor(t, "persist", func() bool { return len(st.ids()) == 1 })
-	run1.stop()
+	inBubble(t, func(t *testing.T) {
+		fab := newResumeFabric(t)
+		st := newMemSubscriptionStore()
+		nw := newTestNet()
+		ctrl := newFakeController(t, nw, fab)
+		run1 := startResumeDevice(t, nw, st, nil)
+		ctrl.setBridge(run1.addr(t))
+		subID := subscribeOverCASE(t, run1, ctrl)
+		settle(t, "persist", func() bool { return len(st.ids()) == 1 })
+		run1.stop()
 
-	ctrl.mu.Lock()
-	ctrl.answer = im.StatusInvalidSubscription
-	ctrl.mu.Unlock()
-	run2 := startResumeDevice(t, st, func(br *Bridge, sessions *operational.Manager) {
-		br.AttachCaseInitiatorProvider(resumeInitiatorProvider(fab, sessions))
-		br.AttachOperationalResolver(staticResolver{addr: ctrl.addr})
+		ctrl.mu.Lock()
+		ctrl.answer = im.StatusInvalidSubscription
+		ctrl.mu.Unlock()
+		run2 := startResumeDevice(t, nw, st, func(br *Bridge, sessions *operational.Manager) {
+			br.AttachCaseInitiatorProvider(resumeInitiatorProvider(fab, sessions))
+			br.AttachOperationalResolver(staticResolver{addr: ctrl.addr})
+		})
+		ctrl.setBridge(run2.addr(t))
+		res := run2.br.ReestablishFormerSubscriptions(context.Background())
+		if len(res.Reestablished) != 0 {
+			t.Fatalf("re-established %v despite InvalidSubscription", res.Reestablished)
+		}
+		if _, err := run2.subs.Get(subID); err == nil {
+			t.Fatal("rejected subscription still live")
+		}
+		if got := st.ids(); len(got) != 0 {
+			t.Fatalf("rejected subscription recorded again: %v", got)
+		}
 	})
-	ctrl.setBridge(run2.addr(t))
-	res := run2.br.ReestablishFormerSubscriptions(context.Background())
-	if len(res.Reestablished) != 0 {
-		t.Fatalf("re-established %v despite InvalidSubscription", res.Reestablished)
-	}
-	if _, err := run2.subs.Get(subID); err == nil {
-		t.Fatal("rejected subscription still live")
-	}
-	if got := st.ids(); len(got) != 0 {
-		t.Fatalf("rejected subscription recorded again: %v", got)
-	}
 }
 
 // TestSubscriptionResumption_UnreachablePeerIsDropped: no initiator, no
 // resolver — or a resolver that never answers — costs the peer its former
 // subscriptions, within the 2 s budget, and nothing else.
 func TestSubscriptionResumption_UnreachablePeerIsDropped(t *testing.T) {
-	st := newMemSubscriptionStore()
-	rec := subscription.PeerSubscription{
-		SubscriptionID: 0x55, FabricIndex: 1, PeerNodeID: 0xC0,
-		AttributeRequests: []im.ConcreteAttributePath{accessControlACLPath()},
-		MinIntervalFloor:  1, MaxIntervalCeiling: 60, MaxInterval: 60, SendInterval: 48 * time.Second,
-	}
-	payload, err := subscription.MarshalPeerSubscription(rec)
-	if err != nil {
-		t.Fatal(err)
-	}
-	_ = st.SaveServerSubscription(context.Background(), rec.SubscriptionID, 1, 0xC0, payload)
+	inBubble(t, func(t *testing.T) {
+		st := newMemSubscriptionStore()
+		rec := subscription.PeerSubscription{
+			SubscriptionID: 0x55, FabricIndex: 1, PeerNodeID: 0xC0,
+			AttributeRequests: []im.ConcreteAttributePath{accessControlACLPath()},
+			MinIntervalFloor:  1, MaxIntervalCeiling: 60, MaxInterval: 60, SendInterval: 48 * time.Second,
+		}
+		payload, err := subscription.MarshalPeerSubscription(rec)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_ = st.SaveServerSubscription(context.Background(), rec.SubscriptionID, 1, 0xC0, payload)
 
-	dev := startResumeDevice(t, st, nil) // nothing to reach the peer with
-	start := time.Now()
-	res := dev.br.ReestablishFormerSubscriptions(context.Background())
-	if res.Former != 1 || len(res.Reestablished) != 0 {
-		t.Fatalf("result = %+v", res)
-	}
-	if elapsed := time.Since(start); elapsed > subscription.ReestablishTimeout+time.Second {
-		t.Fatalf("giving up took %s", elapsed)
-	}
-	if again := dev.br.ReestablishFormerSubscriptions(context.Background()); again.Former != 0 {
-		t.Fatal("the former set must be consumed by the first call")
-	}
-	if got := st.ids(); len(got) != 0 {
-		t.Fatalf("an unreachable peer's subscription must not be recorded again: %v", got)
-	}
+		nw := newTestNet()
+		dev := startResumeDevice(t, nw, st, nil) // nothing to reach the peer with
+		start := time.Now()
+		res := dev.br.ReestablishFormerSubscriptions(context.Background())
+		if res.Former != 1 || len(res.Reestablished) != 0 {
+			t.Fatalf("result = %+v", res)
+		}
+		if elapsed := time.Since(start); elapsed > subscription.ReestablishTimeout+time.Second {
+			t.Fatalf("giving up took %s", elapsed)
+		}
+		if again := dev.br.ReestablishFormerSubscriptions(context.Background()); again.Former != 0 {
+			t.Fatal("the former set must be consumed by the first call")
+		}
+		if got := st.ids(); len(got) != 0 {
+			t.Fatalf("an unreachable peer's subscription must not be recorded again: %v", got)
+		}
+	})
 }
 
 // TestSubscriptionResumption_PeerThatSubscribesIsSkipped: a peer that
@@ -905,111 +893,123 @@ func TestSubscriptionResumption_UnreachablePeerIsDropped(t *testing.T) {
 // real SubscribeRequest lands the peer on the block list, and a blocked
 // peer is never dialled.
 func TestSubscriptionResumption_PeerThatSubscribesIsSkipped(t *testing.T) {
-	fab := newResumeFabric(t)
-	st := newMemSubscriptionStore()
-	ctrl := newFakeController(t, fab)
-	dialled := make(chan struct{}, 1)
-	dev := startResumeDevice(t, st, func(br *Bridge, _ *operational.Manager) {
-		br.AttachCaseInitiatorProvider(func(context.Context, uint8, uint64) (*CaseInitiation, error) {
-			dialled <- struct{}{}
-			return nil, errors.New("must not be reached")
+	inBubble(t, func(t *testing.T) {
+		fab := newResumeFabric(t)
+		st := newMemSubscriptionStore()
+		nw := newTestNet()
+		ctrl := newFakeController(t, nw, fab)
+		dialled := make(chan struct{}, 1)
+		dev := startResumeDevice(t, nw, st, func(br *Bridge, _ *operational.Manager) {
+			br.AttachCaseInitiatorProvider(func(context.Context, uint8, uint64) (*CaseInitiation, error) {
+				dialled <- struct{}{}
+				return nil, errors.New("must not be reached")
+			})
+			br.AttachOperationalResolver(staticResolver{addr: ctrl.addr})
 		})
-		br.AttachOperationalResolver(staticResolver{addr: ctrl.addr})
+		ctrl.setBridge(dev.addr(t))
+
+		// Half 1: while a re-establishment is in flight, a normal subscribe
+		// from the peer blocks it.
+		block := &peerBlockList{peers: make(map[peerKey]struct{})}
+		dev.br.resumption.mu.Lock()
+		dev.br.resumption.block = block
+		dev.br.resumption.mu.Unlock()
+		_ = subscribeOverCASE(t, dev, ctrl)
+		peer := peerKey{fabricIndex: resumeFabricIndex, nodeID: resumeCtrlNode}
+		if !block.has(peer) {
+			t.Fatal("a SubscribeRequest from the peer did not block its re-establishment")
+		}
+
+		// Half 2: a blocked peer is skipped without being dialled.
+		recs := []subscription.PeerSubscription{{
+			SubscriptionID: 0x77, FabricIndex: resumeFabricIndex, PeerNodeID: resumeCtrlNode,
+			AttributeRequests: []im.ConcreteAttributePath{accessControlACLPath()}, MinIntervalFloor: 1, MaxIntervalCeiling: 60, MaxInterval: 60,
+		}}
+		if ids := dev.br.reestablishPeer(context.Background(), peer, recs, block); len(ids) != 0 {
+			t.Fatalf("blocked peer re-established %v", ids)
+		}
+		select {
+		case <-dialled:
+			t.Fatal("a blocked peer was dialled")
+		default:
+		}
 	})
-	ctrl.setBridge(dev.addr(t))
-
-	// Half 1: while a re-establishment is in flight, a normal subscribe
-	// from the peer blocks it.
-	block := &peerBlockList{peers: make(map[peerKey]struct{})}
-	dev.br.resumption.mu.Lock()
-	dev.br.resumption.block = block
-	dev.br.resumption.mu.Unlock()
-	_ = subscribeOverCASE(t, dev, ctrl)
-	peer := peerKey{fabricIndex: resumeFabricIndex, nodeID: resumeCtrlNode}
-	if !block.has(peer) {
-		t.Fatal("a SubscribeRequest from the peer did not block its re-establishment")
-	}
-
-	// Half 2: a blocked peer is skipped without being dialled.
-	recs := []subscription.PeerSubscription{{
-		SubscriptionID: 0x77, FabricIndex: resumeFabricIndex, PeerNodeID: resumeCtrlNode,
-		AttributeRequests: []im.ConcreteAttributePath{accessControlACLPath()}, MinIntervalFloor: 1, MaxIntervalCeiling: 60, MaxInterval: 60,
-	}}
-	if ids := dev.br.reestablishPeer(context.Background(), peer, recs, block); len(ids) != 0 {
-		t.Fatalf("blocked peer re-established %v", ids)
-	}
-	select {
-	case <-dialled:
-		t.Fatal("a blocked peer was dialled")
-	default:
-	}
 }
 
 // TestSubscriptionResumption_DisabledRecordsNothing: the
 // persistenceEnabled=false switch.
 func TestSubscriptionResumption_DisabledRecordsNothing(t *testing.T) {
-	fab := newResumeFabric(t)
-	st := newMemSubscriptionStore()
-	ctrl := newFakeController(t, fab)
-	var socket func() *ownedSocket
-	run1 := startResumeDevice(t, st, func(br *Bridge, _ *operational.Manager) {
-		br.SetSubscriptionPersistence(false)
-		socket = useOwnedSocket(t, br)
+	inBubble(t, func(t *testing.T) {
+		fab := newResumeFabric(t)
+		st := newMemSubscriptionStore()
+		nw := newTestNet()
+		ctrl := newFakeController(t, nw, fab)
+		var socket func() *ownedSocket
+		run1 := startResumeDevice(t, nw, st, func(br *Bridge, _ *operational.Manager) {
+			br.SetSubscriptionPersistence(false)
+			socket = useOwnedSocketOn(t, br, nw)
+		})
+		if run1.br.SubscriptionPersistenceEnabled() {
+			t.Fatal("switch did not take")
+		}
+		ctrl.setBridge(run1.addr(t))
+		_ = subscribeOverCASE(t, run1, ctrl)
+		// The bridge decides on the record after it sent the SubscribeResponse,
+		// still in the request's handler: once the handler of every datagram
+		// the bridge read has returned, the decision is made (before review
+		// II, phase 5 a 50 ms sleep stood here, R2-P5-tassert-12).
+		socket().waitHandled(t)
+		if got := st.ids(); len(got) != 0 {
+			t.Fatalf("persistence disabled, store holds %v", got)
+		}
 	})
-	if run1.br.SubscriptionPersistenceEnabled() {
-		t.Fatal("switch did not take")
-	}
-	ctrl.setBridge(run1.addr(t))
-	_ = subscribeOverCASE(t, run1, ctrl)
-	// The bridge decides on the record after it sent the SubscribeResponse,
-	// still in the request's handler: once the handler of every datagram
-	// the bridge read has returned, the decision is made (before review
-	// II, phase 5 a 50 ms sleep stood here, R2-P5-tassert-12).
-	socket().waitHandled(t)
-	if got := st.ids(); len(got) != 0 {
-		t.Fatalf("persistence disabled, store holds %v", got)
-	}
 }
 
 // TestSubscriptionResumption_FabricRemovalForgetsRows: removing a fabric
 // deletes its persisted subscriptions at once.
 func TestSubscriptionResumption_FabricRemovalForgetsRows(t *testing.T) {
-	fab := newResumeFabric(t)
-	st := newMemSubscriptionStore()
-	ctrl := newFakeController(t, fab)
-	run1 := startResumeDevice(t, st, nil)
-	ctrl.setBridge(run1.addr(t))
-	_ = subscribeOverCASE(t, run1, ctrl)
-	waitFor(t, "persist", func() bool { return len(st.ids()) == 1 })
-	run1.br.EmitFabricRemoved(resumeFabricIndex)
-	if got := st.ids(); len(got) != 0 {
-		t.Fatalf("fabric removed, store still holds %v", got)
-	}
+	inBubble(t, func(t *testing.T) {
+		fab := newResumeFabric(t)
+		st := newMemSubscriptionStore()
+		nw := newTestNet()
+		ctrl := newFakeController(t, nw, fab)
+		run1 := startResumeDevice(t, nw, st, nil)
+		ctrl.setBridge(run1.addr(t))
+		_ = subscribeOverCASE(t, run1, ctrl)
+		settle(t, "persist", func() bool { return len(st.ids()) == 1 })
+		run1.br.EmitFabricRemoved(resumeFabricIndex)
+		if got := st.ids(); len(got) != 0 {
+			t.Fatalf("fabric removed, store still holds %v", got)
+		}
+	})
 }
 
 // TestSubscriptionResumption_PeerReplacingSubscriptionForgetsIt: a
 // KeepSubscriptions=false subscribe from the same peer terminates the old
 // subscription, which is forgotten; the new one is recorded.
 func TestSubscriptionResumption_PeerReplacingSubscriptionForgetsIt(t *testing.T) {
-	fab := newResumeFabric(t)
-	st := newMemSubscriptionStore()
-	ctrl := newFakeController(t, fab)
-	run1 := startResumeDevice(t, st, nil)
-	ctrl.setBridge(run1.addr(t))
-	first := subscribeOverCASE(t, run1, ctrl)
-	waitFor(t, "persist", func() bool { return slices.Equal(st.ids(), []uint32{first}) })
+	inBubble(t, func(t *testing.T) {
+		fab := newResumeFabric(t)
+		st := newMemSubscriptionStore()
+		nw := newTestNet()
+		ctrl := newFakeController(t, nw, fab)
+		run1 := startResumeDevice(t, nw, st, nil)
+		ctrl.setBridge(run1.addr(t))
+		first := subscribeOverCASE(t, run1, ctrl)
+		settle(t, "persist", func() bool { return slices.Equal(st.ids(), []uint32{first}) })
 
-	ctrl.subscribe(im.SubscribeRequest{
-		KeepSubscriptions:  false,
-		MaxIntervalCeiling: 60,
-		AttributeRequests:  []im.ConcreteAttributePath{accessControlACLPath()},
+		ctrl.subscribe(im.SubscribeRequest{
+			KeepSubscriptions:  false,
+			MaxIntervalCeiling: 60,
+			AttributeRequests:  []im.ConcreteAttributePath{accessControlACLPath()},
+		})
+		second := ctrl.nextReport(t, 3*time.Second).subID
+		<-ctrl.subResp
+		settle(t, "the replacement to be recorded alone", func() bool { return slices.Equal(st.ids(), []uint32{second}) })
+		if second == first {
+			t.Fatal("replacement reused the id")
+		}
 	})
-	second := ctrl.nextReport(t, 3*time.Second).subID
-	<-ctrl.subResp
-	waitFor(t, "the replacement to be recorded alone", func() bool { return slices.Equal(st.ids(), []uint32{second}) })
-	if second == first {
-		t.Fatal("replacement reused the id")
-	}
 }
 
 // TestSubscriptionResumption_SilentPeerStopsThatPeersLoop: a priming
@@ -1017,41 +1017,40 @@ func TestSubscriptionResumption_PeerReplacingSubscriptionForgetsIt(t *testing.T)
 // remaining former subscriptions are not attempted (matter.js breaks the
 // loop on TransientPeerCommunicationError / NoResponseTimeoutError).
 func TestSubscriptionResumption_SilentPeerStopsThatPeersLoop(t *testing.T) {
-	fab := newResumeFabric(t)
-	st := newMemSubscriptionStore()
-	for _, id := range []uint32{0x101, 0x102} {
-		rec := subscription.PeerSubscription{
-			SubscriptionID: id, FabricIndex: resumeFabricIndex, PeerNodeID: resumeCtrlNode,
-			AttributeRequests: []im.ConcreteAttributePath{accessControlACLPath()},
-			MinIntervalFloor:  1, MaxIntervalCeiling: 60, MaxInterval: 60, SendInterval: 48 * time.Second,
+	inBubble(t, func(t *testing.T) {
+		fab := newResumeFabric(t)
+		st := newMemSubscriptionStore()
+		for _, id := range []uint32{0x101, 0x102} {
+			rec := subscription.PeerSubscription{
+				SubscriptionID: id, FabricIndex: resumeFabricIndex, PeerNodeID: resumeCtrlNode,
+				AttributeRequests: []im.ConcreteAttributePath{accessControlACLPath()},
+				MinIntervalFloor:  1, MaxIntervalCeiling: 60, MaxInterval: 60, SendInterval: 48 * time.Second,
+			}
+			payload, err := subscription.MarshalPeerSubscription(rec)
+			if err != nil {
+				t.Fatal(err)
+			}
+			_ = st.SaveServerSubscription(context.Background(), id, resumeFabricIndex, resumeCtrlNode, payload)
 		}
-		payload, err := subscription.MarshalPeerSubscription(rec)
-		if err != nil {
-			t.Fatal(err)
+		nw := newTestNet()
+		ctrl := newFakeController(t, nw, fab)
+		ctrl.mu.Lock()
+		ctrl.answer = silentAnswer
+		ctrl.mu.Unlock()
+		dev := startResumeDevice(t, nw, st, func(br *Bridge, sessions *operational.Manager) {
+			br.chunkStatusResponseTimeoutOverride = 200 * time.Millisecond
+			br.AttachCaseInitiatorProvider(resumeInitiatorProvider(fab, sessions))
+			br.AttachOperationalResolver(staticResolver{addr: ctrl.addr})
+		})
+		ctrl.setBridge(dev.addr(t))
+		res := dev.br.ReestablishFormerSubscriptions(context.Background())
+		if len(res.Reestablished) != 0 || res.Former != 2 {
+			t.Fatalf("result = %+v", res)
 		}
-		_ = st.SaveServerSubscription(context.Background(), id, resumeFabricIndex, resumeCtrlNode, payload)
-	}
-	ctrl := newFakeController(t, fab)
-	ctrl.mu.Lock()
-	ctrl.answer = silentAnswer
-	ctrl.mu.Unlock()
-	dev := startResumeDevice(t, st, func(br *Bridge, sessions *operational.Manager) {
-		br.chunkStatusResponseTimeoutOverride = 200 * time.Millisecond
-		br.AttachCaseInitiatorProvider(resumeInitiatorProvider(fab, sessions))
-		br.AttachOperationalResolver(staticResolver{addr: ctrl.addr})
+		_ = ctrl.nextReport(t, time.Second)
+		quietFor(t, ctrl.reports, 300*time.Millisecond, "second priming report sent after the peer went silent")
+		if dev.subs.Active() != 0 || len(st.ids()) != 0 {
+			t.Fatalf("active=%d stored=%v, want nothing", dev.subs.Active(), st.ids())
+		}
 	})
-	ctrl.setBridge(dev.addr(t))
-	res := dev.br.ReestablishFormerSubscriptions(context.Background())
-	if len(res.Reestablished) != 0 || res.Former != 2 {
-		t.Fatalf("result = %+v", res)
-	}
-	_ = ctrl.nextReport(t, time.Second)
-	select {
-	case r := <-ctrl.reports:
-		t.Fatalf("second priming report %+v sent after the peer went silent", r)
-	case <-time.After(300 * time.Millisecond):
-	}
-	if dev.subs.Active() != 0 || len(st.ids()) != 0 {
-		t.Fatalf("active=%d stored=%v, want nothing", dev.subs.Active(), st.ids())
-	}
 }

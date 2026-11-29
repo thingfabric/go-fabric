@@ -26,7 +26,6 @@ package bridge
 
 import (
 	"context"
-	"net"
 	"testing"
 	"time"
 
@@ -47,11 +46,11 @@ const unreliabilityTestEndpoint uint16 = 99
 // dispatchReliabilityTestRequest wires an ack tracker into a fresh
 // started bridge, seals proto and payload on its PASE test session,
 // ships the datagram through [Bridge.dispatch], and returns the bridge's
-// reply datagram captured on a real loopback UDP socket, its body
+// reply datagram captured on a peer socket on the bridge's network, its body
 // decrypted.
 func dispatchReliabilityTestRequest(t *testing.T, proto, payload []byte) []byte {
 	t.Helper()
-	b := newStartedBridge(t)
+	b, nw := newStartedBridgeNet(t)
 	buf := secureTestDatagram(t, b, proto, payload)
 	// Without a tracker, sendReplyOpts silently degrades reliable
 	// replies to best-effort (see reply.go) — wiring one is the
@@ -59,15 +58,8 @@ func dispatchReliabilityTestRequest(t *testing.T, proto, payload []byte) []byte 
 	// at all.
 	b.AttachAckTracker(mrp.NewAckTracker(50 * time.Millisecond))
 
-	peerConn, err := net.ListenUDP("udp", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: 0})
-	if err != nil {
-		t.Fatalf("ListenUDP: %v", err)
-	}
-	t.Cleanup(func() { _ = peerConn.Close() })
-	peerAddr, ok := peerConn.LocalAddr().(*net.UDPAddr)
-	if !ok {
-		t.Fatalf("unexpected peer addr type %T", peerConn.LocalAddr())
-	}
+	peerConn := memPeer(t, nw)
+	peerAddr := peerConn.UDPAddr()
 
 	if err := b.dispatch(context.Background(), buf, peerAddr); err != nil {
 		t.Fatalf("dispatch: %v", err)
@@ -126,18 +118,19 @@ func encodeReliabilityTestTimedRequest(t *testing.T, timeoutMs uint16) []byte {
 // the best-effort sendReply.
 func TestDispatchInvokeRequest_ReplyIsMRPReliable(t *testing.T) {
 	t.Parallel()
+	inBubble(t, func(t *testing.T) {
+		proto := buildProtocolHeader(im.InteractionModelProtocolID, im.OpcodeInvokeRequest)
+		payload := encodeTimedTestInvokeRequest(t, false, im.ConcreteCommandPath{
+			Endpoint: unreliabilityTestEndpoint, Cluster: 0x0006, Command: 0x0, // OnOff.Off — not timed-required.
+			HasEndpoint: true, HasCluster: true, HasCommand: true,
+		})
+		got := dispatchReliabilityTestRequest(t, proto, payload)
+		rproto := decodeReliabilityTestReply(t, got, im.OpcodeInvokeResponse)
 
-	proto := buildProtocolHeader(im.InteractionModelProtocolID, im.OpcodeInvokeRequest)
-	payload := encodeTimedTestInvokeRequest(t, false, im.ConcreteCommandPath{
-		Endpoint: unreliabilityTestEndpoint, Cluster: 0x0006, Command: 0x0, // OnOff.Off — not timed-required.
-		HasEndpoint: true, HasCluster: true, HasCommand: true,
+		if !rproto.NeedsAck {
+			t.Error("InvokeResponse NeedsAck = false, want true (reply must be MRP-reliable, not best-effort)")
+		}
 	})
-	got := dispatchReliabilityTestRequest(t, proto, payload)
-	rproto := decodeReliabilityTestReply(t, got, im.OpcodeInvokeResponse)
-
-	if !rproto.NeedsAck {
-		t.Error("InvokeResponse NeedsAck = false, want true (reply must be MRP-reliable, not best-effort)")
-	}
 }
 
 // TestDispatchWriteRequest_ReplyIsMRPReliable covers the WriteResponse
@@ -148,21 +141,22 @@ func TestDispatchInvokeRequest_ReplyIsMRPReliable(t *testing.T) {
 // the best-effort sendReply.
 func TestDispatchWriteRequest_ReplyIsMRPReliable(t *testing.T) {
 	t.Parallel()
+	inBubble(t, func(t *testing.T) {
+		proto := buildProtocolHeader(im.InteractionModelProtocolID, im.OpcodeWriteRequest)
+		writePayload, err := encodeScenarioWriteRequest(im.ConcreteAttributePath{
+			Endpoint: unreliabilityTestEndpoint, Cluster: 0x0006, Attribute: 0x0000, // OnOff.OnOff
+			HasEndpoint: true, HasCluster: true, HasAttribute: true,
+		}, true)
+		if err != nil {
+			t.Fatalf("encodeScenarioWriteRequest: %v", err)
+		}
+		got := dispatchReliabilityTestRequest(t, proto, writePayload)
+		rproto := decodeReliabilityTestReply(t, got, im.OpcodeWriteResponse)
 
-	proto := buildProtocolHeader(im.InteractionModelProtocolID, im.OpcodeWriteRequest)
-	writePayload, err := encodeScenarioWriteRequest(im.ConcreteAttributePath{
-		Endpoint: unreliabilityTestEndpoint, Cluster: 0x0006, Attribute: 0x0000, // OnOff.OnOff
-		HasEndpoint: true, HasCluster: true, HasAttribute: true,
-	}, true)
-	if err != nil {
-		t.Fatalf("encodeScenarioWriteRequest: %v", err)
-	}
-	got := dispatchReliabilityTestRequest(t, proto, writePayload)
-	rproto := decodeReliabilityTestReply(t, got, im.OpcodeWriteResponse)
-
-	if !rproto.NeedsAck {
-		t.Error("WriteResponse NeedsAck = false, want true (reply must be MRP-reliable, not best-effort)")
-	}
+		if !rproto.NeedsAck {
+			t.Error("WriteResponse NeedsAck = false, want true (reply must be MRP-reliable, not best-effort)")
+		}
+	})
 }
 
 // TestDispatchTimedRequest_ReplyIsMRPReliable covers the
@@ -173,13 +167,14 @@ func TestDispatchWriteRequest_ReplyIsMRPReliable(t *testing.T) {
 // the best-effort sendReply.
 func TestDispatchTimedRequest_ReplyIsMRPReliable(t *testing.T) {
 	t.Parallel()
+	inBubble(t, func(t *testing.T) {
+		proto := buildProtocolHeader(im.InteractionModelProtocolID, im.OpcodeTimedRequest)
+		payload := encodeReliabilityTestTimedRequest(t, 5000)
+		got := dispatchReliabilityTestRequest(t, proto, payload)
+		rproto := decodeReliabilityTestReply(t, got, im.OpcodeStatusResponse)
 
-	proto := buildProtocolHeader(im.InteractionModelProtocolID, im.OpcodeTimedRequest)
-	payload := encodeReliabilityTestTimedRequest(t, 5000)
-	got := dispatchReliabilityTestRequest(t, proto, payload)
-	rproto := decodeReliabilityTestReply(t, got, im.OpcodeStatusResponse)
-
-	if !rproto.NeedsAck {
-		t.Error("TimedRequest StatusResponse NeedsAck = false, want true (reply must be MRP-reliable, not best-effort)")
-	}
+		if !rproto.NeedsAck {
+			t.Error("TimedRequest StatusResponse NeedsAck = false, want true (reply must be MRP-reliable, not best-effort)")
+		}
+	})
 }

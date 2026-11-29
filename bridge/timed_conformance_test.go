@@ -11,7 +11,6 @@ package bridge
 
 import (
 	"context"
-	"net"
 	"testing"
 	"time"
 
@@ -93,52 +92,47 @@ func decodeStatusResponseCode(t *testing.T, body []byte) im.StatusCode {
 // precedent, so no CASE session pair is needed.
 func TestDispatchInvokeRequest_TimedRequiredWithoutWindow_NeedsTimedInteraction(t *testing.T) {
 	t.Parallel()
-	b := newStartedBridge(t)
-	b.AttachRootClusters([]contract.ClusterServer{&noopCluster{id: 0x003C}}) // AdministratorCommissioning
+	inBubble(t, func(t *testing.T) {
+		b, nw := newStartedBridgeNet(t)
+		b.AttachRootClusters([]contract.ClusterServer{&noopCluster{id: 0x003C}}) // AdministratorCommissioning
 
-	peerConn, err := net.ListenUDP("udp", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: 0})
-	if err != nil {
-		t.Fatalf("ListenUDP: %v", err)
-	}
-	t.Cleanup(func() { _ = peerConn.Close() })
-	peerAddr, ok := peerConn.LocalAddr().(*net.UDPAddr)
-	if !ok {
-		t.Fatalf("unexpected peer addr type %T", peerConn.LocalAddr())
-	}
+		peerConn := memPeer(t, nw)
+		peerAddr := peerConn.UDPAddr()
 
-	proto := buildProtocolHeader(im.InteractionModelProtocolID, im.OpcodeInvokeRequest)
-	payload := encodeTimedTestInvokeRequest(t, false, im.ConcreteCommandPath{
-		Endpoint: 0, Cluster: 0x003C, Command: 0x0, // AdministratorCommissioning.OpenCommissioningWindow on the root, which serves it here
-		HasEndpoint: true, HasCluster: true, HasCommand: true,
+		proto := buildProtocolHeader(im.InteractionModelProtocolID, im.OpcodeInvokeRequest)
+		payload := encodeTimedTestInvokeRequest(t, false, im.ConcreteCommandPath{
+			Endpoint: 0, Cluster: 0x003C, Command: 0x0, // AdministratorCommissioning.OpenCommissioningWindow on the root, which serves it here
+			HasEndpoint: true, HasCluster: true, HasCommand: true,
+		})
+		buf := secureTestDatagram(t, b, proto, payload)
+
+		if err := b.dispatch(context.Background(), buf, peerAddr); err != nil {
+			t.Fatalf("dispatch: %v", err)
+		}
+
+		_ = peerConn.SetReadDeadline(time.Now().Add(2 * time.Second))
+		rbuf := make([]byte, 1500)
+		n, _, err := peerConn.ReadFromUDP(rbuf)
+		if err != nil {
+			t.Fatalf("ReadFromUDP: %v", err)
+		}
+		got := openTestReplyFor(t, b, rbuf[:n])
+
+		_, hdrLen, err := message.UnmarshalHeader(got)
+		if err != nil {
+			t.Fatalf("UnmarshalHeader: %v", err)
+		}
+		rproto, protoLen, err := message.UnmarshalProtocolHeader(got[hdrLen:])
+		if err != nil {
+			t.Fatalf("UnmarshalProtocolHeader: %v", err)
+		}
+		if rproto.Opcode != im.OpcodeInvokeResponse {
+			t.Fatalf("reply opcode = 0x%02X, want InvokeResponse (0x%02X)", rproto.Opcode, im.OpcodeInvokeResponse)
+		}
+		if status, found := firstStatusIBCode(t, got[hdrLen+protoLen:]); !found || status != im.StatusNeedsTimedInteraction {
+			t.Errorf("path status = %v (found %v), want StatusNeedsTimedInteraction (0xC6)", status, found)
+		}
 	})
-	buf := secureTestDatagram(t, b, proto, payload)
-
-	if err := b.dispatch(context.Background(), buf, peerAddr); err != nil {
-		t.Fatalf("dispatch: %v", err)
-	}
-
-	_ = peerConn.SetReadDeadline(time.Now().Add(2 * time.Second))
-	rbuf := make([]byte, 1500)
-	n, _, err := peerConn.ReadFromUDP(rbuf)
-	if err != nil {
-		t.Fatalf("ReadFromUDP: %v", err)
-	}
-	got := openTestReplyFor(t, b, rbuf[:n])
-
-	_, hdrLen, err := message.UnmarshalHeader(got)
-	if err != nil {
-		t.Fatalf("UnmarshalHeader: %v", err)
-	}
-	rproto, protoLen, err := message.UnmarshalProtocolHeader(got[hdrLen:])
-	if err != nil {
-		t.Fatalf("UnmarshalProtocolHeader: %v", err)
-	}
-	if rproto.Opcode != im.OpcodeInvokeResponse {
-		t.Fatalf("reply opcode = 0x%02X, want InvokeResponse (0x%02X)", rproto.Opcode, im.OpcodeInvokeResponse)
-	}
-	if status, found := firstStatusIBCode(t, got[hdrLen+protoLen:]); !found || status != im.StatusNeedsTimedInteraction {
-		t.Errorf("path status = %v (found %v), want StatusNeedsTimedInteraction (0xC6)", status, found)
-	}
 }
 
 // firstStatusIBCode returns the Status of the first StatusIB in an
