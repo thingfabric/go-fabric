@@ -6511,7 +6511,7 @@
       "identifier": "TestPersistedOrderIsTheActivationOrder",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/subscription_reestablish_order_test.go",
-      "line": 239
+      "line": 254
     },
     {
       "package": "bridge",
@@ -7092,7 +7092,7 @@
       "identifier": "TestReestablishKeepsTheCreationOrder",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/subscription_reestablish_order_test.go",
-      "line": 168
+      "line": 183
     },
     {
       "package": "bridge",
@@ -7127,14 +7127,14 @@
       "identifier": "TestReestablishStopsWithTheBridge",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/subscription_reestablish_order_test.go",
-      "line": 283
+      "line": 298
     },
     {
       "package": "bridge",
       "identifier": "TestReestablishTriesTheNewestFirst",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/subscription_reestablish_order_test.go",
-      "line": 114
+      "line": 129
     },
     {
       "package": "bridge",

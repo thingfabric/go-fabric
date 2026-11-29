@@ -79,6 +79,21 @@ func (s *savedOrderStore) saved() []uint32 {
 	return slices.Clone(s.order)
 }
 
+// awaitSaved waits, as waitFor, until the store holds exactly want in that
+// order; the failure names what it held. F-b25ed960-C7: this wait timed
+// out three times in CI (TestReestablishStopsWithTheBridge) and never
+// locally.
+func (s *savedOrderStore) awaitSaved(t *testing.T, want ...uint32) {
+	t.Helper()
+	deadline := time.Now().Add(5 * time.Second)
+	for !slices.Equal(s.saved(), want) {
+		if time.Now().After(deadline) {
+			t.Fatalf("timed out waiting for %#x persisted in that order: the store holds %#x", want, s.saved())
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+}
+
 // subscribeAgainOverCASE subscribes once more on the session
 // subscribeOverCASE opened and returns the new subscription's id.
 func subscribeAgainOverCASE(t *testing.T, ctrl *fakeController) uint32 {
@@ -178,7 +193,7 @@ func TestReestablishKeepsTheCreationOrder(t *testing.T) {
 	// order of two activations is TestPersistedOrderIsTheActivationOrder's).
 	waitFor(t, "A persisted", func() bool { return slices.Equal(st.saved(), []uint32{subA}) })
 	subB := subscribeAgainOverCASE(t, ctrl)
-	waitFor(t, "A and B persisted", func() bool { return slices.Equal(st.saved(), []uint32{subA, subB}) })
+	st.awaitSaved(t, subA, subB)
 	run1.stop()
 
 	run2 := startResumeDevice(t, st, func(br *Bridge, sessions *operational.Manager) {
@@ -288,7 +303,7 @@ func TestReestablishStopsWithTheBridge(t *testing.T) {
 	ctrl.setBridge(run1.addr(t))
 	subA := subscribeOverCASE(t, run1, ctrl)
 	subB := subscribeAgainOverCASE(t, ctrl)
-	waitFor(t, "A and B persisted", func() bool { return slices.Equal(st.saved(), []uint32{subA, subB}) })
+	st.awaitSaved(t, subA, subB)
 	run1.stop()
 
 	run2 := startResumeDevice(t, st, func(br *Bridge, sessions *operational.Manager) {
