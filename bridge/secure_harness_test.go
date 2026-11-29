@@ -8,7 +8,7 @@ package bridge
 // fabric, and a secure session that resolves to that fabric's controller.
 // Requests are sealed by the controller half of the session, pushed through
 // [Bridge.dispatch] — the production receive pipeline — and the reply is
-// read off a real UDP socket and opened by the controller half again. No
+// read off a peer socket on the bridge's in-memory network and opened by the controller half again. No
 // cluster method is called directly: everything a test observes crossed the
 // wire codec in both directions.
 
@@ -25,6 +25,7 @@ import (
 
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/memnet"
 	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/tlv"
@@ -132,7 +133,9 @@ type secureHarness struct {
 	store  *store.Store
 	fabric uint8
 	peer   *channel.Session
-	conn   *net.UDPConn
+	conn   *memnet.Conn
+	// net is the bridge's network, where further peers open.
+	net    *memnet.Network
 	lookup *harnessLookup
 
 	mu         sync.Mutex
@@ -169,7 +172,7 @@ func newSecureHarnessWith(t *testing.T, setup func(st *store.Store, fabric uint8
 	if snap == nil {
 		snap = wbEmptySnapshotter
 	}
-	b := newStartedBridgeWithSnapshotter(t, snap)
+	b, n := newStartedBridgeWithSnapshotterNet(t, snap)
 	b.AttachACLLister(st)
 	if roots != nil {
 		b.AttachRootClusters(roots)
@@ -203,12 +206,8 @@ func newSecureHarnessWith(t *testing.T, setup func(st *store.Store, fabric uint8
 	lookup := &harnessLookup{session: bridgeSess, fabric: fabric, subject: harnessControllerNodeID}
 	b.AttachSessionLookup(lookup)
 
-	conn, err := net.ListenUDP("udp", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: 0})
-	if err != nil {
-		t.Fatalf("ListenUDP: %v", err)
-	}
-	t.Cleanup(func() { _ = conn.Close() })
-	return &secureHarness{t: t, bridge: b, store: st, fabric: fabric, peer: peerSess, conn: conn, lookup: lookup, exchangeID: 0x100}
+	conn := memPeer(t, n)
+	return &secureHarness{t: t, bridge: b, store: st, fabric: fabric, peer: peerSess, conn: conn, net: n, lookup: lookup, exchangeID: 0x100}
 }
 
 // asPASE turns the harness session into a PASE session that has no fabric

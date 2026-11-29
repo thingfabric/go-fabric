@@ -111,8 +111,8 @@ func TestRequestBooleanFieldOfAnotherTypeAnsweredFailure(t *testing.T) {
 	for _, c := range cases {
 		t.Run("control "+c.name, func(t *testing.T) {
 			t.Parallel()
-			b := newStartedBridge(t)
-			reply := dispatchReply(t, b, c.opcode, booleanFieldPayload(t, c.opcode, ""), 1)
+			b, nw := newStartedBridgeNet(t)
+			reply := dispatchReply(t, b, nw, c.opcode, booleanFieldPayload(t, c.opcode, ""), 1)
 			if reply == nil {
 				t.Fatal("no reply")
 			}
@@ -139,8 +139,8 @@ func TestRequestBooleanFieldOfAnotherTypeAnsweredFailure(t *testing.T) {
 		for _, field := range c.fields {
 			t.Run(c.name+" "+field, func(t *testing.T) {
 				t.Parallel()
-				b := newStartedBridge(t)
-				reply := dispatchReply(t, b, c.opcode, booleanFieldPayload(t, c.opcode, field), 1)
+				b, nw := newStartedBridgeNet(t)
+				reply := dispatchReply(t, b, nw, c.opcode, booleanFieldPayload(t, c.opcode, field), 1)
 				if reply == nil {
 					t.Fatal("no reply")
 				}

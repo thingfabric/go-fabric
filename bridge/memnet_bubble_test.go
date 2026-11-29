@@ -6,7 +6,6 @@ package bridge
 import (
 	"context"
 	"net"
-	"sync"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -18,10 +17,14 @@ import (
 )
 
 // The bubble harness (#654): a test whose sockets only carry its
-// messages runs in a testing/synctest bubble on an in-memory network of
-// its own (internal/memnet). Its clock is the bubble's, which moves only
-// when every goroutine of the bubble is durably blocked, so a budget
-// cannot run out under load, and its addresses are its own, so no
+// messages runs in a testing/synctest bubble, and every bridge the
+// harnesses start serves an in-memory network (internal/memnet) instead
+// of a kernel socket. The network belongs to the bridge: each harness
+// opens one of its own and hands it out beside the bridge, the test's
+// peers open on it, and a test with several bridges passes one network
+// to each. In a bubble the clock is the bubble's, which moves only when
+// every goroutine of the bubble is durably blocked, so a budget cannot
+// run out under load; on any network the addresses are its own, so no
 // datagram of another test reaches it. A test whose socket is the
 // subject (TCP, binding, ports) stays on kernel sockets.
 //
@@ -29,64 +32,29 @@ import (
 // calls t.Parallel before [inBubble], and each subtest opens a bubble of
 // its own.
 
-// bubbleNets is the network of every running bubble, by the bubble's
-// *testing.T: the rigs shared with kernel-socket tests
-// ([startResumeDevice], [newFakeController], [newUndeliveredReportRig])
-// open their sockets on it when they run in a bubble.
-var bubbleNets sync.Map // *testing.T → *memnet.Network
-
-// inBubble runs body in a synctest bubble with an in-memory network of
-// its own.
+// inBubble runs body in a synctest bubble.
 func inBubble(t *testing.T, body func(t *testing.T)) {
 	t.Helper()
-	synctest.Test(t, func(t *testing.T) {
-		bubbleNets.Store(t, memnet.New(memnet.Options{}))
-		t.Cleanup(func() { bubbleNets.Delete(t) })
-		body(t)
-	})
+	synctest.Test(t, body)
 }
 
-// bubbleNet is the in-memory network of the bubble t runs in, or nil for
-// a test outside [inBubble].
-func bubbleNet(t *testing.T) *memnet.Network {
-	n, _ := bubbleNets.Load(t)
-	nw, _ := n.(*memnet.Network)
-	return nw
-}
+// newTestNet is an empty in-memory network. Opened in a bubble, its
+// sockets block durably there and its read deadlines run on the bubble's
+// clock.
+func newTestNet() *memnet.Network { return memnet.New(memnet.Options{}) }
 
-// mustBubbleNet is [bubbleNet] for a helper that runs in a bubble only.
-func mustBubbleNet(t *testing.T) *memnet.Network {
-	t.Helper()
-	n := bubbleNet(t)
-	if n == nil {
-		t.Fatal("not in a bubble of inBubble")
-	}
-	return n
-}
-
-// deadlineConn is a peer socket a test reads with a deadline: a kernel
-// *net.UDPConn outside a bubble, a [memnet.Conn] in one.
+// deadlineConn is a peer socket a test reads with a deadline: a
+// [memnet.Conn], or a kernel *net.UDPConn in a test whose socket is the
+// subject.
 type deadlineConn interface {
 	udpseam.PacketConn
 	SetReadDeadline(t time.Time) error
 }
 
-// silentPeer is the address of a peer that never answers: a socket on
-// the bubble's network nobody reads, or a kernel one outside a bubble.
-func silentPeer(t *testing.T) *net.UDPAddr {
+// memPeer opens a peer socket on n, closed with the test.
+func memPeer(t *testing.T, n *memnet.Network) *memnet.Conn {
 	t.Helper()
-	if bubbleNet(t) != nil {
-		return memPeer(t).UDPAddr()
-	}
-	_, addr := newSubscribeTestPeer(t)
-	return addr
-}
-
-// memPeer opens a peer socket on the bubble's network, closed with the
-// test.
-func memPeer(t *testing.T) *memnet.Conn {
-	t.Helper()
-	c, err := mustBubbleNet(t).Listen(&net.UDPAddr{IP: net.IPv4(127, 0, 0, 1)})
+	c, err := n.Listen(&net.UDPAddr{IP: net.IPv4(127, 0, 0, 1)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -94,15 +62,21 @@ func memPeer(t *testing.T) *memnet.Conn {
 	return c
 }
 
-// serveOnBubbleNet makes b's Start serve a socket on the bubble's
-// network instead of binding a kernel one (the seam of
-// bridgeseam.UseListener); b must not be started, and must not take TCP
-// connections, whose listener is a kernel one.
-func serveOnBubbleNet(t *testing.T, b *Bridge) {
+// silentPeer is the address of a peer on n that never answers: a socket
+// nobody reads.
+func silentPeer(t *testing.T, n *memnet.Network) *net.UDPAddr {
 	t.Helper()
-	n := mustBubbleNet(t)
+	return memPeer(t, n).UDPAddr()
+}
+
+// serveOn makes b's Start serve a socket on n instead of binding a
+// kernel one (the seam of bridgeseam.UseListener); b must not be
+// started, and must not take TCP connections, whose listener is a
+// kernel one.
+func serveOn(t *testing.T, b *Bridge, n *memnet.Network) {
+	t.Helper()
 	if b.cfg.TCP.Incoming {
-		t.Fatal("a bridge with TCP incoming binds kernel sockets; it does not run in a bubble")
+		t.Fatal("a bridge with TCP incoming binds kernel sockets; it does not serve an in-memory network")
 	}
 	open := func() (*udp.Listener, error) {
 		c, err := n.Listen(&net.UDPAddr{IP: net.IPv4(127, 0, 0, 1)})
@@ -115,24 +89,40 @@ func serveOnBubbleNet(t *testing.T, b *Bridge) {
 	b.openUDP.Store(&open)
 }
 
-// startInBubble builds a bridge with cfg on the bubble's network, lets
+// startOn builds a bridge with snap, adv and cfg serving n, lets
 // configure attach its collaborators, starts it and stops it with the
 // test.
-func startInBubble(t *testing.T, cfg Config, configure func(*Bridge)) *Bridge {
+func startOn(t *testing.T, n *memnet.Network, snap Snapshotter, adv mdns.Advertiser, cfg Config, configure func(*Bridge)) *Bridge {
 	t.Helper()
-	b, err := New(wbEmptySnapshotter, mdns.NewNoop(), cfg, nil)
+	b, err := New(snap, adv, cfg, nil)
 	if err != nil {
-		t.Fatal(err)
+		t.Fatalf("New: %v", err)
 	}
-	serveOnBubbleNet(t, b)
+	serveOn(t, b, n)
 	if configure != nil {
 		configure(b)
 	}
-	if err := b.Start(t.Context()); err != nil {
-		t.Fatal(err)
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	if err := b.Start(ctx); err != nil {
+		t.Fatalf("Start: %v", err)
 	}
-	t.Cleanup(func() { _ = b.Stop(context.Background()) })
+	t.Cleanup(func() {
+		stopCtx, stopCancel := context.WithTimeout(context.Background(), 2*time.Second)
+		defer stopCancel()
+		_ = b.Stop(stopCtx)
+	})
 	return b
+}
+
+// bridgeUDPAddr is b's address on its network.
+func bridgeUDPAddr(t *testing.T, b *Bridge) *net.UDPAddr {
+	t.Helper()
+	a, err := net.ResolveUDPAddr("udp", b.LocalAddr())
+	if err != nil {
+		t.Fatalf("the bridge's address %q: %v", b.LocalAddr(), err)
+	}
+	return a
 }
 
 // settleBudget is how much bubble time [settle] lets pass before it
@@ -146,7 +136,6 @@ const settleBudget = 30 * time.Second
 // settles again, for up to [settleBudget] of bubble time.
 func settle(t *testing.T, what string, cond func() bool) {
 	t.Helper()
-	mustBubbleNet(t)
 	deadline := time.Now().Add(settleBudget)
 	for {
 		synctest.Wait()

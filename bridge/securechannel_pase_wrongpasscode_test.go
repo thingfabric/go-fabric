@@ -24,7 +24,6 @@ import (
 	"bytes"
 	"encoding/binary"
 	"errors"
-	"net"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -175,19 +174,11 @@ func TestDispatchSecureChannel_WrongPasscodePake3_CountsAndRevokesWindowAtCap(t 
 // (PaseServer.ts:207-212 cancelPairing → sendError); NoSharedTrustRoots
 // is a CASE-only code and must not ride a PASE failure.
 func TestDispatchSecureChannel_WrongPasscodePake3_StatusReportUsesInvalidParameter(t *testing.T) {
-	// Not parallel: binds a UDP peer socket and reads the reply back.
-	// On 127.0.0.1, where newStartedBridge binds the bridge.
-	peer, err := net.ListenUDP("udp4", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: 0})
-	if err != nil {
-		t.Fatalf("ListenUDP peer: %v", err)
-	}
-	t.Cleanup(func() { _ = peer.Close() })
-	src, ok := peer.LocalAddr().(*net.UDPAddr)
-	if !ok {
-		t.Fatalf("peer LocalAddr type = %T, want *net.UDPAddr", peer.LocalAddr())
-	}
+	// Not parallel: reads the reply back on a peer socket.
+	b, nw := newStartedBridgeNet(t)
+	peer := memPeer(t, nw)
+	src := peer.UDPAddr()
 
-	b := newStartedBridge(t)
 	a := NewPaseAdapterWithFactory(newVerifierFactory(t, nil))
 	primePaseAdapterToPake1(t, a)
 	b.AttachPaseHandler(a)

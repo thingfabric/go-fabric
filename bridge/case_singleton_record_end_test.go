@@ -4,7 +4,6 @@
 package bridge
 
 import (
-	"context"
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
@@ -23,22 +22,10 @@ import (
 // newUnsecuredRigOn is [newUnsecuredRig] with the bridge on clk.
 func newUnsecuredRigOn(t *testing.T, clk clock.Clock) *unsecuredRig {
 	t.Helper()
-	b, err := New(wbEmptySnapshotter, mdns.NewNoop(), Config{Listen: "127.0.0.1:0", Clock: clk}, nil)
-	if err != nil {
-		t.Fatalf("New: %v", err)
-	}
-	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
-	defer cancel()
-	if err := b.Start(ctx); err != nil {
-		t.Fatalf("Start: %v", err)
-	}
-	t.Cleanup(func() {
-		stopCtx, stopCancel := context.WithTimeout(context.Background(), 2*time.Second)
-		defer stopCancel()
-		_ = b.Stop(stopCtx)
-	})
+	n := newTestNet()
+	b := startOn(t, n, wbEmptySnapshotter, mdns.NewNoop(), Config{Listen: "127.0.0.1:0", Clock: clk}, nil)
 	b.AttachAckTracker(mrp.NewAckTracker(50 * time.Millisecond))
-	return &unsecuredRig{b: b}
+	return &unsecuredRig{b: b, net: n}
 }
 
 // TestSingletonResumedHandshakeEndsWithItsAcknowledgement: a CASE handshake
@@ -63,7 +50,7 @@ func TestSingletonResumedHandshakeEndsWithItsAcknowledgement(t *testing.T) {
 	r.b.AttachCaseHandler(a)
 
 	const exchange = 0x0400
-	p := newPipelinePeer(t, r.b, 0xD00D)
+	p := newPipelinePeer(t, r.b, r.net, 0xD00D)
 	if err := p.send(mrp.SCOpcodeSigma1, exchange, sigma1Bytes, nil); err != nil {
 		t.Fatal(err)
 	}
@@ -169,7 +156,7 @@ func TestSingletonUnfinishedHandshakeEndsAtTheSigma3Wait(t *testing.T) {
 		r.b.AttachCaseHandler(NewCaseAdapter(responder))
 		peerID := newCaseTestIdentity(t, 0xAAAA, 1, ipk)
 		for i := range maxUnsecuredWindows + 4 {
-			p := newPipelinePeer(t, r.b, uint64(0x9000+i))
+			p := newPipelinePeer(t, r.b, r.net, uint64(0x9000+i))
 			ini, err := sigma.NewPeerInitiator(sigma.InitiatorConfig{
 				Identity: peerID, Verifier: caseTestVerifier{},
 				SessionID: uint16(0x1002 + i), PeerNodeID: 0xBBBB, RootPublicKey: rootPub,
@@ -218,7 +205,7 @@ func TestSingletonCompletedRecordEndsAtItsAcknowledgement(t *testing.T) {
 	responder.SetIdentityResolver(oneFabricResolver{ours: ours, rootPub: rootPub})
 	r.b.AttachCaseHandler(NewCaseAdapter(responder))
 	peerID := newCaseTestIdentity(t, 0xAAAA, 1, ipk)
-	p := newPipelinePeer(t, r.b, 0x7777)
+	p := newPipelinePeer(t, r.b, r.net, 0x7777)
 	var (
 		last   *sigma.Initiator
 		lastS2 []byte

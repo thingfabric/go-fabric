@@ -5,7 +5,6 @@ package bridge
 
 import (
 	"context"
-	"net"
 	"testing"
 	"time"
 
@@ -29,8 +28,8 @@ func TestAckOfAnUnsecuredMessageGoesToItsInitiator(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			r := newUnsecuredRig(t)
-			commissioner := newPipelinePeer(t, r.b, 0xC0FFEE)
-			stranger := newPipelinePeer(t, r.b, 0xBAD0BAD0)
+			commissioner := newPipelinePeer(t, r.b, r.net, 0xC0FFEE)
+			stranger := newPipelinePeer(t, r.b, r.net, 0xBAD0BAD0)
 			const exchange = uint16(0x0303)
 			// A reliable message the node answers with nothing but an ack:
 			// an unhandled Secure-Channel opcode stands in for any
@@ -54,7 +53,7 @@ func TestAckOfAnUnsecuredMessageGoesToItsInitiator(t *testing.T) {
 
 // ackArrives reports whether conn receives a StandaloneAck for counter
 // before the test's read deadline.
-func ackArrives(t *testing.T, conn *net.UDPConn, counter uint32) bool {
+func ackArrives(t *testing.T, conn deadlineConn, counter uint32) bool {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Second)
 	defer cancel()

@@ -27,6 +27,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/memnet"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -84,17 +85,10 @@ func encodeInvokeRequestWithRefs(t *testing.T, paths ...im.ConcreteCommandPath) 
 
 // dispatchInvokeCapture ships buf through [Bridge.dispatch] and returns the
 // reply datagram, or (nil, false) if no reply is emitted within timeout.
-func dispatchInvokeCapture(t *testing.T, b *Bridge, buf []byte, timeout time.Duration) ([]byte, bool) {
+func dispatchInvokeCapture(t *testing.T, b *Bridge, nw *memnet.Network, buf []byte, timeout time.Duration) ([]byte, bool) {
 	t.Helper()
-	peerConn, err := net.ListenUDP("udp", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: 0})
-	if err != nil {
-		t.Fatalf("ListenUDP: %v", err)
-	}
-	t.Cleanup(func() { _ = peerConn.Close() })
-	peerAddr, ok := peerConn.LocalAddr().(*net.UDPAddr)
-	if !ok {
-		t.Fatalf("unexpected peer addr type %T", peerConn.LocalAddr())
-	}
+	peerConn := memPeer(t, nw)
+	peerAddr := peerConn.UDPAddr()
 
 	if err := b.dispatch(context.Background(), buf, peerAddr); err != nil {
 		t.Fatalf("dispatch: %v", err)
@@ -121,7 +115,7 @@ func dispatchInvokeCapture(t *testing.T, b *Bridge, buf []byte, timeout time.Dur
 // be specified for all commands in a batch invoke").
 func TestDispatchInvokeRequest_BatchMissingCommandRef_RejectsInvalidAction(t *testing.T) {
 	t.Parallel()
-	b := newStartedBridge(t)
+	b, nw := newStartedBridgeNet(t)
 
 	proto := buildProtocolHeader(im.InteractionModelProtocolID, im.OpcodeInvokeRequest)
 	// Two OnOff commands (0x0006/On + Off) — not timed-required, so the batch
@@ -133,7 +127,7 @@ func TestDispatchInvokeRequest_BatchMissingCommandRef_RejectsInvalidAction(t *te
 	)
 	buf := secureTestDatagram(t, b, proto, payload)
 
-	got, ok := dispatchInvokeCapture(t, b, buf, 2*time.Second)
+	got, ok := dispatchInvokeCapture(t, b, nw, buf, 2*time.Second)
 	if !ok {
 		t.Fatal("expected a StatusResponse(InvalidAction), got no reply")
 	}
@@ -154,7 +148,7 @@ func TestDispatchInvokeRequest_BatchMissingCommandRef_RejectsInvalidAction(t *te
 // StatusResponseError(..., Status.InvalidAction)`).
 func TestDispatchInvokeRequest_BatchExceedsMaxPaths_RejectsInvalidAction(t *testing.T) {
 	t.Parallel()
-	b := newStartedBridge(t)
+	b, nw := newStartedBridgeNet(t)
 
 	proto := buildProtocolHeader(im.InteractionModelProtocolID, im.OpcodeInvokeRequest)
 
@@ -172,7 +166,7 @@ func TestDispatchInvokeRequest_BatchExceedsMaxPaths_RejectsInvalidAction(t *test
 	payload := encodeInvokeRequestWithRefs(t, paths...)
 	buf := secureTestDatagram(t, b, proto, payload)
 
-	got, ok := dispatchInvokeCapture(t, b, buf, 2*time.Second)
+	got, ok := dispatchInvokeCapture(t, b, nw, buf, 2*time.Second)
 	if !ok {
 		t.Fatal("expected a StatusResponse(InvalidAction), got no reply")
 	}
@@ -191,7 +185,7 @@ func TestDispatchInvokeRequest_BatchExceedsMaxPaths_RejectsInvalidAction(t *test
 // TestDispatchInvokeRequest_ReplyIsMRPReliable in reply_reliability_test.go.
 func TestDispatchInvokeRequest_SuppressResponseStatusOnly_SendsNothing(t *testing.T) {
 	t.Parallel()
-	b := newStartedBridge(t)
+	b, nw := newStartedBridgeNet(t)
 
 	proto := buildProtocolHeader(im.InteractionModelProtocolID, im.OpcodeInvokeRequest)
 	payload := encodeInvokeRequestSuppress(
@@ -200,7 +194,7 @@ func TestDispatchInvokeRequest_SuppressResponseStatusOnly_SendsNothing(t *testin
 	)
 	buf := secureTestDatagram(t, b, proto, payload)
 
-	if got, ok := dispatchInvokeCapture(t, b, buf, 600*time.Millisecond); ok {
+	if got, ok := dispatchInvokeCapture(t, b, nw, buf, 600*time.Millisecond); ok {
 		t.Fatalf("expected no reply for a suppress-response status-only invoke, got %d-byte datagram", len(got))
 	}
 }

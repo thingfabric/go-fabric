@@ -13,7 +13,6 @@ import (
 	"bytes"
 	"encoding/binary"
 	"errors"
-	"net"
 	"testing"
 	"time"
 
@@ -103,16 +102,9 @@ func TestHandleCase_ErrorMapsToSecureChannelStatusCode(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			peer, err := net.ListenUDP("udp", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: 0})
-			if err != nil {
-				t.Fatalf("ListenUDP: %v", err)
-			}
-			t.Cleanup(func() { _ = peer.Close() })
-			src, ok := peer.LocalAddr().(*net.UDPAddr)
-			if !ok {
-				t.Fatalf("peer LocalAddr type = %T", peer.LocalAddr())
-			}
-			b := newStartedBridge(t)
+			b, nw := newStartedBridgeNet(t)
+			peer := memPeer(t, nw)
+			src := peer.UDPAddr()
 			b.AttachCaseHandler(erroringCaseHandler{err: tc.err})
 
 			_ = b.dispatchSecureChannel(src, scHdr(), scProto(mrp.SCOpcodeSigma1, 9, false, 0), []byte{0x15, 0x18})

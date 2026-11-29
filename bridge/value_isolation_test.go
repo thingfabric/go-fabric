@@ -6,7 +6,6 @@ package bridge
 import (
 	"context"
 	"log/slog"
-	"net"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -16,6 +15,7 @@ import (
 	endpointpkg "thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
+	"thingfabric.dev/go-fabric/internal/memnet"
 	"thingfabric.dev/go-fabric/internal/valueenc"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/tlv"
@@ -80,7 +80,7 @@ func (*failingServerW625) MatterInvoke(context.Context, uint32, any) (any, error
 
 // newLoggedBridgeW625 is newStartedBridge with its log captured, the
 // server attached as a root cluster and the PASE test peer attached.
-func newLoggedBridgeW625(t *testing.T, srv contract.ClusterServer) (*Bridge, *logSinkW2B10) {
+func newLoggedBridgeW625(t *testing.T, srv contract.ClusterServer) (*Bridge, *logSinkW2B10, *memnet.Network) {
 	t.Helper()
 	logs := &logSinkW2B10{}
 	b, err := New(wbEmptySnapshotter, mdns.NewNoop(), Config{Listen: "127.0.0.1:0"},
@@ -88,6 +88,8 @@ func newLoggedBridgeW625(t *testing.T, srv contract.ClusterServer) (*Bridge, *lo
 	if err != nil {
 		t.Fatalf("New: %v", err)
 	}
+	nw := newTestNet()
+	serveOn(t, b, nw)
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	if err := b.Start(ctx); err != nil {
@@ -105,7 +107,7 @@ func newLoggedBridgeW625(t *testing.T, srv contract.ClusterServer) (*Bridge, *lo
 		}
 	}
 	attachPASETestPeer(t, b)
-	return b, logs
+	return b, logs, nw
 }
 
 // sentW625 is one IM message the bridge sent the peer: its opcode and,
@@ -117,7 +119,7 @@ type sentW625 struct {
 
 // answerAndDecodeW625 is answerReportChunks that also decodes each
 // ReportData it answers.
-func answerAndDecodeW625(t *testing.T, b *Bridge, peerConn *net.UDPConn) <-chan sentW625 {
+func answerAndDecodeW625(t *testing.T, b *Bridge, peerConn deadlineConn) <-chan sentW625 {
 	t.Helper()
 	out := make(chan sentW625, 16)
 	go func() {
@@ -208,8 +210,8 @@ func TestHostEncoderFailureCostsItsPathOnReadW625(t *testing.T) {
 			t.Parallel()
 			srv := &failingServerW625{}
 			srv.set(kind)
-			b, logs := newLoggedBridgeW625(t, srv)
-			peerConn, peerAddr := newSubscribeTestPeer(t)
+			b, logs, nw := newLoggedBridgeW625(t, srv)
+			peerConn, peerAddr := newSubscribeTestPeer(t, nw)
 			sent := answerAndDecodeW625(t, b, peerConn)
 			hdr := &message.Header{SessionID: paseTestSessionID, MessageCounter: uint32(500 + i)}
 			proto := message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeReadRequest, ExchangeID: uint16(0x6250 + i), Initiator: true}
@@ -241,13 +243,13 @@ func TestHostEncoderFailureCostsItsPathOnSubscribeW625(t *testing.T) {
 			t.Parallel()
 			srv := &failingServerW625{}
 			srv.set(kind)
-			b, logs := newLoggedBridgeW625(t, srv)
+			b, logs, nw := newLoggedBridgeW625(t, srv)
 			mgr := subscription.NewManager(subscription.Config{}, nil, nil)
 			b.AttachSubscriptionManager(mgr)
 			path := im.ConcreteAttributePath{Endpoint: 0, HasEndpoint: true, Cluster: 0x0006, HasCluster: true, Attribute: 0, HasAttribute: true}
 			other := path
 			other.Attribute = 1
-			peerConn, peerAddr := newSubscribeTestPeer(t)
+			peerConn, peerAddr := newSubscribeTestPeer(t, nw)
 			sent := answerAndDecodeW625(t, b, peerConn)
 			hdr := &message.Header{SessionID: paseTestSessionID, MessageCounter: uint32(600 + i)}
 			proto := message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeSubscribeRequest, ExchangeID: uint16(0x6260 + i)}
@@ -319,8 +321,8 @@ func TestHostEncoderFailureCostsItsCommandW625(t *testing.T) {
 	for i, kind := range failingKindsW625 {
 		t.Run(kind, func(t *testing.T) {
 			t.Parallel()
-			b, logs := newLoggedBridgeW625(t, nil)
-			peerConn, peerAddr := newSubscribeTestPeer(t)
+			b, logs, nw := newLoggedBridgeW625(t, nil)
+			peerConn, peerAddr := newSubscribeTestPeer(t, nw)
 			cmd := func(id uint32, ref uint16) im.CommandInvocation {
 				return im.CommandInvocation{
 					Path:       im.ConcreteCommandPath{Endpoint: 1, Cluster: 0xFFF1FC01, Command: id, HasEndpoint: true, HasCluster: true, HasCommand: true},
@@ -419,7 +421,7 @@ func TestEmitEventWithAPayloadThatCannotBeEncodedW625(t *testing.T) {
 	for _, kind := range failingKindsW625 {
 		t.Run(kind, func(t *testing.T) {
 			t.Parallel()
-			b, logs := newLoggedBridgeW625(t, nil)
+			b, logs, _ := newLoggedBridgeW625(t, nil)
 			var numbers []uint64
 			b.SetOnEvent(func(rec im.EventRecord) { numbers = append(numbers, rec.Number) })
 			b.EmitEvent(1, 0x003B, 1, failingValueW625{}, contract.EventPriorityInfo)
@@ -456,8 +458,8 @@ func (v laterFailingValueW625) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 // the chunker's encode failed and the Read went unanswered.
 func TestReadEventWhosePayloadFailsAtReportTimeW625(t *testing.T) {
 	t.Parallel()
-	b, logs := newLoggedBridgeW625(t, nil)
-	peerConn, peerAddr := newSubscribeTestPeer(t)
+	b, logs, nw := newLoggedBridgeW625(t, nil)
+	peerConn, peerAddr := newSubscribeTestPeer(t, nw)
 	sent := answerAndDecodeW625(t, b, peerConn)
 	b.EmitEvent(1, 0x003B, 1, failingValueW625{}, contract.EventPriorityInfo)
 	b.EmitEvent(1, 0x003B, 2, laterFailingValueW625{calls: &atomic.Int32{}}, contract.EventPriorityInfo)

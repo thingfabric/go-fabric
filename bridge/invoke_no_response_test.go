@@ -51,8 +51,8 @@ func TestInvokeAnsweredWithNothingSendsNoResponse(t *testing.T) {
 	}{{"concrete", false}, {"wildcard", true}} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			b := newStartedBridge(t)
-			peerConn, peerAddr := newSubscribeTestPeer(t)
+			b, nw := newStartedBridgeNet(t)
+			peerConn, peerAddr := newSubscribeTestPeer(t, nw)
 			req := im.InvokeRequest{Invokes: []im.CommandInvocation{{Path: im.ConcreteCommandPath{
 				Endpoint: 0, Cluster: 0x0031, Command: 0x06, HasEndpoint: !tc.wildcard, HasCluster: true, HasCommand: true,
 			}}}}
@@ -63,7 +63,7 @@ func TestInvokeAnsweredWithNothingSendsNoResponse(t *testing.T) {
 			buf := make([]byte, 1500)
 			for {
 				_ = peerConn.SetReadDeadline(time.Now().Add(300 * time.Millisecond))
-				n, _, err := peerConn.ReadFrom(buf)
+				n, _, err := peerConn.ReadFromUDP(buf)
 				var ne net.Error
 				if errors.Is(err, os.ErrDeadlineExceeded) || (errors.As(err, &ne) && ne.Timeout()) {
 					if tc.wildcard {

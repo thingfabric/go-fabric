@@ -31,10 +31,11 @@ type heardRig struct {
 
 func newHeardRig(t *testing.T) *heardRig {
 	t.Helper()
-	dev := startResumeDevice(t, newMemSubscriptionStore(), func(br *Bridge, _ *operational.Manager) {
+	nw := newTestNet()
+	dev := startResumeDevice(t, nw, newMemSubscriptionStore(), func(br *Bridge, _ *operational.Manager) {
 		br.AttachAckTracker(mrp.NewAckTracker(0))
 	})
-	peerAddr := silentPeer(t)
+	peerAddr := silentPeer(t, nw)
 	const sid = uint16(0x0E01)
 	keys := peerLossKeys(t)
 	// The device initiated the session: it seals with I2R, the peer with R2I.

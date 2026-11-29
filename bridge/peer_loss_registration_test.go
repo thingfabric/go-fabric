@@ -6,7 +6,6 @@ package bridge
 import (
 	"context"
 	"errors"
-	"net"
 	"testing"
 	"time"
 
@@ -42,16 +41,13 @@ func (c frozenClock) Monotonic() time.Duration { return time.Hour }
 func TestInitiatedPeerLossCutsByRegistrationOrder(t *testing.T) {
 	t.Parallel()
 	frozen := frozenClock{at: time.UnixMilli(1_700_000_000_000)}
-	dev := startResumeDevice(t, newMemSubscriptionStore(), func(br *Bridge, sessions *operational.Manager) {
+	nw := newTestNet()
+	dev := startResumeDevice(t, nw, newMemSubscriptionStore(), func(br *Bridge, sessions *operational.Manager) {
 		br.clock = frozen
 		sessions.SetClock(frozen)
 		br.AttachAckTracker(mrp.NewAckTracker(0))
 	})
-	silent, err := net.ListenPacket("udp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = silent.Close() })
+	silent := memPeer(t, nw)
 	const (
 		ownSID   = uint16(0x0E01)
 		laterSID = uint16(0x0E02)

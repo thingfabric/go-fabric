@@ -41,14 +41,10 @@ func TestInvokeCarriesTheExchangeMaxPayload(t *testing.T) {
 
 	t.Run("UDP", func(t *testing.T) {
 		t.Parallel()
-		b := newStartedBridge(t)
+		b, nw := newStartedBridgeNet(t)
 		srv := &payloadBoundServer{countingInvokeServer: countingInvokeServer{id: 0x0006}}
 		b.AttachRootClusters([]contract.ClusterServer{srv})
-		peerConn, err := net.ListenUDP("udp", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1)})
-		if err != nil {
-			t.Fatal(err)
-		}
-		t.Cleanup(func() { _ = peerConn.Close() })
+		peerConn := memPeer(t, nw)
 		proto := buildProtocolHeader(im.InteractionModelProtocolID, im.OpcodeInvokeRequest)
 		if err := b.dispatch(context.Background(), secureTestDatagram(t, b, proto, encodeTimedTestInvokeRequest(t, false, path)), peerConn.LocalAddr()); err != nil {
 			t.Fatalf("dispatch: %v", err)

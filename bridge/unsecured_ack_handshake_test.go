@@ -37,8 +37,8 @@ func TestUnsecuredAckReachesItsOwnHandshakeOnly(t *testing.T) {
 				t.Parallel()
 				r := newUnsecuredRig(t)
 				r.b.AttachCaseHandler(sigma2ThenSuccessHandler{})
-				commissioner := newPipelinePeer(t, r.b, 0xC0FFEE)
-				stranger := newPipelinePeer(t, r.b, 0xBAD0BAD0)
+				commissioner := newPipelinePeer(t, r.b, r.net, 0xC0FFEE)
+				stranger := newPipelinePeer(t, r.b, r.net, 0xBAD0BAD0)
 				if err := commissioner.send(mrp.SCOpcodeSigma1, exchange, []byte{0x15, 0x18}, nil); err != nil {
 					t.Fatalf("Sigma1: %v", err)
 				}

@@ -44,7 +44,7 @@ func TestRefusedSubscribeTearsDownFirst(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			b := newStartedBridgeWithSnapshotter(t, manyTempSensorsSnapshotterForTest())
+			b, nw := newStartedBridgeWithSnapshotterNet(t, manyTempSensorsSnapshotterForTest())
 			bs, _ := identityTestPair(t, bridgeNode, peerNode, 0x10, 0x20)
 			b.AttachSessionLookup(identityTestLookup{
 				sess:    map[uint16]*channel.Session{sess: bs},
@@ -57,7 +57,7 @@ func TestRefusedSubscribeTearsDownFirst(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			peerConn, peerAddr := openPeerSocket(t)
+			peerConn, peerAddr := openPeerSocket(t, nw)
 			t.Cleanup(func() { _ = peerConn.Close() })
 			proto := message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeSubscribeRequest, ExchangeID: 77, Initiator: true, NeedsAck: true}
 			req := im.SubscribeRequest{KeepSubscriptions: false, MaxIntervalCeiling: 60, AttributeRequests: tc.paths}

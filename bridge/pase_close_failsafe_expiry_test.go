@@ -14,6 +14,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/memnet"
 	"thingfabric.dev/go-fabric/secure/operational"
 	"thingfabric.dev/go-fabric/tlv"
 	"thingfabric.dev/go-fabric/transport/message"
@@ -66,7 +67,8 @@ func encodeArmFailSafe(t *testing.T, expirySeconds uint16) []byte {
 func newFailSafeRig(t *testing.T) *failSafeRig {
 	t.Helper()
 	r := &failSafeRig{clk: clocktest.New(time.Unix(1000, 0))}
-	r.b = newStartedBridge(t)
+	var nw *memnet.Network
+	r.b, nw = newStartedBridgeNet(t)
 	r.b.AttachACLLister(endpoint.UnenforcedACL{})
 	gc, err := core.NewGeneralCommissioning(core.GeneralCommissioningConfig{
 		LocationCapability: core.RegulatoryIndoor, FailSafeMaxSeconds: 600, Clock: r.clk,
@@ -81,7 +83,7 @@ func newFailSafeRig(t *testing.T) *failSafeRig {
 		operational.SessionInfo{SessionID: failSafeRigCASE, FabricIndex: 1},
 	)
 	r.b.AttachSessionRegistry(r.reg)
-	peerConn, peerSess, peerAddr := chunkTestPeer(t, r.b, failSafeRigCASE)
+	peerConn, peerSess, peerAddr := chunkTestPeer(t, r.b, nw, failSafeRigCASE)
 	r.b.mu.RLock()
 	inner := r.b.sessions
 	r.b.mu.RUnlock()

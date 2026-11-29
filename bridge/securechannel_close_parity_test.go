@@ -31,6 +31,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/diagevent"
+	"thingfabric.dev/go-fabric/internal/memnet"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/secure/operational"
@@ -169,8 +170,8 @@ func TestInboundCloseSessionStatusReport_ClosesSession(t *testing.T) {
 // fresh bridge-initiated exchange (ExchangeManager.ts:790-800 at db91886c).
 func TestSendCloseSessionReport_WireShapeMatchesMatterJS(t *testing.T) {
 	t.Parallel()
-	b := newStartedBridge(t)
-	peerConn, peerAddr := openPeerSocket(t)
+	b, nw := newStartedBridgeNet(t)
+	peerConn, peerAddr := openPeerSocket(t, nw)
 	defer peerConn.Close()
 
 	encKey := make([]byte, 16) // bridge → peer
@@ -271,11 +272,11 @@ func TestSendCloseSessionReport_WireShapeMatchesMatterJS(t *testing.T) {
 // try/catch around matter.js ExchangeManager.ts:663-671).
 func TestResolveSessionPeerAddr_FallbackChain(t *testing.T) {
 	t.Parallel()
-	b := newStartedBridge(t)
+	b, nw := newStartedBridgeNet(t)
 
-	_, scAddr := openPeerSocket(t)
-	_, subAddr := openPeerSocket(t)
-	_, exchAddr := openPeerSocket(t)
+	_, scAddr := openPeerSocket(t, nw)
+	_, subAddr := openPeerSocket(t, nw)
+	_, exchAddr := openPeerSocket(t, nw)
 
 	// SC-learned record for session 41.
 	b.sessionPeerAddrs.Store(uint16(41), scAddr)
@@ -309,8 +310,8 @@ func TestResolveSessionPeerAddr_FallbackChain(t *testing.T) {
 // gracefully before transport teardown).
 func TestStop_DrainsSessionsGracefully(t *testing.T) {
 	t.Parallel()
-	b := newStartedBridge(t)
-	peerConn, peerAddr := openPeerSocket(t)
+	b, nw := newStartedBridgeNet(t)
+	peerConn, peerAddr := openPeerSocket(t, nw)
 	defer peerConn.Close()
 
 	opMgr := operational.NewManager(nil)
@@ -519,8 +520,8 @@ func TestTriggerSessionReannounce_RepublishesActiveRecords(t *testing.T) {
 // real: the reaper zeroises the keys, so the farewell's Encrypt fails.
 func TestSendCloseSessionReport_ForgetsPeerAddrEvenWhenTheFarewellFails(t *testing.T) {
 	t.Parallel()
-	b := newStartedBridge(t)
-	_, peerAddr := openPeerSocket(t)
+	b, nw := newStartedBridgeNet(t)
+	_, peerAddr := openPeerSocket(t, nw)
 
 	const sessionID uint16 = 51
 	b.sessionPeerAddrs.Store(sessionID, peerAddr)
@@ -612,13 +613,15 @@ func (a *eventAdvertiser) events() (disconnected, retransmission []string) {
 // startedEventBridge starts a bridge on an eventAdvertiser with two
 // fabrics' operational services announced and one commissionable
 // service published; it returns the two operational instance names.
-func startedEventBridge(t *testing.T) (b *Bridge, adv *eventAdvertiser, op1, op2 string) {
+func startedEventBridge(t *testing.T, n *memnet.Network) (b *Bridge, adv *eventAdvertiser, op1, op2 string) {
 	t.Helper()
 	adv = &eventAdvertiser{Noop: mdns.NewNoop()}
 	b, err := New(wbEmptySnapshotter, adv, Config{Listen: "127.0.0.1:0"}, nil)
 	if err != nil {
 		t.Fatalf("New: %v", err)
 	}
+	serveOn(t, b, n)
+	serveOn(t, b, n)
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	if err := b.Start(ctx); err != nil {
@@ -647,7 +650,8 @@ func startedEventBridge(t *testing.T) (b *Bridge, adv *eventAdvertiser, op1, op2
 // announced service reach nothing.
 func TestTriggerSessionReannounce_ReconnectEvent(t *testing.T) {
 	t.Parallel()
-	b, adv, _, op2 := startedEventBridge(t)
+	nw := newTestNet()
+	b, adv, _, op2 := startedEventBridge(t, nw)
 
 	b.triggerSessionReannounce(2)
 	b.triggerSessionReannounce(0)
@@ -671,11 +675,12 @@ func TestTriggerSessionReannounce_ReconnectEvent(t *testing.T) {
 // at db021da0).
 func TestTickOutboundReliable_RetransmitEvent(t *testing.T) {
 	t.Parallel()
-	b, adv, op1, op2 := startedEventBridge(t)
+	nw := newTestNet()
+	b, adv, op1, op2 := startedEventBridge(t, nw)
 	b.AttachSessionLookup(fabricResolvingLookup{fabricMap: map[uint16]uint8{
 		0x10: 1, 0x11: 1, 0x20: 2,
 	}})
-	peerConn, peerAddr := openPeerSocket(t)
+	peerConn, peerAddr := openPeerSocket(t, nw)
 	defer peerConn.Close()
 
 	outbound := newOutboundReliableTracker(nil, nil)

@@ -14,7 +14,6 @@ package bridge
 
 import (
 	"context"
-	"net"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -108,19 +107,16 @@ func repeatedWildcardPaths(n int) []im.ConcreteAttributePath {
 
 // readReportChunk reads the next ReportData chunk the bridge sent to the
 // peer and returns its header, protocol header and attribute report count.
-func readReportChunk(t *testing.T, peerConn *net.UDPConn, peerSess *channel.Session) (message.Header, message.ProtocolHeader, int, bool) {
+func readReportChunk(t *testing.T, peerConn deadlineConn, peerSess *channel.Session) (message.Header, message.ProtocolHeader, int, bool) {
 	t.Helper()
 	buf := make([]byte, udp.MaxDatagramSize)
 	for {
 		if err := peerConn.SetReadDeadline(time.Now().Add(30 * time.Second)); err != nil {
 			t.Fatalf("SetReadDeadline: %v", err)
 		}
-		n, from, err := peerConn.ReadFromUDP(buf)
+		n, _, err := peerConn.ReadFromUDP(buf)
 		if err != nil {
 			t.Fatalf("no chunk: %v", err)
-		}
-		if port, ok := chunkPeerBridgePort.Load(peerConn); ok && from.Port != port.(int) {
-			continue // another test's traffic
 		}
 		hdr, hdrLen, err := message.UnmarshalHeader(buf[:n])
 		if err != nil {
@@ -150,7 +146,7 @@ func readReportChunk(t *testing.T, peerConn *net.UDPConn, peerSess *channel.Sess
 // has produced exceed what the chunks carried by no more than one chunk's
 // worth plus one endpoint's attributes (the cursor's batch). It then
 // refuses a chunk, which ends the interaction.
-func assertChunksStreamed(t *testing.T, b *Bridge, d *wideCountingDispatcher, peerConn *net.UDPConn, peerSess *channel.Session) {
+func assertChunksStreamed(t *testing.T, b *Bridge, d *wideCountingDispatcher, peerConn deadlineConn, peerSess *channel.Session) {
 	t.Helper()
 	const checked = 4
 	sent := int64(0)
@@ -182,8 +178,8 @@ func assertChunksStreamed(t *testing.T, b *Bridge, d *wideCountingDispatcher, pe
 func TestReadResponseIsGeneratedChunkByChunk(t *testing.T) {
 	t.Parallel()
 	const sessionID uint16 = 91
-	b := newStartedBridge(t)
-	peerConn, peerSess, peerAddr := chunkTestPeer(t, b, sessionID)
+	b, nw := newStartedBridgeNet(t)
+	peerConn, peerSess, peerAddr := chunkTestPeer(t, b, nw, sessionID)
 	markPASE(b, sessionID)
 	d := &wideCountingDispatcher{endpoints: 20, attrs: 25}
 
@@ -206,9 +202,9 @@ func TestReadResponseIsGeneratedChunkByChunk(t *testing.T) {
 func TestPrimingReportIsGeneratedChunkByChunk(t *testing.T) {
 	t.Parallel()
 	const sessionID uint16 = 92
-	b := newStartedBridge(t)
+	b, nw := newStartedBridgeNet(t)
 	b.AttachSubscriptionManager(subscription.NewManager(subscription.Config{}, nil, nil))
-	peerConn, peerSess, peerAddr := chunkTestPeer(t, b, sessionID)
+	peerConn, peerSess, peerAddr := chunkTestPeer(t, b, nw, sessionID)
 	markPASE(b, sessionID)
 	d := &wideCountingDispatcher{endpoints: 20, attrs: 25}
 

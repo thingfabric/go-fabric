@@ -113,6 +113,8 @@ func TestCommissioningCompleteThroughTheBridgeClosesThePASESessions(t *testing.T
 	}
 	startCtx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
 	defer cancel()
+	nw := newTestNet()
+	serveOn(t, b, nw)
 	if err := b.Start(startCtx); err != nil {
 		t.Fatalf("Start: %v", err)
 	}
@@ -134,7 +136,7 @@ func TestCommissioningCompleteThroughTheBridgeClosesThePASESessions(t *testing.T
 		operational.SessionInfo{SessionID: caseSession, FabricIndex: 1},
 	)
 	b.AttachSessionRegistry(reg)
-	peerConn, peerSess, peerAddr := chunkTestPeer(t, b, caseSession)
+	peerConn, peerSess, peerAddr := chunkTestPeer(t, b, nw, caseSession)
 	b.mu.RLock()
 	inner := b.sessions
 	b.mu.RUnlock()

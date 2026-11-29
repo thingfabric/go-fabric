@@ -62,9 +62,9 @@ func TestDisplacedAckIsSentAfterItsSuccessorWasPiggybacked(t *testing.T) {
 	for name, piggyback := range piggybacks {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			b := newStartedBridge(t)
+			b, nw := newStartedBridgeNet(t)
 			b.AttachAckTracker(mrp.NewAckTracker(time.Hour)) // attached after Start: no pump
-			peerConn, peerAddr := openPeerSocket(t)
+			peerConn, peerAddr := openPeerSocket(t, nw)
 			defer peerConn.Close()
 
 			proto := buildNeedsAckProto(exchangeID, first)
@@ -103,9 +103,9 @@ func TestDisplacedAckIsSentAfterItsSuccessorWasPiggybacked(t *testing.T) {
 func TestDisplacedAcksOfOnePassAreAllSent(t *testing.T) {
 	t.Parallel()
 	const exchangeID uint16 = 0x4412
-	b := newStartedBridge(t)
+	b, nw := newStartedBridgeNet(t)
 	b.AttachAckTracker(mrp.NewAckTracker(0)) // due at once; attached after Start: no pump
-	peerConn, peerAddr := openPeerSocket(t)
+	peerConn, peerAddr := openPeerSocket(t, nw)
 	defer peerConn.Close()
 
 	proto := buildNeedsAckProto(exchangeID, 10)
@@ -146,10 +146,10 @@ func TestDisplacedAcksOfOnePassAreAllSent(t *testing.T) {
 func TestReplyRouteSurvivesAnArrivalRacingItsRelease(t *testing.T) {
 	t.Parallel()
 	const exchangeID uint16 = 0x4413
-	b := newStartedBridge(t)
+	b, nw := newStartedBridgeNet(t)
 	tracker := mrp.NewAckTracker(time.Hour) // attached after Start: no pump
 	b.AttachAckTracker(tracker)
-	_, peerAddr := openPeerSocket(t)
+	_, peerAddr := openPeerSocket(t, nw)
 	proto := buildNeedsAckProto(exchangeID, 0)
 	proto.Initiator = true
 

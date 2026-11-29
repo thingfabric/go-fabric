@@ -453,12 +453,9 @@ func (pake3ReplyHandler) ProcessPake3([]byte) (opcode uint8, payload []byte, err
 // node TestSessionAndSubscriptionDiagnostics, 2026-10-14..16).
 func TestBridge_PaseInFlightSlotReleasedBeforePake3Reply(t *testing.T) {
 	t.Parallel()
-	b := newStartedBridge(t)
+	b, nw := newStartedBridgeNet(t)
 	b.AttachPaseHandler(pake3ReplyHandler{})
-	peer, err := net.ListenUDP("udp", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1)})
-	if err != nil {
-		t.Fatal(err)
-	}
+	peer := memPeer(t, nw)
 	defer func() { _ = peer.Close() }()
 	src := peer.LocalAddr().(*net.UDPAddr)
 

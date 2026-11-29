@@ -83,7 +83,7 @@ func (l *logSinkW2B10) String() string {
 func TestHostEncoderPanicInOngoingReportKeepsTheNodeW2B10(t *testing.T) {
 	t.Parallel()
 	srv := &turningBadW2B10{}
-	b := newStartedBridge(t)
+	b, nw := newStartedBridgeNet(t)
 	b.AttachRootClusters([]contract.ClusterServer{srv})
 	if err := b.Reassemble(context.Background()); err != nil {
 		t.Fatalf("Reassemble: %v", err)
@@ -95,7 +95,7 @@ func TestHostEncoderPanicInOngoingReportKeepsTheNodeW2B10(t *testing.T) {
 	attachPASETestPeer(t, b)
 
 	path := im.ConcreteAttributePath{Endpoint: 0, HasEndpoint: true, Cluster: 0x0006, HasCluster: true, Attribute: 0, HasAttribute: true}
-	peerConn, peerAddr := newSubscribeTestPeer(t)
+	peerConn, peerAddr := newSubscribeTestPeer(t, nw)
 	hdr := &message.Header{SessionID: paseTestSessionID, MessageCounter: 110}
 	proto := message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeSubscribeRequest, ExchangeID: 1}
 	req := im.SubscribeRequest{AttributeRequests: []im.ConcreteAttributePath{path}, MaxIntervalCeiling: 60}

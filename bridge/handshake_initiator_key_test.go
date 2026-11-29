@@ -44,8 +44,8 @@ func TestCASEHandshakeIsNotReachedByAnotherInitiatorOnItsExchange(t *testing.T) 
 	})
 	r.b.AttachCaseHandlerProvider(provider.Resolve)
 
-	controller := newPipelinePeer(t, r.b, 0xC0DE)
-	other := newPipelinePeer(t, r.b, 0xBAD0BAD0) // its own address, its own source node id
+	controller := newPipelinePeer(t, r.b, r.net, 0xC0DE)
+	other := newPipelinePeer(t, r.b, r.net, 0xBAD0BAD0) // its own address, its own source node id
 	const caseExchange = uint16(0x0202)
 	initiator, err := sigma.NewPeerInitiator(sigma.InitiatorConfig{
 		Identity:      newCaseTestIdentity(t, 0xAAAA, 1, ipk),
@@ -101,8 +101,8 @@ func TestPASEHandshakeIsNotReachedByAnotherInitiatorOnItsExchange(t *testing.T) 
 	})
 	r.b.AttachPaseHandlerProvider(provider.Resolve)
 
-	commissioner := newPipelinePeer(t, r.b, 0xC0FFEE)
-	other := newPipelinePeer(t, r.b, 0xBAD0BAD0)
+	commissioner := newPipelinePeer(t, r.b, r.net, 0xC0FFEE)
+	other := newPipelinePeer(t, r.b, r.net, 0xBAD0BAD0)
 	const paseExchange = uint16(0x0101)
 	initRand := make([]byte, spake2.PBKDFRandomSize)
 	if _, err := rand.Read(initRand); err != nil {

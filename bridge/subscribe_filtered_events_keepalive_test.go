@@ -42,8 +42,8 @@ func TestReportWhoseEventsAreAllFilteredGoesOutEmpty(t *testing.T) {
 	// A CASE subscriber of fabric 1 that no ACL entry grants anything.
 	rig := func(t *testing.T, sessionID uint16, eventPath im.ConcreteEventPath) (m *subscription.Manager, sub *subscription.Subscription, next func(what string) im.ReportData, t0 time.Time) {
 		t.Helper()
-		b := newStartedBridgeWithSnapshotter(t, manyTempSensorsSnapshotterForTest())
-		peerConn, peerSess, peerAddr := chunkTestPeer(t, b, sessionID)
+		b, nw := newStartedBridgeWithSnapshotterNet(t, manyTempSensorsSnapshotterForTest())
+		peerConn, peerSess, peerAddr := chunkTestPeer(t, b, nw, sessionID)
 		m = subscription.NewManager(subscription.Config{}, nil, nil)
 		b.AttachSubscriptionManager(m)
 		sub, err := m.Subscribe(subscription.SubscribeArgs{

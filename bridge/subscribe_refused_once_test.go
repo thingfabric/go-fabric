@@ -17,7 +17,7 @@ import (
 // end it a second time.
 func TestRefusedReportIsClosedByItsWaiterOnly(t *testing.T) {
 	t.Parallel()
-	b := newStartedBridge(t)
+	b, nw := newStartedBridgeNet(t)
 	m := subscription.NewManager(subscription.Config{}, nil, nil)
 	b.AttachSubscriptionManager(m)
 	attachPASETestPeer(t, b)
@@ -32,7 +32,7 @@ func TestRefusedReportIsClosedByItsWaiterOnly(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, peerAddr := newSubscribeTestPeer(t)
+	_, peerAddr := newSubscribeTestPeer(t, nw)
 	hdr := &message.Header{SessionID: paseTestSessionID, MessageCounter: 9}
 	proto := message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeStatusResponse, ExchangeID: exch, Initiator: false}
 	_ = b.absorbStatusResponse(peerAddr, hdr, proto, body)

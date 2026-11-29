@@ -21,7 +21,8 @@ import (
 func TestLivePeerSessionNewestByPeerActivity(t *testing.T) {
 	t.Parallel()
 	stamp := &stampClock{}
-	dev := startResumeDevice(t, newMemSubscriptionStore(), func(br *Bridge, sessions *operational.Manager) {
+	nw := newTestNet()
+	dev := startResumeDevice(t, nw, newMemSubscriptionStore(), func(br *Bridge, sessions *operational.Manager) {
 		onStampClock(br, sessions, stamp)
 	})
 	const (

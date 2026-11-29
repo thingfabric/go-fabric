@@ -20,8 +20,9 @@ import (
 func TestInitiatedSessionKeepsItsTransport(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		fab := newResumeFabric(t)
-		peer := newFakeController(t, fab)
-		dev := startResumeDevice(t, newMemSubscriptionStore(), func(br *Bridge, sessions *operational.Manager) {
+		nw := newTestNet()
+		peer := newFakeController(t, nw, fab)
+		dev := startResumeDevice(t, nw, newMemSubscriptionStore(), func(br *Bridge, sessions *operational.Manager) {
 			br.AttachCaseInitiatorProvider(resumeInitiatorProvider(fab, sessions))
 			br.AttachOperationalResolver(staticResolver{addr: peer.addr})
 		})

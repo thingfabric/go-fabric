@@ -293,21 +293,11 @@ func TestInitiatedHandshakeFailureUnreportedWhileSigma1IsUnacknowledged(t *testi
 func TestUnreportedRetransmissionEndsWithStop(t *testing.T) {
 	t.Parallel()
 	// The ACK pump runs only when its tracker is attached before Start.
-	b, err := New(wbEmptySnapshotter, mdns.NewNoop(), Config{Listen: "127.0.0.1:0"}, nil)
-	if err != nil {
-		t.Fatalf("New: %v", err)
-	}
-	b.AttachAckTracker(mrp.NewAckTracker(50 * time.Millisecond))
-	if err := b.Start(context.Background()); err != nil {
-		t.Fatalf("Start: %v", err)
-	}
-	t.Cleanup(func() { _ = b.Stop(context.Background()) })
-	peer, err := net.ListenUDP("udp", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: 0})
-	if err != nil {
-		t.Fatalf("ListenUDP: %v", err)
-	}
-	t.Cleanup(func() { _ = peer.Close() })
-	r := &unsecuredRig{b: b, peer: peer}
+	nw := newTestNet()
+	b := startOn(t, nw, wbEmptySnapshotter, mdns.NewNoop(), Config{Listen: "127.0.0.1:0"}, func(b *Bridge) {
+		b.AttachAckTracker(mrp.NewAckTracker(50 * time.Millisecond))
+	})
+	r := &unsecuredRig{b: b, peer: memPeer(t, nw), net: nw}
 	const x = 0x5200
 	paseFailsAtPake3(t, r, x, false)
 	// The Pake2 the failure left goes out again.

@@ -40,7 +40,7 @@ func (l kickLookup) RetransmitBaseInterval(id uint16, _ time.Time) (time.Duratio
 type kickRig struct {
 	b       *Bridge
 	clk     *clocktest.Fake
-	peer    *net.UDPConn
+	peer    deadlineConn
 	entry   *outboundEntry
 	ended   bool
 	sent    []byte

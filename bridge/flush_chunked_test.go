@@ -5,7 +5,6 @@ package bridge
 
 import (
 	"context"
-	"net"
 	"runtime"
 	"slices"
 	"testing"
@@ -50,11 +49,13 @@ func TestChunkedFlushAwaitsTheLastChunk(t *testing.T) {
 			}
 			ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 			defer cancel()
+			nw := newTestNet()
+			serveOn(t, b, nw)
 			if err := b.Start(ctx); err != nil {
 				t.Fatalf("Start: %v", err)
 			}
 			t.Cleanup(func() { _ = b.Stop(context.Background()) })
-			peerConn, peerSess, peerAddr := chunkTestPeer(t, b, sessionID)
+			peerConn, peerSess, peerAddr := chunkTestPeer(t, b, nw, sessionID)
 
 			report := im.ReportData{HasSubscription: true, SubscriptionID: 0x473}
 			attributes := 1
@@ -147,19 +148,16 @@ func TestChunkedFlushAwaitsTheLastChunk(t *testing.T) {
 // readFlushChunk reads one ReportData chunk the bridge sent to peerConn
 // and returns its exchange, its MoreChunkedMessages flag and its number
 // of event reports.
-func readFlushChunk(t *testing.T, peerConn *net.UDPConn, peerSess *channel.Session) (exchangeID uint16, more bool, events int) {
+func readFlushChunk(t *testing.T, peerConn deadlineConn, peerSess *channel.Session) (exchangeID uint16, more bool, events int) {
 	t.Helper()
 	buf := make([]byte, udp.MaxDatagramSize)
 	for {
 		if err := peerConn.SetReadDeadline(time.Now().Add(10 * time.Second)); err != nil {
 			t.Fatalf("SetReadDeadline: %v", err)
 		}
-		n, from, err := peerConn.ReadFromUDP(buf)
+		n, _, err := peerConn.ReadFromUDP(buf)
 		if err != nil {
 			t.Fatalf("no chunk: %v", err)
-		}
-		if port, ok := chunkPeerBridgePort.Load(peerConn); ok && from.Port != port.(int) {
-			continue // another test's traffic
 		}
 		hdr, hdrLen, err := message.UnmarshalHeader(buf[:n])
 		if err != nil {

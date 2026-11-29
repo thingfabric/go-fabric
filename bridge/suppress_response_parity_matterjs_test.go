@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/memnet"
 	"thingfabric.dev/go-fabric/tlv"
 	"thingfabric.dev/go-fabric/transport/message"
 	"thingfabric.dev/go-fabric/transport/mrp"
@@ -48,13 +49,9 @@ func encodeInvokeWith(t *testing.T, suppress, timed bool, paths ...im.ConcreteCo
 
 // dispatchReply dispatches one Interaction Model datagram and returns the
 // bridge's reply, nil when it sent none within the wait.
-func dispatchReply(t *testing.T, b *Bridge, opcode uint8, payload []byte, counter uint32) []byte {
+func dispatchReply(t *testing.T, b *Bridge, nw *memnet.Network, opcode uint8, payload []byte, counter uint32) []byte {
 	t.Helper()
-	peer, err := net.ListenUDP("udp", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: 0})
-	if err != nil {
-		t.Fatalf("ListenUDP: %v", err)
-	}
-	defer peer.Close()
+	peer := memPeer(t, nw)
 	buf := secureTestDatagram(t, b, buildProtocolHeader(im.InteractionModelProtocolID, opcode), payload)
 	_ = b.dispatch(context.Background(), buf, peer.LocalAddr().(*net.UDPAddr))
 	_ = peer.SetReadDeadline(time.Now().Add(400 * time.Millisecond))
@@ -68,7 +65,7 @@ func dispatchReply(t *testing.T, b *Bridge, opcode uint8, payload []byte, counte
 
 func TestParityMatterJS_SuppressResponseSuppressesErrorStatuses(t *testing.T) {
 	t.Parallel()
-	b := newStartedBridge(t)
+	b, nw := newStartedBridgeNet(t)
 	path := im.ConcreteCommandPath{Endpoint: 1, Cluster: 0x0006, Command: 0x02}
 	malformedInvoke := func(suppress bool) []byte {
 		// SuppressResponse readable, InvokeRequests not an array.
@@ -142,19 +139,19 @@ func TestParityMatterJS_SuppressResponseSuppressesErrorStatuses(t *testing.T) {
 		counter++
 		if c.status == suppressedOnly {
 			counter++
-			if reply := dispatchReply(t, b, c.opcode, c.payload(true), counter); reply != nil {
+			if reply := dispatchReply(t, b, nw, c.opcode, c.payload(true), counter); reply != nil {
 				t.Errorf("%s with SuppressResponse: the bridge sent a %d-byte reply, want none", c.name, len(reply))
 			}
 			continue
 		}
-		reply := dispatchReply(t, b, c.opcode, c.payload(false), counter)
+		reply := dispatchReply(t, b, nw, c.opcode, c.payload(false), counter)
 		if reply == nil {
 			t.Errorf("%s without SuppressResponse: no StatusResponse", c.name)
 		} else if got := decodeWriteChunkedStatusResponse(t, reply); got != c.status && c.status != anyStatus {
 			t.Errorf("%s without SuppressResponse: status %v, want %v", c.name, got, c.status)
 		}
 		counter++
-		if reply := dispatchReply(t, b, c.opcode, c.payload(true), counter); reply != nil {
+		if reply := dispatchReply(t, b, nw, c.opcode, c.payload(true), counter); reply != nil {
 			t.Errorf("%s with SuppressResponse: the bridge sent a %d-byte reply, want none", c.name, len(reply))
 		}
 	}
@@ -206,9 +203,9 @@ func TestSuppressResponseErrorPathsParityMatterJS(t *testing.T) {
 	// uses exchange 1), as the gate tests do.
 	t.Run("sends nothing for a suppressed invoke after the timed window expired", func(t *testing.T) {
 		t.Parallel()
-		b := newStartedBridge(t)
+		b, nw := newStartedBridgeNet(t)
 		b.routing.timedDeadlines.Store(timedKey{sessionID: paseTestSessionID, exchangeID: 1}, time.Now().Add(-time.Millisecond))
-		if reply := dispatchReply(t, b, im.OpcodeInvokeRequest, encodeInvokeWith(t, true, true, onOff), 1); reply != nil {
+		if reply := dispatchReply(t, b, nw, im.OpcodeInvokeRequest, encodeInvokeWith(t, true, true, onOff), 1); reply != nil {
 			t.Fatalf("the bridge sent a %d-byte reply, want none", len(reply))
 		}
 		if _, ok := b.routing.timedDeadlines.Load(timedKey{sessionID: paseTestSessionID, exchangeID: 1}); ok {
@@ -220,8 +217,8 @@ func TestSuppressResponseErrorPathsParityMatterJS(t *testing.T) {
 	// SuppressResponse is InvalidAction, not sent.
 	t.Run("sends nothing for a suppressed write rejected with InvalidAction", func(t *testing.T) {
 		t.Parallel()
-		b := newStartedBridge(t)
-		if reply := dispatchReply(t, b, im.OpcodeWriteRequest, encodeWriteChunkedTestRequest(t, true, false, true, nodeLabel), 1); reply != nil {
+		b, nw := newStartedBridgeNet(t)
+		if reply := dispatchReply(t, b, nw, im.OpcodeWriteRequest, encodeWriteChunkedTestRequest(t, true, false, true, nodeLabel), 1); reply != nil {
 			t.Fatalf("the bridge sent a %d-byte reply, want none", len(reply))
 		}
 	})
@@ -230,7 +227,7 @@ func TestSuppressResponseErrorPathsParityMatterJS(t *testing.T) {
 	// absent is answered — TimedRequestMismatch for its timed flag.
 	t.Run("answers a write without SuppressResponse", func(t *testing.T) {
 		t.Parallel()
-		b := newStartedBridge(t)
+		b, nw := newStartedBridgeNet(t)
 		enc := tlv.NewEncoder()
 		enc.StartStruct(tlv.AnonymousTag())
 		enc.PutBool(tlv.ContextTag(1), true) // TimedRequest, SuppressResponse absent
@@ -242,7 +239,7 @@ func TestSuppressResponseErrorPathsParityMatterJS(t *testing.T) {
 		_ = enc.EndContainer()
 		_ = enc.EndContainer()
 		body, _ := enc.Bytes()
-		reply := dispatchReply(t, b, im.OpcodeWriteRequest, body, 1)
+		reply := dispatchReply(t, b, nw, im.OpcodeWriteRequest, body, 1)
 		if reply == nil {
 			t.Fatal("no StatusResponse")
 		}
@@ -263,8 +260,8 @@ func TestSuppressResponseErrorPathsParityMatterJS(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
-			b := newStartedBridge(t)
-			reply := dispatchReply(t, b, c.opcode, unreadableSuppressResponse(), 1)
+			b, nw := newStartedBridgeNet(t)
+			reply := dispatchReply(t, b, nw, c.opcode, unreadableSuppressResponse(), 1)
 			if reply == nil {
 				t.Fatal("no reply")
 			}
@@ -312,9 +309,9 @@ func TestSuppressedRequestAcknowledgedParity(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
-			b, _ := onTimeBridge(t)
+			b, _, nw := onTimeBridge(t)
 			b.AttachAckTracker(mrp.NewAckTracker(time.Hour)) // attached after Start: no pump
-			p := newIMPeer(t, b)
+			p := newIMPeer(t, b, nw)
 			const x = 0x4301
 			var want []uint8
 			if c.first != nil {

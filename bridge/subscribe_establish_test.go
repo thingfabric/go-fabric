@@ -42,7 +42,7 @@ import (
 // The wait is keyed on the outbound datagram's own (session, exchange,
 // Initiator) triple, which is exactly what sendReplyOpts stamps
 // (reply.go:153) and what armStatusResponseWait registers.
-func answerReportChunks(b *Bridge, peerConn *net.UDPConn) <-chan uint8 {
+func answerReportChunks(b *Bridge, peerConn deadlineConn) <-chan uint8 {
 	opcodes := make(chan uint8, 8)
 	go func() {
 		defer close(opcodes)
@@ -63,7 +63,7 @@ func answerReportChunks(b *Bridge, peerConn *net.UDPConn) <-chan uint8 {
 // readSubscribeReply reads the next datagram the bridge sent to the peer
 // within d and returns its headers; on the PASE test session the reply is
 // sealed and is opened first.
-func readSubscribeReply(b *Bridge, peerConn *net.UDPConn, d time.Duration) (message.Header, message.ProtocolHeader, error) {
+func readSubscribeReply(b *Bridge, peerConn deadlineConn, d time.Duration) (message.Header, message.ProtocolHeader, error) {
 	_ = peerConn.SetReadDeadline(time.Now().Add(d))
 	rbuf := make([]byte, 1500)
 	n, _, err := peerConn.ReadFromUDP(rbuf)
@@ -115,12 +115,12 @@ func nextSubscribeOpcode(t *testing.T, opcodes <-chan uint8) uint8 {
 func TestHandleSubscribeRequest_MatchingPath_EstablishesAndReplies(t *testing.T) {
 	t.Parallel()
 	fake := &aclStoreFake{} // PASE bypasses ACL entirely; empty entries is fine.
-	b := newACLTestBridge(t, fake)
+	b, nw := newACLTestBridgeNet(t, fake)
 	mgr := subscription.NewManager(subscription.Config{}, nil, nil)
 	b.AttachSubscriptionManager(mgr)
 	attachPASETestPeer(t, b) // the PASE auth mode, not fabric 0, grants (W2-sec-03)
 
-	peerConn, peerAddr := newSubscribeTestPeer(t)
+	peerConn, peerAddr := newSubscribeTestPeer(t, nw)
 	hdr := &message.Header{SessionID: paseTestSessionID, MessageCounter: 102}
 	proto := message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeSubscribeRequest, ExchangeID: 1}
 	req := im.SubscribeRequest{
@@ -161,12 +161,12 @@ func TestHandleSubscribeRequest_MatchingPath_EstablishesAndReplies(t *testing.T)
 // SubscribeResponse is never sent.
 func TestHandleSubscribeRequest_PrimingReportRefused_EstablishesNothing(t *testing.T) {
 	t.Parallel()
-	b := newACLTestBridge(t, &aclStoreFake{})
+	b, nw := newACLTestBridgeNet(t, &aclStoreFake{})
 	mgr := subscription.NewManager(subscription.Config{}, nil, nil)
 	b.AttachSubscriptionManager(mgr)
 	attachPASETestPeer(t, b)
 
-	peerConn, peerAddr := newSubscribeTestPeer(t)
+	peerConn, peerAddr := newSubscribeTestPeer(t, nw)
 	hdr := &message.Header{SessionID: paseTestSessionID, MessageCounter: 102}
 	proto := message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeSubscribeRequest, ExchangeID: 1}
 	req := im.SubscribeRequest{
@@ -224,7 +224,7 @@ func TestHandleSubscribeRequest_PrimingReportRefused_EstablishesNothing(t *testi
 func TestHandleSubscribeRequest_DataVersionFilterFullSuppression_StillEstablishes(t *testing.T) {
 	t.Parallel()
 	fake := &aclStoreFake{}
-	b := newACLTestBridge(t, fake)
+	b, nw := newACLTestBridgeNet(t, fake)
 	mgr := subscription.NewManager(subscription.Config{}, nil, nil)
 	b.AttachSubscriptionManager(mgr)
 
@@ -248,7 +248,7 @@ func TestHandleSubscribeRequest_DataVersionFilterFullSuppression_StillEstablishe
 		t.Fatalf("precondition: AccessControl DataVersion = %d, want > 1", dv)
 	}
 
-	peerConn, peerAddr := newSubscribeTestPeer(t)
+	peerConn, peerAddr := newSubscribeTestPeer(t, nw)
 	hdr := &message.Header{SessionID: paseTestSessionID, MessageCounter: 103}
 	proto := message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeSubscribeRequest, ExchangeID: 1}
 	req := im.SubscribeRequest{

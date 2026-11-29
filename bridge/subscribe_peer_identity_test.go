@@ -66,7 +66,7 @@ func TestSubscribeAttributesToTheSessionPeerNotTheHeader(t *testing.T) {
 		bridgeNode, nodeA, nodeB uint64 = 0x1111, 0xAAAA, 0xBBBB
 		sessA, sessB             uint16 = 10, 11
 	)
-	b := newStartedBridgeWithSnapshotter(t, manyTempSensorsSnapshotterForTest())
+	b, nw := newStartedBridgeWithSnapshotterNet(t, manyTempSensorsSnapshotterForTest())
 	b.chunkStatusResponseTimeoutOverride = time.Minute
 	bA, pA := identityTestPair(t, bridgeNode, nodeA, 0x10, 0x20)
 	bB, _ := identityTestPair(t, bridgeNode, nodeB, 0x30, 0x40)
@@ -84,7 +84,7 @@ func TestSubscribeAttributesToTheSessionPeerNotTheHeader(t *testing.T) {
 	}
 	t.Cleanup(func() { b.SessionClosed(sessA) }) // ends the attacker's priming wait
 
-	conn, _ := newSubscribeTestPeer(t)
+	conn, _ := newSubscribeTestPeer(t, nw)
 	bridgeAddr, err := net.ResolveUDPAddr("udp4", b.LocalAddr())
 	if err != nil {
 		t.Fatal(err)

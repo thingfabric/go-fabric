@@ -12,6 +12,7 @@ import (
 
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
+	"thingfabric.dev/go-fabric/internal/memnet"
 	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/tlv"
 	"thingfabric.dev/go-fabric/transport/message"
@@ -27,7 +28,7 @@ import (
 // session and its address.
 type chunkWaitPeer struct {
 	id   uint16
-	conn *net.UDPConn
+	conn deadlineConn
 	sess *channel.Session
 	addr *net.UDPAddr
 }
@@ -48,12 +49,12 @@ func (l pasePeersLookup) IsPASE(id uint16) (pase, ok bool) {
 
 // chunkWaitPeers wires one PASE session per id onto b, each with its own
 // peer socket.
-func chunkWaitPeers(t *testing.T, b *Bridge, ids ...uint16) []chunkWaitPeer {
+func chunkWaitPeers(t *testing.T, b *Bridge, n *memnet.Network, ids ...uint16) []chunkWaitPeer {
 	t.Helper()
 	lookup := pasePeersLookup{}
 	peers := make([]chunkWaitPeer, 0, len(ids))
 	for _, id := range ids {
-		conn, peerSess, addr := chunkTestPeer(t, b, id)
+		conn, peerSess, addr := chunkTestPeer(t, b, n, id)
 		b.mu.RLock()
 		bridgeSess, ok := b.sessions.Lookup(id)
 		b.mu.RUnlock()
@@ -97,9 +98,9 @@ func wildcardRead(t *testing.T, p chunkWaitPeer, exchange uint16) []byte {
 // budget until its wait ended, so one peer could fill the budget.
 func TestChunkWaitsOfOneSessionAreBounded(t *testing.T) {
 	t.Parallel()
-	b := newStartedBridgeWithSnapshotter(t, manyTempSensorsSnapshotterForTest())
+	b, nw := newStartedBridgeWithSnapshotterNet(t, manyTempSensorsSnapshotterForTest())
 	b.chunkStatusResponseTimeoutOverride = time.Minute // only the bound can answer in time
-	peers := chunkWaitPeers(t, b, 61, 62)
+	peers := chunkWaitPeers(t, b, nw, 61, 62)
 	a, other := peers[0], peers[1]
 
 	const extra = 2
@@ -140,9 +141,9 @@ func TestChunkWaitsOfOneSessionAreBounded(t *testing.T) {
 // for the handlers in flight no longer runs out the chunk bound.
 func TestStopEndsPendingChunkWaits(t *testing.T) {
 	t.Parallel()
-	b := newStartedBridgeWithSnapshotter(t, manyTempSensorsSnapshotterForTest())
+	b, nw := newStartedBridgeWithSnapshotterNet(t, manyTempSensorsSnapshotterForTest())
 	b.chunkStatusResponseTimeoutOverride = time.Minute
-	a := chunkWaitPeers(t, b, 63)[0]
+	a := chunkWaitPeers(t, b, nw, 63)[0]
 	for i := range 2 {
 		sendToBridge(t, b, a, wildcardRead(t, a, uint16(0x3300+i)))
 	}
@@ -172,9 +173,9 @@ func TestStopEndsPendingChunkWaits(t *testing.T) {
 // chunk waits of its handlers at once.
 func TestSessionCloseEndsItsChunkWaits(t *testing.T) {
 	t.Parallel()
-	b := newStartedBridgeWithSnapshotter(t, manyTempSensorsSnapshotterForTest())
+	b, nw := newStartedBridgeWithSnapshotterNet(t, manyTempSensorsSnapshotterForTest())
 	b.chunkStatusResponseTimeoutOverride = time.Minute
-	a := chunkWaitPeers(t, b, 64)[0]
+	a := chunkWaitPeers(t, b, nw, 64)[0]
 
 	done := make(chan error, 1)
 	go func() { done <- b.dispatch(context.Background(), wildcardRead(t, a, 0x3400), a.addr) }()
@@ -199,9 +200,9 @@ func TestSessionCloseEndsItsChunkWaits(t *testing.T) {
 // still priming ends the wait of the handler streaming its priming report.
 func TestSubscriptionCloseEndsItsPrimingWait(t *testing.T) {
 	t.Parallel()
-	b := newStartedBridgeWithSnapshotter(t, manyTempSensorsSnapshotterForTest())
+	b, nw := newStartedBridgeWithSnapshotterNet(t, manyTempSensorsSnapshotterForTest())
 	b.chunkStatusResponseTimeoutOverride = time.Minute
-	a := chunkWaitPeers(t, b, 65)[0]
+	a := chunkWaitPeers(t, b, nw, 65)[0]
 	mgr := subscription.NewManager(subscription.Config{}, b.SubscriptionReporter(), nil)
 	b.AttachSubscriptionManager(mgr)
 
@@ -263,9 +264,9 @@ func TestReestablishPrimingWaitEnds(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
-			b := newStartedBridge(t)
+			b, nw := newStartedBridgeNet(t)
 			b.chunkStatusResponseTimeoutOverride = time.Minute
-			p := chunkWaitPeers(t, b, 65)[0]
+			p := chunkWaitPeers(t, b, nw, 65)[0]
 			target := subTarget{src: p.addr, sessionID: p.id, exchangeID: 0x3500}
 			reports := make([]im.AttributeReport, 200)
 			for i := range reports {
@@ -303,7 +304,7 @@ func TestReestablishPrimingWaitEnds(t *testing.T) {
 // bound (R2-P6-bound-0809).
 func TestChunkWaitsBoundTheBatchInvoke(t *testing.T) {
 	t.Parallel()
-	b := newStartedBridge(t)
+	b, nw := newStartedBridgeNet(t)
 	for range maxChunkWaitsPerSession {
 		if !b.routing.chunkWaits.claim(paseTestSessionID, 0, 0) {
 			t.Fatal("a claim below the bound was refused")
@@ -322,7 +323,7 @@ func TestChunkWaitsBoundTheBatchInvoke(t *testing.T) {
 			ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeInvokeRequest,
 			ExchangeID: exchange, Initiator: true,
 		}.Marshal()
-		got, ok := dispatchInvokeCapture(t, b, secureTestDatagram(t, b, proto, payload), 2*time.Second)
+		got, ok := dispatchInvokeCapture(t, b, nw, secureTestDatagram(t, b, proto, payload), 2*time.Second)
 		if !ok {
 			t.Fatalf("the invoke on exchange %#x was not answered", exchange)
 		}

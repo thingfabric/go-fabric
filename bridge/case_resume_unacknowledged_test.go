@@ -47,7 +47,7 @@ func newResumeRig(t *testing.T, provided bool) (rr *resumeRig, sigma1 []byte) {
 	} else {
 		r.b.AttachCaseHandler(adapter())
 	}
-	return &resumeRig{r: r, clk: clk, reg: reg, p: newPipelinePeer(t, r.b, 0xD00D)}, sigma1Bytes
+	return &resumeRig{r: r, clk: clk, reg: reg, p: newPipelinePeer(t, r.b, r.net, 0xD00D)}, sigma1Bytes
 }
 
 // giveUp moves the clock past every retransmission of what the bridge

@@ -25,8 +25,9 @@ func TestFabricUpdateAbortsPendingInitiation(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		fab := newResumeFabric(t)
-		silent := silentPeer(t)
-		dev := startResumeDevice(t, newMemSubscriptionStore(), func(br *Bridge, sessions *operational.Manager) {
+		nw := newTestNet()
+		silent := silentPeer(t, nw)
+		dev := startResumeDevice(t, nw, newMemSubscriptionStore(), func(br *Bridge, sessions *operational.Manager) {
 			br.AttachCaseInitiatorProvider(resumeInitiatorProvider(fab, sessions))
 			br.AttachOperationalResolver(staticResolver{addr: silent})
 		})

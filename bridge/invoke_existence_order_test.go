@@ -36,12 +36,8 @@ func TestDispatchInvoke_ExistenceBeforePayload(t *testing.T) {
 		{1, im.StatusUnsupportedCluster},
 		{9, im.StatusUnsupportedEndpoint},
 	} {
-		b := newStartedBridge(t)
-		peerConn, err := net.ListenUDP("udp", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: 0})
-		if err != nil {
-			t.Fatalf("ListenUDP: %v", err)
-		}
-		t.Cleanup(func() { _ = peerConn.Close() })
+		b, nw := newStartedBridgeNet(t)
+		peerConn := memPeer(t, nw)
 		peerAddr, _ := peerConn.LocalAddr().(*net.UDPAddr)
 
 		enc := tlv.NewEncoder()

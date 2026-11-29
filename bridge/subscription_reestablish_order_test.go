@@ -130,8 +130,9 @@ func TestReestablishTriesTheNewestFirst(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		fab := newResumeFabric(t)
 		st := &savedOrderStore{}
-		ctrl := newFakeController(t, fab)
-		run1 := startResumeDevice(t, st, nil)
+		nw := newTestNet()
+		ctrl := newFakeController(t, nw, fab)
+		run1 := startResumeDevice(t, nw, st, nil)
 		ctrl.setBridge(run1.addr(t))
 
 		subA := subscribeOverCASE(t, run1, ctrl)
@@ -161,7 +162,7 @@ func TestReestablishTriesTheNewestFirst(t *testing.T) {
 		}
 		ctrl.mu.Unlock()
 
-		run2 := startResumeDevice(t, st, func(br *Bridge, sessions *operational.Manager) {
+		run2 := startResumeDevice(t, nw, st, func(br *Bridge, sessions *operational.Manager) {
 			br.AttachCaseInitiatorProvider(resumeInitiatorProvider(fab, sessions))
 			br.AttachOperationalResolver(staticResolver{addr: ctrl.addr})
 		})
@@ -186,8 +187,9 @@ func TestReestablishKeepsTheCreationOrder(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		fab := newResumeFabric(t)
 		st := &savedOrderStore{}
-		ctrl := newFakeController(t, fab)
-		run1 := startResumeDevice(t, st, nil)
+		nw := newTestNet()
+		ctrl := newFakeController(t, nw, fab)
+		run1 := startResumeDevice(t, nw, st, nil)
 		ctrl.setBridge(run1.addr(t))
 
 		subA := subscribeOverCASE(t, run1, ctrl)
@@ -199,7 +201,7 @@ func TestReestablishKeepsTheCreationOrder(t *testing.T) {
 		st.awaitSaved(t, subA, subB)
 		run1.stop()
 
-		run2 := startResumeDevice(t, st, func(br *Bridge, sessions *operational.Manager) {
+		run2 := startResumeDevice(t, nw, st, func(br *Bridge, sessions *operational.Manager) {
 			br.AttachCaseInitiatorProvider(resumeInitiatorProvider(fab, sessions))
 			br.AttachOperationalResolver(staticResolver{addr: ctrl.addr})
 		})
@@ -259,7 +261,8 @@ func TestPersistedOrderIsTheActivationOrder(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		fab := newResumeFabric(t)
 		st := &savedOrderStore{}
-		ctrl := newFakeController(t, fab)
+		nw := newTestNet()
+		ctrl := newFakeController(t, nw, fab)
 		park := &parkFirstSubscribe{parked: make(chan struct{}), release: make(chan struct{})}
 		released := false
 		release := func() {
@@ -269,7 +272,7 @@ func TestPersistedOrderIsTheActivationOrder(t *testing.T) {
 			}
 		}
 		t.Cleanup(release)
-		run1 := startResumeDevice(t, st, func(br *Bridge, _ *operational.Manager) {
+		run1 := startResumeDevice(t, nw, st, func(br *Bridge, _ *operational.Manager) {
 			br.logger = slog.New(park)
 		})
 		ctrl.setBridge(run1.addr(t))
@@ -305,15 +308,16 @@ func TestReestablishStopsWithTheBridge(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		fab := newResumeFabric(t)
 		st := &savedOrderStore{}
-		ctrl := newFakeController(t, fab)
-		run1 := startResumeDevice(t, st, nil)
+		nw := newTestNet()
+		ctrl := newFakeController(t, nw, fab)
+		run1 := startResumeDevice(t, nw, st, nil)
 		ctrl.setBridge(run1.addr(t))
 		subA := subscribeOverCASE(t, run1, ctrl)
 		subB := subscribeAgainOverCASE(t, ctrl)
 		st.awaitSaved(t, subA, subB)
 		run1.stop()
 
-		run2 := startResumeDevice(t, st, func(br *Bridge, sessions *operational.Manager) {
+		run2 := startResumeDevice(t, nw, st, func(br *Bridge, sessions *operational.Manager) {
 			br.AttachCaseInitiatorProvider(resumeInitiatorProvider(fab, sessions))
 			br.AttachOperationalResolver(staticResolver{addr: ctrl.addr})
 		})

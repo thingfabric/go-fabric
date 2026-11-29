@@ -39,8 +39,8 @@ func TestPASEMessagesOfOtherHandshakesLeaveAPairingInProgressAlone(t *testing.T)
 	})
 	r.b.AttachPaseHandlerProvider(provider.Resolve)
 
-	commissioner := newPipelinePeer(t, r.b, 0xC0FFEE)
-	other := newPipelinePeer(t, r.b, 0xBAD0BAD0)
+	commissioner := newPipelinePeer(t, r.b, r.net, 0xC0FFEE)
+	other := newPipelinePeer(t, r.b, r.net, 0xBAD0BAD0)
 	const paseExchange = uint16(0x0101)
 	initRand := make([]byte, spake2.PBKDFRandomSize)
 	if _, err := rand.Read(initRand); err != nil {

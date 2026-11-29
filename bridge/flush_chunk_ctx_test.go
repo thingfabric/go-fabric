@@ -36,11 +36,13 @@ func TestFlushChunkWaitEndsWithItsContext(t *testing.T) {
 	}
 	testCtx, testCancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer testCancel()
+	nw := newTestNet()
+	serveOn(t, b, nw)
 	if err := b.Start(testCtx); err != nil {
 		t.Fatalf("Start: %v", err)
 	}
 	t.Cleanup(func() { _ = b.Stop(context.Background()) })
-	peerConn, peerSess, peerAddr := chunkTestPeer(t, b, sessionID)
+	peerConn, peerSess, peerAddr := chunkTestPeer(t, b, nw, sessionID)
 
 	var paths []im.ConcreteAttributePath
 	for _, ep := range b.Topology().Endpoints {

@@ -49,7 +49,7 @@ func TestSubscriptionNamingThisNodeReportsChanges(t *testing.T) {
 	if err != nil {
 		t.Fatalf("channel.New: %v", err)
 	}
-	b := newStartedBridge(t)
+	b, nw := newStartedBridgeNet(t)
 	b.AttachSessionLookup(fabricSessionLookup{id: sessionID, sess: sess})
 	reported := make(chan []im.ConcreteAttributePath, 4)
 	mgr := subscription.NewManager(subscription.Config{}, func(_ context.Context, _ *subscription.Subscription, paths []im.ConcreteAttributePath) {
@@ -57,7 +57,7 @@ func TestSubscriptionNamingThisNodeReportsChanges(t *testing.T) {
 	}, nil)
 	b.AttachSubscriptionManager(mgr)
 
-	_, peerAddr := newSubscribeTestPeer(t)
+	_, peerAddr := newSubscribeTestPeer(t, nw)
 	hdr := &message.Header{SessionID: sessionID, MessageCounter: 7}
 	proto := message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeSubscribeRequest, ExchangeID: 7}
 	req := im.SubscribeRequest{
@@ -110,7 +110,7 @@ func TestSubscriptionNamingAnotherNodeReportsNoChange(t *testing.T) {
 	if err != nil {
 		t.Fatalf("channel.New: %v", err)
 	}
-	b := newStartedBridge(t)
+	b, nw := newStartedBridgeNet(t)
 	b.AttachSessionLookup(fabricSessionLookup{id: sessionID, sess: sess})
 	reported := make(chan []im.ConcreteAttributePath, 4)
 	mgr := subscription.NewManager(subscription.Config{}, func(_ context.Context, _ *subscription.Subscription, paths []im.ConcreteAttributePath) {
@@ -118,7 +118,7 @@ func TestSubscriptionNamingAnotherNodeReportsNoChange(t *testing.T) {
 	}, nil)
 	b.AttachSubscriptionManager(mgr)
 
-	_, peerAddr := newSubscribeTestPeer(t)
+	_, peerAddr := newSubscribeTestPeer(t, nw)
 	hdr := &message.Header{SessionID: sessionID, MessageCounter: 7}
 	proto := message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeSubscribeRequest, ExchangeID: 8}
 	req := im.SubscribeRequest{

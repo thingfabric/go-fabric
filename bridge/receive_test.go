@@ -18,6 +18,7 @@ import (
 
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/memnet"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/tlv"
@@ -53,33 +54,28 @@ func wbEmptySnapshotter(ctx context.Context) (*endpoint.Topology, error) {
 // ─── helpers ─────────────────────────────────────────────────────────────
 
 // newStartedBridge constructs and starts a Bridge suitable for white-box
-// dispatch testing.
+// dispatch testing, on an in-memory network of its own: for a test that
+// reaches the bridge by dispatch and reads no socket. A test with peers
+// takes the network too ([newStartedBridgeNet]).
 func newStartedBridge(t *testing.T) *Bridge {
 	t.Helper()
-	b, err := New(
-		wbEmptySnapshotter,
-		mdns.NewNoop(),
-		Config{
-			// 127.0.0.1, where the tests reach it: a wildcard bind may share
-			// its port with another socket on 127.0.0.1 (owned_socket_test.go).
-			Listen: "127.0.0.1:0",
-		},
-		nil,
-	)
-	if err != nil {
-		t.Fatalf("New: %v", err)
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
-	if err := b.Start(ctx); err != nil {
-		t.Fatalf("Start: %v", err)
-	}
-	t.Cleanup(func() {
-		stopCtx, stopCancel := context.WithTimeout(context.Background(), 2*time.Second)
-		defer stopCancel()
-		_ = b.Stop(stopCtx)
-	})
+	b, _ := newStartedBridgeNet(t)
 	return b
+}
+
+// newStartedBridgeNet is [newStartedBridge] and the bridge's network,
+// where the test's peers open ([memPeer]).
+func newStartedBridgeNet(t *testing.T) (*Bridge, *memnet.Network) {
+	t.Helper()
+	n := newTestNet()
+	return newStartedBridgeOn(t, n), n
+}
+
+// newStartedBridgeOn is [newStartedBridge] serving n, for a test with
+// several bridges on one network.
+func newStartedBridgeOn(t *testing.T, n *memnet.Network) *Bridge {
+	t.Helper()
+	return startOn(t, n, wbEmptySnapshotter, mdns.NewNoop(), Config{Listen: "127.0.0.1:0"}, nil)
 }
 
 // buildHeader encodes a minimal Matter message header with the given
@@ -437,16 +433,9 @@ func TestAttachSessionLookup_NilRevertsToNoop(t *testing.T) {
 // ExchangeManager.ts:391-412 (a security mismatch opens no exchange).
 func TestDispatch_IMReadRoutes(t *testing.T) {
 	t.Parallel()
-	b := newStartedBridge(t)
-	peerConn, err := net.ListenUDP("udp", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: 0})
-	if err != nil {
-		t.Fatalf("ListenUDP: %v", err)
-	}
-	t.Cleanup(func() { _ = peerConn.Close() })
-	peerAddr, ok := peerConn.LocalAddr().(*net.UDPAddr)
-	if !ok {
-		t.Fatalf("unexpected peer addr type %T", peerConn.LocalAddr())
-	}
+	b, nw := newStartedBridgeNet(t)
+	peerConn := memPeer(t, nw)
+	peerAddr := peerConn.UDPAddr()
 	proto := buildProtocolHeader(im.InteractionModelProtocolID, im.OpcodeReadRequest)
 	payload := buildIMReadRequestPayload(t)
 
@@ -482,8 +471,8 @@ func TestDispatch_IMResponseOpcodeIsUnsupported(t *testing.T) {
 // responder on an exchange nothing waits for (dropped, no reply).
 func assertUnsupportedOpcodeAnswered(t *testing.T, opcode uint8, sessionID uint16) {
 	t.Helper()
-	b := newStartedBridge(t)
-	peerConn, peerSess, peerAddr := chunkTestPeer(t, b, sessionID)
+	b, nw := newStartedBridgeNet(t)
+	peerConn, peerSess, peerAddr := chunkTestPeer(t, b, nw, sessionID)
 	request := encryptIMFromPeer(t, peerSess, sessionID, message.ProtocolHeader{
 		Opcode: opcode, ExchangeID: 0x2300, Initiator: true,
 	}, []byte{0x15, 0x18})
@@ -525,17 +514,10 @@ func assertUnsupportedOpcodeAnswered(t *testing.T, opcode uint8, sessionID uint1
 // path exercised here.
 func TestDispatch_IMSubscribeReplies(t *testing.T) {
 	t.Parallel()
-	b := newStartedBridge(t)
+	b, nw := newStartedBridgeNet(t)
 
-	peerConn, err := net.ListenUDP("udp", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: 0})
-	if err != nil {
-		t.Fatalf("ListenUDP: %v", err)
-	}
-	t.Cleanup(func() { _ = peerConn.Close() })
-	peerAddr, ok := peerConn.LocalAddr().(*net.UDPAddr)
-	if !ok {
-		t.Fatalf("unexpected peer addr type %T", peerConn.LocalAddr())
-	}
+	peerConn := memPeer(t, nw)
+	peerAddr := peerConn.UDPAddr()
 
 	proto := buildProtocolHeader(im.InteractionModelProtocolID, im.OpcodeSubscribeRequest)
 	payload := buildIMSubscribeRequestPayload(t)

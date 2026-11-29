@@ -54,7 +54,7 @@ func TestCASEMessagesThatStartNoHandshakeBuildNoAdapter(t *testing.T) {
 		return NewCaseAdapter(sigma.NewResponder(nil, caseTestVerifier{}, 1))
 	})
 	r.b.AttachCaseHandlerProvider(provider.Resolve)
-	peer := newPipelinePeer(t, r.b, 0xBAD0BAD0)
+	peer := newPipelinePeer(t, r.b, r.net, 0xBAD0BAD0)
 	for i := range 32 {
 		_ = peer.send(mrp.SCOpcodeSigma3, uint16(0x4000+i), []byte{0x15, 0x18}, nil)
 		_ = peer.send(mrp.SCOpcodeSigma2Resume, uint16(0x5000+i), []byte{0x15, 0x18}, nil)
@@ -77,7 +77,7 @@ func TestPASEMessagesThatStartNoHandshakeBuildNoAdapter(t *testing.T) {
 		return newPaseAdapterWithVerifier(t)
 	})
 	r.b.AttachPaseHandlerProvider(provider.Resolve)
-	peer := newPipelinePeer(t, r.b, 0xBAD0BAD0)
+	peer := newPipelinePeer(t, r.b, r.net, 0xBAD0BAD0)
 	_ = peer.send(mrp.SCOpcodePake1, 0x4000, []byte{0x15, 0x18}, nil)
 	_ = peer.send(mrp.SCOpcodePake3, 0x4001, []byte{0x15, 0x18}, nil)
 	if got := built.Load(); got != 0 {
@@ -104,7 +104,7 @@ func TestPASEContinuationsThatStartNoHandshakeAreDroppedOnTheSingleton(t *testin
 	factory := newVerifierFactory(t, &made)
 	a := NewPaseAdapterWithFactory(factory)
 	r.b.AttachPaseHandler(a)
-	peer := newPipelinePeer(t, r.b, 0xBAD0BAD0)
+	peer := newPipelinePeer(t, r.b, r.net, 0xBAD0BAD0)
 	_ = peer.send(mrp.SCOpcodePake1, 0x4000, []byte{0x15, 0x18}, nil)
 	_ = peer.send(mrp.SCOpcodePake3, 0x4001, []byte{0x15, 0x18}, nil)
 	requireAcknowledgedOnly(t, r.b, 0x4000, "a Pake1 without a PBKDFParamRequest")

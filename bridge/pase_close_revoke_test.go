@@ -45,14 +45,8 @@ func revokePASEDevice(t *testing.T) (dev *resumeDevice, w *CommissioningWindow, 
 // device starts.
 func revokePASEDeviceWith(t *testing.T, configure func(*Bridge, *operational.Manager)) (dev *resumeDevice, w *CommissioningWindow, sid, peerSID uint16, peer revokePeer) {
 	t.Helper()
-	dev = startResumeDevice(t, newMemSubscriptionStore(), configure)
-	var conn deadlineConn
-	if bubbleNet(t) != nil {
-		conn = memPeer(t)
-	} else {
-		kernel, _ := newSubscribeTestPeer(t)
-		conn = kernel
-	}
+	dev = startResumeDevice(t, newTestNet(), newMemSubscriptionStore(), configure)
+	conn := memPeer(t, dev.net)
 	const (
 		peerSessionID = uint16(0x0E07)
 		bridgeNodeID  = uint64(1)

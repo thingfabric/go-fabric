@@ -95,11 +95,7 @@ func TestReceive_ReplayDoesNotMoveExchangeAckRoute(t *testing.T) {
 		t.Fatal(err)
 	}
 	peer, _ := h.conn.LocalAddr().(*net.UDPAddr)
-	replayer, err := net.ListenUDP("udp", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: 0})
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = replayer.Close() })
+	replayer := memPeer(t, h.net)
 
 	h.bridge.handleDatagram(append([]byte(nil), datagram...), peer)
 	replayerAddr, _ := replayer.LocalAddr().(*net.UDPAddr)
@@ -112,7 +108,7 @@ func TestReceive_ReplayDoesNotMoveExchangeAckRoute(t *testing.T) {
 
 // receivesAckFor reads conn until a standalone acknowledgement of counter
 // arrives (true) or the read deadline passes (false).
-func receivesAckFor(t *testing.T, h *secureHarness, conn *net.UDPConn, counter uint32) bool {
+func receivesAckFor(t *testing.T, h *secureHarness, conn deadlineConn, counter uint32) bool {
 	t.Helper()
 	buf := make([]byte, 1500)
 	_ = conn.SetReadDeadline(time.Now().Add(2 * time.Second))

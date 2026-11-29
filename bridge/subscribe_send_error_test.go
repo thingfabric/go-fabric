@@ -43,8 +43,8 @@ func oneEventReport() []im.EventReport {
 func TestReportSubscriptionEventsSurvivesTransientSendError(t *testing.T) {
 	t.Parallel()
 	const liveSessionID uint16 = 73
-	b := newStartedBridge(t)
-	peerConn, peerSess, peerAddr := chunkTestPeer(t, b, liveSessionID)
+	b, nw := newStartedBridgeNet(t)
+	peerConn, peerSess, peerAddr := chunkTestPeer(t, b, nw, liveSessionID)
 
 	const subID uint32 = 8383
 	// Point the target at a session the lookup does not know: the send
@@ -87,8 +87,8 @@ func TestReportSubscriptionEventsSurvivesTransientSendError(t *testing.T) {
 func TestReportSubscriptionEventsEvictsAfterSendErrorCap(t *testing.T) {
 	t.Parallel()
 	const sessionID uint16 = 74
-	b := newStartedBridge(t)
-	_, _, peerAddr := chunkTestPeer(t, b, sessionID)
+	b, nw := newStartedBridgeNet(t)
+	_, _, peerAddr := chunkTestPeer(t, b, nw, sessionID)
 
 	const subID uint32 = 8484
 	b.routing.subTargets.Store(subID, subTarget{

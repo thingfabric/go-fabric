@@ -47,8 +47,9 @@ func readCloseSessionTargets(t *testing.T, peer deadlineConn) []uint16 {
 func TestCloseFabricSessionsExcept_TellsEachOtherSession(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
-		dev := startResumeDevice(t, newMemSubscriptionStore(), nil)
-		peer := memPeer(t)
+		nw := newTestNet()
+		dev := startResumeDevice(t, nw, newMemSubscriptionStore(), nil)
+		peer := memPeer(t, nw)
 		peerAddr := peer.UDPAddr()
 		const (
 			invoking = uint16(0x0F01)
@@ -94,8 +95,9 @@ func TestCloseFabricSessionsExcept_TellsEachOtherSession(t *testing.T) {
 func TestEmitFabricRemovedContext_InvokingSessionLast(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
-		dev := startResumeDevice(t, newMemSubscriptionStore(), nil)
-		peer := memPeer(t)
+		nw := newTestNet()
+		dev := startResumeDevice(t, nw, newMemSubscriptionStore(), nil)
+		peer := memPeer(t, nw)
 		peerAddr := peer.UDPAddr()
 		const (
 			invoking = uint16(0x1101)
@@ -163,8 +165,9 @@ func TestCloseFabricSessionsExcept_WithoutCapability(t *testing.T) {
 func TestCloseFabricSessionsAfterUpdate_ClosesTheInvokingSessionToo(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
-		dev := startResumeDevice(t, newMemSubscriptionStore(), nil)
-		peer := memPeer(t)
+		nw := newTestNet()
+		dev := startResumeDevice(t, nw, newMemSubscriptionStore(), nil)
+		peer := memPeer(t, nw)
 		peerAddr := peer.UDPAddr()
 		const (
 			invoking = uint16(0x0E01)
@@ -201,7 +204,8 @@ func (e establishedReporter) establishedSession() (uint16, bool) { return uint16
 // CaseServer.ts:175-176, :316-317).
 func TestSettleHandshake_BindsUDPSessionAtEstablishment(t *testing.T) {
 	t.Parallel()
-	dev := startResumeDevice(t, newMemSubscriptionStore(), nil)
+	nw := newTestNet()
+	dev := startResumeDevice(t, nw, newMemSubscriptionStore(), nil)
 	src := &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: 47000}
 	ok := mrp.EncodeStatusReport(mrp.SCStatusGeneralSuccess, uint32(mrp.SecureChannelProtocolID), 0, nil)
 	dev.br.settleHandshake(src, onExchange(0x51), establishedReporter(0x0D01), mrp.SCOpcodeStatusReport, ok, nil)

@@ -101,7 +101,7 @@ func TestCASEResumeSecondSigma1FailsTheFirstWait(t *testing.T) {
 			} else {
 				r.b.AttachCaseHandler(adapter())
 			}
-			p := newPipelinePeer(t, r.b, 0xD00D)
+			p := newPipelinePeer(t, r.b, r.net, 0xD00D)
 			if err := p.send(mrp.SCOpcodeSigma1, 0x0400, first, nil); err != nil {
 				t.Fatal(err)
 			}

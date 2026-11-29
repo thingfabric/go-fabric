@@ -58,11 +58,11 @@ func TestReportOfAClosedSubscriptionLeavesNoRecords(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			const sessionID uint16 = 94
-			b := newStartedBridge(t)
+			b, nw := newStartedBridgeNet(t)
 			b.AttachAckTracker(mrp.NewAckTracker(0))
 			mgr := subscription.NewManager(subscription.Config{}, nil, nil)
 			b.AttachSubscriptionManager(mgr)
-			peerConn, peerSess, peerAddr := chunkTestPeer(t, b, sessionID)
+			peerConn, peerSess, peerAddr := chunkTestPeer(t, b, nw, sessionID)
 
 			paths := []im.ConcreteAttributePath{
 				{Endpoint: 0, Cluster: 0x001D, Attribute: 0x0000, HasEndpoint: true, HasCluster: true, HasAttribute: true},

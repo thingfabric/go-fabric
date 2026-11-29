@@ -22,8 +22,9 @@ func TestDeniedSubscriberDrivesNoServerRead(t *testing.T) {
 		aclCluster := uint32(0x001F)
 		srv := &countingOnOff{}
 		st := newMemSubscriptionStore()
-		ctrl := newFakeController(t, newResumeFabric(t))
-		dev := startResumeDeviceWith(t, st, []store.ACLEntry{{
+		nw := newTestNet()
+		ctrl := newFakeController(t, nw, newResumeFabric(t))
+		dev := startResumeDeviceWith(t, nw, st, []store.ACLEntry{{
 			FabricIndex: resumeFabricIndex, Privilege: store.PrivilegeAdminister, AuthMode: store.AuthModeCASE,
 			Subjects: []uint64{resumeCtrlNode}, Targets: []store.ACLTarget{{Cluster: &aclCluster}},
 		}}, []contract.ClusterServer{srv}, nil)
@@ -61,8 +62,9 @@ func TestDeniedPathsAheadOfTheGrantedOneDriveNoServerRead(t *testing.T) {
 		aclCluster := uint32(0x001F)
 		srv := &countingOnOff{}
 		st := newMemSubscriptionStore()
-		ctrl := newFakeController(t, newResumeFabric(t))
-		dev := startResumeDeviceWith(t, st, []store.ACLEntry{{
+		nw := newTestNet()
+		ctrl := newFakeController(t, nw, newResumeFabric(t))
+		dev := startResumeDeviceWith(t, nw, st, []store.ACLEntry{{
 			FabricIndex: resumeFabricIndex, Privilege: store.PrivilegeAdminister, AuthMode: store.AuthModeCASE,
 			Subjects: []uint64{resumeCtrlNode}, Targets: []store.ACLTarget{{Cluster: &aclCluster}},
 		}}, []contract.ClusterServer{srv}, nil)

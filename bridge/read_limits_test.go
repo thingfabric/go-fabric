@@ -36,8 +36,8 @@ func decodeStatusResponsePayload(t *testing.T, payload []byte) im.StatusCode {
 func TestReadRequestAbovePathCeilingIsRejectedWithPathsExhausted(t *testing.T) {
 	t.Parallel()
 	const sessionID uint16 = 79
-	b := newStartedBridge(t)
-	peerConn, peerSess, peerAddr := chunkTestPeer(t, b, sessionID)
+	b, nw := newStartedBridgeNet(t)
+	peerConn, peerSess, peerAddr := chunkTestPeer(t, b, nw, sessionID)
 
 	enc := tlv.NewEncoder()
 	im.ReadRequest{AttributeRequests: make([]im.ConcreteAttributePath, im.MaxReadPaths+1)}.MarshalTLV(enc)
@@ -69,8 +69,8 @@ func TestReadRequestAbovePathCeilingIsRejectedWithPathsExhausted(t *testing.T) {
 func TestSubscribeRequestAbovePathCeilingIsRejectedWithPathsExhausted(t *testing.T) {
 	t.Parallel()
 	const sessionID uint16 = 80
-	b := newStartedBridge(t)
-	peerConn, peerSess, peerAddr := chunkTestPeer(t, b, sessionID)
+	b, nw := newStartedBridgeNet(t)
+	peerConn, peerSess, peerAddr := chunkTestPeer(t, b, nw, sessionID)
 
 	enc := tlv.NewEncoder()
 	im.SubscribeRequest{
@@ -108,8 +108,8 @@ func TestSubscribeRequestAbovePathCeilingIsRejectedWithPathsExhausted(t *testing
 func TestSubscribeCountsItsPathsBeforeValidatingThem(t *testing.T) {
 	t.Parallel()
 	const sessionID uint16 = 81
-	b := newStartedBridge(t)
-	peerConn, peerSess, peerAddr := chunkTestPeer(t, b, sessionID)
+	b, nw := newStartedBridgeNet(t)
+	peerConn, peerSess, peerAddr := chunkTestPeer(t, b, nw, sessionID)
 
 	paths := make([]im.ConcreteAttributePath, im.MaxReadPaths+1)
 	// A wildcard cluster with a concrete non-global attribute: illegal.
@@ -148,9 +148,9 @@ func TestSubscribeCountsItsPathsBeforeValidatingThem(t *testing.T) {
 func TestReadChunkLoopAbortsWhenThePeerNeverAnswers(t *testing.T) {
 	t.Parallel()
 	const sessionID uint16 = 81
-	b := newStartedBridgeWithSnapshotter(t, manyTempSensorsSnapshotterForTest())
+	b, nw := newStartedBridgeWithSnapshotterNet(t, manyTempSensorsSnapshotterForTest())
 	b.chunkStatusResponseTimeoutOverride = 200 * time.Millisecond
-	peerConn, peerSess, peerAddr := chunkTestPeer(t, b, sessionID)
+	peerConn, peerSess, peerAddr := chunkTestPeer(t, b, nw, sessionID)
 	// The wildcard read must be authorized to fill more than one chunk:
 	// without a fabric the session has to be PASE (the IM ACL gate fails
 	// closed otherwise, im.checkSubjectACL).

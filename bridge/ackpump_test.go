@@ -20,6 +20,7 @@ import (
 
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/memnet"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/transport/message"
 	"thingfabric.dev/go-fabric/transport/mrp"
@@ -43,20 +44,12 @@ func buildMsgHdr(counter uint32) *message.Header {
 	return &message.Header{SessionID: 0, MessageCounter: counter, HasSourceNodeID: true, SourceNodeID: 0x5A5A}
 }
 
-// openPeerSocket opens a real loopback UDP socket and returns it plus its
-// address. The caller owns the socket and must close it after the test.
-func openPeerSocket(t *testing.T) (*net.UDPConn, *net.UDPAddr) {
+// openPeerSocket opens a peer socket on n and returns it plus its
+// address; the socket closes with the test.
+func openPeerSocket(t *testing.T, n *memnet.Network) (*memnet.Conn, *net.UDPAddr) {
 	t.Helper()
-	conn, err := net.ListenUDP("udp", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: 0})
-	if err != nil {
-		t.Fatalf("openPeerSocket: ListenUDP: %v", err)
-	}
-	addr, ok := conn.LocalAddr().(*net.UDPAddr)
-	if !ok {
-		conn.Close()
-		t.Fatalf("openPeerSocket: unexpected addr type %T", conn.LocalAddr())
-	}
-	return conn, addr
+	conn := memPeer(t, n)
+	return conn, conn.UDPAddr()
 }
 
 // TestAckPump_NoTrackerNoOp verifies that without AttachAckTracker,
@@ -81,12 +74,12 @@ func TestAckPump_NoTrackerNoOp(t *testing.T) {
 // one StandaloneAck datagram to the peer socket.
 func TestAckPump_OweAndEmit(t *testing.T) {
 	t.Parallel()
-	b := newStartedBridge(t)
+	b, nw := newStartedBridgeNet(t)
 	tracker := mrp.NewAckTracker(0) // delay=0 → immediately due
 	b.AttachAckTracker(tracker)
 
 	// Open a peer socket that will receive the StandaloneAck.
-	peerConn, peerAddr := openPeerSocket(t)
+	peerConn, peerAddr := openPeerSocket(t, nw)
 	defer peerConn.Close()
 
 	const (
@@ -149,11 +142,11 @@ func TestAckPump_OweAndEmit(t *testing.T) {
 // echo). Same rule sendReply enforces for piggybacked ACKs.
 func TestAckPump_EchoesPeerSourceNodeID(t *testing.T) {
 	t.Parallel()
-	b := newStartedBridge(t)
+	b, nw := newStartedBridgeNet(t)
 	tracker := mrp.NewAckTracker(0)
 	b.AttachAckTracker(tracker)
 
-	peerConn, peerAddr := openPeerSocket(t)
+	peerConn, peerAddr := openPeerSocket(t, nw)
 	defer peerConn.Close()
 
 	const (
@@ -207,10 +200,10 @@ func TestAckPump_EchoesPeerSourceNodeID(t *testing.T) {
 // refuses the other shapes with ErrUnsecuredNodeIDs).
 func TestAckPump_SourceFromTheInboundDestination(t *testing.T) {
 	t.Parallel()
-	b := newStartedBridge(t)
+	b, nw := newStartedBridgeNet(t)
 	tracker := mrp.NewAckTracker(0)
 	b.AttachAckTracker(tracker)
-	peerConn, peerAddr := openPeerSocket(t)
+	peerConn, peerAddr := openPeerSocket(t, nw)
 	defer peerConn.Close()
 	const (
 		exchangeID uint16 = 22
@@ -244,11 +237,11 @@ func TestAckPump_SourceFromTheInboundDestination(t *testing.T) {
 // obligation, RunAckPumpOnce returns 0 (nothing to emit).
 func TestAckPump_Discharge(t *testing.T) {
 	t.Parallel()
-	b := newStartedBridge(t)
+	b, nw := newStartedBridgeNet(t)
 	tracker := mrp.NewAckTracker(0)
 	b.AttachAckTracker(tracker)
 
-	peerConn, peerAddr := openPeerSocket(t)
+	peerConn, peerAddr := openPeerSocket(t, nw)
 	defer peerConn.Close()
 
 	const (
@@ -279,18 +272,18 @@ func TestAckPump_Discharge(t *testing.T) {
 // session no longer matches).
 func TestAckPump_SessionScopedExchangeCollision(t *testing.T) {
 	t.Parallel()
-	b := newStartedBridge(t)
+	b, nw := newStartedBridgeNet(t)
 	tracker := mrp.NewAckTracker(0)
 	b.AttachAckTracker(tracker)
 
 	// Session 0 (unsecured/PASE pre-fabric) — this is the survivor and the
 	// only one that can actually round-trip over UDP without a wired
 	// operational session, so it doubles as proof-of-emission.
-	peerSurvivor, addrSurvivor := openPeerSocket(t)
+	peerSurvivor, addrSurvivor := openPeerSocket(t, nw)
 	defer peerSurvivor.Close()
 	// Session 99 — discharged before the pump runs; its socket must never
 	// see a datagram.
-	peerDischarged, addrDischarged := openPeerSocket(t)
+	peerDischarged, addrDischarged := openPeerSocket(t, nw)
 	defer peerDischarged.Close()
 
 	const (
@@ -394,10 +387,10 @@ func TestAckPumpStandaloneAckCarriesTheBridgeExchangeRole(t *testing.T) {
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			b := newStartedBridge(t)
+			b, nw := newStartedBridgeNet(t)
 			b.AttachAckTracker(mrp.NewAckTracker(0))
 
-			peerConn, peerAddr := openPeerSocket(t)
+			peerConn, peerAddr := openPeerSocket(t, nw)
 			defer peerConn.Close()
 
 			const (
@@ -439,11 +432,11 @@ func TestAckPumpStandaloneAckCarriesTheBridgeExchangeRole(t *testing.T) {
 // produce two emissions from RunAckPumpOnce.
 func TestAckPump_MultipleExchanges(t *testing.T) {
 	t.Parallel()
-	b := newStartedBridge(t)
+	b, nw := newStartedBridgeNet(t)
 	tracker := mrp.NewAckTracker(0)
 	b.AttachAckTracker(tracker)
 
-	peerConn, peerAddr := openPeerSocket(t)
+	peerConn, peerAddr := openPeerSocket(t, nw)
 	defer peerConn.Close()
 
 	for i, exchangeID := range []uint16{1, 2} {
@@ -535,11 +528,11 @@ func TestTickOutboundReliable_NilListener(t *testing.T) {
 // requiresAck → sendStandaloneAckForMessage immediately).
 func TestAckPump_ExpediteDuplicateAck(t *testing.T) {
 	t.Parallel()
-	b := newStartedBridge(t)
+	b, nw := newStartedBridgeNet(t)
 	tracker := mrp.NewAckTracker(mrp.DefaultStandaloneAckDelay)
 	b.AttachAckTracker(tracker)
 
-	peerConn, peerAddr := openPeerSocket(t)
+	peerConn, peerAddr := openPeerSocket(t, nw)
 	defer peerConn.Close()
 
 	const (
@@ -741,9 +734,9 @@ func TestUnsecuredStandaloneAckCarriesOneNodeID(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
-			b := newStartedBridge(t)
+			b, nw := newStartedBridgeNet(t)
 			b.AttachAckTracker(mrp.NewAckTracker(0))
-			peerConn, peerAddr := openPeerSocket(t)
+			peerConn, peerAddr := openPeerSocket(t, nw)
 			defer peerConn.Close()
 			b.owedInboundAck(peerAddr, &c.hdr, buildNeedsAckProto(88, c.hdr.MessageCounter))
 			if n := b.RunAckPumpOnce(time.Now().Add(time.Second)); n != 1 {

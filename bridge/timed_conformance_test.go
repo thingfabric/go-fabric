@@ -11,7 +11,6 @@ package bridge
 
 import (
 	"context"
-	"net"
 	"testing"
 	"time"
 
@@ -93,18 +92,11 @@ func decodeStatusResponseCode(t *testing.T, body []byte) im.StatusCode {
 // precedent, so no CASE session pair is needed.
 func TestDispatchInvokeRequest_TimedRequiredWithoutWindow_NeedsTimedInteraction(t *testing.T) {
 	t.Parallel()
-	b := newStartedBridge(t)
+	b, nw := newStartedBridgeNet(t)
 	b.AttachRootClusters([]contract.ClusterServer{&noopCluster{id: 0x003C}}) // AdministratorCommissioning
 
-	peerConn, err := net.ListenUDP("udp", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: 0})
-	if err != nil {
-		t.Fatalf("ListenUDP: %v", err)
-	}
-	t.Cleanup(func() { _ = peerConn.Close() })
-	peerAddr, ok := peerConn.LocalAddr().(*net.UDPAddr)
-	if !ok {
-		t.Fatalf("unexpected peer addr type %T", peerConn.LocalAddr())
-	}
+	peerConn := memPeer(t, nw)
+	peerAddr := peerConn.UDPAddr()
 
 	proto := buildProtocolHeader(im.InteractionModelProtocolID, im.OpcodeInvokeRequest)
 	payload := encodeTimedTestInvokeRequest(t, false, im.ConcreteCommandPath{

@@ -74,7 +74,8 @@ func TestInitiatedExchangePeerLoss_ForceClosesPeerSessions(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		stamp := &stampClock{}
-		dev := startResumeDevice(t, newMemSubscriptionStore(), func(br *Bridge, sessions *operational.Manager) {
+		nw := newTestNet()
+		dev := startResumeDevice(t, nw, newMemSubscriptionStore(), func(br *Bridge, sessions *operational.Manager) {
 			onStampClock(br, sessions, stamp)
 			br.AttachAckTracker(mrp.NewAckTracker(0))
 		})
@@ -82,7 +83,7 @@ func TestInitiatedExchangePeerLoss_ForceClosesPeerSessions(t *testing.T) {
 		dev.sessions.SetGracefulCloseNotifier(func(uint16, *channel.Session) { graceful.Add(1) })
 
 		// A peer that never answers: a bound socket nobody reads.
-		peerAddr := silentPeer(t)
+		peerAddr := silentPeer(t, nw)
 
 		const (
 			initiatorSID = uint16(0x0A01)
@@ -164,7 +165,8 @@ func TestInitiatedExchangePeerLoss_ForceClosesPeerSessions(t *testing.T) {
 func TestInitiatedPeerLoss_UnknownExchangeIsNoOp(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
-		dev := startResumeDevice(t, newMemSubscriptionStore(), nil)
+		nw := newTestNet()
+		dev := startResumeDevice(t, nw, newMemSubscriptionStore(), nil)
 		if _, err := sessionseam.OpenAt(dev.sessions, 0x0C01, false, resumeFabricIndex, resumeDeviceNode, resumeCtrlNode, 0x0D01, nil, peerLossKeys(t)); err != nil {
 			t.Fatal(err)
 		}
@@ -211,7 +213,8 @@ type chunkedReportPeer struct {
 func newChunkedReportPeer(t *testing.T, base uint16) *chunkedReportPeer {
 	t.Helper()
 	stamp := &stampClock{}
-	dev := startResumeDevice(t, newMemSubscriptionStore(), func(br *Bridge, sessions *operational.Manager) {
+	nw := newTestNet()
+	dev := startResumeDevice(t, nw, newMemSubscriptionStore(), func(br *Bridge, sessions *operational.Manager) {
 		onStampClock(br, sessions, stamp)
 		br.AttachAckTracker(mrp.NewAckTracker(0))
 		// Long enough for the test to drive the first chunk to exhaustion
@@ -220,7 +223,7 @@ func newChunkedReportPeer(t *testing.T, base uint16) *chunkedReportPeer {
 	})
 	p := &chunkedReportPeer{dev: dev, stamp: stamp, graceful: &atomic.Int32{}, reportSID: base, siblingSID: base + 1, otherSID: base + 2}
 	dev.sessions.SetGracefulCloseNotifier(func(uint16, *channel.Session) { p.graceful.Add(1) })
-	peerAddr := silentPeer(t)
+	peerAddr := silentPeer(t, nw)
 	for _, s := range []struct {
 		sid  uint16
 		peer uint64

@@ -33,10 +33,10 @@ import (
 func TestStatusResponseWithErrorStatusEndsTheOngoingSubscription(t *testing.T) {
 	t.Parallel()
 	const sessionID uint16 = 77
-	b := newStartedBridge(t)
+	b, nw := newStartedBridgeNet(t)
 	mgr := subscription.NewManager(subscription.Config{}, nil, nil)
 	b.AttachSubscriptionManager(mgr)
-	peerConn, peerSess, peerAddr := chunkTestPeer(t, b, sessionID)
+	peerConn, peerSess, peerAddr := chunkTestPeer(t, b, nw, sessionID)
 
 	paths := []im.ConcreteAttributePath{
 		{Endpoint: 0, Cluster: 0x001D, Attribute: 0x0000, HasEndpoint: true, HasCluster: true, HasAttribute: true},
@@ -124,8 +124,8 @@ func buildWildcardReadRequestPayload(t *testing.T) []byte {
 func TestReadChunkLoopAbortsOnErrorStatusResponse(t *testing.T) {
 	t.Parallel()
 	const sessionID uint16 = 78
-	b := newStartedBridgeWithSnapshotter(t, manyTempSensorsSnapshotterForTest())
-	peerConn, peerSess, peerAddr := chunkTestPeer(t, b, sessionID)
+	b, nw := newStartedBridgeWithSnapshotterNet(t, manyTempSensorsSnapshotterForTest())
+	peerConn, peerSess, peerAddr := chunkTestPeer(t, b, nw, sessionID)
 	// PASE, so the wildcard read is served and spans several chunks: a
 	// session without a fabric is denied and its one empty chunk asks no
 	// StatusResponse, which left the abort untested.

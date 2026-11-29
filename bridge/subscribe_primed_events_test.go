@@ -25,7 +25,7 @@ import (
 // the event again.
 func TestEventInThePrimingReportIsNotReportedAgain(t *testing.T) {
 	t.Parallel()
-	b := newACLTestBridge(t, &aclStoreFake{})
+	b, nw := newACLTestBridgeNet(t, &aclStoreFake{})
 	mgr := subscription.NewManager(subscription.Config{}, nil, nil)
 	b.AttachSubscriptionManager(mgr)
 	attachPASETestPeer(t, b)
@@ -37,7 +37,7 @@ func TestEventInThePrimingReportIsNotReportedAgain(t *testing.T) {
 		mu.Unlock()
 	})
 
-	_, src := newSubscribeTestPeer(t)
+	_, src := newSubscribeTestPeer(t, nw)
 	hdr := &message.Header{SessionID: paseTestSessionID}
 	proto := message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, ExchangeID: 7, Initiator: true}
 	req := im.SubscribeRequest{
@@ -84,7 +84,7 @@ func TestEventInThePrimingReportIsNotReportedAgain(t *testing.T) {
 func TestReestablishedSubscriptionEventInThePrimingReportIsNotReportedAgain(t *testing.T) {
 	t.Parallel()
 	const fabric, subject = 1, 0x1234 // caseOnFabricLookup's subject
-	b := newStartedBridge(t)
+	b, nw := newStartedBridgeNet(t)
 	srv := &changingOnRead{}
 	// The event fires while the priming report reads the attribute, so
 	// after the restore and before the report reads the event log.
@@ -112,7 +112,7 @@ func TestReestablishedSubscriptionEventInThePrimingReportIsNotReportedAgain(t *t
 	})
 
 	// The peer answers every chunk of the priming report.
-	peerConn, peerAddr := newSubscribeTestPeer(t)
+	peerConn, peerAddr := newSubscribeTestPeer(t, nw)
 	go func() {
 		rbuf := make([]byte, 1500)
 		for {

@@ -30,9 +30,9 @@ import (
 // Q4), so the case is this module's own.
 func TestRequestWithAnIncorrectAckIsNotProcessed(t *testing.T) {
 	t.Parallel()
-	b, srv := onTimeBridge(t)
+	b, srv, nw := onTimeBridge(t)
 	b.AttachAckTracker(mrp.NewAckTracker(time.Hour)) // attached after Start: no pump
-	p := newIMPeer(t, b)
+	p := newIMPeer(t, b, nw)
 	const x = 0x4302
 	p.send(x, im.OpcodeTimedRequest, timedRequestBytes(t, 30000))
 	if got := p.status(); got != im.StatusSuccess {
@@ -110,9 +110,9 @@ func TestRequestWithAnIncorrectAckIsNotProcessed(t *testing.T) {
 // db021da0: the acknowledgement is evaluated inside its exchange.
 func TestAckClearsOnlyItsExchangesMessage(t *testing.T) {
 	t.Parallel()
-	b, _ := onTimeBridge(t)
+	b, _, nw := onTimeBridge(t)
 	b.AttachAckTracker(mrp.NewAckTracker(time.Hour))
-	p := newIMPeer(t, b)
+	p := newIMPeer(t, b, nw)
 	const x, y, z = 0x4303, 0x4304, 0x4305
 	for _, ex := range []uint16{x, y} {
 		p.send(ex, im.OpcodeTimedRequest, timedRequestBytes(t, 30000))
@@ -190,7 +190,7 @@ func TestAckOnExchangeIsExchangeScoped(t *testing.T) {
 func TestHandshakeMessageWithAnIncorrectAckIsRefused(t *testing.T) {
 	t.Parallel()
 	r, _ := newPaseClaimRig(t)
-	holder := newPipelinePeer(t, r.b, 0xBAD)
+	holder := newPipelinePeer(t, r.b, r.net, 0xBAD)
 	const xid = uint16(0x0103)
 	key := HandshakeKey{InitiatorNodeID: 0xBAD, ExchangeID: xid}
 	if err := holder.send(mrp.SCOpcodePBKDFParamRequest, xid, freshPBKDFParamRequest(t), nil); err != nil {

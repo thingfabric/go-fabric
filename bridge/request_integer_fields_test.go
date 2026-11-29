@@ -146,8 +146,8 @@ func TestRequestIntegerFieldOfAnotherTypeAnsweredFailure(t *testing.T) {
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
-			b := newStartedBridge(t)
-			reply := dispatchReply(t, b, c.opcode, integerFieldRequest(t, c.body), 1)
+			b, nw := newStartedBridgeNet(t)
+			reply := dispatchReply(t, b, nw, c.opcode, integerFieldRequest(t, c.body), 1)
 			if reply == nil {
 				t.Fatal("no reply")
 			}

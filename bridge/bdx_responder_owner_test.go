@@ -35,11 +35,12 @@ func TestStopWaitsForTheBDXResponder(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		responder := &heldResponder{entered: make(chan struct{})}
 		fab := newResumeFabric(t)
-		peer := newFakeController(t, fab)
+		nw := newTestNet()
+		peer := newFakeController(t, nw, fab)
 		peer.mu.Lock()
 		peer.secureHook = func(*message.Header, message.ProtocolHeader, []byte) bool { return false }
 		peer.mu.Unlock()
-		dev := startResumeDevice(t, newMemSubscriptionStore(), func(br *Bridge, sessions *operational.Manager) {
+		dev := startResumeDevice(t, nw, newMemSubscriptionStore(), func(br *Bridge, sessions *operational.Manager) {
 			br.AttachCaseInitiatorProvider(resumeInitiatorProvider(fab, sessions))
 			br.AttachOperationalResolver(staticResolver{addr: peer.addr})
 			br.AttachBDXResponder(responder)

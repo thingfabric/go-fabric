@@ -25,6 +25,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	endpointpkg "thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/memnet"
 	"thingfabric.dev/go-fabric/store"
 )
 
@@ -70,7 +71,14 @@ func accessControlACLPath() im.ConcreteAttributePath {
 // live TopologyDispatcher picks up both.
 func newACLTestBridge(t *testing.T, fake *aclStoreFake) *Bridge {
 	t.Helper()
-	b := newStartedBridge(t)
+	b, _ := newACLTestBridgeNet(t, fake)
+	return b
+}
+
+// newACLTestBridgeNet is [newACLTestBridge] and the bridge's network.
+func newACLTestBridgeNet(t *testing.T, fake *aclStoreFake) (*Bridge, *memnet.Network) {
+	t.Helper()
+	b, nw := newStartedBridgeNet(t)
 	ac, err := core.NewAccessControlWith(context.Background(), core.AccessControlConfig{Store: fake})
 	if err != nil {
 		t.Fatalf("NewAccessControl: %v", err)
@@ -80,7 +88,7 @@ func newACLTestBridge(t *testing.T, fake *aclStoreFake) *Bridge {
 	if err := b.Reassemble(context.Background()); err != nil {
 		t.Fatalf("Reassemble: %v", err)
 	}
-	return b
+	return b, nw
 }
 
 // TestReadAuthorizedResults_UnauthorizedAttributeDropped verifies that a

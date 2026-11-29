@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/internal/memnet"
 	"thingfabric.dev/go-fabric/secure/sessionparams"
 	"thingfabric.dev/go-fabric/secure/sigma"
 	"thingfabric.dev/go-fabric/transport/message"
@@ -36,19 +37,16 @@ var parkedPeer = paramsCaseHandler{params: &sessionparams.Parameters{
 // messages on the unsecured session.
 type unsecuredRig struct {
 	b    *Bridge
-	peer *net.UDPConn
+	peer *memnet.Conn
+	// net is the bridge's network.
+	net *memnet.Network
 }
 
 func newUnsecuredRig(t *testing.T) *unsecuredRig {
 	t.Helper()
-	b := newStartedBridge(t)
+	b, n := newStartedBridgeNet(t)
 	b.AttachAckTracker(mrp.NewAckTracker(50 * time.Millisecond))
-	peer, err := net.ListenUDP("udp", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: 0})
-	if err != nil {
-		t.Fatalf("ListenUDP: %v", err)
-	}
-	t.Cleanup(func() { _ = peer.Close() })
-	return &unsecuredRig{b: b, peer: peer}
+	return &unsecuredRig{b: b, peer: memPeer(t, n), net: n}
 }
 
 // request is the header pair of a handshake message on exchangeID.

@@ -34,7 +34,7 @@ type rollbackRig struct {
 	b                 *Bridge
 	gc                *core.GeneralCommissioning
 	mgr               *operational.Manager
-	peerConn          *net.UDPConn
+	peerConn          deadlineConn
 	peers             map[uint16]*channel.Session
 	pasePeer          *channel.Session
 	casePeer          *channel.Session

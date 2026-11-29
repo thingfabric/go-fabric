@@ -43,8 +43,9 @@ func TestFailedReportRetriesTheSameDataParity(t *testing.T) {
 	}
 	setup := func(t *testing.T, sessionID uint16) *rig {
 		t.Helper()
-		r := &rig{b: newStartedBridge(t)}
-		_, _, peerAddr := chunkTestPeer(t, r.b, sessionID)
+		b, nw := newStartedBridgeNet(t)
+		r := &rig{b: b}
+		_, _, peerAddr := chunkTestPeer(t, r.b, nw, sessionID)
 		r.m = subscription.NewManager(subscription.Config{}, func(ctx context.Context, sub *subscription.Subscription, paths []im.ConcreteAttributePath) {
 			r.mu.Lock()
 			r.paths = append(r.paths, paths)
@@ -160,14 +161,15 @@ type undeliveredReportRig struct {
 func newUndeliveredReportRig(t *testing.T, base uint16) *undeliveredReportRig {
 	t.Helper()
 	stamp := &stampClock{}
-	dev := startResumeDevice(t, newMemSubscriptionStore(), func(br *Bridge, sessions *operational.Manager) {
+	nw := newTestNet()
+	dev := startResumeDevice(t, nw, newMemSubscriptionStore(), func(br *Bridge, sessions *operational.Manager) {
 		onStampClock(br, sessions, stamp)
 		br.AttachAckTracker(mrp.NewAckTracker(0))
 	})
 	r := &undeliveredReportRig{dev: dev, reportSID: base, siblingSID: base + 1, graceful: &atomic.Int32{}}
 	dev.sessions.SetGracefulCloseNotifier(func(uint16, *channel.Session) { r.graceful.Add(1) })
 	// The silent peer: a socket nobody reads.
-	peerAddr := memPeer(t).UDPAddr()
+	peerAddr := memPeer(t, nw).UDPAddr()
 	for _, sid := range []uint16{r.reportSID, r.siblingSID} {
 		if _, err := sessionseam.OpenAt(dev.sessions, sid, false, resumeFabricIndex, resumeDeviceNode, resumeCtrlNode, sid+0x100, nil, peerLossKeys(t)); err != nil {
 			t.Fatal(err)

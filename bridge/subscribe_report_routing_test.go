@@ -23,7 +23,7 @@ import (
 
 // readOneIMDatagram waits for one datagram on peerConn, decrypts it
 // with peerSess and returns its protocol header plus the IM payload.
-func readOneIMDatagram(t *testing.T, peerConn *net.UDPConn, peerSess *channel.Session, wait time.Duration) (message.ProtocolHeader, []byte, bool) {
+func readOneIMDatagram(t *testing.T, peerConn deadlineConn, peerSess *channel.Session, wait time.Duration) (message.ProtocolHeader, []byte, bool) {
 	t.Helper()
 	buf := make([]byte, udp.MaxDatagramSize)
 	if err := peerConn.SetReadDeadline(time.Now().Add(wait)); err != nil {
@@ -51,7 +51,7 @@ func readOneIMDatagram(t *testing.T, peerConn *net.UDPConn, peerSess *channel.Se
 // readOneIMDatagramFrom is readOneIMDatagram for the first datagram
 // from's socket sent: another socket's datagram — a test process that
 // reached this loopback port — is skipped until the deadline.
-func readOneIMDatagramFrom(t *testing.T, peerConn *net.UDPConn, from *net.UDPAddr, peerSess *channel.Session, wait time.Duration) (message.ProtocolHeader, []byte, bool) {
+func readOneIMDatagramFrom(t *testing.T, peerConn deadlineConn, from *net.UDPAddr, peerSess *channel.Session, wait time.Duration) (message.ProtocolHeader, []byte, bool) {
 	t.Helper()
 	buf := make([]byte, udp.MaxDatagramSize)
 	if err := peerConn.SetReadDeadline(time.Now().Add(wait)); err != nil {
@@ -108,8 +108,8 @@ func encryptIMFromPeer(t *testing.T, peerSess *channel.Session, localSessionID u
 func TestReportSubscriptionEventsRidesAFreshBridgeInitiatedExchange(t *testing.T) {
 	t.Parallel()
 	const sessionID uint16 = 75
-	b := newStartedBridge(t)
-	peerConn, peerSess, peerAddr := chunkTestPeer(t, b, sessionID)
+	b, nw := newStartedBridgeNet(t)
+	peerConn, peerSess, peerAddr := chunkTestPeer(t, b, nw, sessionID)
 
 	const (
 		subID             uint32 = 8585
@@ -154,18 +154,11 @@ func TestReportSubscriptionEventsRidesAFreshBridgeInitiatedExchange(t *testing.T
 func TestOngoingReportsFollowThePeerAddressOfLaterInboundTraffic(t *testing.T) {
 	t.Parallel()
 	const sessionID uint16 = 76
-	b := newStartedBridge(t)
-	oldConn, peerSess, oldAddr := chunkTestPeer(t, b, sessionID)
+	b, nw := newStartedBridgeNet(t)
+	oldConn, peerSess, oldAddr := chunkTestPeer(t, b, nw, sessionID)
 
-	newConn, err := net.ListenUDP("udp", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: 0})
-	if err != nil {
-		t.Fatalf("ListenUDP: %v", err)
-	}
-	t.Cleanup(func() { _ = newConn.Close() })
-	newAddr, ok := newConn.LocalAddr().(*net.UDPAddr)
-	if !ok {
-		t.Fatalf("unexpected addr type %T", newConn.LocalAddr())
-	}
+	newConn := memPeer(t, nw)
+	newAddr := newConn.UDPAddr()
 
 	const subID uint32 = 8686
 	b.routing.subTargets.Store(subID, subTarget{

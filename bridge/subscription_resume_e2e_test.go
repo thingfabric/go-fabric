@@ -30,6 +30,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
+	"thingfabric.dev/go-fabric/internal/memnet"
 	"thingfabric.dev/go-fabric/internal/sessionseam"
 	"thingfabric.dev/go-fabric/internal/udpseam"
 	"thingfabric.dev/go-fabric/mdns"
@@ -234,16 +235,11 @@ type fakeController struct {
 	secureOut func(msg []byte) error
 }
 
-func newFakeController(t *testing.T, fab resumeFabric) *fakeController {
+// newFakeController is a controller of fab on n.
+func newFakeController(t *testing.T, n *memnet.Network, fab resumeFabric) *fakeController {
 	t.Helper()
-	var conn udpseam.PacketConn
-	var addr *net.UDPAddr
-	if bubbleNet(t) != nil {
-		peer := memPeer(t)
-		conn, addr = peer, peer.UDPAddr()
-	} else {
-		conn, addr = newSubscribeTestPeer(t)
-	}
+	peer := memPeer(t, n)
+	conn, addr := udpseam.PacketConn(peer), peer.UDPAddr()
 	c := &fakeController{
 		t: t, fab: fab, conn: conn, addr: addr, answer: im.StatusSuccess,
 		reports: make(chan reportSeen, 16),
@@ -554,6 +550,7 @@ func reportSuppressesResponse(payload []byte) bool {
 // subscribe to, and the shared subscription store.
 type resumeDevice struct {
 	br       *Bridge
+	net      *memnet.Network
 	sessions *operational.Manager
 	subs     *subscription.Manager
 }
@@ -572,14 +569,16 @@ func (nopResumptionStore) GetResumptionByPeer(context.Context, uint8, uint64) (s
 
 func (nopResumptionStore) RemoveResumption(context.Context, uint8, uint64) error { return nil }
 
-func startResumeDevice(t *testing.T, st SubscriptionStore, configure func(*Bridge, *operational.Manager)) *resumeDevice {
+// startResumeDevice starts a device serving n; a test whose controller
+// and devices share one network opens it first.
+func startResumeDevice(t *testing.T, n *memnet.Network, st SubscriptionStore, configure func(*Bridge, *operational.Manager)) *resumeDevice {
 	t.Helper()
-	return startResumeDeviceWith(t, st, []store.ACLEntry{{FabricIndex: resumeFabricIndex, Privilege: store.PrivilegeAdminister, AuthMode: store.AuthModeCASE}}, nil, configure)
+	return startResumeDeviceWith(t, n, st, []store.ACLEntry{{FabricIndex: resumeFabricIndex, Privilege: store.PrivilegeAdminister, AuthMode: store.AuthModeCASE}}, nil, configure)
 }
 
 // startResumeDeviceWith is [startResumeDevice] with the fabric's ACL
 // entries and further root cluster servers beside AccessControl.
-func startResumeDeviceWith(t *testing.T, st SubscriptionStore, entries []store.ACLEntry, extra []contract.ClusterServer, configure func(*Bridge, *operational.Manager)) *resumeDevice {
+func startResumeDeviceWith(t *testing.T, n *memnet.Network, st SubscriptionStore, entries []store.ACLEntry, extra []contract.ClusterServer, configure func(*Bridge, *operational.Manager)) *resumeDevice {
 	t.Helper()
 	br, err := New(wbEmptySnapshotter, mdns.NewNoop(), Config{Listen: "127.0.0.1:0"}, nil)
 	if err != nil {
@@ -617,9 +616,7 @@ func startResumeDeviceWith(t *testing.T, st SubscriptionStore, entries []store.A
 	sessions.SetOnSessionClose(subs.CloseSession)
 	br.AttachSessionRegistry(sessions)
 	br.AttachSubscriptionStore(st)
-	if bubbleNet(t) != nil {
-		serveOnBubbleNet(t, br)
-	}
+	serveOn(t, br, n)
 	if configure != nil {
 		configure(br, sessions)
 	}
@@ -628,7 +625,7 @@ func startResumeDeviceWith(t *testing.T, st SubscriptionStore, entries []store.A
 	if err := br.Start(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	d := &resumeDevice{br: br, sessions: sessions, subs: subs}
+	d := &resumeDevice{br: br, net: n, sessions: sessions, subs: subs}
 	t.Cleanup(func() {
 		d.stop()
 		cancel()
@@ -778,7 +775,8 @@ func runRestartEndToEnd(t *testing.T, withMRP bool) {
 	t.Helper()
 	fab := newResumeFabric(t)
 	st := newMemSubscriptionStore()
-	ctrl := newFakeController(t, fab)
+	nw := newTestNet()
+	ctrl := newFakeController(t, nw, fab)
 	mrpWiring := func(br *Bridge) {
 		if withMRP {
 			br.AttachAckTracker(mrp.NewAckTracker(mrp.DefaultStandaloneAckDelay))
@@ -786,7 +784,7 @@ func runRestartEndToEnd(t *testing.T, withMRP bool) {
 	}
 
 	// --- run 1: subscribe, persist ---------------------------------------
-	run1 := startResumeDevice(t, st, func(br *Bridge, _ *operational.Manager) { mrpWiring(br) })
+	run1 := startResumeDevice(t, nw, st, func(br *Bridge, _ *operational.Manager) { mrpWiring(br) })
 	ctrl.setBridge(run1.addr(t))
 	subID := subscribeOverCASE(t, run1, ctrl)
 	waitFor(t, "the subscription to be persisted", func() bool { return slices.Equal(st.ids(), []uint32{subID}) })
@@ -798,7 +796,7 @@ func runRestartEndToEnd(t *testing.T, withMRP bool) {
 	}
 
 	resolverCalls := make(chan [8]byte, 2)
-	run2 := startResumeDevice(t, st, func(br *Bridge, sessions *operational.Manager) {
+	run2 := startResumeDevice(t, nw, st, func(br *Bridge, sessions *operational.Manager) {
 		mrpWiring(br)
 		br.AttachCaseInitiatorProvider(resumeInitiatorProvider(fab, sessions))
 		br.AttachOperationalResolver(staticResolver{addr: ctrl.addr, calls: resolverCalls})
@@ -856,8 +854,9 @@ func TestSubscriptionResumption_InvalidSubscriptionDropsTheRecord(t *testing.T) 
 	inBubble(t, func(t *testing.T) {
 		fab := newResumeFabric(t)
 		st := newMemSubscriptionStore()
-		ctrl := newFakeController(t, fab)
-		run1 := startResumeDevice(t, st, nil)
+		nw := newTestNet()
+		ctrl := newFakeController(t, nw, fab)
+		run1 := startResumeDevice(t, nw, st, nil)
 		ctrl.setBridge(run1.addr(t))
 		subID := subscribeOverCASE(t, run1, ctrl)
 		settle(t, "persist", func() bool { return len(st.ids()) == 1 })
@@ -866,7 +865,7 @@ func TestSubscriptionResumption_InvalidSubscriptionDropsTheRecord(t *testing.T) 
 		ctrl.mu.Lock()
 		ctrl.answer = im.StatusInvalidSubscription
 		ctrl.mu.Unlock()
-		run2 := startResumeDevice(t, st, func(br *Bridge, sessions *operational.Manager) {
+		run2 := startResumeDevice(t, nw, st, func(br *Bridge, sessions *operational.Manager) {
 			br.AttachCaseInitiatorProvider(resumeInitiatorProvider(fab, sessions))
 			br.AttachOperationalResolver(staticResolver{addr: ctrl.addr})
 		})
@@ -901,7 +900,8 @@ func TestSubscriptionResumption_UnreachablePeerIsDropped(t *testing.T) {
 		}
 		_ = st.SaveServerSubscription(context.Background(), rec.SubscriptionID, 1, 0xC0, payload)
 
-		dev := startResumeDevice(t, st, nil) // nothing to reach the peer with
+		nw := newTestNet()
+		dev := startResumeDevice(t, nw, st, nil) // nothing to reach the peer with
 		start := time.Now()
 		res := dev.br.ReestablishFormerSubscriptions(context.Background())
 		if res.Former != 1 || len(res.Reestablished) != 0 {
@@ -928,9 +928,10 @@ func TestSubscriptionResumption_PeerThatSubscribesIsSkipped(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		fab := newResumeFabric(t)
 		st := newMemSubscriptionStore()
-		ctrl := newFakeController(t, fab)
+		nw := newTestNet()
+		ctrl := newFakeController(t, nw, fab)
 		dialled := make(chan struct{}, 1)
-		dev := startResumeDevice(t, st, func(br *Bridge, _ *operational.Manager) {
+		dev := startResumeDevice(t, nw, st, func(br *Bridge, _ *operational.Manager) {
 			br.AttachCaseInitiatorProvider(func(context.Context, uint8, uint64) (*CaseInitiation, error) {
 				dialled <- struct{}{}
 				return nil, errors.New("must not be reached")
@@ -972,11 +973,12 @@ func TestSubscriptionResumption_PeerThatSubscribesIsSkipped(t *testing.T) {
 func TestSubscriptionResumption_DisabledRecordsNothing(t *testing.T) {
 	fab := newResumeFabric(t)
 	st := newMemSubscriptionStore()
-	ctrl := newFakeController(t, fab)
+	nw := newTestNet()
+	ctrl := newFakeController(t, nw, fab)
 	var socket func() *ownedSocket
-	run1 := startResumeDevice(t, st, func(br *Bridge, _ *operational.Manager) {
+	run1 := startResumeDevice(t, nw, st, func(br *Bridge, _ *operational.Manager) {
 		br.SetSubscriptionPersistence(false)
-		socket = useOwnedSocket(t, br)
+		socket = useOwnedSocketOn(t, br, nw)
 	})
 	if run1.br.SubscriptionPersistenceEnabled() {
 		t.Fatal("switch did not take")
@@ -999,8 +1001,9 @@ func TestSubscriptionResumption_FabricRemovalForgetsRows(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		fab := newResumeFabric(t)
 		st := newMemSubscriptionStore()
-		ctrl := newFakeController(t, fab)
-		run1 := startResumeDevice(t, st, nil)
+		nw := newTestNet()
+		ctrl := newFakeController(t, nw, fab)
+		run1 := startResumeDevice(t, nw, st, nil)
 		ctrl.setBridge(run1.addr(t))
 		_ = subscribeOverCASE(t, run1, ctrl)
 		settle(t, "persist", func() bool { return len(st.ids()) == 1 })
@@ -1018,8 +1021,9 @@ func TestSubscriptionResumption_PeerReplacingSubscriptionForgetsIt(t *testing.T)
 	inBubble(t, func(t *testing.T) {
 		fab := newResumeFabric(t)
 		st := newMemSubscriptionStore()
-		ctrl := newFakeController(t, fab)
-		run1 := startResumeDevice(t, st, nil)
+		nw := newTestNet()
+		ctrl := newFakeController(t, nw, fab)
+		run1 := startResumeDevice(t, nw, st, nil)
 		ctrl.setBridge(run1.addr(t))
 		first := subscribeOverCASE(t, run1, ctrl)
 		settle(t, "persist", func() bool { return slices.Equal(st.ids(), []uint32{first}) })
@@ -1058,11 +1062,12 @@ func TestSubscriptionResumption_SilentPeerStopsThatPeersLoop(t *testing.T) {
 			}
 			_ = st.SaveServerSubscription(context.Background(), id, resumeFabricIndex, resumeCtrlNode, payload)
 		}
-		ctrl := newFakeController(t, fab)
+		nw := newTestNet()
+		ctrl := newFakeController(t, nw, fab)
 		ctrl.mu.Lock()
 		ctrl.answer = silentAnswer
 		ctrl.mu.Unlock()
-		dev := startResumeDevice(t, st, func(br *Bridge, sessions *operational.Manager) {
+		dev := startResumeDevice(t, nw, st, func(br *Bridge, sessions *operational.Manager) {
 			br.chunkStatusResponseTimeoutOverride = 200 * time.Millisecond
 			br.AttachCaseInitiatorProvider(resumeInitiatorProvider(fab, sessions))
 			br.AttachOperationalResolver(staticResolver{addr: ctrl.addr})

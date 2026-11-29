@@ -57,15 +57,11 @@ func TestInvokeStatesWhetherTheSessionCarriesLargeMessages(t *testing.T) {
 
 	t.Run("UDP", func(t *testing.T) {
 		t.Parallel()
-		b := newStartedBridge(t)
+		b, nw := newStartedBridgeNet(t)
 		srv := &largeMessageFactServer{countingInvokeServer: countingInvokeServer{id: 0x0006}}
 		srv.fact.Store(-2)
 		b.AttachRootClusters([]contract.ClusterServer{srv})
-		peerConn, err := net.ListenUDP("udp", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1)})
-		if err != nil {
-			t.Fatal(err)
-		}
-		t.Cleanup(func() { _ = peerConn.Close() })
+		peerConn := memPeer(t, nw)
 		proto := buildProtocolHeader(im.InteractionModelProtocolID, im.OpcodeInvokeRequest)
 		if err := b.dispatch(context.Background(), secureTestDatagram(t, b, proto, encodeTimedTestInvokeRequest(t, false, path)), peerConn.LocalAddr()); err != nil {
 			t.Fatalf("dispatch: %v", err)
@@ -132,14 +128,10 @@ func (s *sessionIdentityServer) MatterInvoke(ctx context.Context, cmd uint32, fi
 func TestInvokeStampsTheSessionIdentity(t *testing.T) {
 	t.Parallel()
 	path := im.ConcreteCommandPath{Endpoint: 0, Cluster: 0x0006, Command: 0x01, HasEndpoint: true, HasCluster: true, HasCommand: true}
-	b := newStartedBridge(t)
+	b, nw := newStartedBridgeNet(t)
 	srv := &sessionIdentityServer{countingInvokeServer: countingInvokeServer{id: 0x0006}}
 	b.AttachRootClusters([]contract.ClusterServer{srv})
-	peerConn, err := net.ListenUDP("udp", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1)})
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = peerConn.Close() })
+	peerConn := memPeer(t, nw)
 	proto := buildProtocolHeader(im.InteractionModelProtocolID, im.OpcodeInvokeRequest)
 	if err := b.dispatch(context.Background(), secureTestDatagram(t, b, proto, encodeTimedTestInvokeRequest(t, false, path)), peerConn.LocalAddr()); err != nil {
 		t.Fatalf("dispatch: %v", err)

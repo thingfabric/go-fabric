@@ -60,7 +60,7 @@ func TestTMR37Claims(t *testing.T) {
 // refused with Busy. The test waits for every answer, not for a time.
 func TestTMR37(t *testing.T) {
 	t.Parallel()
-	b := newStartedBridgeWithSnapshotter(t, manyTempSensorsSnapshotterForTest())
+	b, nw := newStartedBridgeWithSnapshotterNet(t, manyTempSensorsSnapshotterForTest())
 	b.chunkStatusResponseTimeoutOverride = time.Minute
 	b.SetFabricCounter(func(context.Context) (int, error) { return 2, nil })
 	const holders = 256
@@ -68,7 +68,7 @@ func TestTMR37(t *testing.T) {
 	for i := range holders + 1 {
 		ids = append(ids, uint16(0x100+i))
 	}
-	peers := chunkWaitPeers(t, b, ids...)
+	peers := chunkWaitPeers(t, b, nw, ids...)
 	b.mu.RLock()
 	base, ok := b.sessions.(pasePeersLookup)
 	b.mu.RUnlock()

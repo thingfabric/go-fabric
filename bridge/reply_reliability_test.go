@@ -26,7 +26,6 @@ package bridge
 
 import (
 	"context"
-	"net"
 	"testing"
 	"time"
 
@@ -47,11 +46,11 @@ const unreliabilityTestEndpoint uint16 = 99
 // dispatchReliabilityTestRequest wires an ack tracker into a fresh
 // started bridge, seals proto and payload on its PASE test session,
 // ships the datagram through [Bridge.dispatch], and returns the bridge's
-// reply datagram captured on a real loopback UDP socket, its body
+// reply datagram captured on a peer socket on the bridge's network, its body
 // decrypted.
 func dispatchReliabilityTestRequest(t *testing.T, proto, payload []byte) []byte {
 	t.Helper()
-	b := newStartedBridge(t)
+	b, nw := newStartedBridgeNet(t)
 	buf := secureTestDatagram(t, b, proto, payload)
 	// Without a tracker, sendReplyOpts silently degrades reliable
 	// replies to best-effort (see reply.go) — wiring one is the
@@ -59,15 +58,8 @@ func dispatchReliabilityTestRequest(t *testing.T, proto, payload []byte) []byte 
 	// at all.
 	b.AttachAckTracker(mrp.NewAckTracker(50 * time.Millisecond))
 
-	peerConn, err := net.ListenUDP("udp", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: 0})
-	if err != nil {
-		t.Fatalf("ListenUDP: %v", err)
-	}
-	t.Cleanup(func() { _ = peerConn.Close() })
-	peerAddr, ok := peerConn.LocalAddr().(*net.UDPAddr)
-	if !ok {
-		t.Fatalf("unexpected peer addr type %T", peerConn.LocalAddr())
-	}
+	peerConn := memPeer(t, nw)
+	peerAddr := peerConn.UDPAddr()
 
 	if err := b.dispatch(context.Background(), buf, peerAddr); err != nil {
 		t.Fatalf("dispatch: %v", err)

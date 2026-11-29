@@ -28,7 +28,7 @@ func TestPASEAbortReportIsAcknowledged(t *testing.T) {
 	})
 	r.b.AttachPaseHandlerProvider(provider.Resolve)
 
-	commissioner := newPipelinePeer(t, r.b, 0xC0FFEE)
+	commissioner := newPipelinePeer(t, r.b, r.net, 0xC0FFEE)
 	const paseExchange = uint16(0x0101)
 	initRand := make([]byte, spake2.PBKDFRandomSize)
 	if _, err := rand.Read(initRand); err != nil {

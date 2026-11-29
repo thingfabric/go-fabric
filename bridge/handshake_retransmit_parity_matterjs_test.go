@@ -50,13 +50,9 @@ func TestSigma2FirstRetransmitFollowsTheInitiatorsActiveInterval(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			b := newStartedBridge(t)
+			b, nw := newStartedBridgeNet(t)
 			b.AttachAckTracker(mrp.NewAckTracker(50 * time.Millisecond))
-			peer, err := net.ListenUDP("udp", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: 0})
-			if err != nil {
-				t.Fatalf("ListenUDP: %v", err)
-			}
-			t.Cleanup(func() { _ = peer.Close() })
+			peer := memPeer(t, nw)
 			hdr := &message.Header{MessageCounter: 11, HasSourceNodeID: true, SourceNodeID: 0x5A5A}
 			proto := message.ProtocolHeader{
 				Initiator:  true,

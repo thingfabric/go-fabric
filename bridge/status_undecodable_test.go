@@ -6,7 +6,6 @@ package bridge
 import (
 	"context"
 	"errors"
-	"net"
 	"testing"
 	"time"
 
@@ -72,12 +71,12 @@ func TestUndecodableAnswerToAReportIsAFailedUpdate(t *testing.T) {
 // exchange.
 func TestUndecodableAnswerToThePrimingReportFails(t *testing.T) {
 	t.Parallel()
-	b := newACLTestBridge(t, &aclStoreFake{})
+	b, nw := newACLTestBridgeNet(t, &aclStoreFake{})
 	mgr := subscription.NewManager(subscription.Config{}, nil, nil)
 	b.AttachSubscriptionManager(mgr)
 	attachPASETestPeer(t, b)
 
-	peerConn, peerAddr := newSubscribeTestPeer(t)
+	peerConn, peerAddr := newSubscribeTestPeer(t, nw)
 	hdr := &message.Header{SessionID: paseTestSessionID, MessageCounter: 102}
 	proto := message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeSubscribeRequest, ExchangeID: 1, Initiator: true}
 	req := im.SubscribeRequest{
@@ -119,7 +118,7 @@ func TestUndecodableAnswerToThePrimingReportFails(t *testing.T) {
 
 // readSubscribeReplyPayload is [readSubscribeReply] with the message's
 // application payload.
-func readSubscribeReplyPayload(b *Bridge, peerConn *net.UDPConn, d time.Duration) (message.ProtocolHeader, []byte, error) {
+func readSubscribeReplyPayload(b *Bridge, peerConn deadlineConn, d time.Duration) (message.ProtocolHeader, []byte, error) {
 	_ = peerConn.SetReadDeadline(time.Now().Add(d))
 	rbuf := make([]byte, 1500)
 	n, _, err := peerConn.ReadFromUDP(rbuf)
@@ -154,8 +153,8 @@ func readSubscribeReplyPayload(b *Bridge, peerConn *net.UDPConn, d time.Duration
 func TestUndecodableAnswerToAReadChunkFails(t *testing.T) {
 	t.Parallel()
 	const sessionID uint16 = 93
-	b := newStartedBridge(t)
-	peerConn, peerSess, peerAddr := chunkTestPeer(t, b, sessionID)
+	b, nw := newStartedBridgeNet(t)
+	peerConn, peerSess, peerAddr := chunkTestPeer(t, b, nw, sessionID)
 	markPASE(b, sessionID)
 	d := &wideCountingDispatcher{endpoints: 20, attrs: 25}
 	req := im.ReadRequest{AttributeRequests: repeatedWildcardPaths(200)}

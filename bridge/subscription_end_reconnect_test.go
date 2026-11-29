@@ -41,7 +41,8 @@ func TestSubscriptionTerminated_StartsTheFabricsReconnect(t *testing.T) {
 
 	t.Run("closed by the peer's error status", func(t *testing.T) {
 		t.Parallel()
-		b, adv, _, op2 := startedEventBridge(t)
+		nw := newTestNet()
+		b, adv, _, op2 := startedEventBridge(t, nw)
 		m := subscription.NewManager(subscription.Config{}, nil, nil)
 		b.AttachSubscriptionManager(m)
 		sub := subscribeOn(t, m, 2, 0xC2, 0x20)
@@ -55,7 +56,8 @@ func TestSubscriptionTerminated_StartsTheFabricsReconnect(t *testing.T) {
 
 	t.Run("abandoned by the ack pump", func(t *testing.T) {
 		t.Parallel()
-		b, adv, op1, _ := startedEventBridge(t)
+		nw := newTestNet()
+		b, adv, op1, _ := startedEventBridge(t, nw)
 		m := subscription.NewManager(subscription.Config{}, nil, nil)
 		b.AttachSubscriptionManager(m)
 		sub := subscribeOn(t, m, 1, 0xC1, 0x10)
@@ -71,7 +73,8 @@ func TestSubscriptionTerminated_StartsTheFabricsReconnect(t *testing.T) {
 
 	t.Run("released is not terminated", func(t *testing.T) {
 		t.Parallel()
-		b, adv, _, _ := startedEventBridge(t)
+		nw := newTestNet()
+		b, adv, _, _ := startedEventBridge(t, nw)
 		m := subscription.NewManager(subscription.Config{}, nil, nil)
 		b.AttachSubscriptionManager(m)
 		sub := subscribeOn(t, m, 1, 0xC1, 0x10)
@@ -86,7 +89,8 @@ func TestSubscriptionTerminated_StartsTheFabricsReconnect(t *testing.T) {
 
 	t.Run("a removed fabric has no service left", func(t *testing.T) {
 		t.Parallel()
-		b, adv, _, _ := startedEventBridge(t)
+		nw := newTestNet()
+		b, adv, _, _ := startedEventBridge(t, nw)
 		m := subscription.NewManager(subscription.Config{}, nil, nil)
 		b.AttachSubscriptionManager(m)
 		subscribeOn(t, m, 2, 0xC2, 0x20)

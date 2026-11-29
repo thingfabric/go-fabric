@@ -61,7 +61,7 @@ func TestHandleSubscribeRequest_ChangeDuringPrimingReadIsReported(t *testing.T) 
 	)
 	srv := &changingOnRead{}
 	srv.onChange = func() { mgr.OnAttributeChanged(changingPath()) }
-	b := newStartedBridge(t)
+	b, nw := newStartedBridgeNet(t)
 	b.AttachRootClusters([]contract.ClusterServer{srv})
 	if err := b.Reassemble(context.Background()); err != nil {
 		t.Fatalf("Reassemble: %v", err)
@@ -72,7 +72,7 @@ func TestHandleSubscribeRequest_ChangeDuringPrimingReadIsReported(t *testing.T) 
 	b.AttachSubscriptionManager(mgr)
 	attachPASETestPeer(t, b) // the PASE auth mode, not fabric 0, grants (W2-sec-03)
 
-	peerConn, peerAddr := newSubscribeTestPeer(t)
+	peerConn, peerAddr := newSubscribeTestPeer(t, nw)
 	hdr := &message.Header{SessionID: paseTestSessionID, MessageCounter: 103}
 	proto := message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeSubscribeRequest, ExchangeID: 1}
 	req := im.SubscribeRequest{
@@ -140,7 +140,7 @@ func (*panickingOnRead) MatterInvoke(context.Context, uint32, any) (any, error) 
 // its session closed.
 func TestHandleSubscribeRequest_PanicLeavesNoPrimingSubscription(t *testing.T) {
 	t.Parallel()
-	b := newStartedBridge(t)
+	b, nw := newStartedBridgeNet(t)
 	srv := &panickingOnRead{}
 	b.AttachRootClusters([]contract.ClusterServer{srv})
 	if err := b.Reassemble(context.Background()); err != nil {
@@ -151,7 +151,7 @@ func TestHandleSubscribeRequest_PanicLeavesNoPrimingSubscription(t *testing.T) {
 	b.AttachSubscriptionManager(mgr)
 	attachPASETestPeer(t, b)
 
-	_, peerAddr := newSubscribeTestPeer(t)
+	_, peerAddr := newSubscribeTestPeer(t, nw)
 	hdr := &message.Header{SessionID: paseTestSessionID, MessageCounter: 104}
 	proto := message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeSubscribeRequest, ExchangeID: 2}
 	req := im.SubscribeRequest{

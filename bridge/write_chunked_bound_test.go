@@ -7,13 +7,14 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/memnet"
 	"thingfabric.dev/go-fabric/transport/message"
 	"thingfabric.dev/go-fabric/transport/mrp"
 )
 
 // chunkedWriteTestChunk dispatches one chunk of a write on exchange and
 // returns the reply's opcode and, for a StatusResponse, its status.
-func chunkedWriteTestChunk(t *testing.T, b *Bridge, exchange uint16, more bool, attribute uint32) (opcode uint8, status im.StatusCode) {
+func chunkedWriteTestChunk(t *testing.T, b *Bridge, n *memnet.Network, exchange uint16, more bool, attribute uint32) (opcode uint8, status im.StatusCode) {
 	t.Helper()
 	proto := message.ProtocolHeader{
 		ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeWriteRequest,
@@ -23,7 +24,7 @@ func chunkedWriteTestChunk(t *testing.T, b *Bridge, exchange uint16, more bool, 
 		Endpoint: unreliabilityTestEndpoint, Cluster: 0x0006, Attribute: attribute,
 		HasEndpoint: true, HasCluster: true, HasAttribute: true,
 	})
-	got := dispatchWriteChunkedTestRequest(t, b, secureTestDatagram(t, b, proto, payload))
+	got := dispatchWriteChunkedTestRequest(t, b, n, secureTestDatagram(t, b, proto, payload))
 	_, hdrLen, err := message.UnmarshalHeader(got)
 	if err != nil {
 		t.Fatalf("UnmarshalHeader: %v", err)
@@ -48,14 +49,14 @@ func chunkedWriteTestChunk(t *testing.T, b *Bridge, exchange uint16, more bool, 
 // frees its place.
 func TestChunkedWritesOfOneSessionAreBounded(t *testing.T) {
 	t.Parallel()
-	b := newStartedBridge(t)
+	b, nw := newStartedBridgeNet(t)
 
 	for i := range maxChunkedWritesPerSession {
-		if op, _ := chunkedWriteTestChunk(t, b, uint16(0x40+i), true, 0x4000+uint32(i)); op != im.OpcodeWriteResponse {
+		if op, _ := chunkedWriteTestChunk(t, b, nw, uint16(0x40+i), true, 0x4000+uint32(i)); op != im.OpcodeWriteResponse {
 			t.Fatalf("chunked write %d: first chunk answered with opcode %#x, want WriteResponse", i, op)
 		}
 	}
-	op, status := chunkedWriteTestChunk(t, b, 0x60, true, 0x4010)
+	op, status := chunkedWriteTestChunk(t, b, nw, 0x60, true, 0x4010)
 	if op != im.OpcodeStatusResponse || status != im.StatusBusy {
 		t.Fatalf("the chunked write beyond the bound: opcode %#x status %v, want StatusResponse Busy", op, status)
 	}
@@ -63,19 +64,19 @@ func TestChunkedWritesOfOneSessionAreBounded(t *testing.T) {
 		t.Error("the refused chunked write keeps a transaction")
 	}
 	// A write that ends in its first chunk opens nothing and is served.
-	if op, _ := chunkedWriteTestChunk(t, b, 0x61, false, 0x4011); op != im.OpcodeWriteResponse {
+	if op, _ := chunkedWriteTestChunk(t, b, nw, 0x61, false, 0x4011); op != im.OpcodeWriteResponse {
 		t.Errorf("an unchunked write at the bound answered with opcode %#x, want WriteResponse", op)
 	}
 	// An open write goes on: its middle and final chunks are served.
-	if op, _ := chunkedWriteTestChunk(t, b, 0x40, true, 0x4000); op != im.OpcodeWriteResponse {
+	if op, _ := chunkedWriteTestChunk(t, b, nw, 0x40, true, 0x4000); op != im.OpcodeWriteResponse {
 		t.Errorf("the middle chunk of an open write answered with opcode %#x, want WriteResponse", op)
 	}
-	if op, _ := chunkedWriteTestChunk(t, b, 0x40, false, 0x4000); op != im.OpcodeWriteResponse {
+	if op, _ := chunkedWriteTestChunk(t, b, nw, 0x40, false, 0x4000); op != im.OpcodeWriteResponse {
 		t.Errorf("the final chunk of an open write answered with opcode %#x, want WriteResponse", op)
 	}
 	// Its place is free: a new chunked write runs to its end.
 	for i, more := range []bool{true, true, false} {
-		if op, _ := chunkedWriteTestChunk(t, b, 0x62, more, 0x4012); op != im.OpcodeWriteResponse {
+		if op, _ := chunkedWriteTestChunk(t, b, nw, 0x62, more, 0x4012); op != im.OpcodeWriteResponse {
 			t.Fatalf("chunk %d of a new chunked write after one finished: opcode %#x, want WriteResponse", i, op)
 		}
 	}

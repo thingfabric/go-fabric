@@ -40,7 +40,7 @@ func newDeferredRevokeRig(t *testing.T) *deferredRevokeRig {
 	dev, w, sid, peerSID, peer := revokePASEDeviceWith(t, func(br *Bridge, _ *operational.Manager) {
 		br.AttachAckTracker(mrp.NewAckTracker(0))
 	})
-	sink := silentPeer(t)
+	sink := silentPeer(t, dev.net)
 	dev.br.mu.RLock()
 	outbound := dev.br.outboundReliable
 	dev.br.mu.RUnlock()

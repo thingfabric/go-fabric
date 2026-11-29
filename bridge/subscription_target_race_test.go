@@ -49,7 +49,7 @@ func TestSubscribeClosedBeforeItsTargetLeavesNoTarget(t *testing.T) {
 		bridgeNode, peerNode uint64 = 0x1111, 0xAAAA
 		sess                 uint16 = 10
 	)
-	b := newStartedBridgeWithSnapshotter(t, manyTempSensorsSnapshotterForTest())
+	b, nw := newStartedBridgeWithSnapshotterNet(t, manyTempSensorsSnapshotterForTest())
 	bs, _ := identityTestPair(t, bridgeNode, peerNode, 0x10, 0x20)
 	b.AttachSessionLookup(identityTestLookup{
 		sess:    map[uint16]*channel.Session{sess: bs},
@@ -60,7 +60,7 @@ func TestSubscribeClosedBeforeItsTargetLeavesNoTarget(t *testing.T) {
 	b.AttachSubscriptionManager(mgr)
 	closeSessionOnFirstAdd(mgr)
 
-	peerConn, peerAddr := openPeerSocket(t)
+	peerConn, peerAddr := openPeerSocket(t, nw)
 	t.Cleanup(func() { _ = peerConn.Close() })
 	path := im.ConcreteAttributePath{HasEndpoint: true, Endpoint: 0, HasCluster: true, Cluster: 0x001D, HasAttribute: true, Attribute: 0}
 	proto := message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeSubscribeRequest, ExchangeID: 77, Initiator: true, NeedsAck: true}
@@ -82,14 +82,15 @@ func TestReestablishClosedBeforeItsTargetLeavesNoTarget(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		fab := newResumeFabric(t)
 		st := newMemSubscriptionStore()
-		ctrl := newFakeController(t, fab)
-		run1 := startResumeDevice(t, st, nil)
+		nw := newTestNet()
+		ctrl := newFakeController(t, nw, fab)
+		run1 := startResumeDevice(t, nw, st, nil)
 		ctrl.setBridge(run1.addr(t))
 		subscribeOverCASE(t, run1, ctrl)
 		settle(t, "persist", func() bool { return len(st.ids()) == 1 })
 		run1.stop()
 
-		run2 := startResumeDevice(t, st, func(br *Bridge, sessions *operational.Manager) {
+		run2 := startResumeDevice(t, nw, st, func(br *Bridge, sessions *operational.Manager) {
 			br.AttachCaseInitiatorProvider(resumeInitiatorProvider(fab, sessions))
 			br.AttachOperationalResolver(staticResolver{addr: ctrl.addr})
 		})

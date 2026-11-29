@@ -38,7 +38,8 @@ type bdxPeerLog struct {
 func newBDXSessionHarness(t *testing.T, responder BDXResponder) (*fakeController, *bdxPeerLog) {
 	t.Helper()
 	fab := newResumeFabric(t)
-	peer := newFakeController(t, fab)
+	nw := newTestNet()
+	peer := newFakeController(t, nw, fab)
 	log := &bdxPeerLog{got: make(chan bdx.Message, 32)}
 	peer.mu.Lock()
 	peer.secureHook = func(_ *message.Header, proto message.ProtocolHeader, payload []byte) bool {
@@ -49,7 +50,7 @@ func newBDXSessionHarness(t *testing.T, responder BDXResponder) (*fakeController
 		return false
 	}
 	peer.mu.Unlock()
-	dev := startResumeDevice(t, newMemSubscriptionStore(), func(br *Bridge, sessions *operational.Manager) {
+	dev := startResumeDevice(t, nw, newMemSubscriptionStore(), func(br *Bridge, sessions *operational.Manager) {
 		br.AttachCaseInitiatorProvider(resumeInitiatorProvider(fab, sessions))
 		br.AttachOperationalResolver(staticResolver{addr: peer.addr})
 		if responder != nil {

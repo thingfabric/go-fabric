@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/internal/memnet"
 	"thingfabric.dev/go-fabric/internal/udpseam"
 	"thingfabric.dev/go-fabric/transport/udp"
 )
@@ -17,17 +18,18 @@ import (
 // OS assigns it may be one another socket holds on 127.0.0.1: measured on
 // macOS, 562 of 3000 wildcard binds got a port among 3000 held on
 // 127.0.0.1, and a datagram to 127.0.0.1:<port> then reaches the
-// 127.0.0.1 socket, not the bridge (review II, F-db021da0-37). The
-// bridges of newStartedBridge and newStartedBridgeWithSnapshotter, which
-// tests reach over 127.0.0.1, are bound there; a test that counts what the
-// bridge sends counts at the bridge's own socket.
+// 127.0.0.1 socket, not the bridge (review II, F-db021da0-37). A test
+// that counts what the bridge sends counts at the bridge's own socket; the
+// bridges of the harnesses serve an in-memory network
+// (memnet_bubble_test.go), where no other socket shares an address.
 
-// ownedSocket is a kernel UDP socket on 127.0.0.1 that a test hands the
-// bridge through its listener seam (openUDP): it counts the datagrams the
+// ownedSocket is a socket a test hands the bridge through its listener
+// seam (openUDP) — a kernel one on 127.0.0.1 ([useOwnedSocket]) or one on
+// an in-memory network ([useOwnedSocketOn]): it counts the datagrams the
 // bridge writes, records the close, and counts the datagrams read and
 // those whose handler returned (udpseam.Handled).
 type ownedSocket struct {
-	*net.UDPConn
+	conn    udpseam.PacketConn
 	writes  atomic.Int32
 	closed  atomic.Bool
 	reads   atomic.Int64
@@ -36,7 +38,7 @@ type ownedSocket struct {
 }
 
 func (s *ownedSocket) ReadFromUDP(b []byte) (int, *net.UDPAddr, error) {
-	n, addr, err := s.UDPConn.ReadFromUDP(b)
+	n, addr, err := s.conn.ReadFromUDP(b)
 	if err == nil {
 		s.reads.Add(1)
 	}
@@ -70,12 +72,15 @@ func (s *ownedSocket) waitHandled(t *testing.T) {
 
 func (s *ownedSocket) WriteToUDP(b []byte, addr *net.UDPAddr) (int, error) {
 	s.writes.Add(1)
-	return s.UDPConn.WriteToUDP(b, addr)
+	return s.conn.WriteToUDP(b, addr)
 }
+
+// LocalAddr is the socket's address.
+func (s *ownedSocket) LocalAddr() net.Addr { return s.conn.LocalAddr() }
 
 // Close closes the socket; closed is set once the address is free.
 func (s *ownedSocket) Close() error {
-	err := s.UDPConn.Close()
+	err := s.conn.Close()
 	s.closed.Store(true)
 	return err
 }
@@ -90,12 +95,38 @@ func useOwnedSocket(t *testing.T, b *Bridge) func() *ownedSocket {
 		if err != nil {
 			return nil, err
 		}
-		s := &ownedSocket{UDPConn: conn, settled: make(chan struct{}, 1)}
-		sock.Store(s)
-		l, _ := udpseam.NewListener(s).(*udp.Listener)
-		return l, nil
+		return ownSocket(&sock, conn), nil
 	}
 	b.openUDP.Store(&open)
+	return ownedSocketOf(t, &sock)
+}
+
+// useOwnedSocketOn is [useOwnedSocket] with the socket on n.
+func useOwnedSocketOn(t *testing.T, b *Bridge, n *memnet.Network) func() *ownedSocket {
+	t.Helper()
+	var sock atomic.Pointer[ownedSocket]
+	open := func() (*udp.Listener, error) {
+		conn, err := n.Listen(&net.UDPAddr{IP: net.IPv4(127, 0, 0, 1)})
+		if err != nil {
+			return nil, err
+		}
+		return ownSocket(&sock, conn), nil
+	}
+	b.openUDP.Store(&open)
+	return ownedSocketOf(t, &sock)
+}
+
+// ownSocket wraps conn in an [ownedSocket], records it in sock and
+// returns the listener serving it.
+func ownSocket(sock *atomic.Pointer[ownedSocket], conn udpseam.PacketConn) *udp.Listener {
+	s := &ownedSocket{conn: conn, settled: make(chan struct{}, 1)}
+	sock.Store(s)
+	l, _ := udpseam.NewListener(s).(*udp.Listener)
+	return l
+}
+
+// ownedSocketOf returns the socket recorded in sock once Start opened it.
+func ownedSocketOf(t *testing.T, sock *atomic.Pointer[ownedSocket]) func() *ownedSocket {
 	return func() *ownedSocket {
 		s := sock.Load()
 		if s == nil {

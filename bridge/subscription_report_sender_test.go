@@ -25,8 +25,8 @@ import (
 func TestAttachedManagerReportsWithoutAFurtherHook(t *testing.T) {
 	t.Parallel()
 	const sessionID uint16 = 83
-	b := newStartedBridgeWithSnapshotter(t, manyTempSensorsSnapshotterForTest())
-	peerConn, peerSess, peerAddr := chunkTestPeer(t, b, sessionID)
+	b, nw := newStartedBridgeWithSnapshotterNet(t, manyTempSensorsSnapshotterForTest())
+	peerConn, peerSess, peerAddr := chunkTestPeer(t, b, nw, sessionID)
 
 	var attrPath im.ConcreteAttributePath
 	for _, ep := range b.Topology().Endpoints {

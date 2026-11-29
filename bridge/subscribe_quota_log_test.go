@@ -30,6 +30,8 @@ func TestSubscribeAdmittedAtTheQuotaLogsNoRefusal(t *testing.T) {
 	if err != nil {
 		t.Fatalf("New: %v", err)
 	}
+	nw := newTestNet()
+	serveOn(t, b, nw)
 	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
 	defer cancel()
 	if err := b.Start(ctx); err != nil {
@@ -50,7 +52,7 @@ func TestSubscribeAdmittedAtTheQuotaLogsNoRefusal(t *testing.T) {
 
 	path := im.ConcreteAttributePath{Endpoint: 0, HasEndpoint: true, Cluster: 0x0006, HasCluster: true, Attribute: 0, HasAttribute: true}
 	req := im.SubscribeRequest{AttributeRequests: []im.ConcreteAttributePath{path}, KeepSubscriptions: true, MaxIntervalCeiling: 60}
-	peerConn, peerAddr := newSubscribeTestPeer(t)
+	peerConn, peerAddr := newSubscribeTestPeer(t, nw)
 	opcodes := answerReportChunks(b, peerConn)
 	for i := range 2 {
 		hdr := &message.Header{SessionID: paseTestSessionID, MessageCounter: uint32(200 + i)}

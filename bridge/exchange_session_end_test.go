@@ -54,9 +54,10 @@ type exchangeSessionRig struct {
 func newExchangeSessionRig(t *testing.T) *exchangeSessionRig {
 	t.Helper()
 	fab := newResumeFabric(t)
-	peer := newFakeController(t, fab)
+	nw := newTestNet()
+	peer := newFakeController(t, nw, fab)
 	responder := newEndingResponder()
-	dev := startResumeDevice(t, newMemSubscriptionStore(), func(br *Bridge, sessions *operational.Manager) {
+	dev := startResumeDevice(t, nw, newMemSubscriptionStore(), func(br *Bridge, sessions *operational.Manager) {
 		br.AttachCaseInitiatorProvider(resumeInitiatorProvider(fab, sessions))
 		br.AttachOperationalResolver(staticResolver{addr: peer.addr})
 		br.AttachBDXResponder(responder)

@@ -14,20 +14,21 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/internal/memnet"
 	"thingfabric.dev/go-fabric/transport/message"
 	"thingfabric.dev/go-fabric/transport/mrp"
 )
 
 // trackedBridgeW2B2b is a started bridge with an obligation-only ack
 // tracker.
-func trackedBridgeW2B2b(t *testing.T) (*Bridge, *mrp.AckTracker) {
+func trackedBridgeW2B2b(t *testing.T) (*Bridge, *mrp.AckTracker, *memnet.Network) {
 	t.Helper()
-	b := newStartedBridge(t)
+	b, nw := newStartedBridgeNet(t)
 	tracker := mrp.NewAckTracker(time.Hour) // obligations only; no pump
 	b.mu.Lock()
 	b.ackTracker = tracker
 	b.mu.Unlock()
-	return b, tracker
+	return b, tracker, nw
 }
 
 // TestHandshakeReplyLeavesAnotherInitiatorsAckW2B2b: a reply on the
@@ -36,7 +37,7 @@ func trackedBridgeW2B2b(t *testing.T) (*Bridge, *mrp.AckTracker) {
 // ackpump.go:390 (guard off).
 func TestHandshakeReplyLeavesAnotherInitiatorsAckW2B2b(t *testing.T) {
 	t.Parallel()
-	b, tracker := trackedBridgeW2B2b(t)
+	b, tracker, _ := trackedBridgeW2B2b(t)
 	const exchange = 0x5100
 	route := mrp.ExchangeKey{SessionID: 0, ExchangeID: exchange, Initiator: false}
 	b.routing.exchangeSrcs.Store(route, exchangeReplyTarget{
@@ -74,7 +75,7 @@ func TestDuplicateAckRouteIsTheExchangesW2B2b(t *testing.T) {
 // :1957 (!= → ==).
 func TestHandshakeFailureReportAckAndHoldW2B2b(t *testing.T) {
 	t.Parallel()
-	b, tracker := trackedBridgeW2B2b(t)
+	b, tracker, nw := trackedBridgeW2B2b(t)
 	body := mrp.EncodeStatusReport(mrp.SCStatusGeneralFailure, uint32(mrp.SecureChannelProtocolID), 0, nil)
 	hdr := &message.Header{MessageCounter: 1, HasSourceNodeID: true, SourceNodeID: 0xA}
 
@@ -95,7 +96,7 @@ func TestHandshakeFailureReportAckAndHoldW2B2b(t *testing.T) {
 	// A reliable handshake reply over UDP waits for its acknowledgement
 	// on exchange 0x5202; the failure report on that exchange is not
 	// sent, whatever route it would take.
-	_, peerAddr := newSubscribeTestPeer(t)
+	_, peerAddr := newSubscribeTestPeer(t, nw)
 	b.mu.Lock()
 	b.outboundReliable = newOutboundReliableTracker(nil, nil)
 	b.mu.Unlock()

@@ -6,8 +6,6 @@ package bridge
 import (
 	"context"
 	"errors"
-	"net"
-	"strconv"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -66,7 +64,7 @@ func TestStartDuringStopIsRefused(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	b := newStartedBridgeWithSnapshotter(t, func(ctx context.Context) (*endpoint.Topology, error) {
+	b, nw := newStartedBridgeWithSnapshotterNet(t, func(ctx context.Context) (*endpoint.Topology, error) {
 		return asm.Assemble(ctx, []endpoint.Snapshot{{Scope: "s", Endpoints: []endpoint.Spec{{
 			StableKey: endpoint.StringKey("contact"), DeviceAddress: "C", DeviceType: 0x0015,
 			FriendlyName: "Contact", ChannelAddress: "C:1", Measurement: src,
@@ -80,22 +78,10 @@ func TestStartDuringStopIsRefused(t *testing.T) {
 	// A handler in flight: Stop waits for it.
 	held := heldPaseHandler{entered: make(chan struct{}), release: make(chan struct{})}
 	b.AttachPaseHandler(held)
-	_, port, err := net.SplitHostPort(b.LocalAddr())
-	if err != nil {
-		t.Fatalf("LocalAddr %q: %v", b.LocalAddr(), err)
-	}
-	portNumber, err := strconv.Atoi(port)
-	if err != nil {
-		t.Fatal(err)
-	}
-	peer, err := net.DialUDP("udp", nil, &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: portNumber})
-	if err != nil {
-		t.Fatalf("DialUDP: %v", err)
-	}
-	t.Cleanup(func() { _ = peer.Close() })
+	peer := memPeer(t, nw)
 	hdr := message.Header{MessageCounter: 1, HasSourceNodeID: true, SourceNodeID: 0x5A5A}
 	proto := message.ProtocolHeader{Initiator: true, Opcode: mrp.SCOpcodePBKDFParamRequest, ExchangeID: 7, ProtocolID: mrp.SecureChannelProtocolID}
-	if _, err := peer.Write(append(hdr.Marshal(), proto.Marshal()...)); err != nil {
+	if _, err := peer.WriteToUDP(append(hdr.Marshal(), proto.Marshal()...), bridgeUDPAddr(t, b)); err != nil {
 		t.Fatalf("send: %v", err)
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)

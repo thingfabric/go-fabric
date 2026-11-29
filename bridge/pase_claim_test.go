@@ -73,7 +73,7 @@ func (p *pipelinePeer) none(d time.Duration, what string) {
 // slot (review II, R2-P6-sec-0304).
 func TestPaseClaimRunsFromItsFirstRequest(t *testing.T) {
 	r, clk := newPaseClaimRig(t)
-	holder := newPipelinePeer(t, r.b, 0xBAD)
+	holder := newPipelinePeer(t, r.b, r.net, 0xBAD)
 	const xid = uint16(0x0101)
 	if err := holder.send(mrp.SCOpcodePBKDFParamRequest, xid, freshPBKDFParamRequest(t), nil); err != nil {
 		t.Fatal(err)
@@ -87,7 +87,7 @@ func TestPaseClaimRunsFromItsFirstRequest(t *testing.T) {
 	if got := r.b.failedAttempts.Load(); got != 0 {
 		t.Fatalf("PASE failures before the slot was taken over: %d", got)
 	}
-	commissioner := newPipelinePeer(t, r.b, other.InitiatorNodeID)
+	commissioner := newPipelinePeer(t, r.b, r.net, other.InitiatorNodeID)
 	if err := commissioner.send(mrp.SCOpcodePBKDFParamRequest, other.ExchangeID, freshPBKDFParamRequest(t), nil); err != nil {
 		t.Fatal(err)
 	}
@@ -114,7 +114,7 @@ func TestRepeatedPBKDFParamRequestEndsThePairing(t *testing.T) {
 	for _, acked := range []bool{true, false} {
 		t.Run(map[bool]string{true: "the response acknowledged", false: "the response unacknowledged"}[acked], func(t *testing.T) {
 			r, _ := newPaseClaimRig(t)
-			holder := newPipelinePeer(t, r.b, 0xBAD)
+			holder := newPipelinePeer(t, r.b, r.net, 0xBAD)
 			const xid = uint16(0x0101)
 			if err := holder.send(mrp.SCOpcodePBKDFParamRequest, xid, freshPBKDFParamRequest(t), nil); err != nil {
 				t.Fatal(err)
@@ -168,7 +168,7 @@ func TestTwentyAbandonedPaseClaimsLockPASEOut(t *testing.T) {
 		if i == paseMaxErrors && r.b.paseLockedOut() {
 			t.Fatalf("PASE locked out after %d abandoned claims, before the %dth", i-1, paseMaxErrors)
 		}
-		p := newPipelinePeer(t, r.b, uint64(0x7000+i))
+		p := newPipelinePeer(t, r.b, r.net, uint64(0x7000+i))
 		if err := p.send(mrp.SCOpcodePBKDFParamRequest, uint16(0x0300+i), freshPBKDFParamRequest(t), nil); err != nil {
 			t.Fatal(err)
 		}

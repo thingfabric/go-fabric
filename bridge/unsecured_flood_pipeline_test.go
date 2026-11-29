@@ -14,6 +14,7 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/internal/memnet"
 	"thingfabric.dev/go-fabric/secure/sigma"
 	"thingfabric.dev/go-fabric/secure/spake2"
 	"thingfabric.dev/go-fabric/transport/message"
@@ -41,18 +42,14 @@ func (r oneFabricResolver) ResolveSigma1Destination(destinationID [32]byte, init
 type pipelinePeer struct {
 	t       *testing.T
 	b       *Bridge
-	conn    *net.UDPConn
+	conn    deadlineConn
 	nodeID  uint64
 	counter uint32
 }
 
-func newPipelinePeer(t *testing.T, b *Bridge, nodeID uint64) *pipelinePeer {
+func newPipelinePeer(t *testing.T, b *Bridge, n *memnet.Network, nodeID uint64) *pipelinePeer {
 	t.Helper()
-	conn, err := net.ListenUDP("udp", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: 0})
-	if err != nil {
-		t.Fatalf("ListenUDP: %v", err)
-	}
-	t.Cleanup(func() { _ = conn.Close() })
+	conn := memPeer(t, n)
 	return &pipelinePeer{t: t, b: b, conn: conn, nodeID: nodeID, counter: 1000}
 }
 
@@ -190,11 +187,7 @@ func TestSigma1FloodDoesNotStopLegitimateHandshakes(t *testing.T) {
 	r.b.AttachPaseHandler(pase)
 
 	// The flood: its replies go to a socket that reads and never answers.
-	flooder, err := net.ListenUDP("udp", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: 0})
-	if err != nil {
-		t.Fatalf("ListenUDP: %v", err)
-	}
-	t.Cleanup(func() { _ = flooder.Close() })
+	flooder := memPeer(t, r.net)
 	sent := 0
 	strangerSigma1 := func() []byte {
 		// An identity under an IPK this node does not have.
@@ -275,7 +268,7 @@ func TestSigma1FloodDoesNotStopLegitimateHandshakes(t *testing.T) {
 	}
 
 	// PASE, at a full table and with the flood between its messages.
-	commissioner := newPipelinePeer(t, r.b, 0xC0FFEE)
+	commissioner := newPipelinePeer(t, r.b, r.net, 0xC0FFEE)
 	const paseExchange = uint16(0x0101)
 	initRand := make([]byte, spake2.PBKDFRandomSize)
 	if _, err := rand.Read(initRand); err != nil {
@@ -335,7 +328,7 @@ func TestSigma1FloodDoesNotStopLegitimateHandshakes(t *testing.T) {
 	}
 
 	// CASE, the same way.
-	controller := newPipelinePeer(t, r.b, 0xC0DE)
+	controller := newPipelinePeer(t, r.b, r.net, 0xC0DE)
 	const caseExchange = uint16(0x0202)
 	initiator, err := sigma.NewPeerInitiator(sigma.InitiatorConfig{
 		Identity:      newCaseTestIdentity(t, 0xAAAA, 1, ipk),
@@ -404,12 +397,8 @@ func TestPipelinePeerSkipsAStrayDatagram(t *testing.T) {
 		return a
 	})
 	r.b.AttachPaseHandlerProvider(provider.Resolve)
-	p := newPipelinePeer(t, r.b, 0x9000)
-	other, err := net.ListenUDP("udp", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1)})
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = other.Close() })
+	p := newPipelinePeer(t, r.b, r.net, 0x9000)
+	other := memPeer(t, r.net)
 	// A secure-session header and a body as a ciphertext would be: read
 	// as a protocol header, its exchange flags carry the SX bit and a
 	// length beyond the datagram.

@@ -101,7 +101,7 @@ func beginCASE(t *testing.T, r *unsecuredRig, clk clock.Clock, viaProvider bool)
 		r.b.AttachCaseHandler(newAdapter())
 	}
 
-	c.controller = newPipelinePeer(t, r.b, completedCaseInitiator)
+	c.controller = newPipelinePeer(t, r.b, r.net, completedCaseInitiator)
 	initiator, err := sigma.NewPeerInitiator(sigma.InitiatorConfig{
 		Identity: newCaseTestIdentity(t, 0xAAAA, 1, ipk), Verifier: caseTestVerifier{},
 		SessionID: 0x1002, PeerNodeID: 0xBBBB, RootPublicKey: rootPub,
@@ -148,7 +148,7 @@ func (c *completedCase) completedEvents() int {
 // initiator node id, its counter ahead of the controller's.
 func (c *completedCase) otherPeer(t *testing.T) *pipelinePeer {
 	t.Helper()
-	p := newPipelinePeer(t, c.r.b, completedCaseInitiator)
+	p := newPipelinePeer(t, c.r.b, c.r.net, completedCaseInitiator)
 	p.counter = c.controller.counter + 10_000
 	c.controller.counter = p.counter + 10_000
 	return p
@@ -645,7 +645,7 @@ func TestSingletonCompletedHandshakesHoldNoWindows(t *testing.T) {
 	peerID := newCaseTestIdentity(t, 0xAAAA, 1, ipk)
 	n := maxUnsecuredWindows + 4
 	for i := range n {
-		p := newPipelinePeer(t, r.b, uint64(0x9000+i))
+		p := newPipelinePeer(t, r.b, r.net, uint64(0x9000+i))
 		ini, err := sigma.NewPeerInitiator(sigma.InitiatorConfig{
 			Identity: peerID, Verifier: caseTestVerifier{},
 			SessionID: uint16(0x1002 + i), PeerNodeID: 0xBBBB, RootPublicKey: rootPub,
@@ -709,7 +709,7 @@ func TestAttachCaseHandlerEndsTheReplacedHandlersHandshakes(t *testing.T) {
 	responder := sigma.NewResponder(ours, caseTestVerifier{}, completedCaseSessionID)
 	responder.SetIdentityResolver(oneFabricResolver{ours: ours, rootPub: rootPub})
 	r.b.AttachCaseHandler(NewCaseAdapter(responder))
-	p := newPipelinePeer(t, r.b, completedCaseInitiator)
+	p := newPipelinePeer(t, r.b, r.net, completedCaseInitiator)
 	ini, err := sigma.NewPeerInitiator(sigma.InitiatorConfig{
 		Identity: newCaseTestIdentity(t, 0xAAAA, 1, ipk), Verifier: caseTestVerifier{},
 		SessionID: 0x1002, PeerNodeID: 0xBBBB, RootPublicKey: rootPub,

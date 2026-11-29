@@ -14,7 +14,6 @@ package bridge
 
 import (
 	"context"
-	"net"
 	"testing"
 	"time"
 
@@ -53,7 +52,7 @@ func answerOngoingReport(t *testing.T, b *Bridge, sessionID uint16, status im.St
 
 // readReportData reads the bridge's next ReportData from the peer socket
 // within wait and decodes it; ok is false when none arrives.
-func readReportData(t *testing.T, peerConn *net.UDPConn, peerSess *channel.Session, wait time.Duration) (report im.ReportData, ok bool) {
+func readReportData(t *testing.T, peerConn deadlineConn, peerSess *channel.Session, wait time.Duration) (report im.ReportData, ok bool) {
 	t.Helper()
 	buf := make([]byte, udp.MaxDatagramSize)
 	deadline := time.Now().Add(wait)
@@ -61,12 +60,9 @@ func readReportData(t *testing.T, peerConn *net.UDPConn, peerSess *channel.Sessi
 		if err := peerConn.SetReadDeadline(deadline); err != nil {
 			t.Fatalf("SetReadDeadline: %v", err)
 		}
-		n, from, err := peerConn.ReadFromUDP(buf)
+		n, _, err := peerConn.ReadFromUDP(buf)
 		if err != nil {
 			return im.ReportData{}, false
-		}
-		if port, known := chunkPeerBridgePort.Load(peerConn); known && from.Port != port.(int) {
-			continue // another test's traffic on a reused port
 		}
 		hdr, hdrLen, err := message.UnmarshalHeader(buf[:n])
 		if err != nil {
@@ -94,8 +90,8 @@ func readReportData(t *testing.T, peerConn *net.UDPConn, peerSess *channel.Sessi
 func TestEventAndAttributeChangeDueTogetherAreOneReportData(t *testing.T) {
 	t.Parallel()
 	const sessionID uint16 = 79
-	b := newStartedBridgeWithSnapshotter(t, manyTempSensorsSnapshotterForTest())
-	peerConn, peerSess, peerAddr := chunkTestPeer(t, b, sessionID)
+	b, nw := newStartedBridgeWithSnapshotterNet(t, manyTempSensorsSnapshotterForTest())
+	peerConn, peerSess, peerAddr := chunkTestPeer(t, b, nw, sessionID)
 
 	var attrPath im.ConcreteAttributePath
 	for _, ep := range b.Topology().Endpoints {

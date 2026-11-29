@@ -43,11 +43,11 @@ func routesOfExchange(b *Bridge, sessionID, exchangeID uint16) int {
 // owed ack for a piggyback release the route with it.
 func TestPiggybackedAckReleasesTheReplyRoute(t *testing.T) {
 	t.Parallel()
-	b := newStartedBridge(t)
+	b, nw := newStartedBridgeNet(t)
 	b.mu.Lock()
 	b.ackTracker = mrp.NewAckTracker(time.Hour) // obligations only; no pump
 	b.mu.Unlock()
-	peerConn, peerAddr := openPeerSocket(t)
+	peerConn, peerAddr := openPeerSocket(t, nw)
 	t.Cleanup(func() { _ = peerConn.Close() })
 
 	t.Run("refreshAckCounter", func(t *testing.T) {
@@ -90,10 +90,10 @@ func TestSubscribeExchangeLeavesNoReplyRoute(t *testing.T) {
 		sessionID  uint16 = 91
 		exchangeID uint16 = 0x2191
 	)
-	b := newStartedBridgeWithSnapshotter(t, manyTempSensorsSnapshotterForTest())
+	b, nw := newStartedBridgeWithSnapshotterNet(t, manyTempSensorsSnapshotterForTest())
 	b.AttachAckTracker(mrp.NewAckTracker(time.Hour)) // attached after Start: no pump
 	b.AttachSubscriptionManager(subscription.NewManager(subscription.Config{}, nil, nil))
-	peerConn, peerSess, peerAddr := chunkTestPeer(t, b, sessionID)
+	peerConn, peerSess, peerAddr := chunkTestPeer(t, b, nw, sessionID)
 	markPASE(b, sessionID)
 
 	// One reportable attribute of the first bridged endpoint: a report
@@ -191,12 +191,12 @@ func TestSubscribeResponseWaitsForThePrimingReportsAck(t *testing.T) {
 		sessionID  uint16 = 92
 		exchangeID uint16 = 0x2192
 	)
-	b := newStartedBridgeWithSnapshotter(t, manyTempSensorsSnapshotterForTest())
+	b, nw := newStartedBridgeWithSnapshotterNet(t, manyTempSensorsSnapshotterForTest())
 	b.AttachAckTracker(mrp.NewAckTracker(time.Hour)) // attached after Start: no pump
 	b.chunkStatusResponseTimeoutOverride = 300 * time.Millisecond
 	mgr := subscription.NewManager(subscription.Config{}, nil, nil)
 	b.AttachSubscriptionManager(mgr)
-	peerConn, peerSess, peerAddr := chunkTestPeer(t, b, sessionID)
+	peerConn, peerSess, peerAddr := chunkTestPeer(t, b, nw, sessionID)
 	markPASE(b, sessionID)
 	var paths []im.ConcreteAttributePath
 	for _, ep := range b.Topology().Endpoints {

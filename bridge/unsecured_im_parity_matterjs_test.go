@@ -6,7 +6,6 @@ package bridge
 import (
 	"context"
 	"errors"
-	"net"
 	"testing"
 	"time"
 
@@ -24,16 +23,9 @@ import (
 // exchange for the message.
 func TestParityMatterJS_IMOnUnsecuredSessionIsDropped(t *testing.T) {
 	t.Parallel()
-	b := newStartedBridge(t)
-	peerConn, err := net.ListenUDP("udp", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: 0})
-	if err != nil {
-		t.Fatalf("ListenUDP: %v", err)
-	}
-	t.Cleanup(func() { _ = peerConn.Close() })
-	peerAddr, ok := peerConn.LocalAddr().(*net.UDPAddr)
-	if !ok {
-		t.Fatalf("unexpected peer addr type %T", peerConn.LocalAddr())
-	}
+	b, nw := newStartedBridgeNet(t)
+	peerConn := memPeer(t, nw)
+	peerAddr := peerConn.UDPAddr()
 	cases := []struct {
 		name    string
 		opcode  uint8

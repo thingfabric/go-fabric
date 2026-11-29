@@ -55,12 +55,12 @@ func TestUnsecuredWindowLivesWithItsHandshake(t *testing.T) {
 	r.b.AttachPaseHandler(pase)
 
 	for i := range maxUnsecuredWindows {
-		s := newPipelinePeer(t, r.b, 0x1_0000_0000+uint64(i))
+		s := newPipelinePeer(t, r.b, r.net, 0x1_0000_0000+uint64(i))
 		_ = s.send(mrp.StandaloneAckOpcode, uint16(0x4000+i), nil, nil)
 	}
 	strangers := r.b.unsecuredWindows.len()
 
-	commissioner := newPipelinePeer(t, r.b, 0xC0FFEE)
+	commissioner := newPipelinePeer(t, r.b, r.net, 0xC0FFEE)
 	const paseExchange = uint16(0x0101)
 	initRand := make([]byte, spake2.PBKDFRandomSize)
 	if _, err := rand.Read(initRand); err != nil {
@@ -127,7 +127,7 @@ func TestUnsecuredWindowEndsWithItsHandshake(t *testing.T) {
 	t.Parallel()
 	r := newUnsecuredRig(t)
 	r.b.AttachPaseHandler(newPaseAdapterWithVerifier(t))
-	peer := newPipelinePeer(t, r.b, 0xC0FFEE)
+	peer := newPipelinePeer(t, r.b, r.net, 0xC0FFEE)
 	const exchange = uint16(0x0202)
 	// A Pake1 of a begun handshake whose PBKDFParamRequest the adapter did
 	// not see: the handshake answers with a failure report, which waits for
@@ -156,7 +156,7 @@ func TestUnsecuredWindowOutlivesAnotherExchangeOfItsSource(t *testing.T) {
 	t.Parallel()
 	r := newUnsecuredRig(t)
 	r.b.AttachPaseHandler(newPaseAdapterWithVerifier(t))
-	peer := newPipelinePeer(t, r.b, 0xC0FFEE)
+	peer := newPipelinePeer(t, r.b, r.net, 0xC0FFEE)
 	const (
 		exchange     = uint16(0x0202)
 		pake1Counter = 4242
@@ -175,7 +175,7 @@ func TestUnsecuredWindowOutlivesAnotherExchangeOfItsSource(t *testing.T) {
 	// handshake's counter inside the window, so what it can remove is the
 	// window itself. (One far from it rolls the window, which is shared
 	// by every message of the source — transport/mrp/window.go diff.)
-	other := newPipelinePeer(t, r.b, 0xC0FFEE)
+	other := newPipelinePeer(t, r.b, r.net, 0xC0FFEE)
 	_ = sendAtCounter(other, pake1Counter+1, mrp.StandaloneAckOpcode, 0x7777, nil, nil)
 	if n := r.b.unsecuredWindows.len(); n != 1 {
 		t.Fatalf("%d unsecured windows after a datagram of the same source on another exchange, want the handshake's 1", n)

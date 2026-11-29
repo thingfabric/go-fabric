@@ -44,7 +44,7 @@ func TestReplayedSigma1UnderOtherKeysEndsNoHandshake(t *testing.T) {
 	provider.SetOnEvict(r.b.ForgetSigma1Replied)
 	r.b.AttachCaseHandlerProvider(provider.Resolve)
 
-	victim := newPipelinePeer(t, r.b, 0x1111)
+	victim := newPipelinePeer(t, r.b, r.net, 0x1111)
 	ini, err := sigma.NewPeerInitiator(sigma.InitiatorConfig{
 		Identity: newCaseTestIdentity(t, 0xAAAA, 1, ipk), Verifier: caseTestVerifier{},
 		SessionID: 0x1002, PeerNodeID: 0xBBBB, RootPublicKey: rootPub,
@@ -65,7 +65,7 @@ func TestReplayedSigma1UnderOtherKeysEndsNoHandshake(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	attacker := newPipelinePeer(t, r.b, 0)
+	attacker := newPipelinePeer(t, r.b, r.net, 0)
 	for i := range maxCaseHandshakes {
 		attacker.nodeID = uint64(0x66600000 + i)
 		if err := attacker.send(mrp.SCOpcodeSigma1, uint16(0x4000+i), s1, nil); err != nil {

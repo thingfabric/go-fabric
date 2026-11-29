@@ -26,7 +26,8 @@ func TestReestablishedRecordAnswersForThisNodeOnly(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		fab := newResumeFabric(t)
 		st := newMemSubscriptionStore()
-		ctrl := newFakeController(t, fab)
+		nw := newTestNet()
+		ctrl := newFakeController(t, nw, fab)
 		acl := accessControlACLPath()
 		acl.HasNode, acl.Node = true, resumeDeviceNode
 		rec := subscription.PeerSubscription{
@@ -44,7 +45,7 @@ func TestReestablishedRecordAnswersForThisNodeOnly(t *testing.T) {
 		}
 		_ = st.SaveServerSubscription(context.Background(), rec.SubscriptionID, resumeFabricIndex, resumeCtrlNode, payload)
 
-		dev := startResumeDevice(t, st, func(br *Bridge, sessions *operational.Manager) {
+		dev := startResumeDevice(t, nw, st, func(br *Bridge, sessions *operational.Manager) {
 			br.AttachCaseInitiatorProvider(resumeInitiatorProvider(fab, sessions))
 			br.AttachOperationalResolver(staticResolver{addr: ctrl.addr})
 		})
@@ -84,7 +85,8 @@ func TestReestablishedPrimingSuppressesEventPathStatuses(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		fab := newResumeFabric(t)
 		st := newMemSubscriptionStore()
-		ctrl := newFakeController(t, fab)
+		nw := newTestNet()
+		ctrl := newFakeController(t, nw, fab)
 		rec := subscription.PeerSubscription{
 			SubscriptionID: 0x5151, FabricIndex: resumeFabricIndex, PeerNodeID: resumeCtrlNode,
 			AttributeRequests: []im.ConcreteAttributePath{
@@ -104,7 +106,7 @@ func TestReestablishedPrimingSuppressesEventPathStatuses(t *testing.T) {
 		}
 		_ = st.SaveServerSubscription(context.Background(), rec.SubscriptionID, resumeFabricIndex, resumeCtrlNode, payload)
 
-		dev := startResumeDevice(t, st, func(br *Bridge, sessions *operational.Manager) {
+		dev := startResumeDevice(t, nw, st, func(br *Bridge, sessions *operational.Manager) {
 			br.AttachCaseInitiatorProvider(resumeInitiatorProvider(fab, sessions))
 			br.AttachOperationalResolver(staticResolver{addr: ctrl.addr})
 		})
@@ -150,7 +152,8 @@ func TestReestablishStopsAtInvalidSubscription(t *testing.T) {
 		} {
 			fab := newResumeFabric(t)
 			st := memstore.New()
-			ctrl := newFakeController(t, fab)
+			nw := newTestNet()
+			ctrl := newFakeController(t, nw, fab)
 			for _, id := range []uint32{0x701, 0x702} { // the older first
 				payload, err := subscription.MarshalPeerSubscription(subscription.PeerSubscription{
 					SubscriptionID: id, FabricIndex: resumeFabricIndex, PeerNodeID: resumeCtrlNode,
@@ -165,7 +168,7 @@ func TestReestablishStopsAtInvalidSubscription(t *testing.T) {
 			ctrl.mu.Lock()
 			ctrl.answer = tc.answer
 			ctrl.mu.Unlock()
-			dev := startResumeDevice(t, st, func(br *Bridge, sessions *operational.Manager) {
+			dev := startResumeDevice(t, nw, st, func(br *Bridge, sessions *operational.Manager) {
 				br.AttachCaseInitiatorProvider(resumeInitiatorProvider(fab, sessions))
 				br.AttachOperationalResolver(staticResolver{addr: ctrl.addr})
 			})

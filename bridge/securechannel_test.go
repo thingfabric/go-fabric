@@ -958,7 +958,7 @@ func TestResumeBindsTheSessionItsSigma1Established(t *testing.T) {
 		r := newUnsecuredRig(t)
 		a, sigma1 := interleavedResumeAdapter(t, other)
 		r.b.AttachCaseHandler(a)
-		p := newPipelinePeer(t, r.b, 0xD00D)
+		p := newPipelinePeer(t, r.b, r.net, 0xD00D)
 		if err := p.send(mrp.SCOpcodeSigma1, 0x0401, sigma1, nil); err != nil {
 			t.Fatal(err)
 		}

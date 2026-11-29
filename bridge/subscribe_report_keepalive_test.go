@@ -17,7 +17,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"net"
 	"testing"
 	"time"
 
@@ -101,7 +100,7 @@ func TestReportSubscription_EmptyPathsRequestsAStatus(t *testing.T) {
 		t.Fatalf("peer session: %v", err)
 	}
 
-	b := newStartedBridge(t)
+	b, nw := newStartedBridgeNet(t)
 	b.AttachSessionLookup(sessionLookupFunc(func(id uint16) (*channel.Session, bool) {
 		if id == sessionID {
 			return bridgeSess, true
@@ -109,15 +108,8 @@ func TestReportSubscription_EmptyPathsRequestsAStatus(t *testing.T) {
 		return nil, false
 	}))
 
-	peerConn, err := net.ListenUDP("udp", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: 0})
-	if err != nil {
-		t.Fatalf("peer ListenUDP: %v", err)
-	}
-	t.Cleanup(func() { _ = peerConn.Close() })
-	peerAddr, ok := peerConn.LocalAddr().(*net.UDPAddr)
-	if !ok {
-		t.Fatalf("unexpected peer addr type %T", peerConn.LocalAddr())
-	}
+	peerConn := memPeer(t, nw)
+	peerAddr := peerConn.UDPAddr()
 
 	const subID uint32 = 4242
 	b.routing.subTargets.Store(subID, subTarget{

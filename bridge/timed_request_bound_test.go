@@ -28,8 +28,8 @@ import (
 func TestTimedRequestsOfOneSessionAreBounded(t *testing.T) {
 	t.Parallel()
 	const sessionID uint16 = 95
-	b := newStartedBridge(t)
-	peerConn, peerSess, peerAddr := chunkTestPeer(t, b, sessionID)
+	b, nw := newStartedBridgeNet(t)
+	peerConn, peerSess, peerAddr := chunkTestPeer(t, b, nw, sessionID)
 
 	// send drives one TimedRequest of session on exchange through the
 	// receive path.
@@ -101,8 +101,8 @@ func TestTimedRequestsOfOneSessionAreBounded(t *testing.T) {
 func TestExpiredTimedDeadlinesDoNotCountTowardTheCap(t *testing.T) {
 	t.Parallel()
 	const sessionID uint16 = 96
-	b := newStartedBridge(t)
-	peerConn, peerSess, peerAddr := chunkTestPeer(t, b, sessionID)
+	b, nw := newStartedBridgeNet(t)
+	peerConn, peerSess, peerAddr := chunkTestPeer(t, b, nw, sessionID)
 	lapsed := b.clk().Now().Add(-time.Second)
 	for i := range uint16(maxPendingTimedRequests) {
 		b.routing.timedDeadlines.Store(timedKey{sessionID: sessionID, exchangeID: 0x3000 + i}, lapsed)

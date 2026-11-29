@@ -68,7 +68,7 @@ func TestPrivacy_UnicastWithPBitIsDroppedThroughDispatch(t *testing.T) {
 // (review 2026-11 W6-reg-07).
 func TestSendReply_NeverSetsThePrivacyFlag(t *testing.T) {
 	t.Parallel()
-	b := newStartedBridge(t)
+	b, nw := newStartedBridgeNet(t)
 	const (
 		localSessionID uint16 = 7
 		peerSessionID  uint16 = 0x1234
@@ -81,7 +81,7 @@ func TestSendReply_NeverSetsThePrivacyFlag(t *testing.T) {
 		return nil, false
 	}))
 
-	peerConn, peerAddr := newSubscribeTestPeer(t)
+	peerConn, peerAddr := newSubscribeTestPeer(t, nw)
 	requestHdr := &message.Header{SessionID: localSessionID, MessageCounter: 42, Privacy: true}
 	requestProto := message.ProtocolHeader{
 		Initiator:  true,

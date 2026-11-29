@@ -16,7 +16,6 @@ package bridge
 import (
 	"bytes"
 	"context"
-	"net"
 	"testing"
 	"time"
 
@@ -105,12 +104,12 @@ func TestSubscriptionEventPathsForThisNode(t *testing.T) {
 	if err != nil {
 		t.Fatalf("channel.New: %v", err)
 	}
-	b := newStartedBridge(t)
+	b, nw := newStartedBridgeNet(t)
 	b.AttachSessionLookup(fabricSessionLookup{id: sessionID, sess: sess})
 	mgr := subscription.NewManager(subscription.Config{}, nil, nil)
 	b.AttachSubscriptionManager(mgr)
 
-	_, peerAddr := newSubscribeTestPeer(t)
+	_, peerAddr := newSubscribeTestPeer(t, nw)
 	hdr := &message.Header{SessionID: sessionID, MessageCounter: 7}
 	proto := message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeSubscribeRequest, ExchangeID: 9}
 	startUp := im.ConcreteEventPath{Endpoint: 0, Cluster: 0x0028, Event: 0x00, HasEndpoint: true, HasCluster: true, HasEvent: true}
@@ -145,8 +144,8 @@ func TestSubscriptionEventPathsForThisNode(t *testing.T) {
 func TestReadEventPathNamingAnotherNode(t *testing.T) {
 	t.Parallel()
 	const sessionID uint16 = 93
-	b := newStartedBridge(t)
-	peerConn, peerSess, peerAddr := chunkTestPeer(t, b, sessionID)
+	b, nw := newStartedBridgeNet(t)
+	peerConn, peerSess, peerAddr := chunkTestPeer(t, b, nw, sessionID)
 	markPASE(b, sessionID)
 	b.EmitEvent(0, 0x0028, 0x00, nil, contract.EventPriorityCritical)
 	d := startUpEventDispatcher()
@@ -170,19 +169,16 @@ func TestReadEventPathNamingAnotherNode(t *testing.T) {
 }
 
 // readEventReport reads the ReportData the bridge sent to the peer.
-func readEventReport(t *testing.T, peerConn *net.UDPConn, peerSess *channel.Session) im.ReportData {
+func readEventReport(t *testing.T, peerConn deadlineConn, peerSess *channel.Session) im.ReportData {
 	t.Helper()
 	buf := make([]byte, udp.MaxDatagramSize)
 	for {
 		if err := peerConn.SetReadDeadline(time.Now().Add(10 * time.Second)); err != nil {
 			t.Fatalf("SetReadDeadline: %v", err)
 		}
-		n, from, err := peerConn.ReadFromUDP(buf)
+		n, _, err := peerConn.ReadFromUDP(buf)
 		if err != nil {
 			t.Fatalf("no report: %v", err)
-		}
-		if port, ok := chunkPeerBridgePort.Load(peerConn); ok && from.Port != port.(int) {
-			continue // another test's traffic
 		}
 		hdr, hdrLen, err := message.UnmarshalHeader(buf[:n])
 		if err != nil {

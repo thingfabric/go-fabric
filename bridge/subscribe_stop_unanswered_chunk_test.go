@@ -25,9 +25,9 @@ import (
 func TestManagerStopDoesNotWaitOutAnUnansweredReportChunk(t *testing.T) {
 	t.Parallel()
 	const sessionID uint16 = 93
-	b := newStartedBridgeWithSnapshotter(t, manyTempSensorsSnapshotterForTest())
+	b, nw := newStartedBridgeWithSnapshotterNet(t, manyTempSensorsSnapshotterForTest())
 	b.chunkStatusResponseTimeoutOverride = 30 * time.Second
-	peerConn, peerSess, peerAddr := chunkTestPeer(t, b, sessionID)
+	peerConn, peerSess, peerAddr := chunkTestPeer(t, b, nw, sessionID)
 
 	mgr := subscription.NewManager(subscription.Config{TickInterval: 10 * time.Millisecond}, b.SubscriptionReporter(), nil)
 	b.AttachSubscriptionManager(mgr)
@@ -81,9 +81,9 @@ func TestManagerStopDoesNotWaitOutAnUnansweredReportChunk(t *testing.T) {
 func TestSubscriptionCloseEndsAnOngoingReportWait(t *testing.T) {
 	t.Parallel()
 	const sessionID uint16 = 94
-	b := newStartedBridgeWithSnapshotter(t, manyTempSensorsSnapshotterForTest())
+	b, nw := newStartedBridgeWithSnapshotterNet(t, manyTempSensorsSnapshotterForTest())
 	b.chunkStatusResponseTimeoutOverride = 30 * time.Second
-	peerConn, peerSess, peerAddr := chunkTestPeer(t, b, sessionID)
+	peerConn, peerSess, peerAddr := chunkTestPeer(t, b, nw, sessionID)
 
 	mgr := subscription.NewManager(subscription.Config{}, b.SubscriptionReporter(), nil)
 	b.AttachSubscriptionManager(mgr)

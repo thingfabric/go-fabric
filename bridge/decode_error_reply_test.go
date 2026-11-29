@@ -21,8 +21,8 @@ import (
 func TestUndecodableRequestIsAnsweredWithAStatusResponse(t *testing.T) {
 	t.Parallel()
 	const sessionID uint16 = 91
-	b := newStartedBridgeWithSnapshotter(t, manyTempSensorsSnapshotterForTest())
-	peerConn, peerSess, peerAddr := chunkTestPeer(t, b, sessionID)
+	b, nw := newStartedBridgeWithSnapshotterNet(t, manyTempSensorsSnapshotterForTest())
+	peerConn, peerSess, peerAddr := chunkTestPeer(t, b, nw, sessionID)
 	for i, op := range []uint8{im.OpcodeReadRequest, im.OpcodeWriteRequest, im.OpcodeInvokeRequest, im.OpcodeSubscribeRequest} {
 		request := encryptIMFromPeer(t, peerSess, sessionID, message.ProtocolHeader{
 			Opcode: op, ExchangeID: 0x2200 + uint16(i), Initiator: true,
@@ -47,8 +47,8 @@ func TestUndecodableRequestIsAnsweredWithAStatusResponse(t *testing.T) {
 func TestUnsupportedOpcodeOpeningAnExchangeIsAnsweredInvalidAction(t *testing.T) {
 	t.Parallel()
 	const sessionID uint16 = 94
-	b := newStartedBridge(t)
-	peerConn, peerSess, peerAddr := chunkTestPeer(t, b, sessionID)
+	b, nw := newStartedBridgeNet(t)
+	peerConn, peerSess, peerAddr := chunkTestPeer(t, b, nw, sessionID)
 	ops := []uint8{
 		im.OpcodeStatusResponse, im.OpcodeSubscribeResponse, im.OpcodeReportData,
 		im.OpcodeWriteResponse, im.OpcodeInvokeResponse, 0x0B, 0xFF,

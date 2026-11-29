@@ -5,7 +5,6 @@ package bridge
 
 import (
 	"context"
-	"net"
 	"testing"
 	"time"
 
@@ -29,8 +28,8 @@ import (
 func TestGroupSessionArmOfTheIMGateSendsNothing(t *testing.T) {
 	t.Parallel()
 	const sessionID uint16 = 92
-	b := newStartedBridge(t)
-	peerConn, _, peerAddr := chunkTestPeer(t, b, sessionID)
+	b, nw := newStartedBridgeNet(t)
+	peerConn, _, peerAddr := chunkTestPeer(t, b, nw, sessionID)
 
 	for _, opcode := range []uint8{im.OpcodeReadRequest, im.OpcodeSubscribeRequest, im.OpcodeTimedRequest} {
 		hdr := &message.Header{SessionID: sessionID, SessionType: message.SessionGroup, MessageCounter: 7}
@@ -51,7 +50,7 @@ func TestGroupSessionArmOfTheIMGateSendsNothing(t *testing.T) {
 
 // datagramsWithin counts the datagrams that reach conn until wait passed
 // without one.
-func datagramsWithin(t *testing.T, conn *net.UDPConn, wait time.Duration) int {
+func datagramsWithin(t *testing.T, conn deadlineConn, wait time.Duration) int {
 	t.Helper()
 	buf := make([]byte, udp.MaxDatagramSize)
 	n := 0

@@ -32,7 +32,8 @@ type bdxSeen struct {
 func newReliableBDXHarness(t *testing.T, responder BDXResponder) (*resumeDevice, *fakeController, chan bdxSeen) {
 	t.Helper()
 	fab := newResumeFabric(t)
-	peer := newFakeController(t, fab)
+	nw := newTestNet()
+	peer := newFakeController(t, nw, fab)
 	got := make(chan bdxSeen, 64)
 	peer.mu.Lock()
 	peer.secureHook = func(hdr *message.Header, proto message.ProtocolHeader, payload []byte) bool {
@@ -43,7 +44,7 @@ func newReliableBDXHarness(t *testing.T, responder BDXResponder) (*resumeDevice,
 		return false
 	}
 	peer.mu.Unlock()
-	dev := startResumeDevice(t, newMemSubscriptionStore(), func(br *Bridge, sessions *operational.Manager) {
+	dev := startResumeDevice(t, nw, newMemSubscriptionStore(), func(br *Bridge, sessions *operational.Manager) {
 		br.AttachAckTracker(mrp.NewAckTracker(50 * time.Millisecond))
 		br.AttachCaseInitiatorProvider(resumeInitiatorProvider(fab, sessions))
 		br.AttachOperationalResolver(staticResolver{addr: peer.addr})

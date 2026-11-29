@@ -19,6 +19,7 @@ import (
 	provdef "thingfabric.dev/go-fabric/cluster/spec/otasoftwareupdateprovider"
 	otadef "thingfabric.dev/go-fabric/cluster/spec/otasoftwareupdaterequestor"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/memnet"
 	"thingfabric.dev/go-fabric/secure/operational"
 	"thingfabric.dev/go-fabric/tlv"
 	"thingfabric.dev/go-fabric/transport/message"
@@ -45,9 +46,9 @@ type otaProviderPeer struct {
 	block    int
 }
 
-func newOtaProviderPeer(t *testing.T, fab resumeFabric, image []byte) *otaProviderPeer {
+func newOtaProviderPeer(t *testing.T, n *memnet.Network, fab resumeFabric, image []byte) *otaProviderPeer {
 	t.Helper()
-	p := &otaProviderPeer{fakeController: newFakeController(t, fab), image: image, nodeID: resumeCtrlNode, ackEOF: make(chan uint32, 1)}
+	p := &otaProviderPeer{fakeController: newFakeController(t, n, fab), image: image, nodeID: resumeCtrlNode, ackEOF: make(chan uint32, 1)}
 	p.mu.Lock()
 	p.fakeController.mu.Lock()
 	p.secureHook = p.handleSecure
@@ -197,8 +198,9 @@ func TestOtaRequestor_EndToEnd_QueryBDXApply(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		provider := newOtaProviderPeer(t, fab, image)
-		dev := startResumeDevice(t, newMemSubscriptionStore(), func(br *Bridge, sessions *operational.Manager) {
+		nw := newTestNet()
+		provider := newOtaProviderPeer(t, nw, fab, image)
+		dev := startResumeDevice(t, nw, newMemSubscriptionStore(), func(br *Bridge, sessions *operational.Manager) {
 			br.AttachCaseInitiatorProvider(resumeInitiatorProvider(fab, sessions))
 			br.AttachOperationalResolver(staticResolver{addr: provider.addr})
 		})
@@ -293,7 +295,8 @@ func TestOtaRequestor_EndToEnd_TCPBlockSize(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	provider := newOtaProviderPeer(t, newResumeFabric(t), image)
+	// Over TCP: the provider's datagram socket carries nothing.
+	provider := newOtaProviderPeer(t, newTestNet(), newResumeFabric(t), image)
 	provider.nodeID = harnessControllerNodeID
 	// The bridge seals with the session's peer id (0x0777, the harness's),
 	// the provider with the bridge's local id.

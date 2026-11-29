@@ -14,7 +14,6 @@ package bridge
 
 import (
 	"context"
-	"net"
 	"testing"
 	"time"
 
@@ -47,7 +46,7 @@ func hasTimedDeadline(r *exchangeRouting, key timedKey) bool {
 // only an expiry pass ever removes them.
 func TestDispatchTimedRequest_ReclaimsExpiredDeadlines(t *testing.T) {
 	t.Parallel()
-	b := newStartedBridge(t)
+	b, nw := newStartedBridgeNet(t)
 	b.AttachAckTracker(mrp.NewAckTracker(50 * time.Millisecond))
 
 	abandoned := timedKey{sessionID: 11, exchangeID: 1}
@@ -55,15 +54,8 @@ func TestDispatchTimedRequest_ReclaimsExpiredDeadlines(t *testing.T) {
 	b.routing.timedDeadlines.Store(abandoned, time.Now().Add(-time.Minute))
 	b.routing.timedDeadlines.Store(inFlight, time.Now().Add(30*time.Second))
 
-	peerConn, err := net.ListenUDP("udp", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: 0})
-	if err != nil {
-		t.Fatalf("ListenUDP: %v", err)
-	}
-	t.Cleanup(func() { _ = peerConn.Close() })
-	peerAddr, ok := peerConn.LocalAddr().(*net.UDPAddr)
-	if !ok {
-		t.Fatalf("unexpected peer addr type %T", peerConn.LocalAddr())
-	}
+	peerConn := memPeer(t, nw)
+	peerAddr := peerConn.UDPAddr()
 
 	buf := secureTestDatagram(t, b, buildProtocolHeader(im.InteractionModelProtocolID, im.OpcodeTimedRequest),
 		encodeReliabilityTestTimedRequest(t, 5000),

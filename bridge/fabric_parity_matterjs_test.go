@@ -28,7 +28,8 @@ func TestFabricRemoveFromSession(t *testing.T) {
 	t.Run("removes all sessions when removing fabric", func(t *testing.T) {
 		t.Parallel()
 		inBubble(t, func(t *testing.T) {
-			dev := startResumeDevice(t, newMemSubscriptionStore(), nil)
+			nw := newTestNet()
+			dev := startResumeDevice(t, nw, newMemSubscriptionStore(), nil)
 			const (
 				session1 = uint16(1) // FabricTest.ts:149-160
 				session2 = uint16(2) // FabricTest.ts:163-174, the exchange's session

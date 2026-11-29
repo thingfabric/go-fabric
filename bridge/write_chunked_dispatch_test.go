@@ -23,6 +23,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/memnet"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/tlv"
 	"thingfabric.dev/go-fabric/transport/message"
@@ -62,19 +63,12 @@ func encodeWriteChunkedTestRequest(t *testing.T, suppressResponse, timedRequest,
 
 // dispatchWriteChunkedTestRequest ships buf (sealed by
 // secureTestDatagram) through [Bridge.dispatch] and returns the
-// bridge's reply datagram captured on a real loopback UDP socket, its
+// bridge's reply datagram captured on a peer socket on the bridge's network, its
 // body decrypted.
-func dispatchWriteChunkedTestRequest(t *testing.T, b *Bridge, buf []byte) []byte {
+func dispatchWriteChunkedTestRequest(t *testing.T, b *Bridge, nw *memnet.Network, buf []byte) []byte {
 	t.Helper()
-	peerConn, err := net.ListenUDP("udp", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: 0})
-	if err != nil {
-		t.Fatalf("ListenUDP: %v", err)
-	}
-	t.Cleanup(func() { _ = peerConn.Close() })
-	peerAddr, ok := peerConn.LocalAddr().(*net.UDPAddr)
-	if !ok {
-		t.Fatalf("unexpected peer addr type %T", peerConn.LocalAddr())
-	}
+	peerConn := memPeer(t, nw)
+	peerAddr := peerConn.UDPAddr()
 
 	if err := b.dispatch(context.Background(), buf, peerAddr); err != nil {
 		t.Fatalf("dispatch: %v", err)
@@ -170,7 +164,7 @@ func TestDispatchWriteRequest_ChunkedSuppressResponse_RejectsSilently(t *testing
 // chunked check runs, so a retry re-tests as "no prior TimedRequest".
 func TestDispatchWriteRequest_TimedWithMoreChunked_RejectsInvalidActionAndConsumesWindow(t *testing.T) {
 	t.Parallel()
-	b := newStartedBridge(t)
+	b, nw := newStartedBridgeNet(t)
 	const (
 		sessionID  = paseTestSessionID
 		exchangeID = uint16(1) // buildProtocolHeader fixes ExchangeID at 1.
@@ -184,7 +178,7 @@ func TestDispatchWriteRequest_TimedWithMoreChunked_RejectsInvalidActionAndConsum
 	})
 	buf := secureTestDatagram(t, b, proto, payload)
 
-	got := dispatchWriteChunkedTestRequest(t, b, buf)
+	got := dispatchWriteChunkedTestRequest(t, b, nw, buf)
 	status := decodeWriteChunkedStatusResponse(t, got)
 	if status != im.StatusInvalidAction {
 		t.Errorf("StatusResponse status = %v, want StatusInvalidAction (0x80)", status)
@@ -204,7 +198,7 @@ func TestDispatchWriteRequest_TimedWithMoreChunked_RejectsInvalidActionAndConsum
 // chunk.
 func TestDispatchWriteRequest_ChunkedUntimedNotSuppressed_DispatchesAndRepliesWriteResponse(t *testing.T) {
 	t.Parallel()
-	b := newStartedBridge(t)
+	b, nw := newStartedBridgeNet(t)
 
 	proto := buildProtocolHeader(im.InteractionModelProtocolID, im.OpcodeWriteRequest)
 	payload := encodeWriteChunkedTestRequest(t, false, false, true, im.ConcreteAttributePath{
@@ -213,7 +207,7 @@ func TestDispatchWriteRequest_ChunkedUntimedNotSuppressed_DispatchesAndRepliesWr
 	})
 	buf := secureTestDatagram(t, b, proto, payload)
 
-	got := dispatchWriteChunkedTestRequest(t, b, buf)
+	got := dispatchWriteChunkedTestRequest(t, b, nw, buf)
 	decodeReliabilityTestReply(t, got, im.OpcodeWriteResponse)
 }
 

@@ -24,9 +24,9 @@ import (
 // WriteResponse was refused at the send (TrackOnExchange).
 func TestRequestWithoutAckOfAnOutstandingReplyIsNotProcessed(t *testing.T) {
 	t.Parallel()
-	b, srv := onTimeBridge(t)
+	b, srv, nw := onTimeBridge(t)
 	b.AttachAckTracker(mrp.NewAckTracker(time.Hour)) // attached after Start: no pump
-	p := newIMPeer(t, b)
+	p := newIMPeer(t, b, nw)
 	const x = 0x4301
 	p.send(x, im.OpcodeTimedRequest, timedRequestBytes(t, 30000))
 	if got := p.status(); got != im.StatusSuccess {
