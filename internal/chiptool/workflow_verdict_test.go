@@ -368,11 +368,7 @@ func TestWorkflowLongOnBaseVerdict(t *testing.T) {
 		{"release shape, a dispatch that names families", "true", []run{{"11", "workflow_dispatch", narrowed, nil}}, 1},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			dir := t.TempDir()
-			bin := filepath.Join(dir, "bin")
-			if err := os.Mkdir(bin, 0o750); err != nil {
-				t.Fatal(err)
-			}
+			fixtures := map[string]string{}
 			var runsJSON []string
 			for _, r := range tc.runs {
 				event, update := strings.CutSuffix(r.event, "+update")
@@ -391,29 +387,145 @@ func TestWorkflowLongOnBaseVerdict(t *testing.T) {
 					jobs = append(jobs, `{"name":`+strconv.Quote(name(n))+`,"conclusion":"failure"}`)
 				}
 				jobs = append(jobs, `{"name":"code touched","conclusion":"success"}`)
-				if err := os.WriteFile(filepath.Join(dir, r.id+".json"), []byte(`{"jobs":[`+strings.Join(jobs, ",")+`]}`), 0o600); err != nil {
-					t.Fatal(err)
-				}
+				fixtures[r.id+".json"] = `{"jobs":[` + strings.Join(jobs, ",") + `]}`
 			}
-			if err := os.WriteFile(filepath.Join(dir, "runs.json"), []byte(`{"workflow_runs":[`+strings.Join(runsJSON, ",")+`]}`), 0o600); err != nil {
-				t.Fatal(err)
+			fixtures["runs-abc.json"] = `{"workflow_runs":[` + strings.Join(runsJSON, ",") + `]}`
+			if got := runLongOnBase(t, wf, script, tc.shape, families, fixtures); got != tc.want {
+				t.Errorf("exit %d, want %d", got, tc.want)
 			}
-			// gh api <path> --jq <filter>: the runs query or a run's jobs.
-			stub := "#!/usr/bin/env bash\nset -euo pipefail\n" +
-				"[ \"$1\" = api ] && [ \"$3\" = --jq ] || { echo \"unexpected gh call: $*\" >&2; exit 2; }\n" +
-				"case \"$2\" in\n" +
-				"  repos/o/r/actions/workflows/chiptool.yml/runs\\?head_sha=abc\\&*) f=\"$FIXTURES/runs.json\" ;;\n" +
-				"  repos/o/r/actions/runs/*/jobs\\?*) id=${2#repos/o/r/actions/runs/}; f=\"$FIXTURES/${id%%/*}.json\" ;;\n" +
-				"  *) echo \"unexpected gh path: $2\" >&2; exit 2 ;;\n" +
-				"esac\njq -r \"$4\" \"$f\"\n"
-			if err := os.WriteFile(filepath.Join(bin, "gh"), []byte(stub), 0o700); err != nil { //nolint:gosec // a test stand-in
-				t.Fatal(err)
-			}
-			env := []string{
-				"PATH=" + bin + ":" + os.Getenv("PATH"), "FIXTURES=" + dir, "REPO=o/r", "BASE=abc", "GH_TOKEN=x",
-				"SHAPE=" + tc.shape, "FAMILIES=" + families,
-			}
-			if got := runStepScript(t, script, env); got != tc.want {
+		})
+	}
+}
+
+// runLongOnBase runs the long-on-base step with base commit abc and a
+// stand-in gh that applies the step's own --jq filters (with jq) to the
+// fixtures, by file name: runs-<sha>.json for a commit's runs (none when
+// absent), <id>.json for a run's jobs, commit-<sha>.json for a commit
+// (no parent when absent), compare-<sha>.json for the diff from <sha> to
+// abc. It returns the step's exit status.
+func runLongOnBase(t *testing.T, wf, script, shape, families string, fixtures map[string]string) int {
+	t.Helper()
+	dir := t.TempDir()
+	bin := filepath.Join(dir, "bin")
+	if err := os.Mkdir(bin, 0o750); err != nil {
+		t.Fatal(err)
+	}
+	for name, body := range fixtures {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(body), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	m := regexp.MustCompile(`(?m)^ +docs_only='([^']+)'$`).FindStringSubmatch(wf)
+	if m == nil {
+		t.Fatal("chiptool.yml's filter step has no docs_only='…' pattern")
+	}
+	stub := "#!/usr/bin/env bash\nset -euo pipefail\n" +
+		"[ \"$1\" = api ] && [ \"$3\" = --jq ] || { echo \"unexpected gh call: $*\" >&2; exit 2; }\n" +
+		"case \"$2\" in\n" +
+		"  repos/o/r/actions/workflows/chiptool.yml/runs\\?head_sha=*\\&*) s=${2#*head_sha=}; f=\"$FIXTURES/runs-${s%%&*}.json\"; d='{\"workflow_runs\":[]}' ;;\n" +
+		"  repos/o/r/actions/runs/*/jobs\\?*) id=${2#repos/o/r/actions/runs/}; f=\"$FIXTURES/${id%%/*}.json\"; d= ;;\n" +
+		"  repos/o/r/commits/*) f=\"$FIXTURES/commit-${2#repos/o/r/commits/}.json\"; d='{\"parents\":[]}' ;;\n" +
+		"  repos/o/r/compare/*...abc) s=${2#repos/o/r/compare/}; f=\"$FIXTURES/compare-${s%...abc}.json\"; d= ;;\n" +
+		"  *) echo \"unexpected gh path: $2\" >&2; exit 2 ;;\n" +
+		"esac\n" +
+		"if [ ! -f \"$f\" ] && [ -n \"$d\" ]; then jq -r \"$4\" <<<\"$d\"; exit 0; fi\n" +
+		"jq -r \"$4\" \"$f\"\n"
+	if err := os.WriteFile(filepath.Join(bin, "gh"), []byte(stub), 0o700); err != nil { //nolint:gosec // a test stand-in
+		t.Fatal(err)
+	}
+	env := []string{
+		"PATH=" + bin + ":" + os.Getenv("PATH"), "FIXTURES=" + dir, "REPO=o/r", "BASE=abc", "GH_TOKEN=x",
+		"SHAPE=" + shape, "FAMILIES=" + families, "DOCS_ONLY=" + m[1], "ANCESTORS=4",
+	}
+	return runStepScript(t, script, env)
+}
+
+// TestWorkflowLongOnBaseAncestor (issue 651): long-on-base takes a run on
+// a first-parent ancestor of the base commit when the base commit changes
+// documentation only from it — a release pull request's merge commit
+// changes the CHANGELOG and notes, and the nested release pull request
+// built on it need not pay the full run again — and stops at the first
+// ancestor the base commit changes code from, and at its bound.
+func TestWorkflowLongOnBaseAncestor(t *testing.T) {
+	if _, err := exec.LookPath("jq"); err != nil {
+		t.Fatalf("jq, which gh's --jq and the step run, is not on PATH: %v", err)
+	}
+	wf := chiptoolWorkflow(t)
+	script := runBlockAfter(t, wf, "  long-on-base:")
+	const families = `{"include":[{"group":"long","families":"DGGEN"}]}`
+	longJob := familiesJobName(t, wf, "long", false)
+	passed := `{"jobs":[{"name":` + strconv.Quote(longJob) + `,"conclusion":"success"}]}`
+	failed := `{"jobs":[{"name":` + strconv.Quote(longJob) + `,"conclusion":"failure"}]}`
+	run := func(id, event string) string { return `{"workflow_runs":[{"id":` + id + `,"event":"` + event + `"}]}` }
+	parent := func(sha string) string { return `{"parents":[{"sha":"` + sha + `"}]}` }
+	files := func(names ...string) string {
+		fs := make([]string, 0, len(names))
+		for _, n := range names {
+			fs = append(fs, `{"filename":`+strconv.Quote(n)+`}`)
+		}
+		return `{"files":[` + strings.Join(fs, ",") + `]}`
+	}
+	many := make([]string, 300)
+	for i := range many {
+		many[i] = "notes/n" + strconv.Itoa(i) + ".md"
+	}
+	for _, tc := range []struct {
+		name     string
+		fixtures map[string]string
+		want     int
+	}{
+		{"parent changes docs only, run there", map[string]string{
+			"commit-abc.json": parent("p1"), "compare-p1.json": files("CHANGELOG.md", "notes/review/decisions.md"),
+			"runs-p1.json": run("21", "workflow_dispatch"), "21.json": passed,
+		}, 0},
+		{"two docs-only commits back", map[string]string{
+			"commit-abc.json": parent("p1"), "compare-p1.json": files("CHANGELOG.md"),
+			"commit-p1.json": parent("p2"), "compare-p2.json": files("CHANGELOG.md", "docs/index.md"),
+			"runs-p2.json": run("22", "schedule"), "22.json": passed,
+		}, 0},
+		{"the trees are identical", map[string]string{
+			"commit-abc.json": parent("p1"), "compare-p1.json": files(),
+			"runs-p1.json": run("21", "schedule"), "21.json": passed,
+		}, 0},
+		{"parent changes code", map[string]string{
+			"commit-abc.json": parent("p1"), "compare-p1.json": files("CHANGELOG.md", "bridge/bridge.go"),
+			"runs-p1.json": run("21", "schedule"), "21.json": passed,
+		}, 1},
+		{"a go.mod is code", map[string]string{
+			"commit-abc.json": parent("p1"), "compare-p1.json": files("ble/bluez/go.mod"),
+			"runs-p1.json": run("21", "schedule"), "21.json": passed,
+		}, 1},
+		{"code between, docs-only run beyond", map[string]string{
+			"commit-abc.json": parent("p1"), "compare-p1.json": files("CHANGELOG.md"),
+			"commit-p1.json": parent("p2"), "compare-p2.json": files("CHANGELOG.md", "Makefile"),
+			"runs-p2.json": run("22", "schedule"), "22.json": passed,
+		}, 1},
+		{"the ancestor's run failed", map[string]string{
+			"commit-abc.json": parent("p1"), "compare-p1.json": files("CHANGELOG.md"),
+			"runs-p1.json": run("21", "schedule"), "21.json": failed,
+		}, 1},
+		{"the ancestor's run is a pull request's", map[string]string{
+			"commit-abc.json": parent("p1"), "compare-p1.json": files("CHANGELOG.md"),
+			"runs-p1.json": run("21", "pull_request"), "21.json": passed,
+		}, 1},
+		{"300 files count as code", map[string]string{
+			"commit-abc.json": parent("p1"), "compare-p1.json": files(many...),
+			"runs-p1.json": run("21", "schedule"), "21.json": passed,
+		}, 1},
+		{"past the bound", map[string]string{
+			"commit-abc.json": parent("p1"), "compare-p1.json": files("CHANGELOG.md"),
+			"commit-p1.json": parent("p2"), "compare-p2.json": files("CHANGELOG.md"),
+			"commit-p2.json": parent("p3"), "compare-p3.json": files("CHANGELOG.md"),
+			"commit-p3.json": parent("p4"), "compare-p4.json": files("CHANGELOG.md"),
+			"runs-p4.json": run("24", "schedule"), "24.json": passed,
+		}, 1},
+		{"no parent", map[string]string{}, 1},
+		{"the base commit's own run first", map[string]string{
+			"runs-abc.json": run("20", "schedule"), "20.json": passed,
+		}, 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := runLongOnBase(t, wf, script, "false", families, tc.fixtures); got != tc.want {
 				t.Errorf("exit %d, want %d", got, tc.want)
 			}
 		})
@@ -515,7 +627,13 @@ func TestWorkflowFilterVerdict(t *testing.T) {
 	if _, err := exec.LookPath("git"); err != nil {
 		t.Fatalf("git, which the filter step runs, is not on PATH: %v", err)
 	}
-	script := runBlockAfter(t, chiptoolWorkflow(t), "- id: filter")
+	wf := chiptoolWorkflow(t)
+	script := runBlockAfter(t, wf, "- id: filter")
+	m := regexp.MustCompile(`(?m)^ +docs_only='([^']+)'$`).FindStringSubmatch(wf)
+	if m == nil {
+		t.Fatal("chiptool.yml's filter step has no docs_only='…' pattern")
+	}
+	pattern := m[1]
 	dir := t.TempDir()
 	git := func(args ...string) string {
 		t.Helper()
@@ -661,7 +779,19 @@ func TestWorkflowFilterVerdict(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if got := strings.TrimSpace(string(raw)); got != tc.want {
+			// The docs_only pattern the step publishes for long-on-base
+			// (issue 651) is the one it filters by.
+			var kept []string
+			for _, l := range strings.Split(strings.TrimSpace(string(raw)), "\n") {
+				if v, ok := strings.CutPrefix(l, "docs_only="); ok {
+					if v != pattern {
+						t.Errorf("GITHUB_OUTPUT docs_only=%q, want the step's pattern %q", v, pattern)
+					}
+					continue
+				}
+				kept = append(kept, l)
+			}
+			if got := strings.Join(kept, "\n"); got != tc.want {
 				t.Errorf("GITHUB_OUTPUT %q, want %q", got, tc.want)
 			}
 		})

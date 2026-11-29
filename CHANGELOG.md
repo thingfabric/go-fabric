@@ -12,6 +12,7 @@ pseudo-version of `main`.
 
 ### Changed
 
+- CI (`chiptool.yml`, issue 651): the job "chip-tool verdicts on the base commit" also takes a nightly or dispatched run on a first-parent ancestor of a release pull request's base commit, when the base commit changes documentation only from it (the `docs_only` pattern of the job "code touched", which now publishes it), up to 20 commits back. A release's two pull requests — release, then nested release — no longer need a second full dispatch for one code tree; the error names the commits it looked at and where it stopped.
 - `ble/bluez`, `ble/esphome`, `wifi/wpasupplicant`: the nested modules require go-fabric `v0.30.0` (was `v0.27.0`) and are tagged `ble/bluez/v0.30.0`, `ble/esphome/v0.30.0` and `wifi/wpasupplicant/v0.30.0` at this commit (decision 775); `examples/ble-wifi-light` requires the three at `v0.30.0`. `ble/bluez/v0.30.0` carries the `ble/bluez` fixes listed under `[0.30.0]`. The root `go.mod` and `go.sum` changed between `v0.27.0` and `v0.30.0` only in the dependency update of `v0.29.0` (#640); the nested modules' indirect requires already follow it.
 
 ## [0.30.0] — 2026-11-28
