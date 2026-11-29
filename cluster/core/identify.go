@@ -106,17 +106,24 @@ type Identify struct {
 	// in the stop it reports, which runs on a goroutine of its own that
 	// takes the slot with it (review II, R2-P0-rv-B04).
 	op atomic.Pointer[chan struct{}]
-	// timerMu guards timerActive and closed.
-	timerMu     sync.Mutex
-	timerActive bool
-	closed      bool
-	// done is closed by [Identify.Close] and terminates a running
-	// countdown immediately, so an instance whose endpoint disappeared
-	// cannot keep a ticker alive for up to 65535 s.
-	done chan struct{}
-	// countdown is the countdown goroutine, added under timerMu while
-	// open and waited for by [Identify.Close].
-	countdown sync.WaitGroup
+	// timerMu guards run and closed.
+	timerMu sync.Mutex
+	closed  bool
+	// run is the countdown running, nil while none does. [Identify.Close]
+	// and [Identify.MatterQuiesce] end it at once — closing its stop and
+	// waiting for its goroutine — so an instance whose endpoint
+	// disappeared, or whose bridge stopped, cannot keep a ticker alive for
+	// up to 65535 s. One per run, not one per server: a quiesced server
+	// starts a new run on a later command, and a wait for the run that
+	// ended never waits for the one after it.
+	run *identifyRun
+}
+
+// identifyRun is one countdown: stop ends it, exited is closed when its
+// goroutine has returned.
+type identifyRun struct {
+	stop   chan struct{}
+	exited chan struct{}
 }
 
 // Cluster ID, revision, attribute and command ids: the generated
@@ -150,7 +157,7 @@ var identifyInst = mustInstance(identifydef.Definition, spec.Options{Commands: [
 // must be bound to the lifetime of the endpoint that hosts it. Call
 // [Identify.Close] when that endpoint goes away.
 func NewIdentify() *Identify {
-	return &Identify{done: make(chan struct{})}
+	return &Identify{}
 }
 
 // SetClock sets the clock the IdentifyTime countdown ticks on; nil is
@@ -206,21 +213,9 @@ func (i *Identify) hostHandler() contract.IdentifyHandler {
 // is destroyed, and, only while the timer runs, clears isIdentifying and
 // emits stopIdentifying without touching identifyTime (F-db021da0-9).
 func (i *Identify) Close() {
-	i.timerMu.Lock()
-	running := false
-	if !i.closed {
-		i.closed = true
-		running = i.timerActive
-		i.timerActive = false
-		if i.done != nil {
-			close(i.done)
-		}
-	}
-	i.timerMu.Unlock()
-	i.countdown.Wait()
 	// The countdown's goroutine has returned: a tick that took
 	// IdentifyTime to zero has already told the host to stop.
-	if !running || i.identifyTime.Load() == 0 {
+	if !i.endRun(true) || i.identifyTime.Load() == 0 {
 		return
 	}
 	h := i.hostHandler()
@@ -228,7 +223,7 @@ func (i *Identify) Close() {
 		return
 	}
 	op := i.opQueue()
-	// Not counted in i.countdown: Close does not wait for the host. The
+	// Not part of the run: Close does not wait for the host. The
 	// context is not one Close ends: it would cancel the call that tells
 	// the host to stop.
 	go func() {
@@ -238,11 +233,91 @@ func (i *Identify) Close() {
 	}()
 }
 
+// MatterQuiesce implements [contract.ClusterQuiescer]: a running
+// countdown ends at once — MatterQuiesce returns after its goroutine did —
+// and the server stays usable: a later Identify command or IdentifyTime
+// write starts a new countdown. Idempotent, safe in either order with
+// [Identify.Close], and safe for concurrent use with a request.
+//
+// A countdown MatterQuiesce ends before it reached zero leaves IdentifyTime
+// at 0, unreported (the DataVersion advances; no change is notified): a
+// value left standing would claim an identify that no timer counts down,
+// on a server the bridge may mount again. The host is told to stop as
+// [Identify.Close] tells it — the [contract.IdentifyHandler] called once
+// with 0, on a goroutine of its own, after any request's call in flight,
+// and not waited for — unless a request set a new IdentifyTime before
+// that call, which then stands. With no countdown running MatterQuiesce
+// changes and calls nothing.
+//
+// The bridge calls it when it stops (bridge/bridge.go reconcileQuiescers):
+// a stopped bridge is not restarted, so its counterpart is matter.js's
+// Node.close (packages/node/src/node/Node.ts:237-257 at db91886c), which
+// disposes every behavior (behavior/internal/BehaviorBacking.ts:406) and
+// with it IdentifyServer, whose [Symbol.asyncDispose] stops the identify
+// timer and emits stopIdentifying
+// (packages/node/src/behaviors/identify/IdentifyServer.ts:101-107,
+// :117-120). matter.js leaves identifyTime at its last value there, its
+// state being destroyed; this server outlives the quiesce, hence the 0.
+func (i *Identify) MatterQuiesce() {
+	if !i.endRun(false) {
+		return
+	}
+	// The countdown's goroutine has returned: a tick that took
+	// IdentifyTime to zero has already told the host to stop.
+	if i.identifyTime.Swap(0) == 0 {
+		return
+	}
+	i.dataVersion.Bump()
+	h := i.hostHandler()
+	if h == nil {
+		return
+	}
+	op := i.opQueue()
+	// Not waited for: MatterQuiesce does not wait for the host. A request
+	// that took the queue first and set a new IdentifyTime has told the
+	// host that time, and it stands.
+	go func() {
+		op <- struct{}{}
+		defer func() { <-op }()
+		if i.identifyTime.Load() != 0 {
+			return
+		}
+		_ = h.MatterIdentify(context.Background(), 0) //nolint:errcheck // nothing to refuse: the countdown has ended
+	}()
+}
+
+// endRun ends the countdown running, if one is, and returns once its
+// goroutine has; ended reports that one was running. closing is
+// [Identify.Close]'s: it closes the server for good, and on a server
+// already closed endRun does nothing.
+func (i *Identify) endRun(closing bool) (ended bool) {
+	i.timerMu.Lock()
+	if closing {
+		if i.closed {
+			i.timerMu.Unlock()
+			return false
+		}
+		i.closed = true
+	}
+	r := i.run
+	i.run = nil
+	if r != nil {
+		close(r.stop)
+	}
+	i.timerMu.Unlock()
+	if r == nil {
+		return false
+	}
+	<-r.exited
+	return true
+}
+
 // Compile-time assertions.
 var (
 	_ contract.ClusterServer        = (*Identify)(nil)
 	_ contract.ClusterDataVersion   = (*Identify)(nil)
 	_ contract.ClusterCommandLister = (*Identify)(nil)
+	_ contract.ClusterQuiescer      = (*Identify)(nil)
 
 	_ contract.AttributeChangeNotifier = (*Identify)(nil)
 )
@@ -428,28 +503,28 @@ func (i *Identify) MatterGeneratedCommands() []uint32 { return nil }
 // IdentifyTime once per second per Matter §1.2.5.1, if one is not
 // already running. Concurrent callers are serialised by timerMu so
 // only one goroutine is ever active at a time; the goroutine returns
-// when the countdown reaches zero or [Identify.Close] is called.
+// when the countdown reaches zero or [Identify.Close] or
+// [Identify.MatterQuiesce] ends it.
 func (i *Identify) maybeStartCountdown() {
 	i.timerMu.Lock()
-	if i.closed || i.timerActive || i.identifyTime.Load() == 0 {
+	if i.closed || i.run != nil || i.identifyTime.Load() == 0 {
 		i.timerMu.Unlock()
 		return
 	}
-	i.timerActive = true
-	done := i.done
-	i.countdown.Add(1)
+	r := &identifyRun{stop: make(chan struct{}), exited: make(chan struct{})}
+	i.run = r
 	i.timerMu.Unlock()
 
 	go func() {
-		defer i.countdown.Done()
+		defer close(r.exited)
 		ticker := i.clock.Load().NewTicker(time.Second)
 		defer ticker.Stop()
 		for {
 			select {
-			case <-done:
+			case <-r.stop:
 				return
 			case <-ticker.C():
-				over, zero := i.tick(done)
+				over, zero := i.tick(r)
 				if zero {
 					// Reported outside op, so a listener may call
 					// back into this server.
@@ -480,23 +555,26 @@ func (i *Identify) opQueue() chan struct{} {
 // IdentifyTime arrives before the tick, which then counts it down, or
 // after the stop.
 //
-// The tick runs on the goroutine [Identify.Close] waits for, so it does
-// not wait for the host. Behind a request whose handler is in flight it
-// waits for the slot only until done closes, and then leaves without
+// The tick runs on the goroutine [Identify.Close] and
+// [Identify.MatterQuiesce] wait for, so it does not wait for the host.
+// Behind a request whose handler is in flight it waits for the slot only
+// until the run's stop closes, and then leaves without
 // having counted. And the stop at zero is called from a goroutine of its
 // own, which keeps the slot until the host's handler returns — the order
 // a request sees is the same — while the tick returns at once.
-func (i *Identify) tick(done <-chan struct{}) (over, zero bool) {
+func (i *Identify) tick(r *identifyRun) (over, zero bool) {
 	op := i.opQueue()
 	select {
 	case op <- struct{}{}:
-	case <-done:
+	case <-r.stop:
 		return true, false
 	}
 	v := i.identifyTime.Load()
 	if v == 0 {
 		i.timerMu.Lock()
-		i.timerActive = false
+		if i.run == r {
+			i.run = nil
+		}
 		i.timerMu.Unlock()
 		<-op
 		return true, false
@@ -517,7 +595,7 @@ func (i *Identify) tick(done <-chan struct{}) (over, zero bool) {
 		<-op
 		return false, true
 	}
-	// Not counted in i.countdown: Close does not wait for the host. The
+	// Not part of the run: Close does not wait for the host. The
 	// goroutine ends when the host's handler returns.
 	go func() {
 		defer func() { <-op }()

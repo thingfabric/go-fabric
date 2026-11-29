@@ -516,7 +516,8 @@ reconcile's differences, F-db91886c-5, in
 c26625dfa; connectedhomeip at 6170af84 where an entry names it. Closed
 entries move to `matter_behaviour_findings_closed.md`, same section.
 
-None open: F-db91886c-8, the last, closed 2026-11-28.
+None open: F-db91886c-8 closed 2026-11-28; F-db91886c-9, found and closed in
+#654 on 2026-11-29, went to the closed register directly.
 
 ## Tier 3 — LOW
 
