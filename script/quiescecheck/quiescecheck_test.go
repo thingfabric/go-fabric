@@ -74,7 +74,6 @@ var exceptions = map[string]string{
 	// Found by the per-type rule (R2-P6-test-1508) and not read here for
 	// whether the timer outlives the server: each is its owner unit's.
 	"cluster/core.GeneralCommissioning":       "general_commissioning.go: the fail-safe watch timer (unit coresys)",
-	"cluster/core.Identify":                   "identify.go: the IdentifyTime countdown ticker (unit coresys)",
 	"cluster/core.OTASoftwareUpdateRequestor": "ota_requestor_query.go: the query timer and the update delay (unit coresys)",
 	"cluster/core.WiFiNetworkCommissioning":   "network_commissioning_wifi.go: the rejoin timer, the disconnect and the connect / scan deadlines (unit coresec)",
 	"cluster/levelcontrol.NativeSource":       "native.go: the ramp deadline of the host's native transition (unit applight)",
