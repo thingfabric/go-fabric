@@ -81,9 +81,10 @@ func (s *savedOrderStore) saved() []uint32 {
 }
 
 // awaitSaved waits with settle until the store holds exactly want in that
-// order; the failure names what it held. F-b25ed960-C7: this wait timed
-// out three times in CI (TestReestablishStopsWithTheBridge) and never
-// locally.
+// order; the failure names what it held. F-b25ed960-C7, closed in #654:
+// the wall-clock wait this replaced timed out three times in CI
+// (TestReestablishStopsWithTheBridge) and never locally; it settles on
+// bubble time now.
 func (s *savedOrderStore) awaitSaved(t *testing.T, want ...uint32) {
 	t.Helper()
 	defer func() {
