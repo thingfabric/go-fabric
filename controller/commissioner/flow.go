@@ -13,6 +13,7 @@ import (
 	"io"
 	"log/slog"
 	"net/netip"
+	"runtime/debug"
 	"slices"
 	"strings"
 	"sync"
@@ -448,7 +449,7 @@ func phaseOf(res stepResult) StepPhase {
 }
 
 // afterStep is the failsafe bookkeeping after a successful step
-// (:397-424); it reports whether it re-armed.
+// (:429-455 at db91886c); it reports whether it re-armed.
 func (f *flow) afterStep(ctx context.Context, s step) (bool, error) {
 	end, expiry := f.failsafeTimes()
 	if end.IsZero() {
@@ -1099,6 +1100,17 @@ func (f *flow) validateAttestation(ctx context.Context, actx attestation.Context
 	}
 	done := make(chan outcome, 1)
 	go func() {
+		// A panic in the host's store ends the validation with an error,
+		// which becomes the ValidationError finding the policy judges
+		// (review II, P10-err-6202); the value is named by type only. The
+		// stack goes to DEBUG, the value never (P10S-err-7302).
+		defer func() {
+			if r := recover(); r != nil {
+				f.log.Debug("matter.controller.commissioning.attestation_panicked",
+					slog.String("type", fmt.Sprintf("%T", r)), slog.String("stack", string(debug.Stack())))
+				done <- outcome{err: fmt.Errorf("commissioner: attestation validation panicked (%T)", r)}
+			}
+		}()
 		res, err := attestation.Validate(actx, data)
 		done <- outcome{res, err}
 	}()

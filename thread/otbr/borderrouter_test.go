@@ -13,6 +13,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"strconv"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -177,14 +178,27 @@ func TestBorderRouterReplaceAndClear(t *testing.T) {
 }
 
 // An activation that does not attach ends with its context; the REST
-// failures surface.
+// failures surface. The context ends on the first attach poll, not on a
+// wall-clock deadline: a 50 ms deadline ran out before the poll on a
+// loaded machine, failing the activation in its PUT instead — the same
+// DeadlineExceeded, with the poll's exit and the later disable failure
+// (which needs the dataset the activation wrote) not reached.
 func TestBorderRouterFailures(t *testing.T) {
 	t.Parallel()
-	br, srv := newBR(t, otbrtest.Options{AttachPolls: 1 << 30})
-	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
+	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	if err := br.SetActiveDataset(ctx, fakeDataset(t)); !errors.Is(err, context.DeadlineExceeded) {
-		t.Errorf("an activation that never attaches = %v", err)
+	h := &hookTransport{hold: func(r *http.Request) bool {
+		if r.Method == http.MethodGet && r.URL.Path == "/node/state" {
+			cancel() // the activation's first attach poll; later reads use bg
+		}
+		return false
+	}}
+	br, srv := newHookedBR(t, otbrtest.Options{AttachPolls: 1 << 30}, h)
+	if err := br.SetActiveDataset(ctx, fakeDataset(t)); !errors.Is(err, context.Canceled) || !strings.Contains(err.Error(), "did not attach") {
+		t.Errorf("an activation that never attaches = %v, want the attach wait's end", err)
+	}
+	if srv.Active() == nil {
+		t.Fatal("the activation wrote no dataset before its attach wait")
 	}
 	bg := context.Background()
 	srv.Fail("PUT", "/node/state", 500)

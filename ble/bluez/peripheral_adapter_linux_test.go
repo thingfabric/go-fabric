@@ -404,3 +404,33 @@ func TestPeripheralGattSignalDuringRegisterApplication(t *testing.T) {
 		t.Fatalf("the advertisement was registered before the application: %q", b.called())
 	}
 }
+
+// TestPeripheralGattRemovalDuringTheAdvertisementDropP10 holds
+// P10-fsm-6301: an addition of the adapter finds the advertisement it
+// believes registered and drops it; while that UnregisterAdvertisement is
+// in flight, a removal naming GattManager1 alone supersedes the work. No
+// service is live, and the removal's work registers nothing, so the
+// superseded work registers the advertisement: no other work owes it.
+// Whether bluetoothd ever sends that removal alone is not verified.
+func TestPeripheralGattRemovalDuringTheAdvertisementDropP10(t *testing.T) {
+	p, b := newTestPeripheral(t)
+	data := btp.EncodeAdvertisementData(3840, 0xFFF1, 0x8001, false, false)
+	if err := p.Advertise(context.Background(), contract.BLEAdvertisement{Data: data}); err != nil {
+		t.Fatal(err)
+	}
+	waitUntil(t, "the advertisement registered", func() bool { return advertised(p, b) })
+	lostWithTheAdapter(b)
+	unregAdv := ifaceAdvertising + ".UnregisterAdvertisement"
+	unregs, regs := callsOf(b, unregAdv), callsOf(b, regAdv)
+
+	release := b.hold(unregAdv)
+	p.handle(addedSignal(testAdapter))
+	waitUntil(t, "the advertisement's drop in flight", func() bool { return callsOf(b, unregAdv) > unregs })
+	p.handle(&dbus.Signal{Path: "/", Name: sigIfacesRemoved, Body: []any{testAdapter, []string{ifaceGattManager}}})
+	release()
+	p.readvertising.Wait()
+
+	if n := callsOf(b, regAdv) - regs; n != 1 || !advertised(p, b) {
+		t.Fatalf("RegisterAdvertisement calls after the addition %d, want 1; advertised %v; calls %q", n, advertised(p, b), b.called())
+	}
+}

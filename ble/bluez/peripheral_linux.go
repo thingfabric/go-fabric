@@ -273,7 +273,11 @@ func (p *peripheral) advPath() dbus.ObjectPath { return p.root + "/advertising" 
 
 // Close ends the service's Serve and waits for its teardown — every
 // central disconnected, the application unregistered — for up to
-// 2×peripheralTimeout (one disconnect and the unregister), unregisters a
+// 2×peripheralTimeout. The teardown can take longer: each central's
+// Device1.Disconnect, the wait for advMu (endUnderAdvMu) and the
+// unregister are bounded by peripheralTimeout each; past the bound Close
+// releases the bus under it, and the unregister ends with the bus
+// (unregisterApplication). Close unregisters a
 // service that is registered but not served (nothing else would:
 // RegisterService's ctx bounds the registration only), withdraws the
 // advertisement and releases the bus. A registration still in flight sees
@@ -780,7 +784,10 @@ func (p *peripheral) appMissing() bool {
 // commissioner to a node without the Matter service; each only while its
 // manager is present (gattGone, advGone). A work superseded while it
 // registered the application leaves the advertisement to the work that
-// superseded it. The unregisters'
+// superseded it while that work owes it (advLost); otherwise, as after a
+// removal naming GattManager1 alone, it registers the advertisement
+// itself (P10-fsm-6301). A superseded work that had logged a failed
+// round closes it with one Info record (P10S-doc-7501). The unregisters'
 // errors are ignored: a bluetoothd that ended without InterfacesRemoved
 // holds nothing, while a registration made on the returned adapter before
 // this signal was handled is held. A failed registration is retried with
@@ -842,13 +849,18 @@ func (p *peripheral) followAdapter(gen uint64, added, adv bool) {
 		if err == nil {
 			p.mu.Lock()
 			superseded := p.adapterGen != gen
+			owed := superseded && p.advLost
 			p.mu.Unlock()
-			if !superseded {
+			if !owed {
 				err = p.restoreAdvertisement()
 			}
 			if err == nil {
 				p.advMu.Unlock()
-				rl.held()
+				if superseded {
+					rl.handedOn()
+				} else {
+					rl.held()
+				}
 				return
 			}
 		}
@@ -927,10 +939,12 @@ func (p *peripheral) dropAdvertisement() {
 // owed), nor while the application of a live service is missing: the
 // work that registers it registers the advertisement after it
 // (R4-fsm-4301); nor while the advertising manager is absent: its
-// InterfacesAdded registers it (#610 row 1).
+// InterfacesAdded registers it (#610 row 1); nor once the peripheral
+// closed: Close's StopAdvertising may have given up waiting for advMu
+// (P10-doc-6304).
 func (p *peripheral) restoreAdvertisement() error {
 	p.mu.Lock()
-	register := p.adv != nil && !p.advOwed && !p.registered && !p.appMissing() && !p.advGone
+	register := p.adv != nil && !p.advOwed && !p.registered && !p.appMissing() && !p.advGone && !p.closed
 	p.mu.Unlock()
 	if !register {
 		return nil
@@ -1046,6 +1060,15 @@ func (r *retryLog) failed(err error, pause time.Duration) {
 func (r *retryLog) held() {
 	if r.last != "" {
 		r.log.Info("bluez: registered " + r.what + " after a retry")
+	}
+}
+
+// handedOn closes the Warn of a work a later adapter signal superseded:
+// that signal's work owns what is left, and its first try that holds
+// logs nothing (P10S-doc-7501).
+func (r *retryLog) handedOn() {
+	if r.last != "" {
+		r.log.Info("bluez: stopped retrying " + r.what + ": a later adapter signal took them over")
 	}
 }
 

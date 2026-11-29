@@ -17,7 +17,7 @@ import (
 func TestMain(m *testing.M) {
 	code := m.Run()
 	if n, last := valueenc.UnexpectedPanics(); n != 0 {
-		fmt.Fprintf(os.Stderr, "FAIL: %d contained encoder panic(s) no test declared (internal/valueenc tripwire); last:\n%s\n", n, last)
+		fmt.Fprintf(os.Stderr, "FAIL: %d contained encoder panic(s) or malformed element(s) no test declared (internal/valueenc tripwire); last:\n%s\n", n, last)
 		code = 1
 	}
 	os.Exit(code)

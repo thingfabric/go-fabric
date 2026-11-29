@@ -4,11 +4,13 @@
 package camera_test
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"log/slog"
 	"reflect"
 	"slices"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -494,6 +496,51 @@ func TestProviderEvictWithoutEnd(t *testing.T) {
 	}
 	if c := q.nextEnd(t); c.req.WebRtcSessionId != again.WebRtcSessionId {
 		t.Fatalf("End %+v, want the second refusal's (%d): the eviction sent one", c, again.WebRtcSessionId)
+	}
+}
+
+// TestProviderEvictEndQueuePerFabric (review II, P10-bound-6602, decision
+// 761): the End queue is reserved per fabric, so the Ends of one fabric's
+// refused SolicitOffers, held by a requestor that does not answer, do not
+// cost another fabric's evicted entry its End; a fabric's own full share
+// still evicts without one (decision 707, TestProviderEvictWithoutEnd).
+func TestProviderEvictEndQueuePerFabric(t *testing.T) {
+	t.Parallel()
+	a, b := peer(1, 0x55), peer(2, 0x66)
+	var logs bytes.Buffer
+	r := newEvictRig(t, func(c *camera.ProviderConfig) {
+		bounds(2, 1)(c)
+		c.Logger = slog.New(slog.NewTextHandler(&logs, &slog.HandlerOptions{Level: slog.LevelDebug}))
+	})
+	r.peers.gate = make(chan struct{})
+	evicted := r.open(b, t)
+	r.open(a, t)
+	refused := make([]uint16, 0, 2)
+	for range 2 { // fabric 1's Ends fill a queue of two
+		resp, err := solicitNew(a, t, r.p, 1)
+		if err != nil {
+			t.Fatal(err)
+		}
+		refused = append(refused, resp.WebRtcSessionId)
+	}
+	if _, err := solicitNew(a, t, r.p, 1); statusOf(err) != im.StatusResourceExhausted {
+		t.Fatalf("a third refusal of fabric 1 = %v, want RESOURCE_EXHAUSTED: its share of the queue is full", err)
+	}
+	r.clk.Advance(evictIdle)
+	if _, err := provideNew(b, t, r.p); err != nil {
+		t.Fatal(err)
+	}
+	wantEnded(t, r.port, evicted)
+	if strings.Contains(logs.String(), "camera.provider.evict.no_end") {
+		t.Fatal("fabric 2's evicted entry went without its End: fabric 1's Ends held the queue")
+	}
+	close(r.peers.gate)
+	got := make([]uint16, 0, 3)
+	for range 3 {
+		got = append(got, r.nextEnd(t).req.WebRtcSessionId)
+	}
+	if want := append(slices.Clone(refused), evicted); !slices.Equal(got, want) {
+		t.Fatalf("Ends %v, want %v", got, want)
 	}
 }
 
@@ -984,5 +1031,49 @@ func TestProviderEvictRacingRemoval(t *testing.T) {
 	wantCode(t, "two races", statusOf(err), im.StatusResourceExhausted)
 	if len(q.port.ended()) != 0 || refill != 202 {
 		t.Fatalf("the port's EndSession %v, %d races", q.port.ended(), refill-200)
+	}
+}
+
+// TestProviderDropFabricPurgesItsQueuedEnds (review II, P10S-bound-7405
+// (e)): a fabric's removal drops its queued Ends and gives their share of
+// the End queue back, so an index handed out again starts with an empty
+// share and the old Ends are not sent under it; another fabric's queued
+// Ends are sent.
+func TestProviderDropFabricPurgesItsQueuedEnds(t *testing.T) {
+	t.Parallel()
+	a, b := peer(1, 0x55), peer(2, 0x66)
+	r := newEvictRig(t, bounds(2, 1))
+	gate := make(chan struct{})
+	var opened sync.Once
+	openGate := func() { opened.Do(func() { close(gate) }) }
+	t.Cleanup(openGate) // a failed test does not leave the sender blocked
+	r.peers.gate = gate
+	r.open(b, t)
+	r.open(a, t)
+	refuse := func(ctx context.Context, what string) uint16 {
+		t.Helper()
+		resp, err := solicitNew(ctx, t, r.p, 1)
+		if err != nil {
+			t.Fatalf("%s: %v", what, err)
+		}
+		return resp.WebRtcSessionId
+	}
+	b1 := refuse(b, "fabric 2's first refusal") // its End holds the sender at the gate
+	refuse(a, "fabric 1's first refusal")
+	refuse(a, "fabric 1's second refusal")
+	b2 := refuse(b, "fabric 2's second refusal")
+	if err := r.p.MatterDropFabric(context.Background(), 1); err != nil {
+		t.Fatal(err)
+	}
+	r.open(a, t) // the index handed out again
+	n1 := refuse(a, "the new fabric 1's first refusal: its share starts empty")
+	n2 := refuse(a, "the new fabric 1's second refusal")
+	openGate()
+	got := make([]uint16, 0, 4)
+	for range 4 {
+		got = append(got, r.nextEnd(t).req.WebRtcSessionId)
+	}
+	if want := []uint16{b1, b2, n1, n2}; !slices.Equal(got, want) {
+		t.Fatalf("Ends %v, want %v: the removed fabric's queued Ends are not sent", got, want)
 	}
 }

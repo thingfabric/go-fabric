@@ -396,6 +396,50 @@ func TestProviderEndLostPeerCountsTheEndedSessions(t *testing.T) {
 	}
 }
 
+// hookEndPort runs onEnd before it records an EndSession.
+type hookEndPort struct {
+	*mockProvider
+	onEnd func(id uint16)
+}
+
+func (h *hookEndPort) EndSession(ctx context.Context, id uint16, reason uint8) error {
+	h.onEnd(id)
+	return h.mockProvider.EndSession(ctx, id, reason)
+}
+
+// TestProviderEndLostPeerCountsOnlyWhatItRemoved (review II,
+// P10-err-6603): a host RemoveSession of one of the pair's two sessions
+// while EndLostPeer runs — here from the port's EndSession of the other —
+// leaves that session out of the count, and the port is not told its end
+// a second time.
+func TestProviderEndLostPeerCountsOnlyWhatItRemoved(t *testing.T) {
+	t.Parallel()
+	hook := &hookEndPort{}
+	p, m := newProvider(t, nil, func(cfg *camera.ProviderConfig) {
+		hook.mockProvider = cfg.Port.(*mockProvider)
+		cfg.Port = hook
+	})
+	hook.onEnd = func(id uint16) {
+		if id == 1 {
+			p.RemoveSession(3)
+		}
+	}
+	p.AttachPeerConnector(&fakePeers{})
+	goneSessions(t, p)
+	if ended, ran, err := p.EndLostPeer(context.Background(), 1, 7, unknownReason, nil); err != nil || !ran || ended != 1 {
+		t.Fatalf("EndLostPeer = %d, %v, %v; want 1, ran", ended, ran, err)
+	}
+	m.mu.Lock()
+	got := slices.Clone(m.ended)
+	m.mu.Unlock()
+	if !slices.Equal(got, []uint16{1}) {
+		t.Errorf("port ended %v, want [1]", got)
+	}
+	if got := sessionIDs(p); !slices.Equal(got, []uint16{2, 4}) {
+		t.Errorf("sessions %v, want [2 4]", got)
+	}
+}
+
 // TestProviderPeerGoneKeepsItsBehaviour: the deprecated PeerGone is
 // EndLostPeer without the count, for its window (decision 679).
 func TestProviderPeerGoneKeepsItsBehaviour(t *testing.T) {
@@ -409,4 +453,81 @@ func TestProviderPeerGoneKeepsItsBehaviour(t *testing.T) {
 	if got := sessionIDs(p); !slices.Equal(got, []uint16{2, 4}) {
 		t.Errorf("sessions after PeerGone %v, want [2 4]", got)
 	}
+}
+
+// TestProviderEndLostPeerCountsOnlyRemoved (review II, P10S-err-7404): a
+// session whose removal the table refuses stays and is not counted as
+// ended; an id the host removed and registered again for another
+// requestor after the snapshot is not ended.
+func TestProviderEndLostPeerCountsOnlyRemoved(t *testing.T) {
+	t.Parallel()
+	t.Run("refused removal", func(t *testing.T) {
+		t.Parallel()
+		p, _ := newProvider(t, nil)
+		goneSessions(t, p)
+		camera.SetProviderCommitRefusalW2B6(p, func() error { return errors.New("refused") })
+		ended, ran, err := p.EndLostPeer(context.Background(), 1, 7, unknownReason, nil)
+		if !ran || err == nil {
+			t.Fatalf("EndLostPeer = %v, %v; want ran with the table's error", ran, err)
+		}
+		if ended != 0 {
+			t.Errorf("ended = %d, want 0: the table kept every session", ended)
+		}
+		if got := sessionIDs(p); !slices.Equal(got, []uint16{1, 2, 3, 4}) {
+			t.Errorf("sessions %v, want [1 2 3 4]", got)
+		}
+	})
+	t.Run("id re-used for another requestor", func(t *testing.T) {
+		t.Parallel()
+		m := &mockProvider{}
+		port := &reuseIDPort{mockProvider: m}
+		p, err := camera.NewProvider(camera.ProviderConfig{Port: port})
+		if err != nil {
+			t.Fatal(err)
+		}
+		goneSessions(t, p)
+		video := []uint16{1}
+		port.onEnd = func(id uint16) {
+			if id != 1 {
+				return
+			}
+			// Between the snapshot and id 3's turn, the host removes 3
+			// and registers it for peer 8.
+			p.RemoveSession(3)
+			if err := p.UpsertSession(camera.ProviderSession{Id: 3, PeerNodeId: 8, FabricIndex: 1, VideoStreams: &video}); err != nil {
+				t.Error(err)
+			}
+		}
+		ended, ran, err := p.EndLostPeer(context.Background(), 1, 7, unknownReason, nil)
+		if err != nil || !ran {
+			t.Fatalf("EndLostPeer = %v, %v", ran, err)
+		}
+		if ended != 1 {
+			t.Errorf("ended = %d, want 1", ended)
+		}
+		if got := sessionIDs(p); !slices.Equal(got, []uint16{2, 4, 3}) {
+			t.Errorf("sessions %v, want [2 4 3]: peer 8's session 3 stays", got)
+		}
+		m.mu.Lock()
+		got := slices.Clone(m.ended)
+		m.mu.Unlock()
+		if !slices.Equal(got, []uint16{1}) {
+			t.Errorf("port ended %v, want [1]", got)
+		}
+	})
+}
+
+// reuseIDPort is a mockProvider that calls onEnd after recording each
+// EndSession.
+type reuseIDPort struct {
+	*mockProvider
+	onEnd func(id uint16)
+}
+
+func (r *reuseIDPort) EndSession(ctx context.Context, id uint16, reason uint8) error {
+	err := r.mockProvider.EndSession(ctx, id, reason)
+	if r.onEnd != nil {
+		r.onEnd(id)
+	}
+	return err
 }

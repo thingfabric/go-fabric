@@ -120,6 +120,38 @@ func TestRequestorEndWaitsForSignalAtPort(t *testing.T) {
 	})
 }
 
+// TestRequestorDropFabricWaitsForSignalAtPort: a fabric's removal while
+// an Offer of that fabric's session is at the port tells the port its End
+// after the Offer, as a peer's End does (review II, P10-conc-6601).
+func TestRequestorDropFabricWaitsForSignalAtPort(t *testing.T) {
+	port := newGatedPort()
+	r := newRequestor(t, port)
+	upsert(t, r, makeSession(withID(7), withPeer(peerNode), withFabric(fabric1)))
+	offered := make(chan error, 1)
+	go func() { offered <- commandCases[0].invoke(peer(fabric1, peerNode), r, 7) }()
+	wait(t, port.entered)
+	dropped := make(chan error, 1)
+	go func() { dropped <- r.MatterDropFabric(context.Background(), fabric1) }()
+	pending(t, dropped)
+	if got := ids(r.Sessions()); !slices.Equal(got, []uint16{7}) {
+		t.Fatalf("sessions %v while the offer is at the port", got)
+	}
+
+	close(port.gate)
+	if err := settled(t, offered); err != nil {
+		t.Fatal(err)
+	}
+	if err := settled(t, dropped); err != nil {
+		t.Fatal(err)
+	}
+	if got := port.order(); !slices.Equal(got, []string{"offer", "end"}) {
+		t.Fatalf("port order %v", got)
+	}
+	if got := r.Sessions(); len(got) != 0 {
+		t.Fatalf("sessions %+v", got)
+	}
+}
+
 // TestRequestorHeldSignalAfterRegisterAndRemove: a held signal whose
 // session is registered and removed again before it looks leaves its
 // wait — the registration committed — and is refused NOT_FOUND at once,
@@ -146,4 +178,47 @@ func TestRequestorHeldSignalAfterRegisterAndRemove(t *testing.T) {
 	if got := f.rec.refused(); len(got) != 1 || got[0].sessionID != 7 {
 		t.Fatalf("refusals %+v", got)
 	}
+}
+
+// TestRequestorDropFabricWithoutStateDoesNotWait (review II, P10S-conc-7401):
+// a fabric's removal — the node calls it at every fabric's addition too
+// (node/node.go:1046) — waits for the signals at the port only when the
+// fabric holds a session or a HoldUnknownSignals hold; a fabric with
+// neither returns while another fabric's Offer is at the port.
+func TestRequestorDropFabricWithoutStateDoesNotWait(t *testing.T) {
+	const fabric9, fabric5 = uint8(9), uint8(5)
+	port := newGatedPort()
+	r := newRequestor(t, port)
+	upsert(t, r, makeSession(withID(7), withPeer(peerNode), withFabric(fabric1)))
+	release := r.HoldUnknownSignals(fabric5, peerNode)
+	defer release()
+	offered := make(chan error, 1)
+	go func() { offered <- commandCases[0].invoke(peer(fabric1, peerNode), r, 7) }()
+	wait(t, port.entered)
+
+	if err := settled(t, goDrop(r, fabric9)); err != nil {
+		t.Fatalf("drop of a fabric without session or hold: %v", err)
+	}
+	held := goDrop(r, fabric5)
+	pending(t, held)
+
+	close(port.gate)
+	if err := settled(t, offered); err != nil {
+		t.Fatal(err)
+	}
+	if err := settled(t, held); err != nil {
+		t.Fatal(err)
+	}
+	if got := port.order(); !slices.Equal(got, []string{"offer"}) {
+		t.Fatalf("port order %v", got)
+	}
+	if got := ids(r.Sessions()); !slices.Equal(got, []uint16{7}) {
+		t.Fatalf("sessions %v", got)
+	}
+}
+
+func goDrop(r *camera.Requestor, fabric uint8) <-chan error {
+	out := make(chan error, 1)
+	go func() { out <- r.MatterDropFabric(context.Background(), fabric) }()
+	return out
 }
