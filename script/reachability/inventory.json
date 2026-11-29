@@ -42526,42 +42526,42 @@
       "identifier": "TestBorderRouterActivationAndRevert",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "thread/otbr/borderrouter_test.go",
-      "line": 89
+      "line": 90
     },
     {
       "package": "thread/otbr",
       "identifier": "TestBorderRouterFailures",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "thread/otbr/borderrouter_test.go",
-      "line": 181
+      "line": 186
     },
     {
       "package": "thread/otbr",
       "identifier": "TestBorderRouterReads",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "thread/otbr/borderrouter_test.go",
-      "line": 52
+      "line": 53
     },
     {
       "package": "thread/otbr",
       "identifier": "TestBorderRouterReplaceAndClear",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "thread/otbr/borderrouter_test.go",
-      "line": 142
+      "line": 143
     },
     {
       "package": "thread/otbr",
       "identifier": "TestBorderRouterRevertWithoutDeleteRoute",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "thread/otbr/borderrouter_test.go",
-      "line": 120
+      "line": 121
     },
     {
       "package": "thread/otbr",
       "identifier": "TestBorderRouterVersionFromItsRecord",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "thread/otbr/borderrouter_test.go",
-      "line": 241
+      "line": 255
     },
     {
       "package": "thread/otbr",
@@ -42589,7 +42589,7 @@
       "identifier": "TestDefaultClientRefusesRedirects",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "thread/otbr/borderrouter_test.go",
-      "line": 374
+      "line": 388
     },
     {
       "package": "thread/otbr",
@@ -42603,7 +42603,7 @@
       "identifier": "TestFailedActivationReenablesTheInterface",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "thread/otbr/borderrouter_test.go",
-      "line": 324
+      "line": 338
     },
     {
       "package": "thread/otbr",
@@ -42624,7 +42624,7 @@
       "identifier": "TestNumOfRouterIsAByteCount",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "thread/otbr/borderrouter_test.go",
-      "line": 301
+      "line": 315
     },
     {
       "package": "thread/otbr",
@@ -42799,21 +42799,21 @@
       "identifier": "TestResponseBodyBoundIsOneMiB",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "thread/otbr/borderrouter_test.go",
-      "line": 279
+      "line": 293
     },
     {
       "package": "thread/otbr",
       "identifier": "TestResponseBodyBounded",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "thread/otbr/borderrouter_test.go",
-      "line": 256
+      "line": 270
     },
     {
       "package": "thread/otbr",
       "identifier": "TestRevertTouchesOnlyAnUncommittedActivation",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "thread/otbr/borderrouter_test.go",
-      "line": 434
+      "line": 448
     },
     {
       "package": "thread/otbr",
