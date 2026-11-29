@@ -59,8 +59,10 @@
 #     longest single case (TC-SU-2.2, about 19 min): the job a run waits for
 #     is the slowest group. A group an event does not run gets no job.
 #   - long-on-base: a release pull request that changes documentation only
-#     — `long`'s result on the pull request's base commit, from a nightly or
-#     dispatched run of this workflow; the gate is red without a passed one.
+#     — `long`'s result on the pull request's base commit, or on an ancestor
+#     the base commit changes documentation only from (issue 651), from a
+#     nightly or dispatched run of this workflow; the gate is red without a
+#     passed one.
 #     A release pull request in release shape (documentation plus
 #     thingfabric.dev require lines its go.mod replaces, issue 632) reads
 #     every chip-tool leg, Go-TH group and family group there instead of
@@ -157,6 +159,7 @@ jobs:
     timeout-minutes: 5
     outputs:
       code: ${{ steps.filter.outputs.code }}
+      docs_only: ${{ steps.filter.outputs.docs_only }}
       release_shape: ${{ steps.filter.outputs.release_shape }}
       families: ${{ steps.groups.outputs.matrix }}
       full: ${{ steps.scope.outputs.full }}
@@ -222,6 +225,8 @@ jobs:
           # code, the Makefile, every embedded file, every workflow
           # (TestWorkflowCodeFilter holds this pattern).
           docs_only='^(docs/|notes/|mkdocs\.yml$|\.github/(dependabot\.yml|FUNDING\.yml|PULL_REQUEST_TEMPLATE\.md|SPONSORING\.md)$)|\.md$'
+          # long-on-base reads the same pattern (issue 651): one definition.
+          echo "docs_only=$docs_only" >> "$GITHUB_OUTPUT"
           if [ -n "$changed" ] && grep -Evq "$docs_only" <<<"$changed"; then
             echo "code=true" >> "$GITHUB_OUTPUT"
             echo "-> a path that is not documentation changed; the suite runs without a label"
@@ -853,11 +858,17 @@ jobs:
   #     request runs none of them, only nested-release and ci.yml.
   #
   # The job looks up a completed nightly or dispatched run of this workflow
-  # on the base commit in which every one of those jobs passed. Without one
-  # it is red and says how to get one: dispatch this workflow (without
-  # families) on main while main is the base commit (a dispatch shares the
-  # nightly run's concurrency group, so it cancels a nightly run in
-  # progress). The job keeps its name, which branch protection does not
+  # in which every one of those jobs passed, on the base commit or on a
+  # first-parent ancestor of it from which the base commit changes
+  # documentation only (`docs_only` of the changes job; issue 651): the
+  # same code passed, and a release's two pull requests — release, then
+  # nested release — need not pay the full run twice for one tree. The
+  # walk stops at the first ancestor whose diff to the base commit touches
+  # a path that is not documentation, and after ANCESTORS commits. Without
+  # a run it is red and says how to get one: dispatch this workflow
+  # (without families) on main while main is the base commit (a dispatch
+  # shares the nightly run's concurrency group, so it cancels a nightly
+  # run in progress). The job keeps its name, which branch protection does not
   # list (script/requiredchecks).
   long-on-base:
     name: chip-tool verdicts on the base commit
@@ -874,6 +885,8 @@ jobs:
           BASE: ${{ github.event.pull_request.base.sha }}
           SHAPE: ${{ needs.changes.outputs.release_shape }}
           FAMILIES: ${{ needs.changes.outputs.families }}
+          DOCS_ONLY: ${{ needs.changes.outputs.docs_only }}
+          ANCESTORS: "20"
         run: |
           set -euo pipefail
           # The jobs whose verdicts this pull request takes from the base
@@ -896,22 +909,53 @@ jobs:
             done < <(jq -r '.include[].group' <<<"$FAMILIES")
           fi
           echo "verdicts read on the base commit $BASE:"; printf '  %s\n' "${required[@]}"
-          runs=$(gh api "repos/$REPO/actions/workflows/chiptool.yml/runs?head_sha=$BASE&status=completed&per_page=100" \
-            --jq '.workflow_runs[] | select(.event == "schedule" or .event == "workflow_dispatch") | .id')
-          for id in $runs; do
-            passed=$(gh api "repos/$REPO/actions/runs/$id/jobs?per_page=100" \
-              --jq '.jobs[] | select(.conclusion == "success") | .name')
-            missing=()
-            for name in "${required[@]}"; do
-              if ! grep -qxF "$name" <<<"$passed"; then missing+=("$name"); fi
+          if [ -z "$DOCS_ONLY" ]; then echo "::error::the changes job published no docs_only pattern"; exit 1; fi
+          # passed_on <sha>: 0 when one nightly or dispatched run on <sha>
+          # passed every required job.
+          looked=()
+          passed_on() {
+            local sha=$1 runs id passed missing name
+            runs=$(gh api "repos/$REPO/actions/workflows/chiptool.yml/runs?head_sha=$sha&status=completed&per_page=100" \
+              --jq '.workflow_runs[] | select(.event == "schedule" or .event == "workflow_dispatch") | .id')
+            for id in $runs; do
+              looked+=("$id")
+              passed=$(gh api "repos/$REPO/actions/runs/$id/jobs?per_page=100" \
+                --jq '.jobs[] | select(.conclusion == "success") | .name')
+              missing=()
+              for name in "${required[@]}"; do
+                if ! grep -qxF "$name" <<<"$passed"; then missing+=("$name"); fi
+              done
+              if [ "${#missing[@]}" -eq 0 ]; then
+                echo "every one passed on $sha in run $id"
+                return 0
+              fi
+              echo "run $id on $sha: not passed: $(printf '%s; ' "${missing[@]}")"
             done
-            if [ "${#missing[@]}" -eq 0 ]; then
-              echo "every one passed on the base commit $BASE in run $id"
-              exit 0
+            return 1
+          }
+          # The base commit, then its first-parent ancestors while the base
+          # commit changes documentation only from them. The compare API
+          # lists at most 300 files; a longer list counts as code.
+          walked=()
+          stop="the walk's bound of $ANCESTORS commits"
+          sha=$BASE
+          for ((i = 0; i < ANCESTORS; i++)); do
+            if [ "$i" -gt 0 ]; then
+              files=$(gh api "repos/$REPO/compare/$sha...$BASE" \
+                --jq 'if (.files | length) >= 300 then "<300 files or more>" else .files[].filename end')
+              if [ -n "$files" ] && grep -Evq "$DOCS_ONLY" <<<"$files"; then
+                stop="$sha, from which the base commit changes $(grep -Ev -m1 "$DOCS_ONLY" <<<"$files")"
+                break
+              fi
+              echo "the base commit changes documentation only from $sha"
             fi
-            echo "run $id: not passed: $(printf '%s; ' "${missing[@]}")"
+            walked+=("$sha")
+            if passed_on "$sha"; then exit 0; fi
+            parent=$(gh api "repos/$REPO/commits/$sha" --jq '.parents[0].sha // empty')
+            if [ -z "$parent" ]; then stop="$sha, which has no parent"; break; fi
+            sha=$parent
           done
-          echo "::error::no run on the base commit $BASE in which every job above passed (runs looked at: ${runs:-none}); dispatch chiptool.yml without families and without update_fixtures on main while main is $BASE, or wait for the nightly run"
+          echo "::error::no run in which every job above passed on the base commit $BASE or a documentation-only ancestor of it (commits looked at: ${walked[*]}; stopped at $stop; runs looked at: ${looked[*]:-none}); dispatch chiptool.yml without families and without update_fixtures on main while main is $BASE, or wait for the nightly run"
           exit 1
 
   # The required status check for the certification families. Branch
