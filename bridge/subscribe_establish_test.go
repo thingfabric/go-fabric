@@ -93,16 +93,11 @@ func readSubscribeReply(b *Bridge, peerConn deadlineConn, d time.Duration) (mess
 // the test when none arrives.
 func nextSubscribeOpcode(t *testing.T, opcodes <-chan uint8) uint8 {
 	t.Helper()
-	select {
-	case op, ok := <-opcodes:
-		if !ok {
-			t.Fatal("peer saw no further datagram before its read deadline")
-		}
-		return op
-	case <-time.After(3 * time.Second):
-		t.Fatal("timed out waiting for the next datagram")
-		return 0
+	op, ok := recvWithin(t, opcodes, 3*time.Second, "the next datagram")
+	if !ok {
+		t.Fatal("peer saw no further datagram before its read deadline")
 	}
+	return op
 }
 
 // TestHandleSubscribeRequest_MatchingPath_EstablishesAndReplies is the

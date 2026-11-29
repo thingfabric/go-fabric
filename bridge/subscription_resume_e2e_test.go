@@ -450,18 +450,14 @@ func (c *fakeController) handleUnsecured(hdr *message.Header, body []byte) {
 // MRP budget runs out.
 func (c *fakeController) awaitStatusAck(t *testing.T) {
 	t.Helper()
-	deadline := time.After(3 * time.Second)
+	deadline := time.Now().Add(3 * time.Second)
 	for {
-		select {
-		case n := <-c.acked:
-			c.mu.Lock()
-			want := c.statusSent
-			c.mu.Unlock()
-			if n == want {
-				return
-			}
-		case <-deadline:
-			t.Fatal("the device never acknowledged the CASE StatusReport")
+		n, _ := recvWithin(t, c.acked, time.Until(deadline), "the device never acknowledged the CASE StatusReport")
+		c.mu.Lock()
+		want := c.statusSent
+		c.mu.Unlock()
+		if n == want {
+			return
 		}
 	}
 }
@@ -482,13 +478,8 @@ func (c *fakeController) subscribe(req im.SubscribeRequest) {
 
 func (c *fakeController) nextReport(t *testing.T, within time.Duration) reportSeen {
 	t.Helper()
-	select {
-	case r := <-c.reports:
-		return r
-	case <-time.After(within):
-		t.Fatal("controller saw no ReportData in time")
-		return reportSeen{}
-	}
+	r, _ := recvWithin(t, c.reports, within, "controller saw no ReportData in time")
+	return r
 }
 
 // decodeReportSummary reads SubscriptionId (context tag 0) and counts the
@@ -723,34 +714,11 @@ func subscribeOverCASEWith(t *testing.T, dev *resumeDevice, ctrl *fakeController
 	if priming.attrs == 0 {
 		t.Fatal("first-run priming report carried no attribute")
 	}
-	select {
-	case id := <-ctrl.subResp:
-		if id == 0 || id != priming.subID {
-			t.Fatalf("SubscribeResponse id %#x, priming id %#x", id, priming.subID)
-		}
-		return id
-	case <-time.After(3 * time.Second):
-		t.Fatal("no SubscribeResponse")
-		return 0
+	id, _ := recvWithin(t, ctrl.subResp, 3*time.Second, "no SubscribeResponse")
+	if id == 0 || id != priming.subID {
+		t.Fatalf("SubscribeResponse id %#x, priming id %#x", id, priming.subID)
 	}
-}
-
-// waitFor polls cond on the wall clock for up to five seconds. It is the
-// package's one poll: the bridge tests run real bridges on UDP and TCP
-// loopback sockets (Config{Listen: "127.0.0.1:0"}), whose reads no
-// synctest bubble holds and no site paces; the in-memory subjects (the
-// providers' reapers, the windows' timers, the health probe) run in
-// synctest bubbles instead. A test on the bubble harness
-// (memnet_bubble_test.go) waits with [settle].
-func waitFor(t *testing.T, what string, cond func() bool) {
-	t.Helper()
-	deadline := time.Now().Add(5 * time.Second)
-	for !cond() {
-		if time.Now().After(deadline) {
-			t.Fatalf("timed out waiting for %s", what)
-		}
-		time.Sleep(10 * time.Millisecond)
-	}
+	return id
 }
 
 // TestSubscriptionResumption_RestartEndToEnd is the restart scenario the
@@ -787,7 +755,7 @@ func runRestartEndToEnd(t *testing.T, withMRP bool) {
 	run1 := startResumeDevice(t, nw, st, func(br *Bridge, _ *operational.Manager) { mrpWiring(br) })
 	ctrl.setBridge(run1.addr(t))
 	subID := subscribeOverCASE(t, run1, ctrl)
-	waitFor(t, "the subscription to be persisted", func() bool { return slices.Equal(st.ids(), []uint32{subID}) })
+	settle(t, "the subscription to be persisted", func() bool { return slices.Equal(st.ids(), []uint32{subID}) })
 
 	// --- restart: the session closes with the bridge, the record stays ----
 	run1.stop()
@@ -1080,11 +1048,7 @@ func TestSubscriptionResumption_SilentPeerStopsThatPeersLoop(t *testing.T) {
 			t.Fatalf("result = %+v", res)
 		}
 		_ = ctrl.nextReport(t, time.Second)
-		select {
-		case r := <-ctrl.reports:
-			t.Fatalf("second priming report %+v sent after the peer went silent", r)
-		case <-time.After(300 * time.Millisecond):
-		}
+		quietFor(t, ctrl.reports, 300*time.Millisecond, "second priming report sent after the peer went silent")
 		if dev.subs.Active() != 0 || len(st.ids()) != 0 {
 			t.Fatalf("active=%d stored=%v, want nothing", dev.subs.Active(), st.ids())
 		}

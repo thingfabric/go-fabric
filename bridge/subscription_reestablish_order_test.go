@@ -80,7 +80,7 @@ func (s *savedOrderStore) saved() []uint32 {
 	return slices.Clone(s.order)
 }
 
-// awaitSaved waits with waitFor until the store holds exactly want in that
+// awaitSaved waits with settle until the store holds exactly want in that
 // order; the failure names what it held. F-b25ed960-C7: this wait timed
 // out three times in CI (TestReestablishStopsWithTheBridge) and never
 // locally.
@@ -91,7 +91,7 @@ func (s *savedOrderStore) awaitSaved(t *testing.T, want ...uint32) {
 			t.Logf("the store holds %#x, want %#x in that order", s.saved(), want)
 		}
 	}()
-	waitFor(t, fmt.Sprintf("%#x persisted in that order", want), func() bool { return slices.Equal(s.saved(), want) })
+	settle(t, fmt.Sprintf("%#x persisted in that order", want), func() bool { return slices.Equal(s.saved(), want) })
 }
 
 // subscribeAgainOverCASE subscribes once more on the session

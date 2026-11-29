@@ -161,11 +161,7 @@ func TestReadChunkLoopAbortsOnErrorStatusResponse(t *testing.T) {
 			t.Fatalf("dispatch(StatusResponse): %v", err)
 		}
 
-		select {
-		case <-done:
-		case <-time.After(3 * time.Second):
-			t.Fatal("read dispatch still running 3 s after the peer rejected the first chunk")
-		}
+		recvWithin(t, done, 3*time.Second, "read dispatch still running after the peer rejected the first chunk")
 		if extra, _, got := readOneIMDatagram(t, peerConn, peerSess, 300*time.Millisecond); got {
 			t.Errorf("a further datagram (opcode %#x, exchange %d) followed the peer's error StatusResponse; the read must be aborted", extra.Opcode, extra.ExchangeID)
 		}

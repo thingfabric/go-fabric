@@ -57,18 +57,20 @@ func TestInvokeStatesWhetherTheSessionCarriesLargeMessages(t *testing.T) {
 
 	t.Run("UDP", func(t *testing.T) {
 		t.Parallel()
-		b, nw := newStartedBridgeNet(t)
-		srv := &largeMessageFactServer{countingInvokeServer: countingInvokeServer{id: 0x0006}}
-		srv.fact.Store(-2)
-		b.AttachRootClusters([]contract.ClusterServer{srv})
-		peerConn := memPeer(t, nw)
-		proto := buildProtocolHeader(im.InteractionModelProtocolID, im.OpcodeInvokeRequest)
-		if err := b.dispatch(context.Background(), secureTestDatagram(t, b, proto, encodeTimedTestInvokeRequest(t, false, path)), peerConn.LocalAddr()); err != nil {
-			t.Fatalf("dispatch: %v", err)
-		}
-		if got := srv.fact.Load(); got != 0 {
-			t.Errorf("fact %d, want 0 (stated: no large messages)", got)
-		}
+		inBubble(t, func(t *testing.T) {
+			b, nw := newStartedBridgeNet(t)
+			srv := &largeMessageFactServer{countingInvokeServer: countingInvokeServer{id: 0x0006}}
+			srv.fact.Store(-2)
+			b.AttachRootClusters([]contract.ClusterServer{srv})
+			peerConn := memPeer(t, nw)
+			proto := buildProtocolHeader(im.InteractionModelProtocolID, im.OpcodeInvokeRequest)
+			if err := b.dispatch(context.Background(), secureTestDatagram(t, b, proto, encodeTimedTestInvokeRequest(t, false, path)), peerConn.LocalAddr()); err != nil {
+				t.Fatalf("dispatch: %v", err)
+			}
+			if got := srv.fact.Load(); got != 0 {
+				t.Errorf("fact %d, want 0 (stated: no large messages)", got)
+			}
+		})
 	})
 
 	t.Run("TCP", func(t *testing.T) {

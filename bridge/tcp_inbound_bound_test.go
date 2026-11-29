@@ -45,7 +45,7 @@ func TestTCPListenerHoldsTheConfiguredInboundBound(t *testing.T) {
 	h.bridge.mu.RLock()
 	tl := h.bridge.tcpListener
 	h.bridge.mu.RUnlock()
-	waitFor(t, "the first connection held", func() bool { return tl.Conns() == 1 })
+	waitForWall(t, "the first connection held", func() bool { return tl.Conns() == 1 })
 	fake.Advance(tcp.NewConnectionIdleTimeout / 2)
 	second, _ := h.dial()
 	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)

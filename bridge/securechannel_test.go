@@ -1023,21 +1023,23 @@ func TestResumeBindsTheSessionItsSigma1Established(t *testing.T) {
 	const resumed, other = 0x2001, 0x2777
 	t.Run("udp", func(t *testing.T) {
 		t.Parallel()
-		r := newUnsecuredRig(t)
-		a, sigma1 := interleavedResumeAdapter(t, other)
-		r.b.AttachCaseHandler(a)
-		p := newPipelinePeer(t, r.b, r.net, 0xD00D)
-		if err := p.send(mrp.SCOpcodeSigma1, 0x0401, sigma1, nil); err != nil {
-			t.Fatal(err)
-		}
-		p.recv(mrp.SCOpcodeSigma2Resume, "Sigma2_Resume")
-		if raw, ok := r.b.sessionPeerAddrs.Load(uint16(other)); ok {
-			t.Fatalf("the resume's source %v is bound as the route of session %#x, which the resume did not establish", raw, other)
-		}
-		raw, ok := r.b.sessionPeerAddrs.Load(uint16(resumed))
-		if addr, _ := raw.(net.Addr); !ok || addr == nil || addr.String() != p.conn.LocalAddr().String() {
-			t.Fatalf("the resumed session %#x is bound to %v, want the resume's source %v", resumed, raw, p.conn.LocalAddr())
-		}
+		inBubble(t, func(t *testing.T) {
+			r := newUnsecuredRig(t)
+			a, sigma1 := interleavedResumeAdapter(t, other)
+			r.b.AttachCaseHandler(a)
+			p := newPipelinePeer(t, r.b, r.net, 0xD00D)
+			if err := p.send(mrp.SCOpcodeSigma1, 0x0401, sigma1, nil); err != nil {
+				t.Fatal(err)
+			}
+			p.recv(mrp.SCOpcodeSigma2Resume, "Sigma2_Resume")
+			if raw, ok := r.b.sessionPeerAddrs.Load(uint16(other)); ok {
+				t.Fatalf("the resume's source %v is bound as the route of session %#x, which the resume did not establish", raw, other)
+			}
+			raw, ok := r.b.sessionPeerAddrs.Load(uint16(resumed))
+			if addr, _ := raw.(net.Addr); !ok || addr == nil || addr.String() != p.conn.LocalAddr().String() {
+				t.Fatalf("the resumed session %#x is bound to %v, want the resume's source %v", resumed, raw, p.conn.LocalAddr())
+			}
+		})
 	})
 	t.Run("tcp", func(t *testing.T) {
 		t.Parallel()

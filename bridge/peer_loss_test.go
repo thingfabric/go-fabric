@@ -13,7 +13,6 @@ import (
 	"testing"
 	"time"
 
-	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/internal/sessionseam"
@@ -22,31 +21,6 @@ import (
 	"thingfabric.dev/go-fabric/secure/sigma"
 	"thingfabric.dev/go-fabric/transport/mrp"
 )
-
-// stampClock is the system clock whose reading a test steps forward. The
-// peer-loss sweep keeps the peer's sessions created at or after the lost
-// exchange's creation (operational.Manager.ClosePeerLost compares the
-// session table's CreatedAt with the bridge's createdAt), so a test
-// orders the two stamps with step instead of a wall-clock sleep; the
-// bridge and the session table read the same clock, its timers stay the
-// system's.
-type stampClock struct {
-	clock.System
-	off atomic.Int64
-}
-
-func (c *stampClock) Now() time.Time { return time.Now().Add(time.Duration(c.off.Load())) }
-
-// step moves the reading forward by d: every stamp after it is later than
-// every stamp before it.
-func (c *stampClock) step(d time.Duration) { c.off.Add(int64(d)) }
-
-// onStampClock puts br and sessions on stamp; a configure callback of
-// startResumeDevice calls it before Start.
-func onStampClock(br *Bridge, sessions *operational.Manager, stamp *stampClock) {
-	br.clock = stamp
-	sessions.SetClock(stamp)
-}
 
 func peerLossKeys(t *testing.T) sigma.SessionKeys {
 	t.Helper()
@@ -73,10 +47,8 @@ func peerLossKeys(t *testing.T) sigma.SessionKeys {
 func TestInitiatedExchangePeerLoss_ForceClosesPeerSessions(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
-		stamp := &stampClock{}
 		nw := newTestNet()
 		dev := startResumeDevice(t, nw, newMemSubscriptionStore(), func(br *Bridge, sessions *operational.Manager) {
-			onStampClock(br, sessions, stamp)
 			br.AttachAckTracker(mrp.NewAckTracker(0))
 		})
 		var graceful atomic.Int32
@@ -108,8 +80,9 @@ func TestInitiatedExchangePeerLoss_ForceClosesPeerSessions(t *testing.T) {
 			t.Fatal(err)
 		}
 		defer func() { _ = ex.Close() }()
-		// Established after the exchange was opened: not what went unanswered.
-		stamp.step(time.Millisecond)
+		// Established after the exchange was opened: not what went
+		// unanswered. The bubble's clock orders the two stamps.
+		advance(time.Millisecond)
 		if _, err := sessionseam.OpenAt(dev.sessions, laterSID, false, resumeFabricIndex, resumeDeviceNode, resumeCtrlNode, 0x0B03, nil, peerLossKeys(t)); err != nil {
 			t.Fatal(err)
 		}
@@ -207,21 +180,18 @@ type chunkedReportPeer struct {
 	siblingSID uint16
 	otherSID   uint16
 	graceful   *atomic.Int32
-	stamp      *stampClock
 }
 
 func newChunkedReportPeer(t *testing.T, base uint16) *chunkedReportPeer {
 	t.Helper()
-	stamp := &stampClock{}
 	nw := newTestNet()
 	dev := startResumeDevice(t, nw, newMemSubscriptionStore(), func(br *Bridge, sessions *operational.Manager) {
-		onStampClock(br, sessions, stamp)
 		br.AttachAckTracker(mrp.NewAckTracker(0))
 		// Long enough for the test to drive the first chunk to exhaustion
 		// while the send still waits for its StatusResponse.
 		br.chunkStatusResponseTimeoutOverride = 2 * time.Second
 	})
-	p := &chunkedReportPeer{dev: dev, stamp: stamp, graceful: &atomic.Int32{}, reportSID: base, siblingSID: base + 1, otherSID: base + 2}
+	p := &chunkedReportPeer{dev: dev, graceful: &atomic.Int32{}, reportSID: base, siblingSID: base + 1, otherSID: base + 2}
 	dev.sessions.SetGracefulCloseNotifier(func(uint16, *channel.Session) { p.graceful.Add(1) })
 	peerAddr := silentPeer(t, nw)
 	for _, s := range []struct {
@@ -268,7 +238,7 @@ func (p *chunkedReportPeer) send(t *testing.T) <-chan error {
 // awaitPending waits until n messages are tracked for retransmission.
 func (p *chunkedReportPeer) awaitPending(t *testing.T, n int) {
 	t.Helper()
-	waitFor(t, fmt.Sprintf("%d messages tracked for retransmission", n), func() bool { return p.outbound.Pending() == n })
+	settle(t, fmt.Sprintf("%d messages tracked for retransmission", n), func() bool { return p.outbound.Pending() == n })
 }
 
 // exhaust drives every tracked message to its last retransmission.
@@ -284,7 +254,7 @@ func (p *chunkedReportPeer) exhaust() {
 // peer's StatusResponse, the counter from the tracker.
 func (p *chunkedReportPeer) firstChunk(t *testing.T) (key mrp.ExchangeKey, counter uint32) {
 	t.Helper()
-	waitFor(t, "the wait for the first chunk's StatusResponse armed", func() bool {
+	settle(t, "the wait for the first chunk's StatusResponse armed", func() bool {
 		found := false
 		p.dev.br.routing.statusResponseWaits.Range(func(k, _ any) bool {
 			key, _ = k.(mrp.ExchangeKey)

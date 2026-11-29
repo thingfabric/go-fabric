@@ -16,7 +16,6 @@ import (
 	"bytes"
 	"context"
 	"log/slog"
-	"net"
 	"strings"
 	"sync"
 	"testing"
@@ -117,41 +116,31 @@ func decodeWriteChunkedStatusResponse(t *testing.T, got []byte) im.StatusCode {
 // is what produced it (the suppression is logged with its stage).
 func TestDispatchWriteRequest_ChunkedSuppressResponse_RejectsSilently(t *testing.T) {
 	t.Parallel()
-	var logs syncBuffer
-	b, err := New(wbEmptySnapshotter, mdns.NewNoop(), Config{Listen: "127.0.0.1:0"},
-		slog.New(slog.NewTextHandler(&logs, &slog.HandlerOptions{Level: slog.LevelDebug})))
-	if err != nil {
-		t.Fatalf("New: %v", err)
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
-	if err := b.Start(ctx); err != nil {
-		t.Fatalf("Start: %v", err)
-	}
-	t.Cleanup(func() { _ = b.Stop(context.Background()) })
+	inBubble(t, func(t *testing.T) {
+		var logs syncBuffer
+		nw := newTestNet()
+		b := startOnLogged(t, nw, wbEmptySnapshotter, mdns.NewNoop(), Config{Listen: "127.0.0.1:0"},
+			slog.New(slog.NewTextHandler(&logs, &slog.HandlerOptions{Level: slog.LevelDebug})), nil)
 
-	proto := buildProtocolHeader(im.InteractionModelProtocolID, im.OpcodeWriteRequest)
-	payload := encodeWriteChunkedTestRequest(t, true, false, true, im.ConcreteAttributePath{
-		Endpoint: unreliabilityTestEndpoint, Cluster: 0x0006, Attribute: 0x0000,
-		HasEndpoint: true, HasCluster: true, HasAttribute: true,
+		proto := buildProtocolHeader(im.InteractionModelProtocolID, im.OpcodeWriteRequest)
+		payload := encodeWriteChunkedTestRequest(t, true, false, true, im.ConcreteAttributePath{
+			Endpoint: unreliabilityTestEndpoint, Cluster: 0x0006, Attribute: 0x0000,
+			HasEndpoint: true, HasCluster: true, HasAttribute: true,
+		})
+		buf := secureTestDatagram(t, b, proto, payload)
+
+		peerConn := memPeer(t, nw)
+		if err := b.dispatch(context.Background(), buf, peerConn.UDPAddr()); err != nil {
+			t.Fatalf("dispatch: %v", err)
+		}
+		_ = peerConn.SetReadDeadline(time.Now().Add(500 * time.Millisecond))
+		if n, _, err := peerConn.ReadFromUDP(make([]byte, 1500)); err == nil {
+			t.Fatalf("the bridge answered a suppressed chunked write with a %d-byte datagram", n)
+		}
+		if !strings.Contains(logs.String(), "stage=write_chunked_suppress") {
+			t.Errorf("no suppressed write_chunked_suppress rejection logged; log:\n%s", logs.String())
+		}
 	})
-	buf := secureTestDatagram(t, b, proto, payload)
-
-	peerConn, err := net.ListenUDP("udp", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: 0})
-	if err != nil {
-		t.Fatalf("ListenUDP: %v", err)
-	}
-	t.Cleanup(func() { _ = peerConn.Close() })
-	if err := b.dispatch(context.Background(), buf, peerConn.LocalAddr().(*net.UDPAddr)); err != nil {
-		t.Fatalf("dispatch: %v", err)
-	}
-	_ = peerConn.SetReadDeadline(time.Now().Add(500 * time.Millisecond))
-	if n, _, err := peerConn.ReadFromUDP(make([]byte, 1500)); err == nil {
-		t.Fatalf("the bridge answered a suppressed chunked write with a %d-byte datagram", n)
-	}
-	if !strings.Contains(logs.String(), "stage=write_chunked_suppress") {
-		t.Errorf("no suppressed write_chunked_suppress rejection logged; log:\n%s", logs.String())
-	}
 }
 
 // TestDispatchWriteRequest_TimedWithMoreChunked_RejectsInvalidActionAndConsumesWindow

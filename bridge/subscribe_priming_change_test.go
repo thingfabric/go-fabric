@@ -101,13 +101,9 @@ func TestHandleSubscribeRequest_ChangeDuringPrimingReadIsReported(t *testing.T) 
 		// The change marked the priming subscription dirty; the first tick
 		// past MinInterval reports it.
 		mgr.Tick(context.Background(), time.Now().Add(2*time.Second))
-		select {
-		case paths := <-reported:
-			if len(paths) != 1 || paths[0] != changingPath() {
-				t.Fatalf("reported %v, want the changed path alone", paths)
-			}
-		case <-time.After(3 * time.Second):
-			t.Fatal("the change made during the priming read was not reported: the subscription was admitted after the read")
+		paths, _ := recvWithin(t, reported, 3*time.Second, "the change made during the priming read was not reported: the subscription was admitted after the read")
+		if len(paths) != 1 || paths[0] != changingPath() {
+			t.Fatalf("reported %v, want the changed path alone", paths)
 		}
 	})
 }

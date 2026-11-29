@@ -465,63 +465,53 @@ func (c *countingAdvertiser) publishes() int {
 // teardown).
 func TestTriggerSessionReannounce_RepublishesActiveRecords(t *testing.T) {
 	t.Parallel()
-	adv := &countingAdvertiser{Noop: mdns.NewNoop()}
-	b, err := New(wbEmptySnapshotter, adv, Config{Listen: "127.0.0.1:0"}, nil)
-	if err != nil {
-		t.Fatalf("New: %v", err)
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
-	if err := b.Start(ctx); err != nil {
-		t.Fatalf("Start: %v", err)
-	}
-	t.Cleanup(func() {
+	inBubble(t, func(t *testing.T) {
+		adv := &countingAdvertiser{Noop: mdns.NewNoop()}
+		b := startOn(t, newTestNet(), wbEmptySnapshotter, adv, Config{Listen: "127.0.0.1:0"}, nil)
+		ctx := t.Context()
+
+		if err := adv.Publish(ctx, mdns.Service{
+			InstanceName: "op-record",
+			ServiceType:  "_matter._tcp",
+			HostName:     "reannounce-test.local.",
+			Port:         5540,
+		}); err != nil {
+			t.Fatalf("Publish: %v", err)
+		}
+		before := adv.publishes()
+
+		b.triggerSessionReannounce(1)
+		settle(t, "the re-publish of the active records", func() bool { return adv.publishes() > before })
+		if adv.publishes() <= before {
+			t.Fatalf("Publish count = %d after trigger, want > %d (re-publish of active records)", adv.publishes(), before)
+		}
+
 		stopCtx, stopCancel := context.WithTimeout(context.Background(), 2*time.Second)
 		defer stopCancel()
-		_ = b.Stop(stopCtx)
+		if err := b.Stop(stopCtx); err != nil {
+			t.Fatalf("Stop: %v", err)
+		}
+		// Stop withdrew the bridge's records; the advertiser holds one again
+		// (a host's shared advertiser may), so a re-announce would show.
+		if err := adv.Publish(ctx, mdns.Service{
+			InstanceName: "op-record",
+			ServiceType:  "_matter._tcp",
+			HostName:     "reannounce-test.local.",
+			Port:         5540,
+		}); err != nil {
+			t.Fatalf("Publish after Stop: %v", err)
+		}
+		after := adv.publishes()
+		b.triggerSessionReannounce(1)
+		// A re-announce runs on a goroutine the trigger counts in
+		// reannounces; once that has none, a re-publish the trigger started
+		// has happened (before review II, phase 5 a 50 ms sleep stood here,
+		// R2-P5-tassert-12).
+		b.reannounces.Wait()
+		if adv.publishes() != after {
+			t.Errorf("trigger after Stop re-published records — must be a no-op during teardown")
+		}
 	})
-
-	if err := adv.Publish(ctx, mdns.Service{
-		InstanceName: "op-record",
-		ServiceType:  "_matter._tcp",
-		HostName:     "reannounce-test.local.",
-		Port:         5540,
-	}); err != nil {
-		t.Fatalf("Publish: %v", err)
-	}
-	before := adv.publishes()
-
-	b.triggerSessionReannounce(1)
-	waitFor(t, "the re-publish of the active records", func() bool { return adv.publishes() > before })
-	if adv.publishes() <= before {
-		t.Fatalf("Publish count = %d after trigger, want > %d (re-publish of active records)", adv.publishes(), before)
-	}
-
-	stopCtx, stopCancel := context.WithTimeout(context.Background(), 2*time.Second)
-	defer stopCancel()
-	if err := b.Stop(stopCtx); err != nil {
-		t.Fatalf("Stop: %v", err)
-	}
-	// Stop withdrew the bridge's records; the advertiser holds one again
-	// (a host's shared advertiser may), so a re-announce would show.
-	if err := adv.Publish(ctx, mdns.Service{
-		InstanceName: "op-record",
-		ServiceType:  "_matter._tcp",
-		HostName:     "reannounce-test.local.",
-		Port:         5540,
-	}); err != nil {
-		t.Fatalf("Publish after Stop: %v", err)
-	}
-	after := adv.publishes()
-	b.triggerSessionReannounce(1)
-	// A re-announce runs on a goroutine the trigger counts in
-	// reannounces; once that has none, a re-publish the trigger started
-	// has happened (before review II, phase 5 a 50 ms sleep stood here,
-	// R2-P5-tassert-12).
-	b.reannounces.Wait()
-	if adv.publishes() != after {
-		t.Errorf("trigger after Stop re-published records — must be a no-op during teardown")
-	}
 }
 
 // TestSendCloseSessionReport_ForgetsPeerAddrEvenWhenTheFarewellFails

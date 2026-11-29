@@ -35,24 +35,26 @@ func TestUnsecuredAckReachesItsOwnHandshakeOnly(t *testing.T) {
 		} {
 			t.Run(tc.name, func(t *testing.T) {
 				t.Parallel()
-				r := newUnsecuredRig(t)
-				r.b.AttachCaseHandler(sigma2ThenSuccessHandler{})
-				commissioner := newPipelinePeer(t, r.b, r.net, 0xC0FFEE)
-				stranger := newPipelinePeer(t, r.b, r.net, 0xBAD0BAD0)
-				if err := commissioner.send(mrp.SCOpcodeSigma1, exchange, []byte{0x15, 0x18}, nil); err != nil {
-					t.Fatalf("Sigma1: %v", err)
-				}
-				_, counter, _ := commissioner.recv(mrp.SCOpcodeSigma2, "the Sigma2")
-				acker := commissioner
-				if tc.fromOther {
-					acker = stranger
-				}
-				if err := acker.send(mrp.StandaloneAckOpcode, tc.onExchange, nil, &counter); err != nil {
-					t.Fatalf("ack: %v", err)
-				}
-				if kept := pendingOnUnsecuredExchange(r.b, exchange) == 1; kept != tc.wantKept {
-					t.Errorf("the Sigma2 still waits for its acknowledgement: %v, want %v", kept, tc.wantKept)
-				}
+				inBubble(t, func(t *testing.T) {
+					r := newUnsecuredRig(t)
+					r.b.AttachCaseHandler(sigma2ThenSuccessHandler{})
+					commissioner := newPipelinePeer(t, r.b, r.net, 0xC0FFEE)
+					stranger := newPipelinePeer(t, r.b, r.net, 0xBAD0BAD0)
+					if err := commissioner.send(mrp.SCOpcodeSigma1, exchange, []byte{0x15, 0x18}, nil); err != nil {
+						t.Fatalf("Sigma1: %v", err)
+					}
+					_, counter, _ := commissioner.recv(mrp.SCOpcodeSigma2, "the Sigma2")
+					acker := commissioner
+					if tc.fromOther {
+						acker = stranger
+					}
+					if err := acker.send(mrp.StandaloneAckOpcode, tc.onExchange, nil, &counter); err != nil {
+						t.Fatalf("ack: %v", err)
+					}
+					if kept := pendingOnUnsecuredExchange(r.b, exchange) == 1; kept != tc.wantKept {
+						t.Errorf("the Sigma2 still waits for its acknowledgement: %v, want %v", kept, tc.wantKept)
+					}
+				})
 			})
 		}
 	})
@@ -68,25 +70,27 @@ func TestUnsecuredAckReachesItsOwnHandshakeOnly(t *testing.T) {
 		} {
 			t.Run(tc.name, func(t *testing.T) {
 				t.Parallel()
-				r := newUnsecuredRig(t)
-				h := startInitiatedHandshake(t, r)
-				ctx, sigma1Hdr, sigma1 := h.ctx, h.sigma1, h.exchange
-				dest := sigma1Hdr.SourceNodeID
-				if tc.fromOther {
-					dest ^= 1
-				}
-				ack := message.ProtocolHeader{
-					Opcode: mrp.StandaloneAckOpcode, ExchangeID: sigma1.ExchangeID, ProtocolID: mrp.SecureChannelProtocolID,
-					HasAck: true, AckCounter: sigma1Hdr.MessageCounter,
-				}
-				if err := r.b.dispatch(ctx, responderDatagram(600, dest, ack, nil), r.peer.LocalAddr()); err != nil {
-					t.Fatalf("dispatch(ack): %v", err)
-				}
-				if kept := len(r.tracked(t, sigma1.ExchangeID)) == 1; kept != tc.wantKept {
-					t.Errorf("the Sigma1 still waits for its acknowledgement: %v, want %v", kept, tc.wantKept)
-				}
-				h.cancel()
-				<-h.done
+				inBubble(t, func(t *testing.T) {
+					r := newUnsecuredRig(t)
+					h := startInitiatedHandshake(t, r)
+					ctx, sigma1Hdr, sigma1 := h.ctx, h.sigma1, h.exchange
+					dest := sigma1Hdr.SourceNodeID
+					if tc.fromOther {
+						dest ^= 1
+					}
+					ack := message.ProtocolHeader{
+						Opcode: mrp.StandaloneAckOpcode, ExchangeID: sigma1.ExchangeID, ProtocolID: mrp.SecureChannelProtocolID,
+						HasAck: true, AckCounter: sigma1Hdr.MessageCounter,
+					}
+					if err := r.b.dispatch(ctx, responderDatagram(600, dest, ack, nil), r.peer.LocalAddr()); err != nil {
+						t.Fatalf("dispatch(ack): %v", err)
+					}
+					if kept := len(r.tracked(t, sigma1.ExchangeID)) == 1; kept != tc.wantKept {
+						t.Errorf("the Sigma1 still waits for its acknowledgement: %v, want %v", kept, tc.wantKept)
+					}
+					h.cancel()
+					<-h.done
+				})
 			})
 		}
 	})

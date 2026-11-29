@@ -77,7 +77,7 @@ func TestPASEFailuresShareOneBudgetAcrossTransports(t *testing.T) {
 	if err := b.StartBLE(context.Background(), bleWindow); err != nil {
 		t.Fatalf("StartBLE: %v", err)
 	}
-	waitFor(t, "the GATT service served", func() bool { s, _ := p.Radio().Serving(); return s })
+	waitForWall(t, "the GATT service served", func() bool { s, _ := p.Radio().Serving(); return s })
 	var calls atomic.Int32
 	b.AttachPaseHandler(failingPaseHandler{calls: &calls})
 
@@ -104,7 +104,7 @@ func TestPASEFailuresShareOneBudgetAcrossTransports(t *testing.T) {
 	}
 	// The StatusReport goes out before the failure is counted
 	// (handlePase), so the count is awaited.
-	waitFor(t, "failure 1 counted after UDP", func() bool { return b.failedAttempts.Load() == 1 })
+	waitForWall(t, "failure 1 counted after UDP", func() bool { return b.failedAttempts.Load() == 1 })
 
 	tcpConn, tcpReplies := h.dial()
 	if err := tcpConn.Send(pbkdfParamRequest(0xA002, 0x102)); err != nil {
@@ -113,7 +113,7 @@ func TestPASEFailuresShareOneBudgetAcrossTransports(t *testing.T) {
 	if proto := unsecuredOpcode(t, waitReply(t, "TCP", tcpReplies)); proto.Opcode != mrp.SCOpcodeStatusReport || proto.ExchangeID != 0x102 {
 		t.Fatalf("TCP reply opcode 0x%02X on exchange 0x%X, want the StatusReport of 0x102", proto.Opcode, proto.ExchangeID)
 	}
-	waitFor(t, "failure 2 counted after TCP", func() bool { return b.failedAttempts.Load() == 2 })
+	waitForWall(t, "failure 2 counted after TCP", func() bool { return b.failedAttempts.Load() == 2 })
 
 	central := dialRadio(t, p)
 	if err := central.s.Send(pbkdfParamRequest(0xA003, 0x103)); err != nil {
@@ -122,7 +122,7 @@ func TestPASEFailuresShareOneBudgetAcrossTransports(t *testing.T) {
 	if proto := unsecuredOpcode(t, waitReply(t, "BLE", central.replies)); proto.Opcode != mrp.SCOpcodeStatusReport || proto.ExchangeID != 0x103 {
 		t.Fatalf("BLE reply opcode 0x%02X on exchange 0x%X, want the StatusReport of 0x103", proto.Opcode, proto.ExchangeID)
 	}
-	waitFor(t, "failure 3 counted after BLE", func() bool { return b.failedAttempts.Load() == 3 })
+	waitForWall(t, "failure 3 counted after BLE", func() bool { return b.failedAttempts.Load() == 3 })
 
 	// The last failure of the budget arrives over UDP and engages the
 	// lockout, which starts the counter over (engagePaseLockout).
@@ -135,7 +135,7 @@ func TestPASEFailuresShareOneBudgetAcrossTransports(t *testing.T) {
 	if _, err = udp.Read(buf); err != nil {
 		t.Fatalf("no reply over UDP: %v", err)
 	}
-	waitFor(t, "the lockout", b.paseLockedOut)
+	waitForWall(t, "the lockout", b.paseLockedOut)
 
 	// TCP and BLE refuse PASE now: the PBKDFParamRequest reaches no
 	// handler and gets no reply. A connection hands its messages to the

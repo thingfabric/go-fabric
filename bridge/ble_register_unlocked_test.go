@@ -106,7 +106,7 @@ func TestStartBLERegistersWithoutTheLock(t *testing.T) {
 		if err := h.bridge.StartBLE(context.Background(), bleWindow); err != nil {
 			t.Fatalf("StartBLE after the late registration: %v", err)
 		}
-		waitFor(t, "the GATT service served", func() bool { s, _ := p.Radio().Serving(); return s })
+		waitForWall(t, "the GATT service served", func() bool { s, _ := p.Radio().Serving(); return s })
 	})
 	t.Run("a call back from the registration", func(t *testing.T) {
 		t.Parallel()
@@ -122,7 +122,7 @@ func TestStartBLERegistersWithoutTheLock(t *testing.T) {
 		if err := h.bridge.StartBLE(context.Background(), bleWindow); err != nil {
 			t.Fatalf("StartBLE: %v", err)
 		}
-		waitFor(t, "the GATT service served", func() bool { s, _ := p.Radio().Serving(); return s })
-		waitFor(t, "advertised", func() bool { _, a := p.Radio().Advertising(); return a })
+		waitForWall(t, "the GATT service served", func() bool { s, _ := p.Radio().Serving(); return s })
+		waitForWall(t, "advertised", func() bool { _, a := p.Radio().Advertising(); return a })
 	})
 }

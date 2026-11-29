@@ -193,44 +193,46 @@ func TestEventPathAllowedWithoutDispatcherW2B2b(t *testing.T) {
 // != / == rows node killed (bridge-blind).
 func TestSubscribeResponseMaxIntervalIsTheSubscriptionsW2B2b(t *testing.T) {
 	t.Parallel()
-	b := newStartedBridge(t)
-	mgr := subscription.NewManager(subscription.Config{}, nil, nil)
-	b.AttachSubscriptionManager(mgr)
-	sub, err := mgr.Subscribe(subscription.SubscribeArgs{FabricIndex: 0, PeerNodeID: 0x5A5A, MaxIntervalCeiling: 100, AttributePaths: noMatchPathsW2B2b(1), Priming: true})
-	if err != nil {
-		t.Fatal(err)
-	}
-	send := func(b *Bridge, subID uint32) uint16 {
-		t.Helper()
-		c := &fakeConn{}
-		hdr := &message.Header{MessageCounter: 3, HasSourceNodeID: true, SourceNodeID: 0x5A5A}
-		proto := message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeSubscribeRequest, ExchangeID: 0x5400, Initiator: true}
-		if err := b.sendSubscribeResponse(&connRoute{conn: c}, hdr, proto, im.SubscribeRequest{MaxIntervalCeiling: 60}, subID, im.ReportData{}); err != nil {
-			t.Fatalf("sendSubscribeResponse: %v", err)
-		}
-		c.mu.Lock()
-		defer c.mu.Unlock()
-		if len(c.sent) != 1 {
-			t.Fatalf("%d datagrams sent, want the SubscribeResponse", len(c.sent))
-		}
-		_, hdrLen, err := message.UnmarshalHeader(c.sent[0])
+	inBubble(t, func(t *testing.T) {
+		b := newStartedBridge(t)
+		mgr := subscription.NewManager(subscription.Config{}, nil, nil)
+		b.AttachSubscriptionManager(mgr)
+		sub, err := mgr.Subscribe(subscription.SubscribeArgs{FabricIndex: 0, PeerNodeID: 0x5A5A, MaxIntervalCeiling: 100, AttributePaths: noMatchPathsW2B2b(1), Priming: true})
 		if err != nil {
 			t.Fatal(err)
 		}
-		_, protoLen, err := message.UnmarshalProtocolHeader(c.sent[0][hdrLen:])
-		if err != nil {
-			t.Fatal(err)
+		send := func(b *Bridge, subID uint32) uint16 {
+			t.Helper()
+			c := &fakeConn{}
+			hdr := &message.Header{MessageCounter: 3, HasSourceNodeID: true, SourceNodeID: 0x5A5A}
+			proto := message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeSubscribeRequest, ExchangeID: 0x5400, Initiator: true}
+			if err := b.sendSubscribeResponse(&connRoute{conn: c}, hdr, proto, im.SubscribeRequest{MaxIntervalCeiling: 60}, subID, im.ReportData{}); err != nil {
+				t.Fatalf("sendSubscribeResponse: %v", err)
+			}
+			c.mu.Lock()
+			defer c.mu.Unlock()
+			if len(c.sent) != 1 {
+				t.Fatalf("%d datagrams sent, want the SubscribeResponse", len(c.sent))
+			}
+			_, hdrLen, err := message.UnmarshalHeader(c.sent[0])
+			if err != nil {
+				t.Fatal(err)
+			}
+			_, protoLen, err := message.UnmarshalProtocolHeader(c.sent[0][hdrLen:])
+			if err != nil {
+				t.Fatal(err)
+			}
+			resp, err := im.UnmarshalSubscribeResponseTLV(tlv.NewDecoder(c.sent[0][hdrLen+protoLen:]))
+			if err != nil {
+				t.Fatal(err)
+			}
+			return resp.MaxInterval
 		}
-		resp, err := im.UnmarshalSubscribeResponseTLV(tlv.NewDecoder(c.sent[0][hdrLen+protoLen:]))
-		if err != nil {
-			t.Fatal(err)
+		if got := send(b, sub.ID); got != 100 {
+			t.Errorf("MaxInterval = %d, want the subscription's 100", got)
 		}
-		return resp.MaxInterval
-	}
-	if got := send(b, sub.ID); got != 100 {
-		t.Errorf("MaxInterval = %d, want the subscription's 100", got)
-	}
-	if got := send(unstartedBridgeW2B2b(t), 7); got != 60 {
-		t.Errorf("without a manager: MaxInterval = %d, want the requested 60", got)
-	}
+		if got := send(unstartedBridgeW2B2b(t), 7); got != 60 {
+			t.Errorf("without a manager: MaxInterval = %d, want the requested 60", got)
+		}
+	})
 }

@@ -97,29 +97,31 @@ func TestChunkLimitsForRoute(t *testing.T) {
 // the write (packages/protocol/src/protocol/MessageChannel.ts:104-112 at
 // db91886c).
 func TestTCPSendAboveThePeerLimitIsRefused(t *testing.T) {
-	b := newStartedBridgeWithSnapshotter(t, wbEmptySnapshotter)
-	conn := &sizedConn{size: 64_000}
-	route := b.routeFor(conn)
-	b.mu.Lock()
-	prev := b.sessions
-	b.sessions = stubTransports{SessionLookup: prev, sid: 1, trans: 1 << 2, max: 4000}
-	b.mu.Unlock()
-	if err := b.sendRouted(nil, route, 1, make([]byte, 4001)); !errors.Is(err, tcp.ErrMessageTooLarge) {
-		t.Fatalf("4001 bytes on a 4000-byte peer: %v, want tcp.ErrMessageTooLarge", err)
-	}
-	if err := b.sendRouted(nil, route, 1, make([]byte, 4000)); err != nil {
-		t.Fatalf("4000 bytes on a 4000-byte peer: %v", err)
-	}
-	// Session 2 states nothing: 64000.
-	if err := b.sendRouted(nil, route, 2, make([]byte, 8000)); err != nil {
-		t.Fatalf("8000 bytes without a peer bound: %v", err)
-	}
-	conn.mu.Lock()
-	sent := len(conn.sent)
-	conn.mu.Unlock()
-	if sent != 2 {
-		t.Fatalf("%d messages reached the connection, want 2 (the refused one not)", sent)
-	}
+	inBubble(t, func(t *testing.T) {
+		b := newStartedBridgeWithSnapshotter(t, wbEmptySnapshotter)
+		conn := &sizedConn{size: 64_000}
+		route := b.routeFor(conn)
+		b.mu.Lock()
+		prev := b.sessions
+		b.sessions = stubTransports{SessionLookup: prev, sid: 1, trans: 1 << 2, max: 4000}
+		b.mu.Unlock()
+		if err := b.sendRouted(nil, route, 1, make([]byte, 4001)); !errors.Is(err, tcp.ErrMessageTooLarge) {
+			t.Fatalf("4001 bytes on a 4000-byte peer: %v, want tcp.ErrMessageTooLarge", err)
+		}
+		if err := b.sendRouted(nil, route, 1, make([]byte, 4000)); err != nil {
+			t.Fatalf("4000 bytes on a 4000-byte peer: %v", err)
+		}
+		// Session 2 states nothing: 64000.
+		if err := b.sendRouted(nil, route, 2, make([]byte, 8000)); err != nil {
+			t.Fatalf("8000 bytes without a peer bound: %v", err)
+		}
+		conn.mu.Lock()
+		sent := len(conn.sent)
+		conn.mu.Unlock()
+		if sent != 2 {
+			t.Fatalf("%d messages reached the connection, want 2 (the refused one not)", sent)
+		}
+	})
 }
 
 // TestReportChunksStayWithinThePeerLimit: the chunks of a report to a TCP

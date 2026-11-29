@@ -41,17 +41,19 @@ func TestInvokeCarriesTheExchangeMaxPayload(t *testing.T) {
 
 	t.Run("UDP", func(t *testing.T) {
 		t.Parallel()
-		b, nw := newStartedBridgeNet(t)
-		srv := &payloadBoundServer{countingInvokeServer: countingInvokeServer{id: 0x0006}}
-		b.AttachRootClusters([]contract.ClusterServer{srv})
-		peerConn := memPeer(t, nw)
-		proto := buildProtocolHeader(im.InteractionModelProtocolID, im.OpcodeInvokeRequest)
-		if err := b.dispatch(context.Background(), secureTestDatagram(t, b, proto, encodeTimedTestInvokeRequest(t, false, path)), peerConn.LocalAddr()); err != nil {
-			t.Fatalf("dispatch: %v", err)
-		}
-		if got := srv.bound.Load(); got != 1178 {
-			t.Errorf("bound %d, want 1178", got)
-		}
+		inBubble(t, func(t *testing.T) {
+			b, nw := newStartedBridgeNet(t)
+			srv := &payloadBoundServer{countingInvokeServer: countingInvokeServer{id: 0x0006}}
+			b.AttachRootClusters([]contract.ClusterServer{srv})
+			peerConn := memPeer(t, nw)
+			proto := buildProtocolHeader(im.InteractionModelProtocolID, im.OpcodeInvokeRequest)
+			if err := b.dispatch(context.Background(), secureTestDatagram(t, b, proto, encodeTimedTestInvokeRequest(t, false, path)), peerConn.LocalAddr()); err != nil {
+				t.Fatalf("dispatch: %v", err)
+			}
+			if got := srv.bound.Load(); got != 1178 {
+				t.Errorf("bound %d, want 1178", got)
+			}
+		})
 	})
 
 	t.Run("TCP", func(t *testing.T) {

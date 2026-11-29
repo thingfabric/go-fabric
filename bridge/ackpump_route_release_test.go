@@ -6,6 +6,7 @@ package bridge
 import (
 	"context"
 	"errors"
+	"net"
 	"testing"
 	"time"
 
@@ -43,40 +44,51 @@ func routesOfExchange(b *Bridge, sessionID, exchangeID uint16) int {
 // owed ack for a piggyback release the route with it.
 func TestPiggybackedAckReleasesTheReplyRoute(t *testing.T) {
 	t.Parallel()
-	b, nw := newStartedBridgeNet(t)
-	b.mu.Lock()
-	b.ackTracker = mrp.NewAckTracker(time.Hour) // obligations only; no pump
-	b.mu.Unlock()
-	peerConn, peerAddr := openPeerSocket(t, nw)
-	t.Cleanup(func() { _ = peerConn.Close() })
+	// Each subtest runs in a bubble of its own, with a bridge of its own.
+	start := func(t *testing.T) (*Bridge, *net.UDPAddr) {
+		t.Helper()
+		b, nw := newStartedBridgeNet(t)
+		b.mu.Lock()
+		b.ackTracker = mrp.NewAckTracker(time.Hour) // obligations only; no pump
+		b.mu.Unlock()
+		peerConn, peerAddr := openPeerSocket(t, nw)
+		t.Cleanup(func() { _ = peerConn.Close() })
+		return b, peerAddr
+	}
 
 	t.Run("refreshAckCounter", func(t *testing.T) {
 		t.Parallel()
-		const exchangeID uint16 = 21
-		b.owedInboundAck(peerAddr, buildMsgHdr(700), buildNeedsAckProto(exchangeID, 700))
-		if n := routesOfExchange(b, 0, exchangeID); n != 1 {
-			t.Fatalf("routes after the inbound message = %d, want 1", n)
-		}
-		hdr := message.Header{SessionID: 0, MessageCounter: 1}
-		b.refreshAckCounter(&hdr, exchangeID, true)
-		if hdr.MessageCounter != 700 {
-			t.Fatalf("refreshed counter = %d, want 700", hdr.MessageCounter)
-		}
-		if n := routesOfExchange(b, 0, exchangeID); n != 0 {
-			t.Errorf("routes after the ack was taken for a piggyback = %d, want 0 — nothing is owed on the exchange", n)
-		}
+		inBubble(t, func(t *testing.T) {
+			b, peerAddr := start(t)
+			const exchangeID uint16 = 21
+			b.owedInboundAck(peerAddr, buildMsgHdr(700), buildNeedsAckProto(exchangeID, 700))
+			if n := routesOfExchange(b, 0, exchangeID); n != 1 {
+				t.Fatalf("routes after the inbound message = %d, want 1", n)
+			}
+			hdr := message.Header{SessionID: 0, MessageCounter: 1}
+			b.refreshAckCounter(&hdr, exchangeID, true)
+			if hdr.MessageCounter != 700 {
+				t.Fatalf("refreshed counter = %d, want 700", hdr.MessageCounter)
+			}
+			if n := routesOfExchange(b, 0, exchangeID); n != 0 {
+				t.Errorf("routes after the ack was taken for a piggyback = %d, want 0 — nothing is owed on the exchange", n)
+			}
+		})
 	})
 	t.Run("piggybackOwedAck", func(t *testing.T) {
 		t.Parallel()
-		const exchangeID uint16 = 22
-		b.owedInboundAck(peerAddr, buildMsgHdr(701), buildNeedsAckProto(exchangeID, 701))
-		got := b.piggybackOwedAck(subTarget{sessionID: 0, exchangeID: exchangeID}, true)
-		if !got.hasAck || got.ackCounter != 701 {
-			t.Fatalf("piggyback = (%v, %d), want (true, 701)", got.hasAck, got.ackCounter)
-		}
-		if n := routesOfExchange(b, 0, exchangeID); n != 0 {
-			t.Errorf("routes after the ack was taken for a piggyback = %d, want 0 — nothing is owed on the exchange", n)
-		}
+		inBubble(t, func(t *testing.T) {
+			b, peerAddr := start(t)
+			const exchangeID uint16 = 22
+			b.owedInboundAck(peerAddr, buildMsgHdr(701), buildNeedsAckProto(exchangeID, 701))
+			got := b.piggybackOwedAck(subTarget{sessionID: 0, exchangeID: exchangeID}, true)
+			if !got.hasAck || got.ackCounter != 701 {
+				t.Fatalf("piggyback = (%v, %d), want (true, 701)", got.hasAck, got.ackCounter)
+			}
+			if n := routesOfExchange(b, 0, exchangeID); n != 0 {
+				t.Errorf("routes after the ack was taken for a piggyback = %d, want 0 — nothing is owed on the exchange", n)
+			}
+		})
 	})
 }
 

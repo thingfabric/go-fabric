@@ -584,11 +584,7 @@ func TestStopGroupNetworkingLeavesWithoutTheLock(t *testing.T) {
 			gh.bridge.stopGroupNetworking()
 			close(done)
 		}()
-		select {
-		case <-done:
-		case <-time.After(10 * time.Second):
-			t.Fatal("stopGroupNetworking deadlocked: LeaveGroup ran under groupNetMu")
-		}
+		recvWithin(t, done, 10*time.Second, "stopGroupNetworking deadlocked: LeaveGroup ran under groupNetMu")
 		if got := fake.addresses(); len(got) != 0 {
 			t.Fatalf("stop left %v joined", got)
 		}

@@ -230,7 +230,7 @@ func TestTCPConnectionDropEvictsBoundSessions(t *testing.T) {
 	waitReply(t, "TCP", replies)
 	_ = conn.Close()
 
-	waitFor(t, "the registry closing the bound session", func() bool {
+	waitForWall(t, "the registry closing the bound session", func() bool {
 		h.registry.mu.Lock()
 		defer h.registry.mu.Unlock()
 		return len(h.registry.closed) == 1 && h.registry.closed[0] == harnessLocalSessionID
@@ -296,7 +296,7 @@ func TestTCPConnClosedWhenLastSessionGoes(t *testing.T) {
 	case <-time.After(5 * time.Second):
 		t.Fatal("connection still open after its last session went")
 	}
-	waitFor(t, "no connection route after the close", func() bool {
+	waitForWall(t, "no connection route after the close", func() bool {
 		n := 0
 		h.bridge.connRoutes.Range(func(_, _ any) bool { n++; return true })
 		return n == 0

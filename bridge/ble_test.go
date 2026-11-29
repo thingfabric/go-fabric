@@ -33,7 +33,7 @@ func newBLEHarness(t *testing.T, clk clock.Clock) (*tcpHarness, *bletest.Periphe
 	if err := h.bridge.StartBLE(context.Background(), bleWindow); err != nil {
 		t.Fatalf("StartBLE: %v", err)
 	}
-	waitFor(t, "the GATT service served", func() bool { s, _ := p.Radio().Serving(); return s })
+	waitForWall(t, "the GATT service served", func() bool { s, _ := p.Radio().Serving(); return s })
 	return h, p
 }
 
@@ -162,7 +162,7 @@ func TestBLEDisconnectEvictsSessions(t *testing.T) {
 	}
 	waitReply(t, "BLE", c.replies)
 	_ = c.conn.Disconnect()
-	waitFor(t, "the registry closing the bound session", func() bool {
+	waitForWall(t, "the registry closing the bound session", func() bool {
 		h.registry.mu.Lock()
 		defer h.registry.mu.Unlock()
 		return slices.Contains(h.registry.closed, harnessLocalSessionID)
@@ -170,7 +170,7 @@ func TestBLEDisconnectEvictsSessions(t *testing.T) {
 	if _, ok := h.bridge.sessionPeerAddrs.Load(harnessLocalSessionID); ok {
 		t.Fatal("evicted session still has a route")
 	}
-	waitFor(t, "the radio free for the next central", func() bool { _, n := p.Radio().Serving(); return n == 0 })
+	waitForWall(t, "the radio free for the next central", func() bool { _, n := p.Radio().Serving(); return n == 0 })
 	next := dialRadio(t, p)
 	if next.disconnected() {
 		t.Fatal("the next central was refused")
@@ -231,8 +231,8 @@ func TestStopBLE(t *testing.T) {
 	if err := h.bridge.StartBLE(context.Background(), bleWindow); err != nil {
 		t.Fatal(err)
 	}
-	waitFor(t, "served again", func() bool { s, _ := p.Radio().Serving(); return s })
-	waitFor(t, "advertised again", func() bool { _, a := p.Radio().Advertising(); return a })
+	waitForWall(t, "served again", func() bool { s, _ := p.Radio().Serving(); return s })
+	waitForWall(t, "advertised again", func() bool { _, a := p.Radio().Advertising(); return a })
 }
 
 // TestStartBLERefusals: no radio configured, a window that is not basic
@@ -266,13 +266,13 @@ func TestStartBLERefusals(t *testing.T) {
 // waitArmed waits until clk has a timer of exactly d armed.
 func waitArmed(t *testing.T, clk *clocktest.Fake, d time.Duration) {
 	t.Helper()
-	waitFor(t, "a timer of "+d.String(), func() bool { return slices.Contains(clk.Armed(), d) })
+	waitForWall(t, "a timer of "+d.String(), func() bool { return slices.Contains(clk.Armed(), d) })
 }
 
 func waitAds(t *testing.T, r *bletest.Radio, n int) []contract.BLEAdvertisement {
 	t.Helper()
 	var ads []contract.BLEAdvertisement
-	waitFor(t, "the advertisement", func() bool { ads, _ = r.Advertisements(); return len(ads) >= n })
+	waitForWall(t, "the advertisement", func() bool { ads, _ = r.Advertisements(); return len(ads) >= n })
 	if len(ads) != n {
 		t.Fatalf("%d advertisements, want %d", len(ads), n)
 	}
@@ -319,7 +319,7 @@ func TestBLEAdvertisementScheduleParityMatterJS(t *testing.T) {
 		t.Fatalf("a repeated StartBLE restarted the schedule: %d advertisements", len(ads))
 	}
 	clk.Advance(48*time.Hour - 15*time.Minute)
-	waitFor(t, "the advertisement stopped at the timeout", func() bool {
+	waitForWall(t, "the advertisement stopped at the timeout", func() bool {
 		_, advertising := r.Advertising()
 		return !advertising
 	})
@@ -374,7 +374,7 @@ func TestWithdrawBLE(t *testing.T) {
 	if err := h.bridge.StartBLE(context.Background(), bleWindow); err != nil {
 		t.Fatal(err)
 	}
-	waitFor(t, "advertised again", func() bool { _, a := p.Radio().Advertising(); return a })
+	waitForWall(t, "advertised again", func() bool { _, a := p.Radio().Advertising(); return a })
 	if c.disconnected() {
 		t.Fatal("the central was dropped by the second StartBLE")
 	}
@@ -415,7 +415,7 @@ func TestStartBLERefusedOnceStopping(t *testing.T) {
 	if err := h.bridge.StartBLE(context.Background(), bleWindow); err != nil {
 		t.Fatal(err)
 	}
-	waitFor(t, "served", func() bool { s, _ := p.Radio().Serving(); return s })
+	waitForWall(t, "served", func() bool { s, _ := p.Radio().Serving(); return s })
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	if err := h.bridge.Stop(ctx); err != nil {
@@ -442,7 +442,7 @@ func TestStartBLEWaitsForALateServe(t *testing.T) {
 	if err := h.bridge.StartBLE(context.Background(), bleWindow); err != nil {
 		t.Fatal(err)
 	}
-	waitFor(t, "served", func() bool { s, _ := p.Radio().Serving(); return s })
+	waitForWall(t, "served", func() bool { s, _ := p.Radio().Serving(); return s })
 	short, cancel := context.WithCancel(context.Background())
 	cancel()
 	if err := h.bridge.StopBLE(short); !errors.Is(err, context.Canceled) {
@@ -459,8 +459,8 @@ func TestStartBLEWaitsForALateServe(t *testing.T) {
 	if err := <-started; err != nil {
 		t.Fatal(err)
 	}
-	waitFor(t, "served again", func() bool { s, _ := p.Radio().Serving(); return s })
-	waitFor(t, "advertised again", func() bool { _, a := p.Radio().Advertising(); return a })
+	waitForWall(t, "served again", func() bool { s, _ := p.Radio().Serving(); return s })
+	waitForWall(t, "advertised again", func() bool { _, a := p.Radio().Advertising(); return a })
 }
 
 // TestStopBLEBeforeSubscription: StopBLE between the central's handshake
@@ -539,7 +539,7 @@ func TestWithdrawBLEDisconnectsCentralWithoutSecureSession(t *testing.T) {
 
 	// The next window's commissioner gets the slot once the bridge saw
 	// the disconnect.
-	waitFor(t, "the slot freed", func() bool {
+	waitForWall(t, "the slot freed", func() bool {
 		h.bridge.ble.mu.Lock()
 		defer h.bridge.ble.mu.Unlock()
 		return h.bridge.ble.central == nil
@@ -576,7 +576,7 @@ func TestBLECentralWithoutPASEIsDroppedAfterTheHandshakeBound(t *testing.T) {
 	// within its own send-ack timer, so only the bound can end them.
 	central := btp.Options{TimeSource: clk}
 	idle := dialRadioWith(t, p, central) // after the window: the BTP handshake only
-	waitFor(t, "the BTP connection opened", opened)
+	waitForWall(t, "the BTP connection opened", opened)
 	advanceBy(clk, btp.ConnRspTimeout)
 	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
 	defer cancel()
@@ -585,7 +585,7 @@ func TestBLECentralWithoutPASEIsDroppedAfterTheHandshakeBound(t *testing.T) {
 	case <-ctx.Done():
 		t.Fatal("a central without a secure session or a PASE handshake still holds the BLE place")
 	}
-	waitFor(t, "the slot freed", func() bool {
+	waitForWall(t, "the slot freed", func() bool {
 		h.bridge.ble.mu.Lock()
 		defer h.bridge.ble.mu.Unlock()
 		return h.bridge.ble.central == nil
@@ -595,7 +595,7 @@ func TestBLECentralWithoutPASEIsDroppedAfterTheHandshakeBound(t *testing.T) {
 		t.Fatal(err)
 	}
 	c := dialRadioWith(t, p, central)
-	waitFor(t, "the BTP connection opened", opened)
+	waitForWall(t, "the BTP connection opened", opened)
 	if err := c.s.Send(h.sealedInvoke(0x315)); err != nil {
 		t.Fatal(err)
 	}
@@ -629,7 +629,7 @@ func TestBLECentralKeepsItsPlaceWhilePASERuns(t *testing.T) {
 	h, p := newBLEHarness(t, clk)
 	c := dialRadioWith(t, p, btp.Options{TimeSource: clk})
 	var conn *btp.Conn
-	waitFor(t, "the BTP connection opened", func() bool {
+	waitForWall(t, "the BTP connection opened", func() bool {
 		h.bridge.ble.mu.Lock()
 		defer h.bridge.ble.mu.Unlock()
 		conn, _ = h.bridge.ble.centralConn.(*btp.Conn)
@@ -667,7 +667,7 @@ func TestBLECentralWithAnAbandonedPASEGivesUpItsPlace(t *testing.T) {
 	h, p := newBLEHarness(t, clk)
 	c := dialRadioWith(t, p, btp.Options{TimeSource: clk})
 	var conn *btp.Conn
-	waitFor(t, "the BTP connection opened", func() bool {
+	waitForWall(t, "the BTP connection opened", func() bool {
 		h.bridge.ble.mu.Lock()
 		defer h.bridge.ble.mu.Unlock()
 		conn, _ = h.bridge.ble.centralConn.(*btp.Conn)
@@ -685,5 +685,21 @@ func TestBLECentralWithAnAbandonedPASEGivesUpItsPlace(t *testing.T) {
 	case <-c.conn.Disconnected():
 	case <-ctx.Done():
 		t.Fatalf("a central whose only PASE hold is older than pasePairingTimeout (%v) still holds the BLE place", pasePairingTimeout)
+	}
+}
+
+// waitForWall polls cond on the wall clock for up to five seconds. It is
+// for the tests that stay outside a bubble because their socket is the
+// subject (TCP connections, the BLE radio, the kernel listener), whose
+// reads no bubble holds; a test in a bubble waits with [settle], never
+// with this.
+func waitForWall(t *testing.T, what string, cond func() bool) {
+	t.Helper()
+	deadline := time.Now().Add(5 * time.Second)
+	for !cond() {
+		if time.Now().After(deadline) {
+			t.Fatalf("timed out waiting for %s", what)
+		}
+		time.Sleep(10 * time.Millisecond)
 	}
 }

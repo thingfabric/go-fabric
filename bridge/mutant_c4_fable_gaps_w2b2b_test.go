@@ -16,7 +16,6 @@ import (
 	"strings"
 	"sync"
 	"testing"
-	"time"
 
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/endpoint"
@@ -62,21 +61,8 @@ func (l *logBufferW2B2b) lines(parts ...string) []string {
 func loggedBridgeW2B2b(t *testing.T) (*Bridge, *logBufferW2B2b) {
 	t.Helper()
 	logs := &logBufferW2B2b{}
-	b, err := New(wbEmptySnapshotter, mdns.NewNoop(), Config{Listen: "127.0.0.1:0"},
-		slog.New(slog.NewTextHandler(logs, &slog.HandlerOptions{Level: slog.LevelDebug})))
-	if err != nil {
-		t.Fatalf("New: %v", err)
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
-	if err := b.Start(ctx); err != nil {
-		t.Fatalf("Start: %v", err)
-	}
-	t.Cleanup(func() {
-		stopCtx, stopCancel := context.WithTimeout(context.Background(), 2*time.Second)
-		defer stopCancel()
-		_ = b.Stop(stopCtx)
-	})
+	b := startOnLogged(t, newTestNet(), wbEmptySnapshotter, mdns.NewNoop(), Config{Listen: "127.0.0.1:0"},
+		slog.New(slog.NewTextHandler(logs, &slog.HandlerOptions{Level: slog.LevelDebug})), nil)
 	return b, logs
 }
 
@@ -87,20 +73,22 @@ func loggedBridgeW2B2b(t *testing.T) (*Bridge, *logBufferW2B2b) {
 // (&& → ||).
 func TestRefusedSubscribeIsLoggedAtWarnW2B2b(t *testing.T) {
 	t.Parallel()
-	b, logs := loggedBridgeW2B2b(t)
-	mgr := subscription.NewManager(subscription.Config{}, nil, nil)
-	b.AttachSubscriptionManager(mgr)
-	mgr.SetReportSender(nil) // every registration fails: ErrNoReportSender
-	c, err := subscribeOnConnW2B2b(t, b, 0x5600, im.SubscribeRequest{AttributeRequests: noMatchPathsW2B2b(1), MaxIntervalCeiling: 60})
-	if err != nil {
-		t.Fatalf("handleSubscribeRequest: %v", err)
-	}
-	if got := onlyStatusW2B2b(t, c); got != im.StatusFailure {
-		t.Fatalf("answered %v, want Failure (the manager's refusal)", got)
-	}
-	if got := logs.lines("level=WARN", "msg=matter.rx.im.subscribe.manager"); len(got) != 1 {
-		t.Fatalf("%d WARN lines matter.rx.im.subscribe.manager, want 1; manager lines: %q", len(got), logs.lines("matter.rx.im.subscribe.manager"))
-	}
+	inBubble(t, func(t *testing.T) {
+		b, logs := loggedBridgeW2B2b(t)
+		mgr := subscription.NewManager(subscription.Config{}, nil, nil)
+		b.AttachSubscriptionManager(mgr)
+		mgr.SetReportSender(nil) // every registration fails: ErrNoReportSender
+		c, err := subscribeOnConnW2B2b(t, b, 0x5600, im.SubscribeRequest{AttributeRequests: noMatchPathsW2B2b(1), MaxIntervalCeiling: 60})
+		if err != nil {
+			t.Fatalf("handleSubscribeRequest: %v", err)
+		}
+		if got := onlyStatusW2B2b(t, c); got != im.StatusFailure {
+			t.Fatalf("answered %v, want Failure (the manager's refusal)", got)
+		}
+		if got := logs.lines("level=WARN", "msg=matter.rx.im.subscribe.manager"); len(got) != 1 {
+			t.Fatalf("%d WARN lines matter.rx.im.subscribe.manager, want 1; manager lines: %q", len(got), logs.lines("matter.rx.im.subscribe.manager"))
+		}
+	})
 }
 
 // TestStopBLEWithNothingToStopLogsNothingW2B2b: StopBLE on a bridge whose
@@ -109,13 +97,15 @@ func TestRefusedSubscribeIsLoggedAtWarnW2B2b(t *testing.T) {
 // (internal/chiptool/blewifi_test.go). Kills ble.go:442 (guard off).
 func TestStopBLEWithNothingToStopLogsNothingW2B2b(t *testing.T) {
 	t.Parallel()
-	b, logs := loggedBridgeW2B2b(t)
-	if err := b.StopBLE(context.Background()); err != nil {
-		t.Fatalf("StopBLE: %v", err)
-	}
-	if got := logs.lines("matter.ble.stopped"); len(got) != 0 {
-		t.Fatalf("StopBLE with nothing to stop logged %q", got)
-	}
+	inBubble(t, func(t *testing.T) {
+		b, logs := loggedBridgeW2B2b(t)
+		if err := b.StopBLE(context.Background()); err != nil {
+			t.Fatalf("StopBLE: %v", err)
+		}
+		if got := logs.lines("matter.ble.stopped"); len(got) != 0 {
+			t.Fatalf("StopBLE with nothing to stop logged %q", got)
+		}
+	})
 }
 
 // versionedStatusDispatcherW2B2b answers every read with a failure that

@@ -231,21 +231,11 @@ func TestOtaRequestor_EndToEnd_QueryBDXApply(t *testing.T) {
 			t.Fatal(err)
 		}
 
-		select {
-		case got := <-applier.applied:
-			if !bytes.Equal(got, image) {
-				t.Fatalf("applied %d bytes, the provider served %d", len(got), len(image))
-			}
-		case <-time.After(10 * time.Second):
-			t.Fatal("the update was never applied")
+		if got, _ := recvWithin(t, applier.applied, 10*time.Second, "the update was never applied"); !bytes.Equal(got, image) {
+			t.Fatalf("applied %d bytes, the provider served %d", len(got), len(image))
 		}
-		select {
-		case n := <-provider.ackEOF:
-			if want := uint32((len(image) - 1) / 1024); n != want {
-				t.Fatalf("BlockAckEof counter %d, want %d", n, want)
-			}
-		case <-time.After(3 * time.Second):
-			t.Fatal("no BlockAckEof")
+		if n, _ := recvWithin(t, provider.ackEOF, 3*time.Second, "no BlockAckEof"); n != uint32((len(image)-1)/1024) {
+			t.Fatalf("BlockAckEof counter %d, want %d", n, uint32((len(image)-1)/1024))
 		}
 		provider.mu.Lock()
 		defer provider.mu.Unlock()

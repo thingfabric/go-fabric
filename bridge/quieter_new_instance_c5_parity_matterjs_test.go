@@ -36,16 +36,7 @@ func newQuietMeterRigA7(t *testing.T, attr uint32, inst *atomic.Int64) *quietMet
 			FriendlyName: "Meter", ChannelAddress: "M:1", Measurement: r.src, Instance: inst.Load(),
 		}}}})
 	}
-	r.b, err = New(r.snap, nil, Config{Listen: "127.0.0.1:0", Clock: r.clk}, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
-	defer cancel()
-	if err := r.b.Start(ctx); err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = r.b.Stop(context.WithoutCancel(t.Context())) })
+	r.b = startOn(t, newTestNet(), r.snap, nil, Config{Listen: "127.0.0.1:0", Clock: r.clk}, nil)
 	r.mgr = subscription.NewManager(subscription.Config{Clock: r.clk}, func(_ context.Context, _ *subscription.Subscription, paths []im.ConcreteAttributePath) {
 		r.reported <- paths
 	}, nil)
@@ -85,30 +76,32 @@ func newQuietMeterRigA7(t *testing.T, attr uint32, inst *atomic.Int64) *quietMet
 // Behaviors.ts:471-474) — at b25ed9604f.
 func TestNewInstanceStartsAFreshQuietThrottle(t *testing.T) {
 	t.Parallel()
-	var inst atomic.Int64
-	inst.Store(1)
-	r := newQuietMeterRigA7(t, epmActivePower, &inst)
-	v0 := r.version()
-	r.src.setPower(10)
-	r.step(t, "a change from null", v0, 1, true)
-	r.clk.Advance(100 * time.Millisecond)
-	r.src.setPower(20) // held by the old instance's throttle
-	r.step(t, "a change within the second", v0, 2, false)
+	inBubble(t, func(t *testing.T) {
+		var inst atomic.Int64
+		inst.Store(1)
+		r := newQuietMeterRigA7(t, epmActivePower, &inst)
+		v0 := r.version()
+		r.src.setPower(10)
+		r.step(t, "a change from null", v0, 1, true)
+		r.clk.Advance(100 * time.Millisecond)
+		r.src.setPower(20) // held by the old instance's throttle
+		r.step(t, "a change within the second", v0, 2, false)
 
-	inst.Store(2) // a same-key Replace: a new instance behind the key
-	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
-	defer cancel()
-	if err := r.b.Reassemble(ctx); err != nil {
-		t.Fatal(err)
-	}
-	// The new instance is announced, at its own DataVersion.
-	if !r.reportsPath(t) {
-		t.Fatal("the new instance's path was not announced")
-	}
-	v1 := r.version()
-	r.clk.Advance(100 * time.Millisecond)
-	r.src.setPower(30) // within the old throttle's second
-	r.step(t, "the new instance's first quieter change", v1, 1, true)
-	r.clk.Advance(time.Second)
-	r.step(t, "after the old throttle's second", v1, 1, false)
+		inst.Store(2) // a same-key Replace: a new instance behind the key
+		ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+		defer cancel()
+		if err := r.b.Reassemble(ctx); err != nil {
+			t.Fatal(err)
+		}
+		// The new instance is announced, at its own DataVersion.
+		if !r.reportsPath(t) {
+			t.Fatal("the new instance's path was not announced")
+		}
+		v1 := r.version()
+		r.clk.Advance(100 * time.Millisecond)
+		r.src.setPower(30) // within the old throttle's second
+		r.step(t, "the new instance's first quieter change", v1, 1, true)
+		r.clk.Advance(time.Second)
+		r.step(t, "after the old throttle's second", v1, 1, false)
+	})
 }

@@ -177,13 +177,8 @@ func TestReadChunkLoopAbortsWhenThePeerNeverAnswers(t *testing.T) {
 		if extra, _, got := readOneIMDatagram(t, peerConn, peerSess, time.Second); got {
 			t.Errorf("a further datagram (opcode %#x) followed an unanswered chunk; the read must be aborted", extra.Opcode)
 		}
-		select {
-		case err := <-done:
-			if err == nil {
-				t.Error("dispatch returned nil for a read the peer never acknowledged; want the abort surfaced")
-			}
-		case <-time.After(2 * time.Second):
-			t.Fatal("read dispatch still running 2 s after the first chunk went unanswered")
+		if err, _ := recvWithin(t, done, 2*time.Second, "read dispatch still running after the first chunk went unanswered"); err == nil {
+			t.Error("dispatch returned nil for a read the peer never acknowledged; want the abort surfaced")
 		}
 	})
 }

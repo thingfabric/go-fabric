@@ -5,6 +5,7 @@ package bridge
 
 import (
 	"context"
+	"log/slog"
 	"net"
 	"testing"
 	"testing/synctest"
@@ -62,6 +63,18 @@ func memPeer(t *testing.T, n *memnet.Network) *memnet.Conn {
 	return c
 }
 
+// memListener is a transport/udp listener on n, closed with the test:
+// for a test that wires a bridge's listener by hand.
+func memListener(t *testing.T, n *memnet.Network) *udp.Listener {
+	t.Helper()
+	l, ok := udpseam.NewListener(memPeer(t, n)).(*udp.Listener)
+	if !ok {
+		t.Fatal("udpseam.NewListener returned no *udp.Listener")
+	}
+	t.Cleanup(func() { _ = l.Close() })
+	return l
+}
+
 // silentPeer is the address of a peer on n that never answers: a socket
 // nobody reads.
 func silentPeer(t *testing.T, n *memnet.Network) *net.UDPAddr {
@@ -89,12 +102,28 @@ func serveOn(t *testing.T, b *Bridge, n *memnet.Network) {
 	b.openUDP.Store(&open)
 }
 
+// serveInMemory makes b's Start serve a network of its own ([serveOn] on
+// a fresh [newTestNet]): for a test that starts a bridge by hand and
+// sends it nothing.
+func serveInMemory(t *testing.T, b *Bridge) *memnet.Network {
+	t.Helper()
+	n := newTestNet()
+	serveOn(t, b, n)
+	return n
+}
+
 // startOn builds a bridge with snap, adv and cfg serving n, lets
 // configure attach its collaborators, starts it and stops it with the
 // test.
 func startOn(t *testing.T, n *memnet.Network, snap Snapshotter, adv mdns.Advertiser, cfg Config, configure func(*Bridge)) *Bridge {
 	t.Helper()
-	b, err := New(snap, adv, cfg, nil)
+	return startOnLogged(t, n, snap, adv, cfg, nil, configure)
+}
+
+// startOnLogged is [startOn] with the bridge's logger.
+func startOnLogged(t *testing.T, n *memnet.Network, snap Snapshotter, adv mdns.Advertiser, cfg Config, log *slog.Logger, configure func(*Bridge)) *Bridge {
+	t.Helper()
+	b, err := New(snap, adv, cfg, log)
 	if err != nil {
 		t.Fatalf("New: %v", err)
 	}
@@ -130,7 +159,7 @@ func bridgeUDPAddr(t *testing.T, b *Bridge) *net.UDPAddr {
 // may wait for, not on a machine's speed.
 const settleBudget = 30 * time.Second
 
-// settle is [waitFor] in a bubble: it waits until every goroutine of the
+// settle is how a test in a bubble waits for a condition: it waits until every goroutine of the
 // bubble is durably blocked and checks cond; while cond does not hold it
 // lets the bubble's clock move to the next instant a timer can fire and
 // settles again, for up to [settleBudget] of bubble time.
@@ -146,5 +175,41 @@ func settle(t *testing.T, what string, cond func() bool) {
 			t.Fatalf("%s: not after %v of bubble time", what, settleBudget)
 		}
 		time.Sleep(time.Millisecond)
+	}
+}
+
+// advance lets d of bubble time pass once every goroutine of the bubble
+// is durably blocked: what a test stamps after it is later than what it
+// stamped before. It must run in a bubble (synctest.Wait panics outside
+// one), so its sleep is never a wall-clock wait.
+func advance(d time.Duration) {
+	synctest.Wait()
+	time.Sleep(d)
+}
+
+// recvWithin is the next value of ch, or ok false when ch is closed; it
+// fails the test with what when nothing arrives within d of bubble time.
+// It must run in a bubble, like [advance].
+func recvWithin[T any](t *testing.T, ch <-chan T, d time.Duration, what string) (v T, ok bool) {
+	t.Helper()
+	synctest.Wait()
+	select {
+	case v, ok = <-ch:
+		return v, ok
+	case <-time.After(d):
+		t.Fatalf("%s: nothing within %v of bubble time", what, d)
+		return v, false
+	}
+}
+
+// quietFor fails the test with what when ch yields within d of bubble
+// time. It must run in a bubble, like [advance].
+func quietFor[T any](t *testing.T, ch <-chan T, d time.Duration, what string) {
+	t.Helper()
+	synctest.Wait()
+	select {
+	case v := <-ch:
+		t.Fatalf("%s: %+v", what, v)
+	case <-time.After(d):
 	}
 }

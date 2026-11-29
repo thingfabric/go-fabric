@@ -30,36 +30,38 @@ import (
 // (TC-IDM-2.3 step 4: subscribe, write NodeLabel, expect the report).
 func TestWrittenAttributeReachesASubscriber(t *testing.T) {
 	t.Parallel()
-	ep := &endpointpkg.Endpoint{ID: 7, DeviceType: 0x010A, SourceKey: endpointpkg.StringKey("w"), Scope: "s", DeviceAddress: "d"}
-	b := newReachabilityBridge(t, ep)
+	inBubble(t, func(t *testing.T) {
+		ep := &endpointpkg.Endpoint{ID: 7, DeviceType: 0x010A, SourceKey: endpointpkg.StringKey("w"), Scope: "s", DeviceAddress: "d"}
+		b := newReachabilityBridge(t, ep)
 
-	spy := &reachAttrReporterSpy{}
-	mgr := subscription.NewManager(subscription.Config{}, spy.report, nil)
-	nodeLabel := im.ConcreteAttributePath{
-		Endpoint: 7, Cluster: core.BridgedDeviceBasicInformationClusterID, Attribute: 0x0005,
-		HasEndpoint: true, HasCluster: true, HasAttribute: true,
-	}
-	if _, err := mgr.Subscribe(subscription.SubscribeArgs{
-		PeerNodeID: 1, SessionID: 1, MaxIntervalCeiling: 60,
-		AttributePaths: []im.ConcreteAttributePath{nodeLabel},
-	}); err != nil {
-		t.Fatal(err)
-	}
-	b.AttachSubscriptionManager(mgr)
+		spy := &reachAttrReporterSpy{}
+		mgr := subscription.NewManager(subscription.Config{}, spy.report, nil)
+		nodeLabel := im.ConcreteAttributePath{
+			Endpoint: 7, Cluster: core.BridgedDeviceBasicInformationClusterID, Attribute: 0x0005,
+			HasEndpoint: true, HasCluster: true, HasAttribute: true,
+		}
+		if _, err := mgr.Subscribe(subscription.SubscribeArgs{
+			PeerNodeID: 1, SessionID: 1, MaxIntervalCeiling: 60,
+			AttributePaths: []im.ConcreteAttributePath{nodeLabel},
+		}); err != nil {
+			t.Fatal(err)
+		}
+		b.AttachSubscriptionManager(mgr)
 
-	failed := nodeLabel
-	failed.Attribute = 0x0006
-	b.reportWrittenAttributes([]im.WriteResult{
-		{Path: nodeLabel, Status: im.StatusSuccess},
-		{Path: failed, Status: im.StatusConstraintError},
+		failed := nodeLabel
+		failed.Attribute = 0x0006
+		b.reportWrittenAttributes([]im.WriteResult{
+			{Path: nodeLabel, Status: im.StatusSuccess},
+			{Path: failed, Status: im.StatusConstraintError},
+		})
+
+		mgr.Tick(context.Background(), time.Now().Add(2*time.Second))
+		spy.mu.Lock()
+		defer spy.mu.Unlock()
+		if len(spy.calls) != 1 || len(spy.calls[0]) != 1 || spy.calls[0][0] != nodeLabel {
+			t.Fatalf("reported %+v, want exactly the written NodeLabel path", spy.calls)
+		}
 	})
-
-	mgr.Tick(context.Background(), time.Now().Add(2*time.Second))
-	spy.mu.Lock()
-	defer spy.mu.Unlock()
-	if len(spy.calls) != 1 || len(spy.calls[0]) != 1 || spy.calls[0][0] != nodeLabel {
-		t.Fatalf("reported %+v, want exactly the written NodeLabel path", spy.calls)
-	}
 }
 
 // labelSource is a bridged endpoint serving one cluster server.
@@ -79,50 +81,52 @@ func (s labelSource) MatterClusterServers() []contract.ClusterServer {
 // change at :1479).
 func TestUnchangedWrittenAttributeIsNotReported(t *testing.T) {
 	t.Parallel()
-	labels, err := core.NewUserLabel(core.UserLabelConfig{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	ep := &endpointpkg.Endpoint{ID: 7, DeviceType: 0x010A, SourceKey: endpointpkg.StringKey("u"), Scope: "s", DeviceAddress: "d", Source: labelSource{labels}}
-	b := newReachabilityBridge(t, ep)
-	spy := &reachAttrReporterSpy{}
-	mgr := subscription.NewManager(subscription.Config{}, spy.report, nil)
-	labelList := im.ConcreteAttributePath{
-		Endpoint: 7, Cluster: userlabeldef.ClusterID, Attribute: userlabeldef.AttrLabelList,
-		HasEndpoint: true, HasCluster: true, HasAttribute: true,
-	}
-	if _, err := mgr.Subscribe(subscription.SubscribeArgs{
-		PeerNodeID: 1, SessionID: 1, MaxIntervalCeiling: 60,
-		AttributePaths: []im.ConcreteAttributePath{labelList},
-	}); err != nil {
-		t.Fatal(err)
-	}
-	b.AttachSubscriptionManager(mgr)
-	d := endpointpkg.NewTopologyDispatcher(b.topology)
-
-	now := time.Now()
-	reports := func(name string) int {
-		t.Helper()
-		value := im.AttributeValue{Value: spec.List[userlabeldef.LabelStruct]{{Label: "room", Value: "hall"}}}
-		results := d.Write(context.Background(), labelList, value)
-		if len(results) != 1 || results[0].Status != im.StatusSuccess {
-			t.Fatalf("%s: %+v", name, results)
+	inBubble(t, func(t *testing.T) {
+		labels, err := core.NewUserLabel(core.UserLabelConfig{})
+		if err != nil {
+			t.Fatal(err)
 		}
-		b.reportWrittenAttributes(results)
-		now = now.Add(2 * time.Second)
-		mgr.Tick(context.Background(), now)
-		spy.mu.Lock()
-		defer spy.mu.Unlock()
-		n := len(spy.calls)
-		spy.calls = nil
-		return n
-	}
-	if n := reports("first write"); n != 1 {
-		t.Fatalf("a changed LabelList reported %d times, want 1", n)
-	}
-	if n := reports("the same list again"); n != 0 {
-		t.Fatalf("an unchanged LabelList reported %d times, want none", n)
-	}
+		ep := &endpointpkg.Endpoint{ID: 7, DeviceType: 0x010A, SourceKey: endpointpkg.StringKey("u"), Scope: "s", DeviceAddress: "d", Source: labelSource{labels}}
+		b := newReachabilityBridge(t, ep)
+		spy := &reachAttrReporterSpy{}
+		mgr := subscription.NewManager(subscription.Config{}, spy.report, nil)
+		labelList := im.ConcreteAttributePath{
+			Endpoint: 7, Cluster: userlabeldef.ClusterID, Attribute: userlabeldef.AttrLabelList,
+			HasEndpoint: true, HasCluster: true, HasAttribute: true,
+		}
+		if _, err := mgr.Subscribe(subscription.SubscribeArgs{
+			PeerNodeID: 1, SessionID: 1, MaxIntervalCeiling: 60,
+			AttributePaths: []im.ConcreteAttributePath{labelList},
+		}); err != nil {
+			t.Fatal(err)
+		}
+		b.AttachSubscriptionManager(mgr)
+		d := endpointpkg.NewTopologyDispatcher(b.topology)
+
+		now := time.Now()
+		reports := func(name string) int {
+			t.Helper()
+			value := im.AttributeValue{Value: spec.List[userlabeldef.LabelStruct]{{Label: "room", Value: "hall"}}}
+			results := d.Write(context.Background(), labelList, value)
+			if len(results) != 1 || results[0].Status != im.StatusSuccess {
+				t.Fatalf("%s: %+v", name, results)
+			}
+			b.reportWrittenAttributes(results)
+			now = now.Add(2 * time.Second)
+			mgr.Tick(context.Background(), now)
+			spy.mu.Lock()
+			defer spy.mu.Unlock()
+			n := len(spy.calls)
+			spy.calls = nil
+			return n
+		}
+		if n := reports("first write"); n != 1 {
+			t.Fatalf("a changed LabelList reported %d times, want 1", n)
+		}
+		if n := reports("the same list again"); n != 0 {
+			t.Fatalf("an unchanged LabelList reported %d times, want none", n)
+		}
+	})
 }
 
 // TestUnchangedWriteOverTheWireIsNotReported: a WriteRequest that writes
@@ -189,35 +193,37 @@ func (d *invokeChangeDispatcher) Invoke(_ context.Context, p im.ConcreteCommandP
 // subscriber waits for it).
 func TestCommandChangedAttributeReachesASubscriber(t *testing.T) {
 	t.Parallel()
-	ep := &endpointpkg.Endpoint{ID: 7, DeviceType: 0x010A, SourceKey: endpointpkg.StringKey("i"), Scope: "s", DeviceAddress: "d"}
-	b := newReachabilityBridge(t, ep)
-	spy := &reachAttrReporterSpy{}
-	mgr := subscription.NewManager(subscription.Config{}, spy.report, nil)
-	breadcrumb := im.ConcreteAttributePath{Endpoint: 0, Cluster: 0x0030, Attribute: 0x0000, HasEndpoint: true, HasCluster: true, HasAttribute: true}
-	regulatory := breadcrumb
-	regulatory.Attribute = 0x0002
-	if _, err := mgr.Subscribe(subscription.SubscribeArgs{
-		PeerNodeID: 1, SessionID: 1, MaxIntervalCeiling: 60,
-		AttributePaths: []im.ConcreteAttributePath{breadcrumb, regulatory},
-	}); err != nil {
-		t.Fatal(err)
-	}
-	b.AttachSubscriptionManager(mgr)
+	inBubble(t, func(t *testing.T) {
+		ep := &endpointpkg.Endpoint{ID: 7, DeviceType: 0x010A, SourceKey: endpointpkg.StringKey("i"), Scope: "s", DeviceAddress: "d"}
+		b := newReachabilityBridge(t, ep)
+		spy := &reachAttrReporterSpy{}
+		mgr := subscription.NewManager(subscription.Config{}, spy.report, nil)
+		breadcrumb := im.ConcreteAttributePath{Endpoint: 0, Cluster: 0x0030, Attribute: 0x0000, HasEndpoint: true, HasCluster: true, HasAttribute: true}
+		regulatory := breadcrumb
+		regulatory.Attribute = 0x0002
+		if _, err := mgr.Subscribe(subscription.SubscribeArgs{
+			PeerNodeID: 1, SessionID: 1, MaxIntervalCeiling: 60,
+			AttributePaths: []im.ConcreteAttributePath{breadcrumb, regulatory},
+		}); err != nil {
+			t.Fatal(err)
+		}
+		b.AttachSubscriptionManager(mgr)
 
-	d := &invokeChangeDispatcher{}
-	req := im.InvokeRequest{Invokes: []im.CommandInvocation{{
-		Path: im.ConcreteCommandPath{Endpoint: 0, Cluster: 0x0030, Command: 0x00, HasEndpoint: true, HasCluster: true, HasCommand: true},
-	}}}
-	before := b.snapshotInvokedClusters(context.Background(), d, req)
-	_ = im.HandleInvokeRequest(im.WithAuthModePASE(context.Background()), d, req)
-	b.reportInvokeChanges(context.Background(), d, before)
+		d := &invokeChangeDispatcher{}
+		req := im.InvokeRequest{Invokes: []im.CommandInvocation{{
+			Path: im.ConcreteCommandPath{Endpoint: 0, Cluster: 0x0030, Command: 0x00, HasEndpoint: true, HasCluster: true, HasCommand: true},
+		}}}
+		before := b.snapshotInvokedClusters(context.Background(), d, req)
+		_ = im.HandleInvokeRequest(im.WithAuthModePASE(context.Background()), d, req)
+		b.reportInvokeChanges(context.Background(), d, before)
 
-	mgr.Tick(context.Background(), time.Now().Add(2*time.Second))
-	spy.mu.Lock()
-	defer spy.mu.Unlock()
-	if len(spy.calls) != 1 || len(spy.calls[0]) != 1 || spy.calls[0][0] != breadcrumb {
-		t.Fatalf("reported %+v, want exactly Breadcrumb (the only attribute the command changed)", spy.calls)
-	}
+		mgr.Tick(context.Background(), time.Now().Add(2*time.Second))
+		spy.mu.Lock()
+		defer spy.mu.Unlock()
+		if len(spy.calls) != 1 || len(spy.calls[0]) != 1 || spy.calls[0][0] != breadcrumb {
+			t.Fatalf("reported %+v, want exactly Breadcrumb (the only attribute the command changed)", spy.calls)
+		}
+	})
 }
 
 // siblingMovingOnOff is a hand-written OnOff server (Lighting) whose

@@ -44,61 +44,67 @@ func TestBridge_EmitFabricRemoved_NilHook_NoPanic(t *testing.T) {
 
 func TestBridge_SetOnReassembled_CalledAfterReassemble(t *testing.T) {
 	t.Parallel()
-	b, err := bridge.New(
-		emptySnapshotter,
-		mdns.NewNoop(),
-		bridge.Config{
-			Listen: "127.0.0.1:0",
-		},
-		nil,
-	)
-	if err != nil {
-		t.Fatalf("New: %v", err)
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
-	if err := b.Start(ctx); err != nil {
-		t.Fatalf("Start: %v", err)
-	}
-	t.Cleanup(func() {
-		stopCtx, stopCancel := context.WithTimeout(context.Background(), 2*time.Second)
-		defer stopCancel()
-		_ = b.Stop(stopCtx)
-	})
+	inBubble(t, func(t *testing.T) {
+		b, err := bridge.New(
+			emptySnapshotter,
+			mdns.NewNoop(),
+			bridge.Config{
+				Listen: "127.0.0.1:0",
+			},
+			nil,
+		)
+		if err != nil {
+			t.Fatalf("New: %v", err)
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		serveInMemory(t, b)
+		if err := b.Start(ctx); err != nil {
+			t.Fatalf("Start: %v", err)
+		}
+		t.Cleanup(func() {
+			stopCtx, stopCancel := context.WithTimeout(context.Background(), 2*time.Second)
+			defer stopCancel()
+			_ = b.Stop(stopCtx)
+		})
 
-	var called atomic.Bool
-	b.SetOnReassembled(func(_ int) { called.Store(true) })
-	if err := b.Reassemble(ctx); err != nil {
-		t.Fatalf("Reassemble: %v", err)
-	}
-	if !called.Load() {
-		t.Error("SetOnReassembled hook was not called after Reassemble")
-	}
+		var called atomic.Bool
+		b.SetOnReassembled(func(_ int) { called.Store(true) })
+		if err := b.Reassemble(ctx); err != nil {
+			t.Fatalf("Reassemble: %v", err)
+		}
+		if !called.Load() {
+			t.Error("SetOnReassembled hook was not called after Reassemble")
+		}
+	})
 }
 
 func TestBridge_SetOnReassembled_NilClearsHook(t *testing.T) {
 	t.Parallel()
-	b := newTestBridge(t)
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
-	if err := b.Start(ctx); err != nil {
-		t.Fatalf("Start: %v", err)
-	}
-	t.Cleanup(func() {
-		stopCtx, stopCancel := context.WithTimeout(context.Background(), 2*time.Second)
-		defer stopCancel()
-		_ = b.Stop(stopCtx)
-	})
+	inBubble(t, func(t *testing.T) {
+		b := newTestBridge(t)
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		serveInMemory(t, b)
+		if err := b.Start(ctx); err != nil {
+			t.Fatalf("Start: %v", err)
+		}
+		t.Cleanup(func() {
+			stopCtx, stopCancel := context.WithTimeout(context.Background(), 2*time.Second)
+			defer stopCancel()
+			_ = b.Stop(stopCtx)
+		})
 
-	var called atomic.Bool
-	b.SetOnReassembled(func(_ int) { called.Store(true) })
-	b.SetOnReassembled(nil) // clear
-	if err := b.Reassemble(ctx); err != nil {
-		t.Fatalf("Reassemble: %v", err)
-	}
-	if called.Load() {
-		t.Error("hook should not fire after SetOnReassembled(nil)")
-	}
+		var called atomic.Bool
+		b.SetOnReassembled(func(_ int) { called.Store(true) })
+		b.SetOnReassembled(nil) // clear
+		if err := b.Reassemble(ctx); err != nil {
+			t.Fatalf("Reassemble: %v", err)
+		}
+		if called.Load() {
+			t.Error("hook should not fire after SetOnReassembled(nil)")
+		}
+	})
 }
 
 // ─── AttachCommissioningWindow / CommissioningWindow ─────────────────────────
@@ -235,46 +241,52 @@ func TestBridge_StartInstallsTheLivePartsLists(t *testing.T) {
 	t.Parallel()
 	t.Run("defaults", func(t *testing.T) {
 		t.Parallel()
-		b := newTestBridge(t)
-		root, agg := &fakeDescriptor{id: 0x001D}, &fakeDescriptor{id: 0x001D}
-		b.AttachRootClusters([]contract.ClusterServer{root})
-		b.AttachAggregatorClusters([]contract.ClusterServer{agg})
-		if err := b.Start(context.Background()); err != nil {
-			t.Fatal(err)
-		}
-		t.Cleanup(func() { _ = b.Stop(context.Background()) })
-		if root.currentProvider == nil || agg.currentProvider == nil {
-			t.Fatalf("Start left a Descriptor without a provider: root %v, aggregator %v", root.currentProvider != nil, agg.currentProvider != nil)
-		}
-		var want []uint16
-		for _, ep := range b.Topology().Endpoints {
-			if ep != nil && ep.ID != 0 {
-				want = append(want, ep.ID)
+		inBubble(t, func(t *testing.T) {
+			b := newTestBridge(t)
+			root, agg := &fakeDescriptor{id: 0x001D}, &fakeDescriptor{id: 0x001D}
+			b.AttachRootClusters([]contract.ClusterServer{root})
+			b.AttachAggregatorClusters([]contract.ClusterServer{agg})
+			serveInMemory(t, b)
+			if err := b.Start(context.Background()); err != nil {
+				t.Fatal(err)
 			}
-		}
-		if got := root.currentProvider(); len(got) == 0 || len(got) != len(want) {
-			t.Errorf("root PartsList %v, want the live non-root endpoints %v", got, want)
-		}
-		for _, id := range agg.currentProvider() {
-			if id == 0 || id == 1 {
-				t.Errorf("the Aggregator's PartsList names endpoint %d", id)
+			t.Cleanup(func() { _ = b.Stop(context.Background()) })
+			if root.currentProvider == nil || agg.currentProvider == nil {
+				t.Fatalf("Start left a Descriptor without a provider: root %v, aggregator %v", root.currentProvider != nil, agg.currentProvider != nil)
 			}
-		}
+			var want []uint16
+			for _, ep := range b.Topology().Endpoints {
+				if ep != nil && ep.ID != 0 {
+					want = append(want, ep.ID)
+				}
+			}
+			if got := root.currentProvider(); len(got) == 0 || len(got) != len(want) {
+				t.Errorf("root PartsList %v, want the live non-root endpoints %v", got, want)
+			}
+			for _, id := range agg.currentProvider() {
+				if id == 0 || id == 1 {
+					t.Errorf("the Aggregator's PartsList names endpoint %d", id)
+				}
+			}
+		})
 	})
 	t.Run("host override kept", func(t *testing.T) {
 		t.Parallel()
-		b := newTestBridge(t)
-		root := &fakeDescriptor{id: 0x001D}
-		b.AttachRootClusters([]contract.ClusterServer{root})
-		if !b.AttachRootPartsListProvider(func() []uint16 { return []uint16{42} }) {
-			t.Fatal("AttachRootPartsListProvider refused a mounted Descriptor")
-		}
-		if err := b.Start(context.Background()); err != nil {
-			t.Fatal(err)
-		}
-		t.Cleanup(func() { _ = b.Stop(context.Background()) })
-		if got := root.currentProvider(); len(got) != 1 || got[0] != 42 {
-			t.Errorf("root PartsList %v after Start, want the host's [42]", got)
-		}
+		inBubble(t, func(t *testing.T) {
+			b := newTestBridge(t)
+			root := &fakeDescriptor{id: 0x001D}
+			b.AttachRootClusters([]contract.ClusterServer{root})
+			if !b.AttachRootPartsListProvider(func() []uint16 { return []uint16{42} }) {
+				t.Fatal("AttachRootPartsListProvider refused a mounted Descriptor")
+			}
+			serveInMemory(t, b)
+			if err := b.Start(context.Background()); err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() { _ = b.Stop(context.Background()) })
+			if got := root.currentProvider(); len(got) != 1 || got[0] != 42 {
+				t.Errorf("root PartsList %v after Start, want the host's [42]", got)
+			}
+		})
 	})
 }

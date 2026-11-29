@@ -5,7 +5,6 @@ package bridge
 
 import (
 	"bytes"
-	"net"
 	"testing"
 	"time"
 
@@ -13,7 +12,6 @@ import (
 	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/transport/message"
 	"thingfabric.dev/go-fabric/transport/mrp"
-	"thingfabric.dev/go-fabric/transport/udp"
 )
 
 // kickLookup is a session lookup stating SLOW_PEER's schedule for its
@@ -51,16 +49,9 @@ type kickRig struct {
 
 func newKickRig(t *testing.T, threshold time.Duration, protocolBDX bool) *kickRig {
 	t.Helper()
-	listener, err := udp.New(udp.Config{LocalAddr: "127.0.0.1:0", PreferIPv4: true})
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = listener.Close() })
-	peer, err := net.ListenUDP("udp", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: 0})
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = peer.Close() })
+	nw := newTestNet()
+	listener := memListener(t, nw)
+	peer := memPeer(t, nw)
 	r := &kickRig{clk: clocktest.New(time.UnixMilli(1_700_000_000_000)), peer: peer, sessID: 0x0E30, xchgID: 0x0101, counter: 500}
 	r.b = &Bridge{}
 	r.b.clock = r.clk
@@ -116,76 +107,94 @@ func TestBDXLivenessKickOnDuplicate(t *testing.T) {
 	const gap = 7100 * time.Millisecond
 	t.Run("retransmits a BDX message when the peer re-asks for what it answers", func(t *testing.T) {
 		t.Parallel()
-		r := newKickRig(t, 200*time.Millisecond, true)
-		if !r.duplicate(t, gap, 10) {
-			t.Fatal("no kick")
-		}
-		if r.entry.retries != 1 || r.entry.inFlight || !r.entry.sentAt.Equal(r.clk.Now()) || !r.entry.nextSendAt.Equal(r.clk.Now().Add(r.entry.interval)) {
-			t.Fatalf("after the kick: retries %d, in flight %v, sent at %v, next %v (interval %v)",
-				r.entry.retries, r.entry.inFlight, r.entry.sentAt, r.entry.nextSendAt, r.entry.interval)
-		}
+		inBubble(t, func(t *testing.T) {
+			r := newKickRig(t, 200*time.Millisecond, true)
+			if !r.duplicate(t, gap, 10) {
+				t.Fatal("no kick")
+			}
+			if r.entry.retries != 1 || r.entry.inFlight || !r.entry.sentAt.Equal(r.clk.Now()) || !r.entry.nextSendAt.Equal(r.clk.Now().Add(r.entry.interval)) {
+				t.Fatalf("after the kick: retries %d, in flight %v, sent at %v, next %v (interval %v)",
+					r.entry.retries, r.entry.inFlight, r.entry.sentAt, r.entry.nextSendAt, r.entry.interval)
+			}
+		})
 	})
 	t.Run("lets the retransmission carry the ack instead of sending a standalone one", func(t *testing.T) {
 		t.Parallel()
-		// The retransmitted datagram is the outstanding message, which
-		// acknowledges counter 10 (duplicate checks the bytes); the
-		// receive path then discharges the owed acknowledgement instead
-		// of expediting it (receive.go, the duplicate branch).
-		r := newKickRig(t, 200*time.Millisecond, true)
-		if !r.duplicate(t, gap, 10) {
-			t.Fatal("no kick: the standalone ack would go out")
-		}
+		inBubble(t, func(t *testing.T) {
+			// The retransmitted datagram is the outstanding message, which
+			// acknowledges counter 10 (duplicate checks the bytes); the
+			// receive path then discharges the owed acknowledgement instead
+			// of expediting it (receive.go, the duplicate branch).
+			r := newKickRig(t, 200*time.Millisecond, true)
+			if !r.duplicate(t, gap, 10) {
+				t.Fatal("no kick: the standalone ack would go out")
+			}
+		})
 	})
 	t.Run("does not retransmit before the schedule's own cadence has elapsed", func(t *testing.T) {
 		t.Parallel()
-		if newKickRig(t, 200*time.Millisecond, true).duplicate(t, 6500*time.Millisecond, 10) {
-			t.Fatal("kicked")
-		}
+		inBubble(t, func(t *testing.T) {
+			if newKickRig(t, 200*time.Millisecond, true).duplicate(t, 6500*time.Millisecond, 10) {
+				t.Fatal("kicked")
+			}
+		})
 	})
 	t.Run("does not retransmit when the peer can stay awake for the remaining wait", func(t *testing.T) {
 		t.Parallel()
-		r := newKickRig(t, 500*time.Millisecond, true)
-		if r.entry.interval != bdxMaxRetransmissionInterval {
-			t.Fatalf("armed interval %v, want the BDX cap %v", r.entry.interval, bdxMaxRetransmissionInterval)
-		}
-		if r.duplicate(t, gap, 10) {
-			t.Fatal("kicked")
-		}
+		inBubble(t, func(t *testing.T) {
+			r := newKickRig(t, 500*time.Millisecond, true)
+			if r.entry.interval != bdxMaxRetransmissionInterval {
+				t.Fatalf("armed interval %v, want the BDX cap %v", r.entry.interval, bdxMaxRetransmissionInterval)
+			}
+			if r.duplicate(t, gap, 10) {
+				t.Fatal("kicked")
+			}
+		})
 	})
 	t.Run("acks rather than retransmitting once the retransmission budget is down to its last attempt", func(t *testing.T) {
 		t.Parallel()
-		r := newKickRig(t, 200*time.Millisecond, true)
-		r.entry.retries = mrp.MaxRetransmissions
-		if r.duplicate(t, gap, 10) {
-			t.Fatal("kicked")
-		}
+		inBubble(t, func(t *testing.T) {
+			r := newKickRig(t, 200*time.Millisecond, true)
+			r.entry.retries = mrp.MaxRetransmissions
+			if r.duplicate(t, gap, 10) {
+				t.Fatal("kicked")
+			}
+		})
 	})
 	t.Run("does not retransmit for a non-BDX protocol", func(t *testing.T) {
 		t.Parallel()
-		if newKickRig(t, 200*time.Millisecond, false).duplicate(t, gap, 10) {
-			t.Fatal("kicked")
-		}
+		inBubble(t, func(t *testing.T) {
+			if newKickRig(t, 200*time.Millisecond, false).duplicate(t, gap, 10) {
+				t.Fatal("kicked")
+			}
+		})
 	})
 	t.Run("does not retransmit for a duplicate of an unrelated message", func(t *testing.T) {
 		t.Parallel()
-		if newKickRig(t, 200*time.Millisecond, true).duplicate(t, gap, 99) {
-			t.Fatal("kicked")
-		}
+		inBubble(t, func(t *testing.T) {
+			if newKickRig(t, 200*time.Millisecond, true).duplicate(t, gap, 99) {
+				t.Fatal("kicked")
+			}
+		})
 	})
 	t.Run("does not retransmit on an ended exchange", func(t *testing.T) {
 		t.Parallel()
-		r := newKickRig(t, 200*time.Millisecond, true)
-		r.ended = true
-		if r.duplicate(t, gap, 10) {
-			t.Fatal("kicked")
-		}
+		inBubble(t, func(t *testing.T) {
+			r := newKickRig(t, 200*time.Millisecond, true)
+			r.ended = true
+			if r.duplicate(t, gap, 10) {
+				t.Fatal("kicked")
+			}
+		})
 	})
 	t.Run("does not retransmit before the first transmission went out", func(t *testing.T) {
 		t.Parallel()
-		r := newKickRig(t, 200*time.Millisecond, true)
-		r.entry.sentAt, r.entry.inFlight = time.Time{}, true
-		if r.duplicate(t, gap, 10) {
-			t.Fatal("kicked")
-		}
+		inBubble(t, func(t *testing.T) {
+			r := newKickRig(t, 200*time.Millisecond, true)
+			r.entry.sentAt, r.entry.inFlight = time.Time{}, true
+			if r.duplicate(t, gap, 10) {
+				t.Fatal("kicked")
+			}
+		})
 	})
 }

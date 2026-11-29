@@ -85,35 +85,17 @@ func TestDispatchTimedRequest_ReclaimsExpiredDeadlines(t *testing.T) {
 // [Bridge.Start] has to do it.
 func TestBridgeStart_AckPumpReclaimsExpiredTimedDeadlines(t *testing.T) {
 	t.Parallel()
-	b, err := New(
-		wbEmptySnapshotter,
-		mdns.NewNoop(),
-		Config{
-			Listen: "127.0.0.1:0",
-		},
-		nil,
-	)
-	if err != nil {
-		t.Fatalf("New: %v", err)
-	}
-	// The pump goroutine only runs when a tracker is wired before Start,
-	// exactly as the daemon wires it.
-	b.AttachAckTracker(mrp.NewAckTracker(50 * time.Millisecond))
-	abandoned := timedKey{sessionID: 21, exchangeID: 3}
-	b.routing.timedDeadlines.Store(abandoned, time.Now().Add(-time.Minute))
+	inBubble(t, func(t *testing.T) {
+		abandoned := timedKey{sessionID: 21, exchangeID: 3}
+		b := startOn(t, newTestNet(), wbEmptySnapshotter, mdns.NewNoop(), Config{Listen: "127.0.0.1:0"}, func(b *Bridge) {
+			// The pump goroutine only runs when a tracker is wired before
+			// Start, exactly as the daemon wires it.
+			b.AttachAckTracker(mrp.NewAckTracker(50 * time.Millisecond))
+			b.routing.timedDeadlines.Store(abandoned, time.Now().Add(-time.Minute))
+		})
 
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
-	if err := b.Start(ctx); err != nil {
-		t.Fatalf("Start: %v", err)
-	}
-	t.Cleanup(func() {
-		stopCtx, stopCancel := context.WithTimeout(context.Background(), 2*time.Second)
-		defer stopCancel()
-		_ = b.Stop(stopCtx)
+		settle(t, "the idle sweep of the expired deadline", func() bool { return !hasTimedDeadline(&b.routing, abandoned) })
 	})
-
-	waitFor(t, "the idle sweep of the expired deadline", func() bool { return !hasTimedDeadline(&b.routing, abandoned) })
 }
 
 // TestInboundCloseSessionStatusReport_DropsTimedDeadlines pins the

@@ -75,13 +75,8 @@ func sendBDX(peer *fakeController, exchangeID uint16, t bdx.MessageType, payload
 
 func (l *bdxPeerLog) next(t *testing.T) bdx.Message {
 	t.Helper()
-	select {
-	case m := <-l.got:
-		return m
-	case <-time.After(5 * time.Second):
-		t.Fatal("the device sent no BDX message")
-		return bdx.Message{}
-	}
+	m, _ := recvWithin(t, l.got, 5*time.Second, "the device sent no BDX message")
+	return m
 }
 
 // TestBDXResponder_RoutesReceiveInit: a ReceiveInit a peer opens on a
@@ -153,11 +148,7 @@ func TestBDXResponder_RefusedWithoutResponder(t *testing.T) {
 		peer, log := newBDXSessionHarness(t, nil)
 		init, _ := bdx.Init{TransferControl: bdx.TransferControl{ReceiverDrive: true}, MaxBlockSize: 1024, FileDesignator: []byte("ota/x")}.Encode()
 		sendBDX(peer, 0x4343, bdx.MessageReceiveInit, init)
-		select {
-		case m := <-log.got:
-			t.Fatalf("a bridge without a BDX responder answered %+v", m)
-		case <-time.After(500 * time.Millisecond):
-		}
+		quietFor(t, log.got, 500*time.Millisecond, "a bridge without a BDX responder answered")
 
 		// The dispatch itself: no responder, the message is not taken, and
 		// the protocol switch reports it unknown.

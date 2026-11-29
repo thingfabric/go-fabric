@@ -99,7 +99,7 @@ func testTCPCloseInFlight(t *testing.T, resume func(b *Bridge, c *tcp.Conn, rout
 	}
 
 	_ = server.Close()
-	waitFor(t, "the close-time eviction", func() bool {
+	waitForWall(t, "the close-time eviction", func() bool {
 		_, ok := b.connRoutes.Load(server)
 		return !ok
 	})
@@ -113,7 +113,7 @@ func testTCPCloseInFlight(t *testing.T, resume func(b *Bridge, c *tcp.Conn, rout
 		t.Fatal("the handler never returned")
 	}
 
-	waitFor(t, "the session bound after the close evicted", func() bool {
+	waitForWall(t, "the session bound after the close evicted", func() bool {
 		h.registry.mu.Lock()
 		defer h.registry.mu.Unlock()
 		return len(h.registry.closed) == 1 && h.registry.closed[0] == harnessLocalSessionID

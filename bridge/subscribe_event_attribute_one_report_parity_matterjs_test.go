@@ -34,7 +34,7 @@ import (
 func answerOngoingReport(t *testing.T, b *Bridge, sessionID uint16, status im.StatusCode) {
 	t.Helper()
 	var key mrp.ExchangeKey
-	waitFor(t, "a report waiting for its StatusResponse", func() bool {
+	settle(t, "a report waiting for its StatusResponse", func() bool {
 		found := false
 		b.routing.statusResponseWaits.Range(func(k, _ any) bool {
 			ek, ok := k.(mrp.ExchangeKey)

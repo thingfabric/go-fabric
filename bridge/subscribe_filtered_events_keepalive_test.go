@@ -89,20 +89,24 @@ func TestReportWhoseEventsAreAllFilteredGoesOutEmpty(t *testing.T) {
 
 	t.Run("at the send interval, with a non-urgent event owed, the keep-alive is sent", func(t *testing.T) {
 		t.Parallel()
-		m, sub, next, t0 := rig(t, 81, im.ConcreteEventPath{})
-		m.Tick(context.Background(), t0.Add(sub.SendInterval()))
-		next("the keep-alive at the send interval")
+		inBubble(t, func(t *testing.T) {
+			m, sub, next, t0 := rig(t, 81, im.ConcreteEventPath{})
+			m.Tick(context.Background(), t0.Add(sub.SendInterval()))
+			next("the keep-alive at the send interval")
+		})
 	})
 
 	t.Run("an urgent event's report goes out empty and counts", func(t *testing.T) {
 		t.Parallel()
-		m, sub, next, t0 := rig(t, 82, im.ConcreteEventPath{IsUrgent: true})
-		// The floor ends: the urgent event's report is due, and goes out
-		// empty for this subscriber.
-		m.Tick(context.Background(), t0.Add(time.Second))
-		next("the urgent event's report, empty")
-		// The keep-alive follows a send interval after it.
-		m.Tick(context.Background(), t0.Add(time.Second).Add(sub.SendInterval()))
-		next("the keep-alive a send interval after the empty report")
+		inBubble(t, func(t *testing.T) {
+			m, sub, next, t0 := rig(t, 82, im.ConcreteEventPath{IsUrgent: true})
+			// The floor ends: the urgent event's report is due, and goes out
+			// empty for this subscriber.
+			m.Tick(context.Background(), t0.Add(time.Second))
+			next("the urgent event's report, empty")
+			// The keep-alive follows a send interval after it.
+			m.Tick(context.Background(), t0.Add(time.Second).Add(sub.SendInterval()))
+			next("the keep-alive a send interval after the empty report")
+		})
 	})
 }

@@ -131,23 +131,25 @@ func TestPhasedClustersEndWithTheirEndpointsHold(t *testing.T) {
 // the one that did not — its change advances the cluster once.
 func TestQuieterHeldInTwoAttributeDataAdvancesOnce(t *testing.T) {
 	t.Parallel()
-	r := newQuietMeterRig(t, epmActivePower)
-	epID := r.ep().ID
-	scope := writeScope{endpoints: []uint16{epID}}
-	written := attributeOf(epID, r.path.Cluster, epmVoltage)
-	ok := []im.WriteResult{{Path: written, Status: im.StatusSuccess, Commit: &im.WriteCommit{Changed: []uint32{written.Attribute}}}}
-	r.b.writeHolds.begin(scope)
-	first := r.b.writeHolds.beginAttributeData(written)
-	r.src.setPower(10) // held in the attribute data that changed the cluster
-	r.b.writeHolds.noteAttributeData(first, ok)
-	second := r.b.writeHolds.beginAttributeData(written)
-	r.src.setPower(20) // held again in one that did not
-	r.b.writeHolds.noteAttributeData(second, nil)
-	v0 := r.version()
-	r.b.settleWrite(scope, recordOf(ok))
-	if got := r.version() - v0; got != 1 {
-		t.Fatalf("the quieter change advanced the cluster %d times, want 1", got)
-	}
+	inBubble(t, func(t *testing.T) {
+		r := newQuietMeterRig(t, epmActivePower)
+		epID := r.ep().ID
+		scope := writeScope{endpoints: []uint16{epID}}
+		written := attributeOf(epID, r.path.Cluster, epmVoltage)
+		ok := []im.WriteResult{{Path: written, Status: im.StatusSuccess, Commit: &im.WriteCommit{Changed: []uint32{written.Attribute}}}}
+		r.b.writeHolds.begin(scope)
+		first := r.b.writeHolds.beginAttributeData(written)
+		r.src.setPower(10) // held in the attribute data that changed the cluster
+		r.b.writeHolds.noteAttributeData(first, ok)
+		second := r.b.writeHolds.beginAttributeData(written)
+		r.src.setPower(20) // held again in one that did not
+		r.b.writeHolds.noteAttributeData(second, nil)
+		v0 := r.version()
+		r.b.settleWrite(scope, recordOf(ok))
+		if got := r.version() - v0; got != 1 {
+			t.Fatalf("the quieter change advanced the cluster %d times, want 1", got)
+		}
+	})
 }
 
 // TestConcurrentWritesStampTheirOwnAttributeData (review II, R2-P7-req-02):

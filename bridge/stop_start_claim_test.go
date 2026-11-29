@@ -59,66 +59,68 @@ func (h heldPaseHandler) ProcessPBKDFParamRequest([]byte) (opcode uint8, payload
 // reached a subscriber until the next Reassemble (R2-P0-rv-A06).
 func TestStartDuringStopIsRefused(t *testing.T) {
 	t.Parallel()
-	src := &countingContact{}
-	asm, err := endpoint.New(endpointtest.NewFakeStore(), endpointtest.AssemblerConfig(), nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	b, nw := newStartedBridgeWithSnapshotterNet(t, func(ctx context.Context) (*endpoint.Topology, error) {
-		return asm.Assemble(ctx, []endpoint.Snapshot{{Scope: "s", Endpoints: []endpoint.Spec{{
-			StableKey: endpoint.StringKey("contact"), DeviceAddress: "C", DeviceType: 0x0015,
-			FriendlyName: "Contact", ChannelAddress: "C:1", Measurement: src,
-		}}}})
+	inBubble(t, func(t *testing.T) {
+		src := &countingContact{}
+		asm, err := endpoint.New(endpointtest.NewFakeStore(), endpointtest.AssemblerConfig(), nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		b, nw := newStartedBridgeWithSnapshotterNet(t, func(ctx context.Context) (*endpoint.Topology, error) {
+			return asm.Assemble(ctx, []endpoint.Snapshot{{Scope: "s", Endpoints: []endpoint.Spec{{
+				StableKey: endpoint.StringKey("contact"), DeviceAddress: "C", DeviceType: 0x0015,
+				FriendlyName: "Contact", ChannelAddress: "C:1", Measurement: src,
+			}}}})
+		})
+		b.AttachSubscriptionManager(subscription.NewManager(subscription.Config{}, nil, nil))
+		if got := src.live.Load(); got != 1 {
+			t.Fatalf("%d listeners registered on a started bridge, want 1", got)
+		}
+
+		// A handler in flight: Stop waits for it.
+		held := heldPaseHandler{entered: make(chan struct{}), release: make(chan struct{})}
+		b.AttachPaseHandler(held)
+		peer := memPeer(t, nw)
+		hdr := message.Header{MessageCounter: 1, HasSourceNodeID: true, SourceNodeID: 0x5A5A}
+		proto := message.ProtocolHeader{Initiator: true, Opcode: mrp.SCOpcodePBKDFParamRequest, ExchangeID: 7, ProtocolID: mrp.SecureChannelProtocolID}
+		if _, err := peer.WriteToUDP(append(hdr.Marshal(), proto.Marshal()...), bridgeUDPAddr(t, b)); err != nil {
+			t.Fatalf("send: %v", err)
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		select {
+		case <-held.entered:
+		case <-ctx.Done():
+			t.Fatal("the handler never ran")
+		}
+
+		// Stop cancels the serve context on its way into the wait for the
+		// handler, which is still running.
+		serving := b.handlerContext()
+		stopped := make(chan error, 1)
+		go func() { stopped <- b.Stop(ctx) }()
+		select {
+		case <-serving.Done():
+		case <-ctx.Done():
+			t.Fatal("Stop never cancelled the serve context")
+		}
+
+		startErr := b.Start(ctx)
+		close(held.release)
+		if err := <-stopped; err != nil {
+			t.Fatalf("Stop: %v", err)
+		}
+		if !errors.Is(startErr, ErrStopped) {
+			b.mu.RLock()
+			started := b.started
+			b.mu.RUnlock()
+			t.Errorf("Start while Stop was waiting: %v, want ErrStopped (the bridge is started: %v, with %d host listeners)", startErr, started, src.live.Load())
+		}
+		if got := src.live.Load(); got != 0 {
+			t.Errorf("%d host listeners registered after Stop returned, want 0", got)
+		}
+		// Once Stop has returned the claim is free again.
+		if b.startClaim.Load() {
+			t.Error("the start claim is still held after Stop returned")
+		}
 	})
-	b.AttachSubscriptionManager(subscription.NewManager(subscription.Config{}, nil, nil))
-	if got := src.live.Load(); got != 1 {
-		t.Fatalf("%d listeners registered on a started bridge, want 1", got)
-	}
-
-	// A handler in flight: Stop waits for it.
-	held := heldPaseHandler{entered: make(chan struct{}), release: make(chan struct{})}
-	b.AttachPaseHandler(held)
-	peer := memPeer(t, nw)
-	hdr := message.Header{MessageCounter: 1, HasSourceNodeID: true, SourceNodeID: 0x5A5A}
-	proto := message.ProtocolHeader{Initiator: true, Opcode: mrp.SCOpcodePBKDFParamRequest, ExchangeID: 7, ProtocolID: mrp.SecureChannelProtocolID}
-	if _, err := peer.WriteToUDP(append(hdr.Marshal(), proto.Marshal()...), bridgeUDPAddr(t, b)); err != nil {
-		t.Fatalf("send: %v", err)
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-	defer cancel()
-	select {
-	case <-held.entered:
-	case <-ctx.Done():
-		t.Fatal("the handler never ran")
-	}
-
-	// Stop cancels the serve context on its way into the wait for the
-	// handler, which is still running.
-	serving := b.handlerContext()
-	stopped := make(chan error, 1)
-	go func() { stopped <- b.Stop(ctx) }()
-	select {
-	case <-serving.Done():
-	case <-ctx.Done():
-		t.Fatal("Stop never cancelled the serve context")
-	}
-
-	startErr := b.Start(ctx)
-	close(held.release)
-	if err := <-stopped; err != nil {
-		t.Fatalf("Stop: %v", err)
-	}
-	if !errors.Is(startErr, ErrStopped) {
-		b.mu.RLock()
-		started := b.started
-		b.mu.RUnlock()
-		t.Errorf("Start while Stop was waiting: %v, want ErrStopped (the bridge is started: %v, with %d host listeners)", startErr, started, src.live.Load())
-	}
-	if got := src.live.Load(); got != 0 {
-		t.Errorf("%d host listeners registered after Stop returned, want 0", got)
-	}
-	// Once Stop has returned the claim is free again.
-	if b.startClaim.Load() {
-		t.Error("the start claim is still held after Stop returned")
-	}
 }

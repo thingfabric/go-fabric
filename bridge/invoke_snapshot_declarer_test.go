@@ -59,35 +59,37 @@ func (s fencedSource) MatterClusterServers() []contract.ClusterServer {
 // DataVersion and reaches the subscribers the declarer admits.
 func TestInvokeCommitSeesAChangeTheInvokerMayNotRead(t *testing.T) {
 	t.Parallel()
-	srv := &fencedCounter{}
-	ep := &endpointpkg.Endpoint{ID: 7, DeviceType: 0x010A, SourceKey: endpointpkg.StringKey("f"), Scope: "s", DeviceAddress: "d", Source: fencedSource{srv: srv}}
-	b := newReachabilityBridge(t, ep)
-	spy := &reachAttrReporterSpy{}
-	mgr := subscription.NewManager(subscription.Config{}, spy.report, nil)
-	attr := im.ConcreteAttributePath{Endpoint: 7, Cluster: 0xFFF1FC08, Attribute: 0, HasEndpoint: true, HasCluster: true, HasAttribute: true}
-	if _, err := mgr.Subscribe(subscription.SubscribeArgs{PeerNodeID: 1, SessionID: 1, MaxIntervalCeiling: 60, AttributePaths: []im.ConcreteAttributePath{attr}}); err != nil {
-		t.Fatal(err)
-	}
-	b.AttachSubscriptionManager(mgr)
-	topoEP := b.Topology().FindByID(7)
-	v0 := topoEP.ClusterDataVersion(0xFFF1FC08)
-	d := endpointpkg.NewTopologyDispatcher(b.Topology())
-	refused := im.WithSubject(im.WithFabricFilter(context.Background(), false, 2), 0x2222, nil)
-	path := im.ConcreteCommandPath{Endpoint: 7, Cluster: 0xFFF1FC08, Command: 0, HasEndpoint: true, HasCluster: true, HasCommand: true}
-	req := im.InvokeRequest{Invokes: []im.CommandInvocation{{Path: path}}}
-	before := b.snapshotInvokedClusters(refused, d, req)
-	if res := d.Invoke(refused, path, nil); res.Status != im.StatusSuccess {
-		t.Fatalf("invoke: %+v", res)
-	}
-	b.reportInvokeChanges(refused, d, before)
-	mgr.Tick(context.Background(), time.Now().Add(2*time.Second))
-	spy.mu.Lock()
-	calls := len(spy.calls)
-	spy.mu.Unlock()
-	if calls != 1 {
-		t.Errorf("reports to the subscriber: %d, want 1", calls)
-	}
-	if v := topoEP.ClusterDataVersion(0xFFF1FC08); v == v0 {
-		t.Errorf("DataVersion stayed %d", v)
-	}
+	inBubble(t, func(t *testing.T) {
+		srv := &fencedCounter{}
+		ep := &endpointpkg.Endpoint{ID: 7, DeviceType: 0x010A, SourceKey: endpointpkg.StringKey("f"), Scope: "s", DeviceAddress: "d", Source: fencedSource{srv: srv}}
+		b := newReachabilityBridge(t, ep)
+		spy := &reachAttrReporterSpy{}
+		mgr := subscription.NewManager(subscription.Config{}, spy.report, nil)
+		attr := im.ConcreteAttributePath{Endpoint: 7, Cluster: 0xFFF1FC08, Attribute: 0, HasEndpoint: true, HasCluster: true, HasAttribute: true}
+		if _, err := mgr.Subscribe(subscription.SubscribeArgs{PeerNodeID: 1, SessionID: 1, MaxIntervalCeiling: 60, AttributePaths: []im.ConcreteAttributePath{attr}}); err != nil {
+			t.Fatal(err)
+		}
+		b.AttachSubscriptionManager(mgr)
+		topoEP := b.Topology().FindByID(7)
+		v0 := topoEP.ClusterDataVersion(0xFFF1FC08)
+		d := endpointpkg.NewTopologyDispatcher(b.Topology())
+		refused := im.WithSubject(im.WithFabricFilter(context.Background(), false, 2), 0x2222, nil)
+		path := im.ConcreteCommandPath{Endpoint: 7, Cluster: 0xFFF1FC08, Command: 0, HasEndpoint: true, HasCluster: true, HasCommand: true}
+		req := im.InvokeRequest{Invokes: []im.CommandInvocation{{Path: path}}}
+		before := b.snapshotInvokedClusters(refused, d, req)
+		if res := d.Invoke(refused, path, nil); res.Status != im.StatusSuccess {
+			t.Fatalf("invoke: %+v", res)
+		}
+		b.reportInvokeChanges(refused, d, before)
+		mgr.Tick(context.Background(), time.Now().Add(2*time.Second))
+		spy.mu.Lock()
+		calls := len(spy.calls)
+		spy.mu.Unlock()
+		if calls != 1 {
+			t.Errorf("reports to the subscriber: %d, want 1", calls)
+		}
+		if v := topoEP.ClusterDataVersion(0xFFF1FC08); v == v0 {
+			t.Errorf("DataVersion stayed %d", v)
+		}
+	})
 }
