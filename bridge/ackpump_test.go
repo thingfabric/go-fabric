@@ -49,7 +49,8 @@ func buildMsgHdr(counter uint32) *message.Header {
 func openPeerSocket(t *testing.T, n *memnet.Network) (*memnet.Conn, *net.UDPAddr) {
 	t.Helper()
 	conn := memPeer(t, n)
-	return conn, conn.UDPAddr()
+	addr := conn.UDPAddr()
+	return conn, addr
 }
 
 // TestAckPump_NoTrackerNoOp verifies that without AttachAckTracker,

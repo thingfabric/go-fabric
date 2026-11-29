@@ -59,7 +59,8 @@ func dispatchSubscribeTestRequest(t *testing.T, b *Bridge, nw *memnet.Network, h
 func newSubscribeTestPeer(t *testing.T, n *memnet.Network) (*memnet.Conn, *net.UDPAddr) {
 	t.Helper()
 	peerConn := memPeer(t, n)
-	return peerConn, peerConn.UDPAddr()
+	addr := peerConn.UDPAddr()
+	return peerConn, addr
 }
 
 // decodeSubscribeStatusResponse asserts got is a StatusResponse and

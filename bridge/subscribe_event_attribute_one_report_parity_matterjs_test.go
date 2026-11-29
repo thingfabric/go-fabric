@@ -56,35 +56,33 @@ func readReportData(t *testing.T, peerConn deadlineConn, peerSess *channel.Sessi
 	t.Helper()
 	buf := make([]byte, udp.MaxDatagramSize)
 	deadline := time.Now().Add(wait)
-	for {
-		if err := peerConn.SetReadDeadline(deadline); err != nil {
-			t.Fatalf("SetReadDeadline: %v", err)
-		}
-		n, _, err := peerConn.ReadFromUDP(buf)
-		if err != nil {
-			return im.ReportData{}, false
-		}
-		hdr, hdrLen, err := message.UnmarshalHeader(buf[:n])
-		if err != nil {
-			t.Fatalf("UnmarshalHeader: %v", err)
-		}
-		plain, _, err := peerSess.Decrypt(&hdr, securityFlagsByte(&hdr), buf[hdrLen:n])
-		if err != nil {
-			t.Fatalf("peer.Decrypt: %v", err)
-		}
-		proto, protoLen, err := message.UnmarshalProtocolHeader(plain)
-		if err != nil {
-			t.Fatalf("UnmarshalProtocolHeader: %v", err)
-		}
-		if proto.Opcode != im.OpcodeReportData {
-			t.Fatalf("opcode %#x, want a ReportData", proto.Opcode)
-		}
-		report, err = im.UnmarshalReportDataTLV(tlv.NewDecoder(plain[protoLen:]), nil, nil)
-		if err != nil {
-			t.Fatalf("UnmarshalReportDataTLV: %v", err)
-		}
-		return report, true
+	if err := peerConn.SetReadDeadline(deadline); err != nil {
+		t.Fatalf("SetReadDeadline: %v", err)
 	}
+	n, _, err := peerConn.ReadFromUDP(buf)
+	if err != nil {
+		return im.ReportData{}, false
+	}
+	hdr, hdrLen, err := message.UnmarshalHeader(buf[:n])
+	if err != nil {
+		t.Fatalf("UnmarshalHeader: %v", err)
+	}
+	plain, _, err := peerSess.Decrypt(&hdr, securityFlagsByte(&hdr), buf[hdrLen:n])
+	if err != nil {
+		t.Fatalf("peer.Decrypt: %v", err)
+	}
+	proto, protoLen, err := message.UnmarshalProtocolHeader(plain)
+	if err != nil {
+		t.Fatalf("UnmarshalProtocolHeader: %v", err)
+	}
+	if proto.Opcode != im.OpcodeReportData {
+		t.Fatalf("opcode %#x, want a ReportData", proto.Opcode)
+	}
+	report, err = im.UnmarshalReportDataTLV(tlv.NewDecoder(plain[protoLen:]), nil, nil)
+	if err != nil {
+		t.Fatalf("UnmarshalReportDataTLV: %v", err)
+	}
+	return report, true
 }
 
 func TestEventAndAttributeChangeDueTogetherAreOneReportData(t *testing.T) {

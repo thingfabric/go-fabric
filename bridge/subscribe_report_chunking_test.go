@@ -132,7 +132,8 @@ func chunkTestPeer(t *testing.T, b *Bridge, n *memnet.Network, sessionID uint16)
 		return nil, false
 	}))
 	peerConn := memPeer(t, n)
-	return peerConn, peerSess, peerConn.UDPAddr()
+	addr := peerConn.UDPAddr()
+	return peerConn, peerSess, addr
 }
 
 // drainReportDataChunks reads every datagram the bridge sent until the

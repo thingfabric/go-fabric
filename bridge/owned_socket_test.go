@@ -127,6 +127,7 @@ func ownSocket(sock *atomic.Pointer[ownedSocket], conn udpseam.PacketConn) *udp.
 
 // ownedSocketOf returns the socket recorded in sock once Start opened it.
 func ownedSocketOf(t *testing.T, sock *atomic.Pointer[ownedSocket]) func() *ownedSocket {
+	t.Helper()
 	return func() *ownedSocket {
 		s := sock.Load()
 		if s == nil {
