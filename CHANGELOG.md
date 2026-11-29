@@ -10,6 +10,10 @@ pseudo-version of `main`.
 
 ## [Unreleased]
 
+## [0.31.0] — 2026-11-29
+
+After v0.30.0: `fabrictest.FailNodeLoad` lets a host test reach a client node that failed to load (issue 639, #653); `(*Identify).MatterQuiesce` lets `Bridge.Stop` end a running Identify countdown (issue 654, F-db91886c-9, #655), and the bridge tests run without the wall clock (`internal/memnet`, synctest bubbles); `fabrictest.Site.ControllerConfig` fails the test when `ControllerOptions.Registry` is set, which it dropped silently before (**a behavioural change for a test that passed the option**); plus the CI changes of #643 and #652 and the nested release `v0.30.0` (#650). `make apidiff` reports no incompatible change against `v0.30.0`, and none in the nested modules against their `v0.30.0` tags. The root `go.mod` did not change since `v0.30.0`; the nested modules did not change since their `v0.30.0` tags and are not tagged again.
+
 ### Added
 
 - `fabrictest.FailNodeLoad(tb, cfg, nodeID)` (issue 639): leaves a stored client node in the database of a `controller.Config` so that the next `controller.New` on it loads the node unavailable — kept with its stored address (`client.Registry.GetByAddress` finds it), not commissioned, its `LoadError` wrapping `client.ErrLoadFailed`. A host test reaches the path for a node that failed to load (`client.Registry.Forget`) with the facade and `fabrictest` only; it works on a configuration from `Site.ControllerConfig` or the host's own, sealed or not.
@@ -7214,7 +7218,8 @@ consumer of an older pseudo-version should read.
   earlier than it was. Both fields are gone; the commit holding the file is
   its provenance.
 
-[Unreleased]: https://github.com/thingfabric/go-fabric/compare/v0.30.0...HEAD
+[Unreleased]: https://github.com/thingfabric/go-fabric/compare/v0.31.0...HEAD
+[0.31.0]: https://github.com/thingfabric/go-fabric/compare/v0.30.0...v0.31.0
 [0.30.0]: https://github.com/thingfabric/go-fabric/compare/v0.29.0...v0.30.0
 [0.29.0]: https://github.com/thingfabric/go-fabric/compare/v0.28.0...v0.29.0
 [0.28.0]: https://github.com/thingfabric/go-fabric/compare/v0.27.0...v0.28.0
