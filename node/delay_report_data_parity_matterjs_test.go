@@ -54,7 +54,7 @@ func TestDelayReportDataParity(t *testing.T) {
 		t.Parallel()
 		d := newDeferHost(t)
 		r := d.subscribe(t, d.onOffPath(), 60)
-		start := d.now()
+		start := d.start()
 		d.toggle(t, d.lightEP, drd(1000, 0))
 		d.expectReportAt(t, r, start, time.Second, time.Second+sendDelay)
 	})
@@ -63,7 +63,7 @@ func TestDelayReportDataParity(t *testing.T) {
 		t.Parallel()
 		d := newDeferHost(t)
 		r := d.subscribe(t, d.onOffPath(), 60)
-		start := d.now()
+		start := d.start()
 		d.toggle(t, d.lightEP, drd(1000, 500))
 		d.expectReportAt(t, r, start, time.Second, 1500*time.Millisecond+sendDelay)
 	})
@@ -72,7 +72,7 @@ func TestDelayReportDataParity(t *testing.T) {
 		t.Parallel()
 		d := newDeferHost(t)
 		r := d.subscribe(t, d.onOffPath(), 60)
-		start := d.now()
+		start := d.start()
 		// OnWithTimedOff without its fields fails.
 		a := rawInvoke(t, d.pair, im.InvokeRequest{
 			Invokes:         []im.CommandInvocation{{Path: cmdPath(d.lightEP, onoff.ClusterID, onoff.CmdOnWithTimedOff)}},
@@ -89,7 +89,7 @@ func TestDelayReportDataParity(t *testing.T) {
 		t.Parallel()
 		d := newDeferHost(t)
 		r := d.subscribe(t, d.onOffPath(), 60)
-		start := d.now()
+		start := d.start()
 		d.toggle(t, d.lightEP, drd(2000, 0))
 		d.advanceTo(t, start.Add(500*time.Millisecond))
 		d.toggle(t, d.lightEP, drd(5000, 0))
@@ -100,7 +100,7 @@ func TestDelayReportDataParity(t *testing.T) {
 		t.Parallel()
 		d := newDeferHost(t)
 		r := d.subscribe(t, d.onOffPath(), 60)
-		start := d.now()
+		start := d.start()
 		d.toggle(t, d.lightEP, drd(5000, 0))
 		d.advanceTo(t, start.Add(time.Second))
 		d.toggle(t, d.lightEP, drd(1000, 0))
@@ -111,10 +111,10 @@ func TestDelayReportDataParity(t *testing.T) {
 		t.Parallel()
 		d := newDeferHost(t)
 		r := d.subscribe(t, d.onOffPath(), 60)
-		start := d.now()
+		start := d.start()
 		d.toggle(t, d.lightEP, drd(1000, 0))
 		d.expectReportAt(t, r, start, time.Second, time.Second+sendDelay)
-		start = d.now()
+		start = d.start()
 		d.toggle(t, d.lightEP, drd(1000, 0))
 		d.expectReportAt(t, r, start, time.Second, time.Second+sendDelay)
 	})
@@ -123,7 +123,7 @@ func TestDelayReportDataParity(t *testing.T) {
 		t.Parallel()
 		d := newDeferHost(t)
 		r := d.subscribe(t, d.onOffPath(), 60)
-		start := d.now()
+		start := d.start()
 		d.setOnOff(t, true)
 		d.toggle(t, d.lightEP, drd(1000, 0))
 		d.expectReportAt(t, r, start, time.Second, time.Second+sendDelay)
@@ -133,7 +133,7 @@ func TestDelayReportDataParity(t *testing.T) {
 		t.Parallel()
 		d := newDeferHost(t)
 		r := d.subscribe(t, d.onOffPath(), 60)
-		start := d.now()
+		start := d.start()
 		d.invoke(t, wildcardCmd(onoff.ClusterID, onoff.CmdToggle), drd(1000, 0))
 		d.expectReportAt(t, r, start, time.Second, time.Second+sendDelay)
 	})
@@ -150,7 +150,7 @@ func TestDelayReportDataParity(t *testing.T) {
 			t.Fatal(err)
 		}
 		r := d.subscribeOn(t, other, []im.ConcreteAttributePath{d.onOffPath()}, nil, 60)
-		start := d.now()
+		start := d.start()
 		d.toggle(t, d.lightEP, drd(1000, 0))
 		d.expectReportAt(t, r, start, time.Second, time.Second+sendDelay)
 	})
@@ -159,7 +159,7 @@ func TestDelayReportDataParity(t *testing.T) {
 		t.Parallel()
 		d := newDeferHost(t)
 		r := d.subscribe(t, d.onOffPath(), 10)
-		start := d.now()
+		start := d.start()
 		for d.now().Sub(start) < 17*time.Second {
 			d.toggle(t, d.lightEP, drd(60000, 0))
 			d.advanceTo(t, d.now().Add(40*time.Millisecond))
@@ -181,7 +181,7 @@ func TestDelayReportDataParity(t *testing.T) {
 		t.Parallel()
 		d := newDeferHost(t)
 		r := d.subscribe(t, d.onOffPath(), 60)
-		start := d.now()
+		start := d.start()
 		for range 10 {
 			d.toggle(t, d.lightEP, drd(0, 0))
 			d.advanceTo(t, d.now().Add(40*time.Millisecond))
@@ -196,7 +196,7 @@ func TestDelayReportDataParity(t *testing.T) {
 		t.Parallel()
 		d := newDeferHost(t)
 		r := d.subscribe(t, d.onOffPath(), 60)
-		start := d.now()
+		start := d.start()
 		d.toggle(t, d.lightEP, drd(5000, 0))
 		d.advanceTo(t, start.Add(time.Second))
 		// Identify changes no OnOff attribute.
@@ -214,7 +214,7 @@ func TestDelayReportDataParity(t *testing.T) {
 		t.Parallel()
 		d := newDeferHost(t)
 		r := d.subscribe(t, d.onOffPath(), 10)
-		start := d.now()
+		start := d.start()
 		d.toggle(t, d.lightEP, drd(1000, 0))
 		d.advanceTo(t, start.Add(time.Second+sendDelay))
 		if n := len(r.times()); n != 1 {
@@ -230,7 +230,7 @@ func TestDelayReportDataParity(t *testing.T) {
 		t.Parallel()
 		d := newDeferHost(t)
 		r := d.subscribe(t, d.onOffPath(), 10)
-		start := d.now()
+		start := d.start()
 		d.toggle(t, d.lightEP, drd(60000, 0))
 		d.expectReportAt(t, r, start, 8*time.Second-sendDelay, 8*time.Second+sendDelay)
 	})
@@ -239,10 +239,10 @@ func TestDelayReportDataParity(t *testing.T) {
 		t.Parallel()
 		d := newDeferHost(t)
 		r := d.subscribe(t, d.onOffPath(), 60)
-		start := d.now()
+		start := d.start()
 		d.toggle(t, d.lightEP, drd(1000, 0))
 		d.expectReportAt(t, r, start, time.Second, time.Second+sendDelay)
-		start = d.now()
+		start = d.start()
 		d.toggle(t, d.lightEP, nil)
 		d.expectReportAt(t, r, start, 0, sendDelay)
 	})
@@ -251,7 +251,7 @@ func TestDelayReportDataParity(t *testing.T) {
 		t.Parallel()
 		d := newDeferHost(t)
 		r := d.subscribe(t, nodeLabelAt(0), 60)
-		start := d.now()
+		start := d.start()
 		d.toggle(t, d.lightEP, drd(1000, 0))
 		d.relabel(t)
 		d.expectReportAt(t, r, start, 0, sendDelay)
@@ -261,7 +261,7 @@ func TestDelayReportDataParity(t *testing.T) {
 		t.Parallel()
 		d := newDeferHost(t)
 		r := d.subscribe(t, wildNodeLabel(), 60)
-		start := d.now()
+		start := d.start()
 		d.toggle(t, d.lightEP, drd(1000, 0))
 		d.relabel(t)
 		d.expectReportAt(t, r, start, time.Second, time.Second+sendDelay)
@@ -272,7 +272,7 @@ func TestDelayReportDataParity(t *testing.T) {
 		d := newDeferHost(t)
 		r := d.subscribeOn(t, d.pair, []im.ConcreteAttributePath{nodeLabelAt(0)},
 			[]im.ConcreteEventPath{{Endpoint: d.lightEP, Cluster: onoff.ClusterID, Event: 0, HasEndpoint: true, HasCluster: true, HasEvent: true}}, 60)
-		start := d.now()
+		start := d.start()
 		d.toggle(t, d.lightEP, drd(1000, 0))
 		d.relabel(t)
 		d.expectReportAt(t, r, start, time.Second, time.Second+sendDelay)
@@ -282,7 +282,7 @@ func TestDelayReportDataParity(t *testing.T) {
 		t.Parallel()
 		d := newDeferHost(t)
 		r := d.subscribe(t, d.onOffPath(), 60)
-		start := d.now()
+		start := d.start()
 		// No OnOff cluster on endpoint 0.
 		d.toggle(t, 0, drd(1000, 0))
 		d.setOnOff(t, true)
@@ -293,7 +293,7 @@ func TestDelayReportDataParity(t *testing.T) {
 		t.Parallel()
 		d := newDeferHost(t)
 		r := d.subscribe(t, wildNodeLabel(), 60)
-		start := d.now()
+		start := d.start()
 		d.toggle(t, 0, drd(1000, 0))
 		d.relabel(t)
 		d.expectReportAt(t, r, start, 0, sendDelay)
@@ -315,6 +315,7 @@ func wildNodeLabel() im.ConcreteAttributePath {
 type deferHost struct {
 	*invokeHost
 	lightEP uint16
+	subs    []*reports // every subscription subscribeOn opened, for start
 }
 
 func newDeferHost(t *testing.T, more ...endpointSpec) *deferHost {
@@ -329,10 +330,39 @@ func (d *deferHost) onOffPath() im.ConcreteAttributePath {
 
 func (d *deferHost) now() time.Time { return d.site.Clock().Now() }
 
+// start is the start of a case — matter.js's Time.nowMs before the
+// action: the site's time, and for every subscription of the host the
+// number of reports it has, from which expectReportAt counts. Counting
+// from the number after the action lost a report the action's own wait
+// let through: Site.Run moves the clock while the invoke or write waits on
+// its answer, and on a loaded machine the report's tick fell inside it.
+func (d *deferHost) start() time.Time {
+	for _, r := range d.subs {
+		r.mu.Lock()
+		r.from, r.marked = len(r.at), true
+		r.mu.Unlock()
+	}
+	return d.now()
+}
+
 // reports records the time of every report after the priming one.
 type reports struct {
-	mu sync.Mutex
-	at []time.Time
+	mu     sync.Mutex
+	at     []time.Time
+	from   int  // the number of reports at the last deferHost.start
+	marked bool // whether deferHost.start ran since the subscription
+}
+
+// since is the number of reports at the last deferHost.start; a case that
+// took no start fails.
+func (r *reports) since(t *testing.T) int {
+	t.Helper()
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if !r.marked {
+		t.Fatal("expectReportAt without deferHost.start")
+	}
+	return r.from
 }
 
 func (r *reports) times() []time.Time {
@@ -370,6 +400,7 @@ func (d *deferHost) subscribeOn(t *testing.T, p *fabrictest.Pair, paths []im.Con
 		t.Fatal(err)
 	}
 	t.Cleanup(sub.Close)
+	d.subs = append(d.subs, r)
 	return r
 }
 
@@ -431,10 +462,23 @@ func (d *deferHost) advanceTo(t *testing.T, at time.Time) {
 
 // expectReportAt is matter.js expectReportAt (DelayReportDataTest.ts:162-171):
 // no new report before earliest after start, one by latest, sent within
-// [earliest, latest].
+// [earliest, latest]; new is counted from the last deferHost.start.
+//
+// A report that must not be deferred (earliest 0) is timed from the end of
+// the case's actions, not from start: matter.js's MockTime stands still
+// while a host operation is pending, but Site.Run moves the clock to its
+// next deadline whenever the site looks quiet, and on a loaded machine it
+// did so while an invoke or a write waited on its answer (measured: the
+// clock 200 ms past start when the actions returned, the report at 450 ms,
+// one send delay after the change). A deferral is timed from start, which
+// precedes the invoke that set it.
 func (d *deferHost) expectReportAt(t *testing.T, r *reports, start time.Time, earliest, latest time.Duration) {
 	t.Helper()
-	before := len(r.times())
+	before := r.since(t)
+	acted := d.now().Sub(start)
+	if earliest == 0 {
+		start = d.now()
+	}
 	if earliest > 0 {
 		d.advanceTo(t, start.Add(earliest-time.Millisecond))
 		if got := r.times(); len(got) != before {
@@ -444,9 +488,17 @@ func (d *deferHost) expectReportAt(t *testing.T, r *reports, start time.Time, ea
 	d.advanceTo(t, start.Add(latest))
 	got := r.times()
 	if len(got) == before {
-		t.Fatalf("no report by %v", latest)
+		d.advanceTo(t, d.now().Add(3*time.Second))
+		rest := r.times()[before:]
+		late := make([]time.Duration, 0, len(rest))
+		for _, at := range rest {
+			late = append(late, at.Sub(start))
+		}
+		t.Fatalf("no report by %v (the actions ended %v after the case's start; reports in the next 3 s at %v)", latest, acted, late)
 	}
-	if at := got[before].Sub(start); at < earliest || at > latest {
+	// With earliest 0 a report the actions' own wait let through comes
+	// before the reset start: not deferred either.
+	if at := got[before].Sub(start); (earliest > 0 && at < earliest) || at > latest {
 		t.Fatalf("the report at %v, want within [%v, %v]", at, earliest, latest)
 	}
 }

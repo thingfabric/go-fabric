@@ -573,7 +573,7 @@ func TestCommandInvokeResponseDispatchEndpointsParity(t *testing.T) {
 		t.Parallel()
 		d := newDeferHost(t)
 		r := d.subscribe(t, d.onOffPath(), 60)
-		start := d.now()
+		start := d.start()
 		invoke(t, d.pair, cmdPath(d.lightEP, onoff.ClusterID, onoff.CmdOn), nil)
 		deferred(t, d, r, start, func() {}, true)
 	})
@@ -584,7 +584,7 @@ func TestCommandInvokeResponseDispatchEndpointsParity(t *testing.T) {
 		second := d.ep("light:2")
 		r1 := d.subscribe(t, d.onOffPath(), 60)
 		r2 := d.subscribe(t, attrPath(second, onoff.ClusterID, onoff.AttrOnOff), 60)
-		start := d.now()
+		start := d.start()
 		invoke(t, d.pair, wildcardCmd(onoff.ClusterID, onoff.CmdOn), nil)
 		d.expectReportAt(t, r1, start, time.Second, time.Second+sendDelay)
 		if got := r2.times(); len(got) != 1 || got[0].Sub(start) < time.Second {
@@ -597,7 +597,7 @@ func TestCommandInvokeResponseDispatchEndpointsParity(t *testing.T) {
 		// OnOff on endpoint 0, which serves no OnOff.
 		d := newDeferHost(t)
 		r := d.subscribe(t, wildNodeLabel(), 60)
-		start := d.now()
+		start := d.start()
 		invoke(t, d.pair, cmdPath(0, onoff.ClusterID, onoff.CmdOn), nil)
 		deferred(t, d, r, start, func() { d.relabel(t) }, false)
 		// Groups.AddGroup on the light, which an Operate subject may not
@@ -607,7 +607,7 @@ func TestCommandInvokeResponseDispatchEndpointsParity(t *testing.T) {
 		if err := d.pair.Grant(parityCtx(t), store.PrivilegeOperate); err != nil {
 			t.Fatal(err)
 		}
-		start = d.now()
+		start = d.start()
 		invoke(t, d.pair, cmdPath(d.lightEP, groups.ClusterID, groups.CmdAddGroup), nil)
 		deferred(t, d, r, start, func() { d.setOnOff(t, true) }, false)
 	})
@@ -617,7 +617,7 @@ func TestCommandInvokeResponseDispatchEndpointsParity(t *testing.T) {
 		d := newDeferHost(t)
 		p := pase(t, d)
 		r := d.subscribe(t, nodeLabelAt(0), 60)
-		start := d.now()
+		start := d.start()
 		invoke(t, p, cmdPath(0, admincomm.ClusterID, admincomm.CmdRevokeCommissioning), nil)
 		deferred(t, d, r, start, func() { d.relabel(t) }, false)
 	})
@@ -629,7 +629,7 @@ func TestCommandInvokeResponseDispatchEndpointsParity(t *testing.T) {
 		ota := d.ep("ota:1")
 		p := pase(t, d)
 		r := d.subscribe(t, wildNodeLabel(), 60)
-		start := d.now()
+		start := d.start()
 		invoke(t, p, cmdPath(ota, otareq.ClusterID, otareq.CmdAnnounceOtaProvider), otareq.AnnounceOtaProviderRequest{
 			ProviderNodeId: 1, VendorId: 1, AnnouncementReason: otareq.AnnouncementReasonSimpleAnnouncement,
 		})
@@ -646,7 +646,7 @@ func TestCommandInvokeResponseDispatchEndpointsParity(t *testing.T) {
 		if err := d.pair.Grant(parityCtx(t), store.PrivilegeOperate); err != nil {
 			t.Fatal(err)
 		}
-		start := d.now()
+		start := d.start()
 		invoke(t, d.pair, wildcardCmd(groups.ClusterID, groups.CmdAddGroup), nil)
 		deferred(t, d, r, start, func() { d.setOnOff(t, true) }, false)
 	})
