@@ -110,7 +110,7 @@ func TestPASEFailuresShareOneBudgetAcrossTransports(t *testing.T) {
 	if err := tcpConn.Send(pbkdfParamRequest(0xA002, 0x102)); err != nil {
 		t.Fatal(err)
 	}
-	if proto := unsecuredOpcode(t, waitReply(t, tcpReplies)); proto.Opcode != mrp.SCOpcodeStatusReport || proto.ExchangeID != 0x102 {
+	if proto := unsecuredOpcode(t, waitReply(t, "TCP", tcpReplies)); proto.Opcode != mrp.SCOpcodeStatusReport || proto.ExchangeID != 0x102 {
 		t.Fatalf("TCP reply opcode 0x%02X on exchange 0x%X, want the StatusReport of 0x102", proto.Opcode, proto.ExchangeID)
 	}
 	waitFor(t, "failure 2 counted after TCP", func() bool { return b.failedAttempts.Load() == 2 })
@@ -119,7 +119,7 @@ func TestPASEFailuresShareOneBudgetAcrossTransports(t *testing.T) {
 	if err := central.s.Send(pbkdfParamRequest(0xA003, 0x103)); err != nil {
 		t.Fatal(err)
 	}
-	if proto := unsecuredOpcode(t, waitReply(t, central.replies)); proto.Opcode != mrp.SCOpcodeStatusReport || proto.ExchangeID != 0x103 {
+	if proto := unsecuredOpcode(t, waitReply(t, "BLE", central.replies)); proto.Opcode != mrp.SCOpcodeStatusReport || proto.ExchangeID != 0x103 {
 		t.Fatalf("BLE reply opcode 0x%02X on exchange 0x%X, want the StatusReport of 0x103", proto.Opcode, proto.ExchangeID)
 	}
 	waitFor(t, "failure 3 counted after BLE", func() bool { return b.failedAttempts.Load() == 3 })
@@ -157,7 +157,7 @@ func TestPASEFailuresShareOneBudgetAcrossTransports(t *testing.T) {
 		if err := leg.send(h.sealedInvoke(leg.xid + 0x100)); err != nil {
 			t.Fatal(err)
 		}
-		reply := waitReply(t, leg.replies)
+		reply := waitReply(t, leg.name, leg.replies)
 		if hdr, _, err := message.UnmarshalHeader(reply); err == nil && hdr.SessionID == 0 {
 			t.Fatalf("%s: the PBKDFParamRequest was answered under the lockout (opcode 0x%02X)", leg.name, unsecuredOpcode(t, reply).Opcode)
 		}

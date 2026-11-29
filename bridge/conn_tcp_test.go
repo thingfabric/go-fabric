@@ -172,13 +172,15 @@ func (h *tcpHarness) open(msg []byte) message.ProtocolHeader {
 	return proto
 }
 
-func waitReply(t *testing.T, replies <-chan []byte) []byte {
+// waitReply waits for the next reply on replies, which carry the
+// transport named by over ("TCP", "BLE") into the failure.
+func waitReply(t *testing.T, over string, replies <-chan []byte) []byte {
 	t.Helper()
 	select {
 	case r := <-replies:
 		return r
 	case <-time.After(5 * time.Second):
-		t.Fatal("no reply over TCP")
+		t.Fatalf("no reply over %s", over)
 		return nil
 	}
 }
@@ -194,7 +196,7 @@ func TestTCPRequestRepliedOnSameConnWithoutMRP(t *testing.T) {
 	if err := conn.Send(h.sealedInvoke(0x300)); err != nil {
 		t.Fatal(err)
 	}
-	proto := h.open(waitReply(t, replies))
+	proto := h.open(waitReply(t, "TCP", replies))
 	if proto.Opcode != im.OpcodeInvokeResponse || proto.ExchangeID != 0x300 {
 		t.Fatalf("reply opcode=0x%02X exchange=0x%X", proto.Opcode, proto.ExchangeID)
 	}
@@ -225,7 +227,7 @@ func TestTCPConnectionDropEvictsBoundSessions(t *testing.T) {
 	if err := conn.Send(h.sealedInvoke(0x301)); err != nil {
 		t.Fatal(err)
 	}
-	waitReply(t, replies)
+	waitReply(t, "TCP", replies)
 	_ = conn.Close()
 
 	waitFor(t, "the registry closing the bound session", func() bool {
@@ -254,7 +256,7 @@ func TestTCPConnClosedWhenLastSessionGoes(t *testing.T) {
 	if err := conn.Send(h.sealedInvoke(0x302)); err != nil {
 		t.Fatal(err)
 	}
-	waitReply(t, replies)
+	waitReply(t, "TCP", replies)
 	raw, ok := h.bridge.sessionPeerAddrs.Load(harnessLocalSessionID)
 	if !ok {
 		t.Fatal("session not bound to the connection")
@@ -311,7 +313,7 @@ func TestTCPInboundCloseSessionClosesConn(t *testing.T) {
 	if err := conn.Send(h.sealedInvoke(0x303)); err != nil {
 		t.Fatal(err)
 	}
-	waitReply(t, replies)
+	waitReply(t, "TCP", replies)
 	proto := message.ProtocolHeader{
 		Initiator: true, Opcode: mrp.SCOpcodeStatusReport,
 		ExchangeID: 0x304, ProtocolID: mrp.SecureChannelProtocolID,

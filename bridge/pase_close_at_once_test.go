@@ -58,7 +58,7 @@ type peerDatagram struct {
 
 // readPeerDatagrams reads what reaches conn until wait passes without a
 // datagram, decrypting each with the peer session its header names.
-func readPeerDatagrams(t *testing.T, conn *net.UDPConn, wait time.Duration, peers map[uint16]*channel.Session) []peerDatagram {
+func readPeerDatagrams(t *testing.T, conn *net.UDPConn, from string, wait time.Duration, peers map[uint16]*channel.Session) []peerDatagram {
 	t.Helper()
 	var got []peerDatagram
 	buf := make([]byte, udp.MaxDatagramSize)
@@ -66,7 +66,7 @@ func readPeerDatagrams(t *testing.T, conn *net.UDPConn, wait time.Duration, peer
 		if err := conn.SetReadDeadline(time.Now().Add(wait)); err != nil {
 			t.Fatalf("SetReadDeadline: %v", err)
 		}
-		n, _, err := conn.ReadFromUDP(buf)
+		n, src, err := conn.ReadFromUDP(buf)
 		if err != nil {
 			return got
 		}
@@ -76,11 +76,11 @@ func readPeerDatagrams(t *testing.T, conn *net.UDPConn, wait time.Duration, peer
 		}
 		peer, ok := peers[hdr.SessionID]
 		if !ok {
-			t.Fatalf("a datagram on session %d, which the commissioner does not hold", hdr.SessionID)
+			t.Fatalf("a datagram on session %d, which the commissioner does not hold (%s)", hdr.SessionID, strayDatagram(conn, src, from, buf[:n]))
 		}
 		plain, _, err := peer.Decrypt(&hdr, securityFlagsByte(&hdr), append([]byte(nil), buf[hdrLen:n]...))
 		if err != nil {
-			t.Fatalf("Decrypt on session %d: %v", hdr.SessionID, err)
+			t.Fatalf("Decrypt on session %d: %v (%s)", hdr.SessionID, err, strayDatagram(conn, src, from, buf[:n]))
 		}
 		proto, protoLen, err := message.UnmarshalProtocolHeader(plain)
 		if err != nil {
@@ -235,7 +235,7 @@ func TestCommissioningCompleteClearsThePASESessionAtOnce(t *testing.T) {
 	if err := send(pasePeer, paseSession, encodeInvokeRequestSuppress(t, false, ccPath)); err != nil {
 		t.Fatalf("dispatch of CommissioningComplete over PASE: %v", err)
 	}
-	if got := readPeerDatagrams(t, peerConn, 300*time.Millisecond, peers); len(got) == 0 || got[0].sessionID != pasePeerSession {
+	if got := readPeerDatagrams(t, peerConn, b.LocalAddr(), 300*time.Millisecond, peers); len(got) == 0 || got[0].sessionID != pasePeerSession {
 		t.Fatalf("the CommissioningComplete over PASE was not answered on the PASE session: %+v", got)
 	}
 	if _, ok := get(paseSession); !ok {
@@ -274,14 +274,14 @@ func TestCommissioningCompleteClearsThePASESessionAtOnce(t *testing.T) {
 	}
 
 	// The response to CommissioningComplete, on CASE.
-	afterCC := readPeerDatagrams(t, peerConn, 300*time.Millisecond, peers)
+	afterCC := readPeerDatagrams(t, peerConn, b.LocalAddr(), 300*time.Millisecond, peers)
 
 	// (b) A request on the PASE session — ArmFailSafe, which needs
 	// Administer, granted to the CASE subject only — is not served.
 	if err := send(pasePeer, paseSession, encodeArmFailSafe(t, 60)); !errors.Is(err, ErrSessionMissing) {
 		t.Errorf("(b) dispatch of ArmFailSafe on the PASE session = %v, want ErrSessionMissing", err)
 	}
-	afterProbe := readPeerDatagrams(t, peerConn, 300*time.Millisecond, peers)
+	afterProbe := readPeerDatagrams(t, peerConn, b.LocalAddr(), 300*time.Millisecond, peers)
 	for _, d := range afterProbe {
 		if d.sessionID == pasePeerSession && d.proto.ProtocolID == im.InteractionModelProtocolID {
 			t.Errorf("(b) the bridge answered on the PASE session after CommissioningComplete: opcode %#x", d.proto.Opcode)
@@ -297,7 +297,7 @@ func TestCommissioningCompleteClearsThePASESessionAtOnce(t *testing.T) {
 		t.Fatalf("Stop: %v", err)
 	}
 	got := slices.Concat(afterCC, afterProbe)
-	got = append(got, readPeerDatagrams(t, peerConn, 300*time.Millisecond, peers)...)
+	got = append(got, readPeerDatagrams(t, peerConn, b.LocalAddr(), 300*time.Millisecond, peers)...)
 	for _, d := range got {
 		if d.sessionID == pasePeerSession && d.proto.ProtocolID == mrp.SecureChannelProtocolID &&
 			d.proto.Opcode == mrp.SCOpcodeStatusReport {

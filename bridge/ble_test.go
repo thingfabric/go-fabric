@@ -122,7 +122,7 @@ func TestBLERequestRepliedWithoutMRP(t *testing.T) {
 	if err := c.s.Send(h.sealedInvoke(0x310)); err != nil {
 		t.Fatal(err)
 	}
-	proto := h.open(waitReply(t, c.replies))
+	proto := h.open(waitReply(t, "BLE", c.replies))
 	if proto.Opcode != im.OpcodeInvokeResponse || proto.ExchangeID != 0x310 {
 		t.Fatalf("reply opcode=0x%02X exchange=0x%X", proto.Opcode, proto.ExchangeID)
 	}
@@ -160,7 +160,7 @@ func TestBLEDisconnectEvictsSessions(t *testing.T) {
 	if err := c.s.Send(h.sealedInvoke(0x311)); err != nil {
 		t.Fatal(err)
 	}
-	waitReply(t, c.replies)
+	waitReply(t, "BLE", c.replies)
 	_ = c.conn.Disconnect()
 	waitFor(t, "the registry closing the bound session", func() bool {
 		h.registry.mu.Lock()
@@ -201,7 +201,7 @@ func TestBLEOneCentralAtATime(t *testing.T) {
 	if err := first.s.Send(h.sealedInvoke(0x312)); err != nil {
 		t.Fatal(err)
 	}
-	if proto := h.open(waitReply(t, first.replies)); proto.ExchangeID != 0x312 {
+	if proto := h.open(waitReply(t, "BLE", first.replies)); proto.ExchangeID != 0x312 {
 		t.Fatalf("reply on exchange 0x%X", proto.ExchangeID)
 	}
 }
@@ -358,7 +358,7 @@ func TestWithdrawBLE(t *testing.T) {
 	if err := c.s.Send(h.sealedInvoke(0x312)); err != nil {
 		t.Fatal(err)
 	}
-	waitReply(t, c.replies)
+	waitReply(t, "BLE", c.replies)
 	if err := h.bridge.WithdrawBLE(context.Background()); err != nil {
 		t.Fatal(err)
 	}
@@ -381,7 +381,7 @@ func TestWithdrawBLE(t *testing.T) {
 	if err := c.s.Send(h.sealedInvoke(0x313)); err != nil {
 		t.Fatal(err)
 	}
-	waitReply(t, c.replies)
+	waitReply(t, "BLE", c.replies)
 }
 
 // hookedRadio is a radio whose Serve, once its own returned, waits for
@@ -551,7 +551,7 @@ func TestWithdrawBLEDisconnectsCentralWithoutSecureSession(t *testing.T) {
 	if err := next.s.Send(h.sealedInvoke(0x314)); err != nil {
 		t.Fatal(err)
 	}
-	waitReply(t, next.replies)
+	waitReply(t, "BLE", next.replies)
 }
 
 // TestBLECentralWithoutPASEIsDroppedAfterTheHandshakeBound: a central that
@@ -599,12 +599,12 @@ func TestBLECentralWithoutPASEIsDroppedAfterTheHandshakeBound(t *testing.T) {
 	if err := c.s.Send(h.sealedInvoke(0x315)); err != nil {
 		t.Fatal(err)
 	}
-	waitReply(t, c.replies)
+	waitReply(t, "BLE", c.replies)
 	advanceBy(clk, 2*btp.ConnRspTimeout)
 	if err := c.s.Send(h.sealedInvoke(0x316)); err != nil {
 		t.Fatalf("a central whose connection carries a secure session was disconnected: %v", err)
 	}
-	waitReply(t, c.replies)
+	waitReply(t, "BLE", c.replies)
 	if c.disconnected() {
 		t.Fatal("a central whose connection carries a secure session was disconnected")
 	}

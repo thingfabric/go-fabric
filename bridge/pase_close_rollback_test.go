@@ -263,7 +263,7 @@ func TestArmFailSafeZeroClosesThePASESessionByTheExchangeItArrivedOn(t *testing.
 			t.Fatalf("dispatch of ArmFailSafe(0) over CASE: %v", err)
 		}
 		p := <-probe
-		got := readPeerDatagrams(t, r.peerConn, 300*time.Millisecond, r.peers)
+		got := readPeerDatagrams(t, r.peerConn, r.b.LocalAddr(), 300*time.Millisecond, r.peers)
 		if n := invokeResponsesOn(got, r.casePeerSession); n != 1 {
 			t.Fatalf("InvokeResponses on the CASE session = %d, want the ArmFailSafeResponse: %+v", n, got)
 		}
@@ -295,7 +295,7 @@ func TestArmFailSafeZeroClosesThePASESessionByTheExchangeItArrivedOn(t *testing.
 		if !r.gc.FailSafeArmed() {
 			t.Fatal("ArmFailSafe(60) over PASE did not arm the fail-safe: the test checks nothing")
 		}
-		_ = readPeerDatagrams(t, r.peerConn, 300*time.Millisecond, r.peers)
+		_ = readPeerDatagrams(t, r.peerConn, r.b.LocalAddr(), 300*time.Millisecond, r.peers)
 		var openAfterResponse bool
 		r.afterRollbackHook = func(ctx context.Context) {
 			if !im.DeferAfterResponse(ctx, func() { _, openAfterResponse = r.open(r.paseSession) }) {
@@ -305,7 +305,7 @@ func TestArmFailSafeZeroClosesThePASESessionByTheExchangeItArrivedOn(t *testing.
 		if err := r.sendOver(t, true, encodeArmFailSafe(t, 0)); err != nil {
 			t.Fatalf("dispatch of ArmFailSafe(0) over PASE: %v", err)
 		}
-		got := readPeerDatagrams(t, r.peerConn, 300*time.Millisecond, r.peers)
+		got := readPeerDatagrams(t, r.peerConn, r.b.LocalAddr(), 300*time.Millisecond, r.peers)
 		if n := invokeResponsesOn(got, r.pasePeerSession); n != 1 {
 			t.Fatalf("InvokeResponses on the PASE session = %d, want the ArmFailSafeResponse: %+v", n, got)
 		}

@@ -67,7 +67,7 @@ func TestInvokeCarriesTheExchangeMaxPayload(t *testing.T) {
 		if err := conn.Send(h.sealedInvoke(0x340)); err != nil {
 			t.Fatal(err)
 		}
-		waitReply(t, replies)
+		waitReply(t, "TCP", replies)
 		if got, want := srv.bound.Load(), int64(tcp.DefaultMaxPayloadSize-54); got != want {
 			t.Errorf("bound %d, want %d", got, want)
 		}

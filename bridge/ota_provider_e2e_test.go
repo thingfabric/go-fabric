@@ -314,7 +314,7 @@ func TestOtaRequestor_EndToEnd_TCPBlockSize(t *testing.T) {
 	if err := conn.Send(h.sealedInvoke(0x310)); err != nil {
 		t.Fatal(err)
 	}
-	waitReply(t, invokeReplies)
+	waitReply(t, "TCP", invokeReplies)
 	invokeReplies <- nil // every later message goes to the provider
 	provider.mu.Lock()
 	provider.fakeController.mu.Lock()

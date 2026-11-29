@@ -85,7 +85,7 @@ func TestInvokeStatesWhetherTheSessionCarriesLargeMessages(t *testing.T) {
 		if err := conn.Send(h.sealedInvoke(0x341)); err != nil {
 			t.Fatal(err)
 		}
-		waitReply(t, replies)
+		waitReply(t, "TCP", replies)
 		if got := srv.fact.Load(); got != 1 {
 			t.Errorf("fact %d, want 1 (stated: large messages)", got)
 		}

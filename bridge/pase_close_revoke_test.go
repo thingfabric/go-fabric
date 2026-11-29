@@ -24,13 +24,14 @@ import (
 // and its half of the session, keyed by the peer's session id.
 type revokePeer struct {
 	conn  *net.UDPConn
+	from  string // the bridge's address, what every datagram comes from
 	peers map[uint16]*channel.Session
 }
 
 // read decrypts what reaches the commissioner until it stays quiet.
 func (p revokePeer) read(t *testing.T) []peerDatagram {
 	t.Helper()
-	return readPeerDatagrams(t, p.conn, 300*time.Millisecond, p.peers)
+	return readPeerDatagrams(t, p.conn, p.from, 300*time.Millisecond, p.peers)
 }
 
 // revokePASEDevice is a started bridge with one un-adopted PASE session
@@ -75,7 +76,7 @@ func revokePASEDeviceWith(t *testing.T, configure func(*Bridge, *operational.Man
 	dev.br.bindSessionRoute(e.SessionID, conn.LocalAddr())
 	w = NewCommissioningWindow()
 	dev.br.AttachCommissioningWindow(w)
-	return dev, w, e.SessionID, peerSessionID, revokePeer{conn: conn, peers: map[uint16]*channel.Session{peerSessionID: peerSess}}
+	return dev, w, e.SessionID, peerSessionID, revokePeer{conn: conn, from: dev.br.LocalAddr(), peers: map[uint16]*channel.Session{peerSessionID: peerSess}}
 }
 
 // assertOneCloseSession holds got to exactly one datagram, on peerSID: a

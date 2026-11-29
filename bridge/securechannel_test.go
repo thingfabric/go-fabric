@@ -982,7 +982,7 @@ func TestResumeBindsTheSessionItsSigma1Established(t *testing.T) {
 		if err := conn.Send(append(append(hdr.Marshal(), proto.Marshal()...), sigma1...)); err != nil {
 			t.Fatal(err)
 		}
-		if got := scOpcodeOf(t, waitReply(t, replies)); got != mrp.SCOpcodeSigma2Resume {
+		if got := scOpcodeOf(t, waitReply(t, "TCP", replies)); got != mrp.SCOpcodeSigma2Resume {
 			t.Fatalf("Sigma1 answered with opcode %#x, want Sigma2_Resume", got)
 		}
 		if raw, ok := h.bridge.sessionPeerAddrs.Load(uint16(other)); ok {

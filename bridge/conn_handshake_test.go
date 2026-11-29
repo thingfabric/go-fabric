@@ -69,13 +69,13 @@ func TestTCPHandshakeHoldsConnection(t *testing.T) {
 	if err := conn.Send(h.sealedInvoke(0x320)); err != nil {
 		t.Fatal(err)
 	}
-	waitReply(t, replies)
+	waitReply(t, "TCP", replies)
 
 	const xid = 0x0321
 	if err := conn.Send(unsecuredSC(mrp.SCOpcodeSigma1, xid, 1)); err != nil {
 		t.Fatal(err)
 	}
-	if got := scOpcodeOf(t, waitReply(t, replies)); got != mrp.SCOpcodeSigma2 {
+	if got := scOpcodeOf(t, waitReply(t, "TCP", replies)); got != mrp.SCOpcodeSigma2 {
 		t.Fatalf("Sigma1 answered with opcode %#x", got)
 	}
 
@@ -85,7 +85,7 @@ func TestTCPHandshakeHoldsConnection(t *testing.T) {
 	if err := conn.Send(unsecuredSC(mrp.SCOpcodeSigma3, xid, 2)); err != nil {
 		t.Fatal(err)
 	}
-	if got := scOpcodeOf(t, waitReply(t, replies)); got != mrp.SCOpcodeStatusReport {
+	if got := scOpcodeOf(t, waitReply(t, "TCP", replies)); got != mrp.SCOpcodeStatusReport {
 		t.Fatalf("Sigma3 answered with opcode %#x", got)
 	}
 	raw, ok := h.bridge.sessionPeerAddrs.Load(established)

@@ -267,7 +267,7 @@ func (h *secureHarness) exchangeOn(xid uint16, opcode uint8, payload []byte) (re
 	deadline := time.Now().Add(2 * time.Second)
 	for {
 		_ = h.conn.SetReadDeadline(deadline)
-		n, _, err := h.conn.ReadFromUDP(buf)
+		n, src, err := h.conn.ReadFromUDP(buf)
 		if err != nil {
 			var nerr net.Error
 			if errors.As(err, &nerr) && nerr.Timeout() {
@@ -281,7 +281,7 @@ func (h *secureHarness) exchangeOn(xid uint16, opcode uint8, payload []byte) (re
 		}
 		body, _, err := h.peer.Decrypt(&rhdr, securityFlagsByte(&rhdr), append([]byte(nil), buf[hdrLen:n]...))
 		if err != nil {
-			h.t.Fatalf("controller Decrypt: %v", err)
+			h.t.Fatalf("controller Decrypt: %v (%s)", err, strayDatagram(h.conn, src, h.bridge.LocalAddr(), buf[:n]))
 		}
 		rproto, protoLen, err := message.UnmarshalProtocolHeader(body)
 		if err != nil {
