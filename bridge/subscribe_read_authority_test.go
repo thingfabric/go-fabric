@@ -18,34 +18,36 @@ import (
 // cluster drives no read of its server — for a concrete and a wildcard
 // path alike — while its granted path is reported.
 func TestDeniedSubscriberDrivesNoServerRead(t *testing.T) {
-	aclCluster := uint32(0x001F)
-	srv := &countingOnOff{}
-	st := newMemSubscriptionStore()
-	ctrl := newFakeController(t, newResumeFabric(t))
-	dev := startResumeDeviceWith(t, st, []store.ACLEntry{{
-		FabricIndex: resumeFabricIndex, Privilege: store.PrivilegeAdminister, AuthMode: store.AuthModeCASE,
-		Subjects: []uint64{resumeCtrlNode}, Targets: []store.ACLTarget{{Cluster: &aclCluster}},
-	}}, []contract.ClusterServer{srv}, nil)
-	ctrl.setBridge(dev.addr(t))
-	subID := subscribeOverCASEWith(t, dev, ctrl, im.SubscribeRequest{
-		KeepSubscriptions: true, MaxIntervalCeiling: 120, FabricFiltered: true,
-		AttributeRequests: []im.ConcreteAttributePath{
-			accessControlACLPath(),
-			rootOnOffPath(),
-			{HasCluster: true, Cluster: 0x0006},
-		},
+	inBubble(t, func(t *testing.T) {
+		aclCluster := uint32(0x001F)
+		srv := &countingOnOff{}
+		st := newMemSubscriptionStore()
+		ctrl := newFakeController(t, newResumeFabric(t))
+		dev := startResumeDeviceWith(t, st, []store.ACLEntry{{
+			FabricIndex: resumeFabricIndex, Privilege: store.PrivilegeAdminister, AuthMode: store.AuthModeCASE,
+			Subjects: []uint64{resumeCtrlNode}, Targets: []store.ACLTarget{{Cluster: &aclCluster}},
+		}}, []contract.ClusterServer{srv}, nil)
+		ctrl.setBridge(dev.addr(t))
+		subID := subscribeOverCASEWith(t, dev, ctrl, im.SubscribeRequest{
+			KeepSubscriptions: true, MaxIntervalCeiling: 120, FabricFiltered: true,
+			AttributeRequests: []im.ConcreteAttributePath{
+				accessControlACLPath(),
+				rootOnOffPath(),
+				{HasCluster: true, Cluster: 0x0006},
+			},
+		})
+		if n := srv.reads.Load(); n != 0 {
+			t.Fatalf("the priming report of a denied subject read the server %d times", n)
+		}
+		dev.subs.OnAttributeChanged(rootOnOffPath())
+		dev.subs.OnAttributeChanged(accessControlACLPath())
+		if r := ctrl.nextReport(t, 2*time.Second); r.subID != subID {
+			t.Fatalf("report = %+v, want subscription %#x", r, subID)
+		}
+		if n := srv.reads.Load(); n != 0 {
+			t.Fatalf("a report of a denied subject read the server %d times", n)
+		}
 	})
-	if n := srv.reads.Load(); n != 0 {
-		t.Fatalf("the priming report of a denied subject read the server %d times", n)
-	}
-	dev.subs.OnAttributeChanged(rootOnOffPath())
-	dev.subs.OnAttributeChanged(accessControlACLPath())
-	if r := ctrl.nextReport(t, 2*time.Second); r.subID != subID {
-		t.Fatalf("report = %+v, want subscription %#x", r, subID)
-	}
-	if n := srv.reads.Load(); n != 0 {
-		t.Fatalf("a report of a denied subject read the server %d times", n)
-	}
 }
 
 // TestDeniedPathsAheadOfTheGrantedOneDriveNoServerRead (Fable's read of
@@ -55,32 +57,34 @@ func TestDeniedSubscriberDrivesNoServerRead(t *testing.T) {
 // one, neither the walk of the first report nor that of a second
 // subscription of the same subject reads the denied server.
 func TestDeniedPathsAheadOfTheGrantedOneDriveNoServerRead(t *testing.T) {
-	aclCluster := uint32(0x001F)
-	srv := &countingOnOff{}
-	st := newMemSubscriptionStore()
-	ctrl := newFakeController(t, newResumeFabric(t))
-	dev := startResumeDeviceWith(t, st, []store.ACLEntry{{
-		FabricIndex: resumeFabricIndex, Privilege: store.PrivilegeAdminister, AuthMode: store.AuthModeCASE,
-		Subjects: []uint64{resumeCtrlNode}, Targets: []store.ACLTarget{{Cluster: &aclCluster}},
-	}}, []contract.ClusterServer{srv}, nil)
-	ctrl.setBridge(dev.addr(t))
-	req := im.SubscribeRequest{
-		KeepSubscriptions: true, MaxIntervalCeiling: 120, FabricFiltered: true,
-		AttributeRequests: []im.ConcreteAttributePath{
-			rootOnOffPath(),
-			{HasCluster: true, Cluster: 0x0006},
-			accessControlACLPath(),
-		},
-	}
-	for i := range 2 {
-		subID := subscribeOverCASEWith(t, dev, ctrl, req)
-		dev.subs.OnAttributeChanged(rootOnOffPath())
-		dev.subs.OnAttributeChanged(accessControlACLPath())
-		if r := ctrl.nextReport(t, 2*time.Second); r.subID != subID {
-			t.Fatalf("subscription %d: report = %+v, want subscription %#x", i+1, r, subID)
+	inBubble(t, func(t *testing.T) {
+		aclCluster := uint32(0x001F)
+		srv := &countingOnOff{}
+		st := newMemSubscriptionStore()
+		ctrl := newFakeController(t, newResumeFabric(t))
+		dev := startResumeDeviceWith(t, st, []store.ACLEntry{{
+			FabricIndex: resumeFabricIndex, Privilege: store.PrivilegeAdminister, AuthMode: store.AuthModeCASE,
+			Subjects: []uint64{resumeCtrlNode}, Targets: []store.ACLTarget{{Cluster: &aclCluster}},
+		}}, []contract.ClusterServer{srv}, nil)
+		ctrl.setBridge(dev.addr(t))
+		req := im.SubscribeRequest{
+			KeepSubscriptions: true, MaxIntervalCeiling: 120, FabricFiltered: true,
+			AttributeRequests: []im.ConcreteAttributePath{
+				rootOnOffPath(),
+				{HasCluster: true, Cluster: 0x0006},
+				accessControlACLPath(),
+			},
 		}
-		if n := srv.reads.Load(); n != 0 {
-			t.Fatalf("subscription %d: a report of a denied subject read the server %d times", i+1, n)
+		for i := range 2 {
+			subID := subscribeOverCASEWith(t, dev, ctrl, req)
+			dev.subs.OnAttributeChanged(rootOnOffPath())
+			dev.subs.OnAttributeChanged(accessControlACLPath())
+			if r := ctrl.nextReport(t, 2*time.Second); r.subID != subID {
+				t.Fatalf("subscription %d: report = %+v, want subscription %#x", i+1, r, subID)
+			}
+			if n := srv.reads.Load(); n != 0 {
+				t.Fatalf("subscription %d: a report of a denied subject read the server %d times", i+1, n)
+			}
 		}
-	}
+	})
 }

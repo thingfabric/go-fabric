@@ -256,6 +256,7 @@ var floors = []packageFloor{
 	{pkg: "thingfabric.dev/go-fabric/internal/facadeseam", min: 0, unmeasurable: true, why: "function variables only: cluster/core and bridge install them, package node calls them (Review II phase 5b, R2-P5-apinode-07)"},
 	{pkg: "thingfabric.dev/go-fabric/internal/forward", min: 100},
 	{pkg: "thingfabric.dev/go-fabric/internal/inflight", min: 100},
+	{pkg: "thingfabric.dev/go-fabric/internal/memnet", min: 100},
 	{pkg: "thingfabric.dev/go-fabric/internal/netwatch", min: 92},
 	{pkg: "thingfabric.dev/go-fabric/internal/reportchunk", min: 91, why: "#635: measured 91.2 with the resolver scratch and the Encoded short-cuts tested"},
 	{pkg: "thingfabric.dev/go-fabric/internal/serialqueue", min: 97},

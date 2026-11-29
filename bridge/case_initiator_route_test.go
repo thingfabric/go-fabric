@@ -18,24 +18,26 @@ import (
 // the session that arrives over a connection before the peer's first one
 // does not rebind it there (review II, R2-P6-conc-0314).
 func TestInitiatedSessionKeepsItsTransport(t *testing.T) {
-	fab := newResumeFabric(t)
-	peer := newFakeController(t, fab)
-	dev := startResumeDevice(t, newMemSubscriptionStore(), func(br *Bridge, sessions *operational.Manager) {
-		br.AttachCaseInitiatorProvider(resumeInitiatorProvider(fab, sessions))
-		br.AttachOperationalResolver(staticResolver{addr: peer.addr})
+	inBubble(t, func(t *testing.T) {
+		fab := newResumeFabric(t)
+		peer := newFakeController(t, fab)
+		dev := startResumeDevice(t, newMemSubscriptionStore(), func(br *Bridge, sessions *operational.Manager) {
+			br.AttachCaseInitiatorProvider(resumeInitiatorProvider(fab, sessions))
+			br.AttachOperationalResolver(staticResolver{addr: peer.addr})
+		})
+		peer.setBridge(dev.addr(t))
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		s, err := dev.br.ConnectPeer(ctx, resumeFabricIndex, resumeCtrlNode)
+		if err != nil {
+			t.Fatalf("CASE to the peer: %v", err)
+		}
+		sid := s.link.sessionID
+		conn := dev.br.routeFor(&fakeConn{})
+		dev.br.bindSessionRoute(sid, conn)
+		raw, _ := dev.br.sessionPeerAddrs.Load(sid)
+		if _, udp := raw.(*net.UDPAddr); !udp {
+			t.Fatalf("the initiated session's route is %v (%T), want its UDP address", raw, raw)
+		}
 	})
-	peer.setBridge(dev.addr(t))
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-	defer cancel()
-	s, err := dev.br.ConnectPeer(ctx, resumeFabricIndex, resumeCtrlNode)
-	if err != nil {
-		t.Fatalf("CASE to the peer: %v", err)
-	}
-	sid := s.link.sessionID
-	conn := dev.br.routeFor(&fakeConn{})
-	dev.br.bindSessionRoute(sid, conn)
-	raw, _ := dev.br.sessionPeerAddrs.Load(sid)
-	if _, udp := raw.(*net.UDPAddr); !udp {
-		t.Fatalf("the initiated session's route is %v (%T), want its UDP address", raw, raw)
-	}
 }

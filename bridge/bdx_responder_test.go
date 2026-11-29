@@ -91,52 +91,54 @@ func (l *bdxPeerLog) next(t *testing.T) bdx.Message {
 // (ExchangeManager.ts:462-495 at db021da0, BdxProtocol.ts:110-173).
 func TestBDXResponder_RoutesReceiveInit(t *testing.T) {
 	t.Parallel()
-	image := bytes.Repeat([]byte{0xA5, 0x5A, 0x01}, 700) // 2100 bytes
-	responder := bdx.NewResponder(nil)
-	peer, log := newBDXSessionHarness(t, responder)
-	responder.EnablePeerForScope(bdx.Peer{FabricIndex: resumeFabricIndex, NodeID: resumeCtrlNode}, "ota", memStorage{"image.bin": image},
-		bdx.ScopeConfig{PreferredDriverModes: []bdx.DriverMode{bdx.ReceiverDrive}})
+	inBubble(t, func(t *testing.T) {
+		image := bytes.Repeat([]byte{0xA5, 0x5A, 0x01}, 700) // 2100 bytes
+		responder := bdx.NewResponder(nil)
+		peer, log := newBDXSessionHarness(t, responder)
+		responder.EnablePeerForScope(bdx.Peer{FabricIndex: resumeFabricIndex, NodeID: resumeCtrlNode}, "ota", memStorage{"image.bin": image},
+			bdx.ScopeConfig{PreferredDriverModes: []bdx.DriverMode{bdx.ReceiverDrive}})
 
-	const exchangeID = 0x4242
-	init, err := bdx.Init{
-		TransferControl: bdx.TransferControl{ReceiverDrive: true},
-		MaxBlockSize:    1024,
-		FileDesignator:  []byte("ota/image.bin"),
-	}.Encode()
-	if err != nil {
-		t.Fatal(err)
-	}
-	sendBDX(peer, exchangeID, bdx.MessageReceiveInit, init)
-	m := log.next(t)
-	if bdx.MessageType(m.Opcode) != bdx.MessageReceiveAccept {
-		t.Fatalf("first answer %s, want ReceiveAccept", bdx.MessageType(m.Opcode))
-	}
-	accept, err := bdx.DecodeReceiveAccept(m.Payload)
-	if err != nil || !accept.TransferControl.ReceiverDrive || accept.MaxBlockSize != 1024 {
-		t.Fatalf("ReceiveAccept %+v, %v", accept, err)
-	}
-	var got []byte
-	for counter := uint32(0); ; counter++ {
-		sendBDX(peer, exchangeID, bdx.MessageBlockQuery, bdx.CounterOnly{BlockCounter: counter}.Encode())
+		const exchangeID = 0x4242
+		init, err := bdx.Init{
+			TransferControl: bdx.TransferControl{ReceiverDrive: true},
+			MaxBlockSize:    1024,
+			FileDesignator:  []byte("ota/image.bin"),
+		}.Encode()
+		if err != nil {
+			t.Fatal(err)
+		}
+		sendBDX(peer, exchangeID, bdx.MessageReceiveInit, init)
 		m := log.next(t)
-		blk, err := bdx.DecodeBlock(m.Payload)
-		if err != nil || blk.BlockCounter != counter {
-			t.Fatalf("block %d: %+v, %v", counter, blk, err)
+		if bdx.MessageType(m.Opcode) != bdx.MessageReceiveAccept {
+			t.Fatalf("first answer %s, want ReceiveAccept", bdx.MessageType(m.Opcode))
 		}
-		got = append(got, blk.Data...)
-		if bdx.MessageType(m.Opcode) == bdx.MessageBlockEOF {
-			sendBDX(peer, exchangeID, bdx.MessageBlockAckEOF, bdx.CounterOnly{BlockCounter: counter}.Encode())
-			break
+		accept, err := bdx.DecodeReceiveAccept(m.Payload)
+		if err != nil || !accept.TransferControl.ReceiverDrive || accept.MaxBlockSize != 1024 {
+			t.Fatalf("ReceiveAccept %+v, %v", accept, err)
 		}
-		if bdx.MessageType(m.Opcode) != bdx.MessageBlock {
-			t.Fatalf("answer %s, want Block", bdx.MessageType(m.Opcode))
+		var got []byte
+		for counter := uint32(0); ; counter++ {
+			sendBDX(peer, exchangeID, bdx.MessageBlockQuery, bdx.CounterOnly{BlockCounter: counter}.Encode())
+			m := log.next(t)
+			blk, err := bdx.DecodeBlock(m.Payload)
+			if err != nil || blk.BlockCounter != counter {
+				t.Fatalf("block %d: %+v, %v", counter, blk, err)
+			}
+			got = append(got, blk.Data...)
+			if bdx.MessageType(m.Opcode) == bdx.MessageBlockEOF {
+				sendBDX(peer, exchangeID, bdx.MessageBlockAckEOF, bdx.CounterOnly{BlockCounter: counter}.Encode())
+				break
+			}
+			if bdx.MessageType(m.Opcode) != bdx.MessageBlock {
+				t.Fatalf("answer %s, want Block", bdx.MessageType(m.Opcode))
+			}
 		}
-	}
-	if !bytes.Equal(got, image) {
-		t.Fatalf("received %d bytes, served %d", len(got), len(image))
-	}
-	waitFor(t, "the BDX session's end after BlockAckEof", func() bool {
-		return responder.SessionFor(bdx.Peer{FabricIndex: resumeFabricIndex, NodeID: resumeCtrlNode}, "ota") == nil
+		if !bytes.Equal(got, image) {
+			t.Fatalf("received %d bytes, served %d", len(got), len(image))
+		}
+		settle(t, "the BDX session's end after BlockAckEof", func() bool {
+			return responder.SessionFor(bdx.Peer{FabricIndex: resumeFabricIndex, NodeID: resumeCtrlNode}, "ota") == nil
+		})
 	})
 }
 
@@ -146,27 +148,29 @@ func TestBDXResponder_RoutesReceiveInit(t *testing.T) {
 // acknowledged when it asks for it, then dropped).
 func TestBDXResponder_RefusedWithoutResponder(t *testing.T) {
 	t.Parallel()
-	peer, log := newBDXSessionHarness(t, nil)
-	init, _ := bdx.Init{TransferControl: bdx.TransferControl{ReceiverDrive: true}, MaxBlockSize: 1024, FileDesignator: []byte("ota/x")}.Encode()
-	sendBDX(peer, 0x4343, bdx.MessageReceiveInit, init)
-	select {
-	case m := <-log.got:
-		t.Fatalf("a bridge without a BDX responder answered %+v", m)
-	case <-time.After(500 * time.Millisecond):
-	}
+	inBubble(t, func(t *testing.T) {
+		peer, log := newBDXSessionHarness(t, nil)
+		init, _ := bdx.Init{TransferControl: bdx.TransferControl{ReceiverDrive: true}, MaxBlockSize: 1024, FileDesignator: []byte("ota/x")}.Encode()
+		sendBDX(peer, 0x4343, bdx.MessageReceiveInit, init)
+		select {
+		case m := <-log.got:
+			t.Fatalf("a bridge without a BDX responder answered %+v", m)
+		case <-time.After(500 * time.Millisecond):
+		}
 
-	// The dispatch itself: no responder, the message is not taken, and
-	// the protocol switch reports it unknown.
-	b := newStartedBridge(t)
-	hdr := message.Header{SessionID: 7}
-	proto := message.ProtocolHeader{Initiator: true, ExchangeID: 1, ProtocolID: bdx.ProtocolID, Opcode: uint8(bdx.MessageReceiveInit)}
-	if b.deliverRespondedBDX(context.Background(), &hdr, proto, init) {
-		t.Fatal("a bridge without a responder took a BDX exchange")
-	}
-	buf := buildDatagram(buildHeader(0, 3), proto.Marshal(), init)
-	if err := b.dispatch(context.Background(), buf, nil); !errors.Is(err, ErrUnknownProtocol) {
-		t.Fatalf("dispatch = %v, want ErrUnknownProtocol", err)
-	}
+		// The dispatch itself: no responder, the message is not taken, and
+		// the protocol switch reports it unknown.
+		b := newStartedBridge(t)
+		hdr := message.Header{SessionID: 7}
+		proto := message.ProtocolHeader{Initiator: true, ExchangeID: 1, ProtocolID: bdx.ProtocolID, Opcode: uint8(bdx.MessageReceiveInit)}
+		if b.deliverRespondedBDX(context.Background(), &hdr, proto, init) {
+			t.Fatal("a bridge without a responder took a BDX exchange")
+		}
+		buf := buildDatagram(buildHeader(0, 3), proto.Marshal(), init)
+		if err := b.dispatch(context.Background(), buf, nil); !errors.Is(err, ErrUnknownProtocol) {
+			t.Fatalf("dispatch = %v, want ErrUnknownProtocol", err)
+		}
+	})
 }
 
 // TestBDXResponder_UnknownScope: a ReceiveInit naming a scope the peer is
@@ -174,18 +178,20 @@ func TestBDXResponder_RefusedWithoutResponder(t *testing.T) {
 // (BdxProtocol.ts:132-137, :159-164).
 func TestBDXResponder_UnknownScope(t *testing.T) {
 	t.Parallel()
-	responder := bdx.NewResponder(nil)
-	peer, log := newBDXSessionHarness(t, responder)
-	init, _ := bdx.Init{TransferControl: bdx.TransferControl{ReceiverDrive: true}, MaxBlockSize: 1024, FileDesignator: []byte("ota/x")}.Encode()
-	sendBDX(peer, 0x4444, bdx.MessageReceiveInit, init)
-	m := log.next(t)
-	if m.ProtocolID != bdx.SecureChannelProtocolID || m.Opcode != bdx.OpcodeStatusReport {
-		t.Fatalf("answer %+v, want a StatusReport", m)
-	}
-	sr, err := bdx.DecodeStatusReport(m.Payload)
-	if err != nil || sr.GeneralStatus != bdx.GeneralFailure || sr.ProtocolStatus != bdx.StatusFileDesignatorUnknown || sr.ProtocolID != bdx.ProtocolID {
-		t.Fatalf("StatusReport %+v, %v", sr, err)
-	}
+	inBubble(t, func(t *testing.T) {
+		responder := bdx.NewResponder(nil)
+		peer, log := newBDXSessionHarness(t, responder)
+		init, _ := bdx.Init{TransferControl: bdx.TransferControl{ReceiverDrive: true}, MaxBlockSize: 1024, FileDesignator: []byte("ota/x")}.Encode()
+		sendBDX(peer, 0x4444, bdx.MessageReceiveInit, init)
+		m := log.next(t)
+		if m.ProtocolID != bdx.SecureChannelProtocolID || m.Opcode != bdx.OpcodeStatusReport {
+			t.Fatalf("answer %+v, want a StatusReport", m)
+		}
+		sr, err := bdx.DecodeStatusReport(m.Payload)
+		if err != nil || sr.GeneralStatus != bdx.GeneralFailure || sr.ProtocolStatus != bdx.StatusFileDesignatorUnknown || sr.ProtocolID != bdx.ProtocolID {
+			t.Fatalf("StatusReport %+v, %v", sr, err)
+		}
+	})
 }
 
 // notifyingResponder is a BDXResponder that installs a receive notifier on
@@ -241,37 +247,39 @@ func (r *notifyingResponder) HandleExchange(ctx context.Context, _ bdx.Peer, _ b
 // outbound flow finishes a transfer on its final BlockAckEof (issue 462).
 func TestBDXResponder_ExchangeNotifiesAtArrival(t *testing.T) {
 	t.Parallel()
-	responder := &notifyingResponder{installed: make(chan struct{}), result: make(chan notifyResult, 1)}
-	peer, _ := newBDXSessionHarness(t, responder)
-	const exchangeID = 0x4343
-	init, err := bdx.Init{TransferControl: bdx.TransferControl{ReceiverDrive: true}, MaxBlockSize: 1024, FileDesignator: []byte("ota/image.bin")}.Encode()
-	if err != nil {
-		t.Fatal(err)
-	}
-	sendBDX(peer, exchangeID, bdx.MessageReceiveInit, init)
-	waitFor(t, "the responder's exchange", func() bool {
-		select {
-		case <-responder.installed:
-			return true
-		default:
-			return false
+	inBubble(t, func(t *testing.T) {
+		responder := &notifyingResponder{installed: make(chan struct{}), result: make(chan notifyResult, 1)}
+		peer, _ := newBDXSessionHarness(t, responder)
+		const exchangeID = 0x4343
+		init, err := bdx.Init{TransferControl: bdx.TransferControl{ReceiverDrive: true}, MaxBlockSize: 1024, FileDesignator: []byte("ota/image.bin")}.Encode()
+		if err != nil {
+			t.Fatal(err)
+		}
+		sendBDX(peer, exchangeID, bdx.MessageReceiveInit, init)
+		settle(t, "the responder's exchange", func() bool {
+			select {
+			case <-responder.installed:
+				return true
+			default:
+				return false
+			}
+		})
+		sendBDX(peer, exchangeID, bdx.MessageBlockQuery, bdx.CounterOnly{BlockCounter: 0}.Encode())
+		sendBDX(peer, exchangeID, bdx.MessageBlockAckEOF, bdx.CounterOnly{BlockCounter: 0}.Encode())
+		var res notifyResult
+		settle(t, "the responder's end", func() bool {
+			select {
+			case res = <-responder.result:
+				return true
+			default:
+				return false
+			}
+		})
+		want := []uint8{uint8(bdx.MessageBlockQuery), uint8(bdx.MessageBlockAckEOF)}
+		if !res.notifier || !res.inOrder || !slices.Equal(res.notified, want) || !slices.Equal(res.received, want) {
+			t.Fatalf("result %+v, want the notifier to see %v before Receive returned each", res, want)
 		}
 	})
-	sendBDX(peer, exchangeID, bdx.MessageBlockQuery, bdx.CounterOnly{BlockCounter: 0}.Encode())
-	sendBDX(peer, exchangeID, bdx.MessageBlockAckEOF, bdx.CounterOnly{BlockCounter: 0}.Encode())
-	var res notifyResult
-	waitFor(t, "the responder's end", func() bool {
-		select {
-		case res = <-responder.result:
-			return true
-		default:
-			return false
-		}
-	})
-	want := []uint8{uint8(bdx.MessageBlockQuery), uint8(bdx.MessageBlockAckEOF)}
-	if !res.notifier || !res.inOrder || !slices.Equal(res.notified, want) || !slices.Equal(res.received, want) {
-		t.Fatalf("result %+v, want the notifier to see %v before Receive returned each", res, want)
-	}
 }
 
 // TestInitiatedSecureExchangeNotifiesOnlyQueued: the receive notifier hears

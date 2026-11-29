@@ -127,51 +127,53 @@ func subscribeAgainOverCASE(t *testing.T, ctrl *fakeController) uint32 {
 // and :356-360 (InvalidSubscription ends the peer's loop). Review II,
 // R2-P2-sess-01.
 func TestReestablishTriesTheNewestFirst(t *testing.T) {
-	fab := newResumeFabric(t)
-	st := &savedOrderStore{}
-	ctrl := newFakeController(t, fab)
-	run1 := startResumeDevice(t, st, nil)
-	ctrl.setBridge(run1.addr(t))
+	inBubble(t, func(t *testing.T) {
+		fab := newResumeFabric(t)
+		st := &savedOrderStore{}
+		ctrl := newFakeController(t, fab)
+		run1 := startResumeDevice(t, st, nil)
+		ctrl.setBridge(run1.addr(t))
 
-	subA := subscribeOverCASE(t, run1, ctrl)
-	waitFor(t, "A persisted", func() bool { return slices.Equal(st.saved(), []uint32{subA}) })
-	// The session closes while the node runs; A's row stays.
-	if err := run1.sessions.Close(resumeDeviceSIDRun); err != nil {
-		t.Fatal(err)
-	}
-	waitFor(t, "A closed", func() bool { _, err := run1.subs.Get(subA); return err != nil })
-	subB := subscribeOverCASE(t, run1, ctrl)
-	waitFor(t, "B persisted", func() bool { return slices.Equal(st.saved(), []uint32{subA, subB}) })
-	run1.stop()
-
-	// The controller knows B only: A's priming report is answered
-	// InvalidSubscription.
-	ctrl.mu.Lock()
-	ctrl.secureHook = func(hdr *message.Header, proto message.ProtocolHeader, payload []byte) bool {
-		if proto.ProtocolID != im.InteractionModelProtocolID || proto.Opcode != im.OpcodeReportData {
-			return false
+		subA := subscribeOverCASE(t, run1, ctrl)
+		settle(t, "A persisted", func() bool { return slices.Equal(st.saved(), []uint32{subA}) })
+		// The session closes while the node runs; A's row stays.
+		if err := run1.sessions.Close(resumeDeviceSIDRun); err != nil {
+			t.Fatal(err)
 		}
-		if id, _ := decodeReportSummary(payload); id != subA {
-			return false
-		}
-		sr, _ := EncodeStatusResponse(im.StatusResponse{Status: im.StatusInvalidSubscription})
-		ctrl.sendSecureAck(proto, hdr.MessageCounter, im.OpcodeStatusResponse, sr)
-		return true
-	}
-	ctrl.mu.Unlock()
+		settle(t, "A closed", func() bool { _, err := run1.subs.Get(subA); return err != nil })
+		subB := subscribeOverCASE(t, run1, ctrl)
+		settle(t, "B persisted", func() bool { return slices.Equal(st.saved(), []uint32{subA, subB}) })
+		run1.stop()
 
-	run2 := startResumeDevice(t, st, func(br *Bridge, sessions *operational.Manager) {
-		br.AttachCaseInitiatorProvider(resumeInitiatorProvider(fab, sessions))
-		br.AttachOperationalResolver(staticResolver{addr: ctrl.addr})
+		// The controller knows B only: A's priming report is answered
+		// InvalidSubscription.
+		ctrl.mu.Lock()
+		ctrl.secureHook = func(hdr *message.Header, proto message.ProtocolHeader, payload []byte) bool {
+			if proto.ProtocolID != im.InteractionModelProtocolID || proto.Opcode != im.OpcodeReportData {
+				return false
+			}
+			if id, _ := decodeReportSummary(payload); id != subA {
+				return false
+			}
+			sr, _ := EncodeStatusResponse(im.StatusResponse{Status: im.StatusInvalidSubscription})
+			ctrl.sendSecureAck(proto, hdr.MessageCounter, im.OpcodeStatusResponse, sr)
+			return true
+		}
+		ctrl.mu.Unlock()
+
+		run2 := startResumeDevice(t, st, func(br *Bridge, sessions *operational.Manager) {
+			br.AttachCaseInitiatorProvider(resumeInitiatorProvider(fab, sessions))
+			br.AttachOperationalResolver(staticResolver{addr: ctrl.addr})
+		})
+		ctrl.setBridge(run2.addr(t))
+		res := run2.br.ReestablishFormerSubscriptions(context.Background())
+		if !slices.Equal(res.Reestablished, []uint32{subB}) {
+			t.Fatalf("re-established %v, want the live subscription B=%#x only (A=%#x is stale)", res.Reestablished, subB, subA)
+		}
+		if got := st.saved(); !slices.Equal(got, []uint32{subB}) {
+			t.Fatalf("store holds %v after the re-establishment, want [B=%#x]", got, subB)
+		}
 	})
-	ctrl.setBridge(run2.addr(t))
-	res := run2.br.ReestablishFormerSubscriptions(context.Background())
-	if !slices.Equal(res.Reestablished, []uint32{subB}) {
-		t.Fatalf("re-established %v, want the live subscription B=%#x only (A=%#x is stale)", res.Reestablished, subB, subA)
-	}
-	if got := st.saved(); !slices.Equal(got, []uint32{subB}) {
-		t.Fatalf("store holds %v after the re-establishment, want [B=%#x]", got, subB)
-	}
 }
 
 // TestReestablishKeepsTheCreationOrder: re-establishment runs newest
@@ -181,33 +183,35 @@ func TestReestablishTriesTheNewestFirst(t *testing.T) {
 // SubscriptionsServer.#restoreCreationOrder (SubscriptionsServer.ts:193-204,
 // called at :371, at db021da0). Review II, R2-P2-sess-01.
 func TestReestablishKeepsTheCreationOrder(t *testing.T) {
-	fab := newResumeFabric(t)
-	st := &savedOrderStore{}
-	ctrl := newFakeController(t, fab)
-	run1 := startResumeDevice(t, st, nil)
-	ctrl.setBridge(run1.addr(t))
+	inBubble(t, func(t *testing.T) {
+		fab := newResumeFabric(t)
+		st := &savedOrderStore{}
+		ctrl := newFakeController(t, fab)
+		run1 := startResumeDevice(t, st, nil)
+		ctrl.setBridge(run1.addr(t))
 
-	subA := subscribeOverCASE(t, run1, ctrl)
-	// The subject is the order after re-establishment: A is recorded
-	// before B subscribes, as in TestReestablishTriesTheNewestFirst (the
-	// order of two activations is TestPersistedOrderIsTheActivationOrder's).
-	waitFor(t, "A persisted", func() bool { return slices.Equal(st.saved(), []uint32{subA}) })
-	subB := subscribeAgainOverCASE(t, ctrl)
-	st.awaitSaved(t, subA, subB)
-	run1.stop()
+		subA := subscribeOverCASE(t, run1, ctrl)
+		// The subject is the order after re-establishment: A is recorded
+		// before B subscribes, as in TestReestablishTriesTheNewestFirst (the
+		// order of two activations is TestPersistedOrderIsTheActivationOrder's).
+		settle(t, "A persisted", func() bool { return slices.Equal(st.saved(), []uint32{subA}) })
+		subB := subscribeAgainOverCASE(t, ctrl)
+		st.awaitSaved(t, subA, subB)
+		run1.stop()
 
-	run2 := startResumeDevice(t, st, func(br *Bridge, sessions *operational.Manager) {
-		br.AttachCaseInitiatorProvider(resumeInitiatorProvider(fab, sessions))
-		br.AttachOperationalResolver(staticResolver{addr: ctrl.addr})
+		run2 := startResumeDevice(t, st, func(br *Bridge, sessions *operational.Manager) {
+			br.AttachCaseInitiatorProvider(resumeInitiatorProvider(fab, sessions))
+			br.AttachOperationalResolver(staticResolver{addr: ctrl.addr})
+		})
+		ctrl.setBridge(run2.addr(t))
+		res := run2.br.ReestablishFormerSubscriptions(context.Background())
+		if !slices.Equal(res.Reestablished, []uint32{subB, subA}) {
+			t.Fatalf("re-established %v, want newest first [B=%#x A=%#x]", res.Reestablished, subB, subA)
+		}
+		if got := st.saved(); !slices.Equal(got, []uint32{subA, subB}) {
+			t.Fatalf("store holds %v after the re-establishment, want the creation order [A=%#x B=%#x]", got, subA, subB)
+		}
 	})
-	ctrl.setBridge(run2.addr(t))
-	res := run2.br.ReestablishFormerSubscriptions(context.Background())
-	if !slices.Equal(res.Reestablished, []uint32{subB, subA}) {
-		t.Fatalf("re-established %v, want newest first [B=%#x A=%#x]", res.Reestablished, subB, subA)
-	}
-	if got := st.saved(); !slices.Equal(got, []uint32{subA, subB}) {
-		t.Fatalf("store holds %v after the re-establishment, want the creation order [A=%#x B=%#x]", got, subA, subB)
-	}
 }
 
 // parkFirstSubscribe is a slog handler that holds the first
@@ -252,42 +256,44 @@ func (h *parkFirstSubscribe) WithGroup(string) slog.Handler      { return h }
 // (ServerSubscription.ts:425, SubscriptionsServer.ts:55, :134-166,
 // Reactors.ts:173-175, :276-289, :359-371 at b25ed960).
 func TestPersistedOrderIsTheActivationOrder(t *testing.T) {
-	fab := newResumeFabric(t)
-	st := &savedOrderStore{}
-	ctrl := newFakeController(t, fab)
-	park := &parkFirstSubscribe{parked: make(chan struct{}), release: make(chan struct{})}
-	released := false
-	release := func() {
-		if !released {
-			released = true
-			close(park.release)
+	inBubble(t, func(t *testing.T) {
+		fab := newResumeFabric(t)
+		st := &savedOrderStore{}
+		ctrl := newFakeController(t, fab)
+		park := &parkFirstSubscribe{parked: make(chan struct{}), release: make(chan struct{})}
+		released := false
+		release := func() {
+			if !released {
+				released = true
+				close(park.release)
+			}
 		}
-	}
-	t.Cleanup(release)
-	run1 := startResumeDevice(t, st, func(br *Bridge, _ *operational.Manager) {
-		br.logger = slog.New(park)
-	})
-	ctrl.setBridge(run1.addr(t))
+		t.Cleanup(release)
+		run1 := startResumeDevice(t, st, func(br *Bridge, _ *operational.Manager) {
+			br.logger = slog.New(park)
+		})
+		ctrl.setBridge(run1.addr(t))
 
-	subA := subscribeOverCASE(t, run1, ctrl)
-	waitFor(t, "A's handler held on its debug record", func() bool {
-		select {
-		case <-park.parked:
-			return true
-		default:
-			return false
+		subA := subscribeOverCASE(t, run1, ctrl)
+		settle(t, "A's handler held on its debug record", func() bool {
+			select {
+			case <-park.parked:
+				return true
+			default:
+				return false
+			}
+		})
+		subB := subscribeAgainOverCASE(t, ctrl)
+		settle(t, "B persisted", func() bool { return slices.Contains(st.saved(), subB) })
+		if got := st.saved(); !slices.Equal(got, []uint32{subA, subB}) {
+			t.Fatalf("store holds %#x while A's handler is held, want the activation order [A=%#x B=%#x]", got, subA, subB)
+		}
+		release()
+		run1.stop()
+		if got := st.saved(); !slices.Equal(got, []uint32{subA, subB}) {
+			t.Fatalf("store holds %#x after A's handler went on, want [A=%#x B=%#x]", got, subA, subB)
 		}
 	})
-	subB := subscribeAgainOverCASE(t, ctrl)
-	waitFor(t, "B persisted", func() bool { return slices.Contains(st.saved(), subB) })
-	if got := st.saved(); !slices.Equal(got, []uint32{subA, subB}) {
-		t.Fatalf("store holds %#x while A's handler is held, want the activation order [A=%#x B=%#x]", got, subA, subB)
-	}
-	release()
-	run1.stop()
-	if got := st.saved(); !slices.Equal(got, []uint32{subA, subB}) {
-		t.Fatalf("store holds %#x after A's handler went on, want [A=%#x B=%#x]", got, subA, subB)
-	}
 }
 
 // TestReestablishStopsWithTheBridge (review II, Fable read 5b-write F4): a
@@ -296,76 +302,78 @@ func TestPersistedOrderIsTheActivationOrder(t *testing.T) {
 // records — the wait ends with the bridge's handler context and the
 // peer's loop ends with it.
 func TestReestablishStopsWithTheBridge(t *testing.T) {
-	fab := newResumeFabric(t)
-	st := &savedOrderStore{}
-	ctrl := newFakeController(t, fab)
-	run1 := startResumeDevice(t, st, nil)
-	ctrl.setBridge(run1.addr(t))
-	subA := subscribeOverCASE(t, run1, ctrl)
-	subB := subscribeAgainOverCASE(t, ctrl)
-	st.awaitSaved(t, subA, subB)
-	run1.stop()
+	inBubble(t, func(t *testing.T) {
+		fab := newResumeFabric(t)
+		st := &savedOrderStore{}
+		ctrl := newFakeController(t, fab)
+		run1 := startResumeDevice(t, st, nil)
+		ctrl.setBridge(run1.addr(t))
+		subA := subscribeOverCASE(t, run1, ctrl)
+		subB := subscribeAgainOverCASE(t, ctrl)
+		st.awaitSaved(t, subA, subB)
+		run1.stop()
 
-	run2 := startResumeDevice(t, st, func(br *Bridge, sessions *operational.Manager) {
-		br.AttachCaseInitiatorProvider(resumeInitiatorProvider(fab, sessions))
-		br.AttachOperationalResolver(staticResolver{addr: ctrl.addr})
-	})
-	var mu sync.Mutex
-	primed := map[uint32]int{}
-	seen := make(chan uint32, 8)
-	ctrl.mu.Lock()
-	ctrl.secureHook = func(_ *message.Header, proto message.ProtocolHeader, payload []byte) bool {
-		if proto.ProtocolID != im.InteractionModelProtocolID || proto.Opcode != im.OpcodeReportData {
-			return false
+		run2 := startResumeDevice(t, st, func(br *Bridge, sessions *operational.Manager) {
+			br.AttachCaseInitiatorProvider(resumeInitiatorProvider(fab, sessions))
+			br.AttachOperationalResolver(staticResolver{addr: ctrl.addr})
+		})
+		var mu sync.Mutex
+		primed := map[uint32]int{}
+		seen := make(chan uint32, 8)
+		ctrl.mu.Lock()
+		ctrl.secureHook = func(_ *message.Header, proto message.ProtocolHeader, payload []byte) bool {
+			if proto.ProtocolID != im.InteractionModelProtocolID || proto.Opcode != im.OpcodeReportData {
+				return false
+			}
+			id, _ := decodeReportSummary(payload)
+			mu.Lock()
+			primed[id]++
+			mu.Unlock()
+			seen <- id
+			// The newest record's first chunk is left unanswered and the
+			// bridge stops meanwhile: what Stop cancels first.
+			run2.br.mu.RLock()
+			cancel := run2.br.serveCancel
+			run2.br.mu.RUnlock()
+			if cancel != nil {
+				cancel()
+			}
+			return true
 		}
-		id, _ := decodeReportSummary(payload)
-		mu.Lock()
-		primed[id]++
-		mu.Unlock()
-		seen <- id
-		// The newest record's first chunk is left unanswered and the
-		// bridge stops meanwhile: what Stop cancels first.
-		run2.br.mu.RLock()
-		cancel := run2.br.serveCancel
-		run2.br.mu.RUnlock()
-		if cancel != nil {
-			cancel()
-		}
-		return true
-	}
-	ctrl.mu.Unlock()
-	ctrl.setBridge(run2.addr(t))
-	sentBefore := run2.br.load.imSent.Load()
-	done := make(chan ReestablishResult, 1)
-	go func() { done <- run2.br.ReestablishFormerSubscriptions(context.Background()) }()
-	wait, cancel := context.WithTimeout(t.Context(), 10*time.Second)
-	defer cancel()
-	select {
-	case res := <-done:
-		if len(res.Reestablished) != 0 {
-			t.Errorf("re-established %v after the bridge stopped, want none", res.Reestablished)
-		}
-	case <-wait.Done():
-		t.Fatal("the re-establishment still runs 10 s after the bridge stopped")
-	}
-	// A chunk the bridge sent before it returned reaches the controller
-	// within this window.
-	late, stop := context.WithTimeout(t.Context(), time.Second)
-	defer stop()
-	for drained := false; !drained; {
+		ctrl.mu.Unlock()
+		ctrl.setBridge(run2.addr(t))
+		sentBefore := run2.br.load.imSent.Load()
+		done := make(chan ReestablishResult, 1)
+		go func() { done <- run2.br.ReestablishFormerSubscriptions(context.Background()) }()
+		wait, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+		defer cancel()
 		select {
-		case <-seen:
-		case <-late.Done():
-			drained = true
+		case res := <-done:
+			if len(res.Reestablished) != 0 {
+				t.Errorf("re-established %v after the bridge stopped, want none", res.Reestablished)
+			}
+		case <-wait.Done():
+			t.Fatal("the re-establishment still runs 10 s after the bridge stopped")
 		}
-	}
-	mu.Lock()
-	defer mu.Unlock()
-	if primed[subA] != 0 || primed[subB] != 1 {
-		t.Fatalf("priming chunks sent per subscription %v, want B=%#x's first alone, none of A=%#x", primed, subB, subA)
-	}
-	// Not even attempted: one IM message went out, B's first chunk.
-	if n := run2.br.load.imSent.Load() - sentBefore; n != 1 {
-		t.Fatalf("%d IM messages sent during the re-establishment, want B's first chunk alone", n)
-	}
+		// A chunk the bridge sent before it returned reaches the controller
+		// within this window.
+		late, stop := context.WithTimeout(t.Context(), time.Second)
+		defer stop()
+		for drained := false; !drained; {
+			select {
+			case <-seen:
+			case <-late.Done():
+				drained = true
+			}
+		}
+		mu.Lock()
+		defer mu.Unlock()
+		if primed[subA] != 0 || primed[subB] != 1 {
+			t.Fatalf("priming chunks sent per subscription %v, want B=%#x's first alone, none of A=%#x", primed, subB, subA)
+		}
+		// Not even attempted: one IM message went out, B's first chunk.
+		if n := run2.br.load.imSent.Load() - sentBefore; n != 1 {
+			t.Fatalf("%d IM messages sent during the re-establishment, want B's first chunk alone", n)
+		}
+	})
 }

@@ -189,73 +189,75 @@ func (a *e2eApplier) ApplyUpdate(_ context.Context, version uint32, file string)
 // #queryForUpdate (:584-642) through #applyPreparedUpdate (:1262-1285).
 func TestOtaRequestor_EndToEnd_QueryBDXApply(t *testing.T) {
 	t.Parallel()
-	fab := newResumeFabric(t)
-	image, err := otaimage.Create(otaimage.CreateOptions{
-		VendorID: 0xFFF1, ProductID: 0x8001, SoftwareVersion: 2, SoftwareVersionString: "2.0", Payload: bytes.Repeat([]byte{0x5A}, 5000),
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	provider := newOtaProviderPeer(t, fab, image)
-	dev := startResumeDevice(t, newMemSubscriptionStore(), func(br *Bridge, sessions *operational.Manager) {
-		br.AttachCaseInitiatorProvider(resumeInitiatorProvider(fab, sessions))
-		br.AttachOperationalResolver(staticResolver{addr: provider.addr})
-	})
-	provider.setBridge(dev.addr(t))
-
-	applier := &e2eApplier{applied: make(chan []byte, 1)}
-	quick := 10 * time.Millisecond
-	r, err := core.NewOTASoftwareUpdateRequestor(core.OTARequestorConfig{
-		NodeInformation: func() core.OtaNodeInformation {
-			return core.OtaNodeInformation{VendorID: 0xFFF1, ProductID: 0x8001, SoftwareVersion: 1, HardwareVersion: 1, Location: "XX"}
-		},
-		Connector:                 dev.br,
-		Applier:                   applier,
-		DownloadDir:               t.TempDir(),
-		AnnouncedUpdateQueryDelay: &quick,
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(r.Stop)
-	if err := r.Start(context.Background()); err != nil {
-		t.Fatal(err)
-	}
-	ctx := im.WithFabricFilter(context.Background(), true, resumeFabricIndex)
-	if _, err := r.MatterInvoke(ctx, otadef.CmdAnnounceOtaProvider, otadef.AnnounceOtaProviderRequest{
-		ProviderNodeId: resumeCtrlNode, VendorId: 0xFFF1, AnnouncementReason: otadef.AnnouncementReasonUpdateAvailable, Endpoint: 0,
-	}); err != nil {
-		t.Fatal(err)
-	}
-
-	select {
-	case got := <-applier.applied:
-		if !bytes.Equal(got, image) {
-			t.Fatalf("applied %d bytes, the provider served %d", len(got), len(image))
+	inBubble(t, func(t *testing.T) {
+		fab := newResumeFabric(t)
+		image, err := otaimage.Create(otaimage.CreateOptions{
+			VendorID: 0xFFF1, ProductID: 0x8001, SoftwareVersion: 2, SoftwareVersionString: "2.0", Payload: bytes.Repeat([]byte{0x5A}, 5000),
+		})
+		if err != nil {
+			t.Fatal(err)
 		}
-	case <-time.After(10 * time.Second):
-		t.Fatal("the update was never applied")
-	}
-	select {
-	case n := <-provider.ackEOF:
-		if want := uint32((len(image) - 1) / 1024); n != want {
-			t.Fatalf("BlockAckEof counter %d, want %d", n, want)
+		provider := newOtaProviderPeer(t, fab, image)
+		dev := startResumeDevice(t, newMemSubscriptionStore(), func(br *Bridge, sessions *operational.Manager) {
+			br.AttachCaseInitiatorProvider(resumeInitiatorProvider(fab, sessions))
+			br.AttachOperationalResolver(staticResolver{addr: provider.addr})
+		})
+		provider.setBridge(dev.addr(t))
+
+		applier := &e2eApplier{applied: make(chan []byte, 1)}
+		quick := 10 * time.Millisecond
+		r, err := core.NewOTASoftwareUpdateRequestor(core.OTARequestorConfig{
+			NodeInformation: func() core.OtaNodeInformation {
+				return core.OtaNodeInformation{VendorID: 0xFFF1, ProductID: 0x8001, SoftwareVersion: 1, HardwareVersion: 1, Location: "XX"}
+			},
+			Connector:                 dev.br,
+			Applier:                   applier,
+			DownloadDir:               t.TempDir(),
+			AnnouncedUpdateQueryDelay: &quick,
+		})
+		if err != nil {
+			t.Fatal(err)
 		}
-	case <-time.After(3 * time.Second):
-		t.Fatal("no BlockAckEof")
-	}
-	provider.mu.Lock()
-	defer provider.mu.Unlock()
-	if len(provider.queries) != 1 || provider.queries[0].VendorId != 0xFFF1 || provider.queries[0].SoftwareVersion != 1 {
-		t.Fatalf("QueryImage %+v", provider.queries)
-	}
-	if provider.init == nil || provider.init.MaxBlockSize != 1024 || !provider.init.TransferControl.ReceiverDrive || provider.init.TransferControl.SenderDrive ||
-		string(provider.init.FileDesignator) != "fff1-8001-v2.ota" {
-		t.Fatalf("ReceiveInit %+v", provider.init)
-	}
-	if len(provider.applies) != 1 || provider.applies[0].NewVersion != 2 {
-		t.Fatalf("ApplyUpdateRequest %+v", provider.applies)
-	}
+		t.Cleanup(r.Stop)
+		if err := r.Start(context.Background()); err != nil {
+			t.Fatal(err)
+		}
+		ctx := im.WithFabricFilter(context.Background(), true, resumeFabricIndex)
+		if _, err := r.MatterInvoke(ctx, otadef.CmdAnnounceOtaProvider, otadef.AnnounceOtaProviderRequest{
+			ProviderNodeId: resumeCtrlNode, VendorId: 0xFFF1, AnnouncementReason: otadef.AnnouncementReasonUpdateAvailable, Endpoint: 0,
+		}); err != nil {
+			t.Fatal(err)
+		}
+
+		select {
+		case got := <-applier.applied:
+			if !bytes.Equal(got, image) {
+				t.Fatalf("applied %d bytes, the provider served %d", len(got), len(image))
+			}
+		case <-time.After(10 * time.Second):
+			t.Fatal("the update was never applied")
+		}
+		select {
+		case n := <-provider.ackEOF:
+			if want := uint32((len(image) - 1) / 1024); n != want {
+				t.Fatalf("BlockAckEof counter %d, want %d", n, want)
+			}
+		case <-time.After(3 * time.Second):
+			t.Fatal("no BlockAckEof")
+		}
+		provider.mu.Lock()
+		defer provider.mu.Unlock()
+		if len(provider.queries) != 1 || provider.queries[0].VendorId != 0xFFF1 || provider.queries[0].SoftwareVersion != 1 {
+			t.Fatalf("QueryImage %+v", provider.queries)
+		}
+		if provider.init == nil || provider.init.MaxBlockSize != 1024 || !provider.init.TransferControl.ReceiverDrive || provider.init.TransferControl.SenderDrive ||
+			string(provider.init.FileDesignator) != "fff1-8001-v2.ota" {
+			t.Fatalf("ReceiveInit %+v", provider.init)
+		}
+		if len(provider.applies) != 1 || provider.applies[0].NewVersion != 2 {
+			t.Fatalf("ApplyUpdateRequest %+v", provider.applies)
+		}
+	})
 }
 
 // peerListingRegistry adds the peer's session list to the fake registry,

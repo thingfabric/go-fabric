@@ -79,26 +79,28 @@ func TestSubscribeClosedBeforeItsTargetLeavesNoTarget(t *testing.T) {
 // former subscription re-established after a restart (review II,
 // R2-P2-sess-07).
 func TestReestablishClosedBeforeItsTargetLeavesNoTarget(t *testing.T) {
-	fab := newResumeFabric(t)
-	st := newMemSubscriptionStore()
-	ctrl := newFakeController(t, fab)
-	run1 := startResumeDevice(t, st, nil)
-	ctrl.setBridge(run1.addr(t))
-	subscribeOverCASE(t, run1, ctrl)
-	waitFor(t, "persist", func() bool { return len(st.ids()) == 1 })
-	run1.stop()
+	inBubble(t, func(t *testing.T) {
+		fab := newResumeFabric(t)
+		st := newMemSubscriptionStore()
+		ctrl := newFakeController(t, fab)
+		run1 := startResumeDevice(t, st, nil)
+		ctrl.setBridge(run1.addr(t))
+		subscribeOverCASE(t, run1, ctrl)
+		settle(t, "persist", func() bool { return len(st.ids()) == 1 })
+		run1.stop()
 
-	run2 := startResumeDevice(t, st, func(br *Bridge, sessions *operational.Manager) {
-		br.AttachCaseInitiatorProvider(resumeInitiatorProvider(fab, sessions))
-		br.AttachOperationalResolver(staticResolver{addr: ctrl.addr})
+		run2 := startResumeDevice(t, st, func(br *Bridge, sessions *operational.Manager) {
+			br.AttachCaseInitiatorProvider(resumeInitiatorProvider(fab, sessions))
+			br.AttachOperationalResolver(staticResolver{addr: ctrl.addr})
+		})
+		closeSessionOnFirstAdd(run2.subs)
+		ctrl.setBridge(run2.addr(t))
+		res := run2.br.ReestablishFormerSubscriptions(context.Background())
+		if len(res.Reestablished) != 0 {
+			t.Fatalf("re-established %v on a session that closed under it", res.Reestablished)
+		}
+		if n := subTargetCount(run2.br); n != 0 {
+			t.Fatalf("%d routing targets left for a subscription closed before its target was stored", n)
+		}
 	})
-	closeSessionOnFirstAdd(run2.subs)
-	ctrl.setBridge(run2.addr(t))
-	res := run2.br.ReestablishFormerSubscriptions(context.Background())
-	if len(res.Reestablished) != 0 {
-		t.Fatalf("re-established %v on a session that closed under it", res.Reestablished)
-	}
-	if n := subTargetCount(run2.br); n != 0 {
-		t.Fatalf("%d routing targets left for a subscription closed before its target was stored", n)
-	}
 }

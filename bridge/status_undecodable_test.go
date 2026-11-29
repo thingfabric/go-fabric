@@ -30,34 +30,36 @@ var undecodableStatusResponse = []byte{0x15, 0x20, 0x00, 0x01, 0x18}
 // terminating branch, :558-608 counts it and requeues.
 func TestUndecodableAnswerToAReportIsAFailedUpdate(t *testing.T) {
 	t.Parallel()
-	r := newUndeliveredReportRig(t, 0x1801)
-	r.report(t)
-	r.pending(t)
-	var key mrp.ExchangeKey
-	waitFor(t, "a report waiting for its StatusResponse", func() bool {
-		found := false
-		r.dev.br.routing.statusResponseWaits.Range(func(k, _ any) bool {
-			if ek, ok := k.(mrp.ExchangeKey); ok && ek.SessionID == r.reportSID && ek.Initiator {
-				key, found = ek, true
-				return false
-			}
-			return true
+	inBubble(t, func(t *testing.T) {
+		r := newUndeliveredReportRig(t, 0x1801)
+		r.report(t)
+		r.pending(t)
+		var key mrp.ExchangeKey
+		settle(t, "a report waiting for its StatusResponse", func() bool {
+			found := false
+			r.dev.br.routing.statusResponseWaits.Range(func(k, _ any) bool {
+				if ek, ok := k.(mrp.ExchangeKey); ok && ek.SessionID == r.reportSID && ek.Initiator {
+					key, found = ek, true
+					return false
+				}
+				return true
+			})
+			return found
 		})
-		return found
+		hdr := &message.Header{SessionID: key.SessionID}
+		proto := message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeStatusResponse, ExchangeID: key.ExchangeID}
+		if err := r.dev.br.absorbStatusResponse(nil, hdr, proto, undecodableStatusResponse); err != nil {
+			t.Fatalf("absorbStatusResponse: %v", err)
+		}
+		settle(t, "the failed update", func() bool {
+			raw, counted := r.dev.br.subSendErrorCount.Load(r.sub.ID)
+			return counted && raw == 1
+		})
+		if _, err := r.dev.subs.Get(r.sub.ID); err != nil {
+			t.Fatalf("subscription ended by an undecodable answer: %v", err)
+		}
+		r.sessionsKept(t, "after an undecodable answer")
 	})
-	hdr := &message.Header{SessionID: key.SessionID}
-	proto := message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeStatusResponse, ExchangeID: key.ExchangeID}
-	if err := r.dev.br.absorbStatusResponse(nil, hdr, proto, undecodableStatusResponse); err != nil {
-		t.Fatalf("absorbStatusResponse: %v", err)
-	}
-	waitFor(t, "the failed update", func() bool {
-		raw, counted := r.dev.br.subSendErrorCount.Load(r.sub.ID)
-		return counted && raw == 1
-	})
-	if _, err := r.dev.subs.Get(r.sub.ID); err != nil {
-		t.Fatalf("subscription ended by an undecodable answer: %v", err)
-	}
-	r.sessionsKept(t, "after an undecodable answer")
 }
 
 // TestUndecodableAnswerToThePrimingReportFails (review II,

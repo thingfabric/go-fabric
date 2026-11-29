@@ -2,7 +2,7 @@
   "reading_order": "Layers are listed lowest first. A package belongs to the layer of the most specific pattern matching it, whatever the order here: the longest base path wins, and an exact name wins over an x/... pattern of the same base (so cluster in model-and-protocol beats cluster/... in servers).",
   "layers": [
     {"name": "foundation", "packages": ["clock", "clock/clocktest", "tlv", "schema", "parity", "internal/clockvar", "internal/forward", "internal/inflight", "internal/serialqueue", "internal/netwatch", "internal/attestids", "internal/deepcopy", "internal/valueenc", "thread", "logring"]},
-    {"name": "transport", "packages": ["transport/...", "mdns", "internal/udpseam", "internal/channelseam"]},
+    {"name": "transport", "packages": ["transport/...", "mdns", "internal/udpseam", "internal/memnet", "internal/channelseam"]},
     {"name": "security-and-storage", "packages": ["secure/...", "icd", "icd/...", "commissioning", "store", "store/memstore", "bdx/...", "diagevent", "diag", "bootid", "internal/sessionseam", "internal/sealseam"]},
     {"name": "model-and-protocol", "packages": ["im", "im/...", "groups", "cluster", "cluster/spec", "cluster/spec/...", "cluster/wire", "contract", "eligibility", "surface", "internal/surfaceseam", "internal/specseam", "internal/exchangeseam", "internal/valuejson", "internal/reportchunk", "internal/caseauth", "client/...", "thread/brdiscovery", "dcl", "internal/dclseam"]},
     {"name": "servers", "packages": ["cluster/...", "binding", "internal/coreseam", "internal/facadeseam"]},

@@ -58,7 +58,7 @@ type peerDatagram struct {
 
 // readPeerDatagrams reads what reaches conn until wait passes without a
 // datagram, decrypting each with the peer session its header names.
-func readPeerDatagrams(t *testing.T, conn *net.UDPConn, from string, wait time.Duration, peers map[uint16]*channel.Session) []peerDatagram {
+func readPeerDatagrams(t *testing.T, conn deadlineConn, from string, wait time.Duration, peers map[uint16]*channel.Session) []peerDatagram {
 	t.Helper()
 	var got []peerDatagram
 	buf := make([]byte, udp.MaxDatagramSize)

@@ -9,7 +9,6 @@ import (
 	"crypto/rand"
 	"errors"
 	"fmt"
-	"net"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -73,95 +72,89 @@ func peerLossKeys(t *testing.T) sigma.SessionKeys {
 // requestor kept invoking on the dead session and never reached it.
 func TestInitiatedExchangePeerLoss_ForceClosesPeerSessions(t *testing.T) {
 	t.Parallel()
-	stamp := &stampClock{}
-	dev := startResumeDevice(t, newMemSubscriptionStore(), func(br *Bridge, sessions *operational.Manager) {
-		onStampClock(br, sessions, stamp)
-		br.AttachAckTracker(mrp.NewAckTracker(0))
-	})
-	var graceful atomic.Int32
-	dev.sessions.SetGracefulCloseNotifier(func(uint16, *channel.Session) { graceful.Add(1) })
+	inBubble(t, func(t *testing.T) {
+		stamp := &stampClock{}
+		dev := startResumeDevice(t, newMemSubscriptionStore(), func(br *Bridge, sessions *operational.Manager) {
+			onStampClock(br, sessions, stamp)
+			br.AttachAckTracker(mrp.NewAckTracker(0))
+		})
+		var graceful atomic.Int32
+		dev.sessions.SetGracefulCloseNotifier(func(uint16, *channel.Session) { graceful.Add(1) })
 
-	// A peer that never answers: a bound socket nobody reads.
-	silent, err := net.ListenPacket("udp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = silent.Close() })
-	peerAddr, ok := silent.LocalAddr().(*net.UDPAddr)
-	if !ok {
-		t.Fatalf("peer address %T", silent.LocalAddr())
-	}
+		// A peer that never answers: a bound socket nobody reads.
+		peerAddr := silentPeer(t)
 
-	const (
-		initiatorSID = uint16(0x0A01)
-		responderSID = uint16(0x0A02)
-		laterSID     = uint16(0x0A03)
-	)
-	if _, err := sessionseam.OpenAt(dev.sessions, initiatorSID, true, resumeFabricIndex, resumeDeviceNode, resumeCtrlNode, 0x0B01, nil, peerLossKeys(t)); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := sessionseam.OpenAt(dev.sessions, responderSID, false, resumeFabricIndex, resumeDeviceNode, resumeCtrlNode, 0x0B02, nil, peerLossKeys(t)); err != nil {
-		t.Fatal(err)
-	}
-	dev.br.sessionPeerAddrs.Store(initiatorSID, peerAddr)
-	dev.br.sessionPeerAddrs.Store(responderSID, peerAddr)
-
-	link, ok := dev.br.existingPeerSession(resumeFabricIndex, resumeCtrlNode)
-	if !ok {
-		t.Fatal("no session to reuse before the loss")
-	}
-	ex, err := dev.br.openInitiatedExchange(link)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = ex.Close() }()
-	// Established after the exchange was opened: not what went unanswered.
-	stamp.step(time.Millisecond)
-	if _, err := sessionseam.OpenAt(dev.sessions, laterSID, false, resumeFabricIndex, resumeDeviceNode, resumeCtrlNode, 0x0B03, nil, peerLossKeys(t)); err != nil {
-		t.Fatal(err)
-	}
-
-	if err := ex.Send(context.Background(), im.InteractionModelProtocolID, im.OpcodeInvokeRequest, []byte{0x15, 0x18}); err != nil {
-		t.Fatalf("Send: %v", err)
-	}
-	dev.br.mu.RLock()
-	outbound := dev.br.outboundReliable
-	dev.br.mu.RUnlock()
-	if outbound == nil {
-		t.Fatal("no outbound-reliable tracker")
-	}
-	// Drive the retransmissions to exhaustion without waiting out the
-	// backoff: each tick is an hour later than the previous one.
-	now := time.Now()
-	for i := 0; i <= mrp.MaxRetransmissions+1; i++ {
-		dev.br.tickOutboundReliable(outbound, now.Add(time.Duration(i+1)*time.Hour))
-	}
-
-	for _, sid := range []uint16{initiatorSID, responderSID} {
-		if _, err := dev.sessions.Get(sid); !errors.Is(err, operational.ErrSessionNotFound) {
-			t.Errorf("session %#x after the loss: %v, want ErrSessionNotFound", sid, err)
+		const (
+			initiatorSID = uint16(0x0A01)
+			responderSID = uint16(0x0A02)
+			laterSID     = uint16(0x0A03)
+		)
+		if _, err := sessionseam.OpenAt(dev.sessions, initiatorSID, true, resumeFabricIndex, resumeDeviceNode, resumeCtrlNode, 0x0B01, nil, peerLossKeys(t)); err != nil {
+			t.Fatal(err)
 		}
-	}
-	if _, err := dev.sessions.Get(laterSID); err != nil {
-		t.Errorf("session established after the exchange must survive: %v", err)
-	}
-	if n := graceful.Load(); n != 0 {
-		t.Errorf("CloseSession sent %d times to a lost peer, want 0", n)
-	}
-	if _, ok := dev.br.existingPeerSession(resumeFabricIndex, resumeCtrlNode); ok {
-		t.Error("a session of the lost peer is still offered for reuse")
-	}
-	// The exchange itself ends with the exhaustion: a BDX transfer's
-	// pending Receive fails now, not after the 5-minute idle timeout
-	// (matter.js MessageExchange.send throws, MessageExchange.ts:604-624).
-	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
-	defer cancel()
-	if _, err := ex.Receive(ctx); !errors.Is(err, mrp.ErrMaxRetransmissionsReached) || !errors.Is(err, ErrExchangeClosed) {
-		t.Errorf("Receive after the exhaustion: %v, want ErrExchangeClosed wrapping ErrMaxRetransmissionsReached", err)
-	}
-	if err := ex.Send(context.Background(), im.InteractionModelProtocolID, im.OpcodeInvokeRequest, nil); !errors.Is(err, mrp.ErrMaxRetransmissionsReached) {
-		t.Errorf("Send after the exhaustion: %v, want ErrMaxRetransmissionsReached", err)
-	}
+		if _, err := sessionseam.OpenAt(dev.sessions, responderSID, false, resumeFabricIndex, resumeDeviceNode, resumeCtrlNode, 0x0B02, nil, peerLossKeys(t)); err != nil {
+			t.Fatal(err)
+		}
+		dev.br.sessionPeerAddrs.Store(initiatorSID, peerAddr)
+		dev.br.sessionPeerAddrs.Store(responderSID, peerAddr)
+
+		link, ok := dev.br.existingPeerSession(resumeFabricIndex, resumeCtrlNode)
+		if !ok {
+			t.Fatal("no session to reuse before the loss")
+		}
+		ex, err := dev.br.openInitiatedExchange(link)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer func() { _ = ex.Close() }()
+		// Established after the exchange was opened: not what went unanswered.
+		stamp.step(time.Millisecond)
+		if _, err := sessionseam.OpenAt(dev.sessions, laterSID, false, resumeFabricIndex, resumeDeviceNode, resumeCtrlNode, 0x0B03, nil, peerLossKeys(t)); err != nil {
+			t.Fatal(err)
+		}
+
+		if err := ex.Send(context.Background(), im.InteractionModelProtocolID, im.OpcodeInvokeRequest, []byte{0x15, 0x18}); err != nil {
+			t.Fatalf("Send: %v", err)
+		}
+		dev.br.mu.RLock()
+		outbound := dev.br.outboundReliable
+		dev.br.mu.RUnlock()
+		if outbound == nil {
+			t.Fatal("no outbound-reliable tracker")
+		}
+		// Drive the retransmissions to exhaustion without waiting out the
+		// backoff: each tick is an hour later than the previous one.
+		now := time.Now()
+		for i := 0; i <= mrp.MaxRetransmissions+1; i++ {
+			dev.br.tickOutboundReliable(outbound, now.Add(time.Duration(i+1)*time.Hour))
+		}
+
+		for _, sid := range []uint16{initiatorSID, responderSID} {
+			if _, err := dev.sessions.Get(sid); !errors.Is(err, operational.ErrSessionNotFound) {
+				t.Errorf("session %#x after the loss: %v, want ErrSessionNotFound", sid, err)
+			}
+		}
+		if _, err := dev.sessions.Get(laterSID); err != nil {
+			t.Errorf("session established after the exchange must survive: %v", err)
+		}
+		if n := graceful.Load(); n != 0 {
+			t.Errorf("CloseSession sent %d times to a lost peer, want 0", n)
+		}
+		if _, ok := dev.br.existingPeerSession(resumeFabricIndex, resumeCtrlNode); ok {
+			t.Error("a session of the lost peer is still offered for reuse")
+		}
+		// The exchange itself ends with the exhaustion: a BDX transfer's
+		// pending Receive fails now, not after the 5-minute idle timeout
+		// (matter.js MessageExchange.send throws, MessageExchange.ts:604-624).
+		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+		defer cancel()
+		if _, err := ex.Receive(ctx); !errors.Is(err, mrp.ErrMaxRetransmissionsReached) || !errors.Is(err, ErrExchangeClosed) {
+			t.Errorf("Receive after the exhaustion: %v, want ErrExchangeClosed wrapping ErrMaxRetransmissionsReached", err)
+		}
+		if err := ex.Send(context.Background(), im.InteractionModelProtocolID, im.OpcodeInvokeRequest, nil); !errors.Is(err, mrp.ErrMaxRetransmissionsReached) {
+			t.Errorf("Send after the exhaustion: %v, want ErrMaxRetransmissionsReached", err)
+		}
+	})
 }
 
 // TestInitiatedPeerLoss_UnknownExchangeIsNoOp pins that the initiated-
@@ -170,14 +163,16 @@ func TestInitiatedExchangePeerLoss_ForceClosesPeerSessions(t *testing.T) {
 // (TestUndeliveredReportIsOneFailedUpdateParity).
 func TestInitiatedPeerLoss_UnknownExchangeIsNoOp(t *testing.T) {
 	t.Parallel()
-	dev := startResumeDevice(t, newMemSubscriptionStore(), nil)
-	if _, err := sessionseam.OpenAt(dev.sessions, 0x0C01, false, resumeFabricIndex, resumeDeviceNode, resumeCtrlNode, 0x0D01, nil, peerLossKeys(t)); err != nil {
-		t.Fatal(err)
-	}
-	dev.br.handleInitiatedPeerLoss(0x0C01, 0x7777)
-	if _, err := dev.sessions.Get(0x0C01); err != nil {
-		t.Fatalf("session closed by a loss report of an unknown exchange: %v", err)
-	}
+	inBubble(t, func(t *testing.T) {
+		dev := startResumeDevice(t, newMemSubscriptionStore(), nil)
+		if _, err := sessionseam.OpenAt(dev.sessions, 0x0C01, false, resumeFabricIndex, resumeDeviceNode, resumeCtrlNode, 0x0D01, nil, peerLossKeys(t)); err != nil {
+			t.Fatal(err)
+		}
+		dev.br.handleInitiatedPeerLoss(0x0C01, 0x7777)
+		if _, err := dev.sessions.Get(0x0C01); err != nil {
+			t.Fatalf("session closed by a loss report of an unknown exchange: %v", err)
+		}
+	})
 }
 
 // threeChunkReport is an ongoing report for subID that splits into three
@@ -225,15 +220,7 @@ func newChunkedReportPeer(t *testing.T, base uint16) *chunkedReportPeer {
 	})
 	p := &chunkedReportPeer{dev: dev, stamp: stamp, graceful: &atomic.Int32{}, reportSID: base, siblingSID: base + 1, otherSID: base + 2}
 	dev.sessions.SetGracefulCloseNotifier(func(uint16, *channel.Session) { p.graceful.Add(1) })
-	silent, err := net.ListenPacket("udp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = silent.Close() })
-	peerAddr, ok := silent.LocalAddr().(*net.UDPAddr)
-	if !ok {
-		t.Fatalf("peer address %T", silent.LocalAddr())
-	}
+	peerAddr := silentPeer(t)
 	for _, s := range []struct {
 		sid  uint16
 		peer uint64
@@ -324,35 +311,37 @@ func (p *chunkedReportPeer) firstChunk(t *testing.T) (key mrp.ExchangeKey, count
 // CloseSession is sent. The other two chunks are never sent.
 func TestChunkedReportFirstChunkUnacknowledgedIsOneFailedUpdate(t *testing.T) {
 	t.Parallel()
-	p := newChunkedReportPeer(t, 0x1201)
-	done := p.send(t)
-	p.awaitPending(t, 1)
-	p.firstChunk(t)
+	inBubble(t, func(t *testing.T) {
+		p := newChunkedReportPeer(t, 0x1201)
+		done := p.send(t)
+		p.awaitPending(t, 1)
+		p.firstChunk(t)
 
-	p.exhaust()
+		p.exhaust()
 
-	for _, sid := range []uint16{p.reportSID, p.siblingSID, p.otherSID} {
-		if _, err := p.dev.sessions.Get(sid); err != nil {
-			t.Errorf("session %#x closed by the first chunk's loss: %v", sid, err)
+		for _, sid := range []uint16{p.reportSID, p.siblingSID, p.otherSID} {
+			if _, err := p.dev.sessions.Get(sid); err != nil {
+				t.Errorf("session %#x closed by the first chunk's loss: %v", sid, err)
+			}
 		}
-	}
-	if n := p.graceful.Load(); n != 0 {
-		t.Errorf("CloseSession sent %d times, want 0", n)
-	}
-	err := <-done
-	if !errors.Is(err, errChunkUnanswered) {
-		t.Fatalf("send = %v, want the StatusResponse wait's timeout", err)
-	}
-	p.dev.br.noteSubscriptionSendError(p.reportSub, "report", err)
-	if raw, _ := p.dev.br.subSendErrorCount.Load(p.reportSub); raw != 1 {
-		t.Errorf("failed updates counted: %v, want 1", raw)
-	}
-	if _, err := p.dev.subs.Get(p.reportSub); err != nil {
-		t.Errorf("subscription closed by one failed update: %v", err)
-	}
-	if n := p.outbound.Pending(); n != 0 {
-		t.Errorf("%d later chunks sent after the first went unanswered", n)
-	}
+		if n := p.graceful.Load(); n != 0 {
+			t.Errorf("CloseSession sent %d times, want 0", n)
+		}
+		err := <-done
+		if !errors.Is(err, errChunkUnanswered) {
+			t.Fatalf("send = %v, want the StatusResponse wait's timeout", err)
+		}
+		p.dev.br.noteSubscriptionSendError(p.reportSub, "report", err)
+		if raw, _ := p.dev.br.subSendErrorCount.Load(p.reportSub); raw != 1 {
+			t.Errorf("failed updates counted: %v, want 1", raw)
+		}
+		if _, err := p.dev.subs.Get(p.reportSub); err != nil {
+			t.Errorf("subscription closed by one failed update: %v", err)
+		}
+		if n := p.outbound.Pending(); n != 0 {
+			t.Errorf("%d later chunks sent after the first went unanswered", n)
+		}
+	})
 }
 
 // TestChunkedReportLaterChunkUnacknowledged: the first chunk is
@@ -362,28 +351,30 @@ func TestChunkedReportFirstChunkUnacknowledgedIsOneFailedUpdate(t *testing.T) {
 // counts as one failed update (noteSubscriptionSendError).
 func TestChunkedReportLaterChunkUnacknowledged(t *testing.T) {
 	t.Parallel()
-	p := newChunkedReportPeer(t, 0x1301)
-	done := p.send(t)
-	p.awaitPending(t, 1)
-	key, first := p.firstChunk(t)
-	p.outbound.Ack(p.reportSID, first)
-	p.dev.br.releaseReportCounter(p.reportSID, first)
-	p.dev.br.signalStatusResponseRX(key.SessionID, key.ExchangeID, true, im.StatusSuccess)
-	p.awaitPending(t, 1) // the second chunk
+	inBubble(t, func(t *testing.T) {
+		p := newChunkedReportPeer(t, 0x1301)
+		done := p.send(t)
+		p.awaitPending(t, 1)
+		key, first := p.firstChunk(t)
+		p.outbound.Ack(p.reportSID, first)
+		p.dev.br.releaseReportCounter(p.reportSID, first)
+		p.dev.br.signalStatusResponseRX(key.SessionID, key.ExchangeID, true, im.StatusSuccess)
+		p.awaitPending(t, 1) // the second chunk
 
-	p.exhaust()
+		p.exhaust()
 
-	for _, sid := range []uint16{p.reportSID, p.siblingSID, p.otherSID} {
-		if _, err := p.dev.sessions.Get(sid); err != nil {
-			t.Errorf("session %#x closed by a later chunk's loss: %v", sid, err)
+		for _, sid := range []uint16{p.reportSID, p.siblingSID, p.otherSID} {
+			if _, err := p.dev.sessions.Get(sid); err != nil {
+				t.Errorf("session %#x closed by a later chunk's loss: %v", sid, err)
+			}
 		}
-	}
-	if _, err := p.dev.subs.Get(p.reportSub); err != nil {
-		t.Errorf("subscription closed by a later chunk's loss: %v", err)
-	}
-	if err := <-done; !errors.Is(err, errChunkUnanswered) {
-		t.Fatalf("send = %v, want the StatusResponse wait's timeout", err)
-	}
+		if _, err := p.dev.subs.Get(p.reportSub); err != nil {
+			t.Errorf("subscription closed by a later chunk's loss: %v", err)
+		}
+		if err := <-done; !errors.Is(err, errChunkUnanswered) {
+			t.Fatalf("send = %v, want the StatusResponse wait's timeout", err)
+		}
+	})
 }
 
 // lostPeerLookup holds one session, sid, with peer node and fabric.

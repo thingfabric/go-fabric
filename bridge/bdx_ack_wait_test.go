@@ -122,103 +122,105 @@ func sendBDXAck(peer *fakeController, exchangeID uint16, initiator bool, ack uin
 // is refused and drives nothing (MessageExchange.ts:521-534).
 func TestBDXBlockWaitsForTheAcceptsAck(t *testing.T) {
 	t.Parallel()
-	image := bytes.Repeat([]byte{0xA5}, 200)
-	responder := bdx.NewResponder(nil)
-	dev, peer, got := newReliableBDXHarness(t, responder)
-	responder.EnablePeerForScope(bdx.Peer{FabricIndex: resumeFabricIndex, NodeID: resumeCtrlNode}, "ota", memStorage{"image.bin": image},
-		bdx.ScopeConfig{PreferredDriverModes: []bdx.DriverMode{bdx.SenderDrive}})
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-	defer cancel()
-	if _, err := dev.br.ConnectOtaProvider(ctx, resumeFabricIndex, resumeCtrlNode); err != nil {
-		t.Fatalf("CASE to the peer: %v", err)
-	}
+	inBubble(t, func(t *testing.T) {
+		image := bytes.Repeat([]byte{0xA5}, 200)
+		responder := bdx.NewResponder(nil)
+		dev, peer, got := newReliableBDXHarness(t, responder)
+		responder.EnablePeerForScope(bdx.Peer{FabricIndex: resumeFabricIndex, NodeID: resumeCtrlNode}, "ota", memStorage{"image.bin": image},
+			bdx.ScopeConfig{PreferredDriverModes: []bdx.DriverMode{bdx.SenderDrive}})
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		if _, err := dev.br.ConnectOtaProvider(ctx, resumeFabricIndex, resumeCtrlNode); err != nil {
+			t.Fatalf("CASE to the peer: %v", err)
+		}
 
-	const x = 0x4343
-	init, err := bdx.Init{
-		TransferControl: bdx.TransferControl{SenderDrive: true},
-		MaxBlockSize:    64,
-		FileDesignator:  []byte("ota/image.bin"),
-	}.Encode()
-	if err != nil {
-		t.Fatal(err)
-	}
-	sendBDXAck(peer, x, true, 0, uint8(bdx.MessageReceiveInit), init)
-	accept, ok := nextBDX(ctx, got)
-	if !ok || accept.opcode != bdx.MessageReceiveAccept {
-		t.Fatalf("first answer %v (ok %t), want ReceiveAccept", accept.opcode, ok)
-	}
-	// Unacknowledged, the ReceiveAccept is retransmitted and no Block goes
-	// out.
-	for {
-		m, ok := nextBDX(ctx, got)
-		if !ok {
-			t.Fatal("the unacknowledged ReceiveAccept was not retransmitted")
+		const x = 0x4343
+		init, err := bdx.Init{
+			TransferControl: bdx.TransferControl{SenderDrive: true},
+			MaxBlockSize:    64,
+			FileDesignator:  []byte("ota/image.bin"),
+		}.Encode()
+		if err != nil {
+			t.Fatal(err)
 		}
-		if m.opcode != bdx.MessageReceiveAccept {
-			t.Fatalf("the device sent %v before the ReceiveAccept was acknowledged", m.opcode)
+		sendBDXAck(peer, x, true, 0, uint8(bdx.MessageReceiveInit), init)
+		accept, ok := nextBDX(ctx, got)
+		if !ok || accept.opcode != bdx.MessageReceiveAccept {
+			t.Fatalf("first answer %v (ok %t), want ReceiveAccept", accept.opcode, ok)
 		}
-		if m.counter == accept.counter {
+		// Unacknowledged, the ReceiveAccept is retransmitted and no Block goes
+		// out.
+		for {
+			m, ok := nextBDX(ctx, got)
+			if !ok {
+				t.Fatal("the unacknowledged ReceiveAccept was not retransmitted")
+			}
+			if m.opcode != bdx.MessageReceiveAccept {
+				t.Fatalf("the device sent %v before the ReceiveAccept was acknowledged", m.opcode)
+			}
+			if m.counter == accept.counter {
+				break
+			}
+		}
+		// The responder waits for the acknowledgement as it waits for a
+		// message: the acknowledgement is dispatched at once, not after the
+		// session's turn on the ReceiveInit ran out ([responderTurnBound]).
+		ackedAt := time.Now()
+		peer.sendSecureAck(message.ProtocolHeader{Initiator: false, ExchangeID: x, ProtocolID: mrp.SecureChannelProtocolID}, accept.counter, mrp.StandaloneAckOpcode, nil)
+		var block0 bdxSeen
+		for {
+			m, ok := nextBDX(ctx, got)
+			if !ok {
+				t.Fatal("no Block after the ReceiveAccept was acknowledged")
+			}
+			if m.opcode == bdx.MessageReceiveAccept {
+				continue // a retransmission already on its way
+			}
+			block0 = m
 			break
 		}
-	}
-	// The responder waits for the acknowledgement as it waits for a
-	// message: the acknowledgement is dispatched at once, not after the
-	// session's turn on the ReceiveInit ran out ([responderTurnBound]).
-	ackedAt := time.Now()
-	peer.sendSecureAck(message.ProtocolHeader{Initiator: false, ExchangeID: x, ProtocolID: mrp.SecureChannelProtocolID}, accept.counter, mrp.StandaloneAckOpcode, nil)
-	var block0 bdxSeen
-	for {
-		m, ok := nextBDX(ctx, got)
-		if !ok {
-			t.Fatal("no Block after the ReceiveAccept was acknowledged")
+		if blk, err := bdx.DecodeBlock(block0.payload); block0.opcode != bdx.MessageBlock || err != nil || blk.BlockCounter != 0 {
+			t.Fatalf("after the acknowledgement the device sent %v %+v (%v), want Block 0", block0.opcode, blk, err)
 		}
-		if m.opcode == bdx.MessageReceiveAccept {
-			continue // a retransmission already on its way
+		if d := time.Since(ackedAt); d > 700*time.Millisecond {
+			t.Fatalf("Block 0 left %v after the ReceiveAccept's acknowledgement, want at once", d)
 		}
-		block0 = m
-		break
-	}
-	if blk, err := bdx.DecodeBlock(block0.payload); block0.opcode != bdx.MessageBlock || err != nil || blk.BlockCounter != 0 {
-		t.Fatalf("after the acknowledgement the device sent %v %+v (%v), want Block 0", block0.opcode, blk, err)
-	}
-	if d := time.Since(ackedAt); d > 700*time.Millisecond {
-		t.Fatalf("Block 0 left %v after the ReceiveAccept's acknowledgement, want at once", d)
-	}
 
-	blockAck := bdx.CounterOnly{BlockCounter: 0}.Encode()
-	// held fails t unless Block 0 still waits for its acknowledgement: a
-	// refused BlockAck drove nothing, and Block 1, which would wait for it,
-	// is not sent.
-	held := func(what string) {
-		t.Helper()
-		if c, ok := pendingOnBDXExchange(dev, x, exchangeResponder); !ok || c != block0.counter {
-			t.Fatalf("after %s the exchange's outstanding message is %d (held %t), want Block 0's %d", what, c, ok, block0.counter)
+		blockAck := bdx.CounterOnly{BlockCounter: 0}.Encode()
+		// held fails t unless Block 0 still waits for its acknowledgement: a
+		// refused BlockAck drove nothing, and Block 1, which would wait for it,
+		// is not sent.
+		held := func(what string) {
+			t.Helper()
+			if c, ok := pendingOnBDXExchange(dev, x, exchangeResponder); !ok || c != block0.counter {
+				t.Fatalf("after %s the exchange's outstanding message is %d (held %t), want Block 0's %d", what, c, ok, block0.counter)
+			}
 		}
-	}
-	if err := dispatchBDXFrom(ctx, t, dev, peer, x, true, 0, uint8(bdx.MessageBlockAck), blockAck); !errors.Is(err, errPreviousAckMissing) {
-		t.Fatalf("a BlockAck without the Block's acknowledgement: %v, want errPreviousAckMissing", err)
-	}
-	held("a BlockAck without the Block's acknowledgement")
-	if err := dispatchBDXFrom(ctx, t, dev, peer, x, true, block0.counter+1, uint8(bdx.MessageBlockAck), blockAck); !errors.Is(err, errIncorrectAck) {
-		t.Fatalf("a BlockAck acknowledging another counter: %v, want errIncorrectAck", err)
-	}
-	held("a BlockAck acknowledging another counter")
-	if err := dispatchBDXFrom(ctx, t, dev, peer, x, true, block0.counter, uint8(bdx.MessageBlockAck), blockAck); err != nil {
-		t.Fatalf("the BlockAck that acknowledges Block 0: %v", err)
-	}
-	for {
-		m, ok := nextBDX(ctx, got)
-		if !ok {
-			t.Fatal("no Block 1 after the BlockAck that acknowledges Block 0")
+		if err := dispatchBDXFrom(ctx, t, dev, peer, x, true, 0, uint8(bdx.MessageBlockAck), blockAck); !errors.Is(err, errPreviousAckMissing) {
+			t.Fatalf("a BlockAck without the Block's acknowledgement: %v, want errPreviousAckMissing", err)
 		}
-		if m.counter == block0.counter {
-			continue
+		held("a BlockAck without the Block's acknowledgement")
+		if err := dispatchBDXFrom(ctx, t, dev, peer, x, true, block0.counter+1, uint8(bdx.MessageBlockAck), blockAck); !errors.Is(err, errIncorrectAck) {
+			t.Fatalf("a BlockAck acknowledging another counter: %v, want errIncorrectAck", err)
 		}
-		if blk, err := bdx.DecodeBlock(m.payload); err != nil || blk.BlockCounter != 1 {
-			t.Fatalf("after Block 0's BlockAck the device sent %v %+v (%v), want Block 1", m.opcode, blk, err)
+		held("a BlockAck acknowledging another counter")
+		if err := dispatchBDXFrom(ctx, t, dev, peer, x, true, block0.counter, uint8(bdx.MessageBlockAck), blockAck); err != nil {
+			t.Fatalf("the BlockAck that acknowledges Block 0: %v", err)
 		}
-		break
-	}
+		for {
+			m, ok := nextBDX(ctx, got)
+			if !ok {
+				t.Fatal("no Block 1 after the BlockAck that acknowledges Block 0")
+			}
+			if m.counter == block0.counter {
+				continue
+			}
+			if blk, err := bdx.DecodeBlock(m.payload); err != nil || blk.BlockCounter != 1 {
+				t.Fatalf("after Block 0's BlockAck the device sent %v %+v (%v), want Block 1", m.opcode, blk, err)
+			}
+			break
+		}
+	})
 }
 
 // TestBDXInitiatedExchangeWaitsAndRefuses (review II, phase 7, decision
@@ -231,68 +233,70 @@ func TestBDXBlockWaitsForTheAcceptsAck(t *testing.T) {
 // returns with its acknowledgement) and :521-534 at db021da0.
 func TestBDXInitiatedExchangeWaitsAndRefuses(t *testing.T) {
 	t.Parallel()
-	dev, peer, got := newReliableBDXHarness(t, nil)
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-	defer cancel()
-	s, err := dev.br.ConnectOtaProvider(ctx, resumeFabricIndex, resumeCtrlNode)
-	if err != nil {
-		t.Fatalf("CASE to the peer: %v", err)
-	}
-	ex, err := s.OpenExchange(ctx)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = ex.Close() }()
-	if err := ex.Send(ctx, bdx.ProtocolID, uint8(bdx.MessageSendInit), []byte{0x01}); err != nil {
-		t.Fatalf("SendInit: %v", err)
-	}
-	sendInit, ok := nextBDX(ctx, got)
-	if !ok || sendInit.opcode != bdx.MessageSendInit {
-		t.Fatalf("the peer got %v (ok %t), want SendInit", sendInit.opcode, ok)
-	}
-	xid := ex.(*initiatedSecureExchange).exchangeID
-
-	second := make(chan error, 1)
-	go func() { second <- ex.Send(ctx, bdx.ProtocolID, uint8(bdx.MessageBlockQuery), []byte{0x02}) }()
-	tr := dev.br.outboundReliable
-	// The second Send waits once the tracker holds its wake channel.
-	waitFor(t, "the second Send's wait on the SendInit", func() bool {
-		tr.mu.Lock()
-		defer tr.mu.Unlock()
-		return len(tr.freed) == 1
-	})
-	select {
-	case err := <-second:
-		t.Fatalf("a second Send returned (%v) while the SendInit waits for its acknowledgement", err)
-	default:
-	}
-
-	queued := func() int { return len(ex.(*initiatedSecureExchange).in) }
-	if err := dispatchBDXFrom(ctx, t, dev, peer, xid, false, 0, uint8(bdx.MessageSendAccept), []byte{0x03}); !errors.Is(err, errPreviousAckMissing) || queued() != 0 {
-		t.Fatalf("a SendAccept without the SendInit's acknowledgement: %v, %d queued; want errPreviousAckMissing, none", err, queued())
-	}
-	if err := dispatchBDXFrom(ctx, t, dev, peer, xid, false, sendInit.counter+1, uint8(bdx.MessageSendAccept), []byte{0x03}); !errors.Is(err, errIncorrectAck) || queued() != 0 {
-		t.Fatalf("a SendAccept acknowledging another counter: %v, %d queued; want errIncorrectAck, none", err, queued())
-	}
-	select {
-	case err := <-second:
-		t.Fatalf("the second Send returned (%v) on a refused answer", err)
-	default:
-	}
-	if err := dispatchBDXFrom(ctx, t, dev, peer, xid, false, sendInit.counter, uint8(bdx.MessageSendAccept), []byte{0x03}); err != nil {
-		t.Fatalf("the acknowledging SendAccept: %v", err)
-	}
-	if m, err := ex.Receive(ctx); err != nil || bdx.MessageType(m.Opcode) != bdx.MessageSendAccept {
-		t.Fatalf("the acknowledging SendAccept: %+v, %v", m, err)
-	}
-	select {
-	case err := <-second:
+	inBubble(t, func(t *testing.T) {
+		dev, peer, got := newReliableBDXHarness(t, nil)
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		s, err := dev.br.ConnectOtaProvider(ctx, resumeFabricIndex, resumeCtrlNode)
 		if err != nil {
-			t.Fatalf("the second Send: %v", err)
+			t.Fatalf("CASE to the peer: %v", err)
 		}
-	case <-ctx.Done():
-		t.Fatal("the second Send still waits after the SendInit was acknowledged")
-	}
+		ex, err := s.OpenExchange(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer func() { _ = ex.Close() }()
+		if err := ex.Send(ctx, bdx.ProtocolID, uint8(bdx.MessageSendInit), []byte{0x01}); err != nil {
+			t.Fatalf("SendInit: %v", err)
+		}
+		sendInit, ok := nextBDX(ctx, got)
+		if !ok || sendInit.opcode != bdx.MessageSendInit {
+			t.Fatalf("the peer got %v (ok %t), want SendInit", sendInit.opcode, ok)
+		}
+		xid := ex.(*initiatedSecureExchange).exchangeID
+
+		second := make(chan error, 1)
+		go func() { second <- ex.Send(ctx, bdx.ProtocolID, uint8(bdx.MessageBlockQuery), []byte{0x02}) }()
+		tr := dev.br.outboundReliable
+		// The second Send waits once the tracker holds its wake channel.
+		settle(t, "the second Send's wait on the SendInit", func() bool {
+			tr.mu.Lock()
+			defer tr.mu.Unlock()
+			return len(tr.freed) == 1
+		})
+		select {
+		case err := <-second:
+			t.Fatalf("a second Send returned (%v) while the SendInit waits for its acknowledgement", err)
+		default:
+		}
+
+		queued := func() int { return len(ex.(*initiatedSecureExchange).in) }
+		if err := dispatchBDXFrom(ctx, t, dev, peer, xid, false, 0, uint8(bdx.MessageSendAccept), []byte{0x03}); !errors.Is(err, errPreviousAckMissing) || queued() != 0 {
+			t.Fatalf("a SendAccept without the SendInit's acknowledgement: %v, %d queued; want errPreviousAckMissing, none", err, queued())
+		}
+		if err := dispatchBDXFrom(ctx, t, dev, peer, xid, false, sendInit.counter+1, uint8(bdx.MessageSendAccept), []byte{0x03}); !errors.Is(err, errIncorrectAck) || queued() != 0 {
+			t.Fatalf("a SendAccept acknowledging another counter: %v, %d queued; want errIncorrectAck, none", err, queued())
+		}
+		select {
+		case err := <-second:
+			t.Fatalf("the second Send returned (%v) on a refused answer", err)
+		default:
+		}
+		if err := dispatchBDXFrom(ctx, t, dev, peer, xid, false, sendInit.counter, uint8(bdx.MessageSendAccept), []byte{0x03}); err != nil {
+			t.Fatalf("the acknowledging SendAccept: %v", err)
+		}
+		if m, err := ex.Receive(ctx); err != nil || bdx.MessageType(m.Opcode) != bdx.MessageSendAccept {
+			t.Fatalf("the acknowledging SendAccept: %+v, %v", m, err)
+		}
+		select {
+		case err := <-second:
+			if err != nil {
+				t.Fatalf("the second Send: %v", err)
+			}
+		case <-ctx.Done():
+			t.Fatal("the second Send still waits after the SendInit was acknowledged")
+		}
+	})
 }
 
 // TestWaitExchangeFreeEndsOnGiveUpAndExchangeEnd (review II, phase 7,
@@ -378,53 +382,55 @@ func TestWaitExchangeFreeEndsOnGiveUpAndExchangeEnd(t *testing.T) {
 // returns an error and puts nothing on the wire.
 func TestBDXSendAfterAGiveUpSendsNothing(t *testing.T) {
 	t.Parallel()
-	dev, _, got := newReliableBDXHarness(t, nil)
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-	defer cancel()
-	s, err := dev.br.ConnectOtaProvider(ctx, resumeFabricIndex, resumeCtrlNode)
-	if err != nil {
-		t.Fatalf("CASE to the peer: %v", err)
-	}
-	ex, err := s.OpenExchange(ctx)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = ex.Close() }()
-	if err := ex.Send(ctx, bdx.ProtocolID, uint8(bdx.MessageSendInit), []byte{0x01}); err != nil {
-		t.Fatalf("SendInit: %v", err)
-	}
-	if m, ok := nextBDX(ctx, got); !ok || m.opcode != bdx.MessageSendInit {
-		t.Fatalf("the peer got %v (ok %t), want SendInit", m.opcode, ok)
-	}
-	second := make(chan error, 1)
-	go func() { second <- ex.Send(ctx, bdx.ProtocolID, uint8(bdx.MessageBlockQuery), []byte{0x02}) }()
-	tr := dev.br.outboundReliable
-	// The second Send waits once the tracker holds its wake channel.
-	waitFor(t, "the second Send's wait on the SendInit", func() bool {
-		tr.mu.Lock()
-		defer tr.mu.Unlock()
-		return len(tr.freed) == 1
-	})
-	tr.mu.Lock()
-	for _, e := range tr.pending {
-		e.retries = mrp.MaxRetransmissions
-		e.nextSendAt = time.Time{}
-	}
-	tr.mu.Unlock()
-	dev.br.tickOutboundReliable(tr, time.Now())
-	select {
-	case err := <-second:
-		if err == nil {
-			t.Fatal("the Send waiting on the given-up SendInit returned nil")
+	inBubble(t, func(t *testing.T) {
+		dev, _, got := newReliableBDXHarness(t, nil)
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		s, err := dev.br.ConnectOtaProvider(ctx, resumeFabricIndex, resumeCtrlNode)
+		if err != nil {
+			t.Fatalf("CASE to the peer: %v", err)
 		}
-	case <-ctx.Done():
-		t.Fatal("the Send waiting on the given-up SendInit did not end")
-	}
-	// Every reliable message is tracked before it is sent: none tracked
-	// is none sent.
-	if c, ok := pendingOnBDXExchange(dev, ex.(*initiatedSecureExchange).exchangeID, exchangeInitiator); ok {
-		t.Fatalf("after the give-up the device tracked message %d on the exchange", c)
-	}
+		ex, err := s.OpenExchange(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer func() { _ = ex.Close() }()
+		if err := ex.Send(ctx, bdx.ProtocolID, uint8(bdx.MessageSendInit), []byte{0x01}); err != nil {
+			t.Fatalf("SendInit: %v", err)
+		}
+		if m, ok := nextBDX(ctx, got); !ok || m.opcode != bdx.MessageSendInit {
+			t.Fatalf("the peer got %v (ok %t), want SendInit", m.opcode, ok)
+		}
+		second := make(chan error, 1)
+		go func() { second <- ex.Send(ctx, bdx.ProtocolID, uint8(bdx.MessageBlockQuery), []byte{0x02}) }()
+		tr := dev.br.outboundReliable
+		// The second Send waits once the tracker holds its wake channel.
+		settle(t, "the second Send's wait on the SendInit", func() bool {
+			tr.mu.Lock()
+			defer tr.mu.Unlock()
+			return len(tr.freed) == 1
+		})
+		tr.mu.Lock()
+		for _, e := range tr.pending {
+			e.retries = mrp.MaxRetransmissions
+			e.nextSendAt = time.Time{}
+		}
+		tr.mu.Unlock()
+		dev.br.tickOutboundReliable(tr, time.Now())
+		select {
+		case err := <-second:
+			if err == nil {
+				t.Fatal("the Send waiting on the given-up SendInit returned nil")
+			}
+		case <-ctx.Done():
+			t.Fatal("the Send waiting on the given-up SendInit did not end")
+		}
+		// Every reliable message is tracked before it is sent: none tracked
+		// is none sent.
+		if c, ok := pendingOnBDXExchange(dev, ex.(*initiatedSecureExchange).exchangeID, exchangeInitiator); ok {
+			t.Fatalf("after the give-up the device tracked message %d on the exchange", c)
+		}
+	})
 }
 
 // TestBDXSendAfterAGiveUpBeforeTheExchangeEndsSendsNothing (review II,
@@ -438,47 +444,49 @@ func TestBDXSendAfterAGiveUpSendsNothing(t *testing.T) {
 // db021da0).
 func TestBDXSendAfterAGiveUpBeforeTheExchangeEndsSendsNothing(t *testing.T) {
 	t.Parallel()
-	dev, _, got := newReliableBDXHarness(t, nil)
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-	defer cancel()
-	s, err := dev.br.ConnectOtaProvider(ctx, resumeFabricIndex, resumeCtrlNode)
-	if err != nil {
-		t.Fatalf("CASE to the peer: %v", err)
-	}
-	ex, err := s.OpenExchange(ctx)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = ex.Close() }()
-	if err := ex.Send(ctx, bdx.ProtocolID, uint8(bdx.MessageSendInit), []byte{0x01}); err != nil {
-		t.Fatalf("SendInit: %v", err)
-	}
-	if m, ok := nextBDX(ctx, got); !ok || m.opcode != bdx.MessageSendInit {
-		t.Fatalf("the peer got %v (ok %t), want SendInit", m.opcode, ok)
-	}
-	// The tracker's give-up alone: its result is not handed to the bridge,
-	// so the exchange is not ended — the window between the two.
-	// The entry is due only for this test's tick: a pump tick on the real
-	// clock in between would give it up and end the exchange, closing the
-	// window.
-	tr := dev.br.outboundReliable
-	due := time.Now().Add(time.Hour)
-	tr.mu.Lock()
-	for _, e := range tr.pending {
-		e.retries = mrp.MaxRetransmissions
-		e.nextSendAt = due
-	}
-	tr.mu.Unlock()
-	tr.Tick(due, func(net.Addr, []byte) error { return nil })
-	if ex.(*initiatedSecureExchange).ended() {
-		t.Fatal("the exchange ended; the test needs the window before its end")
-	}
-	if err := ex.Send(ctx, bdx.ProtocolID, uint8(bdx.MessageBlockQuery), []byte{0x02}); !errors.Is(err, mrp.ErrMaxRetransmissionsReached) {
-		t.Fatalf("a Send after the give-up: %v, want ErrMaxRetransmissionsReached", err)
-	}
-	// Every reliable message is tracked before it is sent: none tracked
-	// is none sent.
-	if c, ok := pendingOnBDXExchange(dev, ex.(*initiatedSecureExchange).exchangeID, exchangeInitiator); ok {
-		t.Fatalf("after the give-up the device tracked message %d on the exchange", c)
-	}
+	inBubble(t, func(t *testing.T) {
+		dev, _, got := newReliableBDXHarness(t, nil)
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		s, err := dev.br.ConnectOtaProvider(ctx, resumeFabricIndex, resumeCtrlNode)
+		if err != nil {
+			t.Fatalf("CASE to the peer: %v", err)
+		}
+		ex, err := s.OpenExchange(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer func() { _ = ex.Close() }()
+		if err := ex.Send(ctx, bdx.ProtocolID, uint8(bdx.MessageSendInit), []byte{0x01}); err != nil {
+			t.Fatalf("SendInit: %v", err)
+		}
+		if m, ok := nextBDX(ctx, got); !ok || m.opcode != bdx.MessageSendInit {
+			t.Fatalf("the peer got %v (ok %t), want SendInit", m.opcode, ok)
+		}
+		// The tracker's give-up alone: its result is not handed to the bridge,
+		// so the exchange is not ended — the window between the two.
+		// The entry is due only for this test's tick: a pump tick on the real
+		// clock in between would give it up and end the exchange, closing the
+		// window.
+		tr := dev.br.outboundReliable
+		due := time.Now().Add(time.Hour)
+		tr.mu.Lock()
+		for _, e := range tr.pending {
+			e.retries = mrp.MaxRetransmissions
+			e.nextSendAt = due
+		}
+		tr.mu.Unlock()
+		tr.Tick(due, func(net.Addr, []byte) error { return nil })
+		if ex.(*initiatedSecureExchange).ended() {
+			t.Fatal("the exchange ended; the test needs the window before its end")
+		}
+		if err := ex.Send(ctx, bdx.ProtocolID, uint8(bdx.MessageBlockQuery), []byte{0x02}); !errors.Is(err, mrp.ErrMaxRetransmissionsReached) {
+			t.Fatalf("a Send after the give-up: %v, want ErrMaxRetransmissionsReached", err)
+		}
+		// Every reliable message is tracked before it is sent: none tracked
+		// is none sent.
+		if c, ok := pendingOnBDXExchange(dev, ex.(*initiatedSecureExchange).exchangeID, exchangeInitiator); ok {
+			t.Fatalf("after the give-up the device tracked message %d on the exchange", c)
+		}
+	})
 }

@@ -17,7 +17,7 @@ import (
 // parallel load the loopback ports of closed sockets are handed out again,
 // and a datagram from another test's bridge reaching the new holder would
 // show here as a source that is not the expected one (issue #654).
-func strayDatagram(conn *net.UDPConn, src *net.UDPAddr, want string, datagram []byte) string {
+func strayDatagram(conn deadlineConn, src *net.UDPAddr, want string, datagram []byte) string {
 	s := fmt.Sprintf("from %v, expected from %s, at %v, %d bytes", src, want, conn.LocalAddr(), len(datagram))
 	if src != nil && src.String() != want {
 		s += ", NOT FROM THE EXPECTED SENDER"

@@ -34,15 +34,7 @@ func newHeardRig(t *testing.T) *heardRig {
 	dev := startResumeDevice(t, newMemSubscriptionStore(), func(br *Bridge, _ *operational.Manager) {
 		br.AttachAckTracker(mrp.NewAckTracker(0))
 	})
-	silent, err := net.ListenPacket("udp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = silent.Close() })
-	peerAddr, ok := silent.LocalAddr().(*net.UDPAddr)
-	if !ok {
-		t.Fatalf("peer address %T", silent.LocalAddr())
-	}
+	peerAddr := silentPeer(t)
 	const sid = uint16(0x0E01)
 	keys := peerLossKeys(t)
 	// The device initiated the session: it seals with I2R, the peer with R2I.
@@ -141,31 +133,35 @@ func TestInitiatedExchangePeerLossDeclarationParity(t *testing.T) {
 	t.Parallel()
 	t.Run("send()/declares peer lost when exchange has received no messages", func(t *testing.T) {
 		t.Parallel()
-		r := newHeardRig(t)
-		r.giveUp(t)
-		if _, err := r.dev.sessions.Get(r.sid); !errors.Is(err, operational.ErrSessionNotFound) {
-			t.Errorf("session %#x after a give-up on an exchange that heard nothing: %v, want ErrSessionNotFound", r.sid, err)
-		}
-		r.requireFailed(t)
+		inBubble(t, func(t *testing.T) {
+			r := newHeardRig(t)
+			r.giveUp(t)
+			if _, err := r.dev.sessions.Get(r.sid); !errors.Is(err, operational.ErrSessionNotFound) {
+				t.Errorf("session %#x after a give-up on an exchange that heard nothing: %v, want ErrSessionNotFound", r.sid, err)
+			}
+			r.requireFailed(t)
+		})
 	})
 	t.Run("send()/does not declare peer lost when exchange already received at least one message", func(t *testing.T) {
 		t.Parallel()
-		r := newHeardRig(t)
-		// The peer acknowledges the first message: the exchange heard from it.
-		r.standaloneAck(t, r.lastSentCounter(t))
-		r.dev.br.mu.RLock()
-		outbound := r.dev.br.outboundReliable
-		r.dev.br.mu.RUnlock()
-		if c, pending := outbound.pendingOnExchange(r.sid, r.ex.exchangeID, exchangeInitiator); pending {
-			t.Fatalf("message %d still waits for its acknowledgement after the peer's standalone ack", c)
-		}
-		if err := r.ex.Send(context.Background(), im.InteractionModelProtocolID, im.OpcodeInvokeRequest, []byte{0x15, 0x18}); err != nil {
-			t.Fatalf("second Send: %v", err)
-		}
-		r.giveUp(t)
-		if _, err := r.dev.sessions.Get(r.sid); err != nil {
-			t.Errorf("session %#x closed by a give-up on an exchange the peer answered: %v", r.sid, err)
-		}
-		r.requireFailed(t)
+		inBubble(t, func(t *testing.T) {
+			r := newHeardRig(t)
+			// The peer acknowledges the first message: the exchange heard from it.
+			r.standaloneAck(t, r.lastSentCounter(t))
+			r.dev.br.mu.RLock()
+			outbound := r.dev.br.outboundReliable
+			r.dev.br.mu.RUnlock()
+			if c, pending := outbound.pendingOnExchange(r.sid, r.ex.exchangeID, exchangeInitiator); pending {
+				t.Fatalf("message %d still waits for its acknowledgement after the peer's standalone ack", c)
+			}
+			if err := r.ex.Send(context.Background(), im.InteractionModelProtocolID, im.OpcodeInvokeRequest, []byte{0x15, 0x18}); err != nil {
+				t.Fatalf("second Send: %v", err)
+			}
+			r.giveUp(t)
+			if _, err := r.dev.sessions.Get(r.sid); err != nil {
+				t.Errorf("session %#x closed by a give-up on an exchange the peer answered: %v", r.sid, err)
+			}
+			r.requireFailed(t)
+		})
 	})
 }

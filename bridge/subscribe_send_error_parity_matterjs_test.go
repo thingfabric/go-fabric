@@ -12,10 +12,10 @@ package bridge
 import (
 	"context"
 	"fmt"
-	"net"
 	"sync"
 	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"thingfabric.dev/go-fabric/contract"
@@ -166,21 +166,15 @@ func newUndeliveredReportRig(t *testing.T, base uint16) *undeliveredReportRig {
 	})
 	r := &undeliveredReportRig{dev: dev, reportSID: base, siblingSID: base + 1, graceful: &atomic.Int32{}}
 	dev.sessions.SetGracefulCloseNotifier(func(uint16, *channel.Session) { r.graceful.Add(1) })
-	silent, err := net.ListenPacket("udp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = silent.Close() })
-	peerAddr, ok := silent.LocalAddr().(*net.UDPAddr)
-	if !ok {
-		t.Fatalf("peer address %T", silent.LocalAddr())
-	}
+	// The silent peer: a socket nobody reads.
+	peerAddr := memPeer(t).UDPAddr()
 	for _, sid := range []uint16{r.reportSID, r.siblingSID} {
 		if _, err := sessionseam.OpenAt(dev.sessions, sid, false, resumeFabricIndex, resumeDeviceNode, resumeCtrlNode, sid+0x100, nil, peerLossKeys(t)); err != nil {
 			t.Fatal(err)
 		}
 		dev.br.sessionPeerAddrs.Store(sid, peerAddr)
 	}
+	var err error
 	r.sub, err = dev.subs.Subscribe(subscription.SubscribeArgs{
 		FabricIndex: resumeFabricIndex, PeerNodeID: resumeCtrlNode, SessionID: r.reportSID,
 		MaxIntervalCeiling: 3600, KeepSubscriptions: true,
@@ -231,7 +225,7 @@ func (r *undeliveredReportRig) reportPaths(t *testing.T, paths []im.ConcreteAttr
 func (r *undeliveredReportRig) answer(t *testing.T, status im.StatusCode) {
 	t.Helper()
 	var key mrp.ExchangeKey
-	waitFor(t, "a report waiting for its StatusResponse", func() bool {
+	settle(t, "a report waiting for its StatusResponse", func() bool {
 		found := false
 		r.dev.br.routing.statusResponseWaits.Range(func(k, _ any) bool {
 			if ek, ok := k.(mrp.ExchangeKey); ok && ek.SessionID == r.reportSID && ek.Initiator {
@@ -251,7 +245,7 @@ func (r *undeliveredReportRig) answer(t *testing.T, status im.StatusCode) {
 // report is seen waiting and before the answer goes in.
 func (r *undeliveredReportRig) answerChecked(t *testing.T, status im.StatusCode, before func()) {
 	t.Helper()
-	waitFor(t, "a report waiting for its StatusResponse", func() bool {
+	settle(t, "a report waiting for its StatusResponse", func() bool {
 		found := false
 		r.dev.br.routing.statusResponseWaits.Range(func(k, _ any) bool {
 			ek, ok := k.(mrp.ExchangeKey)
@@ -265,14 +259,19 @@ func (r *undeliveredReportRig) answerChecked(t *testing.T, status im.StatusCode,
 }
 
 // pending waits for the subscription's next report to be tracked for
-// retransmission and returns the counter of its message. After a failed
+// retransmission and returns the counter of its message. It waits until
+// the bubble settled: the report is tracked before its reporter records
+// it as the subscription's ([Bridge.recordOngoingReport]), and a message
+// given up in between is settled on the reporter's goroutine rather than
+// the caller's — the cause of "subscription still open after 3 failed
+// updates" while this rig polled on the wall clock (#654). After a failed
 // update it is the device's subscription engine that sends it, with what
 // the failed report owed: nothing else is due (no change, the keep-alive
 // half an hour away).
 func (r *undeliveredReportRig) pending(t *testing.T) uint32 {
 	t.Helper()
 	var counter uint32
-	waitFor(t, "a report tracked for retransmission", func() bool {
+	settle(t, "a report tracked for retransmission", func() bool {
 		r.outbound.mu.Lock()
 		defer r.outbound.mu.Unlock()
 		for key := range r.outbound.pending {
@@ -286,12 +285,15 @@ func (r *undeliveredReportRig) pending(t *testing.T) uint32 {
 	return counter
 }
 
-// exhaust drives every tracked message past its last retransmission.
+// exhaust drives every tracked message past its last retransmission and
+// lets the bubble settle, so the reporter the give-up woke has finished
+// before the caller looks.
 func (r *undeliveredReportRig) exhaust() {
 	now := time.Now()
 	for i := 0; i <= mrp.MaxRetransmissions+1; i++ {
 		r.dev.br.tickOutboundReliable(r.outbound, now.Add(time.Duration(i+1)*time.Hour))
 	}
+	synctest.Wait()
 }
 
 // sessionsKept fails the test when a session of the subscriber was closed
@@ -319,25 +321,27 @@ func (r *undeliveredReportRig) sessionsKept(t *testing.T, when string) {
 // is sent.
 func TestUndeliveredReportIsOneFailedUpdateParity(t *testing.T) {
 	t.Parallel()
-	r := newUndeliveredReportRig(t, 0x1401)
-	r.report(t)
-	for failed := 1; failed <= 3; failed++ {
-		if failed > 1 {
-			// The failed update's data is owed, not due: a change starts
-			// the next update, which carries it (F-db021da0-3).
-			r.dev.subs.OnAttributeChanged(undeliveredReportPath)
+	inBubble(t, func(t *testing.T) {
+		r := newUndeliveredReportRig(t, 0x1401)
+		r.report(t)
+		for failed := 1; failed <= 3; failed++ {
+			if failed > 1 {
+				// The failed update's data is owed, not due: a change starts
+				// the next update, which carries it (F-db021da0-3).
+				r.dev.subs.OnAttributeChanged(undeliveredReportPath)
+			}
+			r.pending(t)
+			r.exhaust()
+			r.sessionsKept(t, fmt.Sprintf("after %d failed updates", failed))
+			_, err := r.dev.subs.Get(r.sub.ID)
+			if failed < 3 && err != nil {
+				t.Fatalf("subscription ended after %d failed updates, want after 3: %v", failed, err)
+			}
+			if failed == 3 && err == nil {
+				t.Fatal("subscription still open after 3 failed updates")
+			}
 		}
-		r.pending(t)
-		r.exhaust()
-		r.sessionsKept(t, fmt.Sprintf("after %d failed updates", failed))
-		_, err := r.dev.subs.Get(r.sub.ID)
-		if failed < 3 && err != nil {
-			t.Fatalf("subscription ended after %d failed updates, want after 3: %v", failed, err)
-		}
-		if failed == 3 && err == nil {
-			t.Fatal("subscription still open after 3 failed updates")
-		}
-	}
+	})
 }
 
 // TestDeliveredReportRestartsTheFailedUpdateCount: a report the peer
@@ -350,40 +354,42 @@ func TestUndeliveredReportIsOneFailedUpdateParity(t *testing.T) {
 // nothing (F-db021da0-36).
 func TestDeliveredReportRestartsTheFailedUpdateCount(t *testing.T) {
 	t.Parallel()
-	r := newUndeliveredReportRig(t, 0x1501)
-	r.report(t)
-	for range 2 {
-		r.pending(t)
-		r.exhaust()
-		// The failed update's data is owed, not due: a change starts
-		// the next update (F-db021da0-3).
-		r.dev.subs.OnAttributeChanged(undeliveredReportPath)
-	}
-	counter := r.pending(t)
-	if !r.outbound.Ack(r.reportSID, counter) {
-		t.Fatal("the report's acknowledgement found no entry")
-	}
-	r.dev.br.releaseReportCounter(r.reportSID, counter)
-	if raw, _ := r.dev.br.subSendErrorCount.Load(r.sub.ID); raw != 2 {
-		t.Fatalf("failed updates after the acknowledgement: %v, want still 2 — an acknowledgement delivers nothing", raw)
-	}
-	r.answer(t, im.StatusSuccess)
-	waitFor(t, "the delivered update", func() bool {
-		_, counted := r.dev.br.subSendErrorCount.Load(r.sub.ID)
-		return !counted
-	})
-	r.report(t)
-	for i := range 2 {
-		r.pending(t)
-		r.exhaust()
-		if i == 0 {
+	inBubble(t, func(t *testing.T) {
+		r := newUndeliveredReportRig(t, 0x1501)
+		r.report(t)
+		for range 2 {
+			r.pending(t)
+			r.exhaust()
+			// The failed update's data is owed, not due: a change starts
+			// the next update (F-db021da0-3).
 			r.dev.subs.OnAttributeChanged(undeliveredReportPath)
 		}
-	}
-	if _, err := r.dev.subs.Get(r.sub.ID); err != nil {
-		t.Fatalf("subscription ended after two failed updates following a delivered one: %v", err)
-	}
-	r.sessionsKept(t, "after a delivered and four failed updates")
+		counter := r.pending(t)
+		if !r.outbound.Ack(r.reportSID, counter) {
+			t.Fatal("the report's acknowledgement found no entry")
+		}
+		r.dev.br.releaseReportCounter(r.reportSID, counter)
+		if raw, _ := r.dev.br.subSendErrorCount.Load(r.sub.ID); raw != 2 {
+			t.Fatalf("failed updates after the acknowledgement: %v, want still 2 — an acknowledgement delivers nothing", raw)
+		}
+		r.answer(t, im.StatusSuccess)
+		settle(t, "the delivered update", func() bool {
+			_, counted := r.dev.br.subSendErrorCount.Load(r.sub.ID)
+			return !counted
+		})
+		r.report(t)
+		for i := range 2 {
+			r.pending(t)
+			r.exhaust()
+			if i == 0 {
+				r.dev.subs.OnAttributeChanged(undeliveredReportPath)
+			}
+		}
+		if _, err := r.dev.subs.Get(r.sub.ID); err != nil {
+			t.Fatalf("subscription ended after two failed updates following a delivered one: %v", err)
+		}
+		r.sessionsKept(t, "after a delivered and four failed updates")
+	})
 }
 
 // inFlight counts the subscription's report messages that wait for the
@@ -411,35 +417,37 @@ func (r *undeliveredReportRig) inFlight() int {
 // :346-357, :537-543, :610-622).
 func TestOneReportInFlightUntilItsStatusResponseParity(t *testing.T) {
 	t.Parallel()
-	r := newUndeliveredReportRig(t, 0x1601)
-	r.dev.subs.OnAttributeChanged(undeliveredReportPath)
-	first := r.pending(t)
-	if !r.outbound.Ack(r.reportSID, first) {
-		t.Fatal("the report's acknowledgement found no entry")
-	}
-	r.dev.br.releaseReportCounter(r.reportSID, first)
-	for range 3 {
+	inBubble(t, func(t *testing.T) {
+		r := newUndeliveredReportRig(t, 0x1601)
 		r.dev.subs.OnAttributeChanged(undeliveredReportPath)
-	}
-	// Ticks well past the subscription's floor, with the first report
-	// acknowledged and unanswered: a tick starts no report of a
-	// subscription whose report is in flight.
-	now := time.Now()
-	for i := range 3 {
-		r.dev.subs.Tick(context.Background(), now.Add(time.Duration(i+1)*10*time.Second))
-	}
-	if n := r.inFlight(); n != 0 {
-		t.Fatalf("%d reports sent while the first waits for its StatusResponse, want none", n)
-	}
-	r.answer(t, im.StatusSuccess)
-	if second := r.pending(t); second == first {
-		t.Fatal("no next report after the StatusResponse")
-	}
-	r.dev.subs.Tick(context.Background(), now.Add(time.Minute))
-	if n := r.inFlight(); n != 1 {
-		t.Fatalf("%d reports after the answer, want the changes in one", n)
-	}
-	r.sessionsKept(t, "after a delivered update")
+		first := r.pending(t)
+		if !r.outbound.Ack(r.reportSID, first) {
+			t.Fatal("the report's acknowledgement found no entry")
+		}
+		r.dev.br.releaseReportCounter(r.reportSID, first)
+		for range 3 {
+			r.dev.subs.OnAttributeChanged(undeliveredReportPath)
+		}
+		// Ticks well past the subscription's floor, with the first report
+		// acknowledged and unanswered: a tick starts no report of a
+		// subscription whose report is in flight.
+		now := time.Now()
+		for i := range 3 {
+			r.dev.subs.Tick(context.Background(), now.Add(time.Duration(i+1)*10*time.Second))
+		}
+		if n := r.inFlight(); n != 0 {
+			t.Fatalf("%d reports sent while the first waits for its StatusResponse, want none", n)
+		}
+		r.answer(t, im.StatusSuccess)
+		if second := r.pending(t); second == first {
+			t.Fatal("no next report after the StatusResponse")
+		}
+		r.dev.subs.Tick(context.Background(), now.Add(time.Minute))
+		if n := r.inFlight(); n != 1 {
+			t.Fatalf("%d reports after the answer, want the changes in one", n)
+		}
+		r.sessionsKept(t, "after a delivered update")
+	})
 }
 
 // TestRefusedReportEndsTheSubscriptionParity: a report the peer answers
@@ -452,18 +460,20 @@ func TestRefusedReportEndsTheSubscriptionParity(t *testing.T) {
 	for _, status := range []im.StatusCode{im.StatusInvalidSubscription, im.StatusFailure, im.StatusBusy} {
 		t.Run(status.String(), func(t *testing.T) {
 			t.Parallel()
-			r := newUndeliveredReportRig(t, 0x1701)
-			r.report(t)
-			r.pending(t)
-			r.answer(t, status)
-			waitFor(t, "the subscription's end", func() bool {
-				_, err := r.dev.subs.Get(r.sub.ID)
-				return err != nil
+			inBubble(t, func(t *testing.T) {
+				r := newUndeliveredReportRig(t, 0x1701)
+				r.report(t)
+				r.pending(t)
+				r.answer(t, status)
+				settle(t, "the subscription's end", func() bool {
+					_, err := r.dev.subs.Get(r.sub.ID)
+					return err != nil
+				})
+				if _, counted := r.dev.br.subSendErrorCount.Load(r.sub.ID); counted {
+					t.Error("a refused report counted as a failed update")
+				}
+				r.sessionsKept(t, "after the refusal")
 			})
-			if _, counted := r.dev.br.subSendErrorCount.Load(r.sub.ID); counted {
-				t.Error("a refused report counted as a failed update")
-			}
-			r.sessionsKept(t, "after the refusal")
 		})
 	}
 }
@@ -476,21 +486,23 @@ func TestRefusedReportEndsTheSubscriptionParity(t *testing.T) {
 // (InteractionMessenger.ts:838-845).
 func TestKeepAliveWaitsForItsStatusResponseParity(t *testing.T) {
 	t.Parallel()
-	r := newUndeliveredReportRig(t, 0x1801)
-	done := r.reportPaths(t, nil)
-	counter := r.pending(t)
-	if !r.outbound.Ack(r.reportSID, counter) {
-		t.Fatal("the keep-alive's acknowledgement found no entry")
-	}
-	r.dev.br.releaseReportCounter(r.reportSID, counter)
-	// The keep-alive's reporter waits for its StatusResponse (answer
-	// finds the wait) and has not returned on the acknowledgement.
-	r.answerChecked(t, im.StatusSuccess, func() {
-		select {
-		case <-done:
-			t.Fatal("the keep-alive's reporter returned before its StatusResponse")
-		default:
+	inBubble(t, func(t *testing.T) {
+		r := newUndeliveredReportRig(t, 0x1801)
+		done := r.reportPaths(t, nil)
+		counter := r.pending(t)
+		if !r.outbound.Ack(r.reportSID, counter) {
+			t.Fatal("the keep-alive's acknowledgement found no entry")
 		}
+		r.dev.br.releaseReportCounter(r.reportSID, counter)
+		// The keep-alive's reporter waits for its StatusResponse (answer
+		// finds the wait) and has not returned on the acknowledgement.
+		r.answerChecked(t, im.StatusSuccess, func() {
+			select {
+			case <-done:
+				t.Fatal("the keep-alive's reporter returned before its StatusResponse")
+			default:
+			}
+		})
+		<-done // a reporter that never returns fails the test by its timeout
 	})
-	<-done // a reporter that never returns fails the test by its timeout
 }
