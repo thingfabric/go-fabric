@@ -10,7 +10,13 @@ pseudo-version of `main`.
 
 ## [Unreleased]
 
+### Added
+
+- `fabrictest.FailNodeLoad(tb, cfg, nodeID)` (issue 639): leaves a stored client node in the database of a `controller.Config` so that the next `controller.New` on it loads the node unavailable — kept with its stored address (`client.Registry.GetByAddress` finds it), not commissioned, its `LoadError` wrapping `client.ErrLoadFailed`. A host test reaches the path for a node that failed to load (`client.Registry.Forget`) with the facade and `fabrictest` only; it works on a configuration from `Site.ControllerConfig` or the host's own, sealed or not.
+
 ### Changed
+
+- `fabrictest.Site.ControllerConfig` fails the test when `ControllerOptions.Registry` is set (issue 639). It dropped the option silently before: a `controller.Config` carries the registry's node template and hooks only (`Node`, `HooksFor`), which the caller sets on the returned configuration. `Site.AddController` applies the option as before.
 
 - CI (`chiptool.yml`, issue 651): the job "chip-tool verdicts on the base commit" also takes a nightly or dispatched run on a first-parent ancestor of a release pull request's base commit, when the base commit changes documentation only from it (the `docs_only` pattern of the job "code touched", which now publishes it), up to 20 commits back. A release's two pull requests — release, then nested release — no longer need a second full dispatch for one code tree; the error names the commits it looked at and where it stopped.
 - `ble/bluez`, `ble/esphome`, `wifi/wpasupplicant`: the nested modules require go-fabric `v0.30.0` (was `v0.27.0`) and are tagged `ble/bluez/v0.30.0`, `ble/esphome/v0.30.0` and `wifi/wpasupplicant/v0.30.0` at this commit (decision 775); `examples/ble-wifi-light` requires the three at `v0.30.0`. `ble/bluez/v0.30.0` carries the `ble/bluez` fixes listed under `[0.30.0]`. The root `go.mod` and `go.sum` changed between `v0.27.0` and `v0.30.0` only in the dependency update of `v0.29.0` (#640); the nested modules' indirect requires already follow it.
