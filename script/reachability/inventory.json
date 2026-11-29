@@ -1,6 +1,6 @@
 {
   "root_set": "test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)",
-  "entry_points": 11101,
+  "entry_points": 11102,
   "initializers": 374,
   "entry_packages": [
     ".",
@@ -298,9 +298,9 @@
     "transport/udp"
   ],
   "summary": {
-    "total_exported": 28815,
+    "total_exported": 28816,
     "reachable": 22378,
-    "whitelisted": 6415,
+    "whitelisted": 6416,
     "unreachable": 22
   },
   "by_package": [
@@ -36891,7 +36891,7 @@
       "identifier": "TestMutateWorkflowWideInput",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "internal/chiptool/workflow_verdict_test.go",
-      "line": 675
+      "line": 805
     },
     {
       "package": "internal/chiptool",
@@ -36954,7 +36954,7 @@
       "identifier": "TestWorkflowFilterVerdict",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "internal/chiptool/workflow_verdict_test.go",
-      "line": 514
+      "line": 626
     },
     {
       "package": "internal/chiptool",
@@ -36986,10 +36986,17 @@
     },
     {
       "package": "internal/chiptool",
-      "identifier": "TestWorkflowLongOnBaseNamesEveryLeg",
+      "identifier": "TestWorkflowLongOnBaseAncestor",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "internal/chiptool/workflow_verdict_test.go",
       "line": 449
+    },
+    {
+      "package": "internal/chiptool",
+      "identifier": "TestWorkflowLongOnBaseNamesEveryLeg",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "internal/chiptool/workflow_verdict_test.go",
+      "line": 561
     },
     {
       "package": "internal/chiptool",
@@ -37003,7 +37010,7 @@
       "identifier": "TestWorkflowNoGoCacheOverACheckedOutRef",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "internal/chiptool/workflow_verdict_test.go",
-      "line": 717
+      "line": 847
     },
     {
       "package": "internal/chiptool",
