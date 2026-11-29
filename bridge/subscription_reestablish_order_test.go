@@ -5,6 +5,7 @@ package bridge
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
 	"slices"
 	"sync"
@@ -79,19 +80,18 @@ func (s *savedOrderStore) saved() []uint32 {
 	return slices.Clone(s.order)
 }
 
-// awaitSaved waits, as waitFor, until the store holds exactly want in that
+// awaitSaved waits with waitFor until the store holds exactly want in that
 // order; the failure names what it held. F-b25ed960-C7: this wait timed
 // out three times in CI (TestReestablishStopsWithTheBridge) and never
 // locally.
 func (s *savedOrderStore) awaitSaved(t *testing.T, want ...uint32) {
 	t.Helper()
-	deadline := time.Now().Add(5 * time.Second)
-	for !slices.Equal(s.saved(), want) {
-		if time.Now().After(deadline) {
-			t.Fatalf("timed out waiting for %#x persisted in that order: the store holds %#x", want, s.saved())
+	defer func() {
+		if t.Failed() {
+			t.Logf("the store holds %#x, want %#x in that order", s.saved(), want)
 		}
-		time.Sleep(10 * time.Millisecond)
-	}
+	}()
+	waitFor(t, fmt.Sprintf("%#x persisted in that order", want), func() bool { return slices.Equal(s.saved(), want) })
 }
 
 // subscribeAgainOverCASE subscribes once more on the session
