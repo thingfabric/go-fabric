@@ -34,7 +34,7 @@ Entry points: 11117 across 294 test packages, and 375 package initializers.
 |---|---|---|---|
 | bdx | ServerSession.InitType | bdx/responder.go | 571 |
 | bdx | ServerSession.Scope | bdx/responder.go | 565 |
-| bridge | Bridge.ControllerRTT | bridge/bridge.go | 3382 |
+| bridge | Bridge.ControllerRTT | bridge/bridge.go | 3386 |
 | bridge | Bridge.SubscriptionFlushReporter | bridge/subscribe.go | 407 |
 | client/exchange | Manager.LocalFixedMrpBackoff | client/exchange/manager.go | 254 |
 | cluster/core | AccessControl.NotifyLocalEntryInstalled | cluster/core/access_control.go | 1716 |

@@ -252,9 +252,11 @@ func (i *Identify) Close() {
 // The bridge calls it when it stops (bridge/bridge.go reconcileQuiescers):
 // a stopped bridge is not restarted, so its counterpart is matter.js's
 // Node.close (packages/node/src/node/Node.ts:237-257 at db91886c), which
-// disposes every behavior (behavior/internal/BehaviorBacking.ts:406) and
-// with it IdentifyServer, whose [Symbol.asyncDispose] stops the identify
-// timer and emits stopIdentifying
+// destroys every endpoint's initialised behaviors
+// (packages/node/src/endpoint/properties/Behaviors.ts:439, :465;
+// packages/node/src/behavior/internal/BehaviorBacking.ts:406) and with them
+// IdentifyServer, whose [Symbol.asyncDispose] stops the identify timer and
+// emits stopIdentifying
 // (packages/node/src/behaviors/identify/IdentifyServer.ts:101-107,
 // :117-120). matter.js leaves identifyTime at its last value there, its
 // state being destroyed; this server outlives the quiesce, hence the 0.

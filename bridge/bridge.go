@@ -2623,10 +2623,14 @@ func (b *Bridge) Stop(ctx context.Context) error {
 
 	b.closeAdvertiser() //nolint:contextcheck // shutdown path: each withdraw runs on a fresh timeout ctx, not the cancelled serve ctx
 
-	// A transition still running steps a device nobody can reach any
-	// more; stop it, as matter.js closes a behavior's transitions when the
-	// node goes offline (LevelControlServer / ColorControlServer
-	// [Symbol.asyncDispose]).
+	// A timer still running — a transition stepping a device, an Identify
+	// countdown — acts for a node nobody can reach any more; end it. Stop
+	// is terminal, so its matter.js counterpart is Node.close
+	// (packages/node/src/node/Node.ts:237-257 at db91886c), which destroys
+	// every endpoint's behaviors and so runs each one's
+	// [Symbol.asyncDispose] (LevelControlServer.ts:765-770,
+	// ColorControlServer.ts:1918-1923, IdentifyServer.ts:117-120) — not
+	// Node.stop (:193-196), which takes the node offline and disposes none.
 	b.reconcileQuiescers(b.Topology())
 
 	b.stopCommissioningWindow()

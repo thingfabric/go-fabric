@@ -1112,10 +1112,10 @@ type SelfReportedAttributeLister interface {
 // A quiesced server may be mounted again, and nothing tells it: what
 // MatterQuiesce ended stays ended — an activity stops where it is, a
 // value a cancelled timer was to store is not stored — until a later
-// command, or a report of the server's source, moves it again. A countdown
-// is the exception: a quiesce that ends one sets it to 0, unreported, since
-// a stale non-zero value would claim an activity no timer drives (Identify's
-// IdentifyTime).
+// command, or a report of the server's source, moves it again. Identify's
+// IdentifyTime is the exception: a quiesce that ends its countdown sets it
+// to 0, unreported, since a non-zero IdentifyTime states that the endpoint
+// is identifying, and no timer would end that.
 //
 // A server whose value cannot be compared — an uncomparable type, or a
 // comparable one holding a slice in an interface field — is left out:
