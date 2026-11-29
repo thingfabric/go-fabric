@@ -106,54 +106,56 @@ func (m *fakeMeter) notify() {
 // (review II, R2-P4-nv-05a).
 func TestCumulativeEnergyMeasuredEvent(t *testing.T) {
 	t.Parallel()
-	src := &fakeMeter{}
-	asm, err := endpoint.New(endpointtest.NewFakeStore(), endpointtest.AssemblerConfig(), nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	snap := func(ctx context.Context) (*endpoint.Topology, error) {
-		return asm.Assemble(ctx, []endpoint.Snapshot{{Scope: "s", Endpoints: []endpoint.Spec{{
-			StableKey: endpoint.StringKey("meter"), DeviceAddress: "M", DeviceType: 0x0510,
-			FriendlyName: "Meter", ChannelAddress: "M:1", Measurement: src,
-		}}}})
-	}
-	b := newStartedBridgeWithSnapshotter(t, snap)
-	b.AttachSubscriptionManager(subscription.NewManager(subscription.Config{}, nil, nil))
-	var ep uint16
-	for _, e := range b.Topology().Bridged() {
-		ep = e.ID
-	}
-	var lister contract.ClusterEventLister
-	for _, srv := range endpoint.ClusterServers(b.Topology().FindByID(ep)) {
-		if srv.MatterClusterID() == measurement.ClusterElectricalEnergy {
-			lister, _ = srv.(contract.ClusterEventLister)
+	inBubble(t, func(t *testing.T) {
+		src := &fakeMeter{}
+		asm, err := endpoint.New(endpointtest.NewFakeStore(), endpointtest.AssemblerConfig(), nil)
+		if err != nil {
+			t.Fatal(err)
 		}
-	}
-	if lister == nil || !slices.Contains(lister.MatterEvents(), measurement.ElectricalEnergyEventCumulativeMeasured) {
-		t.Fatal("the ElectricalEnergyMeasurement server does not list CumulativeEnergyMeasured")
-	}
-	events := func() int { return len(b.EventLog().Query(ep, measurement.ClusterElectricalEnergy, 0x00, 0)) }
+		snap := func(ctx context.Context) (*endpoint.Topology, error) {
+			return asm.Assemble(ctx, []endpoint.Snapshot{{Scope: "s", Endpoints: []endpoint.Spec{{
+				StableKey: endpoint.StringKey("meter"), DeviceAddress: "M", DeviceType: 0x0510,
+				FriendlyName: "Meter", ChannelAddress: "M:1", Measurement: src,
+			}}}})
+		}
+		b := newStartedBridgeWithSnapshotter(t, snap)
+		b.AttachSubscriptionManager(subscription.NewManager(subscription.Config{}, nil, nil))
+		var ep uint16
+		for _, e := range b.Topology().Bridged() {
+			ep = e.ID
+		}
+		var lister contract.ClusterEventLister
+		for _, srv := range endpoint.ClusterServers(b.Topology().FindByID(ep)) {
+			if srv.MatterClusterID() == measurement.ClusterElectricalEnergy {
+				lister, _ = srv.(contract.ClusterEventLister)
+			}
+		}
+		if lister == nil || !slices.Contains(lister.MatterEvents(), measurement.ElectricalEnergyEventCumulativeMeasured) {
+			t.Fatal("the ElectricalEnergyMeasurement server does not list CumulativeEnergyMeasured")
+		}
+		events := func() int { return len(b.EventLog().Query(ep, measurement.ClusterElectricalEnergy, 0x00, 0)) }
 
-	src.set(1.5)
-	if n := events(); n != 1 {
-		t.Fatalf("after a change: %d CumulativeEnergyMeasured events, want 1", n)
-	}
-	src.set(1.5)
-	if n := events(); n != 1 {
-		t.Fatalf("after an unchanged notification: %d CumulativeEnergyMeasured events, want still 1", n)
-	}
-	src.set(2.25)
-	got := b.EventLog().Query(ep, measurement.ClusterElectricalEnergy, 0x00, 0)
-	if len(got) != 2 {
-		t.Fatalf("after a second change: %d CumulativeEnergyMeasured events, want 2", len(got))
-	}
-	data, ok := got[1].Payload.(measurement.CumulativeEnergyMeasuredEvent)
-	if !ok || data.EnergyImported == nil || data.EnergyImported.Energy != 2250 || data.EnergyExported != nil {
-		t.Fatalf("event payload %#v, want EnergyImported 2250 mWh and no EnergyExported", got[1].Payload)
-	}
-	// The payload goes on the wire as its struct, not as the null of a
-	// value the writer does not know (0x35: a context-tagged structure).
-	if out := writeValue(t, data); len(out) == 0 || out[0] != 0x35 {
-		t.Fatalf("event payload encodes as % x, want a structure", out)
-	}
+		src.set(1.5)
+		if n := events(); n != 1 {
+			t.Fatalf("after a change: %d CumulativeEnergyMeasured events, want 1", n)
+		}
+		src.set(1.5)
+		if n := events(); n != 1 {
+			t.Fatalf("after an unchanged notification: %d CumulativeEnergyMeasured events, want still 1", n)
+		}
+		src.set(2.25)
+		got := b.EventLog().Query(ep, measurement.ClusterElectricalEnergy, 0x00, 0)
+		if len(got) != 2 {
+			t.Fatalf("after a second change: %d CumulativeEnergyMeasured events, want 2", len(got))
+		}
+		data, ok := got[1].Payload.(measurement.CumulativeEnergyMeasuredEvent)
+		if !ok || data.EnergyImported == nil || data.EnergyImported.Energy != 2250 || data.EnergyExported != nil {
+			t.Fatalf("event payload %#v, want EnergyImported 2250 mWh and no EnergyExported", got[1].Payload)
+		}
+		// The payload goes on the wire as its struct, not as the null of a
+		// value the writer does not know (0x35: a context-tagged structure).
+		if out := writeValue(t, data); len(out) == 0 || out[0] != 0x35 {
+			t.Fatalf("event payload encodes as % x, want a structure", out)
+		}
+	})
 }

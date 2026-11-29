@@ -71,49 +71,51 @@ func TestUndecodableAnswerToAReportIsAFailedUpdate(t *testing.T) {
 // exchange.
 func TestUndecodableAnswerToThePrimingReportFails(t *testing.T) {
 	t.Parallel()
-	b, nw := newACLTestBridgeNet(t, &aclStoreFake{})
-	mgr := subscription.NewManager(subscription.Config{}, nil, nil)
-	b.AttachSubscriptionManager(mgr)
-	attachPASETestPeer(t, b)
+	inBubble(t, func(t *testing.T) {
+		b, nw := newACLTestBridgeNet(t, &aclStoreFake{})
+		mgr := subscription.NewManager(subscription.Config{}, nil, nil)
+		b.AttachSubscriptionManager(mgr)
+		attachPASETestPeer(t, b)
 
-	peerConn, peerAddr := newSubscribeTestPeer(t, nw)
-	hdr := &message.Header{SessionID: paseTestSessionID, MessageCounter: 102}
-	proto := message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeSubscribeRequest, ExchangeID: 1, Initiator: true}
-	req := im.SubscribeRequest{
-		AttributeRequests:  []im.ConcreteAttributePath{accessControlACLPath()},
-		MaxIntervalCeiling: 60,
-	}
-	done := make(chan error, 1)
-	go func() { done <- b.handleSubscribeRequest(context.Background(), peerAddr, hdr, proto, req) }()
+		peerConn, peerAddr := newSubscribeTestPeer(t, nw)
+		hdr := &message.Header{SessionID: paseTestSessionID, MessageCounter: 102}
+		proto := message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeSubscribeRequest, ExchangeID: 1, Initiator: true}
+		req := im.SubscribeRequest{
+			AttributeRequests:  []im.ConcreteAttributePath{accessControlACLPath()},
+			MaxIntervalCeiling: 60,
+		}
+		done := make(chan error, 1)
+		go func() { done <- b.handleSubscribeRequest(context.Background(), peerAddr, hdr, proto, req) }()
 
-	chunkHdr, chunk, err := readSubscribeReply(b, peerConn, 3*time.Second)
-	if err != nil {
-		t.Fatalf("no priming report: %v", err)
-	}
-	if chunk.Opcode != im.OpcodeReportData {
-		t.Fatalf("first reply opcode = 0x%02X, want ReportData", chunk.Opcode)
-	}
-	answerHdr := &message.Header{SessionID: chunkHdr.SessionID, MessageCounter: 103}
-	answer := message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeStatusResponse, ExchangeID: chunk.ExchangeID, Initiator: !chunk.Initiator}
-	if err := b.absorbStatusResponse(peerAddr, answerHdr, answer, undecodableStatusResponse); err != nil {
-		t.Fatalf("absorbStatusResponse: %v", err)
-	}
-	if err := <-done; !errors.Is(err, errChunkAnswerUndecodable) {
-		t.Fatalf("handleSubscribeRequest = %v, want the undecodable answer", err)
-	}
-	after, payload, err := readSubscribeReplyPayload(b, peerConn, time.Second)
-	if err != nil {
-		t.Fatalf("nothing followed the undecodable answer: %v, want StatusResponse(FAILURE)", err)
-	}
-	if after.Opcode != im.OpcodeStatusResponse || after.ExchangeID != chunk.ExchangeID {
-		t.Fatalf("opcode 0x%02X on exchange %d followed the undecodable answer, want StatusResponse on %d", after.Opcode, after.ExchangeID, chunk.ExchangeID)
-	}
-	if sr, err := im.UnmarshalStatusResponseTLV(tlv.NewDecoder(payload)); err != nil || sr.Status != im.StatusFailure {
-		t.Errorf("status after the undecodable answer = %+v, %v; want FAILURE", sr, err)
-	}
-	if n := mgr.Active(); n != 0 {
-		t.Errorf("mgr.Active() = %d after the undecodable answer, want 0", n)
-	}
+		chunkHdr, chunk, err := readSubscribeReply(b, peerConn, 3*time.Second)
+		if err != nil {
+			t.Fatalf("no priming report: %v", err)
+		}
+		if chunk.Opcode != im.OpcodeReportData {
+			t.Fatalf("first reply opcode = 0x%02X, want ReportData", chunk.Opcode)
+		}
+		answerHdr := &message.Header{SessionID: chunkHdr.SessionID, MessageCounter: 103}
+		answer := message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeStatusResponse, ExchangeID: chunk.ExchangeID, Initiator: !chunk.Initiator}
+		if err := b.absorbStatusResponse(peerAddr, answerHdr, answer, undecodableStatusResponse); err != nil {
+			t.Fatalf("absorbStatusResponse: %v", err)
+		}
+		if err := <-done; !errors.Is(err, errChunkAnswerUndecodable) {
+			t.Fatalf("handleSubscribeRequest = %v, want the undecodable answer", err)
+		}
+		after, payload, err := readSubscribeReplyPayload(b, peerConn, time.Second)
+		if err != nil {
+			t.Fatalf("nothing followed the undecodable answer: %v, want StatusResponse(FAILURE)", err)
+		}
+		if after.Opcode != im.OpcodeStatusResponse || after.ExchangeID != chunk.ExchangeID {
+			t.Fatalf("opcode 0x%02X on exchange %d followed the undecodable answer, want StatusResponse on %d", after.Opcode, after.ExchangeID, chunk.ExchangeID)
+		}
+		if sr, err := im.UnmarshalStatusResponseTLV(tlv.NewDecoder(payload)); err != nil || sr.Status != im.StatusFailure {
+			t.Errorf("status after the undecodable answer = %+v, %v; want FAILURE", sr, err)
+		}
+		if n := mgr.Active(); n != 0 {
+			t.Errorf("mgr.Active() = %d after the undecodable answer, want 0", n)
+		}
+	})
 }
 
 // readSubscribeReplyPayload is [readSubscribeReply] with the message's
@@ -152,56 +154,58 @@ func readSubscribeReplyPayload(b *Bridge, peerConn deadlineConn, d time.Duration
 // StatusResponse(FAILURE).
 func TestUndecodableAnswerToAReadChunkFails(t *testing.T) {
 	t.Parallel()
-	const sessionID uint16 = 93
-	b, nw := newStartedBridgeNet(t)
-	peerConn, peerSess, peerAddr := chunkTestPeer(t, b, nw, sessionID)
-	markPASE(b, sessionID)
-	d := &wideCountingDispatcher{endpoints: 20, attrs: 25}
-	req := im.ReadRequest{AttributeRequests: repeatedWildcardPaths(200)}
-	hdr := &message.Header{SessionID: sessionID, MessageCounter: 5000}
-	proto := message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeReadRequest, ExchangeID: 0x2301, Initiator: true}
-	ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
-	defer cancel()
-	done := make(chan error, 1)
-	go func() { done <- b.dispatchReadRequest(ctx, peerAddr, hdr, proto, d, req) }()
+	inBubble(t, func(t *testing.T) {
+		const sessionID uint16 = 93
+		b, nw := newStartedBridgeNet(t)
+		peerConn, peerSess, peerAddr := chunkTestPeer(t, b, nw, sessionID)
+		markPASE(b, sessionID)
+		d := &wideCountingDispatcher{endpoints: 20, attrs: 25}
+		req := im.ReadRequest{AttributeRequests: repeatedWildcardPaths(200)}
+		hdr := &message.Header{SessionID: sessionID, MessageCounter: 5000}
+		proto := message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeReadRequest, ExchangeID: 0x2301, Initiator: true}
+		ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
+		defer cancel()
+		done := make(chan error, 1)
+		go func() { done <- b.dispatchReadRequest(ctx, peerAddr, hdr, proto, d, req) }()
 
-	chunkHdr, chunk, _, _ := readReportChunk(t, peerConn, peerSess)
-	answerHdr := &message.Header{SessionID: chunkHdr.SessionID, MessageCounter: 5001}
-	answer := message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeStatusResponse, ExchangeID: chunk.ExchangeID, Initiator: true}
-	if err := b.absorbStatusResponse(peerAddr, answerHdr, answer, undecodableStatusResponse); err != nil {
-		t.Fatalf("absorbStatusResponse: %v", err)
-	}
-	if err := <-done; !errors.Is(err, errChunkAnswerUndecodable) {
-		t.Fatalf("dispatchReadRequest = %v, want the undecodable answer", err)
-	}
-	buf := make([]byte, 1500)
-	for {
-		_ = peerConn.SetReadDeadline(time.Now().Add(time.Second))
-		n, _, err := peerConn.ReadFromUDP(buf)
-		if err != nil {
-			t.Fatalf("nothing followed the undecodable answer: %v, want StatusResponse(FAILURE)", err)
+		chunkHdr, chunk, _, _ := readReportChunk(t, peerConn, peerSess)
+		answerHdr := &message.Header{SessionID: chunkHdr.SessionID, MessageCounter: 5001}
+		answer := message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeStatusResponse, ExchangeID: chunk.ExchangeID, Initiator: true}
+		if err := b.absorbStatusResponse(peerAddr, answerHdr, answer, undecodableStatusResponse); err != nil {
+			t.Fatalf("absorbStatusResponse: %v", err)
 		}
-		mh, hl, err := message.UnmarshalHeader(buf[:n])
-		if err != nil {
-			t.Fatal(err)
+		if err := <-done; !errors.Is(err, errChunkAnswerUndecodable) {
+			t.Fatalf("dispatchReadRequest = %v, want the undecodable answer", err)
 		}
-		plain, _, err := peerSess.Decrypt(&mh, securityFlagsByte(&mh), buf[hl:n])
-		if err != nil {
-			t.Fatal(err)
+		buf := make([]byte, 1500)
+		for {
+			_ = peerConn.SetReadDeadline(time.Now().Add(time.Second))
+			n, _, err := peerConn.ReadFromUDP(buf)
+			if err != nil {
+				t.Fatalf("nothing followed the undecodable answer: %v, want StatusResponse(FAILURE)", err)
+			}
+			mh, hl, err := message.UnmarshalHeader(buf[:n])
+			if err != nil {
+				t.Fatal(err)
+			}
+			plain, _, err := peerSess.Decrypt(&mh, securityFlagsByte(&mh), buf[hl:n])
+			if err != nil {
+				t.Fatal(err)
+			}
+			ph, pl, err := message.UnmarshalProtocolHeader(plain)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if ph.ProtocolID != im.InteractionModelProtocolID {
+				continue // a standalone ack
+			}
+			if ph.Opcode != im.OpcodeStatusResponse || ph.ExchangeID != chunk.ExchangeID {
+				t.Fatalf("opcode 0x%02X on exchange %d followed the undecodable answer, want StatusResponse on %d", ph.Opcode, ph.ExchangeID, chunk.ExchangeID)
+			}
+			if sr, err := im.UnmarshalStatusResponseTLV(tlv.NewDecoder(plain[pl:])); err != nil || sr.Status != im.StatusFailure {
+				t.Errorf("status after the undecodable answer = %+v, %v; want FAILURE", sr, err)
+			}
+			return
 		}
-		ph, pl, err := message.UnmarshalProtocolHeader(plain)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if ph.ProtocolID != im.InteractionModelProtocolID {
-			continue // a standalone ack
-		}
-		if ph.Opcode != im.OpcodeStatusResponse || ph.ExchangeID != chunk.ExchangeID {
-			t.Fatalf("opcode 0x%02X on exchange %d followed the undecodable answer, want StatusResponse on %d", ph.Opcode, ph.ExchangeID, chunk.ExchangeID)
-		}
-		if sr, err := im.UnmarshalStatusResponseTLV(tlv.NewDecoder(plain[pl:])); err != nil || sr.Status != im.StatusFailure {
-			t.Errorf("status after the undecodable answer = %+v, %v; want FAILURE", sr, err)
-		}
-		return
-	}
+	})
 }

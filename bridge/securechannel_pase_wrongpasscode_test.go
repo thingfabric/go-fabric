@@ -116,55 +116,57 @@ func TestPaseAdapter_Pake3ConfirmationMismatch_SurfacesErrorForBruteForceCount(t
 // open to unlimited guessing.
 func TestDispatchSecureChannel_WrongPasscodePake3_CountsAndRevokesWindowAtCap(t *testing.T) {
 	t.Parallel()
-	b := newStartedBridge(t)
-	w := openedWindow(t, b)
+	inBubble(t, func(t *testing.T) {
+		b := newStartedBridge(t)
+		w := openedWindow(t, b)
 
-	a := NewPaseAdapterWithFactory(newVerifierFactory(t, nil))
-	a.SetPBKDFParams(wrongPasscodeTestIterations, wrongPasscodeTestSalt(), 1)
-	a.randomSource = func() [spake2.PBKDFRandomSize]byte { return [spake2.PBKDFRandomSize]byte{0x11} }
-	b.AttachPaseHandler(a)
+		a := NewPaseAdapterWithFactory(newVerifierFactory(t, nil))
+		a.SetPBKDFParams(wrongPasscodeTestIterations, wrongPasscodeTestSalt(), 1)
+		a.randomSource = func() [spake2.PBKDFRandomSize]byte { return [spake2.PBKDFRandomSize]byte{0x11} }
+		b.AttachPaseHandler(a)
 
-	// Pre-built, reusable wire payloads for the three handshake steps.
-	reqBytes := buildTestPBKDFParamRequest(t, bytes.Repeat([]byte{0x22}, spake2.PBKDFRandomSize))
-	prover, err := spake2.NewProver(wrongPasscodeTestPasscode, wrongPasscodeTestSalt(), wrongPasscodeTestIterations, nil, nil, nil)
-	if err != nil {
-		t.Fatalf("NewProver: %v", err)
-	}
-	pA, err := prover.GeneratePake1()
-	if err != nil {
-		t.Fatalf("GeneratePake1: %v", err)
-	}
-	pake1Payload := spake2.EncodePake1(pA)
-	pake3Payload := spake2.EncodePake3(wrongConfirmationTag())
-
-	const exchangeID = uint16(7)
-	drive := func() {
-		if err := b.dispatchSecureChannel(loopbackSrc(), scHdr(), scProto(mrp.SCOpcodePBKDFParamRequest, exchangeID, false, 0), reqBytes); err != nil {
-			t.Fatalf("dispatch PBKDFParamRequest: %v", err)
+		// Pre-built, reusable wire payloads for the three handshake steps.
+		reqBytes := buildTestPBKDFParamRequest(t, bytes.Repeat([]byte{0x22}, spake2.PBKDFRandomSize))
+		prover, err := spake2.NewProver(wrongPasscodeTestPasscode, wrongPasscodeTestSalt(), wrongPasscodeTestIterations, nil, nil, nil)
+		if err != nil {
+			t.Fatalf("NewProver: %v", err)
 		}
-		if err := b.dispatchSecureChannel(loopbackSrc(), scHdr(), scProto(mrp.SCOpcodePake1, exchangeID, false, 0), pake1Payload); err != nil {
-			t.Fatalf("dispatch Pake1: %v", err)
+		pA, err := prover.GeneratePake1()
+		if err != nil {
+			t.Fatalf("GeneratePake1: %v", err)
 		}
-		// Wrong-passcode Pake3: dispatch returns the confirmation error
-		// (handlePase already emitted the StatusReport + counted it).
-		_ = b.dispatchSecureChannel(loopbackSrc(), scHdr(), scProto(mrp.SCOpcodePake3, exchangeID, false, 0), pake3Payload)
-	}
+		pake1Payload := spake2.EncodePake1(pA)
+		pake3Payload := spake2.EncodePake3(wrongConfirmationTag())
 
-	for range paseMaxErrors - 1 {
+		const exchangeID = uint16(7)
+		drive := func() {
+			if err := b.dispatchSecureChannel(loopbackSrc(), scHdr(), scProto(mrp.SCOpcodePBKDFParamRequest, exchangeID, false, 0), reqBytes); err != nil {
+				t.Fatalf("dispatch PBKDFParamRequest: %v", err)
+			}
+			if err := b.dispatchSecureChannel(loopbackSrc(), scHdr(), scProto(mrp.SCOpcodePake1, exchangeID, false, 0), pake1Payload); err != nil {
+				t.Fatalf("dispatch Pake1: %v", err)
+			}
+			// Wrong-passcode Pake3: dispatch returns the confirmation error
+			// (handlePase already emitted the StatusReport + counted it).
+			_ = b.dispatchSecureChannel(loopbackSrc(), scHdr(), scProto(mrp.SCOpcodePake3, exchangeID, false, 0), pake3Payload)
+		}
+
+		for range paseMaxErrors - 1 {
+			drive()
+		}
+		if got := b.failedAttempts.Load(); got != int32(paseMaxErrors-1) {
+			t.Fatalf("failedAttempts = %d after %d wrong-passcode attempts, want %d — each wrong-passcode Pake3 must reach recordFailedAttempt", got, paseMaxErrors-1, paseMaxErrors-1)
+		}
+		if got := w.CurrentWindow().Status; got != wire.WindowStatusEnhanced {
+			t.Fatalf("window after %d wrong-passcode attempts = %v, want still Enhanced (open)", paseMaxErrors-1, got)
+		}
+
+		// The paseMaxErrors-th genuine failure trips the cap and revokes.
 		drive()
-	}
-	if got := b.failedAttempts.Load(); got != int32(paseMaxErrors-1) {
-		t.Fatalf("failedAttempts = %d after %d wrong-passcode attempts, want %d — each wrong-passcode Pake3 must reach recordFailedAttempt", got, paseMaxErrors-1, paseMaxErrors-1)
-	}
-	if got := w.CurrentWindow().Status; got != wire.WindowStatusEnhanced {
-		t.Fatalf("window after %d wrong-passcode attempts = %v, want still Enhanced (open)", paseMaxErrors-1, got)
-	}
-
-	// The paseMaxErrors-th genuine failure trips the cap and revokes.
-	drive()
-	if got := w.CurrentWindow().Status; got != wire.WindowStatusClosed {
-		t.Fatalf("window after %d wrong-passcode attempts = %v, want Closed (revoked) — the wrong-passcode Pake3 must reach the brute-force cap", paseMaxErrors, got)
-	}
+		if got := w.CurrentWindow().Status; got != wire.WindowStatusClosed {
+			t.Fatalf("window after %d wrong-passcode attempts = %v, want Closed (revoked) — the wrong-passcode Pake3 must reach the brute-force cap", paseMaxErrors, got)
+		}
+	})
 }
 
 // TestDispatchSecureChannel_WrongPasscodePake3_StatusReportUsesInvalidParameter
@@ -174,33 +176,35 @@ func TestDispatchSecureChannel_WrongPasscodePake3_CountsAndRevokesWindowAtCap(t 
 // (PaseServer.ts:207-212 cancelPairing → sendError); NoSharedTrustRoots
 // is a CASE-only code and must not ride a PASE failure.
 func TestDispatchSecureChannel_WrongPasscodePake3_StatusReportUsesInvalidParameter(t *testing.T) {
-	// Not parallel: reads the reply back on a peer socket.
-	b, nw := newStartedBridgeNet(t)
-	peer := memPeer(t, nw)
-	src := peer.UDPAddr()
+	inBubble(t, func(t *testing.T) {
+		// Not parallel: reads the reply back on a peer socket.
+		b, nw := newStartedBridgeNet(t)
+		peer := memPeer(t, nw)
+		src := peer.UDPAddr()
 
-	a := NewPaseAdapterWithFactory(newVerifierFactory(t, nil))
-	primePaseAdapterToPake1(t, a)
-	b.AttachPaseHandler(a)
-	beginPase(t, b, scKey(7))
+		a := NewPaseAdapterWithFactory(newVerifierFactory(t, nil))
+		primePaseAdapterToPake1(t, a)
+		b.AttachPaseHandler(a)
+		beginPase(t, b, scKey(7))
 
-	// The bridge ships its StatusReport to `src` (our peer socket).
-	_ = b.dispatchSecureChannel(src, scHdr(), scProto(mrp.SCOpcodePake3, 7, false, 0), spake2.EncodePake3(wrongConfirmationTag()))
+		// The bridge ships its StatusReport to `src` (our peer socket).
+		_ = b.dispatchSecureChannel(src, scHdr(), scProto(mrp.SCOpcodePake3, 7, false, 0), spake2.EncodePake3(wrongConfirmationTag()))
 
-	_ = peer.SetReadDeadline(time.Now().Add(2 * time.Second))
-	buf := make([]byte, 1500)
-	n, _, err := peer.ReadFromUDP(buf)
-	if err != nil {
-		t.Fatalf("reading StatusReport from bridge: %v", err)
-	}
-	general, protocol := decodeStatusReportCodes(t, buf[:n])
-	if general != mrp.SCStatusGeneralFailure {
-		t.Errorf("StatusReport general code = 0x%04X, want FAILURE 0x%04X", general, mrp.SCStatusGeneralFailure)
-	}
-	if protocol != mrp.SCStatusProtocolInvalidParameter {
-		t.Errorf("StatusReport protocol code = 0x%04X, want InvalidParameter 0x%04X (matter.js sends InvalidParam on PASE failure, not NoSharedTrustRoots 0x%04X)",
-			protocol, mrp.SCStatusProtocolInvalidParameter, mrp.SCStatusProtocolNoSharedTrustRoots)
-	}
+		_ = peer.SetReadDeadline(time.Now().Add(2 * time.Second))
+		buf := make([]byte, 1500)
+		n, _, err := peer.ReadFromUDP(buf)
+		if err != nil {
+			t.Fatalf("reading StatusReport from bridge: %v", err)
+		}
+		general, protocol := decodeStatusReportCodes(t, buf[:n])
+		if general != mrp.SCStatusGeneralFailure {
+			t.Errorf("StatusReport general code = 0x%04X, want FAILURE 0x%04X", general, mrp.SCStatusGeneralFailure)
+		}
+		if protocol != mrp.SCStatusProtocolInvalidParameter {
+			t.Errorf("StatusReport protocol code = 0x%04X, want InvalidParameter 0x%04X (matter.js sends InvalidParam on PASE failure, not NoSharedTrustRoots 0x%04X)",
+				protocol, mrp.SCStatusProtocolInvalidParameter, mrp.SCStatusProtocolNoSharedTrustRoots)
+		}
+	})
 }
 
 // TestPaseAdapter_HappyPathPake3_StillEstablishes guards against a

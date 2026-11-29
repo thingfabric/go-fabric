@@ -57,46 +57,48 @@ func TestReportOfAClosedSubscriptionLeavesNoRecords(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			const sessionID uint16 = 94
-			b, nw := newStartedBridgeNet(t)
-			b.AttachAckTracker(mrp.NewAckTracker(0))
-			mgr := subscription.NewManager(subscription.Config{}, nil, nil)
-			b.AttachSubscriptionManager(mgr)
-			peerConn, peerSess, peerAddr := chunkTestPeer(t, b, nw, sessionID)
+			inBubble(t, func(t *testing.T) {
+				const sessionID uint16 = 94
+				b, nw := newStartedBridgeNet(t)
+				b.AttachAckTracker(mrp.NewAckTracker(0))
+				mgr := subscription.NewManager(subscription.Config{}, nil, nil)
+				b.AttachSubscriptionManager(mgr)
+				peerConn, peerSess, peerAddr := chunkTestPeer(t, b, nw, sessionID)
 
-			paths := []im.ConcreteAttributePath{
-				{Endpoint: 0, Cluster: 0x001D, Attribute: 0x0000, HasEndpoint: true, HasCluster: true, HasAttribute: true},
-			}
-			sub, err := mgr.Subscribe(subscription.SubscribeArgs{
-				SessionID: sessionID, MinIntervalFloor: 1, MaxIntervalCeiling: 60, AttributePaths: paths,
-			})
-			if err != nil {
-				t.Fatalf("Subscribe: %v", err)
-			}
-			if err := mgr.Close(sub.ID); err != nil {
-				t.Fatalf("Close: %v", err)
-			}
-			if !sub.IsClosed() {
-				t.Fatal("the subscription is not closed")
-			}
-			// The target the reporter loaded before the close.
-			b.routing.subTargets.Store(sub.ID, subTarget{
-				pase: true, // a PASE subscriber: the report is not ACL-gated
-				src:  peerAddr, hasPeerSourceNodeID: true, peerSourceNodeID: 0xBBBB4444,
-				exchangeID: 24, sessionID: sessionID, peerInitiator: true,
-			})
+				paths := []im.ConcreteAttributePath{
+					{Endpoint: 0, Cluster: 0x001D, Attribute: 0x0000, HasEndpoint: true, HasCluster: true, HasAttribute: true},
+				}
+				sub, err := mgr.Subscribe(subscription.SubscribeArgs{
+					SessionID: sessionID, MinIntervalFloor: 1, MaxIntervalCeiling: 60, AttributePaths: paths,
+				})
+				if err != nil {
+					t.Fatalf("Subscribe: %v", err)
+				}
+				if err := mgr.Close(sub.ID); err != nil {
+					t.Fatalf("Close: %v", err)
+				}
+				if !sub.IsClosed() {
+					t.Fatal("the subscription is not closed")
+				}
+				// The target the reporter loaded before the close.
+				b.routing.subTargets.Store(sub.ID, subTarget{
+					pase: true, // a PASE subscriber: the report is not ACL-gated
+					src:  peerAddr, hasPeerSourceNodeID: true, peerSourceNodeID: 0xBBBB4444,
+					exchangeID: 24, sessionID: sessionID, peerInitiator: true,
+				})
 
-			tc.report(b, sub, paths)
-			if counts, _ := drainReportDataChunks(t, peerConn, peerSess); len(counts) == 0 {
-				t.Fatal("no report reached the peer; the test needs a report that was sent")
-			}
-			if exchanges, owners, counters := reportRecordsOf(b, sub.ID); exchanges+owners+counters != 0 {
-				t.Errorf("records of a closed subscription's report: subReportExchange %d, reportExchangeOwner %d, reportCounterOwner %d — want none",
-					exchanges, owners, counters)
-			}
-			if _, ok := b.routing.subTargets.Load(sub.ID); ok {
-				t.Error("the routing target of a closed subscription is still stored")
-			}
+				tc.report(b, sub, paths)
+				if counts, _ := drainReportDataChunks(t, peerConn, peerSess); len(counts) == 0 {
+					t.Fatal("no report reached the peer; the test needs a report that was sent")
+				}
+				if exchanges, owners, counters := reportRecordsOf(b, sub.ID); exchanges+owners+counters != 0 {
+					t.Errorf("records of a closed subscription's report: subReportExchange %d, reportExchangeOwner %d, reportCounterOwner %d — want none",
+						exchanges, owners, counters)
+				}
+				if _, ok := b.routing.subTargets.Load(sub.ID); ok {
+					t.Error("the routing target of a closed subscription is still stored")
+				}
+			})
 		})
 	}
 }

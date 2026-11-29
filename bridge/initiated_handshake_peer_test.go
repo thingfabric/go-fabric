@@ -81,39 +81,41 @@ func responderDatagram(counter uint32, destNodeID uint64, proto message.Protocol
 // the same rule ([HandshakeKey], review II R2-P3-lan-dev-01).
 func TestInitiatedHandshakeTakesRepliesOfItsPeerOnly(t *testing.T) {
 	t.Parallel()
-	r := newUnsecuredRig(t)
-	h := startInitiatedHandshake(t, r)
-	ctx, sigma1Hdr, sigma1, done := h.ctx, h.sigma1, h.exchange, h.done
+	inBubble(t, func(t *testing.T) {
+		r := newUnsecuredRig(t)
+		h := startInitiatedHandshake(t, r)
+		ctx, sigma1Hdr, sigma1, done := h.ctx, h.sigma1, h.exchange, h.done
 
-	// A failure StatusReport on the handshake's exchange id, addressed to
-	// another initiator.
-	failure := mrp.EncodeStatusReport(mrp.SCStatusGeneralFailure, uint32(mrp.SecureChannelProtocolID), mrp.SCStatusProtocolInvalidParameter, nil)
-	other := message.ProtocolHeader{
-		Opcode: mrp.SCOpcodeStatusReport, ExchangeID: sigma1.ExchangeID, ProtocolID: mrp.SecureChannelProtocolID, NeedsAck: true,
-	}
-	if err := r.b.dispatch(ctx, responderDatagram(500, sigma1Hdr.SourceNodeID^1, other, failure), r.peer.LocalAddr()); err != nil {
-		t.Fatalf("dispatch(StatusReport of another initiator): %v", err)
-	}
-	// The peer the handshake addressed answers with a Sigma2 that does
-	// not decode: the handshake ends on it, with its own error.
-	sigma2 := message.ProtocolHeader{
-		Opcode: mrp.SCOpcodeSigma2, ExchangeID: sigma1.ExchangeID, ProtocolID: mrp.SecureChannelProtocolID,
-		NeedsAck: true, HasAck: true, AckCounter: sigma1Hdr.MessageCounter,
-	}
-	if err := r.b.dispatch(ctx, responderDatagram(77, sigma1Hdr.SourceNodeID, sigma2, []byte{0xFF}), r.peer.LocalAddr()); err != nil {
-		t.Fatalf("dispatch(Sigma2): %v", err)
-	}
-	select {
-	case err := <-done:
-		if err == nil {
-			t.Fatal("the handshake accepted a Sigma2 that does not decode")
+		// A failure StatusReport on the handshake's exchange id, addressed to
+		// another initiator.
+		failure := mrp.EncodeStatusReport(mrp.SCStatusGeneralFailure, uint32(mrp.SecureChannelProtocolID), mrp.SCStatusProtocolInvalidParameter, nil)
+		other := message.ProtocolHeader{
+			Opcode: mrp.SCOpcodeStatusReport, ExchangeID: sigma1.ExchangeID, ProtocolID: mrp.SecureChannelProtocolID, NeedsAck: true,
 		}
-		if errors.Is(err, ErrCaseRejected) {
-			t.Fatalf("the handshake ended on a StatusReport addressed to another initiator: %v", err)
+		if err := r.b.dispatch(ctx, responderDatagram(500, sigma1Hdr.SourceNodeID^1, other, failure), r.peer.LocalAddr()); err != nil {
+			t.Fatalf("dispatch(StatusReport of another initiator): %v", err)
 		}
-	case <-ctx.Done():
-		t.Fatal("the handshake did not end")
-	}
+		// The peer the handshake addressed answers with a Sigma2 that does
+		// not decode: the handshake ends on it, with its own error.
+		sigma2 := message.ProtocolHeader{
+			Opcode: mrp.SCOpcodeSigma2, ExchangeID: sigma1.ExchangeID, ProtocolID: mrp.SecureChannelProtocolID,
+			NeedsAck: true, HasAck: true, AckCounter: sigma1Hdr.MessageCounter,
+		}
+		if err := r.b.dispatch(ctx, responderDatagram(77, sigma1Hdr.SourceNodeID, sigma2, []byte{0xFF}), r.peer.LocalAddr()); err != nil {
+			t.Fatalf("dispatch(Sigma2): %v", err)
+		}
+		select {
+		case err := <-done:
+			if err == nil {
+				t.Fatal("the handshake accepted a Sigma2 that does not decode")
+			}
+			if errors.Is(err, ErrCaseRejected) {
+				t.Fatalf("the handshake ended on a StatusReport addressed to another initiator: %v", err)
+			}
+		case <-ctx.Done():
+			t.Fatal("the handshake did not end")
+		}
+	})
 }
 
 // TestCASEInitiatorRefusesAFailureStatusReport holds the success test of a
@@ -140,27 +142,29 @@ func TestCASEInitiatorRefusesAFailureStatusReport(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
-			report := mrp.EncodeStatusReport(c.general, c.protocol, c.code, nil)
-			if err := statusReportSuccess(report); !errors.Is(err, ErrCaseRejected) {
-				t.Fatalf("statusReportSuccess: %v, want ErrCaseRejected", err)
-			}
-			r := newUnsecuredRig(t)
-			h := startInitiatedHandshake(t, r)
-			proto := message.ProtocolHeader{
-				Opcode: mrp.SCOpcodeStatusReport, ExchangeID: h.exchange.ExchangeID, ProtocolID: mrp.SecureChannelProtocolID,
-				NeedsAck: true, HasAck: true, AckCounter: h.sigma1.MessageCounter,
-			}
-			if err := r.b.dispatch(h.ctx, responderDatagram(77, h.sigma1.SourceNodeID, proto, report), r.peer.LocalAddr()); err != nil {
-				t.Fatalf("dispatch(StatusReport): %v", err)
-			}
-			select {
-			case err := <-h.done:
-				if !errors.Is(err, ErrCaseRejected) {
-					t.Fatalf("the handshake ended with %v, want ErrCaseRejected", err)
+			inBubble(t, func(t *testing.T) {
+				report := mrp.EncodeStatusReport(c.general, c.protocol, c.code, nil)
+				if err := statusReportSuccess(report); !errors.Is(err, ErrCaseRejected) {
+					t.Fatalf("statusReportSuccess: %v, want ErrCaseRejected", err)
 				}
-			case <-h.ctx.Done():
-				t.Fatal("the handshake did not end")
-			}
+				r := newUnsecuredRig(t)
+				h := startInitiatedHandshake(t, r)
+				proto := message.ProtocolHeader{
+					Opcode: mrp.SCOpcodeStatusReport, ExchangeID: h.exchange.ExchangeID, ProtocolID: mrp.SecureChannelProtocolID,
+					NeedsAck: true, HasAck: true, AckCounter: h.sigma1.MessageCounter,
+				}
+				if err := r.b.dispatch(h.ctx, responderDatagram(77, h.sigma1.SourceNodeID, proto, report), r.peer.LocalAddr()); err != nil {
+					t.Fatalf("dispatch(StatusReport): %v", err)
+				}
+				select {
+				case err := <-h.done:
+					if !errors.Is(err, ErrCaseRejected) {
+						t.Fatalf("the handshake ended with %v, want ErrCaseRejected", err)
+					}
+				case <-h.ctx.Done():
+					t.Fatal("the handshake did not end")
+				}
+			})
 		})
 	}
 }

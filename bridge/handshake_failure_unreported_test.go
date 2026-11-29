@@ -215,13 +215,15 @@ func TestHandshakeFailureUnreportedWhileAReplyIsUnacknowledged(t *testing.T) {
 			}
 			t.Run(name, func(t *testing.T) {
 				t.Parallel()
-				r := newUnsecuredRig(t)
-				c.run(t, r, x, acked)
-				if acked {
-					r.wantOnlyTheStatusReport(t, x)
-					return
-				}
-				r.wantUnreportedRetransmitting(t, scKey(x), c.reply)
+				inBubble(t, func(t *testing.T) {
+					r := newUnsecuredRig(t)
+					c.run(t, r, x, acked)
+					if acked {
+						r.wantOnlyTheStatusReport(t, x)
+						return
+					}
+					r.wantUnreportedRetransmitting(t, scKey(x), c.reply)
+				})
 			})
 		}
 	}
@@ -240,51 +242,53 @@ func TestHandshakeFailureUnreportedWhileAReplyIsUnacknowledged(t *testing.T) {
 // TestInitiatedHandshakeKeepsItsFailureReportTracked.
 func TestInitiatedHandshakeFailureUnreportedWhileSigma1IsUnacknowledged(t *testing.T) {
 	t.Parallel()
-	r := newUnsecuredRig(t)
-	root, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
-	if err != nil {
-		t.Fatal(err)
-	}
-	initiator, err := sigma.NewPeerInitiator(sigma.InitiatorConfig{
-		Identity:      newCaseTestIdentity(t, 0xBBBB, 1, newCaseTestIPK(t)),
-		Verifier:      caseTestVerifier{},
-		SessionID:     0x1004,
-		PeerNodeID:    0xAAAA,
-		RootPublicKey: elliptic.Marshal(elliptic.P256(), root.X, root.Y), //nolint:staticcheck // SA1019: test fixture
+	inBubble(t, func(t *testing.T) {
+		r := newUnsecuredRig(t)
+		root, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+		if err != nil {
+			t.Fatal(err)
+		}
+		initiator, err := sigma.NewPeerInitiator(sigma.InitiatorConfig{
+			Identity:      newCaseTestIdentity(t, 0xBBBB, 1, newCaseTestIPK(t)),
+			Verifier:      caseTestVerifier{},
+			SessionID:     0x1004,
+			PeerNodeID:    0xAAAA,
+			RootPublicKey: elliptic.Marshal(elliptic.P256(), root.X, root.Y), //nolint:staticcheck // SA1019: test fixture
+		})
+		if err != nil {
+			t.Fatalf("NewPeerInitiator: %v", err)
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		peerAddr, _ := r.peer.LocalAddr().(*net.UDPAddr)
+		done := make(chan error, 1)
+		go func() {
+			_, err := r.b.runCASEInitiator(ctx, peerAddr, &CaseInitiation{Initiator: initiator})
+			done <- err
+		}()
+		sigma1Hdr, sigma1 := r.nextMessage(t, "the Sigma1 this node sends")
+		if sigma1.Opcode != mrp.SCOpcodeSigma1 {
+			t.Fatalf("the peer got opcode %#x, want Sigma1", sigma1.Opcode)
+		}
+		// A Sigma2 that is none, and that carries no acknowledgement.
+		hdr := message.Header{MessageCounter: 78, DestSize: message.DestNodeID, DestNodeID: sigma1Hdr.SourceNodeID}
+		proto := message.ProtocolHeader{
+			Opcode: mrp.SCOpcodeSigma2, ExchangeID: sigma1.ExchangeID, ProtocolID: mrp.SecureChannelProtocolID,
+			NeedsAck: true,
+		}
+		datagram := append(hdr.Marshal(), proto.Marshal()...)
+		datagram = append(datagram, 0xFF)
+		if err := r.b.dispatch(ctx, datagram, r.peer.LocalAddr()); !errors.Is(err, errPreviousAckMissing) {
+			t.Fatalf("dispatch(Sigma2): %v, want errPreviousAckMissing", err)
+		}
+		// The refusal is synchronous: the Sigma2 never reached the handshake.
+		select {
+		case err := <-done:
+			t.Fatalf("the handshake ended (%v) on a Sigma2 refused on receive", err)
+		default:
+		}
+		r.wantUnreportedRetransmitting(t, HandshakeKey{InitiatorNodeID: sigma1Hdr.SourceNodeID, ExchangeID: sigma1.ExchangeID}, mrp.SCOpcodeSigma1)
 	})
-	if err != nil {
-		t.Fatalf("NewPeerInitiator: %v", err)
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-	defer cancel()
-	peerAddr, _ := r.peer.LocalAddr().(*net.UDPAddr)
-	done := make(chan error, 1)
-	go func() {
-		_, err := r.b.runCASEInitiator(ctx, peerAddr, &CaseInitiation{Initiator: initiator})
-		done <- err
-	}()
-	sigma1Hdr, sigma1 := r.nextMessage(t, "the Sigma1 this node sends")
-	if sigma1.Opcode != mrp.SCOpcodeSigma1 {
-		t.Fatalf("the peer got opcode %#x, want Sigma1", sigma1.Opcode)
-	}
-	// A Sigma2 that is none, and that carries no acknowledgement.
-	hdr := message.Header{MessageCounter: 78, DestSize: message.DestNodeID, DestNodeID: sigma1Hdr.SourceNodeID}
-	proto := message.ProtocolHeader{
-		Opcode: mrp.SCOpcodeSigma2, ExchangeID: sigma1.ExchangeID, ProtocolID: mrp.SecureChannelProtocolID,
-		NeedsAck: true,
-	}
-	datagram := append(hdr.Marshal(), proto.Marshal()...)
-	datagram = append(datagram, 0xFF)
-	if err := r.b.dispatch(ctx, datagram, r.peer.LocalAddr()); !errors.Is(err, errPreviousAckMissing) {
-		t.Fatalf("dispatch(Sigma2): %v, want errPreviousAckMissing", err)
-	}
-	// The refusal is synchronous: the Sigma2 never reached the handshake.
-	select {
-	case err := <-done:
-		t.Fatalf("the handshake ended (%v) on a Sigma2 refused on receive", err)
-	default:
-	}
-	r.wantUnreportedRetransmitting(t, HandshakeKey{InitiatorNodeID: sigma1Hdr.SourceNodeID, ExchangeID: sigma1.ExchangeID}, mrp.SCOpcodeSigma1)
 }
 
 // TestUnreportedRetransmissionEndsWithStop: the reply an unreported failure
@@ -292,40 +296,42 @@ func TestInitiatedHandshakeFailureUnreportedWhileSigma1IsUnacknowledged(t *testi
 // Stop — it does not outlive the bridge (owner decision 173).
 func TestUnreportedRetransmissionEndsWithStop(t *testing.T) {
 	t.Parallel()
-	// The ACK pump runs only when its tracker is attached before Start.
-	nw := newTestNet()
-	b := startOn(t, nw, wbEmptySnapshotter, mdns.NewNoop(), Config{Listen: "127.0.0.1:0"}, func(b *Bridge) {
-		b.AttachAckTracker(mrp.NewAckTracker(50 * time.Millisecond))
+	inBubble(t, func(t *testing.T) {
+		// The ACK pump runs only when its tracker is attached before Start.
+		nw := newTestNet()
+		b := startOn(t, nw, wbEmptySnapshotter, mdns.NewNoop(), Config{Listen: "127.0.0.1:0"}, func(b *Bridge) {
+			b.AttachAckTracker(mrp.NewAckTracker(50 * time.Millisecond))
+		})
+		r := &unsecuredRig{b: b, peer: memPeer(t, nw), net: nw}
+		const x = 0x5200
+		paseFailsAtPake3(t, r, x, false)
+		// The Pake2 the failure left goes out again.
+		if _, proto := r.nextMessage(t, "the Pake2 before the failure"); proto.Opcode != mrp.SCOpcodePake2 {
+			t.Fatalf("first datagram %#x, want Pake2", proto.Opcode)
+		}
+		if _, proto := r.nextMessage(t, "the Pake2 retransmitted after the failure"); proto.Opcode != mrp.SCOpcodePake2 {
+			t.Fatalf("retransmission %#x, want Pake2", proto.Opcode)
+		}
+		if err := r.b.Stop(context.Background()); err != nil {
+			t.Fatalf("Stop: %v", err)
+		}
+		buf := make([]byte, 1500)
+		_ = r.peer.SetReadDeadline(time.Now().Add(2 * time.Second))
+		for {
+			n, from, err := r.peer.ReadFromUDP(buf)
+			if err != nil {
+				return // nothing more after Stop
+			}
+			if !unsecuredFromBridge(r.b, from, buf[:n]) {
+				continue
+			}
+			_, hl, err := message.UnmarshalHeader(buf[:n])
+			if err != nil {
+				continue
+			}
+			if proto, _, err := message.UnmarshalProtocolHeader(buf[hl:n]); err == nil && proto.Opcode == mrp.SCOpcodePake2 {
+				t.Fatal("the Pake2 was retransmitted after Stop")
+			}
+		}
 	})
-	r := &unsecuredRig{b: b, peer: memPeer(t, nw), net: nw}
-	const x = 0x5200
-	paseFailsAtPake3(t, r, x, false)
-	// The Pake2 the failure left goes out again.
-	if _, proto := r.nextMessage(t, "the Pake2 before the failure"); proto.Opcode != mrp.SCOpcodePake2 {
-		t.Fatalf("first datagram %#x, want Pake2", proto.Opcode)
-	}
-	if _, proto := r.nextMessage(t, "the Pake2 retransmitted after the failure"); proto.Opcode != mrp.SCOpcodePake2 {
-		t.Fatalf("retransmission %#x, want Pake2", proto.Opcode)
-	}
-	if err := r.b.Stop(context.Background()); err != nil {
-		t.Fatalf("Stop: %v", err)
-	}
-	buf := make([]byte, 1500)
-	_ = r.peer.SetReadDeadline(time.Now().Add(2 * time.Second))
-	for {
-		n, from, err := r.peer.ReadFromUDP(buf)
-		if err != nil {
-			return // nothing more after Stop
-		}
-		if !unsecuredFromBridge(r.b, from, buf[:n]) {
-			continue
-		}
-		_, hl, err := message.UnmarshalHeader(buf[:n])
-		if err != nil {
-			continue
-		}
-		if proto, _, err := message.UnmarshalProtocolHeader(buf[hl:n]); err == nil && proto.Opcode == mrp.SCOpcodePake2 {
-			t.Fatal("the Pake2 was retransmitted after Stop")
-		}
-	}
 }

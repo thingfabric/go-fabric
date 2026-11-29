@@ -86,78 +86,80 @@ func TestPiggybackedAckReleasesTheReplyRoute(t *testing.T) {
 // is owed on the exchange afterwards, so no route of it may remain.
 func TestSubscribeExchangeLeavesNoReplyRoute(t *testing.T) {
 	t.Parallel()
-	const (
-		sessionID  uint16 = 91
-		exchangeID uint16 = 0x2191
-	)
-	b, nw := newStartedBridgeWithSnapshotterNet(t, manyTempSensorsSnapshotterForTest())
-	b.AttachAckTracker(mrp.NewAckTracker(time.Hour)) // attached after Start: no pump
-	b.AttachSubscriptionManager(subscription.NewManager(subscription.Config{}, nil, nil))
-	peerConn, peerSess, peerAddr := chunkTestPeer(t, b, nw, sessionID)
-	markPASE(b, sessionID)
+	inBubble(t, func(t *testing.T) {
+		const (
+			sessionID  uint16 = 91
+			exchangeID uint16 = 0x2191
+		)
+		b, nw := newStartedBridgeWithSnapshotterNet(t, manyTempSensorsSnapshotterForTest())
+		b.AttachAckTracker(mrp.NewAckTracker(time.Hour)) // attached after Start: no pump
+		b.AttachSubscriptionManager(subscription.NewManager(subscription.Config{}, nil, nil))
+		peerConn, peerSess, peerAddr := chunkTestPeer(t, b, nw, sessionID)
+		markPASE(b, sessionID)
 
-	// One reportable attribute of the first bridged endpoint: a report
-	// of one chunk.
-	var paths []im.ConcreteAttributePath
-	for _, ep := range b.Topology().Endpoints {
-		if ep != nil && !ep.IsRoot() && !ep.IsAggregator() {
-			paths = endpointpkg.ReportablePaths(ep)[:1]
-			break
+		// One reportable attribute of the first bridged endpoint: a report
+		// of one chunk.
+		var paths []im.ConcreteAttributePath
+		for _, ep := range b.Topology().Endpoints {
+			if ep != nil && !ep.IsRoot() && !ep.IsAggregator() {
+				paths = endpointpkg.ReportablePaths(ep)[:1]
+				break
+			}
 		}
-	}
-	if len(paths) != 1 {
-		t.Fatal("the topology has no bridged endpoint with a reportable path")
-	}
-	enc := tlv.NewEncoder()
-	im.SubscribeRequest{MaxIntervalCeiling: 60, AttributeRequests: paths}.MarshalTLV(enc)
-	payload, err := enc.Bytes()
-	if err != nil {
-		t.Fatalf("SubscribeRequest.MarshalTLV: %v", err)
-	}
-	request := encryptIMFromPeer(t, peerSess, sessionID, message.ProtocolHeader{
-		Opcode: im.OpcodeSubscribeRequest, ExchangeID: exchangeID, Initiator: true, NeedsAck: true,
-	}, payload)
-	done := make(chan error, 1)
-	go func() { done <- b.dispatch(context.Background(), request, peerAddr) }()
+		if len(paths) != 1 {
+			t.Fatal("the topology has no bridged endpoint with a reportable path")
+		}
+		enc := tlv.NewEncoder()
+		im.SubscribeRequest{MaxIntervalCeiling: 60, AttributeRequests: paths}.MarshalTLV(enc)
+		payload, err := enc.Bytes()
+		if err != nil {
+			t.Fatalf("SubscribeRequest.MarshalTLV: %v", err)
+		}
+		request := encryptIMFromPeer(t, peerSess, sessionID, message.ProtocolHeader{
+			Opcode: im.OpcodeSubscribeRequest, ExchangeID: exchangeID, Initiator: true, NeedsAck: true,
+		}, payload)
+		done := make(chan error, 1)
+		go func() { done <- b.dispatch(context.Background(), request, peerAddr) }()
 
-	report, _, ok := readOneIMDatagram(t, peerConn, peerSess, 5*time.Second)
-	if !ok || report.Opcode != im.OpcodeReportData {
-		t.Fatalf("first reply = (%v, opcode %#x), want the priming ReportData", ok, report.Opcode)
-	}
-	// The peer's StatusResponse acknowledges the report, as every peer's
-	// message on the exchange does (hs 4b: an unacknowledged report holds
-	// the exchange's next message back).
-	reportCounter, held := pendingCounterOfExchange(b, sessionID, exchangeID)
-	if !held {
-		t.Fatal("the priming report waits for no acknowledgement; the test needs it tracked")
-	}
-	status, err := EncodeStatusResponse(im.StatusResponse{Status: im.StatusSuccess})
-	if err != nil {
-		t.Fatal(err)
-	}
-	answer := encryptIMFromPeer(t, peerSess, sessionID, message.ProtocolHeader{
-		Opcode: im.OpcodeStatusResponse, ExchangeID: exchangeID, Initiator: true, NeedsAck: true,
-		HasAck: true, AckCounter: reportCounter,
-	}, status)
-	if err := b.dispatch(context.Background(), answer, peerAddr); err != nil {
-		t.Fatalf("dispatch of the StatusResponse: %v", err)
-	}
-	response, _, ok := readOneIMDatagram(t, peerConn, peerSess, 5*time.Second)
-	if !ok || response.Opcode != im.OpcodeSubscribeResponse {
-		t.Fatalf("second reply = (%v, opcode %#x), want the SubscribeResponse", ok, response.Opcode)
-	}
-	if !response.HasAck {
-		t.Fatal("the SubscribeResponse piggybacks no ack; the test needs the piggyback path")
-	}
-	if err := <-done; err != nil {
-		t.Fatalf("dispatch of the SubscribeRequest: %v", err)
-	}
-	if b.ackTracker.Owes(sessionID, exchangeID, false) {
-		t.Fatal("an ack is still owed on the Subscribe exchange; the test needs it piggybacked")
-	}
-	if n := routesOfExchange(b, sessionID, exchangeID); n != 0 {
-		t.Errorf("reply routes of the finished Subscribe exchange = %d, want 0", n)
-	}
+		report, _, ok := readOneIMDatagram(t, peerConn, peerSess, 5*time.Second)
+		if !ok || report.Opcode != im.OpcodeReportData {
+			t.Fatalf("first reply = (%v, opcode %#x), want the priming ReportData", ok, report.Opcode)
+		}
+		// The peer's StatusResponse acknowledges the report, as every peer's
+		// message on the exchange does (hs 4b: an unacknowledged report holds
+		// the exchange's next message back).
+		reportCounter, held := pendingCounterOfExchange(b, sessionID, exchangeID)
+		if !held {
+			t.Fatal("the priming report waits for no acknowledgement; the test needs it tracked")
+		}
+		status, err := EncodeStatusResponse(im.StatusResponse{Status: im.StatusSuccess})
+		if err != nil {
+			t.Fatal(err)
+		}
+		answer := encryptIMFromPeer(t, peerSess, sessionID, message.ProtocolHeader{
+			Opcode: im.OpcodeStatusResponse, ExchangeID: exchangeID, Initiator: true, NeedsAck: true,
+			HasAck: true, AckCounter: reportCounter,
+		}, status)
+		if err := b.dispatch(context.Background(), answer, peerAddr); err != nil {
+			t.Fatalf("dispatch of the StatusResponse: %v", err)
+		}
+		response, _, ok := readOneIMDatagram(t, peerConn, peerSess, 5*time.Second)
+		if !ok || response.Opcode != im.OpcodeSubscribeResponse {
+			t.Fatalf("second reply = (%v, opcode %#x), want the SubscribeResponse", ok, response.Opcode)
+		}
+		if !response.HasAck {
+			t.Fatal("the SubscribeResponse piggybacks no ack; the test needs the piggyback path")
+		}
+		if err := <-done; err != nil {
+			t.Fatalf("dispatch of the SubscribeRequest: %v", err)
+		}
+		if b.ackTracker.Owes(sessionID, exchangeID, false) {
+			t.Fatal("an ack is still owed on the Subscribe exchange; the test needs it piggybacked")
+		}
+		if n := routesOfExchange(b, sessionID, exchangeID); n != 0 {
+			t.Errorf("reply routes of the finished Subscribe exchange = %d, want 0", n)
+		}
+	})
 }
 
 // pendingCounterOfExchange is the counter of the message of sessionID's
@@ -187,64 +189,66 @@ func pendingCounterOfExchange(b *Bridge, sessionID, exchangeID uint16) (uint32, 
 // refused at the send (:701-705).
 func TestSubscribeResponseWaitsForThePrimingReportsAck(t *testing.T) {
 	t.Parallel()
-	const (
-		sessionID  uint16 = 92
-		exchangeID uint16 = 0x2192
-	)
-	b, nw := newStartedBridgeWithSnapshotterNet(t, manyTempSensorsSnapshotterForTest())
-	b.AttachAckTracker(mrp.NewAckTracker(time.Hour)) // attached after Start: no pump
-	b.chunkStatusResponseTimeoutOverride = 300 * time.Millisecond
-	mgr := subscription.NewManager(subscription.Config{}, nil, nil)
-	b.AttachSubscriptionManager(mgr)
-	peerConn, peerSess, peerAddr := chunkTestPeer(t, b, nw, sessionID)
-	markPASE(b, sessionID)
-	var paths []im.ConcreteAttributePath
-	for _, ep := range b.Topology().Endpoints {
-		if ep != nil && !ep.IsRoot() && !ep.IsAggregator() {
-			paths = endpointpkg.ReportablePaths(ep)[:1]
-			break
+	inBubble(t, func(t *testing.T) {
+		const (
+			sessionID  uint16 = 92
+			exchangeID uint16 = 0x2192
+		)
+		b, nw := newStartedBridgeWithSnapshotterNet(t, manyTempSensorsSnapshotterForTest())
+		b.AttachAckTracker(mrp.NewAckTracker(time.Hour)) // attached after Start: no pump
+		b.chunkStatusResponseTimeoutOverride = 300 * time.Millisecond
+		mgr := subscription.NewManager(subscription.Config{}, nil, nil)
+		b.AttachSubscriptionManager(mgr)
+		peerConn, peerSess, peerAddr := chunkTestPeer(t, b, nw, sessionID)
+		markPASE(b, sessionID)
+		var paths []im.ConcreteAttributePath
+		for _, ep := range b.Topology().Endpoints {
+			if ep != nil && !ep.IsRoot() && !ep.IsAggregator() {
+				paths = endpointpkg.ReportablePaths(ep)[:1]
+				break
+			}
 		}
-	}
-	if len(paths) != 1 {
-		t.Fatal("the topology has no bridged endpoint with a reportable path")
-	}
-	enc := tlv.NewEncoder()
-	im.SubscribeRequest{MaxIntervalCeiling: 60, AttributeRequests: paths}.MarshalTLV(enc)
-	payload, err := enc.Bytes()
-	if err != nil {
-		t.Fatal(err)
-	}
-	request := encryptIMFromPeer(t, peerSess, sessionID, message.ProtocolHeader{
-		Opcode: im.OpcodeSubscribeRequest, ExchangeID: exchangeID, Initiator: true, NeedsAck: true,
-	}, payload)
-	done := make(chan error, 1)
-	go func() { done <- b.dispatch(context.Background(), request, peerAddr) }()
-	if report, _, ok := readOneIMDatagram(t, peerConn, peerSess, 5*time.Second); !ok || report.Opcode != im.OpcodeReportData {
-		t.Fatalf("first reply = (%v, opcode %#x), want the priming ReportData", ok, report.Opcode)
-	}
-	status, err := EncodeStatusResponse(im.StatusResponse{Status: im.StatusSuccess})
-	if err != nil {
-		t.Fatal(err)
-	}
-	answer := encryptIMFromPeer(t, peerSess, sessionID, message.ProtocolHeader{
-		Opcode: im.OpcodeStatusResponse, ExchangeID: exchangeID, Initiator: true, NeedsAck: true,
-	}, status)
-	if err := b.dispatch(context.Background(), answer, peerAddr); !errors.Is(err, errPreviousAckMissing) {
-		t.Fatalf("dispatch of the StatusResponse = %v, want errPreviousAckMissing", err)
-	}
-	if err := <-done; err == nil {
-		t.Fatal("dispatch of the SubscribeRequest succeeded, want the priming report's wait to end without its answer")
-	}
-	for {
-		next, _, ok := readOneIMDatagram(t, peerConn, peerSess, 200*time.Millisecond)
-		if !ok {
-			break
+		if len(paths) != 1 {
+			t.Fatal("the topology has no bridged endpoint with a reportable path")
 		}
-		if next.ProtocolID == im.InteractionModelProtocolID {
-			t.Fatalf("opcode %#x followed the unacknowledged priming report, want nothing", next.Opcode)
+		enc := tlv.NewEncoder()
+		im.SubscribeRequest{MaxIntervalCeiling: 60, AttributeRequests: paths}.MarshalTLV(enc)
+		payload, err := enc.Bytes()
+		if err != nil {
+			t.Fatal(err)
 		}
-	}
-	if n := mgr.Active(); n != 0 {
-		t.Errorf("mgr.Active() = %d, want 0: the subscription is not established", n)
-	}
+		request := encryptIMFromPeer(t, peerSess, sessionID, message.ProtocolHeader{
+			Opcode: im.OpcodeSubscribeRequest, ExchangeID: exchangeID, Initiator: true, NeedsAck: true,
+		}, payload)
+		done := make(chan error, 1)
+		go func() { done <- b.dispatch(context.Background(), request, peerAddr) }()
+		if report, _, ok := readOneIMDatagram(t, peerConn, peerSess, 5*time.Second); !ok || report.Opcode != im.OpcodeReportData {
+			t.Fatalf("first reply = (%v, opcode %#x), want the priming ReportData", ok, report.Opcode)
+		}
+		status, err := EncodeStatusResponse(im.StatusResponse{Status: im.StatusSuccess})
+		if err != nil {
+			t.Fatal(err)
+		}
+		answer := encryptIMFromPeer(t, peerSess, sessionID, message.ProtocolHeader{
+			Opcode: im.OpcodeStatusResponse, ExchangeID: exchangeID, Initiator: true, NeedsAck: true,
+		}, status)
+		if err := b.dispatch(context.Background(), answer, peerAddr); !errors.Is(err, errPreviousAckMissing) {
+			t.Fatalf("dispatch of the StatusResponse = %v, want errPreviousAckMissing", err)
+		}
+		if err := <-done; err == nil {
+			t.Fatal("dispatch of the SubscribeRequest succeeded, want the priming report's wait to end without its answer")
+		}
+		for {
+			next, _, ok := readOneIMDatagram(t, peerConn, peerSess, 200*time.Millisecond)
+			if !ok {
+				break
+			}
+			if next.ProtocolID == im.InteractionModelProtocolID {
+				t.Fatalf("opcode %#x followed the unacknowledged priming report, want nothing", next.Opcode)
+			}
+		}
+		if n := mgr.Active(); n != 0 {
+			t.Errorf("mgr.Active() = %d, want 0: the subscription is not established", n)
+		}
+	})
 }

@@ -428,20 +428,22 @@ func mapsEqual(a, b map[uint16]int) bool {
 // answering, and joins nothing.
 func TestGroupMessagesAreDroppedWithoutGroupMessaging(t *testing.T) {
 	t.Parallel()
-	gh := newGroupsHarness(t, 1)
-	member := &fakeMulticastMember{joined: map[string]bool{}}
-	gh.bridge.startGroupNetworking(member)
-	key := bytes.Repeat([]byte{0xA1}, 16)
-	gh.provisionGroup(t, 0x01A1, key, 0x0101, "", gh.lampIDs()...)
-	gh.deliver(newGroupSender(t, key).seal(0x0101, im.OpcodeInvokeRequest, groupInvoke(t, 0x0006, 0x02, nil)))
-	gh.expectSilence(t)
-	if got := gh.counts(); got[gh.lampIDs()[0]] != 0 {
-		t.Fatal("a group message was executed with no group messaging attached")
-	}
-	if got := member.addresses(); len(got) != 0 {
-		t.Fatalf("joined %v with no group messaging attached", got)
-	}
-	gh.bridge.AttachGroupMessaging(nil) // reverts to the noop, no panic
+	inBubble(t, func(t *testing.T) {
+		gh := newGroupsHarness(t, 1)
+		member := &fakeMulticastMember{joined: map[string]bool{}}
+		gh.bridge.startGroupNetworking(member)
+		key := bytes.Repeat([]byte{0xA1}, 16)
+		gh.provisionGroup(t, 0x01A1, key, 0x0101, "", gh.lampIDs()...)
+		gh.deliver(newGroupSender(t, key).seal(0x0101, im.OpcodeInvokeRequest, groupInvoke(t, 0x0006, 0x02, nil)))
+		gh.expectSilence(t)
+		if got := gh.counts(); got[gh.lampIDs()[0]] != 0 {
+			t.Fatal("a group message was executed with no group messaging attached")
+		}
+		if got := member.addresses(); len(got) != 0 {
+			t.Fatalf("joined %v with no group messaging attached", got)
+		}
+		gh.bridge.AttachGroupMessaging(nil) // reverts to the noop, no panic
+	})
 }
 
 // TestGroupJoinFailureIsRetried pins the reconciler's retry: a join that
@@ -449,31 +451,33 @@ func TestGroupMessagesAreDroppedWithoutGroupMessaging(t *testing.T) {
 // wanted until it succeeds.
 func TestGroupJoinFailureIsRetried(t *testing.T) {
 	t.Parallel()
-	gh := newGroupsHarness(t, 1)
-	member := &fakeMulticastMember{joined: map[string]bool{}, failing: true}
-	gh.bridge.startGroupNetworking(member)
-	gh.bridge.AttachGroupMessaging(gh.groups)
-	gh.provisionGroup(t, 0x01A1, bytes.Repeat([]byte{0xA1}, 16), 0x0101, "", gh.lampIDs()...)
-	if got := member.addresses(); len(got) != 0 {
-		t.Fatalf("joined %v through a failing member", got)
-	}
-	gh.bridge.groupNetMu.Lock()
-	retry := gh.bridge.groupJoinRetry != nil
-	gh.bridge.groupNetMu.Unlock()
-	if !retry {
-		t.Fatal("no retry scheduled after a failed join")
-	}
-	member.mu.Lock()
-	member.failing = false
-	member.mu.Unlock()
-	gh.bridge.reconcileGroupMemberships()
-	if got := gh.bridge.joinedGroupAddresses(); len(got) != 1 {
-		t.Fatalf("joined %v after the retry, want the kitchen address", got)
-	}
-	gh.bridge.stopGroupNetworking()
-	if got := member.addresses(); len(got) != 0 {
-		t.Fatalf("stop left %v joined", got)
-	}
+	inBubble(t, func(t *testing.T) {
+		gh := newGroupsHarness(t, 1)
+		member := &fakeMulticastMember{joined: map[string]bool{}, failing: true}
+		gh.bridge.startGroupNetworking(member)
+		gh.bridge.AttachGroupMessaging(gh.groups)
+		gh.provisionGroup(t, 0x01A1, bytes.Repeat([]byte{0xA1}, 16), 0x0101, "", gh.lampIDs()...)
+		if got := member.addresses(); len(got) != 0 {
+			t.Fatalf("joined %v through a failing member", got)
+		}
+		gh.bridge.groupNetMu.Lock()
+		retry := gh.bridge.groupJoinRetry != nil
+		gh.bridge.groupNetMu.Unlock()
+		if !retry {
+			t.Fatal("no retry scheduled after a failed join")
+		}
+		member.mu.Lock()
+		member.failing = false
+		member.mu.Unlock()
+		gh.bridge.reconcileGroupMemberships()
+		if got := gh.bridge.joinedGroupAddresses(); len(got) != 1 {
+			t.Fatalf("joined %v after the retry, want the kitchen address", got)
+		}
+		gh.bridge.stopGroupNetworking()
+		if got := member.addresses(); len(got) != 0 {
+			t.Fatalf("stop left %v joined", got)
+		}
+	})
 }
 
 // TestGroupMessageArrivesOverRealMulticast sends a group Toggle to the
@@ -566,27 +570,29 @@ func (m lockingMember) LeaveGroup(ip net.IP) error {
 // deadlock.
 func TestStopGroupNetworkingLeavesWithoutTheLock(t *testing.T) {
 	t.Parallel()
-	gh := newGroupsHarness(t, 1)
-	fake := &fakeMulticastMember{joined: map[string]bool{}}
-	gh.bridge.startGroupNetworking(lockingMember{fake, gh.bridge})
-	gh.bridge.AttachGroupMessaging(gh.groups)
-	gh.provisionGroup(t, 0x01A1, bytes.Repeat([]byte{0xA1}, 16), 0x0101, "", gh.lampIDs()...)
-	if got := fake.addresses(); len(got) != 1 {
-		t.Fatalf("joined %v, want the kitchen address", got)
-	}
-	done := make(chan struct{})
-	go func() {
-		gh.bridge.stopGroupNetworking()
-		close(done)
-	}()
-	select {
-	case <-done:
-	case <-time.After(10 * time.Second):
-		t.Fatal("stopGroupNetworking deadlocked: LeaveGroup ran under groupNetMu")
-	}
-	if got := fake.addresses(); len(got) != 0 {
-		t.Fatalf("stop left %v joined", got)
-	}
+	inBubble(t, func(t *testing.T) {
+		gh := newGroupsHarness(t, 1)
+		fake := &fakeMulticastMember{joined: map[string]bool{}}
+		gh.bridge.startGroupNetworking(lockingMember{fake, gh.bridge})
+		gh.bridge.AttachGroupMessaging(gh.groups)
+		gh.provisionGroup(t, 0x01A1, bytes.Repeat([]byte{0xA1}, 16), 0x0101, "", gh.lampIDs()...)
+		if got := fake.addresses(); len(got) != 1 {
+			t.Fatalf("joined %v, want the kitchen address", got)
+		}
+		done := make(chan struct{})
+		go func() {
+			gh.bridge.stopGroupNetworking()
+			close(done)
+		}()
+		select {
+		case <-done:
+		case <-time.After(10 * time.Second):
+			t.Fatal("stopGroupNetworking deadlocked: LeaveGroup ran under groupNetMu")
+		}
+		if got := fake.addresses(); len(got) != 0 {
+			t.Fatalf("stop left %v joined", got)
+		}
+	})
 }
 
 // TestGroupWriteReachesASubscriber (review II, Fable read 5b-write F2): a

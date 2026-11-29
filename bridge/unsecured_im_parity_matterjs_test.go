@@ -23,35 +23,37 @@ import (
 // exchange for the message.
 func TestParityMatterJS_IMOnUnsecuredSessionIsDropped(t *testing.T) {
 	t.Parallel()
-	b, nw := newStartedBridgeNet(t)
-	peerConn := memPeer(t, nw)
-	peerAddr := peerConn.UDPAddr()
-	cases := []struct {
-		name    string
-		opcode  uint8
-		payload []byte
-	}{
-		{"read", im.OpcodeReadRequest, buildIMReadRequestPayload(t)},
-		{"subscribe", im.OpcodeSubscribeRequest, buildIMSubscribeRequestPayload(t)},
-		{"timed", im.OpcodeTimedRequest, encodeReliabilityTestTimedRequest(t, 5000)},
-		{"invoke", im.OpcodeInvokeRequest, encodeTimedTestInvokeRequest(t, false, im.ConcreteCommandPath{
-			Endpoint: 0, Cluster: 0x003C, Command: 0x02, // AdministratorCommissioning.RevokeCommissioning
-			HasEndpoint: true, HasCluster: true, HasCommand: true,
-		})},
-		{"write", im.OpcodeWriteRequest, mustScenarioWrite(t)},
-	}
-	for i, c := range cases {
-		//nolint:gosec // test fixture, a handful of cases.
-		buf := buildDatagram(buildHeader(0, uint32(100+i)), buildProtocolHeader(im.InteractionModelProtocolID, c.opcode), c.payload)
-		if err := b.dispatch(context.Background(), buf, peerAddr); !errors.Is(err, ErrUnsecuredIM) {
-			t.Errorf("%s on session 0: err = %v, want ErrUnsecuredIM", c.name, err)
+	inBubble(t, func(t *testing.T) {
+		b, nw := newStartedBridgeNet(t)
+		peerConn := memPeer(t, nw)
+		peerAddr := peerConn.UDPAddr()
+		cases := []struct {
+			name    string
+			opcode  uint8
+			payload []byte
+		}{
+			{"read", im.OpcodeReadRequest, buildIMReadRequestPayload(t)},
+			{"subscribe", im.OpcodeSubscribeRequest, buildIMSubscribeRequestPayload(t)},
+			{"timed", im.OpcodeTimedRequest, encodeReliabilityTestTimedRequest(t, 5000)},
+			{"invoke", im.OpcodeInvokeRequest, encodeTimedTestInvokeRequest(t, false, im.ConcreteCommandPath{
+				Endpoint: 0, Cluster: 0x003C, Command: 0x02, // AdministratorCommissioning.RevokeCommissioning
+				HasEndpoint: true, HasCluster: true, HasCommand: true,
+			})},
+			{"write", im.OpcodeWriteRequest, mustScenarioWrite(t)},
 		}
-	}
-	_ = peerConn.SetReadDeadline(time.Now().Add(300 * time.Millisecond))
-	rbuf := make([]byte, 1500)
-	if n, _, err := peerConn.ReadFromUDP(rbuf); err == nil {
-		t.Errorf("an IM request on session 0 was answered (%d-byte datagram); want every one dropped", n)
-	}
+		for i, c := range cases {
+			//nolint:gosec // test fixture, a handful of cases.
+			buf := buildDatagram(buildHeader(0, uint32(100+i)), buildProtocolHeader(im.InteractionModelProtocolID, c.opcode), c.payload)
+			if err := b.dispatch(context.Background(), buf, peerAddr); !errors.Is(err, ErrUnsecuredIM) {
+				t.Errorf("%s on session 0: err = %v, want ErrUnsecuredIM", c.name, err)
+			}
+		}
+		_ = peerConn.SetReadDeadline(time.Now().Add(300 * time.Millisecond))
+		rbuf := make([]byte, 1500)
+		if n, _, err := peerConn.ReadFromUDP(rbuf); err == nil {
+			t.Errorf("an IM request on session 0 was answered (%d-byte datagram); want every one dropped", n)
+		}
+	})
 }
 
 func mustScenarioWrite(t *testing.T) []byte {

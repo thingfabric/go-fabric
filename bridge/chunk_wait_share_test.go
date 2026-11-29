@@ -66,26 +66,28 @@ func TestChunkWaitShareExcludesFabricZero(t *testing.T) {
 // ask the host's fabric count; one with a fabric does.
 func TestClaimChunkWaitAsksNoCountForFabricZero(t *testing.T) {
 	t.Parallel()
-	b := newStartedBridgeWithSnapshotter(t, manyTempSensorsSnapshotterForTest())
-	var asked atomic.Int32
-	b.SetFabricCounter(func(context.Context) (int, error) { asked.Add(1); return 2, nil })
-	lookup := fabricPeersLookup{fabric: map[uint16]uint8{0x10: 1}}
-	b.AttachSessionLookup(lookup)
-	fillChunkWaitClaims(t, &b.routing.chunkWaits, 0x100, 2, chunkWaitFabricThreshold)
-	release, ok := b.claimChunkWait(context.Background(), 0x20, true) // unresolved: fabric 0
-	if !ok {
-		t.Fatal("a session without a fabric was refused at the threshold")
-	}
-	release()
-	if n := asked.Load(); n != 0 {
-		t.Fatalf("a session without a fabric asked the host's fabric count %d times, want 0", n)
-	}
-	release, ok = b.claimChunkWait(context.Background(), 0x10, true)
-	if !ok {
-		t.Fatal("fabric 1, under its share, was refused")
-	}
-	release()
-	if n := asked.Load(); n != 1 {
-		t.Fatalf("a session of fabric 1 asked the fabric count %d times, want 1", n)
-	}
+	inBubble(t, func(t *testing.T) {
+		b := newStartedBridgeWithSnapshotter(t, manyTempSensorsSnapshotterForTest())
+		var asked atomic.Int32
+		b.SetFabricCounter(func(context.Context) (int, error) { asked.Add(1); return 2, nil })
+		lookup := fabricPeersLookup{fabric: map[uint16]uint8{0x10: 1}}
+		b.AttachSessionLookup(lookup)
+		fillChunkWaitClaims(t, &b.routing.chunkWaits, 0x100, 2, chunkWaitFabricThreshold)
+		release, ok := b.claimChunkWait(context.Background(), 0x20, true) // unresolved: fabric 0
+		if !ok {
+			t.Fatal("a session without a fabric was refused at the threshold")
+		}
+		release()
+		if n := asked.Load(); n != 0 {
+			t.Fatalf("a session without a fabric asked the host's fabric count %d times, want 0", n)
+		}
+		release, ok = b.claimChunkWait(context.Background(), 0x10, true)
+		if !ok {
+			t.Fatal("fabric 1, under its share, was refused")
+		}
+		release()
+		if n := asked.Load(); n != 1 {
+			t.Fatalf("a session of fabric 1 asked the fabric count %d times, want 1", n)
+		}
+	})
 }

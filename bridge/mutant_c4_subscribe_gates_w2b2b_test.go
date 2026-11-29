@@ -79,42 +79,44 @@ func senderlessBridgeW2B2b(t *testing.T) (*Bridge, *subscription.Manager) {
 // Kills subscribe.go:2150 (> → >=), :2170, :2180 and :2236 (guard off).
 func TestSubscribeGatesAnswerBeforeTheRegistrationW2B2b(t *testing.T) {
 	t.Parallel()
-	b, mgr := senderlessBridgeW2B2b(t)
-	cases := []struct {
-		name string
-		req  im.SubscribeRequest
-		want im.StatusCode
-	}{
-		// No path at all: InvalidAction from the empty gate, not the
-		// manager's Failure (:2170).
-		{"empty", im.SubscribeRequest{MaxIntervalCeiling: 60}, im.StatusInvalidAction},
-		// Wildcard cluster with a concrete non-global attribute: the
-		// illegal-path gate's InvalidAction (:2180).
-		{"illegal", im.SubscribeRequest{
-			AttributeRequests:  []im.ConcreteAttributePath{{HasEndpoint: true, Endpoint: 0, HasAttribute: true, Attribute: 0}},
-			MaxIntervalCeiling: 60,
-		}, im.StatusInvalidAction},
-		// Exactly MaxReadPaths paths is within the bound: the request
-		// reaches the manager, whose refusal is Failure (:2150, :2236).
-		{"at the path bound", im.SubscribeRequest{AttributeRequests: noMatchPathsW2B2b(im.MaxReadPaths), MaxIntervalCeiling: 60}, im.StatusFailure},
-		// One more is PathsExhausted.
-		{"beyond the path bound", im.SubscribeRequest{AttributeRequests: noMatchPathsW2B2b(im.MaxReadPaths + 1), MaxIntervalCeiling: 60}, im.StatusPathsExhausted},
-		// The manager's refusal is answered with its status, not by
-		// carrying on to the no-match gate's InvalidAction (:2236).
-		{"manager refuses", im.SubscribeRequest{AttributeRequests: noMatchPathsW2B2b(1), MaxIntervalCeiling: 60}, im.StatusFailure},
-	}
-	for i, tc := range cases {
-		c, err := subscribeOnConnW2B2b(t, b, uint16(0x4100+i), tc.req)
-		if err != nil {
-			t.Fatalf("%s: handleSubscribeRequest: %v", tc.name, err)
+	inBubble(t, func(t *testing.T) {
+		b, mgr := senderlessBridgeW2B2b(t)
+		cases := []struct {
+			name string
+			req  im.SubscribeRequest
+			want im.StatusCode
+		}{
+			// No path at all: InvalidAction from the empty gate, not the
+			// manager's Failure (:2170).
+			{"empty", im.SubscribeRequest{MaxIntervalCeiling: 60}, im.StatusInvalidAction},
+			// Wildcard cluster with a concrete non-global attribute: the
+			// illegal-path gate's InvalidAction (:2180).
+			{"illegal", im.SubscribeRequest{
+				AttributeRequests:  []im.ConcreteAttributePath{{HasEndpoint: true, Endpoint: 0, HasAttribute: true, Attribute: 0}},
+				MaxIntervalCeiling: 60,
+			}, im.StatusInvalidAction},
+			// Exactly MaxReadPaths paths is within the bound: the request
+			// reaches the manager, whose refusal is Failure (:2150, :2236).
+			{"at the path bound", im.SubscribeRequest{AttributeRequests: noMatchPathsW2B2b(im.MaxReadPaths), MaxIntervalCeiling: 60}, im.StatusFailure},
+			// One more is PathsExhausted.
+			{"beyond the path bound", im.SubscribeRequest{AttributeRequests: noMatchPathsW2B2b(im.MaxReadPaths + 1), MaxIntervalCeiling: 60}, im.StatusPathsExhausted},
+			// The manager's refusal is answered with its status, not by
+			// carrying on to the no-match gate's InvalidAction (:2236).
+			{"manager refuses", im.SubscribeRequest{AttributeRequests: noMatchPathsW2B2b(1), MaxIntervalCeiling: 60}, im.StatusFailure},
 		}
-		if got := onlyStatusW2B2b(t, c); got != tc.want {
-			t.Errorf("%s: answered %v, want %v", tc.name, got, tc.want)
+		for i, tc := range cases {
+			c, err := subscribeOnConnW2B2b(t, b, uint16(0x4100+i), tc.req)
+			if err != nil {
+				t.Fatalf("%s: handleSubscribeRequest: %v", tc.name, err)
+			}
+			if got := onlyStatusW2B2b(t, c); got != tc.want {
+				t.Errorf("%s: answered %v, want %v", tc.name, got, tc.want)
+			}
 		}
-	}
-	if n := mgr.Active(); n != 0 {
-		t.Errorf("mgr.Active() = %d, want 0", n)
-	}
+		if n := mgr.Active(); n != 0 {
+			t.Errorf("mgr.Active() = %d, want 0", n)
+		}
+	})
 }
 
 // TestSubscribeBeyondTheChunkWaitBoundIsBusyW2B2b: a session already
@@ -122,21 +124,23 @@ func TestSubscribeGatesAnswerBeforeTheRegistrationW2B2b(t *testing.T) {
 // other gate. Kills subscribe.go:2160 (guard off).
 func TestSubscribeBeyondTheChunkWaitBoundIsBusyW2B2b(t *testing.T) {
 	t.Parallel()
-	b, _ := senderlessBridgeW2B2b(t)
-	for range maxChunkWaitsPerSession {
-		release, ok := b.claimChunkWait(context.Background(), 0, true)
-		if !ok {
-			t.Fatal("claim below the bound refused")
+	inBubble(t, func(t *testing.T) {
+		b, _ := senderlessBridgeW2B2b(t)
+		for range maxChunkWaitsPerSession {
+			release, ok := b.claimChunkWait(context.Background(), 0, true)
+			if !ok {
+				t.Fatal("claim below the bound refused")
+			}
+			t.Cleanup(release)
 		}
-		t.Cleanup(release)
-	}
-	c, err := subscribeOnConnW2B2b(t, b, 0x4200, im.SubscribeRequest{MaxIntervalCeiling: 60})
-	if err != nil {
-		t.Fatalf("handleSubscribeRequest: %v", err)
-	}
-	if got := onlyStatusW2B2b(t, c); got != im.StatusBusy {
-		t.Fatalf("answered %v, want Busy", got)
-	}
+		c, err := subscribeOnConnW2B2b(t, b, 0x4200, im.SubscribeRequest{MaxIntervalCeiling: 60})
+		if err != nil {
+			t.Fatalf("handleSubscribeRequest: %v", err)
+		}
+		if got := onlyStatusW2B2b(t, c); got != im.StatusBusy {
+			t.Fatalf("answered %v, want Busy", got)
+		}
+	})
 }
 
 // TestSubscribeWithoutDispatcherSendsNothingW2B2b: a bridge whose topology
@@ -170,33 +174,35 @@ func TestSubscribeWithoutDispatcherSendsNothingW2B2b(t *testing.T) {
 // (drop !).
 func TestRejectSubscribeStatusDischargesTheOwedAckW2B2b(t *testing.T) {
 	t.Parallel()
-	b := newStartedBridge(t)
-	b.mu.Lock()
-	b.ackTracker = mrp.NewAckTracker(time.Hour) // obligations only; no pump
-	tracker := b.ackTracker
-	b.mu.Unlock()
-	const exchange = 0x4400
-	hdr := &message.Header{SessionID: 0, MessageCounter: 7, HasSourceNodeID: true, SourceNodeID: 0x5A5A}
-	proto := message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeSubscribeRequest, ExchangeID: exchange, Initiator: true}
+	inBubble(t, func(t *testing.T) {
+		b := newStartedBridge(t)
+		b.mu.Lock()
+		b.ackTracker = mrp.NewAckTracker(time.Hour) // obligations only; no pump
+		tracker := b.ackTracker
+		b.mu.Unlock()
+		const exchange = 0x4400
+		hdr := &message.Header{SessionID: 0, MessageCounter: 7, HasSourceNodeID: true, SourceNodeID: 0x5A5A}
+		proto := message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeSubscribeRequest, ExchangeID: exchange, Initiator: true}
 
-	tracker.Owe(7, 0, exchange, false, time.Now())
-	if err := b.rejectSubscribeStatus(&connRoute{conn: &fakeConn{}}, hdr, proto, "test", im.StatusInvalidAction); err != nil {
-		t.Fatalf("rejectSubscribeStatus: %v", err)
-	}
-	if tracker.Owes(0, exchange, false) {
-		t.Error("the acknowledgement owed for the request is still owed after its refusal went out")
-	}
+		tracker.Owe(7, 0, exchange, false, time.Now())
+		if err := b.rejectSubscribeStatus(&connRoute{conn: &fakeConn{}}, hdr, proto, "test", im.StatusInvalidAction); err != nil {
+			t.Fatalf("rejectSubscribeStatus: %v", err)
+		}
+		if tracker.Owes(0, exchange, false) {
+			t.Error("the acknowledgement owed for the request is still owed after its refusal went out")
+		}
 
-	// No route: the refusal is not sent, the error is returned and the
-	// acknowledgement stays owed.
-	tracker.Owe(8, 0, exchange+1, false, time.Now())
-	proto.ExchangeID = exchange + 1
-	if err := b.rejectSubscribeStatus(&connRoute{}, hdr, proto, "test", im.StatusInvalidAction); err == nil {
-		t.Error("a refusal with no route to the peer returned no error")
-	}
-	if !tracker.Owes(0, exchange+1, false) {
-		t.Error("an unsent refusal discharged the owed acknowledgement")
-	}
+		// No route: the refusal is not sent, the error is returned and the
+		// acknowledgement stays owed.
+		tracker.Owe(8, 0, exchange+1, false, time.Now())
+		proto.ExchangeID = exchange + 1
+		if err := b.rejectSubscribeStatus(&connRoute{}, hdr, proto, "test", im.StatusInvalidAction); err == nil {
+			t.Error("a refusal with no route to the peer returned no error")
+		}
+		if !tracker.Owes(0, exchange+1, false) {
+			t.Error("an unsent refusal discharged the owed acknowledgement")
+		}
+	})
 }
 
 // TestAbandonPrimingSubscriptionWithoutManagerW2B2b: abandoning a priming
@@ -233,26 +239,28 @@ func TestCurrentPeerAddrSkipsANilRouteW2B2b(t *testing.T) {
 // subscription survives. Kills subscribe.go:2230 (guard off).
 func TestSubscribeAtQuotaMatchingNothingEvictsNobodyW2B2b(t *testing.T) {
 	t.Parallel()
-	b := newStartedBridge(t)
-	mgr := subscription.NewManager(subscription.Config{MaxSubscriptionsPerFabric: 1}, nil, nil)
-	b.AttachSubscriptionManager(mgr)
-	oldest, err := mgr.Subscribe(subscription.SubscribeArgs{
-		FabricIndex: 0, PeerNodeID: 0x5A5A, SessionID: 0, MaxIntervalCeiling: 60,
-		AttributePaths: noMatchPathsW2B2b(1),
+	inBubble(t, func(t *testing.T) {
+		b := newStartedBridge(t)
+		mgr := subscription.NewManager(subscription.Config{MaxSubscriptionsPerFabric: 1}, nil, nil)
+		b.AttachSubscriptionManager(mgr)
+		oldest, err := mgr.Subscribe(subscription.SubscribeArgs{
+			FabricIndex: 0, PeerNodeID: 0x5A5A, SessionID: 0, MaxIntervalCeiling: 60,
+			AttributePaths: noMatchPathsW2B2b(1),
+		})
+		if err != nil {
+			t.Fatalf("filling the quota: %v", err)
+		}
+		c, err := subscribeOnConnW2B2b(t, b, 0x4500, im.SubscribeRequest{AttributeRequests: noMatchPathsW2B2b(1), MaxIntervalCeiling: 60, KeepSubscriptions: true})
+		if err != nil {
+			t.Fatalf("handleSubscribeRequest: %v", err)
+		}
+		if got := onlyStatusW2B2b(t, c); got != im.StatusInvalidAction {
+			t.Errorf("answered %v, want InvalidAction", got)
+		}
+		if _, err := mgr.Get(oldest.ID); err != nil {
+			t.Fatalf("the fabric's oldest subscription was evicted by a request matching nothing: %v", err)
+		}
 	})
-	if err != nil {
-		t.Fatalf("filling the quota: %v", err)
-	}
-	c, err := subscribeOnConnW2B2b(t, b, 0x4500, im.SubscribeRequest{AttributeRequests: noMatchPathsW2B2b(1), MaxIntervalCeiling: 60, KeepSubscriptions: true})
-	if err != nil {
-		t.Fatalf("handleSubscribeRequest: %v", err)
-	}
-	if got := onlyStatusW2B2b(t, c); got != im.StatusInvalidAction {
-		t.Errorf("answered %v, want InvalidAction", got)
-	}
-	if _, err := mgr.Get(oldest.ID); err != nil {
-		t.Fatalf("the fabric's oldest subscription was evicted by a request matching nothing: %v", err)
-	}
 }
 
 // failingSecondSendConnW2B2b answers the priming report's one chunk with
@@ -281,25 +289,27 @@ func (c *failingSecondSendConnW2B2b) Send(msg []byte) error {
 // Kills subscribe.go:2300 (guard off (err)).
 func TestSubscribeResponseNotSentAbandonsTheSubscriptionW2B2b(t *testing.T) {
 	t.Parallel()
-	b := newACLTestBridge(t, &aclStoreFake{})
-	mgr := subscription.NewManager(subscription.Config{}, nil, nil)
-	b.AttachSubscriptionManager(mgr)
-	attachPASETestPeer(t, b)
-	const exchange = 0x4600
-	c := &failingSecondSendConnW2B2b{b: b, exchange: exchange}
-	hdr := &message.Header{SessionID: paseTestSessionID, MessageCounter: 103}
-	proto := message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeSubscribeRequest, ExchangeID: exchange, Initiator: true}
-	req := im.SubscribeRequest{AttributeRequests: []im.ConcreteAttributePath{accessControlACLPath()}, MaxIntervalCeiling: 60}
-	if err := b.handleSubscribeRequest(context.Background(), &connRoute{conn: c}, hdr, proto, req); err == nil {
-		t.Fatal("handleSubscribeRequest returned no error for an unsent SubscribeResponse")
-	}
-	c.mu.Lock()
-	sent := len(c.sent)
-	c.mu.Unlock()
-	if sent != 1 {
-		t.Fatalf("%d priming chunks went out, want 1 (the test needs a one-chunk priming report)", sent)
-	}
-	if n := mgr.Active(); n != 0 {
-		t.Fatalf("mgr.Active() = %d after the SubscribeResponse failed, want 0", n)
-	}
+	inBubble(t, func(t *testing.T) {
+		b := newACLTestBridge(t, &aclStoreFake{})
+		mgr := subscription.NewManager(subscription.Config{}, nil, nil)
+		b.AttachSubscriptionManager(mgr)
+		attachPASETestPeer(t, b)
+		const exchange = 0x4600
+		c := &failingSecondSendConnW2B2b{b: b, exchange: exchange}
+		hdr := &message.Header{SessionID: paseTestSessionID, MessageCounter: 103}
+		proto := message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeSubscribeRequest, ExchangeID: exchange, Initiator: true}
+		req := im.SubscribeRequest{AttributeRequests: []im.ConcreteAttributePath{accessControlACLPath()}, MaxIntervalCeiling: 60}
+		if err := b.handleSubscribeRequest(context.Background(), &connRoute{conn: c}, hdr, proto, req); err == nil {
+			t.Fatal("handleSubscribeRequest returned no error for an unsent SubscribeResponse")
+		}
+		c.mu.Lock()
+		sent := len(c.sent)
+		c.mu.Unlock()
+		if sent != 1 {
+			t.Fatalf("%d priming chunks went out, want 1 (the test needs a one-chunk priming report)", sent)
+		}
+		if n := mgr.Active(); n != 0 {
+			t.Fatalf("mgr.Active() = %d after the SubscribeResponse failed, want 0", n)
+		}
+	})
 }

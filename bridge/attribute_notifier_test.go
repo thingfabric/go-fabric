@@ -54,43 +54,45 @@ var _ contract.AttributeChangeNotifier = (*statefulServer)(nil)
 // source is no ChangeNotifier. An empty fire changes nothing.
 func TestAttributeChangeNotifierMarksOnlyTheNamedAttributes(t *testing.T) {
 	t.Parallel()
-	srv := &statefulServer{}
-	h := newAppHarness(t, appDevice{deviceType: 0x0073, servers: []contract.ClusterServer{srv}})
-	ep := h.endpoints[0x0073]
-	spy := &reachAttrReporterSpy{}
-	mgr := subscription.NewManager(subscription.Config{}, spy.report, nil)
-	if _, err := mgr.Subscribe(subscription.SubscribeArgs{
-		FabricIndex: h.fabric, PeerNodeID: harnessControllerNodeID, SessionID: 1, MaxIntervalCeiling: 60,
-		AttributePaths: []im.ConcreteAttributePath{{HasEndpoint: true, HasCluster: true, Endpoint: ep, Cluster: srv.MatterClusterID()}},
-	}); err != nil {
-		t.Fatal(err)
-	}
-	h.bridge.AttachSubscriptionManager(mgr)
-	endpoint := h.bridge.Topology().FindByID(ep)
-	before := endpoint.ClusterDataVersion(srv.MatterClusterID())
+	inBubble(t, func(t *testing.T) {
+		srv := &statefulServer{}
+		h := newAppHarness(t, appDevice{deviceType: 0x0073, servers: []contract.ClusterServer{srv}})
+		ep := h.endpoints[0x0073]
+		spy := &reachAttrReporterSpy{}
+		mgr := subscription.NewManager(subscription.Config{}, spy.report, nil)
+		if _, err := mgr.Subscribe(subscription.SubscribeArgs{
+			FabricIndex: h.fabric, PeerNodeID: harnessControllerNodeID, SessionID: 1, MaxIntervalCeiling: 60,
+			AttributePaths: []im.ConcreteAttributePath{{HasEndpoint: true, HasCluster: true, Endpoint: ep, Cluster: srv.MatterClusterID()}},
+		}); err != nil {
+			t.Fatal(err)
+		}
+		h.bridge.AttachSubscriptionManager(mgr)
+		endpoint := h.bridge.Topology().FindByID(ep)
+		before := endpoint.ClusterDataVersion(srv.MatterClusterID())
 
-	srv.fire()
-	if endpoint.ClusterDataVersion(srv.MatterClusterID()) != before {
-		t.Error("an empty fire advanced the DataVersion")
-	}
-	srv.fire(1)
-	if endpoint.ClusterDataVersion(srv.MatterClusterID()) == before {
-		t.Error("a fire did not advance the DataVersion")
-	}
-	mgr.Tick(context.Background(), time.Now().Add(2*time.Second))
-	spy.mu.Lock()
-	defer spy.mu.Unlock()
-	var dirty []uint32
-	for _, call := range spy.calls {
-		for _, p := range call {
-			if p.Cluster == srv.MatterClusterID() {
-				dirty = append(dirty, p.Attribute)
+		srv.fire()
+		if endpoint.ClusterDataVersion(srv.MatterClusterID()) != before {
+			t.Error("an empty fire advanced the DataVersion")
+		}
+		srv.fire(1)
+		if endpoint.ClusterDataVersion(srv.MatterClusterID()) == before {
+			t.Error("a fire did not advance the DataVersion")
+		}
+		mgr.Tick(context.Background(), time.Now().Add(2*time.Second))
+		spy.mu.Lock()
+		defer spy.mu.Unlock()
+		var dirty []uint32
+		for _, call := range spy.calls {
+			for _, p := range call {
+				if p.Cluster == srv.MatterClusterID() {
+					dirty = append(dirty, p.Attribute)
+				}
 			}
 		}
-	}
-	if !slices.Equal(dirty, []uint32{1}) {
-		t.Errorf("dirty attributes %v, want [1]", dirty)
-	}
+		if !slices.Equal(dirty, []uint32{1}) {
+			t.Errorf("dirty attributes %v, want [1]", dirty)
+		}
+	})
 }
 
 // TestAttributeChangeNotifierOnRootIsReported: a root cluster server that
@@ -101,41 +103,43 @@ func TestAttributeChangeNotifierMarksOnlyTheNamedAttributes(t *testing.T) {
 // 38136443914, SU_2.2-daemon.log: `paths=0` reports after the Busy answer).
 func TestAttributeChangeNotifierOnRootIsReported(t *testing.T) {
 	t.Parallel()
-	srv := &statefulServer{}
-	h := newSecureHarnessWith(t, func(*store.Store, uint8) (Snapshotter, []contract.ClusterServer) {
-		return nil, []contract.ClusterServer{srv}
-	})
-	spy := &reachAttrReporterSpy{}
-	mgr := subscription.NewManager(subscription.Config{}, spy.report, nil)
-	if _, err := mgr.Subscribe(subscription.SubscribeArgs{
-		FabricIndex: h.fabric, PeerNodeID: harnessControllerNodeID, SessionID: 1, MaxIntervalCeiling: 60,
-		AttributePaths: []im.ConcreteAttributePath{{HasEndpoint: true, HasCluster: true, HasAttribute: true, Endpoint: 0, Cluster: srv.MatterClusterID(), Attribute: 2}},
-	}); err != nil {
-		t.Fatal(err)
-	}
-	h.bridge.AttachSubscriptionManager(mgr)
-	root := h.bridge.Topology().FindByID(0)
-	before := root.ClusterDataVersion(srv.MatterClusterID())
+	inBubble(t, func(t *testing.T) {
+		srv := &statefulServer{}
+		h := newSecureHarnessWith(t, func(*store.Store, uint8) (Snapshotter, []contract.ClusterServer) {
+			return nil, []contract.ClusterServer{srv}
+		})
+		spy := &reachAttrReporterSpy{}
+		mgr := subscription.NewManager(subscription.Config{}, spy.report, nil)
+		if _, err := mgr.Subscribe(subscription.SubscribeArgs{
+			FabricIndex: h.fabric, PeerNodeID: harnessControllerNodeID, SessionID: 1, MaxIntervalCeiling: 60,
+			AttributePaths: []im.ConcreteAttributePath{{HasEndpoint: true, HasCluster: true, HasAttribute: true, Endpoint: 0, Cluster: srv.MatterClusterID(), Attribute: 2}},
+		}); err != nil {
+			t.Fatal(err)
+		}
+		h.bridge.AttachSubscriptionManager(mgr)
+		root := h.bridge.Topology().FindByID(0)
+		before := root.ClusterDataVersion(srv.MatterClusterID())
 
-	srv.fire(2)
-	// The server keeps no tracker of its own, so the root's endpoint-held
-	// version is its version and advances with the change (review II,
-	// decision 46).
-	if after := root.ClusterDataVersion(srv.MatterClusterID()); after == before {
-		t.Error("a root fire left the endpoint-held DataVersion of a server without a tracker of its own unchanged")
-	}
-	mgr.Tick(context.Background(), time.Now().Add(2*time.Second))
-	spy.mu.Lock()
-	defer spy.mu.Unlock()
-	var dirty []im.ConcreteAttributePath
-	for _, call := range spy.calls {
-		for _, p := range call {
-			if p.Cluster == srv.MatterClusterID() {
-				dirty = append(dirty, p)
+		srv.fire(2)
+		// The server keeps no tracker of its own, so the root's endpoint-held
+		// version is its version and advances with the change (review II,
+		// decision 46).
+		if after := root.ClusterDataVersion(srv.MatterClusterID()); after == before {
+			t.Error("a root fire left the endpoint-held DataVersion of a server without a tracker of its own unchanged")
+		}
+		mgr.Tick(context.Background(), time.Now().Add(2*time.Second))
+		spy.mu.Lock()
+		defer spy.mu.Unlock()
+		var dirty []im.ConcreteAttributePath
+		for _, call := range spy.calls {
+			for _, p := range call {
+				if p.Cluster == srv.MatterClusterID() {
+					dirty = append(dirty, p)
+				}
 			}
 		}
-	}
-	if len(dirty) != 1 || dirty[0].Endpoint != 0 || dirty[0].Attribute != 2 {
-		t.Errorf("dirty paths %+v, want endpoint 0 attribute 2", dirty)
-	}
+		if len(dirty) != 1 || dirty[0].Endpoint != 0 || dirty[0].Attribute != 2 {
+			t.Errorf("dirty paths %+v, want endpoint 0 attribute 2", dirty)
+		}
+	})
 }

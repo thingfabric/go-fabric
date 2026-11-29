@@ -164,29 +164,31 @@ func TestDispatchWriteRequest_ChunkedSuppressResponse_RejectsSilently(t *testing
 // chunked check runs, so a retry re-tests as "no prior TimedRequest".
 func TestDispatchWriteRequest_TimedWithMoreChunked_RejectsInvalidActionAndConsumesWindow(t *testing.T) {
 	t.Parallel()
-	b, nw := newStartedBridgeNet(t)
-	const (
-		sessionID  = paseTestSessionID
-		exchangeID = uint16(1) // buildProtocolHeader fixes ExchangeID at 1.
-	)
-	b.routing.timedDeadlines.Store(timedKey{sessionID: sessionID, exchangeID: exchangeID}, time.Now().Add(10*time.Second))
+	inBubble(t, func(t *testing.T) {
+		b, nw := newStartedBridgeNet(t)
+		const (
+			sessionID  = paseTestSessionID
+			exchangeID = uint16(1) // buildProtocolHeader fixes ExchangeID at 1.
+		)
+		b.routing.timedDeadlines.Store(timedKey{sessionID: sessionID, exchangeID: exchangeID}, time.Now().Add(10*time.Second))
 
-	proto := buildProtocolHeader(im.InteractionModelProtocolID, im.OpcodeWriteRequest)
-	payload := encodeWriteChunkedTestRequest(t, false, true, true, im.ConcreteAttributePath{
-		Endpoint: unreliabilityTestEndpoint, Cluster: 0x0006, Attribute: 0x0000,
-		HasEndpoint: true, HasCluster: true, HasAttribute: true,
+		proto := buildProtocolHeader(im.InteractionModelProtocolID, im.OpcodeWriteRequest)
+		payload := encodeWriteChunkedTestRequest(t, false, true, true, im.ConcreteAttributePath{
+			Endpoint: unreliabilityTestEndpoint, Cluster: 0x0006, Attribute: 0x0000,
+			HasEndpoint: true, HasCluster: true, HasAttribute: true,
+		})
+		buf := secureTestDatagram(t, b, proto, payload)
+
+		got := dispatchWriteChunkedTestRequest(t, b, nw, buf)
+		status := decodeWriteChunkedStatusResponse(t, got)
+		if status != im.StatusInvalidAction {
+			t.Errorf("StatusResponse status = %v, want StatusInvalidAction (0x80)", status)
+		}
+
+		if _, ok := b.routing.timedDeadlines.Load(timedKey{sessionID: sessionID, exchangeID: exchangeID}); ok {
+			t.Error("timed window still present after a timed+chunked write — checkTimedGate must consume it before the chunked check rejects")
+		}
 	})
-	buf := secureTestDatagram(t, b, proto, payload)
-
-	got := dispatchWriteChunkedTestRequest(t, b, nw, buf)
-	status := decodeWriteChunkedStatusResponse(t, got)
-	if status != im.StatusInvalidAction {
-		t.Errorf("StatusResponse status = %v, want StatusInvalidAction (0x80)", status)
-	}
-
-	if _, ok := b.routing.timedDeadlines.Load(timedKey{sessionID: sessionID, exchangeID: exchangeID}); ok {
-		t.Error("timed window still present after a timed+chunked write — checkTimedGate must consume it before the chunked check rejects")
-	}
 }
 
 // TestDispatchWriteRequest_ChunkedUntimedNotSuppressed_DispatchesAndRepliesWriteResponse
@@ -198,17 +200,19 @@ func TestDispatchWriteRequest_TimedWithMoreChunked_RejectsInvalidActionAndConsum
 // chunk.
 func TestDispatchWriteRequest_ChunkedUntimedNotSuppressed_DispatchesAndRepliesWriteResponse(t *testing.T) {
 	t.Parallel()
-	b, nw := newStartedBridgeNet(t)
+	inBubble(t, func(t *testing.T) {
+		b, nw := newStartedBridgeNet(t)
 
-	proto := buildProtocolHeader(im.InteractionModelProtocolID, im.OpcodeWriteRequest)
-	payload := encodeWriteChunkedTestRequest(t, false, false, true, im.ConcreteAttributePath{
-		Endpoint: unreliabilityTestEndpoint, Cluster: 0x0006, Attribute: 0x0000,
-		HasEndpoint: true, HasCluster: true, HasAttribute: true,
+		proto := buildProtocolHeader(im.InteractionModelProtocolID, im.OpcodeWriteRequest)
+		payload := encodeWriteChunkedTestRequest(t, false, false, true, im.ConcreteAttributePath{
+			Endpoint: unreliabilityTestEndpoint, Cluster: 0x0006, Attribute: 0x0000,
+			HasEndpoint: true, HasCluster: true, HasAttribute: true,
+		})
+		buf := secureTestDatagram(t, b, proto, payload)
+
+		got := dispatchWriteChunkedTestRequest(t, b, nw, buf)
+		decodeReliabilityTestReply(t, got, im.OpcodeWriteResponse)
 	})
-	buf := secureTestDatagram(t, b, proto, payload)
-
-	got := dispatchWriteChunkedTestRequest(t, b, nw, buf)
-	decodeReliabilityTestReply(t, got, im.OpcodeWriteResponse)
 }
 
 // syncBuffer is a bytes.Buffer safe for the bridge's concurrent logging.

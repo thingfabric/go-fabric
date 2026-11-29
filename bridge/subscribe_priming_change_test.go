@@ -55,59 +55,61 @@ func changingPath() im.ConcreteAttributePath {
 // flipped inside the recreated subscription's priming read).
 func TestHandleSubscribeRequest_ChangeDuringPrimingReadIsReported(t *testing.T) {
 	t.Parallel()
-	var (
-		mgr      *subscription.Manager
-		reported = make(chan []im.ConcreteAttributePath, 4)
-	)
-	srv := &changingOnRead{}
-	srv.onChange = func() { mgr.OnAttributeChanged(changingPath()) }
-	b, nw := newStartedBridgeNet(t)
-	b.AttachRootClusters([]contract.ClusterServer{srv})
-	if err := b.Reassemble(context.Background()); err != nil {
-		t.Fatalf("Reassemble: %v", err)
-	}
-	mgr = subscription.NewManager(subscription.Config{}, func(_ context.Context, _ *subscription.Subscription, paths []im.ConcreteAttributePath) {
-		reported <- paths
-	}, nil)
-	b.AttachSubscriptionManager(mgr)
-	attachPASETestPeer(t, b) // the PASE auth mode, not fabric 0, grants (W2-sec-03)
-
-	peerConn, peerAddr := newSubscribeTestPeer(t, nw)
-	hdr := &message.Header{SessionID: paseTestSessionID, MessageCounter: 103}
-	proto := message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeSubscribeRequest, ExchangeID: 1}
-	req := im.SubscribeRequest{
-		AttributeRequests:  []im.ConcreteAttributePath{changingPath()},
-		MinIntervalFloor:   0,
-		MaxIntervalCeiling: 60,
-	}
-
-	opcodes := answerReportChunks(b, peerConn)
-	done := make(chan error, 1)
-	go func() { done <- b.handleSubscribeRequest(context.Background(), peerAddr, hdr, proto, req) }()
-	if op := nextSubscribeOpcode(t, opcodes); op != im.OpcodeReportData {
-		t.Fatalf("first reply opcode = 0x%02X, want ReportData", op)
-	}
-	if op := nextSubscribeOpcode(t, opcodes); op != im.OpcodeSubscribeResponse {
-		t.Fatalf("second reply opcode = 0x%02X, want SubscribeResponse", op)
-	}
-	if err := <-done; err != nil {
-		t.Fatalf("handleSubscribeRequest: %v", err)
-	}
-	if n := mgr.Active(); n != 1 {
-		t.Fatalf("mgr.Active() = %d, want 1", n)
-	}
-
-	// The change marked the priming subscription dirty; the first tick
-	// past MinInterval reports it.
-	mgr.Tick(context.Background(), time.Now().Add(2*time.Second))
-	select {
-	case paths := <-reported:
-		if len(paths) != 1 || paths[0] != changingPath() {
-			t.Fatalf("reported %v, want the changed path alone", paths)
+	inBubble(t, func(t *testing.T) {
+		var (
+			mgr      *subscription.Manager
+			reported = make(chan []im.ConcreteAttributePath, 4)
+		)
+		srv := &changingOnRead{}
+		srv.onChange = func() { mgr.OnAttributeChanged(changingPath()) }
+		b, nw := newStartedBridgeNet(t)
+		b.AttachRootClusters([]contract.ClusterServer{srv})
+		if err := b.Reassemble(context.Background()); err != nil {
+			t.Fatalf("Reassemble: %v", err)
 		}
-	case <-time.After(3 * time.Second):
-		t.Fatal("the change made during the priming read was not reported: the subscription was admitted after the read")
-	}
+		mgr = subscription.NewManager(subscription.Config{}, func(_ context.Context, _ *subscription.Subscription, paths []im.ConcreteAttributePath) {
+			reported <- paths
+		}, nil)
+		b.AttachSubscriptionManager(mgr)
+		attachPASETestPeer(t, b) // the PASE auth mode, not fabric 0, grants (W2-sec-03)
+
+		peerConn, peerAddr := newSubscribeTestPeer(t, nw)
+		hdr := &message.Header{SessionID: paseTestSessionID, MessageCounter: 103}
+		proto := message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeSubscribeRequest, ExchangeID: 1}
+		req := im.SubscribeRequest{
+			AttributeRequests:  []im.ConcreteAttributePath{changingPath()},
+			MinIntervalFloor:   0,
+			MaxIntervalCeiling: 60,
+		}
+
+		opcodes := answerReportChunks(b, peerConn)
+		done := make(chan error, 1)
+		go func() { done <- b.handleSubscribeRequest(context.Background(), peerAddr, hdr, proto, req) }()
+		if op := nextSubscribeOpcode(t, opcodes); op != im.OpcodeReportData {
+			t.Fatalf("first reply opcode = 0x%02X, want ReportData", op)
+		}
+		if op := nextSubscribeOpcode(t, opcodes); op != im.OpcodeSubscribeResponse {
+			t.Fatalf("second reply opcode = 0x%02X, want SubscribeResponse", op)
+		}
+		if err := <-done; err != nil {
+			t.Fatalf("handleSubscribeRequest: %v", err)
+		}
+		if n := mgr.Active(); n != 1 {
+			t.Fatalf("mgr.Active() = %d, want 1", n)
+		}
+
+		// The change marked the priming subscription dirty; the first tick
+		// past MinInterval reports it.
+		mgr.Tick(context.Background(), time.Now().Add(2*time.Second))
+		select {
+		case paths := <-reported:
+			if len(paths) != 1 || paths[0] != changingPath() {
+				t.Fatalf("reported %v, want the changed path alone", paths)
+			}
+		case <-time.After(3 * time.Second):
+			t.Fatal("the change made during the priming read was not reported: the subscription was admitted after the read")
+		}
+	})
 }
 
 // panickingOnRead is a root cluster server whose read of attribute 0
@@ -140,33 +142,35 @@ func (*panickingOnRead) MatterInvoke(context.Context, uint32, any) (any, error) 
 // its session closed.
 func TestHandleSubscribeRequest_PanicLeavesNoPrimingSubscription(t *testing.T) {
 	t.Parallel()
-	b, nw := newStartedBridgeNet(t)
-	srv := &panickingOnRead{}
-	b.AttachRootClusters([]contract.ClusterServer{srv})
-	if err := b.Reassemble(context.Background()); err != nil {
-		t.Fatalf("Reassemble: %v", err)
-	}
-	srv.armed.Store(true)
-	mgr := subscription.NewManager(subscription.Config{}, nil, nil)
-	b.AttachSubscriptionManager(mgr)
-	attachPASETestPeer(t, b)
+	inBubble(t, func(t *testing.T) {
+		b, nw := newStartedBridgeNet(t)
+		srv := &panickingOnRead{}
+		b.AttachRootClusters([]contract.ClusterServer{srv})
+		if err := b.Reassemble(context.Background()); err != nil {
+			t.Fatalf("Reassemble: %v", err)
+		}
+		srv.armed.Store(true)
+		mgr := subscription.NewManager(subscription.Config{}, nil, nil)
+		b.AttachSubscriptionManager(mgr)
+		attachPASETestPeer(t, b)
 
-	_, peerAddr := newSubscribeTestPeer(t, nw)
-	hdr := &message.Header{SessionID: paseTestSessionID, MessageCounter: 104}
-	proto := message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeSubscribeRequest, ExchangeID: 2}
-	req := im.SubscribeRequest{
-		AttributeRequests:  []im.ConcreteAttributePath{changingPath()},
-		MaxIntervalCeiling: 60,
-	}
-	recovered := func() (p any) {
-		defer func() { p = recover() }()
-		_ = b.handleSubscribeRequest(context.Background(), peerAddr, hdr, proto, req)
-		return nil
-	}()
-	if recovered == nil {
-		t.Fatal("the read did not panic: the test checks nothing")
-	}
-	if n := mgr.Active(); n != 0 {
-		t.Fatalf("%d subscriptions left after the handler panicked, want 0", n)
-	}
+		_, peerAddr := newSubscribeTestPeer(t, nw)
+		hdr := &message.Header{SessionID: paseTestSessionID, MessageCounter: 104}
+		proto := message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeSubscribeRequest, ExchangeID: 2}
+		req := im.SubscribeRequest{
+			AttributeRequests:  []im.ConcreteAttributePath{changingPath()},
+			MaxIntervalCeiling: 60,
+		}
+		recovered := func() (p any) {
+			defer func() { p = recover() }()
+			_ = b.handleSubscribeRequest(context.Background(), peerAddr, hdr, proto, req)
+			return nil
+		}()
+		if recovered == nil {
+			t.Fatal("the read did not panic: the test checks nothing")
+		}
+		if n := mgr.Active(); n != 0 {
+			t.Fatalf("%d subscriptions left after the handler panicked, want 0", n)
+		}
+	})
 }

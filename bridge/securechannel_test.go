@@ -140,49 +140,57 @@ func beginPase(t *testing.T, b *Bridge, key HandshakeKey) {
 // ErrPaseHandlerMissing.
 func TestDispatchSC_Pake1MissingHandler(t *testing.T) {
 	t.Parallel()
-	b := newStartedBridge(t)
-	beginPase(t, b, scKey(1))
-	proto := scProto(mrp.SCOpcodePake1, 1, false, 0)
-	err := b.dispatchSecureChannel(loopbackSrc(), scHdr(), proto, nil)
-	if !errors.Is(err, ErrPaseHandlerMissing) {
-		t.Errorf("want ErrPaseHandlerMissing, got %v", err)
-	}
+	inBubble(t, func(t *testing.T) {
+		b := newStartedBridge(t)
+		beginPase(t, b, scKey(1))
+		proto := scProto(mrp.SCOpcodePake1, 1, false, 0)
+		err := b.dispatchSecureChannel(loopbackSrc(), scHdr(), proto, nil)
+		if !errors.Is(err, ErrPaseHandlerMissing) {
+			t.Errorf("want ErrPaseHandlerMissing, got %v", err)
+		}
+	})
 }
 
 // TestDispatchSC_Sigma1MissingHandler verifies that Sigma1 on a fresh bridge
 // returns ErrCaseHandlerMissing.
 func TestDispatchSC_Sigma1MissingHandler(t *testing.T) {
 	t.Parallel()
-	b := newStartedBridge(t)
-	proto := scProto(mrp.SCOpcodeSigma1, 1, false, 0)
-	err := b.dispatchSecureChannel(loopbackSrc(), scHdr(), proto, nil)
-	if !errors.Is(err, ErrCaseHandlerMissing) {
-		t.Errorf("want ErrCaseHandlerMissing, got %v", err)
-	}
+	inBubble(t, func(t *testing.T) {
+		b := newStartedBridge(t)
+		proto := scProto(mrp.SCOpcodeSigma1, 1, false, 0)
+		err := b.dispatchSecureChannel(loopbackSrc(), scHdr(), proto, nil)
+		if !errors.Is(err, ErrCaseHandlerMissing) {
+			t.Errorf("want ErrCaseHandlerMissing, got %v", err)
+		}
+	})
 }
 
 // TestDispatchSC_StandaloneAckSucceedsWithoutHandlers verifies that a
 // StandaloneAck datagram returns nil even when no handlers are wired.
 func TestDispatchSC_StandaloneAckSucceedsWithoutHandlers(t *testing.T) {
 	t.Parallel()
-	b := newStartedBridge(t)
-	proto := scProto(mrp.StandaloneAckOpcode, 1, true, 99)
-	err := b.dispatchSecureChannel(loopbackSrc(), scHdr(), proto, nil)
-	if err != nil {
-		t.Errorf("expected nil for StandaloneAck without handlers, got %v", err)
-	}
+	inBubble(t, func(t *testing.T) {
+		b := newStartedBridge(t)
+		proto := scProto(mrp.StandaloneAckOpcode, 1, true, 99)
+		err := b.dispatchSecureChannel(loopbackSrc(), scHdr(), proto, nil)
+		if err != nil {
+			t.Errorf("expected nil for StandaloneAck without handlers, got %v", err)
+		}
+	})
 }
 
 // TestDispatchSC_StatusReportDropsSilently verifies that a StatusReport
 // opcode returns nil (debug log, no handler, no error).
 func TestDispatchSC_StatusReportDropsSilently(t *testing.T) {
 	t.Parallel()
-	b := newStartedBridge(t)
-	proto := scProto(mrp.SCOpcodeStatusReport, 1, false, 0)
-	err := b.dispatchSecureChannel(loopbackSrc(), scHdr(), proto, []byte{0x01})
-	if err != nil {
-		t.Errorf("expected nil for StatusReport, got %v", err)
-	}
+	inBubble(t, func(t *testing.T) {
+		b := newStartedBridge(t)
+		proto := scProto(mrp.SCOpcodeStatusReport, 1, false, 0)
+		err := b.dispatchSecureChannel(loopbackSrc(), scHdr(), proto, []byte{0x01})
+		if err != nil {
+			t.Errorf("expected nil for StatusReport, got %v", err)
+		}
+	})
 }
 
 // ─── Handler invocation (5) ───────────────────────────────────────────────────
@@ -191,59 +199,65 @@ func TestDispatchSC_StatusReportDropsSilently(t *testing.T) {
 // wired handler invokes ProcessPake1 exactly once and sends a Pake2 reply.
 func TestDispatchSC_Pake1InvokesHandler(t *testing.T) {
 	t.Parallel()
-	b := newStartedBridge(t)
-	h := &recordingPaseHandler{
-		pake1RespCode: mrp.SCOpcodePake2,
-		pake1Resp:     []byte{0xAA, 0xBB},
-	}
-	b.AttachPaseHandler(h)
-	beginPase(t, b, scKey(7))
-	proto := scProto(mrp.SCOpcodePake1, 7, false, 0)
-	err := b.dispatchSecureChannel(loopbackSrc(), scHdr(), proto, []byte{0x01})
-	if err != nil {
-		t.Errorf("expected nil, got %v", err)
-	}
-	if got := h.pake1Calls.Load(); got != 1 {
-		t.Errorf("pake1Calls: want 1, got %d", got)
-	}
+	inBubble(t, func(t *testing.T) {
+		b := newStartedBridge(t)
+		h := &recordingPaseHandler{
+			pake1RespCode: mrp.SCOpcodePake2,
+			pake1Resp:     []byte{0xAA, 0xBB},
+		}
+		b.AttachPaseHandler(h)
+		beginPase(t, b, scKey(7))
+		proto := scProto(mrp.SCOpcodePake1, 7, false, 0)
+		err := b.dispatchSecureChannel(loopbackSrc(), scHdr(), proto, []byte{0x01})
+		if err != nil {
+			t.Errorf("expected nil, got %v", err)
+		}
+		if got := h.pake1Calls.Load(); got != 1 {
+			t.Errorf("pake1Calls: want 1, got %d", got)
+		}
+	})
 }
 
 // TestDispatchSC_Pake3NoReplyOnNilPayload verifies that Pake3 with a handler
 // returning (0, nil, nil) returns nil and records exactly one pake3 call.
 func TestDispatchSC_Pake3NoReplyOnNilPayload(t *testing.T) {
 	t.Parallel()
-	b := newStartedBridge(t)
-	h := &recordingPaseHandler{} // zero value: (0, nil, nil) for all methods
-	b.AttachPaseHandler(h)
-	beginPase(t, b, scKey(7))
-	proto := scProto(mrp.SCOpcodePake3, 7, false, 0)
-	err := b.dispatchSecureChannel(loopbackSrc(), scHdr(), proto, []byte{0x02})
-	if err != nil {
-		t.Errorf("expected nil for Pake3 no-reply, got %v", err)
-	}
-	if got := h.pake3Calls.Load(); got != 1 {
-		t.Errorf("pake3Calls: want 1, got %d", got)
-	}
+	inBubble(t, func(t *testing.T) {
+		b := newStartedBridge(t)
+		h := &recordingPaseHandler{} // zero value: (0, nil, nil) for all methods
+		b.AttachPaseHandler(h)
+		beginPase(t, b, scKey(7))
+		proto := scProto(mrp.SCOpcodePake3, 7, false, 0)
+		err := b.dispatchSecureChannel(loopbackSrc(), scHdr(), proto, []byte{0x02})
+		if err != nil {
+			t.Errorf("expected nil for Pake3 no-reply, got %v", err)
+		}
+		if got := h.pake3Calls.Load(); got != 1 {
+			t.Errorf("pake3Calls: want 1, got %d", got)
+		}
+	})
 }
 
 // TestDispatchSC_Sigma1InvokesHandler verifies that Sigma1 dispatched with a
 // wired case handler invokes ProcessSigma1 exactly once and sends a Sigma2 reply.
 func TestDispatchSC_Sigma1InvokesHandler(t *testing.T) {
 	t.Parallel()
-	b := newStartedBridge(t)
-	h := &recordingCaseHandler{
-		sigma1RespCode: mrp.SCOpcodeSigma2,
-		sigma1Resp:     []byte{0xCC},
-	}
-	b.AttachCaseHandler(h)
-	proto := scProto(mrp.SCOpcodeSigma1, 7, false, 0)
-	err := b.dispatchSecureChannel(loopbackSrc(), scHdr(), proto, []byte{0x01})
-	if err != nil {
-		t.Errorf("expected nil, got %v", err)
-	}
-	if got := h.sigma1Calls.Load(); got != 1 {
-		t.Errorf("sigma1Calls: want 1, got %d", got)
-	}
+	inBubble(t, func(t *testing.T) {
+		b := newStartedBridge(t)
+		h := &recordingCaseHandler{
+			sigma1RespCode: mrp.SCOpcodeSigma2,
+			sigma1Resp:     []byte{0xCC},
+		}
+		b.AttachCaseHandler(h)
+		proto := scProto(mrp.SCOpcodeSigma1, 7, false, 0)
+		err := b.dispatchSecureChannel(loopbackSrc(), scHdr(), proto, []byte{0x01})
+		if err != nil {
+			t.Errorf("expected nil, got %v", err)
+		}
+		if got := h.sigma1Calls.Load(); got != 1 {
+			t.Errorf("sigma1Calls: want 1, got %d", got)
+		}
+	})
 }
 
 // TestDispatchSC_Sigma1MulticastReplayDropped reproduces the Apple iOS
@@ -257,35 +271,37 @@ func TestDispatchSC_Sigma1InvokesHandler(t *testing.T) {
 // when the late copies arrive in state AwaitingStatusReport.
 func TestDispatchSC_Sigma1MulticastReplayDropped(t *testing.T) {
 	t.Parallel()
-	b := newStartedBridge(t)
-	h := &recordingCaseHandler{
-		sigma1RespCode: mrp.SCOpcodeSigma2,
-		sigma1Resp:     []byte{0xCC},
-	}
-	b.AttachCaseHandler(h)
-	proto := scProto(mrp.SCOpcodeSigma1, 7, false, 0)
-	payload := []byte{0x01, 0x02, 0x03, 0x04}
-
-	// Five identical Sigma1 arrivals on the same exchange — Apple's
-	// multicast burst.
-	for i := range 5 {
-		if err := b.dispatchSecureChannel(loopbackSrc(), scHdr(), proto, payload); err != nil {
-			t.Fatalf("dispatch[%d]: %v", i, err)
+	inBubble(t, func(t *testing.T) {
+		b := newStartedBridge(t)
+		h := &recordingCaseHandler{
+			sigma1RespCode: mrp.SCOpcodeSigma2,
+			sigma1Resp:     []byte{0xCC},
 		}
-	}
-	if got := h.sigma1Calls.Load(); got != 1 {
-		t.Errorf("sigma1Calls: want 1 (first arrival only, 4 replays dropped), got %d", got)
-	}
+		b.AttachCaseHandler(h)
+		proto := scProto(mrp.SCOpcodeSigma1, 7, false, 0)
+		payload := []byte{0x01, 0x02, 0x03, 0x04}
 
-	// A DIFFERENT Sigma1 payload on the same exchange must NOT be
-	// dropped — that is a legitimate retry with fresh ephemerals after
-	// a state reset, not a multicast replay.
-	if err := b.dispatchSecureChannel(loopbackSrc(), scHdr(), proto, []byte{0x05, 0x06}); err != nil {
-		t.Fatalf("dispatch fresh: %v", err)
-	}
-	if got := h.sigma1Calls.Load(); got != 2 {
-		t.Errorf("sigma1Calls after fresh Sigma1: want 2, got %d", got)
-	}
+		// Five identical Sigma1 arrivals on the same exchange — Apple's
+		// multicast burst.
+		for i := range 5 {
+			if err := b.dispatchSecureChannel(loopbackSrc(), scHdr(), proto, payload); err != nil {
+				t.Fatalf("dispatch[%d]: %v", i, err)
+			}
+		}
+		if got := h.sigma1Calls.Load(); got != 1 {
+			t.Errorf("sigma1Calls: want 1 (first arrival only, 4 replays dropped), got %d", got)
+		}
+
+		// A DIFFERENT Sigma1 payload on the same exchange must NOT be
+		// dropped — that is a legitimate retry with fresh ephemerals after
+		// a state reset, not a multicast replay.
+		if err := b.dispatchSecureChannel(loopbackSrc(), scHdr(), proto, []byte{0x05, 0x06}); err != nil {
+			t.Fatalf("dispatch fresh: %v", err)
+		}
+		if got := h.sigma1Calls.Load(); got != 2 {
+			t.Errorf("sigma1Calls after fresh Sigma1: want 2, got %d", got)
+		}
+	})
 }
 
 // TestDispatchSC_Sigma3ForgetsExchange verifies that a successful
@@ -294,37 +310,39 @@ func TestDispatchSC_Sigma1MulticastReplayDropped(t *testing.T) {
 // does not see a stale hash and silently drop a fresh Sigma1.
 func TestDispatchSC_Sigma3ForgetsExchange(t *testing.T) {
 	t.Parallel()
-	b := newStartedBridge(t)
-	// ProcessSigma3 in recordingCaseHandler returns (0, nil, nil); the
-	// router treats nil-payload as success-no-reply, runs the dedupe-
-	// forget hook, and we then verify a fresh Sigma1 is no longer
-	// deduped.
-	h := &recordingCaseHandler{
-		sigma1RespCode: mrp.SCOpcodeSigma2,
-		sigma1Resp:     []byte{0xCC},
-	}
-	b.AttachCaseHandler(h)
+	inBubble(t, func(t *testing.T) {
+		b := newStartedBridge(t)
+		// ProcessSigma3 in recordingCaseHandler returns (0, nil, nil); the
+		// router treats nil-payload as success-no-reply, runs the dedupe-
+		// forget hook, and we then verify a fresh Sigma1 is no longer
+		// deduped.
+		h := &recordingCaseHandler{
+			sigma1RespCode: mrp.SCOpcodeSigma2,
+			sigma1Resp:     []byte{0xCC},
+		}
+		b.AttachCaseHandler(h)
 
-	const exch = uint16(99)
-	sigma1Bytes := []byte{0xAA, 0xBB}
+		const exch = uint16(99)
+		sigma1Bytes := []byte{0xAA, 0xBB}
 
-	proto1 := scProto(mrp.SCOpcodeSigma1, exch, false, 0)
-	if err := b.dispatchSecureChannel(loopbackSrc(), scHdr(), proto1, sigma1Bytes); err != nil {
-		t.Fatalf("sigma1: %v", err)
-	}
-	proto3 := scProto(mrp.SCOpcodeSigma3, exch, false, 0)
-	if err := b.dispatchSecureChannel(loopbackSrc(), scHdr(), proto3, []byte{0xEE}); err != nil {
-		t.Fatalf("sigma3: %v", err)
-	}
+		proto1 := scProto(mrp.SCOpcodeSigma1, exch, false, 0)
+		if err := b.dispatchSecureChannel(loopbackSrc(), scHdr(), proto1, sigma1Bytes); err != nil {
+			t.Fatalf("sigma1: %v", err)
+		}
+		proto3 := scProto(mrp.SCOpcodeSigma3, exch, false, 0)
+		if err := b.dispatchSecureChannel(loopbackSrc(), scHdr(), proto3, []byte{0xEE}); err != nil {
+			t.Fatalf("sigma3: %v", err)
+		}
 
-	// Same exchange, same Sigma1 bytes again — must NOT be deduped now
-	// because Sigma3 forgot the entry.
-	if err := b.dispatchSecureChannel(loopbackSrc(), scHdr(), proto1, sigma1Bytes); err != nil {
-		t.Fatalf("sigma1-after-sigma3: %v", err)
-	}
-	if got := h.sigma1Calls.Load(); got != 2 {
-		t.Errorf("sigma1Calls after Sigma3 forget + retry: want 2, got %d", got)
-	}
+		// Same exchange, same Sigma1 bytes again — must NOT be deduped now
+		// because Sigma3 forgot the entry.
+		if err := b.dispatchSecureChannel(loopbackSrc(), scHdr(), proto1, sigma1Bytes); err != nil {
+			t.Fatalf("sigma1-after-sigma3: %v", err)
+		}
+		if got := h.sigma1Calls.Load(); got != 2 {
+			t.Errorf("sigma1Calls after Sigma3 forget + retry: want 2, got %d", got)
+		}
+	})
 }
 
 // TestDispatchSC_Sigma2ResumeReachesNoHandler verifies that a Sigma2Resume
@@ -334,46 +352,50 @@ func TestDispatchSC_Sigma3ForgetsExchange(t *testing.T) {
 // Sigma2_Resume as a step of its handshake.
 func TestDispatchSC_Sigma2ResumeReachesNoHandler(t *testing.T) {
 	t.Parallel()
-	b := newStartedBridge(t)
-	h := &recordingCaseHandler{
-		sigma1RespCode:       mrp.SCOpcodeSigma2,
-		sigma1Resp:           []byte{0xCC},
-		sigma2ResumeRespCode: mrp.SCOpcodeSigma2Resume,
-		sigma2ResumeResp:     []byte{0xDD},
-	}
-	b.AttachCaseHandler(h)
-	proto := scProto(mrp.SCOpcodeSigma2Resume, 7, false, 0)
-	if err := b.dispatchSecureChannel(loopbackSrc(), scHdr(), proto, []byte{0x01}); err != nil {
-		t.Errorf("expected nil, got %v", err)
-	}
-	if got := h.sigma2ResumeCalls.Load(); got != 0 {
-		t.Fatalf("sigma2ResumeCalls before a Sigma1 began the handshake: want 0, got %d", got)
-	}
-	if err := b.dispatchSecureChannel(loopbackSrc(), scHdr(), scProto(mrp.SCOpcodeSigma1, 7, false, 0), []byte{0x02}); err != nil {
-		t.Fatalf("sigma1: %v", err)
-	}
-	if err := b.dispatchSecureChannel(loopbackSrc(), scHdr(), proto, []byte{0x01}); err != nil {
-		t.Errorf("expected nil, got %v", err)
-	}
-	if got := h.sigma2ResumeCalls.Load(); got != 0 {
-		t.Errorf("sigma2ResumeCalls after a Sigma1 began the handshake: want 0, got %d", got)
-	}
+	inBubble(t, func(t *testing.T) {
+		b := newStartedBridge(t)
+		h := &recordingCaseHandler{
+			sigma1RespCode:       mrp.SCOpcodeSigma2,
+			sigma1Resp:           []byte{0xCC},
+			sigma2ResumeRespCode: mrp.SCOpcodeSigma2Resume,
+			sigma2ResumeResp:     []byte{0xDD},
+		}
+		b.AttachCaseHandler(h)
+		proto := scProto(mrp.SCOpcodeSigma2Resume, 7, false, 0)
+		if err := b.dispatchSecureChannel(loopbackSrc(), scHdr(), proto, []byte{0x01}); err != nil {
+			t.Errorf("expected nil, got %v", err)
+		}
+		if got := h.sigma2ResumeCalls.Load(); got != 0 {
+			t.Fatalf("sigma2ResumeCalls before a Sigma1 began the handshake: want 0, got %d", got)
+		}
+		if err := b.dispatchSecureChannel(loopbackSrc(), scHdr(), scProto(mrp.SCOpcodeSigma1, 7, false, 0), []byte{0x02}); err != nil {
+			t.Fatalf("sigma1: %v", err)
+		}
+		if err := b.dispatchSecureChannel(loopbackSrc(), scHdr(), proto, []byte{0x01}); err != nil {
+			t.Errorf("expected nil, got %v", err)
+		}
+		if got := h.sigma2ResumeCalls.Load(); got != 0 {
+			t.Errorf("sigma2ResumeCalls after a Sigma1 began the handshake: want 0, got %d", got)
+		}
+	})
 }
 
 // TestDispatchSC_PaseHandlerErrorPropagates verifies that an error returned
 // by ProcessPake1 propagates back unchanged from dispatchSecureChannel.
 func TestDispatchSC_PaseHandlerErrorPropagates(t *testing.T) {
 	t.Parallel()
-	b := newStartedBridge(t)
-	sentinel := errors.New("boom")
-	h := &recordingPaseHandler{pake1Err: sentinel}
-	b.AttachPaseHandler(h)
-	beginPase(t, b, scKey(1))
-	proto := scProto(mrp.SCOpcodePake1, 1, false, 0)
-	err := b.dispatchSecureChannel(loopbackSrc(), scHdr(), proto, nil)
-	if !errors.Is(err, sentinel) {
-		t.Errorf("want sentinel error %q, got %v", sentinel, err)
-	}
+	inBubble(t, func(t *testing.T) {
+		b := newStartedBridge(t)
+		sentinel := errors.New("boom")
+		h := &recordingPaseHandler{pake1Err: sentinel}
+		b.AttachPaseHandler(h)
+		beginPase(t, b, scKey(1))
+		proto := scProto(mrp.SCOpcodePake1, 1, false, 0)
+		err := b.dispatchSecureChannel(loopbackSrc(), scHdr(), proto, nil)
+		if !errors.Is(err, sentinel) {
+			t.Errorf("want sentinel error %q, got %v", sentinel, err)
+		}
+	})
 }
 
 // ─── Ack discharge (3) ────────────────────────────────────────────────────────
@@ -383,54 +405,60 @@ func TestDispatchSC_PaseHandlerErrorPropagates(t *testing.T) {
 // ExchangeID) pair.
 func TestDispatchSC_AckDischargedOnHasAck(t *testing.T) {
 	t.Parallel()
-	b := newStartedBridge(t)
-	// Wire a pase handler so Pake1 doesn't return an error before reaching ack.
-	b.AttachPaseHandler(&recordingPaseHandler{})
-	ack := &recordingAckHandler{}
-	b.AttachAckHandler(ack)
-	proto := scProto(mrp.SCOpcodePake1, 7, true, 42)
-	_ = b.dispatchSecureChannel(loopbackSrc(), scHdr(), proto, nil)
-	if got := ack.discharges.Load(); got != 1 {
-		t.Errorf("discharges: want 1, got %d", got)
-	}
-	if got := ack.lastSessionID.Load(); got != 0 {
-		t.Errorf("lastSessionID: want 0 (scHdr's SessionID), got %d", got)
-	}
-	if got := ack.lastExchangeID.Load(); got != 7 {
-		t.Errorf("lastExchangeID: want 7, got %d", got)
-	}
+	inBubble(t, func(t *testing.T) {
+		b := newStartedBridge(t)
+		// Wire a pase handler so Pake1 doesn't return an error before reaching ack.
+		b.AttachPaseHandler(&recordingPaseHandler{})
+		ack := &recordingAckHandler{}
+		b.AttachAckHandler(ack)
+		proto := scProto(mrp.SCOpcodePake1, 7, true, 42)
+		_ = b.dispatchSecureChannel(loopbackSrc(), scHdr(), proto, nil)
+		if got := ack.discharges.Load(); got != 1 {
+			t.Errorf("discharges: want 1, got %d", got)
+		}
+		if got := ack.lastSessionID.Load(); got != 0 {
+			t.Errorf("lastSessionID: want 0 (scHdr's SessionID), got %d", got)
+		}
+		if got := ack.lastExchangeID.Load(); got != 7 {
+			t.Errorf("lastExchangeID: want 7, got %d", got)
+		}
+	})
 }
 
 // TestDispatchSC_AckNotDischargedWithoutHasAck verifies that when
 // proto.HasAck==false the AckHandler.Discharge is never called.
 func TestDispatchSC_AckNotDischargedWithoutHasAck(t *testing.T) {
 	t.Parallel()
-	b := newStartedBridge(t)
-	b.AttachPaseHandler(&recordingPaseHandler{})
-	ack := &recordingAckHandler{}
-	b.AttachAckHandler(ack)
-	proto := scProto(mrp.SCOpcodePake1, 7, false, 0)
-	_ = b.dispatchSecureChannel(loopbackSrc(), scHdr(), proto, nil)
-	if got := ack.discharges.Load(); got != 0 {
-		t.Errorf("discharges: want 0, got %d", got)
-	}
+	inBubble(t, func(t *testing.T) {
+		b := newStartedBridge(t)
+		b.AttachPaseHandler(&recordingPaseHandler{})
+		ack := &recordingAckHandler{}
+		b.AttachAckHandler(ack)
+		proto := scProto(mrp.SCOpcodePake1, 7, false, 0)
+		_ = b.dispatchSecureChannel(loopbackSrc(), scHdr(), proto, nil)
+		if got := ack.discharges.Load(); got != 0 {
+			t.Errorf("discharges: want 0, got %d", got)
+		}
+	})
 }
 
 // TestDispatchSC_StandaloneAckDischarges verifies that a StandaloneAck datagram
 // with HasAck==true triggers Discharge and returns nil.
 func TestDispatchSC_StandaloneAckDischarges(t *testing.T) {
 	t.Parallel()
-	b := newStartedBridge(t)
-	ack := &recordingAckHandler{}
-	b.AttachAckHandler(ack)
-	proto := scProto(mrp.StandaloneAckOpcode, 3, true, 55)
-	err := b.dispatchSecureChannel(loopbackSrc(), scHdr(), proto, nil)
-	if err != nil {
-		t.Errorf("expected nil for StandaloneAck, got %v", err)
-	}
-	if got := ack.discharges.Load(); got != 1 {
-		t.Errorf("discharges: want 1, got %d", got)
-	}
+	inBubble(t, func(t *testing.T) {
+		b := newStartedBridge(t)
+		ack := &recordingAckHandler{}
+		b.AttachAckHandler(ack)
+		proto := scProto(mrp.StandaloneAckOpcode, 3, true, 55)
+		err := b.dispatchSecureChannel(loopbackSrc(), scHdr(), proto, nil)
+		if err != nil {
+			t.Errorf("expected nil for StandaloneAck, got %v", err)
+		}
+		if got := ack.discharges.Load(); got != 1 {
+			t.Errorf("discharges: want 1, got %d", got)
+		}
+	})
 }
 
 // ─── Attach nil-revert (3) ───────────────────────────────────────────────────
@@ -440,29 +468,33 @@ func TestDispatchSC_StandaloneAckDischarges(t *testing.T) {
 // ErrPaseHandlerMissing.
 func TestAttachPaseHandler_NilReverts(t *testing.T) {
 	t.Parallel()
-	b := newStartedBridge(t)
-	b.AttachPaseHandler(&recordingPaseHandler{})
-	b.AttachPaseHandler(nil)
-	beginPase(t, b, scKey(1))
-	proto := scProto(mrp.SCOpcodePake1, 1, false, 0)
-	err := b.dispatchSecureChannel(loopbackSrc(), scHdr(), proto, nil)
-	if !errors.Is(err, ErrPaseHandlerMissing) {
-		t.Errorf("want ErrPaseHandlerMissing after nil revert, got %v", err)
-	}
+	inBubble(t, func(t *testing.T) {
+		b := newStartedBridge(t)
+		b.AttachPaseHandler(&recordingPaseHandler{})
+		b.AttachPaseHandler(nil)
+		beginPase(t, b, scKey(1))
+		proto := scProto(mrp.SCOpcodePake1, 1, false, 0)
+		err := b.dispatchSecureChannel(loopbackSrc(), scHdr(), proto, nil)
+		if !errors.Is(err, ErrPaseHandlerMissing) {
+			t.Errorf("want ErrPaseHandlerMissing after nil revert, got %v", err)
+		}
+	})
 }
 
 // TestAttachCaseHandler_NilReverts verifies that attaching a case handler then
 // reverting to nil causes Sigma1 to return ErrCaseHandlerMissing.
 func TestAttachCaseHandler_NilReverts(t *testing.T) {
 	t.Parallel()
-	b := newStartedBridge(t)
-	b.AttachCaseHandler(&recordingCaseHandler{})
-	b.AttachCaseHandler(nil)
-	proto := scProto(mrp.SCOpcodeSigma1, 1, false, 0)
-	err := b.dispatchSecureChannel(loopbackSrc(), scHdr(), proto, nil)
-	if !errors.Is(err, ErrCaseHandlerMissing) {
-		t.Errorf("want ErrCaseHandlerMissing after nil revert, got %v", err)
-	}
+	inBubble(t, func(t *testing.T) {
+		b := newStartedBridge(t)
+		b.AttachCaseHandler(&recordingCaseHandler{})
+		b.AttachCaseHandler(nil)
+		proto := scProto(mrp.SCOpcodeSigma1, 1, false, 0)
+		err := b.dispatchSecureChannel(loopbackSrc(), scHdr(), proto, nil)
+		if !errors.Is(err, ErrCaseHandlerMissing) {
+			t.Errorf("want ErrCaseHandlerMissing after nil revert, got %v", err)
+		}
+	})
 }
 
 // TestAttachAckHandler_NilReverts verifies that attaching an ack handler then
@@ -470,20 +502,22 @@ func TestAttachCaseHandler_NilReverts(t *testing.T) {
 // to be silently absorbed without panicking (noop Discharge returns false).
 func TestAttachAckHandler_NilReverts(t *testing.T) {
 	t.Parallel()
-	b := newStartedBridge(t)
-	handler := &recordingAckHandler{}
-	b.AttachAckHandler(handler)
-	b.AttachAckHandler(nil)
-	// Wire a pase handler so the test does not fail on ErrPaseHandlerMissing
-	// before we reach the ack path.
-	b.AttachPaseHandler(&recordingPaseHandler{})
-	proto := scProto(mrp.SCOpcodePake1, 5, true, 77)
-	// Must not panic; return value may be nil or error from pase handler.
-	_ = b.dispatchSecureChannel(loopbackSrc(), scHdr(), proto, nil)
-	// The real handler was reverted — its counter must remain zero.
-	if got := handler.discharges.Load(); got != 0 {
-		t.Errorf("real ack handler discharge called after nil revert: got %d", got)
-	}
+	inBubble(t, func(t *testing.T) {
+		b := newStartedBridge(t)
+		handler := &recordingAckHandler{}
+		b.AttachAckHandler(handler)
+		b.AttachAckHandler(nil)
+		// Wire a pase handler so the test does not fail on ErrPaseHandlerMissing
+		// before we reach the ack path.
+		b.AttachPaseHandler(&recordingPaseHandler{})
+		proto := scProto(mrp.SCOpcodePake1, 5, true, 77)
+		// Must not panic; return value may be nil or error from pase handler.
+		_ = b.dispatchSecureChannel(loopbackSrc(), scHdr(), proto, nil)
+		// The real handler was reverted — its counter must remain zero.
+		if got := handler.discharges.Load(); got != 0 {
+			t.Errorf("real ack handler discharge called after nil revert: got %d", got)
+		}
+	})
 }
 
 // ─── Unhandled opcode (1) ─────────────────────────────────────────────────────
@@ -492,12 +526,14 @@ func TestAttachAckHandler_NilReverts(t *testing.T) {
 // opcode (0xFF) is silently dropped with a debug log and returns nil.
 func TestDispatchSC_UnhandledOpcodeDrops(t *testing.T) {
 	t.Parallel()
-	b := newStartedBridge(t)
-	proto := scProto(0xFF, 1, false, 0)
-	err := b.dispatchSecureChannel(loopbackSrc(), scHdr(), proto, []byte{0x42})
-	if err != nil {
-		t.Errorf("expected nil for unknown opcode 0xFF, got %v", err)
-	}
+	inBubble(t, func(t *testing.T) {
+		b := newStartedBridge(t)
+		proto := scProto(0xFF, 1, false, 0)
+		err := b.dispatchSecureChannel(loopbackSrc(), scHdr(), proto, []byte{0x42})
+		if err != nil {
+			t.Errorf("expected nil for unknown opcode 0xFF, got %v", err)
+		}
+	})
 }
 
 // ─── PaseHandlerProvider (7) ─────────────────────────────────────────────────
@@ -507,54 +543,62 @@ func TestDispatchSC_UnhandledOpcodeDrops(t *testing.T) {
 // ErrPaseHandlerMissing.
 func TestResolvePaseHandler_NoneFallsBackToNoop(t *testing.T) {
 	t.Parallel()
-	b := newStartedBridge(t)
-	h := b.resolvePaseHandler(onExchange(1))
-	_, _, err := h.ProcessPake1(nil)
-	if !errors.Is(err, ErrPaseHandlerMissing) {
-		t.Errorf("want ErrPaseHandlerMissing from noop, got %v", err)
-	}
+	inBubble(t, func(t *testing.T) {
+		b := newStartedBridge(t)
+		h := b.resolvePaseHandler(onExchange(1))
+		_, _, err := h.ProcessPake1(nil)
+		if !errors.Is(err, ErrPaseHandlerMissing) {
+			t.Errorf("want ErrPaseHandlerMissing from noop, got %v", err)
+		}
+	})
 }
 
 // TestResolvePaseHandler_SingletonOnly verifies that resolvePaseHandler returns
 // the attached singleton when no provider is set.
 func TestResolvePaseHandler_SingletonOnly(t *testing.T) {
 	t.Parallel()
-	b := newStartedBridge(t)
-	singleton := &recordingPaseHandler{}
-	b.AttachPaseHandler(singleton)
-	h := b.resolvePaseHandler(onExchange(42))
-	if h != singleton {
-		t.Errorf("expected singleton handler, got %T", h)
-	}
+	inBubble(t, func(t *testing.T) {
+		b := newStartedBridge(t)
+		singleton := &recordingPaseHandler{}
+		b.AttachPaseHandler(singleton)
+		h := b.resolvePaseHandler(onExchange(42))
+		if h != singleton {
+			t.Errorf("expected singleton handler, got %T", h)
+		}
+	})
 }
 
 // TestResolvePaseHandler_ProviderOverridesSingleton verifies that when both a
 // provider and a singleton are wired, the provider's result wins.
 func TestResolvePaseHandler_ProviderOverridesSingleton(t *testing.T) {
 	t.Parallel()
-	b := newStartedBridge(t)
-	singleton := &recordingPaseHandler{}
-	b.AttachPaseHandler(singleton)
-	fromProvider := &recordingPaseHandler{}
-	b.AttachPaseHandlerProvider(func(_ HandshakeKey) PaseHandler { return fromProvider })
-	h := b.resolvePaseHandler(onExchange(7))
-	if h != fromProvider {
-		t.Errorf("expected provider handler, got %T", h)
-	}
+	inBubble(t, func(t *testing.T) {
+		b := newStartedBridge(t)
+		singleton := &recordingPaseHandler{}
+		b.AttachPaseHandler(singleton)
+		fromProvider := &recordingPaseHandler{}
+		b.AttachPaseHandlerProvider(func(_ HandshakeKey) PaseHandler { return fromProvider })
+		h := b.resolvePaseHandler(onExchange(7))
+		if h != fromProvider {
+			t.Errorf("expected provider handler, got %T", h)
+		}
+	})
 }
 
 // TestResolvePaseHandler_ProviderReturningNilFallsBack verifies that when the
 // provider returns nil the resolver falls back to the singleton.
 func TestResolvePaseHandler_ProviderReturningNilFallsBack(t *testing.T) {
 	t.Parallel()
-	b := newStartedBridge(t)
-	singleton := &recordingPaseHandler{}
-	b.AttachPaseHandler(singleton)
-	b.AttachPaseHandlerProvider(func(_ HandshakeKey) PaseHandler { return nil })
-	h := b.resolvePaseHandler(onExchange(7))
-	if h != singleton {
-		t.Errorf("expected singleton after provider returned nil, got %T", h)
-	}
+	inBubble(t, func(t *testing.T) {
+		b := newStartedBridge(t)
+		singleton := &recordingPaseHandler{}
+		b.AttachPaseHandler(singleton)
+		b.AttachPaseHandlerProvider(func(_ HandshakeKey) PaseHandler { return nil })
+		h := b.resolvePaseHandler(onExchange(7))
+		if h != singleton {
+			t.Errorf("expected singleton after provider returned nil, got %T", h)
+		}
+	})
 }
 
 // TestAttachPaseHandlerProvider_NilClears verifies that
@@ -562,20 +606,22 @@ func TestResolvePaseHandler_ProviderReturningNilFallsBack(t *testing.T) {
 // resolvePaseHandler calls fall back to the singleton.
 func TestAttachPaseHandlerProvider_NilClears(t *testing.T) {
 	t.Parallel()
-	b := newStartedBridge(t)
-	singleton := &recordingPaseHandler{}
-	b.AttachPaseHandler(singleton)
-	fromProvider := &recordingPaseHandler{}
-	b.AttachPaseHandlerProvider(func(_ HandshakeKey) PaseHandler { return fromProvider })
-	// Confirm provider is active before clearing.
-	if h := b.resolvePaseHandler(onExchange(1)); h != fromProvider {
-		t.Fatalf("precondition: expected provider handler, got %T", h)
-	}
-	b.AttachPaseHandlerProvider(nil)
-	h := b.resolvePaseHandler(onExchange(1))
-	if h != singleton {
-		t.Errorf("after nil clear expected singleton, got %T", h)
-	}
+	inBubble(t, func(t *testing.T) {
+		b := newStartedBridge(t)
+		singleton := &recordingPaseHandler{}
+		b.AttachPaseHandler(singleton)
+		fromProvider := &recordingPaseHandler{}
+		b.AttachPaseHandlerProvider(func(_ HandshakeKey) PaseHandler { return fromProvider })
+		// Confirm provider is active before clearing.
+		if h := b.resolvePaseHandler(onExchange(1)); h != fromProvider {
+			t.Fatalf("precondition: expected provider handler, got %T", h)
+		}
+		b.AttachPaseHandlerProvider(nil)
+		h := b.resolvePaseHandler(onExchange(1))
+		if h != singleton {
+			t.Errorf("after nil clear expected singleton, got %T", h)
+		}
+	})
 }
 
 // TestDispatchSC_PerExchangeProviderRouting verifies that a provider returning
@@ -586,33 +632,35 @@ func TestAttachPaseHandlerProvider_NilClears(t *testing.T) {
 // R2-P3-lan-dev-02).
 func TestDispatchSC_PerExchangeProviderRouting(t *testing.T) {
 	t.Parallel()
-	b := newStartedBridge(t)
+	inBubble(t, func(t *testing.T) {
+		b := newStartedBridge(t)
 
-	handlers := map[uint16]*recordingPaseHandler{
-		10: {},
-		20: {},
-	}
-	b.AttachPaseHandlerProvider(func(key HandshakeKey) PaseHandler {
-		if h, ok := handlers[key.ExchangeID]; ok {
-			return h
+		handlers := map[uint16]*recordingPaseHandler{
+			10: {},
+			20: {},
 		}
-		return nil
+		b.AttachPaseHandlerProvider(func(key HandshakeKey) PaseHandler {
+			if h, ok := handlers[key.ExchangeID]; ok {
+				return h
+			}
+			return nil
+		})
+
+		for _, exID := range []uint16{10, 20} {
+			for _, op := range []uint8{mrp.SCOpcodePBKDFParamRequest, mrp.SCOpcodePake1, mrp.SCOpcodePake3} {
+				proto := scProto(op, exID, false, 0)
+				// The recording handler returns nil errors; the return
+				// value is ignored intentionally.
+				_ = b.dispatchSecureChannel(loopbackSrc(), scHdr(), proto, []byte{0x01})
+			}
+		}
+
+		for exID, h := range handlers {
+			if got := h.pake1Calls.Load(); got != 1 {
+				t.Errorf("exchange %d: pake1Calls = %d, want 1", exID, got)
+			}
+		}
 	})
-
-	for _, exID := range []uint16{10, 20} {
-		for _, op := range []uint8{mrp.SCOpcodePBKDFParamRequest, mrp.SCOpcodePake1, mrp.SCOpcodePake3} {
-			proto := scProto(op, exID, false, 0)
-			// The recording handler returns nil errors; the return
-			// value is ignored intentionally.
-			_ = b.dispatchSecureChannel(loopbackSrc(), scHdr(), proto, []byte{0x01})
-		}
-	}
-
-	for exID, h := range handlers {
-		if got := h.pake1Calls.Load(); got != 1 {
-			t.Errorf("exchange %d: pake1Calls = %d, want 1", exID, got)
-		}
-	}
 }
 
 // TestPaseHandlerProvider_ProviderInvokedPerOpcode verifies that the provider
@@ -620,29 +668,31 @@ func TestDispatchSC_PerExchangeProviderRouting(t *testing.T) {
 // PASE opcodes on the same exchange → provider counter == 3.
 func TestPaseHandlerProvider_ProviderInvokedPerOpcode(t *testing.T) {
 	t.Parallel()
-	b := newStartedBridge(t)
+	inBubble(t, func(t *testing.T) {
+		b := newStartedBridge(t)
 
-	var calls atomic.Int32
-	inner := &recordingPaseHandler{}
-	b.AttachPaseHandlerProvider(func(_ HandshakeKey) PaseHandler {
-		calls.Add(1)
-		return inner
+		var calls atomic.Int32
+		inner := &recordingPaseHandler{}
+		b.AttachPaseHandlerProvider(func(_ HandshakeKey) PaseHandler {
+			calls.Add(1)
+			return inner
+		})
+
+		const exID uint16 = 5
+		opcodes := []uint8{
+			mrp.SCOpcodePBKDFParamRequest,
+			mrp.SCOpcodePake1,
+			mrp.SCOpcodePake3,
+		}
+		for _, op := range opcodes {
+			proto := scProto(op, exID, false, 0)
+			_ = b.dispatchSecureChannel(loopbackSrc(), scHdr(), proto, []byte{0x01})
+		}
+
+		if got := calls.Load(); got != 3 {
+			t.Errorf("provider call count = %d, want 3", got)
+		}
 	})
-
-	const exID uint16 = 5
-	opcodes := []uint8{
-		mrp.SCOpcodePBKDFParamRequest,
-		mrp.SCOpcodePake1,
-		mrp.SCOpcodePake3,
-	}
-	for _, op := range opcodes {
-		proto := scProto(op, exID, false, 0)
-		_ = b.dispatchSecureChannel(loopbackSrc(), scHdr(), proto, []byte{0x01})
-	}
-
-	if got := calls.Load(); got != 3 {
-		t.Errorf("provider call count = %d, want 3", got)
-	}
 }
 
 // ─── sigma1Replied TTL-reap via SetOnEvict ────────────────────────────────────
@@ -652,35 +702,37 @@ func TestPaseHandlerProvider_ProviderInvokedPerOpcode(t *testing.T) {
 // is removed. This is the primary (synchronous) prune path.
 func TestSigma1Replied_PrunedOnSigma3(t *testing.T) {
 	t.Parallel()
-	b := newStartedBridge(t)
-	h := &recordingCaseHandler{
-		sigma1RespCode: mrp.SCOpcodeSigma2,
-		sigma1Resp:     []byte{0xDD},
-	}
-	b.AttachCaseHandler(h)
+	inBubble(t, func(t *testing.T) {
+		b := newStartedBridge(t)
+		h := &recordingCaseHandler{
+			sigma1RespCode: mrp.SCOpcodeSigma2,
+			sigma1Resp:     []byte{0xDD},
+		}
+		b.AttachCaseHandler(h)
 
-	const exch = uint16(77)
-	// Register a dedupe entry via Sigma1.
-	if err := b.dispatchSecureChannel(loopbackSrc(), scHdr(), scProto(mrp.SCOpcodeSigma1, exch, false, 0), []byte{0x01}); err != nil {
-		t.Fatalf("sigma1: %v", err)
-	}
-	b.mu.RLock()
-	_, present := b.sigma1Replied[scKey(exch)]
-	b.mu.RUnlock()
-	if !present {
-		t.Fatal("sigma1Replied[onExchange(77)] should be populated after Sigma1 dispatch")
-	}
+		const exch = uint16(77)
+		// Register a dedupe entry via Sigma1.
+		if err := b.dispatchSecureChannel(loopbackSrc(), scHdr(), scProto(mrp.SCOpcodeSigma1, exch, false, 0), []byte{0x01}); err != nil {
+			t.Fatalf("sigma1: %v", err)
+		}
+		b.mu.RLock()
+		_, present := b.sigma1Replied[scKey(exch)]
+		b.mu.RUnlock()
+		if !present {
+			t.Fatal("sigma1Replied[onExchange(77)] should be populated after Sigma1 dispatch")
+		}
 
-	// Sigma3 fires — must prune the entry.
-	if err := b.dispatchSecureChannel(loopbackSrc(), scHdr(), scProto(mrp.SCOpcodeSigma3, exch, false, 0), []byte{0x02}); err != nil {
-		t.Fatalf("sigma3: %v", err)
-	}
-	b.mu.RLock()
-	_, stillPresent := b.sigma1Replied[scKey(exch)]
-	b.mu.RUnlock()
-	if stillPresent {
-		t.Error("sigma1Replied[onExchange(77)] should be absent after Sigma3 — forgetSigma1Replied was not called")
-	}
+		// Sigma3 fires — must prune the entry.
+		if err := b.dispatchSecureChannel(loopbackSrc(), scHdr(), scProto(mrp.SCOpcodeSigma3, exch, false, 0), []byte{0x02}); err != nil {
+			t.Fatalf("sigma3: %v", err)
+		}
+		b.mu.RLock()
+		_, stillPresent := b.sigma1Replied[scKey(exch)]
+		b.mu.RUnlock()
+		if stillPresent {
+			t.Error("sigma1Replied[onExchange(77)] should be absent after Sigma3 — forgetSigma1Replied was not called")
+		}
+	})
 }
 
 // TestPerExchangeCaseProvider_OnEvictPrunesSigma1Replied verifies the
@@ -692,35 +744,37 @@ func TestSigma1Replied_PrunedOnSigma3(t *testing.T) {
 // corresponding sigma1Replied entry is pruned as well.
 func TestPerExchangeCaseProvider_OnEvictPrunesSigma1Replied(t *testing.T) {
 	t.Parallel()
-	b := newStartedBridge(t)
+	inBubble(t, func(t *testing.T) {
+		b := newStartedBridge(t)
 
-	// Wire the provider with a short TTL.
-	provider := NewPerExchangeCaseProvider(func() *CaseAdapter { return nil })
-	// SetOnEvict wires bridge.forgetSigma1Replied.
-	provider.SetOnEvict(b.forgetSigma1Replied)
-	b.AttachCaseHandlerProvider(provider.Resolve)
+		// Wire the provider with a short TTL.
+		provider := NewPerExchangeCaseProvider(func() *CaseAdapter { return nil })
+		// SetOnEvict wires bridge.forgetSigma1Replied.
+		provider.SetOnEvict(b.forgetSigma1Replied)
+		b.AttachCaseHandlerProvider(provider.Resolve)
 
-	const exch = uint16(88)
-	// Simulate: Sigma1 arrived, populating sigma1Replied.
-	b.mu.Lock()
-	b.sigma1Replied[onExchange(exch)] = sigma1Record{hash: [32]byte{0xAB}}
-	b.mu.Unlock()
-	// Also simulate a stale caseEntry in the provider (as if Sigma1 triggered
-	// Resolve but Sigma3 never came).
-	provider.mu.Lock()
-	provider.entries[onExchange(exch)] = &caseEntry{adapter: nil, lastTouched: time.Now().Add(-10 * time.Minute)}
-	provider.mu.Unlock()
+		const exch = uint16(88)
+		// Simulate: Sigma1 arrived, populating sigma1Replied.
+		b.mu.Lock()
+		b.sigma1Replied[onExchange(exch)] = sigma1Record{hash: [32]byte{0xAB}}
+		b.mu.Unlock()
+		// Also simulate a stale caseEntry in the provider (as if Sigma1 triggered
+		// Resolve but Sigma3 never came).
+		provider.mu.Lock()
+		provider.entries[onExchange(exch)] = &caseEntry{adapter: nil, lastTouched: time.Now().Add(-10 * time.Minute)}
+		provider.mu.Unlock()
 
-	// Trigger the reaper with an immediate TTL (1 ms).
-	provider.reapLocked(time.Millisecond)
+		// Trigger the reaper with an immediate TTL (1 ms).
+		provider.reapLocked(time.Millisecond)
 
-	// The onEvict callback must have been called → sigma1Replied pruned.
-	b.mu.RLock()
-	_, present := b.sigma1Replied[onExchange(exch)]
-	b.mu.RUnlock()
-	if present {
-		t.Error("sigma1Replied[onExchange(88)] should be absent after TTL-reap eviction — SetOnEvict callback not fired")
-	}
+		// The onEvict callback must have been called → sigma1Replied pruned.
+		b.mu.RLock()
+		_, present := b.sigma1Replied[onExchange(exch)]
+		b.mu.RUnlock()
+		if present {
+			t.Error("sigma1Replied[onExchange(88)] should be absent after TTL-reap eviction — SetOnEvict callback not fired")
+		}
+	})
 }
 
 // ─── StatusReport on Sigma-reject paths ──────────────────────────────────────
@@ -768,18 +822,20 @@ func TestHandleCase_SigmaRejectSendsStatusReport(t *testing.T) {
 
 	t.Run("genuine_error_returns_original_error", func(t *testing.T) {
 		t.Parallel()
-		b := newStartedBridge(t)
-		wantErr := errors.New("sigma: bogus decode failure")
-		h := &errorCaseHandler{err: wantErr}
-		b.AttachCaseHandler(h)
-		proto := scProto(mrp.SCOpcodeSigma1, 42, false, 0)
-		err := b.dispatchSecureChannel(loopbackSrc(), scHdr(), proto, []byte{0x01})
-		if !errors.Is(err, wantErr) {
-			t.Errorf("want original error %v, got %v", wantErr, err)
-		}
-		if got := h.calls.Load(); got != 1 {
-			t.Errorf("handler calls: want 1, got %d", got)
-		}
+		inBubble(t, func(t *testing.T) {
+			b := newStartedBridge(t)
+			wantErr := errors.New("sigma: bogus decode failure")
+			h := &errorCaseHandler{err: wantErr}
+			b.AttachCaseHandler(h)
+			proto := scProto(mrp.SCOpcodeSigma1, 42, false, 0)
+			err := b.dispatchSecureChannel(loopbackSrc(), scHdr(), proto, []byte{0x01})
+			if !errors.Is(err, wantErr) {
+				t.Errorf("want original error %v, got %v", wantErr, err)
+			}
+			if got := h.calls.Load(); got != 1 {
+				t.Errorf("handler calls: want 1, got %d", got)
+			}
+		})
 	})
 
 	t.Run("session_state_error_no_status_report", func(t *testing.T) {
@@ -787,25 +843,29 @@ func TestHandleCase_SigmaRejectSendsStatusReport(t *testing.T) {
 		// error but the StatusReport send path must be skipped. We
 		// verify by confirming the error returned is the sentinel.
 		t.Parallel()
-		b := newStartedBridge(t)
-		h := &errorCaseHandler{err: fmt.Errorf("wrap: %w", sigma.ErrSessionState)}
-		b.AttachCaseHandler(h)
-		proto := scProto(mrp.SCOpcodeSigma1, 43, false, 0)
-		err := b.dispatchSecureChannel(loopbackSrc(), scHdr(), proto, []byte{0x01})
-		if !errors.Is(err, sigma.ErrSessionState) {
-			t.Errorf("want ErrSessionState-wrapped error, got %v", err)
-		}
+		inBubble(t, func(t *testing.T) {
+			b := newStartedBridge(t)
+			h := &errorCaseHandler{err: fmt.Errorf("wrap: %w", sigma.ErrSessionState)}
+			b.AttachCaseHandler(h)
+			proto := scProto(mrp.SCOpcodeSigma1, 43, false, 0)
+			err := b.dispatchSecureChannel(loopbackSrc(), scHdr(), proto, []byte{0x01})
+			if !errors.Is(err, sigma.ErrSessionState) {
+				t.Errorf("want ErrSessionState-wrapped error, got %v", err)
+			}
+		})
 	})
 
 	t.Run("missing_handler_no_status_report", func(t *testing.T) {
 		// ErrCaseHandlerMissing — default noop path, no StatusReport.
 		t.Parallel()
-		b := newStartedBridge(t) // no handler wired
-		proto := scProto(mrp.SCOpcodeSigma1, 44, false, 0)
-		err := b.dispatchSecureChannel(loopbackSrc(), scHdr(), proto, []byte{0x01})
-		if !errors.Is(err, ErrCaseHandlerMissing) {
-			t.Errorf("want ErrCaseHandlerMissing, got %v", err)
-		}
+		inBubble(t, func(t *testing.T) {
+			b := newStartedBridge(t) // no handler wired
+			proto := scProto(mrp.SCOpcodeSigma1, 44, false, 0)
+			err := b.dispatchSecureChannel(loopbackSrc(), scHdr(), proto, []byte{0x01})
+			if !errors.Is(err, ErrCaseHandlerMissing) {
+				t.Errorf("want ErrCaseHandlerMissing, got %v", err)
+			}
+		})
 	})
 
 	t.Run("invalid_point_uses_invalid_parameter_code", func(t *testing.T) {
@@ -813,17 +873,19 @@ func TestHandleCase_SigmaRejectSendsStatusReport(t *testing.T) {
 		// The UDP send will fail silently; we only verify the error
 		// is propagated and the handler was invoked.
 		t.Parallel()
-		b := newStartedBridge(t)
-		h := &errorCaseHandler{err: fmt.Errorf("wrap: %w", sigma.ErrInvalidPoint)}
-		b.AttachCaseHandler(h)
-		proto := scProto(mrp.SCOpcodeSigma1, 45, false, 0)
-		err := b.dispatchSecureChannel(loopbackSrc(), scHdr(), proto, []byte{0x01})
-		if !errors.Is(err, sigma.ErrInvalidPoint) {
-			t.Errorf("want ErrInvalidPoint-wrapped error, got %v", err)
-		}
-		if got := h.calls.Load(); got != 1 {
-			t.Errorf("handler calls: want 1, got %d", got)
-		}
+		inBubble(t, func(t *testing.T) {
+			b := newStartedBridge(t)
+			h := &errorCaseHandler{err: fmt.Errorf("wrap: %w", sigma.ErrInvalidPoint)}
+			b.AttachCaseHandler(h)
+			proto := scProto(mrp.SCOpcodeSigma1, 45, false, 0)
+			err := b.dispatchSecureChannel(loopbackSrc(), scHdr(), proto, []byte{0x01})
+			if !errors.Is(err, sigma.ErrInvalidPoint) {
+				t.Errorf("want ErrInvalidPoint-wrapped error, got %v", err)
+			}
+			if got := h.calls.Load(); got != 1 {
+				t.Errorf("handler calls: want 1, got %d", got)
+			}
+		})
 	})
 }
 
@@ -857,19 +919,21 @@ func (h *errorPaseHandler) ProcessPake3(_ []byte) (opcode uint8, payload []byte,
 // handler was called and the error is propagated.
 func TestHandlePase_ErrorPath_InvokesStatusReport(t *testing.T) {
 	t.Parallel()
-	b := newStartedBridge(t)
-	genericErr := errors.New("test: pase handler generic error")
-	h := &errorPaseHandler{err: genericErr}
-	b.AttachPaseHandler(h)
+	inBubble(t, func(t *testing.T) {
+		b := newStartedBridge(t)
+		genericErr := errors.New("test: pase handler generic error")
+		h := &errorPaseHandler{err: genericErr}
+		b.AttachPaseHandler(h)
 
-	proto := scProto(mrp.SCOpcodePBKDFParamRequest, 99, false, 0)
-	err := b.dispatchSecureChannel(loopbackSrc(), scHdr(), proto, []byte{0x01})
-	if !errors.Is(err, genericErr) {
-		t.Errorf("want genericErr, got %v", err)
-	}
-	if got := h.calls.Load(); got != 1 {
-		t.Errorf("handler calls: want 1, got %d", got)
-	}
+		proto := scProto(mrp.SCOpcodePBKDFParamRequest, 99, false, 0)
+		err := b.dispatchSecureChannel(loopbackSrc(), scHdr(), proto, []byte{0x01})
+		if !errors.Is(err, genericErr) {
+			t.Errorf("want genericErr, got %v", err)
+		}
+		if got := h.calls.Load(); got != 1 {
+			t.Errorf("handler calls: want 1, got %d", got)
+		}
+	})
 }
 
 // TestHandlePase_MissingHandler_NoStatusReport verifies that
@@ -877,12 +941,14 @@ func TestHandlePase_ErrorPath_InvokesStatusReport(t *testing.T) {
 // attempt.
 func TestHandlePase_MissingHandler_NoStatusReport(t *testing.T) {
 	t.Parallel()
-	b := newStartedBridge(t) // no handler wired
-	proto := scProto(mrp.SCOpcodePBKDFParamRequest, 100, false, 0)
-	err := b.dispatchSecureChannel(loopbackSrc(), scHdr(), proto, []byte{0x01})
-	if !errors.Is(err, ErrPaseHandlerMissing) {
-		t.Errorf("want ErrPaseHandlerMissing, got %v", err)
-	}
+	inBubble(t, func(t *testing.T) {
+		b := newStartedBridge(t) // no handler wired
+		proto := scProto(mrp.SCOpcodePBKDFParamRequest, 100, false, 0)
+		err := b.dispatchSecureChannel(loopbackSrc(), scHdr(), proto, []byte{0x01})
+		if !errors.Is(err, ErrPaseHandlerMissing) {
+			t.Errorf("want ErrPaseHandlerMissing, got %v", err)
+		}
+	})
 }
 
 // TestCloseSessionNeedsGeneralSuccess: a StatusReport closes the secure
@@ -905,16 +971,18 @@ func TestCloseSessionNeedsGeneralSuccess(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
-			b := newStartedBridge(t)
-			reg := &fakeSessionRegistry{}
-			b.AttachSessionRegistry(reg)
-			report := mrp.EncodeStatusReport(c.general, c.protocol, c.code, nil)
-			if err := b.dispatchSecureChannel(loopbackSrc(), &message.Header{SessionID: 9, MessageCounter: 1}, scProto(mrp.SCOpcodeStatusReport, 5, false, 0), report); err != nil {
-				t.Fatal(err)
-			}
-			if got := len(reg.closedSessions()) == 1; got != c.closes {
-				t.Fatalf("closed %v, want closed=%v", reg.closedSessions(), c.closes)
-			}
+			inBubble(t, func(t *testing.T) {
+				b := newStartedBridge(t)
+				reg := &fakeSessionRegistry{}
+				b.AttachSessionRegistry(reg)
+				report := mrp.EncodeStatusReport(c.general, c.protocol, c.code, nil)
+				if err := b.dispatchSecureChannel(loopbackSrc(), &message.Header{SessionID: 9, MessageCounter: 1}, scProto(mrp.SCOpcodeStatusReport, 5, false, 0), report); err != nil {
+					t.Fatal(err)
+				}
+				if got := len(reg.closedSessions()) == 1; got != c.closes {
+					t.Fatalf("closed %v, want closed=%v", reg.closedSessions(), c.closes)
+				}
+			})
 		})
 	}
 }

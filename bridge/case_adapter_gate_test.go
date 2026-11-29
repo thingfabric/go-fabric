@@ -102,26 +102,28 @@ func TestHandleCase_ErrorMapsToSecureChannelStatusCode(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			b, nw := newStartedBridgeNet(t)
-			peer := memPeer(t, nw)
-			src := peer.UDPAddr()
-			b.AttachCaseHandler(erroringCaseHandler{err: tc.err})
+			inBubble(t, func(t *testing.T) {
+				b, nw := newStartedBridgeNet(t)
+				peer := memPeer(t, nw)
+				src := peer.UDPAddr()
+				b.AttachCaseHandler(erroringCaseHandler{err: tc.err})
 
-			_ = b.dispatchSecureChannel(src, scHdr(), scProto(mrp.SCOpcodeSigma1, 9, false, 0), []byte{0x15, 0x18})
+				_ = b.dispatchSecureChannel(src, scHdr(), scProto(mrp.SCOpcodeSigma1, 9, false, 0), []byte{0x15, 0x18})
 
-			_ = peer.SetReadDeadline(time.Now().Add(2 * time.Second))
-			buf := make([]byte, 1500)
-			n, _, err := peer.ReadFromUDP(buf)
-			if err != nil {
-				t.Fatalf("reading StatusReport from bridge: %v", err)
-			}
-			general, protocol := decodeStatusReportCodes(t, buf[:n])
-			if general != mrp.SCStatusGeneralFailure {
-				t.Errorf("general code = %#x, want FAILURE", general)
-			}
-			if protocol != tc.want {
-				t.Errorf("protocol code = %#x, want %#x", protocol, tc.want)
-			}
+				_ = peer.SetReadDeadline(time.Now().Add(2 * time.Second))
+				buf := make([]byte, 1500)
+				n, _, err := peer.ReadFromUDP(buf)
+				if err != nil {
+					t.Fatalf("reading StatusReport from bridge: %v", err)
+				}
+				general, protocol := decodeStatusReportCodes(t, buf[:n])
+				if general != mrp.SCStatusGeneralFailure {
+					t.Errorf("general code = %#x, want FAILURE", general)
+				}
+				if protocol != tc.want {
+					t.Errorf("protocol code = %#x, want %#x", protocol, tc.want)
+				}
+			})
 		})
 	}
 }

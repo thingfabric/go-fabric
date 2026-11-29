@@ -50,41 +50,43 @@ func TestSigma2FirstRetransmitFollowsTheInitiatorsActiveInterval(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			b, nw := newStartedBridgeNet(t)
-			b.AttachAckTracker(mrp.NewAckTracker(50 * time.Millisecond))
-			peer := memPeer(t, nw)
-			hdr := &message.Header{MessageCounter: 11, HasSourceNodeID: true, SourceNodeID: 0x5A5A}
-			proto := message.ProtocolHeader{
-				Initiator:  true,
-				NeedsAck:   true,
-				Opcode:     mrp.SCOpcodeSigma1,
-				ExchangeID: 0x4242,
-				ProtocolID: mrp.SecureChannelProtocolID,
-			}
-			process := func([]byte) (uint8, []byte, error) { return mrp.SCOpcodeSigma2, []byte{0x15, 0x18}, nil }
-			before := time.Now()
-			if err := b.handleCase(peer.LocalAddr(), hdr, proto, nil, "sigma1", process, tc.handler); err != nil {
-				t.Fatalf("handleCase: %v", err)
-			}
-			after := time.Now()
-			b.outboundReliable.mu.Lock()
-			var entry *outboundEntry
-			for k, p := range b.outboundReliable.pending {
-				if k.sessionID == 0 && p.exchangeID == proto.ExchangeID {
-					entry = p
+			inBubble(t, func(t *testing.T) {
+				b, nw := newStartedBridgeNet(t)
+				b.AttachAckTracker(mrp.NewAckTracker(50 * time.Millisecond))
+				peer := memPeer(t, nw)
+				hdr := &message.Header{MessageCounter: 11, HasSourceNodeID: true, SourceNodeID: 0x5A5A}
+				proto := message.ProtocolHeader{
+					Initiator:  true,
+					NeedsAck:   true,
+					Opcode:     mrp.SCOpcodeSigma1,
+					ExchangeID: 0x4242,
+					ProtocolID: mrp.SecureChannelProtocolID,
 				}
-			}
-			b.outboundReliable.mu.Unlock()
-			if entry == nil {
-				t.Fatal("Sigma2 not tracked for retransmission")
-			}
-			lo, hi := firstWaitRange(tc.base)
-			if w := entry.nextSendAt.Sub(before); w < lo {
-				t.Fatalf("first retransmit after at most %v, want at least %v", w, lo)
-			}
-			if w := entry.nextSendAt.Sub(after); w > hi {
-				t.Fatalf("first retransmit after at least %v, want at most %v", w, hi)
-			}
+				process := func([]byte) (uint8, []byte, error) { return mrp.SCOpcodeSigma2, []byte{0x15, 0x18}, nil }
+				before := time.Now()
+				if err := b.handleCase(peer.LocalAddr(), hdr, proto, nil, "sigma1", process, tc.handler); err != nil {
+					t.Fatalf("handleCase: %v", err)
+				}
+				after := time.Now()
+				b.outboundReliable.mu.Lock()
+				var entry *outboundEntry
+				for k, p := range b.outboundReliable.pending {
+					if k.sessionID == 0 && p.exchangeID == proto.ExchangeID {
+						entry = p
+					}
+				}
+				b.outboundReliable.mu.Unlock()
+				if entry == nil {
+					t.Fatal("Sigma2 not tracked for retransmission")
+				}
+				lo, hi := firstWaitRange(tc.base)
+				if w := entry.nextSendAt.Sub(before); w < lo {
+					t.Fatalf("first retransmit after at most %v, want at least %v", w, lo)
+				}
+				if w := entry.nextSendAt.Sub(after); w > hi {
+					t.Fatalf("first retransmit after at least %v, want at most %v", w, hi)
+				}
+			})
 		})
 	}
 }

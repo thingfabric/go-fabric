@@ -20,45 +20,46 @@ import (
 // a boot-time one. Run under -race this fails on an unsynchronised field.
 func TestDiagnosticRingAttachIsSafeWhileTheReceivePathRecords(t *testing.T) {
 	t.Parallel()
+	inBubble(t, func(t *testing.T) {
+		b := newStartedBridge(t)
+		const rounds = 200
 
-	b := newStartedBridge(t)
-	const rounds = 200
-
-	var wg sync.WaitGroup
-	wg.Add(3)
-	// The receive path: every re-announce records a discovery event.
-	go func() {
-		defer wg.Done()
-		for range rounds {
-			b.triggerSessionReannounce(1)
-		}
-	}()
-	// The operator path: attaching and detaching a ring at runtime.
-	go func() {
-		defer wg.Done()
-		for i := range rounds {
-			if i%2 == 0 {
-				b.AttachDiagnosticEvents(diagevent.NewRing(16))
-				continue
+		var wg sync.WaitGroup
+		wg.Add(3)
+		// The receive path: every re-announce records a discovery event.
+		go func() {
+			defer wg.Done()
+			for range rounds {
+				b.triggerSessionReannounce(1)
 			}
-			b.AttachDiagnosticEvents(nil)
-		}
-	}()
-	// The REST reader.
-	go func() {
-		defer wg.Done()
-		for range rounds {
-			_ = b.DiagnosticEvents()
-		}
-	}()
-	wg.Wait()
+		}()
+		// The operator path: attaching and detaching a ring at runtime.
+		go func() {
+			defer wg.Done()
+			for i := range rounds {
+				if i%2 == 0 {
+					b.AttachDiagnosticEvents(diagevent.NewRing(16))
+					continue
+				}
+				b.AttachDiagnosticEvents(nil)
+			}
+		}()
+		// The REST reader.
+		go func() {
+			defer wg.Done()
+			for range rounds {
+				_ = b.DiagnosticEvents()
+			}
+		}()
+		wg.Wait()
 
-	// A ring attached after the storm still receives what happens next —
-	// a detach must not leave the record sites pointing at a dead ring.
-	ring := diagevent.NewRing(16)
-	b.AttachDiagnosticEvents(ring)
-	b.triggerSessionReannounce(1)
-	if got := b.DiagnosticEvents(); len(got) == 0 {
-		t.Fatal("no event recorded into the freshly attached ring")
-	}
+		// A ring attached after the storm still receives what happens next —
+		// a detach must not leave the record sites pointing at a dead ring.
+		ring := diagevent.NewRing(16)
+		b.AttachDiagnosticEvents(ring)
+		b.triggerSessionReannounce(1)
+		if got := b.DiagnosticEvents(); len(got) == 0 {
+			t.Fatal("no event recorded into the freshly attached ring")
+		}
+	})
 }

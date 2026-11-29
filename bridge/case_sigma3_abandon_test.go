@@ -21,20 +21,22 @@ import (
 // N4-rwsub-3).
 func TestSigma3TheHandlerDidNotTakeKeepsTheTrackedReport(t *testing.T) {
 	t.Parallel()
-	b := newStartedBridge(t)
-	b.AttachAckTracker(mrp.NewAckTracker(50 * time.Millisecond))
-	a := NewCaseAdapter(sigma.NewResponder(nil, nil, 0x2000))
-	a.established = true
-	b.AttachCaseHandlerProvider(func(HandshakeKey) CaseHandler { return a })
-	const exchange = uint16(9)
-	key := scKey(exchange)
-	hash := sha256.Sum256([]byte("Sigma1"))
-	b.markSigma1Replied(key, hash)
-	b.sigma1BeganHandshake(key, hash, false, false, false)
-	b.outboundReliable.trackUnsecured(77, key, []byte{0x01}, loopbackSrc(), time.Now(), nil)
+	inBubble(t, func(t *testing.T) {
+		b := newStartedBridge(t)
+		b.AttachAckTracker(mrp.NewAckTracker(50 * time.Millisecond))
+		a := NewCaseAdapter(sigma.NewResponder(nil, nil, 0x2000))
+		a.established = true
+		b.AttachCaseHandlerProvider(func(HandshakeKey) CaseHandler { return a })
+		const exchange = uint16(9)
+		key := scKey(exchange)
+		hash := sha256.Sum256([]byte("Sigma1"))
+		b.markSigma1Replied(key, hash)
+		b.sigma1BeganHandshake(key, hash, false, false, false)
+		b.outboundReliable.trackUnsecured(77, key, []byte{0x01}, loopbackSrc(), time.Now(), nil)
 
-	_ = b.dispatchSecureChannel(loopbackSrc(), scHdr(), scProto(mrp.SCOpcodeSigma3, exchange, false, 0), []byte{0xEE})
-	if got := pendingOnUnsecuredExchange(b, exchange); got != 1 {
-		t.Fatalf("the tracked report after a Sigma3 the handler did not take: %d pending, want 1", got)
-	}
+		_ = b.dispatchSecureChannel(loopbackSrc(), scHdr(), scProto(mrp.SCOpcodeSigma3, exchange, false, 0), []byte{0xEE})
+		if got := pendingOnUnsecuredExchange(b, exchange); got != 1 {
+			t.Fatalf("the tracked report after a Sigma3 the handler did not take: %d pending, want 1", got)
+		}
+	})
 }

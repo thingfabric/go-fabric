@@ -18,19 +18,21 @@ import (
 // (review II, U4-fr-sec-1, the second item).
 func TestSigma1JudgedAcrossAHandlerSwapLeavesNoHandshake(t *testing.T) {
 	t.Parallel()
-	b := newStartedBridge(t)
-	next := &recordingCaseHandler{sigma1RespCode: mrp.SCOpcodeSigma2, sigma1Resp: []byte{0xDD}}
-	swapping := &swapDuringSigma1Handler{b: b, next: next}
-	b.AttachCaseHandler(swapping)
-	if err := b.dispatchSecureChannel(loopbackSrc(), scHdr(), scProto(mrp.SCOpcodeSigma1, 0x32, false, 0), []byte{0x01}); err != nil {
-		t.Fatal(err)
-	}
-	b.mu.RLock()
-	_, held := b.sigma1Replied[scKey(0x32)]
-	b.mu.RUnlock()
-	if held {
-		t.Fatal("a Sigma1 the replaced handler began kept its record past the swap")
-	}
+	inBubble(t, func(t *testing.T) {
+		b := newStartedBridge(t)
+		next := &recordingCaseHandler{sigma1RespCode: mrp.SCOpcodeSigma2, sigma1Resp: []byte{0xDD}}
+		swapping := &swapDuringSigma1Handler{b: b, next: next}
+		b.AttachCaseHandler(swapping)
+		if err := b.dispatchSecureChannel(loopbackSrc(), scHdr(), scProto(mrp.SCOpcodeSigma1, 0x32, false, 0), []byte{0x01}); err != nil {
+			t.Fatal(err)
+		}
+		b.mu.RLock()
+		_, held := b.sigma1Replied[scKey(0x32)]
+		b.mu.RUnlock()
+		if held {
+			t.Fatal("a Sigma1 the replaced handler began kept its record past the swap")
+		}
+	})
 }
 
 // swapDuringSigma1Handler attaches next as the bridge's CASE handler while

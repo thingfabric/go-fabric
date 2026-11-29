@@ -27,25 +27,27 @@ import (
 // for, so a reply — were one built — would reach the peer.
 func TestGroupSessionArmOfTheIMGateSendsNothing(t *testing.T) {
 	t.Parallel()
-	const sessionID uint16 = 92
-	b, nw := newStartedBridgeNet(t)
-	peerConn, _, peerAddr := chunkTestPeer(t, b, nw, sessionID)
+	inBubble(t, func(t *testing.T) {
+		const sessionID uint16 = 92
+		b, nw := newStartedBridgeNet(t)
+		peerConn, _, peerAddr := chunkTestPeer(t, b, nw, sessionID)
 
-	for _, opcode := range []uint8{im.OpcodeReadRequest, im.OpcodeSubscribeRequest, im.OpcodeTimedRequest} {
-		hdr := &message.Header{SessionID: sessionID, SessionType: message.SessionGroup, MessageCounter: 7}
-		proto := message.ProtocolHeader{
-			ProtocolID: im.InteractionModelProtocolID, Opcode: opcode, ExchangeID: 0x2200 + uint16(opcode), Initiator: true,
+		for _, opcode := range []uint8{im.OpcodeReadRequest, im.OpcodeSubscribeRequest, im.OpcodeTimedRequest} {
+			hdr := &message.Header{SessionID: sessionID, SessionType: message.SessionGroup, MessageCounter: 7}
+			proto := message.ProtocolHeader{
+				ProtocolID: im.InteractionModelProtocolID, Opcode: opcode, ExchangeID: 0x2200 + uint16(opcode), Initiator: true,
+			}
+			if got := classifyIMOpcode(proto.Opcode, hdr.SessionType, hdr.SessionID); got != imGateRejectGroupSession {
+				t.Fatalf("opcode %#x: gate = %v, want imGateRejectGroupSession", opcode, got)
+			}
+			if err := b.handleIMOpcode(context.Background(), peerAddr, hdr, proto, nil); err != nil {
+				t.Errorf("opcode %#x: handleIMOpcode = %v, want nil (dropped)", opcode, err)
+			}
 		}
-		if got := classifyIMOpcode(proto.Opcode, hdr.SessionType, hdr.SessionID); got != imGateRejectGroupSession {
-			t.Fatalf("opcode %#x: gate = %v, want imGateRejectGroupSession", opcode, got)
+		if n := datagramsWithin(t, peerConn, 300*time.Millisecond); n != 0 {
+			t.Errorf("%d datagram(s) answered a request on a group session, want none", n)
 		}
-		if err := b.handleIMOpcode(context.Background(), peerAddr, hdr, proto, nil); err != nil {
-			t.Errorf("opcode %#x: handleIMOpcode = %v, want nil (dropped)", opcode, err)
-		}
-	}
-	if n := datagramsWithin(t, peerConn, 300*time.Millisecond); n != 0 {
-		t.Errorf("%d datagram(s) answered a request on a group session, want none", n)
-	}
+	})
 }
 
 // datagramsWithin counts the datagrams that reach conn until wait passed

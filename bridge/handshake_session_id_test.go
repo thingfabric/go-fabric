@@ -47,47 +47,51 @@ func requireAcknowledgedOnly(t *testing.T, b *Bridge, exchangeID uint16, what st
 
 func TestCASEMessagesThatStartNoHandshakeBuildNoAdapter(t *testing.T) {
 	t.Parallel()
-	r := newUnsecuredRig(t)
-	var built atomic.Int32
-	provider := NewPerExchangeCaseProvider(func() *CaseAdapter {
-		built.Add(1)
-		return NewCaseAdapter(sigma.NewResponder(nil, caseTestVerifier{}, 1))
+	inBubble(t, func(t *testing.T) {
+		r := newUnsecuredRig(t)
+		var built atomic.Int32
+		provider := NewPerExchangeCaseProvider(func() *CaseAdapter {
+			built.Add(1)
+			return NewCaseAdapter(sigma.NewResponder(nil, caseTestVerifier{}, 1))
+		})
+		r.b.AttachCaseHandlerProvider(provider.Resolve)
+		peer := newPipelinePeer(t, r.b, r.net, 0xBAD0BAD0)
+		for i := range 32 {
+			_ = peer.send(mrp.SCOpcodeSigma3, uint16(0x4000+i), []byte{0x15, 0x18}, nil)
+			_ = peer.send(mrp.SCOpcodeSigma2Resume, uint16(0x5000+i), []byte{0x15, 0x18}, nil)
+		}
+		if got := built.Load(); got != 0 {
+			t.Fatalf("CASE adapters built for Sigma3 / Sigma2_Resume on exchanges without a Sigma1: %d, want 0", got)
+		}
+		for i := range 32 {
+			requireAcknowledgedOnly(t, r.b, uint16(0x4000+i), "a Sigma3 without a Sigma1")
+			requireAcknowledgedOnly(t, r.b, uint16(0x5000+i), "a Sigma2_Resume without a Sigma1")
+		}
 	})
-	r.b.AttachCaseHandlerProvider(provider.Resolve)
-	peer := newPipelinePeer(t, r.b, r.net, 0xBAD0BAD0)
-	for i := range 32 {
-		_ = peer.send(mrp.SCOpcodeSigma3, uint16(0x4000+i), []byte{0x15, 0x18}, nil)
-		_ = peer.send(mrp.SCOpcodeSigma2Resume, uint16(0x5000+i), []byte{0x15, 0x18}, nil)
-	}
-	if got := built.Load(); got != 0 {
-		t.Fatalf("CASE adapters built for Sigma3 / Sigma2_Resume on exchanges without a Sigma1: %d, want 0", got)
-	}
-	for i := range 32 {
-		requireAcknowledgedOnly(t, r.b, uint16(0x4000+i), "a Sigma3 without a Sigma1")
-		requireAcknowledgedOnly(t, r.b, uint16(0x5000+i), "a Sigma2_Resume without a Sigma1")
-	}
 }
 
 func TestPASEMessagesThatStartNoHandshakeBuildNoAdapter(t *testing.T) {
 	t.Parallel()
-	r := newUnsecuredRig(t)
-	var built atomic.Int32
-	provider := NewPerExchangePaseProvider(func() *PaseAdapter {
-		built.Add(1)
-		return newPaseAdapterWithVerifier(t)
+	inBubble(t, func(t *testing.T) {
+		r := newUnsecuredRig(t)
+		var built atomic.Int32
+		provider := NewPerExchangePaseProvider(func() *PaseAdapter {
+			built.Add(1)
+			return newPaseAdapterWithVerifier(t)
+		})
+		r.b.AttachPaseHandlerProvider(provider.Resolve)
+		peer := newPipelinePeer(t, r.b, r.net, 0xBAD0BAD0)
+		_ = peer.send(mrp.SCOpcodePake1, 0x4000, []byte{0x15, 0x18}, nil)
+		_ = peer.send(mrp.SCOpcodePake3, 0x4001, []byte{0x15, 0x18}, nil)
+		if got := built.Load(); got != 0 {
+			t.Fatalf("PASE adapters built for Pake1 / Pake3 without a PBKDFParamRequest: %d, want 0", got)
+		}
+		requireAcknowledgedOnly(t, r.b, 0x4000, "a Pake1 without a PBKDFParamRequest")
+		requireAcknowledgedOnly(t, r.b, 0x4001, "a Pake3 without a PBKDFParamRequest")
+		if got := r.b.failedAttempts.Load(); got != 0 {
+			t.Fatalf("PASE failures = %d, want 0: no pairing began", got)
+		}
 	})
-	r.b.AttachPaseHandlerProvider(provider.Resolve)
-	peer := newPipelinePeer(t, r.b, r.net, 0xBAD0BAD0)
-	_ = peer.send(mrp.SCOpcodePake1, 0x4000, []byte{0x15, 0x18}, nil)
-	_ = peer.send(mrp.SCOpcodePake3, 0x4001, []byte{0x15, 0x18}, nil)
-	if got := built.Load(); got != 0 {
-		t.Fatalf("PASE adapters built for Pake1 / Pake3 without a PBKDFParamRequest: %d, want 0", got)
-	}
-	requireAcknowledgedOnly(t, r.b, 0x4000, "a Pake1 without a PBKDFParamRequest")
-	requireAcknowledgedOnly(t, r.b, 0x4001, "a Pake3 without a PBKDFParamRequest")
-	if got := r.b.failedAttempts.Load(); got != 0 {
-		t.Fatalf("PASE failures = %d, want 0: no pairing began", got)
-	}
 }
 
 // TestPASEContinuationsThatStartNoHandshakeAreDroppedOnTheSingleton: with
@@ -99,29 +103,31 @@ func TestPASEMessagesThatStartNoHandshakeBuildNoAdapter(t *testing.T) {
 // uncounted as well (the in-progress gate of dispatchPase).
 func TestPASEContinuationsThatStartNoHandshakeAreDroppedOnTheSingleton(t *testing.T) {
 	t.Parallel()
-	r := newUnsecuredRig(t)
-	var made atomic.Int32
-	factory := newVerifierFactory(t, &made)
-	a := NewPaseAdapterWithFactory(factory)
-	r.b.AttachPaseHandler(a)
-	peer := newPipelinePeer(t, r.b, r.net, 0xBAD0BAD0)
-	_ = peer.send(mrp.SCOpcodePake1, 0x4000, []byte{0x15, 0x18}, nil)
-	_ = peer.send(mrp.SCOpcodePake3, 0x4001, []byte{0x15, 0x18}, nil)
-	requireAcknowledgedOnly(t, r.b, 0x4000, "a Pake1 without a PBKDFParamRequest")
-	requireAcknowledgedOnly(t, r.b, 0x4001, "a Pake3 without a PBKDFParamRequest")
-	if got := r.b.failedAttempts.Load(); got != 0 {
-		t.Fatalf("PASE failures = %d, want 0: no pairing began", got)
-	}
-	if got := made.Load(); got != 0 {
-		t.Fatalf("verifiers made = %d, want 0: the adapter ran a Pake1 no PBKDFParamRequest began", got)
-	}
-	// Another exchange's handshake holds the claim.
-	r.b.claimPaseInFlight(HandshakeKey{InitiatorNodeID: 0x0B0B, ExchangeID: 0x4100})
-	_ = peer.send(mrp.SCOpcodePake1, 0x4002, []byte{0x15, 0x18}, nil)
-	requireAcknowledgedOnly(t, r.b, 0x4002, "a Pake1 beside another exchange's handshake")
-	if got := r.b.failedAttempts.Load(); got != 0 {
-		t.Fatalf("PASE failures = %d, want 0: the Pake1 began no pairing", got)
-	}
+	inBubble(t, func(t *testing.T) {
+		r := newUnsecuredRig(t)
+		var made atomic.Int32
+		factory := newVerifierFactory(t, &made)
+		a := NewPaseAdapterWithFactory(factory)
+		r.b.AttachPaseHandler(a)
+		peer := newPipelinePeer(t, r.b, r.net, 0xBAD0BAD0)
+		_ = peer.send(mrp.SCOpcodePake1, 0x4000, []byte{0x15, 0x18}, nil)
+		_ = peer.send(mrp.SCOpcodePake3, 0x4001, []byte{0x15, 0x18}, nil)
+		requireAcknowledgedOnly(t, r.b, 0x4000, "a Pake1 without a PBKDFParamRequest")
+		requireAcknowledgedOnly(t, r.b, 0x4001, "a Pake3 without a PBKDFParamRequest")
+		if got := r.b.failedAttempts.Load(); got != 0 {
+			t.Fatalf("PASE failures = %d, want 0: no pairing began", got)
+		}
+		if got := made.Load(); got != 0 {
+			t.Fatalf("verifiers made = %d, want 0: the adapter ran a Pake1 no PBKDFParamRequest began", got)
+		}
+		// Another exchange's handshake holds the claim.
+		r.b.claimPaseInFlight(HandshakeKey{InitiatorNodeID: 0x0B0B, ExchangeID: 0x4100})
+		_ = peer.send(mrp.SCOpcodePake1, 0x4002, []byte{0x15, 0x18}, nil)
+		requireAcknowledgedOnly(t, r.b, 0x4002, "a Pake1 beside another exchange's handshake")
+		if got := r.b.failedAttempts.Load(); got != 0 {
+			t.Fatalf("PASE failures = %d, want 0: the Pake1 began no pairing", got)
+		}
+	})
 }
 
 // releaseRecorder records the session ids an adapter returns.

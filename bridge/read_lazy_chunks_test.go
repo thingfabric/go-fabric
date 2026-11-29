@@ -177,47 +177,51 @@ func assertChunksStreamed(t *testing.T, b *Bridge, d *wideCountingDispatcher, pe
 // wait (review II, R2-P2-alloc-04).
 func TestReadResponseIsGeneratedChunkByChunk(t *testing.T) {
 	t.Parallel()
-	const sessionID uint16 = 91
-	b, nw := newStartedBridgeNet(t)
-	peerConn, peerSess, peerAddr := chunkTestPeer(t, b, nw, sessionID)
-	markPASE(b, sessionID)
-	d := &wideCountingDispatcher{endpoints: 20, attrs: 25}
+	inBubble(t, func(t *testing.T) {
+		const sessionID uint16 = 91
+		b, nw := newStartedBridgeNet(t)
+		peerConn, peerSess, peerAddr := chunkTestPeer(t, b, nw, sessionID)
+		markPASE(b, sessionID)
+		d := &wideCountingDispatcher{endpoints: 20, attrs: 25}
 
-	req := im.ReadRequest{AttributeRequests: repeatedWildcardPaths(200)}
-	hdr := &message.Header{SessionID: sessionID, MessageCounter: 5000}
-	proto := message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeReadRequest, ExchangeID: 0x2201, Initiator: true}
-	ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
-	defer cancel()
-	done := make(chan error, 1)
-	go func() { done <- b.dispatchReadRequest(ctx, peerAddr, hdr, proto, d, req) }()
+		req := im.ReadRequest{AttributeRequests: repeatedWildcardPaths(200)}
+		hdr := &message.Header{SessionID: sessionID, MessageCounter: 5000}
+		proto := message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeReadRequest, ExchangeID: 0x2201, Initiator: true}
+		ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
+		defer cancel()
+		done := make(chan error, 1)
+		go func() { done <- b.dispatchReadRequest(ctx, peerAddr, hdr, proto, d, req) }()
 
-	assertChunksStreamed(t, b, d, peerConn, peerSess)
-	if err := <-done; err == nil {
-		t.Error("dispatchReadRequest returned nil after the peer refused a chunk")
-	}
+		assertChunksStreamed(t, b, d, peerConn, peerSess)
+		if err := <-done; err == nil {
+			t.Error("dispatchReadRequest returned nil after the peer refused a chunk")
+		}
+	})
 }
 
 // TestPrimingReportIsGeneratedChunkByChunk is the Subscribe twin: the
 // priming report of the same request streams under the same bound.
 func TestPrimingReportIsGeneratedChunkByChunk(t *testing.T) {
 	t.Parallel()
-	const sessionID uint16 = 92
-	b, nw := newStartedBridgeNet(t)
-	b.AttachSubscriptionManager(subscription.NewManager(subscription.Config{}, nil, nil))
-	peerConn, peerSess, peerAddr := chunkTestPeer(t, b, nw, sessionID)
-	markPASE(b, sessionID)
-	d := &wideCountingDispatcher{endpoints: 20, attrs: 25}
+	inBubble(t, func(t *testing.T) {
+		const sessionID uint16 = 92
+		b, nw := newStartedBridgeNet(t)
+		b.AttachSubscriptionManager(subscription.NewManager(subscription.Config{}, nil, nil))
+		peerConn, peerSess, peerAddr := chunkTestPeer(t, b, nw, sessionID)
+		markPASE(b, sessionID)
+		d := &wideCountingDispatcher{endpoints: 20, attrs: 25}
 
-	req := im.SubscribeRequest{AttributeRequests: repeatedWildcardPaths(200), MaxIntervalCeiling: 60}
-	hdr := &message.Header{SessionID: sessionID, MessageCounter: 6000}
-	proto := message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeSubscribeRequest, ExchangeID: 0x2202, Initiator: true}
-	ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
-	defer cancel()
-	done := make(chan error, 1)
-	go func() { done <- b.subscribeWith(ctx, d, peerAddr, hdr, proto, req) }()
+		req := im.SubscribeRequest{AttributeRequests: repeatedWildcardPaths(200), MaxIntervalCeiling: 60}
+		hdr := &message.Header{SessionID: sessionID, MessageCounter: 6000}
+		proto := message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeSubscribeRequest, ExchangeID: 0x2202, Initiator: true}
+		ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
+		defer cancel()
+		done := make(chan error, 1)
+		go func() { done <- b.subscribeWith(ctx, d, peerAddr, hdr, proto, req) }()
 
-	assertChunksStreamed(t, b, d, peerConn, peerSess)
-	if err := <-done; err == nil {
-		t.Error("subscribeWith returned nil after the peer refused a chunk")
-	}
+		assertChunksStreamed(t, b, d, peerConn, peerSess)
+		if err := <-done; err == nil {
+			t.Error("subscribeWith returned nil after the peer refused a chunk")
+		}
+	})
 }

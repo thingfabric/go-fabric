@@ -20,22 +20,24 @@ import (
 // seconds for the answer to a write it had sent.
 func TestUndecodableRequestIsAnsweredWithAStatusResponse(t *testing.T) {
 	t.Parallel()
-	const sessionID uint16 = 91
-	b, nw := newStartedBridgeWithSnapshotterNet(t, manyTempSensorsSnapshotterForTest())
-	peerConn, peerSess, peerAddr := chunkTestPeer(t, b, nw, sessionID)
-	for i, op := range []uint8{im.OpcodeReadRequest, im.OpcodeWriteRequest, im.OpcodeInvokeRequest, im.OpcodeSubscribeRequest} {
-		request := encryptIMFromPeer(t, peerSess, sessionID, message.ProtocolHeader{
-			Opcode: op, ExchangeID: 0x2200 + uint16(i), Initiator: true,
-		}, []byte{0x16, 0x18}) // an array where the request struct belongs
-		_ = b.dispatch(context.Background(), request, peerAddr)
-		proto, payload, ok := readOneIMDatagram(t, peerConn, peerSess, 2*time.Second)
-		if !ok || proto.Opcode != im.OpcodeStatusResponse {
-			t.Fatalf("opcode %#x: no StatusResponse to an undecodable request (got %#x, %v)", op, proto.Opcode, ok)
+	inBubble(t, func(t *testing.T) {
+		const sessionID uint16 = 91
+		b, nw := newStartedBridgeWithSnapshotterNet(t, manyTempSensorsSnapshotterForTest())
+		peerConn, peerSess, peerAddr := chunkTestPeer(t, b, nw, sessionID)
+		for i, op := range []uint8{im.OpcodeReadRequest, im.OpcodeWriteRequest, im.OpcodeInvokeRequest, im.OpcodeSubscribeRequest} {
+			request := encryptIMFromPeer(t, peerSess, sessionID, message.ProtocolHeader{
+				Opcode: op, ExchangeID: 0x2200 + uint16(i), Initiator: true,
+			}, []byte{0x16, 0x18}) // an array where the request struct belongs
+			_ = b.dispatch(context.Background(), request, peerAddr)
+			proto, payload, ok := readOneIMDatagram(t, peerConn, peerSess, 2*time.Second)
+			if !ok || proto.Opcode != im.OpcodeStatusResponse {
+				t.Fatalf("opcode %#x: no StatusResponse to an undecodable request (got %#x, %v)", op, proto.Opcode, ok)
+			}
+			if len(payload) == 0 {
+				t.Fatalf("opcode %#x: empty StatusResponse", op)
+			}
 		}
-		if len(payload) == 0 {
-			t.Fatalf("opcode %#x: empty StatusResponse", op)
-		}
-	}
+	})
 }
 
 // TestUnsupportedOpcodeOpeningAnExchangeIsAnsweredInvalidAction pins the
@@ -46,28 +48,30 @@ func TestUndecodableRequestIsAnsweredWithAStatusResponse(t *testing.T) {
 // :431-461; chip src/app/InteractionModelEngine.cpp:1095-1099, :1112-1115.
 func TestUnsupportedOpcodeOpeningAnExchangeIsAnsweredInvalidAction(t *testing.T) {
 	t.Parallel()
-	const sessionID uint16 = 94
-	b, nw := newStartedBridgeNet(t)
-	peerConn, peerSess, peerAddr := chunkTestPeer(t, b, nw, sessionID)
-	ops := []uint8{
-		im.OpcodeStatusResponse, im.OpcodeSubscribeResponse, im.OpcodeReportData,
-		im.OpcodeWriteResponse, im.OpcodeInvokeResponse, 0x0B, 0xFF,
-	}
-	for i, op := range ops {
-		payload := []byte{0x15, 0x18}
-		if op == im.OpcodeStatusResponse {
-			payload = []byte{0x15, 0x24, 0x00, 0x00, 0x18} // Status: Success
+	inBubble(t, func(t *testing.T) {
+		const sessionID uint16 = 94
+		b, nw := newStartedBridgeNet(t)
+		peerConn, peerSess, peerAddr := chunkTestPeer(t, b, nw, sessionID)
+		ops := []uint8{
+			im.OpcodeStatusResponse, im.OpcodeSubscribeResponse, im.OpcodeReportData,
+			im.OpcodeWriteResponse, im.OpcodeInvokeResponse, 0x0B, 0xFF,
 		}
-		request := encryptIMFromPeer(t, peerSess, sessionID, message.ProtocolHeader{
-			Opcode: op, ExchangeID: 0x2400 + uint16(i), Initiator: true,
-		}, payload)
-		_ = b.dispatch(context.Background(), request, peerAddr)
-		proto, body, ok := readOneIMDatagram(t, peerConn, peerSess, 2*time.Second)
-		if !ok || proto.Opcode != im.OpcodeStatusResponse {
-			t.Fatalf("opcode %#x: no StatusResponse (got %#x, %v)", op, proto.Opcode, ok)
+		for i, op := range ops {
+			payload := []byte{0x15, 0x18}
+			if op == im.OpcodeStatusResponse {
+				payload = []byte{0x15, 0x24, 0x00, 0x00, 0x18} // Status: Success
+			}
+			request := encryptIMFromPeer(t, peerSess, sessionID, message.ProtocolHeader{
+				Opcode: op, ExchangeID: 0x2400 + uint16(i), Initiator: true,
+			}, payload)
+			_ = b.dispatch(context.Background(), request, peerAddr)
+			proto, body, ok := readOneIMDatagram(t, peerConn, peerSess, 2*time.Second)
+			if !ok || proto.Opcode != im.OpcodeStatusResponse {
+				t.Fatalf("opcode %#x: no StatusResponse (got %#x, %v)", op, proto.Opcode, ok)
+			}
+			if status := decodeStatusResponseCode(t, body); status != im.StatusInvalidAction {
+				t.Errorf("opcode %#x: status = %v, want InvalidAction", op, status)
+			}
 		}
-		if status := decodeStatusResponseCode(t, body); status != im.StatusInvalidAction {
-			t.Errorf("opcode %#x: status = %v, want InvalidAction", op, status)
-		}
-	}
+	})
 }

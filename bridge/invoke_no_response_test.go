@@ -51,52 +51,54 @@ func TestInvokeAnsweredWithNothingSendsNoResponse(t *testing.T) {
 	}{{"concrete", false}, {"wildcard", true}} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			b, nw := newStartedBridgeNet(t)
-			peerConn, peerAddr := newSubscribeTestPeer(t, nw)
-			req := im.InvokeRequest{Invokes: []im.CommandInvocation{{Path: im.ConcreteCommandPath{
-				Endpoint: 0, Cluster: 0x0031, Command: 0x06, HasEndpoint: !tc.wildcard, HasCluster: true, HasCommand: true,
-			}}}}
-			proto := message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeInvokeRequest, ExchangeID: 0x31, Initiator: true}
-			if err := b.dispatchInvokeRequest(im.WithAuthModePASE(context.Background()), peerAddr, &message.Header{MessageCounter: 7, HasSourceNodeID: true, SourceNodeID: 0x1234}, proto, wildcardNoResponseInvoker{}, req); err != nil {
-				t.Fatal(err)
-			}
-			buf := make([]byte, 1500)
-			for {
-				_ = peerConn.SetReadDeadline(time.Now().Add(300 * time.Millisecond))
-				n, _, err := peerConn.ReadFromUDP(buf)
-				var ne net.Error
-				if errors.Is(err, os.ErrDeadlineExceeded) || (errors.As(err, &ne) && ne.Timeout()) {
-					if tc.wildcard {
-						t.Fatal("a wildcard command answered with nothing got no InvokeResponse")
+			inBubble(t, func(t *testing.T) {
+				b, nw := newStartedBridgeNet(t)
+				peerConn, peerAddr := newSubscribeTestPeer(t, nw)
+				req := im.InvokeRequest{Invokes: []im.CommandInvocation{{Path: im.ConcreteCommandPath{
+					Endpoint: 0, Cluster: 0x0031, Command: 0x06, HasEndpoint: !tc.wildcard, HasCluster: true, HasCommand: true,
+				}}}}
+				proto := message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeInvokeRequest, ExchangeID: 0x31, Initiator: true}
+				if err := b.dispatchInvokeRequest(im.WithAuthModePASE(context.Background()), peerAddr, &message.Header{MessageCounter: 7, HasSourceNodeID: true, SourceNodeID: 0x1234}, proto, wildcardNoResponseInvoker{}, req); err != nil {
+					t.Fatal(err)
+				}
+				buf := make([]byte, 1500)
+				for {
+					_ = peerConn.SetReadDeadline(time.Now().Add(300 * time.Millisecond))
+					n, _, err := peerConn.ReadFromUDP(buf)
+					var ne net.Error
+					if errors.Is(err, os.ErrDeadlineExceeded) || (errors.As(err, &ne) && ne.Timeout()) {
+						if tc.wildcard {
+							t.Fatal("a wildcard command answered with nothing got no InvokeResponse")
+						}
+						return
+					}
+					if err != nil {
+						t.Fatal(err)
+					}
+					_, hl, err := message.UnmarshalHeader(buf[:n])
+					if err != nil {
+						t.Fatal(err)
+					}
+					p, pl, err := message.UnmarshalProtocolHeader(buf[hl:n])
+					if err != nil || p.ProtocolID != im.InteractionModelProtocolID {
+						continue
+					}
+					if !tc.wildcard {
+						t.Fatalf("a request answered with nothing got IM opcode 0x%02X", p.Opcode)
+					}
+					if p.Opcode != im.OpcodeInvokeResponse {
+						t.Fatalf("wildcard: IM opcode 0x%02X, want InvokeResponse", p.Opcode)
+					}
+					resp, err := im.UnmarshalInvokeResponseTLV(tlv.NewDecoder(buf[hl+pl:n]), nil)
+					if err != nil {
+						t.Fatal(err)
+					}
+					if len(resp.Responses) != 0 {
+						t.Fatalf("wildcard: %d entries, want none (every target left out)", len(resp.Responses))
 					}
 					return
 				}
-				if err != nil {
-					t.Fatal(err)
-				}
-				_, hl, err := message.UnmarshalHeader(buf[:n])
-				if err != nil {
-					t.Fatal(err)
-				}
-				p, pl, err := message.UnmarshalProtocolHeader(buf[hl:n])
-				if err != nil || p.ProtocolID != im.InteractionModelProtocolID {
-					continue
-				}
-				if !tc.wildcard {
-					t.Fatalf("a request answered with nothing got IM opcode 0x%02X", p.Opcode)
-				}
-				if p.Opcode != im.OpcodeInvokeResponse {
-					t.Fatalf("wildcard: IM opcode 0x%02X, want InvokeResponse", p.Opcode)
-				}
-				resp, err := im.UnmarshalInvokeResponseTLV(tlv.NewDecoder(buf[hl+pl:n]), nil)
-				if err != nil {
-					t.Fatal(err)
-				}
-				if len(resp.Responses) != 0 {
-					t.Fatalf("wildcard: %d entries, want none (every target left out)", len(resp.Responses))
-				}
-				return
-			}
+			})
 		})
 	}
 }

@@ -82,58 +82,60 @@ func (l *logSinkW2B10) String() string {
 // report goes out.
 func TestHostEncoderPanicInOngoingReportKeepsTheNodeW2B10(t *testing.T) {
 	t.Parallel()
-	srv := &turningBadW2B10{}
-	b, nw := newStartedBridgeNet(t)
-	b.AttachRootClusters([]contract.ClusterServer{srv})
-	if err := b.Reassemble(context.Background()); err != nil {
-		t.Fatalf("Reassemble: %v", err)
-	}
-	logs := &logSinkW2B10{}
-	mgr := subscription.NewManager(subscription.Config{}, nil,
-		slog.New(slog.NewTextHandler(logs, &slog.HandlerOptions{Level: slog.LevelDebug})))
-	b.AttachSubscriptionManager(mgr)
-	attachPASETestPeer(t, b)
+	inBubble(t, func(t *testing.T) {
+		srv := &turningBadW2B10{}
+		b, nw := newStartedBridgeNet(t)
+		b.AttachRootClusters([]contract.ClusterServer{srv})
+		if err := b.Reassemble(context.Background()); err != nil {
+			t.Fatalf("Reassemble: %v", err)
+		}
+		logs := &logSinkW2B10{}
+		mgr := subscription.NewManager(subscription.Config{}, nil,
+			slog.New(slog.NewTextHandler(logs, &slog.HandlerOptions{Level: slog.LevelDebug})))
+		b.AttachSubscriptionManager(mgr)
+		attachPASETestPeer(t, b)
 
-	path := im.ConcreteAttributePath{Endpoint: 0, HasEndpoint: true, Cluster: 0x0006, HasCluster: true, Attribute: 0, HasAttribute: true}
-	peerConn, peerAddr := newSubscribeTestPeer(t, nw)
-	hdr := &message.Header{SessionID: paseTestSessionID, MessageCounter: 110}
-	proto := message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeSubscribeRequest, ExchangeID: 1}
-	req := im.SubscribeRequest{AttributeRequests: []im.ConcreteAttributePath{path}, MaxIntervalCeiling: 60}
+		path := im.ConcreteAttributePath{Endpoint: 0, HasEndpoint: true, Cluster: 0x0006, HasCluster: true, Attribute: 0, HasAttribute: true}
+		peerConn, peerAddr := newSubscribeTestPeer(t, nw)
+		hdr := &message.Header{SessionID: paseTestSessionID, MessageCounter: 110}
+		proto := message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeSubscribeRequest, ExchangeID: 1}
+		req := im.SubscribeRequest{AttributeRequests: []im.ConcreteAttributePath{path}, MaxIntervalCeiling: 60}
 
-	opcodes := answerReportChunks(b, peerConn)
-	done := make(chan error, 1)
-	go func() { done <- b.handleSubscribeRequest(context.Background(), peerAddr, hdr, proto, req) }()
-	if op := nextSubscribeOpcode(t, opcodes); op != im.OpcodeReportData {
-		t.Fatalf("first reply opcode = 0x%02X, want ReportData", op)
-	}
-	if op := nextSubscribeOpcode(t, opcodes); op != im.OpcodeSubscribeResponse {
-		t.Fatalf("second reply opcode = 0x%02X, want SubscribeResponse", op)
-	}
-	if err := <-done; err != nil {
-		t.Fatalf("handleSubscribeRequest: %v", err)
-	}
+		opcodes := answerReportChunks(b, peerConn)
+		done := make(chan error, 1)
+		go func() { done <- b.handleSubscribeRequest(context.Background(), peerAddr, hdr, proto, req) }()
+		if op := nextSubscribeOpcode(t, opcodes); op != im.OpcodeReportData {
+			t.Fatalf("first reply opcode = 0x%02X, want ReportData", op)
+		}
+		if op := nextSubscribeOpcode(t, opcodes); op != im.OpcodeSubscribeResponse {
+			t.Fatalf("second reply opcode = 0x%02X, want SubscribeResponse", op)
+		}
+		if err := <-done; err != nil {
+			t.Fatalf("handleSubscribeRequest: %v", err)
+		}
 
-	// The value turns bad: the ongoing report goes out with FAILURE for
-	// the path. Tick waits for the report goroutine.
-	t0 := time.Now()
-	srv.bad.Store(true)
-	mgr.OnAttributeChanged(path)
-	mgr.Tick(context.Background(), t0.Add(2*time.Second))
-	if strings.Contains(logs.String(), "im.subscription.report_panic") {
-		t.Fatalf("the report panicked; log = %q", logs.String())
-	}
-	if op := nextSubscribeOpcode(t, opcodes); op != im.OpcodeReportData {
-		t.Fatalf("reply for the failing value = 0x%02X, want ReportData", op)
-	}
-	if n := mgr.Active(); n != 1 {
-		t.Fatalf("mgr.Active() = %d after the failing report, want the subscription kept", n)
-	}
+		// The value turns bad: the ongoing report goes out with FAILURE for
+		// the path. Tick waits for the report goroutine.
+		t0 := time.Now()
+		srv.bad.Store(true)
+		mgr.OnAttributeChanged(path)
+		mgr.Tick(context.Background(), t0.Add(2*time.Second))
+		if strings.Contains(logs.String(), "im.subscription.report_panic") {
+			t.Fatalf("the report panicked; log = %q", logs.String())
+		}
+		if op := nextSubscribeOpcode(t, opcodes); op != im.OpcodeReportData {
+			t.Fatalf("reply for the failing value = 0x%02X, want ReportData", op)
+		}
+		if n := mgr.Active(); n != 1 {
+			t.Fatalf("mgr.Active() = %d after the failing report, want the subscription kept", n)
+		}
 
-	// The value encodes again: the next change reports.
-	srv.bad.Store(false)
-	mgr.OnAttributeChanged(path)
-	mgr.Tick(context.Background(), t0.Add(4*time.Second))
-	if op := nextSubscribeOpcode(t, opcodes); op != im.OpcodeReportData {
-		t.Fatalf("reply after the failing report = 0x%02X, want ReportData", op)
-	}
+		// The value encodes again: the next change reports.
+		srv.bad.Store(false)
+		mgr.OnAttributeChanged(path)
+		mgr.Tick(context.Background(), t0.Add(4*time.Second))
+		if op := nextSubscribeOpcode(t, opcodes); op != im.OpcodeReportData {
+			t.Fatalf("reply after the failing report = 0x%02X, want ReportData", op)
+		}
+	})
 }

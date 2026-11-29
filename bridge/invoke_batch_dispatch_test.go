@@ -115,26 +115,28 @@ func dispatchInvokeCapture(t *testing.T, b *Bridge, nw *memnet.Network, buf []by
 // be specified for all commands in a batch invoke").
 func TestDispatchInvokeRequest_BatchMissingCommandRef_RejectsInvalidAction(t *testing.T) {
 	t.Parallel()
-	b, nw := newStartedBridgeNet(t)
+	inBubble(t, func(t *testing.T) {
+		b, nw := newStartedBridgeNet(t)
 
-	proto := buildProtocolHeader(im.InteractionModelProtocolID, im.OpcodeInvokeRequest)
-	// Two OnOff commands (0x0006/On + Off) — not timed-required, so the batch
-	// guard (not the timed gate) is what rejects the request.
-	payload := encodeInvokeRequestSuppress(
-		t, false,
-		im.ConcreteCommandPath{Endpoint: unreliabilityTestEndpoint, Cluster: 0x0006, Command: 0x01, HasEndpoint: true, HasCluster: true, HasCommand: true},
-		im.ConcreteCommandPath{Endpoint: unreliabilityTestEndpoint, Cluster: 0x0006, Command: 0x00, HasEndpoint: true, HasCluster: true, HasCommand: true},
-	)
-	buf := secureTestDatagram(t, b, proto, payload)
+		proto := buildProtocolHeader(im.InteractionModelProtocolID, im.OpcodeInvokeRequest)
+		// Two OnOff commands (0x0006/On + Off) — not timed-required, so the batch
+		// guard (not the timed gate) is what rejects the request.
+		payload := encodeInvokeRequestSuppress(
+			t, false,
+			im.ConcreteCommandPath{Endpoint: unreliabilityTestEndpoint, Cluster: 0x0006, Command: 0x01, HasEndpoint: true, HasCluster: true, HasCommand: true},
+			im.ConcreteCommandPath{Endpoint: unreliabilityTestEndpoint, Cluster: 0x0006, Command: 0x00, HasEndpoint: true, HasCluster: true, HasCommand: true},
+		)
+		buf := secureTestDatagram(t, b, proto, payload)
 
-	got, ok := dispatchInvokeCapture(t, b, nw, buf, 2*time.Second)
-	if !ok {
-		t.Fatal("expected a StatusResponse(InvalidAction), got no reply")
-	}
-	status := decodeWriteChunkedStatusResponse(t, got)
-	if status != im.StatusInvalidAction {
-		t.Errorf("StatusResponse status = %v, want StatusInvalidAction (0x80)", status)
-	}
+		got, ok := dispatchInvokeCapture(t, b, nw, buf, 2*time.Second)
+		if !ok {
+			t.Fatal("expected a StatusResponse(InvalidAction), got no reply")
+		}
+		status := decodeWriteChunkedStatusResponse(t, got)
+		if status != im.StatusInvalidAction {
+			t.Errorf("StatusResponse status = %v, want StatusInvalidAction (0x80)", status)
+		}
+	})
 }
 
 // TestDispatchInvokeRequest_BatchExceedsMaxPaths_RejectsInvalidAction drives
@@ -148,32 +150,34 @@ func TestDispatchInvokeRequest_BatchMissingCommandRef_RejectsInvalidAction(t *te
 // StatusResponseError(..., Status.InvalidAction)`).
 func TestDispatchInvokeRequest_BatchExceedsMaxPaths_RejectsInvalidAction(t *testing.T) {
 	t.Parallel()
-	b, nw := newStartedBridgeNet(t)
+	inBubble(t, func(t *testing.T) {
+		b, nw := newStartedBridgeNet(t)
 
-	proto := buildProtocolHeader(im.InteractionModelProtocolID, im.OpcodeInvokeRequest)
+		proto := buildProtocolHeader(im.InteractionModelProtocolID, im.OpcodeInvokeRequest)
 
-	paths := make([]im.ConcreteCommandPath, im.DefaultMaxPathsPerInvoke+1)
-	for i := range paths {
-		//nolint:gosec // test fixture, bounded by im.DefaultMaxPathsPerInvoke.
-		paths[i] = im.ConcreteCommandPath{
-			Endpoint: uint16(i + 1), Cluster: 0x0006, Command: 0x01,
-			HasEndpoint: true, HasCluster: true, HasCommand: true,
+		paths := make([]im.ConcreteCommandPath, im.DefaultMaxPathsPerInvoke+1)
+		for i := range paths {
+			//nolint:gosec // test fixture, bounded by im.DefaultMaxPathsPerInvoke.
+			paths[i] = im.ConcreteCommandPath{
+				Endpoint: uint16(i + 1), Cluster: 0x0006, Command: 0x01,
+				HasEndpoint: true, HasCluster: true, HasCommand: true,
+			}
 		}
-	}
-	// Every path carries a distinct CommandRef so a rejection can only be
-	// attributed to the path-count check, not the separate
-	// missing-CommandRef rule (which would also reject this batch).
-	payload := encodeInvokeRequestWithRefs(t, paths...)
-	buf := secureTestDatagram(t, b, proto, payload)
+		// Every path carries a distinct CommandRef so a rejection can only be
+		// attributed to the path-count check, not the separate
+		// missing-CommandRef rule (which would also reject this batch).
+		payload := encodeInvokeRequestWithRefs(t, paths...)
+		buf := secureTestDatagram(t, b, proto, payload)
 
-	got, ok := dispatchInvokeCapture(t, b, nw, buf, 2*time.Second)
-	if !ok {
-		t.Fatal("expected a StatusResponse(InvalidAction), got no reply")
-	}
-	status := decodeWriteChunkedStatusResponse(t, got)
-	if status != im.StatusInvalidAction {
-		t.Errorf("StatusResponse status = %v, want StatusInvalidAction (0x80)", status)
-	}
+		got, ok := dispatchInvokeCapture(t, b, nw, buf, 2*time.Second)
+		if !ok {
+			t.Fatal("expected a StatusResponse(InvalidAction), got no reply")
+		}
+		status := decodeWriteChunkedStatusResponse(t, got)
+		if status != im.StatusInvalidAction {
+			t.Errorf("StatusResponse status = %v, want StatusInvalidAction (0x80)", status)
+		}
+	})
 }
 
 // TestDispatchInvokeRequest_SuppressResponseStatusOnly_SendsNothing drives a
@@ -185,18 +189,20 @@ func TestDispatchInvokeRequest_BatchExceedsMaxPaths_RejectsInvalidAction(t *test
 // TestDispatchInvokeRequest_ReplyIsMRPReliable in reply_reliability_test.go.
 func TestDispatchInvokeRequest_SuppressResponseStatusOnly_SendsNothing(t *testing.T) {
 	t.Parallel()
-	b, nw := newStartedBridgeNet(t)
+	inBubble(t, func(t *testing.T) {
+		b, nw := newStartedBridgeNet(t)
 
-	proto := buildProtocolHeader(im.InteractionModelProtocolID, im.OpcodeInvokeRequest)
-	payload := encodeInvokeRequestSuppress(
-		t, true,
-		im.ConcreteCommandPath{Endpoint: unreliabilityTestEndpoint, Cluster: 0x0006, Command: 0x00, HasEndpoint: true, HasCluster: true, HasCommand: true},
-	)
-	buf := secureTestDatagram(t, b, proto, payload)
+		proto := buildProtocolHeader(im.InteractionModelProtocolID, im.OpcodeInvokeRequest)
+		payload := encodeInvokeRequestSuppress(
+			t, true,
+			im.ConcreteCommandPath{Endpoint: unreliabilityTestEndpoint, Cluster: 0x0006, Command: 0x00, HasEndpoint: true, HasCluster: true, HasCommand: true},
+		)
+		buf := secureTestDatagram(t, b, proto, payload)
 
-	if got, ok := dispatchInvokeCapture(t, b, nw, buf, 600*time.Millisecond); ok {
-		t.Fatalf("expected no reply for a suppress-response status-only invoke, got %d-byte datagram", len(got))
-	}
+		if got, ok := dispatchInvokeCapture(t, b, nw, buf, 600*time.Millisecond); ok {
+			t.Fatalf("expected no reply for a suppress-response status-only invoke, got %d-byte datagram", len(got))
+		}
+	})
 }
 
 // TestDispatchInvokeRequest_SuppressResponseStatusOnly_StillDrivesSideEffects is a

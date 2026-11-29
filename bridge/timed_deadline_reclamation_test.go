@@ -46,35 +46,37 @@ func hasTimedDeadline(r *exchangeRouting, key timedKey) bool {
 // only an expiry pass ever removes them.
 func TestDispatchTimedRequest_ReclaimsExpiredDeadlines(t *testing.T) {
 	t.Parallel()
-	b, nw := newStartedBridgeNet(t)
-	b.AttachAckTracker(mrp.NewAckTracker(50 * time.Millisecond))
+	inBubble(t, func(t *testing.T) {
+		b, nw := newStartedBridgeNet(t)
+		b.AttachAckTracker(mrp.NewAckTracker(50 * time.Millisecond))
 
-	abandoned := timedKey{sessionID: 11, exchangeID: 1}
-	inFlight := timedKey{sessionID: 12, exchangeID: 2}
-	b.routing.timedDeadlines.Store(abandoned, time.Now().Add(-time.Minute))
-	b.routing.timedDeadlines.Store(inFlight, time.Now().Add(30*time.Second))
+		abandoned := timedKey{sessionID: 11, exchangeID: 1}
+		inFlight := timedKey{sessionID: 12, exchangeID: 2}
+		b.routing.timedDeadlines.Store(abandoned, time.Now().Add(-time.Minute))
+		b.routing.timedDeadlines.Store(inFlight, time.Now().Add(30*time.Second))
 
-	peerConn := memPeer(t, nw)
-	peerAddr := peerConn.UDPAddr()
+		peerConn := memPeer(t, nw)
+		peerAddr := peerConn.UDPAddr()
 
-	buf := secureTestDatagram(t, b, buildProtocolHeader(im.InteractionModelProtocolID, im.OpcodeTimedRequest),
-		encodeReliabilityTestTimedRequest(t, 5000),
-	)
-	if err := b.dispatch(context.Background(), buf, peerAddr); err != nil {
-		t.Fatalf("dispatch(TimedRequest): %v", err)
-	}
+		buf := secureTestDatagram(t, b, buildProtocolHeader(im.InteractionModelProtocolID, im.OpcodeTimedRequest),
+			encodeReliabilityTestTimedRequest(t, 5000),
+		)
+		if err := b.dispatch(context.Background(), buf, peerAddr); err != nil {
+			t.Fatalf("dispatch(TimedRequest): %v", err)
+		}
 
-	if hasTimedDeadline(&b.routing, abandoned) {
-		t.Error("expired deadline of an aborted interaction survived the sweep")
-	}
-	if !hasTimedDeadline(&b.routing, inFlight) {
-		t.Error("live deadline was swept — a legitimate timed Write/Invoke would be rejected with TIMEOUT")
-	}
-	// The dispatched request must still have registered its own
-	// deadline: the sweep may never eat the entry it was called for.
-	if got := timedDeadlineCount(&b.routing); got != 2 {
-		t.Errorf("timedDeadlines holds %d entries, want 2 (the live one + the freshly dispatched one)", got)
-	}
+		if hasTimedDeadline(&b.routing, abandoned) {
+			t.Error("expired deadline of an aborted interaction survived the sweep")
+		}
+		if !hasTimedDeadline(&b.routing, inFlight) {
+			t.Error("live deadline was swept — a legitimate timed Write/Invoke would be rejected with TIMEOUT")
+		}
+		// The dispatched request must still have registered its own
+		// deadline: the sweep may never eat the entry it was called for.
+		if got := timedDeadlineCount(&b.routing); got != 2 {
+			t.Errorf("timedDeadlines holds %d entries, want 2 (the live one + the freshly dispatched one)", got)
+		}
+	})
 }
 
 // TestBridgeStart_AckPumpReclaimsExpiredTimedDeadlines pins the idle
@@ -121,24 +123,26 @@ func TestBridgeStart_AckPumpReclaimsExpiredTimedDeadlines(t *testing.T) {
 // reclaims them.
 func TestInboundCloseSessionStatusReport_DropsTimedDeadlines(t *testing.T) {
 	t.Parallel()
-	b := newStartedBridge(t)
-	b.AttachSessionRegistry(&fakeSessionRegistry{})
+	inBubble(t, func(t *testing.T) {
+		b := newStartedBridge(t)
+		b.AttachSessionRegistry(&fakeSessionRegistry{})
 
-	closing := timedKey{sessionID: 9, exchangeID: 4}
-	surviving := timedKey{sessionID: 10, exchangeID: 4}
-	b.routing.timedDeadlines.Store(closing, time.Now().Add(30*time.Second))
-	b.routing.timedDeadlines.Store(surviving, time.Now().Add(30*time.Second))
+		closing := timedKey{sessionID: 9, exchangeID: 4}
+		surviving := timedKey{sessionID: 10, exchangeID: 4}
+		b.routing.timedDeadlines.Store(closing, time.Now().Add(30*time.Second))
+		b.routing.timedDeadlines.Store(surviving, time.Now().Add(30*time.Second))
 
-	hdr := &message.Header{SessionID: 9, MessageCounter: 1}
-	proto := scProto(mrp.SCOpcodeStatusReport, 5, false, 0)
-	if err := b.dispatchSecureChannel(loopbackSrc(), hdr, proto, closeSessionStatusReportBody()); err != nil {
-		t.Fatalf("dispatchSecureChannel(CloseSession): %v", err)
-	}
+		hdr := &message.Header{SessionID: 9, MessageCounter: 1}
+		proto := scProto(mrp.SCOpcodeStatusReport, 5, false, 0)
+		if err := b.dispatchSecureChannel(loopbackSrc(), hdr, proto, closeSessionStatusReportBody()); err != nil {
+			t.Fatalf("dispatchSecureChannel(CloseSession): %v", err)
+		}
 
-	if hasTimedDeadline(&b.routing, closing) {
-		t.Error("closed session's timed deadline survived the teardown")
-	}
-	if !hasTimedDeadline(&b.routing, surviving) {
-		t.Error("another session's timed deadline was dropped — the drop must be session-scoped")
-	}
+		if hasTimedDeadline(&b.routing, closing) {
+			t.Error("closed session's timed deadline survived the teardown")
+		}
+		if !hasTimedDeadline(&b.routing, surviving) {
+			t.Error("another session's timed deadline was dropped — the drop must be session-scoped")
+		}
+	})
 }

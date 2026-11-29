@@ -61,39 +61,41 @@ func (s *observedContact) set(value, observed bool) {
 // OccupancyChanged's (TestOccupancyChangedEventFollowsObservedReadings).
 func TestBooleanStateChangeEventFollowsObservedReadings(t *testing.T) {
 	t.Parallel()
-	src := &observedContact{}
-	asm, err := endpoint.New(endpointtest.NewFakeStore(), endpointtest.AssemblerConfig(), nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	snap := func(ctx context.Context) (*endpoint.Topology, error) {
-		return asm.Assemble(ctx, []endpoint.Snapshot{{Scope: "s", Endpoints: []endpoint.Spec{{
-			StableKey: endpoint.StringKey("contact"), DeviceAddress: "C", DeviceType: 0x0015,
-			FriendlyName: "Contact", ChannelAddress: "C:1", Measurement: src,
-		}}}})
-	}
-	b := newStartedBridgeWithSnapshotter(t, snap)
-	b.AttachSubscriptionManager(subscription.NewManager(subscription.Config{}, nil, nil))
-	var ep uint16
-	for _, e := range b.Topology().Bridged() {
-		ep = e.ID
-	}
-	count := func() int { return len(b.EventLog().Query(ep, 0x0045, 0x00, 0)) }
-	for i, step := range []struct {
-		what            string
-		value, observed bool
-		want            int
-	}{
-		{"the first observed reading, false", false, true, 1},
-		{"true", true, true, 2},
-		{"the reading lost", false, false, 2},
-		{"true observed again", true, true, 2},
-		{"the reading lost again", false, false, 2},
-		{"false observed", false, true, 3},
-	} {
-		src.set(step.value, step.observed)
-		if n := count(); n != step.want {
-			t.Fatalf("step %d, %s: %d StateChange events, want %d", i, step.what, n, step.want)
+	inBubble(t, func(t *testing.T) {
+		src := &observedContact{}
+		asm, err := endpoint.New(endpointtest.NewFakeStore(), endpointtest.AssemblerConfig(), nil)
+		if err != nil {
+			t.Fatal(err)
 		}
-	}
+		snap := func(ctx context.Context) (*endpoint.Topology, error) {
+			return asm.Assemble(ctx, []endpoint.Snapshot{{Scope: "s", Endpoints: []endpoint.Spec{{
+				StableKey: endpoint.StringKey("contact"), DeviceAddress: "C", DeviceType: 0x0015,
+				FriendlyName: "Contact", ChannelAddress: "C:1", Measurement: src,
+			}}}})
+		}
+		b := newStartedBridgeWithSnapshotter(t, snap)
+		b.AttachSubscriptionManager(subscription.NewManager(subscription.Config{}, nil, nil))
+		var ep uint16
+		for _, e := range b.Topology().Bridged() {
+			ep = e.ID
+		}
+		count := func() int { return len(b.EventLog().Query(ep, 0x0045, 0x00, 0)) }
+		for i, step := range []struct {
+			what            string
+			value, observed bool
+			want            int
+		}{
+			{"the first observed reading, false", false, true, 1},
+			{"true", true, true, 2},
+			{"the reading lost", false, false, 2},
+			{"true observed again", true, true, 2},
+			{"the reading lost again", false, false, 2},
+			{"false observed", false, true, 3},
+		} {
+			src.set(step.value, step.observed)
+			if n := count(); n != step.want {
+				t.Fatalf("step %d, %s: %d StateChange events, want %d", i, step.what, n, step.want)
+			}
+		}
+	})
 }

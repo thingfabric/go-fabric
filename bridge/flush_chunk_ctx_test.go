@@ -28,76 +28,78 @@ import (
 // terminated by it.
 func TestFlushChunkWaitEndsWithItsContext(t *testing.T) {
 	t.Parallel()
-	const sessionID uint16 = 92
-	fake := clocktest.New(time.Date(2026, 11, 14, 12, 0, 0, 0, time.UTC))
-	b, err := New(manyTempSensorsSnapshotterForTest(), mdns.NewNoop(), Config{Listen: "127.0.0.1:0", Clock: fake}, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	testCtx, testCancel := context.WithTimeout(t.Context(), 10*time.Second)
-	defer testCancel()
-	nw := newTestNet()
-	serveOn(t, b, nw)
-	if err := b.Start(testCtx); err != nil {
-		t.Fatalf("Start: %v", err)
-	}
-	t.Cleanup(func() { _ = b.Stop(context.Background()) })
-	peerConn, peerSess, peerAddr := chunkTestPeer(t, b, nw, sessionID)
-
-	var paths []im.ConcreteAttributePath
-	for _, ep := range b.Topology().Endpoints {
-		if ep == nil || ep.IsRoot() || ep.IsAggregator() {
-			continue
+	inBubble(t, func(t *testing.T) {
+		const sessionID uint16 = 92
+		fake := clocktest.New(time.Date(2026, 11, 14, 12, 0, 0, 0, time.UTC))
+		b, err := New(manyTempSensorsSnapshotterForTest(), mdns.NewNoop(), Config{Listen: "127.0.0.1:0", Clock: fake}, nil)
+		if err != nil {
+			t.Fatal(err)
 		}
-		paths = append(paths, endpointpkg.ReportablePaths(ep)...)
-	}
-	if len(paths) < 100 {
-		t.Fatalf("topology yielded %d reportable paths, want >=100 so the flush cannot fit one chunk", len(paths))
-	}
-	const subID uint32 = 0x1201
-	b.routing.subTargets.Store(subID, subTarget{
-		pase:                true, // not ACL-gated
-		src:                 peerAddr,
-		hasPeerSourceNodeID: true,
-		peerSourceNodeID:    0xBBBB4444,
-		exchangeID:          12,
-		sessionID:           sessionID,
-		peerInitiator:       true,
-	})
-	b.subSendErrorCount.Store(subID, sendErrorRetryLimit)
+		testCtx, testCancel := context.WithTimeout(t.Context(), 10*time.Second)
+		defer testCancel()
+		nw := newTestNet()
+		serveOn(t, b, nw)
+		if err := b.Start(testCtx); err != nil {
+			t.Fatalf("Start: %v", err)
+		}
+		t.Cleanup(func() { _ = b.Stop(context.Background()) })
+		peerConn, peerSess, peerAddr := chunkTestPeer(t, b, nw, sessionID)
 
-	flushCtx, flushCancel := context.WithCancel(testCtx)
-	defer flushCancel()
-	done := make(chan struct{})
-	go func() {
-		defer close(done)
-		b.reportSubscriptionFlush(flushCtx, &subscription.Subscription{ID: subID}, nil, paths)
-	}()
+		var paths []im.ConcreteAttributePath
+		for _, ep := range b.Topology().Endpoints {
+			if ep == nil || ep.IsRoot() || ep.IsAggregator() {
+				continue
+			}
+			paths = append(paths, endpointpkg.ReportablePaths(ep)...)
+		}
+		if len(paths) < 100 {
+			t.Fatalf("topology yielded %d reportable paths, want >=100 so the flush cannot fit one chunk", len(paths))
+		}
+		const subID uint32 = 0x1201
+		b.routing.subTargets.Store(subID, subTarget{
+			pase:                true, // not ACL-gated
+			src:                 peerAddr,
+			hasPeerSourceNodeID: true,
+			peerSourceNodeID:    0xBBBB4444,
+			exchangeID:          12,
+			sessionID:           sessionID,
+			peerInitiator:       true,
+		})
+		b.subSendErrorCount.Store(subID, sendErrorRetryLimit)
 
-	if _, more, _ := readFlushChunk(t, peerConn, peerSess); !more {
-		t.Fatal("chunk 0 announces no more chunks, want a multi-chunk flush")
-	}
-	// The flush now waits for chunk 0's answer on its 500 ms timer.
-	for !slices.Contains(fake.Armed(), flushStatusResponseTimeout) {
+		flushCtx, flushCancel := context.WithCancel(testCtx)
+		defer flushCancel()
+		done := make(chan struct{})
+		go func() {
+			defer close(done)
+			b.reportSubscriptionFlush(flushCtx, &subscription.Subscription{ID: subID}, nil, paths)
+		}()
+
+		if _, more, _ := readFlushChunk(t, peerConn, peerSess); !more {
+			t.Fatal("chunk 0 announces no more chunks, want a multi-chunk flush")
+		}
+		// The flush now waits for chunk 0's answer on its 500 ms timer.
+		for !slices.Contains(fake.Armed(), flushStatusResponseTimeout) {
+			select {
+			case <-done:
+				t.Fatal("the flush returned before chunk 0's answer")
+			case <-testCtx.Done():
+				t.Fatal("the flush never waited for chunk 0's answer")
+			default:
+				runtime.Gosched()
+			}
+		}
+		flushCancel()
 		select {
 		case <-done:
-			t.Fatal("the flush returned before chunk 0's answer")
 		case <-testCtx.Done():
-			t.Fatal("the flush never waited for chunk 0's answer")
-		default:
-			runtime.Gosched()
+			t.Fatal("the flush's wait for a non-final chunk did not end with its ctx")
 		}
-	}
-	flushCancel()
-	select {
-	case <-done:
-	case <-testCtx.Done():
-		t.Fatal("the flush's wait for a non-final chunk did not end with its ctx")
-	}
-	if _, live := b.routing.subTargets.Load(subID); !live {
-		t.Fatal("the flush's ended wait terminated the subscription as a send failure")
-	}
-	if n, _ := b.subSendErrorCount.Load(subID); n != sendErrorRetryLimit {
-		t.Fatalf("send failures after the flush's ended wait = %v, want %d", n, sendErrorRetryLimit)
-	}
+		if _, live := b.routing.subTargets.Load(subID); !live {
+			t.Fatal("the flush's ended wait terminated the subscription as a send failure")
+		}
+		if n, _ := b.subSendErrorCount.Load(subID); n != sendErrorRetryLimit {
+			t.Fatalf("send failures after the flush's ended wait = %v, want %d", n, sendErrorRetryLimit)
+		}
+	})
 }

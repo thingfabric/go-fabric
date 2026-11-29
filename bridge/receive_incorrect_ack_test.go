@@ -30,75 +30,77 @@ import (
 // Q4), so the case is this module's own.
 func TestRequestWithAnIncorrectAckIsNotProcessed(t *testing.T) {
 	t.Parallel()
-	b, srv, nw := onTimeBridge(t)
-	b.AttachAckTracker(mrp.NewAckTracker(time.Hour)) // attached after Start: no pump
-	p := newIMPeer(t, b, nw)
-	const x = 0x4302
-	p.send(x, im.OpcodeTimedRequest, timedRequestBytes(t, 30000))
-	if got := p.status(); got != im.StatusSuccess {
-		t.Fatalf("TimedRequest: %v", got)
-	}
-	outstanding, ok := pendingCounterOfExchange(b, paseTestSessionID, x)
-	if !ok {
-		t.Fatal("the TimedRequest's StatusResponse is not awaiting its acknowledgement; the test needs it to")
-	}
-	payload := writeRequestBytes(t, im.WriteRequest{TimedRequest: true, Writes: []im.AttributeWrite{
-		{Path: onTimePath(), Value: im.AttributeValue{Value: uint16(7)}},
-	}})
-	wrong := message.ProtocolHeader{
-		ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeWriteRequest, ExchangeID: x, Initiator: true,
-		NeedsAck: true, HasAck: true, AckCounter: outstanding + 1,
-	}.Marshal()
-	datagram := secureTestDatagram(t, b, wrong, payload)
-	err := b.dispatch(context.Background(), datagram, p.conn.LocalAddr())
-	if !errors.Is(err, errIncorrectAck) {
-		t.Fatalf("dispatch: %v, want errIncorrectAck", err)
-	}
-	if !p.silent(300 * time.Millisecond) {
-		t.Error("the bridge answered a request whose acknowledgement names another counter")
-	}
-	if n := srv.writes(); n != 0 {
-		t.Fatalf("%d writes, want 0: a request with an incorrect acknowledgement was processed", n)
-	}
-	if b.ackTracker.Owes(paseTestSessionID, x, false) {
-		t.Error("the refused request is owed an acknowledgement")
-	}
-	if c, ok := pendingCounterOfExchange(b, paseTestSessionID, x); !ok || c != outstanding {
-		t.Fatalf("the outstanding StatusResponse is %d (held %t), want %d kept", c, ok, outstanding)
-	}
+	inBubble(t, func(t *testing.T) {
+		b, srv, nw := onTimeBridge(t)
+		b.AttachAckTracker(mrp.NewAckTracker(time.Hour)) // attached after Start: no pump
+		p := newIMPeer(t, b, nw)
+		const x = 0x4302
+		p.send(x, im.OpcodeTimedRequest, timedRequestBytes(t, 30000))
+		if got := p.status(); got != im.StatusSuccess {
+			t.Fatalf("TimedRequest: %v", got)
+		}
+		outstanding, ok := pendingCounterOfExchange(b, paseTestSessionID, x)
+		if !ok {
+			t.Fatal("the TimedRequest's StatusResponse is not awaiting its acknowledgement; the test needs it to")
+		}
+		payload := writeRequestBytes(t, im.WriteRequest{TimedRequest: true, Writes: []im.AttributeWrite{
+			{Path: onTimePath(), Value: im.AttributeValue{Value: uint16(7)}},
+		}})
+		wrong := message.ProtocolHeader{
+			ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeWriteRequest, ExchangeID: x, Initiator: true,
+			NeedsAck: true, HasAck: true, AckCounter: outstanding + 1,
+		}.Marshal()
+		datagram := secureTestDatagram(t, b, wrong, payload)
+		err := b.dispatch(context.Background(), datagram, p.conn.LocalAddr())
+		if !errors.Is(err, errIncorrectAck) {
+			t.Fatalf("dispatch: %v, want errIncorrectAck", err)
+		}
+		if !p.silent(300 * time.Millisecond) {
+			t.Error("the bridge answered a request whose acknowledgement names another counter")
+		}
+		if n := srv.writes(); n != 0 {
+			t.Fatalf("%d writes, want 0: a request with an incorrect acknowledgement was processed", n)
+		}
+		if b.ackTracker.Owes(paseTestSessionID, x, false) {
+			t.Error("the refused request is owed an acknowledgement")
+		}
+		if c, ok := pendingCounterOfExchange(b, paseTestSessionID, x); !ok || c != outstanding {
+			t.Fatalf("the outstanding StatusResponse is %d (held %t), want %d kept", c, ok, outstanding)
+		}
 
-	// Its retransmission — the same datagram — is a duplicate: acknowledged
-	// at once, not processed.
-	if err := b.dispatch(context.Background(), datagram, p.conn.LocalAddr()); err != nil {
-		t.Fatalf("dispatch of the retransmission: %v", err)
-	}
-	if n := srv.writes(); n != 0 {
-		t.Fatalf("%d writes after the retransmission, want 0", n)
-	}
+		// Its retransmission — the same datagram — is a duplicate: acknowledged
+		// at once, not processed.
+		if err := b.dispatch(context.Background(), datagram, p.conn.LocalAddr()); err != nil {
+			t.Fatalf("dispatch of the retransmission: %v", err)
+		}
+		if n := srv.writes(); n != 0 {
+			t.Fatalf("%d writes after the retransmission, want 0", n)
+		}
 
-	// A standalone acknowledgement of another counter is ignored.
-	ack := message.ProtocolHeader{
-		ProtocolID: mrp.SecureChannelProtocolID, Opcode: mrp.StandaloneAckOpcode, ExchangeID: x, Initiator: true,
-		HasAck: true, AckCounter: outstanding + 1,
-	}.Marshal()
-	if err := b.dispatch(context.Background(), secureTestDatagram(t, b, ack, nil), p.conn.LocalAddr()); err != nil {
-		t.Fatalf("dispatch of a standalone ack of another counter: %v, want it passed on", err)
-	}
-	if c, ok := pendingCounterOfExchange(b, paseTestSessionID, x); !ok || c != outstanding {
-		t.Fatalf("after a standalone ack of another counter the outstanding StatusResponse is %d (held %t), want %d kept", c, ok, outstanding)
-	}
+		// A standalone acknowledgement of another counter is ignored.
+		ack := message.ProtocolHeader{
+			ProtocolID: mrp.SecureChannelProtocolID, Opcode: mrp.StandaloneAckOpcode, ExchangeID: x, Initiator: true,
+			HasAck: true, AckCounter: outstanding + 1,
+		}.Marshal()
+		if err := b.dispatch(context.Background(), secureTestDatagram(t, b, ack, nil), p.conn.LocalAddr()); err != nil {
+			t.Fatalf("dispatch of a standalone ack of another counter: %v, want it passed on", err)
+		}
+		if c, ok := pendingCounterOfExchange(b, paseTestSessionID, x); !ok || c != outstanding {
+			t.Fatalf("after a standalone ack of another counter the outstanding StatusResponse is %d (held %t), want %d kept", c, ok, outstanding)
+		}
 
-	// The Write acknowledging the StatusResponse is processed.
-	right := message.ProtocolHeader{
-		ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeWriteRequest, ExchangeID: x, Initiator: true,
-		NeedsAck: true, HasAck: true, AckCounter: outstanding,
-	}.Marshal()
-	if err := b.dispatch(context.Background(), secureTestDatagram(t, b, right, payload), p.conn.LocalAddr()); err != nil {
-		t.Fatalf("dispatch of the acknowledging Write: %v", err)
-	}
-	if n := srv.writes(); n != 1 {
-		t.Fatalf("%d writes after the acknowledging Write, want 1", n)
-	}
+		// The Write acknowledging the StatusResponse is processed.
+		right := message.ProtocolHeader{
+			ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeWriteRequest, ExchangeID: x, Initiator: true,
+			NeedsAck: true, HasAck: true, AckCounter: outstanding,
+		}.Marshal()
+		if err := b.dispatch(context.Background(), secureTestDatagram(t, b, right, payload), p.conn.LocalAddr()); err != nil {
+			t.Fatalf("dispatch of the acknowledging Write: %v", err)
+		}
+		if n := srv.writes(); n != 1 {
+			t.Fatalf("%d writes after the acknowledging Write, want 1", n)
+		}
+	})
 }
 
 // TestAckClearsOnlyItsExchangesMessage (review II, phase 7, decision 278):
@@ -110,45 +112,47 @@ func TestRequestWithAnIncorrectAckIsNotProcessed(t *testing.T) {
 // db021da0: the acknowledgement is evaluated inside its exchange.
 func TestAckClearsOnlyItsExchangesMessage(t *testing.T) {
 	t.Parallel()
-	b, _, nw := onTimeBridge(t)
-	b.AttachAckTracker(mrp.NewAckTracker(time.Hour))
-	p := newIMPeer(t, b, nw)
-	const x, y, z = 0x4303, 0x4304, 0x4305
-	for _, ex := range []uint16{x, y} {
-		p.send(ex, im.OpcodeTimedRequest, timedRequestBytes(t, 30000))
-		if got := p.status(); got != im.StatusSuccess {
-			t.Fatalf("TimedRequest on %#x: %v", ex, got)
+	inBubble(t, func(t *testing.T) {
+		b, _, nw := onTimeBridge(t)
+		b.AttachAckTracker(mrp.NewAckTracker(time.Hour))
+		p := newIMPeer(t, b, nw)
+		const x, y, z = 0x4303, 0x4304, 0x4305
+		for _, ex := range []uint16{x, y} {
+			p.send(ex, im.OpcodeTimedRequest, timedRequestBytes(t, 30000))
+			if got := p.status(); got != im.StatusSuccess {
+				t.Fatalf("TimedRequest on %#x: %v", ex, got)
+			}
 		}
-	}
-	cy, ok := pendingCounterOfExchange(b, paseTestSessionID, y)
-	if !ok {
-		t.Fatal("the StatusResponse on y is not awaiting its acknowledgement")
-	}
-	cx, ok := pendingCounterOfExchange(b, paseTestSessionID, x)
-	if !ok {
-		t.Fatal("the StatusResponse on x is not awaiting its acknowledgement")
-	}
-	standalone := func(ex uint16, counter uint32) {
-		t.Helper()
-		proto := message.ProtocolHeader{
-			ProtocolID: mrp.SecureChannelProtocolID, Opcode: mrp.StandaloneAckOpcode, ExchangeID: ex, Initiator: true,
-			HasAck: true, AckCounter: counter,
-		}.Marshal()
-		if err := b.dispatch(context.Background(), secureTestDatagram(t, b, proto, nil), p.conn.LocalAddr()); err != nil {
-			t.Fatalf("dispatch of a standalone ack on %#x: %v", ex, err)
+		cy, ok := pendingCounterOfExchange(b, paseTestSessionID, y)
+		if !ok {
+			t.Fatal("the StatusResponse on y is not awaiting its acknowledgement")
 		}
-	}
-	standalone(z, cy)
-	if c, ok := pendingCounterOfExchange(b, paseTestSessionID, y); !ok || c != cy {
-		t.Fatal("an acknowledgement on another exchange cleared y's StatusResponse")
-	}
-	standalone(x, cx)
-	if _, ok := pendingCounterOfExchange(b, paseTestSessionID, x); ok {
-		t.Fatal("x's own acknowledgement left its StatusResponse")
-	}
-	if _, ok := pendingCounterOfExchange(b, paseTestSessionID, y); !ok {
-		t.Fatal("x's acknowledgement cleared y's StatusResponse")
-	}
+		cx, ok := pendingCounterOfExchange(b, paseTestSessionID, x)
+		if !ok {
+			t.Fatal("the StatusResponse on x is not awaiting its acknowledgement")
+		}
+		standalone := func(ex uint16, counter uint32) {
+			t.Helper()
+			proto := message.ProtocolHeader{
+				ProtocolID: mrp.SecureChannelProtocolID, Opcode: mrp.StandaloneAckOpcode, ExchangeID: ex, Initiator: true,
+				HasAck: true, AckCounter: counter,
+			}.Marshal()
+			if err := b.dispatch(context.Background(), secureTestDatagram(t, b, proto, nil), p.conn.LocalAddr()); err != nil {
+				t.Fatalf("dispatch of a standalone ack on %#x: %v", ex, err)
+			}
+		}
+		standalone(z, cy)
+		if c, ok := pendingCounterOfExchange(b, paseTestSessionID, y); !ok || c != cy {
+			t.Fatal("an acknowledgement on another exchange cleared y's StatusResponse")
+		}
+		standalone(x, cx)
+		if _, ok := pendingCounterOfExchange(b, paseTestSessionID, x); ok {
+			t.Fatal("x's own acknowledgement left its StatusResponse")
+		}
+		if _, ok := pendingCounterOfExchange(b, paseTestSessionID, y); !ok {
+			t.Fatal("x's acknowledgement cleared y's StatusResponse")
+		}
+	})
 }
 
 // TestAckOnExchangeIsExchangeScoped is decision 278 at the tracker: an
@@ -189,30 +193,32 @@ func TestAckOnExchangeIsExchangeScoped(t *testing.T) {
 // the rules at :521-534; Fable's note, Q1).
 func TestHandshakeMessageWithAnIncorrectAckIsRefused(t *testing.T) {
 	t.Parallel()
-	r, _ := newPaseClaimRig(t)
-	holder := newPipelinePeer(t, r.b, r.net, 0xBAD)
-	const xid = uint16(0x0103)
-	key := HandshakeKey{InitiatorNodeID: 0xBAD, ExchangeID: xid}
-	if err := holder.send(mrp.SCOpcodePBKDFParamRequest, xid, freshPBKDFParamRequest(t), nil); err != nil {
-		t.Fatal(err)
-	}
-	_, counter, _ := holder.recv(mrp.SCOpcodePBKDFParamResponse, "the PBKDFParamRequest")
-	wrong := counter + 1
-	err := holder.send(mrp.SCOpcodePake1, xid, []byte{0x15, 0x18}, &wrong)
-	if !errors.Is(err, errIncorrectAck) {
-		t.Fatalf("a Pake1 acknowledging another counter: dispatch %v, want errIncorrectAck", err)
-	}
-	holder.none(300*time.Millisecond, "a Pake1 acknowledging another counter")
-	if r.b.ackTracker.Owes(0, xid, false) {
-		t.Error("the refused Pake1 is owed an acknowledgement")
-	}
-	if got := r.b.outboundReliable.pendingOnHandshake(key); len(got) != 1 || got[0] != counter {
-		t.Fatalf("the handshake's outstanding messages are %v, want the PBKDFParamResponse %d", got, counter)
-	}
-	if err := holder.send(mrp.StandaloneAckOpcode, xid, nil, &wrong); err != nil {
-		t.Fatalf("a standalone ack of another counter: %v, want it passed on", err)
-	}
-	if got := r.b.outboundReliable.pendingOnHandshake(key); len(got) != 1 || got[0] != counter {
-		t.Fatalf("after a standalone ack of another counter the handshake's outstanding messages are %v, want %d", got, counter)
-	}
+	inBubble(t, func(t *testing.T) {
+		r, _ := newPaseClaimRig(t)
+		holder := newPipelinePeer(t, r.b, r.net, 0xBAD)
+		const xid = uint16(0x0103)
+		key := HandshakeKey{InitiatorNodeID: 0xBAD, ExchangeID: xid}
+		if err := holder.send(mrp.SCOpcodePBKDFParamRequest, xid, freshPBKDFParamRequest(t), nil); err != nil {
+			t.Fatal(err)
+		}
+		_, counter, _ := holder.recv(mrp.SCOpcodePBKDFParamResponse, "the PBKDFParamRequest")
+		wrong := counter + 1
+		err := holder.send(mrp.SCOpcodePake1, xid, []byte{0x15, 0x18}, &wrong)
+		if !errors.Is(err, errIncorrectAck) {
+			t.Fatalf("a Pake1 acknowledging another counter: dispatch %v, want errIncorrectAck", err)
+		}
+		holder.none(300*time.Millisecond, "a Pake1 acknowledging another counter")
+		if r.b.ackTracker.Owes(0, xid, false) {
+			t.Error("the refused Pake1 is owed an acknowledgement")
+		}
+		if got := r.b.outboundReliable.pendingOnHandshake(key); len(got) != 1 || got[0] != counter {
+			t.Fatalf("the handshake's outstanding messages are %v, want the PBKDFParamResponse %d", got, counter)
+		}
+		if err := holder.send(mrp.StandaloneAckOpcode, xid, nil, &wrong); err != nil {
+			t.Fatalf("a standalone ack of another counter: %v, want it passed on", err)
+		}
+		if got := r.b.outboundReliable.pendingOnHandshake(key); len(got) != 1 || got[0] != counter {
+			t.Fatalf("after a standalone ack of another counter the handshake's outstanding messages are %v, want %d", got, counter)
+		}
+	})
 }

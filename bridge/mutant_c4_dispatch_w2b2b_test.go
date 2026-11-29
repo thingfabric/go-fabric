@@ -44,25 +44,27 @@ func drainPrimingW2B2b(ctx context.Context, b *Bridge, req im.SubscribeRequest) 
 // path. Kills subscribe_dispatch.go:197 (|| → &&, both operators).
 func TestPrimingLeavesDeniedWildcardResultsOutW2B2b(t *testing.T) {
 	t.Parallel()
-	b := newACLTestBridge(t, &aclStoreFake{entries: []store.ACLEntry{
-		{FabricIndex: 1, Privilege: store.PrivilegeView, AuthMode: store.AuthModeCASE},
-	}})
-	ctx := fabricSubjectCtxW2B2b()
-	for _, path := range []im.ConcreteAttributePath{
-		{HasEndpoint: true, Endpoint: 0, HasCluster: true, Cluster: accessControlClusterW2B2b},        // wildcard attribute
-		{HasCluster: true, Cluster: accessControlClusterW2B2b, HasAttribute: true, Attribute: 0x0000}, // wildcard endpoint, ACL (Administer)
-	} {
-		for _, rep := range drainPrimingW2B2b(ctx, b, im.SubscribeRequest{AttributeRequests: []im.ConcreteAttributePath{path}}) {
-			if rep.IsStatus {
-				t.Errorf("path %+v: a denied result of a wildcard path was answered %v at %+v", path, rep.Status.Status, rep.Path)
+	inBubble(t, func(t *testing.T) {
+		b := newACLTestBridge(t, &aclStoreFake{entries: []store.ACLEntry{
+			{FabricIndex: 1, Privilege: store.PrivilegeView, AuthMode: store.AuthModeCASE},
+		}})
+		ctx := fabricSubjectCtxW2B2b()
+		for _, path := range []im.ConcreteAttributePath{
+			{HasEndpoint: true, Endpoint: 0, HasCluster: true, Cluster: accessControlClusterW2B2b},        // wildcard attribute
+			{HasCluster: true, Cluster: accessControlClusterW2B2b, HasAttribute: true, Attribute: 0x0000}, // wildcard endpoint, ACL (Administer)
+		} {
+			for _, rep := range drainPrimingW2B2b(ctx, b, im.SubscribeRequest{AttributeRequests: []im.ConcreteAttributePath{path}}) {
+				if rep.IsStatus {
+					t.Errorf("path %+v: a denied result of a wildcard path was answered %v at %+v", path, rep.Status.Status, rep.Path)
+				}
 			}
 		}
-	}
-	// The concrete ACL attribute itself is answered with its denial.
-	reps := drainPrimingW2B2b(ctx, b, im.SubscribeRequest{AttributeRequests: []im.ConcreteAttributePath{accessControlACLPath()}})
-	if len(reps) != 1 || !reps[0].IsStatus {
-		t.Fatalf("the concrete denied path was answered %+v, want one status", reps)
-	}
+		// The concrete ACL attribute itself is answered with its denial.
+		reps := drainPrimingW2B2b(ctx, b, im.SubscribeRequest{AttributeRequests: []im.ConcreteAttributePath{accessControlACLPath()}})
+		if len(reps) != 1 || !reps[0].IsStatus {
+			t.Fatalf("the concrete denied path was answered %+v, want one status", reps)
+		}
+	})
 }
 
 // TestPrimingDataVersionFilterSkipsOnlyAnUnchangedClusterW2B2b: a cluster
@@ -71,28 +73,30 @@ func TestPrimingLeavesDeniedWildcardResultsOutW2B2b(t *testing.T) {
 // (== → !=, the second && → ||) and :243 (guard off, == → !=).
 func TestPrimingDataVersionFilterSkipsOnlyAnUnchangedClusterW2B2b(t *testing.T) {
 	t.Parallel()
-	b := newACLTestBridge(t, &aclStoreFake{})
-	ctx := im.WithAuthModePASE(context.Background())
-	values := im.ConcreteAttributePath{HasEndpoint: true, Endpoint: 0, HasCluster: true, Cluster: accessControlClusterW2B2b, HasAttribute: true, Attribute: 0x0000}
-	missing := values
-	missing.Attribute = 0x0FFE // no such attribute: a status
-	plain := drainPrimingW2B2b(ctx, b, im.SubscribeRequest{AttributeRequests: []im.ConcreteAttributePath{values}})
-	if len(plain) != 1 || plain[0].IsStatus || !plain[0].HasDataVersion {
-		t.Fatalf("unfiltered priming of the ACL attribute = %+v, want one value with a DataVersion", plain)
-	}
-	v := plain[0].DataVersion
-	filtered := func(version uint32) []im.AttributeReport {
-		return drainPrimingW2B2b(ctx, b, im.SubscribeRequest{
-			AttributeRequests:  []im.ConcreteAttributePath{missing, values},
-			DataVersionFilters: []im.DataVersionFilter{{Endpoint: 0, Cluster: accessControlClusterW2B2b, DataVersion: version}},
-		})
-	}
-	if got := filtered(v); len(got) != 1 || !got[0].IsStatus {
-		t.Errorf("filter at the cluster's version: reports %+v, want only the missing attribute's status", got)
-	}
-	if got := filtered(v + 1); len(got) != 2 {
-		t.Errorf("filter at another version: %d reports, want the status and the value", len(got))
-	}
+	inBubble(t, func(t *testing.T) {
+		b := newACLTestBridge(t, &aclStoreFake{})
+		ctx := im.WithAuthModePASE(context.Background())
+		values := im.ConcreteAttributePath{HasEndpoint: true, Endpoint: 0, HasCluster: true, Cluster: accessControlClusterW2B2b, HasAttribute: true, Attribute: 0x0000}
+		missing := values
+		missing.Attribute = 0x0FFE // no such attribute: a status
+		plain := drainPrimingW2B2b(ctx, b, im.SubscribeRequest{AttributeRequests: []im.ConcreteAttributePath{values}})
+		if len(plain) != 1 || plain[0].IsStatus || !plain[0].HasDataVersion {
+			t.Fatalf("unfiltered priming of the ACL attribute = %+v, want one value with a DataVersion", plain)
+		}
+		v := plain[0].DataVersion
+		filtered := func(version uint32) []im.AttributeReport {
+			return drainPrimingW2B2b(ctx, b, im.SubscribeRequest{
+				AttributeRequests:  []im.ConcreteAttributePath{missing, values},
+				DataVersionFilters: []im.DataVersionFilter{{Endpoint: 0, Cluster: accessControlClusterW2B2b, DataVersion: version}},
+			})
+		}
+		if got := filtered(v); len(got) != 1 || !got[0].IsStatus {
+			t.Errorf("filter at the cluster's version: reports %+v, want only the missing attribute's status", got)
+		}
+		if got := filtered(v + 1); len(got) != 2 {
+			t.Errorf("filter at another version: %d reports, want the status and the value", len(got))
+		}
+	})
 }
 
 // TestPrimingDataVersionFiltersForAnotherNodeW2B2b: a filter naming
@@ -129,22 +133,24 @@ func TestReadDenialStatusWithoutCheckerOrFabricW2B2b(t *testing.T) {
 // three rows node killed (bridge-blind).
 func TestPrimingMatchesOnEventPathsW2B2b(t *testing.T) {
 	t.Parallel()
-	aclEvent := im.SubscribeRequest{EventRequests: []im.ConcreteEventPath{{
-		Endpoint: 0, HasEndpoint: true, Cluster: accessControlClusterW2B2b, HasCluster: true, Event: 0x00, HasEvent: true,
-	}}}
-	ctx := fabricSubjectCtxW2B2b()
-	view := newACLTestBridge(t, &aclStoreFake{entries: []store.ACLEntry{
-		{FabricIndex: 1, Privilege: store.PrivilegeView, AuthMode: store.AuthModeCASE},
-	}})
-	if view.primingMatches(ctx, view.Dispatcher(), aclEvent) {
-		t.Error("a View subject's AccessControlEntryChanged subscription matched")
-	}
-	admin := newACLTestBridge(t, &aclStoreFake{entries: []store.ACLEntry{
-		{FabricIndex: 1, Privilege: store.PrivilegeAdminister, AuthMode: store.AuthModeCASE},
-	}})
-	if !admin.primingMatches(ctx, admin.Dispatcher(), aclEvent) {
-		t.Error("an Administer subject's AccessControlEntryChanged subscription did not match")
-	}
+	inBubble(t, func(t *testing.T) {
+		aclEvent := im.SubscribeRequest{EventRequests: []im.ConcreteEventPath{{
+			Endpoint: 0, HasEndpoint: true, Cluster: accessControlClusterW2B2b, HasCluster: true, Event: 0x00, HasEvent: true,
+		}}}
+		ctx := fabricSubjectCtxW2B2b()
+		view := newACLTestBridge(t, &aclStoreFake{entries: []store.ACLEntry{
+			{FabricIndex: 1, Privilege: store.PrivilegeView, AuthMode: store.AuthModeCASE},
+		}})
+		if view.primingMatches(ctx, view.Dispatcher(), aclEvent) {
+			t.Error("a View subject's AccessControlEntryChanged subscription matched")
+		}
+		admin := newACLTestBridge(t, &aclStoreFake{entries: []store.ACLEntry{
+			{FabricIndex: 1, Privilege: store.PrivilegeAdminister, AuthMode: store.AuthModeCASE},
+		}})
+		if !admin.primingMatches(ctx, admin.Dispatcher(), aclEvent) {
+			t.Error("an Administer subject's AccessControlEntryChanged subscription did not match")
+		}
+	})
 }
 
 // TestLatestEventNumberOfTheDataEventsW2B2b: the highest number among the

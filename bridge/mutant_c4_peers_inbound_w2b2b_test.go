@@ -125,40 +125,42 @@ func (c *refusingConnW2B2b) Send(msg []byte) error {
 // record (and releases it when its priming report matches nothing).
 func TestReestablishStopsAtABlockMidwayW2B2b(t *testing.T) {
 	t.Parallel()
-	b := newStartedBridge(t)
-	mgr := subscription.NewManager(subscription.Config{}, nil, nil)
-	b.AttachSubscriptionManager(mgr)
-	var mu sync.Mutex
-	var closed []uint32
-	mgr.SetOnSubscriptionClosed(func(id uint32) {
+	inBubble(t, func(t *testing.T) {
+		b := newStartedBridge(t)
+		mgr := subscription.NewManager(subscription.Config{}, nil, nil)
+		b.AttachSubscriptionManager(mgr)
+		var mu sync.Mutex
+		var closed []uint32
+		mgr.SetOnSubscriptionClosed(func(id uint32) {
+			mu.Lock()
+			defer mu.Unlock()
+			closed = append(closed, id)
+		})
+		attachPASETestPeer(t, b)
+		k := peerKey{fabricIndex: 1, nodeID: 0x10}
+		block := &peerBlockList{peers: map[peerKey]struct{}{}}
+		b.AttachSessionRegistry(&blockingRegistryW2B2b{block: block, k: k, sid: paseTestSessionID})
+		c := &refusingConnW2B2b{}
+		b.sessionPeerAddrs.Store(paseTestSessionID, net.Addr(&connRoute{conn: c}))
+
+		rec := subscription.PeerSubscription{
+			SubscriptionID: 1, FabricIndex: 1, PeerNodeID: 0x10, MaxIntervalCeiling: 60, MaxInterval: 60,
+			AttributeRequests: []im.ConcreteAttributePath{{HasEndpoint: true, Endpoint: 0}},
+		}
+		if done := b.reestablishPeer(context.Background(), k, []subscription.PeerSubscription{rec}, block); len(done) != 0 {
+			t.Fatalf("re-established %v for a peer blocked midway", done)
+		}
+		if !block.has(k) {
+			t.Fatal("the registry fake did not block the peer: the test exercises nothing")
+		}
 		mu.Lock()
 		defer mu.Unlock()
-		closed = append(closed, id)
+		c.mu.Lock()
+		defer c.mu.Unlock()
+		if len(closed) != 0 || len(c.sent) != 0 || mgr.Active() != 0 {
+			t.Fatalf("a record of a peer blocked midway was tried: closed %v, %d datagrams sent, %d active", closed, len(c.sent), mgr.Active())
+		}
 	})
-	attachPASETestPeer(t, b)
-	k := peerKey{fabricIndex: 1, nodeID: 0x10}
-	block := &peerBlockList{peers: map[peerKey]struct{}{}}
-	b.AttachSessionRegistry(&blockingRegistryW2B2b{block: block, k: k, sid: paseTestSessionID})
-	c := &refusingConnW2B2b{}
-	b.sessionPeerAddrs.Store(paseTestSessionID, net.Addr(&connRoute{conn: c}))
-
-	rec := subscription.PeerSubscription{
-		SubscriptionID: 1, FabricIndex: 1, PeerNodeID: 0x10, MaxIntervalCeiling: 60, MaxInterval: 60,
-		AttributeRequests: []im.ConcreteAttributePath{{HasEndpoint: true, Endpoint: 0}},
-	}
-	if done := b.reestablishPeer(context.Background(), k, []subscription.PeerSubscription{rec}, block); len(done) != 0 {
-		t.Fatalf("re-established %v for a peer blocked midway", done)
-	}
-	if !block.has(k) {
-		t.Fatal("the registry fake did not block the peer: the test exercises nothing")
-	}
-	mu.Lock()
-	defer mu.Unlock()
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	if len(closed) != 0 || len(c.sent) != 0 || mgr.Active() != 0 {
-		t.Fatalf("a record of a peer blocked midway was tried: closed %v, %d datagrams sent, %d active", closed, len(c.sent), mgr.Active())
-	}
 }
 
 // TestSigma3WaitTreatsZeroActiveAsDefaultW2B2b: an unset (zero) active
@@ -211,13 +213,15 @@ func (groupPortW2B2b) ReportGroupMessage(groups.GroupMessageEvent) {}
 // undecodable body and fails.
 func TestGroupMessageFromANonInitiatorIsDroppedW2B2b(t *testing.T) {
 	t.Parallel()
-	b := newStartedBridge(t)
-	proto := message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeInvokeRequest, ExchangeID: 1}
-	payload := append(proto.Marshal(), 0xFF) // not TLV
-	b.AttachGroupMessaging(groupPortW2B2b{msg: &groups.Message{Payload: payload, FabricIndex: 1, GroupID: 0x0101}})
-	if err := b.dispatchGroupMessage(context.Background(), []byte{0}, nil); err != nil {
-		t.Fatalf("a non-initiator's group message was read: %v", err)
-	}
+	inBubble(t, func(t *testing.T) {
+		b := newStartedBridge(t)
+		proto := message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeInvokeRequest, ExchangeID: 1}
+		payload := append(proto.Marshal(), 0xFF) // not TLV
+		b.AttachGroupMessaging(groupPortW2B2b{msg: &groups.Message{Payload: payload, FabricIndex: 1, GroupID: 0x0101}})
+		if err := b.dispatchGroupMessage(context.Background(), []byte{0}, nil); err != nil {
+			t.Fatalf("a non-initiator's group message was read: %v", err)
+		}
+	})
 }
 
 // startedResponderW2B2b is a BDX responder that counts the exchanges it
@@ -239,23 +243,25 @@ func (r *startedResponderW2B2b) HandleExchange(context.Context, bdx.Peer, bdx.Me
 // bdx_responder.go:225 (&& → ||: the vendor clause).
 func TestBDXGateLeavesOtherProtocolsW2B2b(t *testing.T) {
 	t.Parallel()
-	b := newStartedBridge(t)
-	attachPASETestPeer(t, b)
-	r := &startedResponderW2B2b{}
-	b.AttachBDXResponder(r)
-	hdr := &message.Header{SessionID: paseTestSessionID, MessageCounter: 5}
-	proto := message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeReadRequest, ExchangeID: 0x5300, Initiator: true}
-	if b.deliverRespondedBDX(context.Background(), hdr, proto, []byte{0x15, 0x18}) {
-		t.Fatal("an Interaction Model message was taken by the BDX responder")
-	}
-	// A BDX message naming the standard vendor explicitly is BDX.
-	proto = message.ProtocolHeader{ProtocolID: bdx.ProtocolID, HasVendorID: true, VendorID: 0, Opcode: 0x01, ExchangeID: 0x5301, Initiator: true}
-	if !b.deliverRespondedBDX(context.Background(), hdr, proto, []byte{0x15, 0x18}) {
-		t.Fatal("a BDX message with vendor id 0 stated was not taken by the BDX responder")
-	}
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	if r.n != 1 {
-		t.Fatalf("the responder was handed %d exchanges, want 1", r.n)
-	}
+	inBubble(t, func(t *testing.T) {
+		b := newStartedBridge(t)
+		attachPASETestPeer(t, b)
+		r := &startedResponderW2B2b{}
+		b.AttachBDXResponder(r)
+		hdr := &message.Header{SessionID: paseTestSessionID, MessageCounter: 5}
+		proto := message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeReadRequest, ExchangeID: 0x5300, Initiator: true}
+		if b.deliverRespondedBDX(context.Background(), hdr, proto, []byte{0x15, 0x18}) {
+			t.Fatal("an Interaction Model message was taken by the BDX responder")
+		}
+		// A BDX message naming the standard vendor explicitly is BDX.
+		proto = message.ProtocolHeader{ProtocolID: bdx.ProtocolID, HasVendorID: true, VendorID: 0, Opcode: 0x01, ExchangeID: 0x5301, Initiator: true}
+		if !b.deliverRespondedBDX(context.Background(), hdr, proto, []byte{0x15, 0x18}) {
+			t.Fatal("a BDX message with vendor id 0 stated was not taken by the BDX responder")
+		}
+		r.mu.Lock()
+		defer r.mu.Unlock()
+		if r.n != 1 {
+			t.Fatalf("the responder was handed %d exchanges, want 1", r.n)
+		}
+	})
 }

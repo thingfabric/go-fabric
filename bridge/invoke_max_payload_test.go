@@ -76,28 +76,30 @@ func TestInvokeCarriesTheExchangeMaxPayload(t *testing.T) {
 // MessageChannel.ts:86-92, MessageExchange.ts:465-469 at db021da0), never
 // below the UDP bound.
 func TestInvokeMaxPayloadSizeFollowsThePeerBound(t *testing.T) {
-	b := newStartedBridgeWithSnapshotter(t, wbEmptySnapshotter)
-	if got := b.invokeMaxPayloadSize(&net.UDPAddr{IP: net.IPv6loopback, Port: 5540}, 1); got != 1178 {
-		t.Fatalf("UDP route: %d, want 1178", got)
-	}
-	var c transport.Conn = &sizedConn{size: 64_000}
-	route := b.routeFor(c)
-	if got := b.invokeMaxPayloadSize(route, 1); got != 64_000-54 {
-		t.Fatalf("connection without a peer bound: %d", got)
-	}
-	b.mu.Lock()
-	prev := b.sessions
-	b.sessions = stubTransports{SessionLookup: prev, sid: 1, trans: 1 << 2, max: 8192}
-	b.mu.Unlock()
-	if got := b.invokeMaxPayloadSize(route, 1); got != 8192-54 {
-		t.Fatalf("peer bound 8192: %d", got)
-	}
-	b.mu.Lock()
-	b.sessions = stubTransports{SessionLookup: prev, sid: 1, trans: 1 << 2, max: 1000}
-	b.mu.Unlock()
-	if got := b.invokeMaxPayloadSize(route, 1); got != 1178 {
-		t.Fatalf("a peer bound below the UDP bound: %d, want 1178", got)
-	}
+	inBubble(t, func(t *testing.T) {
+		b := newStartedBridgeWithSnapshotter(t, wbEmptySnapshotter)
+		if got := b.invokeMaxPayloadSize(&net.UDPAddr{IP: net.IPv6loopback, Port: 5540}, 1); got != 1178 {
+			t.Fatalf("UDP route: %d, want 1178", got)
+		}
+		var c transport.Conn = &sizedConn{size: 64_000}
+		route := b.routeFor(c)
+		if got := b.invokeMaxPayloadSize(route, 1); got != 64_000-54 {
+			t.Fatalf("connection without a peer bound: %d", got)
+		}
+		b.mu.Lock()
+		prev := b.sessions
+		b.sessions = stubTransports{SessionLookup: prev, sid: 1, trans: 1 << 2, max: 8192}
+		b.mu.Unlock()
+		if got := b.invokeMaxPayloadSize(route, 1); got != 8192-54 {
+			t.Fatalf("peer bound 8192: %d", got)
+		}
+		b.mu.Lock()
+		b.sessions = stubTransports{SessionLookup: prev, sid: 1, trans: 1 << 2, max: 1000}
+		b.mu.Unlock()
+		if got := b.invokeMaxPayloadSize(route, 1); got != 1178 {
+			t.Fatalf("a peer bound below the UDP bound: %d, want 1178", got)
+		}
+	})
 }
 
 // TestInitiatedExchangeMaxPayloadSizeFollowsThePeerBound: an exchange over
@@ -112,26 +114,28 @@ func TestInvokeMaxPayloadSizeFollowsThePeerBound(t *testing.T) {
 // MessageExchange.maxPayloadSize subtracts the overhead
 // (MessageExchange.ts:465-469).
 func TestInitiatedExchangeMaxPayloadSizeFollowsThePeerBound(t *testing.T) {
-	b := newStartedBridgeWithSnapshotter(t, wbEmptySnapshotter)
-	if got := (&initiatedSecureExchange{b: b, sessionID: 1, addr: &net.UDPAddr{IP: net.IPv6loopback, Port: 5540}}).MaxPayloadSize(); got != 1178 {
-		t.Fatalf("UDP route: %d, want 1178", got)
-	}
-	var c transport.Conn = &sizedConn{size: 64_000}
-	ex := &initiatedSecureExchange{b: b, sessionID: 1, addr: b.routeFor(c)}
-	if got := ex.MaxPayloadSize(); got != 64_000-54 {
-		t.Fatalf("connection without a peer bound: %d, want %d", got, 64_000-54)
-	}
-	b.mu.Lock()
-	prev := b.sessions
-	b.sessions = stubTransports{SessionLookup: prev, sid: 1, trans: 1 << 2, max: 8192}
-	b.mu.Unlock()
-	if got := ex.MaxPayloadSize(); got != 8192-54 {
-		t.Fatalf("peer bound 8192: %d, want %d", got, 8192-54)
-	}
-	b.mu.Lock()
-	b.sessions = stubTransports{SessionLookup: prev, sid: 1, trans: 1 << 2, max: 1000}
-	b.mu.Unlock()
-	if got := ex.MaxPayloadSize(); got != 1178 {
-		t.Fatalf("a peer bound below the UDP bound: %d, want 1178", got)
-	}
+	inBubble(t, func(t *testing.T) {
+		b := newStartedBridgeWithSnapshotter(t, wbEmptySnapshotter)
+		if got := (&initiatedSecureExchange{b: b, sessionID: 1, addr: &net.UDPAddr{IP: net.IPv6loopback, Port: 5540}}).MaxPayloadSize(); got != 1178 {
+			t.Fatalf("UDP route: %d, want 1178", got)
+		}
+		var c transport.Conn = &sizedConn{size: 64_000}
+		ex := &initiatedSecureExchange{b: b, sessionID: 1, addr: b.routeFor(c)}
+		if got := ex.MaxPayloadSize(); got != 64_000-54 {
+			t.Fatalf("connection without a peer bound: %d, want %d", got, 64_000-54)
+		}
+		b.mu.Lock()
+		prev := b.sessions
+		b.sessions = stubTransports{SessionLookup: prev, sid: 1, trans: 1 << 2, max: 8192}
+		b.mu.Unlock()
+		if got := ex.MaxPayloadSize(); got != 8192-54 {
+			t.Fatalf("peer bound 8192: %d, want %d", got, 8192-54)
+		}
+		b.mu.Lock()
+		b.sessions = stubTransports{SessionLookup: prev, sid: 1, trans: 1 << 2, max: 1000}
+		b.mu.Unlock()
+		if got := ex.MaxPayloadSize(); got != 1178 {
+			t.Fatalf("a peer bound below the UDP bound: %d, want 1178", got)
+		}
+	})
 }

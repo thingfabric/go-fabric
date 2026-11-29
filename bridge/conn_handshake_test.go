@@ -141,83 +141,85 @@ func scOpcodeOf(t *testing.T, msg []byte) uint8 {
 // it; a hold ending closes nothing.
 func TestHandshakeHoldLifecycle(t *testing.T) {
 	t.Parallel()
-	b := newStartedBridgeWithSnapshotter(t, wbEmptySnapshotter)
-	c := &fakeConn{}
-	route := b.routeFor(c)
-	r, ok := route.(*connRoute)
-	if !ok {
-		t.Fatalf("route %T", route)
-	}
-	held := func() int {
+	inBubble(t, func(t *testing.T) {
+		b := newStartedBridgeWithSnapshotter(t, wbEmptySnapshotter)
+		c := &fakeConn{}
+		route := b.routeFor(c)
+		r, ok := route.(*connRoute)
+		if !ok {
+			t.Fatalf("route %T", route)
+		}
+		held := func() int {
+			b.routeBindMu.Lock()
+			defer b.routeBindMu.Unlock()
+			return r.liveHandshakesLocked(time.Now())
+		}
+		failure := mrp.EncodeStatusReport(mrp.SCStatusGeneralFailure, uint32(mrp.SecureChannelProtocolID), mrp.SCStatusProtocolInvalidParameter, nil)
+
+		b.holdHandshake(route, onExchange(1), false)
+		b.holdHandshake(route, onExchange(1), false) // a retransmitted Sigma1 counts once
+		b.settleHandshake(route, onExchange(1), nil, mrp.SCOpcodeSigma2, []byte{1}, nil)
+		b.settleHandshake(route, onExchange(1), nil, 0, nil, sigma.ErrSessionState)
+		b.settleHandshake(route, onExchange(1), nil, 0, nil, spake2.ErrSessionState)
+		if n := held(); n != 1 {
+			t.Fatalf("%d holds after a continuing and two replayed steps, want 1", n)
+		}
+		b.settleHandshake(route, onExchange(1), nil, mrp.SCOpcodeStatusReport, failure, nil)
+		b.holdHandshake(route, onExchange(2), false)
+		b.settleHandshake(route, onExchange(2), nil, 0, nil, errors.New("decode"))
+		b.holdHandshake(route, onExchange(3), false)
+		b.ForgetSigma1Replied(onExchange(3))
+		if n := held(); n != 0 {
+			t.Fatalf("%d holds after failures and an eviction, want 0", n)
+		}
+
+		// The peer's failure StatusReport on the handshake's exchange.
+		b.holdHandshake(route, HandshakeKey{InitiatorNodeID: 0x5A5A, ExchangeID: 4}, true)
+		hdr := &message.Header{SessionID: 0, MessageCounter: 9, HasSourceNodeID: true, SourceNodeID: 0x5A5A}
+		if err := b.dispatchSecureChannel(route, hdr, scProto(mrp.SCOpcodeStatusReport, 4, false, 0), failure); err != nil {
+			t.Fatal(err)
+		}
+		if n := held(); n != 0 {
+			t.Fatalf("%d holds after the peer's failure report, want 0", n)
+		}
+
+		// A resume establishes at once; without a named session the hold
+		// just ends.
+		b.holdHandshake(route, onExchange(5), false)
+		b.settleHandshake(route, onExchange(5), nil, mrp.SCOpcodeSigma2Resume, []byte{1}, nil)
+		if n := held(); n != 0 {
+			t.Fatalf("%d holds after a resume, want 0", n)
+		}
+
+		// A PASE hold past the pairing timeout no longer counts; a CASE one
+		// still does.
 		b.routeBindMu.Lock()
-		defer b.routeBindMu.Unlock()
-		return r.liveHandshakesLocked(time.Now())
-	}
-	failure := mrp.EncodeStatusReport(mrp.SCStatusGeneralFailure, uint32(mrp.SecureChannelProtocolID), mrp.SCStatusProtocolInvalidParameter, nil)
+		r.handshakes = map[uint16]handshakeHold{
+			6: {pase: true, since: time.Now().Add(-pasePairingTimeout - time.Second)},
+			7: {pase: false, since: time.Now().Add(-pasePairingTimeout - time.Second)},
+		}
+		b.routeBindMu.Unlock()
+		if n := held(); n != 1 {
+			t.Fatalf("%d live holds, want the CASE one", n)
+		}
 
-	b.holdHandshake(route, onExchange(1), false)
-	b.holdHandshake(route, onExchange(1), false) // a retransmitted Sigma1 counts once
-	b.settleHandshake(route, onExchange(1), nil, mrp.SCOpcodeSigma2, []byte{1}, nil)
-	b.settleHandshake(route, onExchange(1), nil, 0, nil, sigma.ErrSessionState)
-	b.settleHandshake(route, onExchange(1), nil, 0, nil, spake2.ErrSessionState)
-	if n := held(); n != 1 {
-		t.Fatalf("%d holds after a continuing and two replayed steps, want 1", n)
-	}
-	b.settleHandshake(route, onExchange(1), nil, mrp.SCOpcodeStatusReport, failure, nil)
-	b.holdHandshake(route, onExchange(2), false)
-	b.settleHandshake(route, onExchange(2), nil, 0, nil, errors.New("decode"))
-	b.holdHandshake(route, onExchange(3), false)
-	b.ForgetSigma1Replied(onExchange(3))
-	if n := held(); n != 0 {
-		t.Fatalf("%d holds after failures and an eviction, want 0", n)
-	}
+		// The last session goes while the CASE hold is live: the route stays.
+		b.bindSessionRoute(0x0901, route)
+		b.unbindSessionRoute(0x0901)
+		b.routeBindMu.Lock()
+		sessions := r.sessions
+		b.routeBindMu.Unlock()
+		if sessions != 0 {
+			t.Fatalf("route counts %d sessions", sessions)
+		}
 
-	// The peer's failure StatusReport on the handshake's exchange.
-	b.holdHandshake(route, HandshakeKey{InitiatorNodeID: 0x5A5A, ExchangeID: 4}, true)
-	hdr := &message.Header{SessionID: 0, MessageCounter: 9, HasSourceNodeID: true, SourceNodeID: 0x5A5A}
-	if err := b.dispatchSecureChannel(route, hdr, scProto(mrp.SCOpcodeStatusReport, 4, false, 0), failure); err != nil {
-		t.Fatal(err)
-	}
-	if n := held(); n != 0 {
-		t.Fatalf("%d holds after the peer's failure report, want 0", n)
-	}
-
-	// A resume establishes at once; without a named session the hold
-	// just ends.
-	b.holdHandshake(route, onExchange(5), false)
-	b.settleHandshake(route, onExchange(5), nil, mrp.SCOpcodeSigma2Resume, []byte{1}, nil)
-	if n := held(); n != 0 {
-		t.Fatalf("%d holds after a resume, want 0", n)
-	}
-
-	// A PASE hold past the pairing timeout no longer counts; a CASE one
-	// still does.
-	b.routeBindMu.Lock()
-	r.handshakes = map[uint16]handshakeHold{
-		6: {pase: true, since: time.Now().Add(-pasePairingTimeout - time.Second)},
-		7: {pase: false, since: time.Now().Add(-pasePairingTimeout - time.Second)},
-	}
-	b.routeBindMu.Unlock()
-	if n := held(); n != 1 {
-		t.Fatalf("%d live holds, want the CASE one", n)
-	}
-
-	// The last session goes while the CASE hold is live: the route stays.
-	b.bindSessionRoute(0x0901, route)
-	b.unbindSessionRoute(0x0901)
-	b.routeBindMu.Lock()
-	sessions := r.sessions
-	b.routeBindMu.Unlock()
-	if sessions != 0 {
-		t.Fatalf("route counts %d sessions", sessions)
-	}
-
-	// Over UDP nothing is held.
-	udp := loopbackSrc()
-	b.holdHandshake(udp, onExchange(8), false)
-	b.settleHandshake(udp, onExchange(8), nil, mrp.SCOpcodeStatusReport, failure, nil)
-	b.releaseHandshake(udp, onExchange(8))
-	b.releaseHandshake(nil, onExchange(8))
+		// Over UDP nothing is held.
+		udp := loopbackSrc()
+		b.holdHandshake(udp, onExchange(8), false)
+		b.settleHandshake(udp, onExchange(8), nil, mrp.SCOpcodeStatusReport, failure, nil)
+		b.releaseHandshake(udp, onExchange(8))
+		b.releaseHandshake(nil, onExchange(8))
+	})
 }
 
 // TestAdaptersNameTheirEstablishedSession: the CASE and PASE adapters name
@@ -250,27 +252,29 @@ func TestAdaptersNameTheirEstablishedSession(t *testing.T) {
 // connection.
 func TestSuccessStatusReportKeepsTheHandshakeHold(t *testing.T) {
 	t.Parallel()
-	b := newStartedBridgeWithSnapshotter(t, wbEmptySnapshotter)
-	route := b.routeFor(&fakeConn{})
-	r, ok := route.(*connRoute)
-	if !ok {
-		t.Fatalf("route %T", route)
-	}
-	held := func() int {
-		b.routeBindMu.Lock()
-		defer b.routeBindMu.Unlock()
-		return r.liveHandshakesLocked(time.Now())
-	}
-	key := HandshakeKey{InitiatorNodeID: 0x5A5B, ExchangeID: 4}
-	b.holdHandshake(route, key, false)
-	hdr := &message.Header{SessionID: 0, MessageCounter: 9, HasSourceNodeID: true, SourceNodeID: key.InitiatorNodeID}
-	success := mrp.EncodeStatusReport(mrp.SCStatusGeneralSuccess, uint32(mrp.SecureChannelProtocolID), mrp.SCStatusProtocolSessionEstablishmentSuccess, nil)
-	if err := b.dispatchSecureChannel(route, hdr, scProto(mrp.SCOpcodeStatusReport, key.ExchangeID, false, 0), success); err != nil {
-		t.Fatal(err)
-	}
-	if n := held(); n != 1 {
-		t.Fatalf("%d holds after the peer's success report, want 1", n)
-	}
+	inBubble(t, func(t *testing.T) {
+		b := newStartedBridgeWithSnapshotter(t, wbEmptySnapshotter)
+		route := b.routeFor(&fakeConn{})
+		r, ok := route.(*connRoute)
+		if !ok {
+			t.Fatalf("route %T", route)
+		}
+		held := func() int {
+			b.routeBindMu.Lock()
+			defer b.routeBindMu.Unlock()
+			return r.liveHandshakesLocked(time.Now())
+		}
+		key := HandshakeKey{InitiatorNodeID: 0x5A5B, ExchangeID: 4}
+		b.holdHandshake(route, key, false)
+		hdr := &message.Header{SessionID: 0, MessageCounter: 9, HasSourceNodeID: true, SourceNodeID: key.InitiatorNodeID}
+		success := mrp.EncodeStatusReport(mrp.SCStatusGeneralSuccess, uint32(mrp.SecureChannelProtocolID), mrp.SCStatusProtocolSessionEstablishmentSuccess, nil)
+		if err := b.dispatchSecureChannel(route, hdr, scProto(mrp.SCOpcodeStatusReport, key.ExchangeID, false, 0), success); err != nil {
+			t.Fatal(err)
+		}
+		if n := held(); n != 1 {
+			t.Fatalf("%d holds after the peer's success report, want 1", n)
+		}
+	})
 }
 
 // TestPASEHoldCountsUntilItsTimeoutPasses: a PASE handshake's TCP hold

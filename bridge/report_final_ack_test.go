@@ -27,52 +27,54 @@ import (
 // ran out.
 func TestReportStatusResponseAckedAtOnce(t *testing.T) {
 	t.Parallel()
-	const sessionID uint16 = 78
-	b, nw := newStartedBridgeNet(t)
-	b.AttachAckTracker(mrp.NewAckTracker(time.Hour))
-	mgr := subscription.NewManager(subscription.Config{}, nil, nil)
-	b.AttachSubscriptionManager(mgr)
-	peerConn, peerSess, peerAddr := chunkTestPeer(t, b, nw, sessionID)
+	inBubble(t, func(t *testing.T) {
+		const sessionID uint16 = 78
+		b, nw := newStartedBridgeNet(t)
+		b.AttachAckTracker(mrp.NewAckTracker(time.Hour))
+		mgr := subscription.NewManager(subscription.Config{}, nil, nil)
+		b.AttachSubscriptionManager(mgr)
+		peerConn, peerSess, peerAddr := chunkTestPeer(t, b, nw, sessionID)
 
-	paths := []im.ConcreteAttributePath{
-		{Endpoint: 0, Cluster: 0x001D, Attribute: 0x0000, HasEndpoint: true, HasCluster: true, HasAttribute: true},
-	}
-	sub, err := mgr.Subscribe(subscription.SubscribeArgs{
-		SessionID: sessionID, MinIntervalFloor: 1, MaxIntervalCeiling: 60, AttributePaths: paths,
-	})
-	if err != nil {
-		t.Fatalf("Subscribe: %v", err)
-	}
-	b.routing.subTargets.Store(sub.ID, subTarget{
-		src: peerAddr, hasPeerSourceNodeID: true, peerSourceNodeID: 0xBBBB4444,
-		exchangeID: 19, sessionID: sessionID, peerInitiator: true,
-	})
+		paths := []im.ConcreteAttributePath{
+			{Endpoint: 0, Cluster: 0x001D, Attribute: 0x0000, HasEndpoint: true, HasCluster: true, HasAttribute: true},
+		}
+		sub, err := mgr.Subscribe(subscription.SubscribeArgs{
+			SessionID: sessionID, MinIntervalFloor: 1, MaxIntervalCeiling: 60, AttributePaths: paths,
+		})
+		if err != nil {
+			t.Fatalf("Subscribe: %v", err)
+		}
+		b.routing.subTargets.Store(sub.ID, subTarget{
+			src: peerAddr, hasPeerSourceNodeID: true, peerSourceNodeID: 0xBBBB4444,
+			exchangeID: 19, sessionID: sessionID, peerInitiator: true,
+		})
 
-	b.reportSubscription(context.Background(), sub, paths)
-	proto, _, ok := readOneIMDatagram(t, peerConn, peerSess, time.Second)
-	if !ok || !proto.Initiator {
-		t.Fatalf("no bridge-initiated report reached the peer (%v, %+v)", ok, proto)
-	}
-	body, err := EncodeStatusResponse(im.StatusResponse{Status: im.StatusSuccess})
-	if err != nil {
-		t.Fatal(err)
-	}
-	reportCounter, ok := pendingCounterOfExchange(b, sessionID, proto.ExchangeID)
-	if !ok {
-		t.Fatal("the report does not wait for its acknowledgement")
-	}
-	datagram := encryptIMFromPeer(t, peerSess, sessionID, message.ProtocolHeader{
-		Opcode: im.OpcodeStatusResponse, ExchangeID: proto.ExchangeID, Initiator: false, NeedsAck: true,
-		HasAck: true, AckCounter: reportCounter,
-	}, body)
-	if err := b.dispatch(context.Background(), datagram, peerAddr); err != nil {
-		t.Fatalf("dispatch: %v", err)
-	}
-	ack, _, ok := readOneIMDatagram(t, peerConn, peerSess, time.Second)
-	if !ok {
-		t.Fatal("the StatusResponse ending the report exchange was not acknowledged")
-	}
-	if ack.ProtocolID != mrp.SecureChannelProtocolID || ack.Opcode != mrp.StandaloneAckOpcode || !ack.HasAck || ack.ExchangeID != proto.ExchangeID {
-		t.Fatalf("got %+v, want a standalone ack on exchange %d", ack, proto.ExchangeID)
-	}
+		b.reportSubscription(context.Background(), sub, paths)
+		proto, _, ok := readOneIMDatagram(t, peerConn, peerSess, time.Second)
+		if !ok || !proto.Initiator {
+			t.Fatalf("no bridge-initiated report reached the peer (%v, %+v)", ok, proto)
+		}
+		body, err := EncodeStatusResponse(im.StatusResponse{Status: im.StatusSuccess})
+		if err != nil {
+			t.Fatal(err)
+		}
+		reportCounter, ok := pendingCounterOfExchange(b, sessionID, proto.ExchangeID)
+		if !ok {
+			t.Fatal("the report does not wait for its acknowledgement")
+		}
+		datagram := encryptIMFromPeer(t, peerSess, sessionID, message.ProtocolHeader{
+			Opcode: im.OpcodeStatusResponse, ExchangeID: proto.ExchangeID, Initiator: false, NeedsAck: true,
+			HasAck: true, AckCounter: reportCounter,
+		}, body)
+		if err := b.dispatch(context.Background(), datagram, peerAddr); err != nil {
+			t.Fatalf("dispatch: %v", err)
+		}
+		ack, _, ok := readOneIMDatagram(t, peerConn, peerSess, time.Second)
+		if !ok {
+			t.Fatal("the StatusResponse ending the report exchange was not acknowledged")
+		}
+		if ack.ProtocolID != mrp.SecureChannelProtocolID || ack.Opcode != mrp.StandaloneAckOpcode || !ack.HasAck || ack.ExchangeID != proto.ExchangeID {
+			t.Fatalf("got %+v, want a standalone ack on exchange %d", ack, proto.ExchangeID)
+		}
+	})
 }

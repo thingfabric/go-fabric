@@ -73,36 +73,42 @@ func TestNoopCaseHandler_ProcessSigma2Resume(t *testing.T) {
 
 func TestResolveCaseHandler_NoProvider_ReturnsSingleton(t *testing.T) {
 	t.Parallel()
-	b := newStartedBridge(t)
-	singleton := &recordingCaseHandler{}
-	b.AttachCaseHandler(singleton)
-	h := b.resolveCaseHandler(onExchange(1))
-	if h != singleton {
-		t.Errorf("expected singleton, got %T", h)
-	}
+	inBubble(t, func(t *testing.T) {
+		b := newStartedBridge(t)
+		singleton := &recordingCaseHandler{}
+		b.AttachCaseHandler(singleton)
+		h := b.resolveCaseHandler(onExchange(1))
+		if h != singleton {
+			t.Errorf("expected singleton, got %T", h)
+		}
+	})
 }
 
 func TestResolveCaseHandler_ProviderOverridesSingleton(t *testing.T) {
 	t.Parallel()
-	b := newStartedBridge(t)
-	singleton := &recordingCaseHandler{}
-	b.AttachCaseHandler(singleton)
-	fromProvider := &recordingCaseHandler{}
-	b.AttachCaseHandlerProvider(func(_ HandshakeKey) CaseHandler { return fromProvider })
-	h := b.resolveCaseHandler(onExchange(1))
-	if h != fromProvider {
-		t.Errorf("expected provider result, got %T", h)
-	}
+	inBubble(t, func(t *testing.T) {
+		b := newStartedBridge(t)
+		singleton := &recordingCaseHandler{}
+		b.AttachCaseHandler(singleton)
+		fromProvider := &recordingCaseHandler{}
+		b.AttachCaseHandlerProvider(func(_ HandshakeKey) CaseHandler { return fromProvider })
+		h := b.resolveCaseHandler(onExchange(1))
+		if h != fromProvider {
+			t.Errorf("expected provider result, got %T", h)
+		}
+	})
 }
 
 func TestResolveCaseHandler_ProviderReturningNilFallsBack(t *testing.T) {
 	t.Parallel()
-	b := newStartedBridge(t)
-	singleton := &recordingCaseHandler{}
-	b.AttachCaseHandler(singleton)
-	b.AttachCaseHandlerProvider(func(_ HandshakeKey) CaseHandler { return nil })
-	h := b.resolveCaseHandler(onExchange(1))
-	if h != singleton {
-		t.Errorf("nil provider result: expected singleton fallback, got %T", h)
-	}
+	inBubble(t, func(t *testing.T) {
+		b := newStartedBridge(t)
+		singleton := &recordingCaseHandler{}
+		b.AttachCaseHandler(singleton)
+		b.AttachCaseHandlerProvider(func(_ HandshakeKey) CaseHandler { return nil })
+		h := b.resolveCaseHandler(onExchange(1))
+		if h != singleton {
+			t.Errorf("nil provider result: expected singleton fallback, got %T", h)
+		}
+	})
 }

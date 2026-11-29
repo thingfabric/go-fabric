@@ -23,69 +23,71 @@ import (
 // handshake, take no record's or adapter's place, and the handshake the
 // Sigma1 came from completes (review II, R2-P6-sec-0301, N4-f3-2).
 func TestReplayedSigma1UnderOtherKeysEndsNoHandshake(t *testing.T) {
-	r := newUnsecuredRig(t)
-	root, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
-	if err != nil {
-		t.Fatal(err)
-	}
-	rootPub := elliptic.Marshal(elliptic.P256(), root.X, root.Y) //nolint:staticcheck // the tests' encoding of the root key
-	ipk := newCaseTestIPK(t)
-	ours := newCaseTestIdentity(t, 0xBBBB, 1, ipk)
-	established := 0
-	next := uint16(0x2001)
-	provider := NewPerExchangeCaseProvider(func() *CaseAdapter {
-		responder := sigma.NewResponder(ours, caseTestVerifier{}, next)
-		next++
-		responder.SetIdentityResolver(oneFabricResolver{ours: ours, rootPub: rootPub})
-		a := NewCaseAdapter(responder)
-		a.SetOnSessionEstablished(func(sigma.SessionKeys, uint16) error { established++; return nil })
-		return a
-	})
-	provider.SetOnEvict(r.b.ForgetSigma1Replied)
-	r.b.AttachCaseHandlerProvider(provider.Resolve)
-
-	victim := newPipelinePeer(t, r.b, r.net, 0x1111)
-	ini, err := sigma.NewPeerInitiator(sigma.InitiatorConfig{
-		Identity: newCaseTestIdentity(t, 0xAAAA, 1, ipk), Verifier: caseTestVerifier{},
-		SessionID: 0x1002, PeerNodeID: 0xBBBB, RootPublicKey: rootPub,
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	s1, err := ini.GenerateSigma1()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := victim.send(mrp.SCOpcodeSigma1, 0x0300, s1, nil); err != nil {
-		t.Fatal(err)
-	}
-	s2, c2, _ := victim.recv(mrp.SCOpcodeSigma2, "Sigma2")
-	s3, err := ini.ProcessSigma2Bytes(s2)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	attacker := newPipelinePeer(t, r.b, r.net, 0)
-	for i := range maxCaseHandshakes {
-		attacker.nodeID = uint64(0x66600000 + i)
-		if err := attacker.send(mrp.SCOpcodeSigma1, uint16(0x4000+i), s1, nil); err != nil {
-			t.Fatalf("replay %d: %v", i, err)
+	inBubble(t, func(t *testing.T) {
+		r := newUnsecuredRig(t)
+		root, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+		if err != nil {
+			t.Fatal(err)
 		}
-	}
-	attacker.none(300*time.Millisecond, "a captured Sigma1 sent again under other keys")
-	r.b.mu.RLock()
-	records := len(r.b.sigma1Replied)
-	r.b.mu.RUnlock()
-	if records != 1 || provider.Active() != 1 {
-		t.Fatalf("after %d replays: %d records, %d adapters; want the victim's alone", maxCaseHandshakes, records, provider.Active())
-	}
-	if err := victim.send(mrp.SCOpcodeSigma3, 0x0300, s3, &c2); err != nil {
-		t.Fatalf("the victim's Sigma3: %v", err)
-	}
-	victim.recv(mrp.SCOpcodeStatusReport, "the victim's success report")
-	if established != 1 {
-		t.Fatalf("sessions established for the victim: %d, want 1", established)
-	}
+		rootPub := elliptic.Marshal(elliptic.P256(), root.X, root.Y) //nolint:staticcheck // the tests' encoding of the root key
+		ipk := newCaseTestIPK(t)
+		ours := newCaseTestIdentity(t, 0xBBBB, 1, ipk)
+		established := 0
+		next := uint16(0x2001)
+		provider := NewPerExchangeCaseProvider(func() *CaseAdapter {
+			responder := sigma.NewResponder(ours, caseTestVerifier{}, next)
+			next++
+			responder.SetIdentityResolver(oneFabricResolver{ours: ours, rootPub: rootPub})
+			a := NewCaseAdapter(responder)
+			a.SetOnSessionEstablished(func(sigma.SessionKeys, uint16) error { established++; return nil })
+			return a
+		})
+		provider.SetOnEvict(r.b.ForgetSigma1Replied)
+		r.b.AttachCaseHandlerProvider(provider.Resolve)
+
+		victim := newPipelinePeer(t, r.b, r.net, 0x1111)
+		ini, err := sigma.NewPeerInitiator(sigma.InitiatorConfig{
+			Identity: newCaseTestIdentity(t, 0xAAAA, 1, ipk), Verifier: caseTestVerifier{},
+			SessionID: 0x1002, PeerNodeID: 0xBBBB, RootPublicKey: rootPub,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		s1, err := ini.GenerateSigma1()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := victim.send(mrp.SCOpcodeSigma1, 0x0300, s1, nil); err != nil {
+			t.Fatal(err)
+		}
+		s2, c2, _ := victim.recv(mrp.SCOpcodeSigma2, "Sigma2")
+		s3, err := ini.ProcessSigma2Bytes(s2)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		attacker := newPipelinePeer(t, r.b, r.net, 0)
+		for i := range maxCaseHandshakes {
+			attacker.nodeID = uint64(0x66600000 + i)
+			if err := attacker.send(mrp.SCOpcodeSigma1, uint16(0x4000+i), s1, nil); err != nil {
+				t.Fatalf("replay %d: %v", i, err)
+			}
+		}
+		attacker.none(300*time.Millisecond, "a captured Sigma1 sent again under other keys")
+		r.b.mu.RLock()
+		records := len(r.b.sigma1Replied)
+		r.b.mu.RUnlock()
+		if records != 1 || provider.Active() != 1 {
+			t.Fatalf("after %d replays: %d records, %d adapters; want the victim's alone", maxCaseHandshakes, records, provider.Active())
+		}
+		if err := victim.send(mrp.SCOpcodeSigma3, 0x0300, s3, &c2); err != nil {
+			t.Fatalf("the victim's Sigma3: %v", err)
+		}
+		victim.recv(mrp.SCOpcodeStatusReport, "the victim's success report")
+		if established != 1 {
+			t.Fatalf("sessions established for the victim: %d, want 1", established)
+		}
+	})
 }
 
 // TestCaseProviderEvictsOnlyForAHandshakeThatBegan: a provider at its bound

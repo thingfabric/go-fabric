@@ -100,25 +100,27 @@ func TestInitiatedExchangeIgnoresPeerInitiatedCollision(t *testing.T) {
 // says the peer opened the exchange, or when it comes on a secure session.
 func TestInitiatedHandshakeIgnoresPeerInitiatedCollision(t *testing.T) {
 	t.Parallel()
-	r := newUnsecuredRig(t)
-	h := startInitiatedHandshake(t, r)
-	for _, c := range []struct {
-		name      string
-		sessionID uint16
-		initiator bool
-	}{{"initiator direction", 0, true}, {"secure session", 0x0101, false}} {
-		hdr := &message.Header{SessionID: c.sessionID, MessageCounter: 77, DestSize: message.DestNodeID, DestNodeID: h.sigma1.SourceNodeID}
-		proto := message.ProtocolHeader{
-			Opcode: mrp.SCOpcodeSigma2, ExchangeID: h.exchange.ExchangeID, ProtocolID: mrp.SecureChannelProtocolID,
-			Initiator: c.initiator,
+	inBubble(t, func(t *testing.T) {
+		r := newUnsecuredRig(t)
+		h := startInitiatedHandshake(t, r)
+		for _, c := range []struct {
+			name      string
+			sessionID uint16
+			initiator bool
+		}{{"initiator direction", 0, true}, {"secure session", 0x0101, false}} {
+			hdr := &message.Header{SessionID: c.sessionID, MessageCounter: 77, DestSize: message.DestNodeID, DestNodeID: h.sigma1.SourceNodeID}
+			proto := message.ProtocolHeader{
+				Opcode: mrp.SCOpcodeSigma2, ExchangeID: h.exchange.ExchangeID, ProtocolID: mrp.SecureChannelProtocolID,
+				Initiator: c.initiator,
+			}
+			if r.b.deliverInitiatedSecureChannel(hdr, proto, []byte{0xFF}) {
+				t.Errorf("%s: the hook took the message", c.name)
+			}
 		}
-		if r.b.deliverInitiatedSecureChannel(hdr, proto, []byte{0xFF}) {
-			t.Errorf("%s: the hook took the message", c.name)
+		select {
+		case err := <-h.done:
+			t.Fatalf("the handshake ended on a message that was not its: %v", err)
+		default: // the hook hands over before it returns: nothing to wait for
 		}
-	}
-	select {
-	case err := <-h.done:
-		t.Fatalf("the handshake ended on a message that was not its: %v", err)
-	default: // the hook hands over before it returns: nothing to wait for
-	}
+	})
 }

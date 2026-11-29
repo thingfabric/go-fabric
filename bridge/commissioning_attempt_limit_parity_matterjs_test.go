@@ -360,22 +360,24 @@ func TestCommissioningAttemptLimitPASEFailureParity(t *testing.T) {
 	t.Parallel()
 	t.Run("counts a failed PASE pairing as a failed commissioning attempt", func(t *testing.T) {
 		t.Parallel()
-		r := newAttemptRig(t, newStartedBridge(t))
-		r.openOwn(t)
-		a := NewPaseAdapterWithFactory(newVerifierFactory(t, nil))
-		a.SetPBKDFParams(failureCountTestIterations, failureCountTestSalt(), 1)
-		r.b.AttachPaseHandler(a)
-		reqBytes := buildTestPBKDFParamRequestPasscodeID(t, bytes.Repeat([]byte{0x22}, spake2.PBKDFRandomSize), 5)
-		_ = r.b.dispatchSecureChannel(loopbackSrc(), scHdr(), scProto(mrp.SCOpcodePBKDFParamRequest, 7, false, 0), reqBytes)
-		if got := r.attempts(); got != 1 {
-			t.Fatalf("failed attempts = %d, want 1", got)
-		}
-		if got := r.m.counter(contract.MetricPASEFailures); got != 1 {
-			t.Fatalf("MetricPASEFailures = %d, want 1", got)
-		}
-		if !r.w.IsOpen() {
-			t.Fatal("window closed by one failed pairing")
-		}
+		inBubble(t, func(t *testing.T) {
+			r := newAttemptRig(t, newStartedBridge(t))
+			r.openOwn(t)
+			a := NewPaseAdapterWithFactory(newVerifierFactory(t, nil))
+			a.SetPBKDFParams(failureCountTestIterations, failureCountTestSalt(), 1)
+			r.b.AttachPaseHandler(a)
+			reqBytes := buildTestPBKDFParamRequestPasscodeID(t, bytes.Repeat([]byte{0x22}, spake2.PBKDFRandomSize), 5)
+			_ = r.b.dispatchSecureChannel(loopbackSrc(), scHdr(), scProto(mrp.SCOpcodePBKDFParamRequest, 7, false, 0), reqBytes)
+			if got := r.attempts(); got != 1 {
+				t.Fatalf("failed attempts = %d, want 1", got)
+			}
+			if got := r.m.counter(contract.MetricPASEFailures); got != 1 {
+				t.Fatalf("MetricPASEFailures = %d, want 1", got)
+			}
+			if !r.w.IsOpen() {
+				t.Fatal("window closed by one failed pairing")
+			}
+		})
 	})
 }
 

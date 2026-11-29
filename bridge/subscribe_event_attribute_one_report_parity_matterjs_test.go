@@ -89,84 +89,86 @@ func readReportData(t *testing.T, peerConn deadlineConn, peerSess *channel.Sessi
 
 func TestEventAndAttributeChangeDueTogetherAreOneReportData(t *testing.T) {
 	t.Parallel()
-	const sessionID uint16 = 79
-	b, nw := newStartedBridgeWithSnapshotterNet(t, manyTempSensorsSnapshotterForTest())
-	peerConn, peerSess, peerAddr := chunkTestPeer(t, b, nw, sessionID)
+	inBubble(t, func(t *testing.T) {
+		const sessionID uint16 = 79
+		b, nw := newStartedBridgeWithSnapshotterNet(t, manyTempSensorsSnapshotterForTest())
+		peerConn, peerSess, peerAddr := chunkTestPeer(t, b, nw, sessionID)
 
-	var attrPath im.ConcreteAttributePath
-	for _, ep := range b.Topology().Endpoints {
-		if ep != nil && !ep.IsRoot() && !ep.IsAggregator() {
-			if paths := endpointpkg.ReportablePaths(ep); len(paths) > 0 {
-				attrPath = paths[0]
-				break
+		var attrPath im.ConcreteAttributePath
+		for _, ep := range b.Topology().Endpoints {
+			if ep != nil && !ep.IsRoot() && !ep.IsAggregator() {
+				if paths := endpointpkg.ReportablePaths(ep); len(paths) > 0 {
+					attrPath = paths[0]
+					break
+				}
 			}
 		}
-	}
-	if !attrPath.HasAttribute {
-		t.Fatal("the topology has no reportable attribute")
-	}
+		if !attrPath.HasAttribute {
+			t.Fatal("the topology has no reportable attribute")
+		}
 
-	m := subscription.NewManager(subscription.Config{}, nil, nil)
-	b.AttachSubscriptionManager(m)
-	sub, err := m.Subscribe(subscription.SubscribeArgs{
-		FabricIndex: 1, PeerNodeID: 0xBBBB4444, SessionID: sessionID,
-		MinIntervalFloor: 1, MaxIntervalCeiling: 60,
-		AttributePaths: []im.ConcreteAttributePath{attrPath},
-		// One wildcard path with the subscriber's isUrgent flag, as Apple's
-		// MTRDevice subscribes.
-		EventPaths: []im.ConcreteEventPath{{IsUrgent: true}},
+		m := subscription.NewManager(subscription.Config{}, nil, nil)
+		b.AttachSubscriptionManager(m)
+		sub, err := m.Subscribe(subscription.SubscribeArgs{
+			FabricIndex: 1, PeerNodeID: 0xBBBB4444, SessionID: sessionID,
+			MinIntervalFloor: 1, MaxIntervalCeiling: 60,
+			AttributePaths: []im.ConcreteAttributePath{attrPath},
+			// One wildcard path with the subscriber's isUrgent flag, as Apple's
+			// MTRDevice subscribes.
+			EventPaths: []im.ConcreteEventPath{{IsUrgent: true}},
+		})
+		if err != nil {
+			t.Fatalf("Subscribe: %v", err)
+		}
+		b.routing.subTargets.Store(sub.ID, subTarget{
+			pase: true, // a PASE subscriber: the report is not ACL-gated
+			src:  peerAddr, hasPeerSourceNodeID: true, peerSourceNodeID: 0xBBBB4444,
+			exchangeID: 31, sessionID: sessionID, peerInitiator: true,
+		})
+		t0 := time.Now()
+		sub.TouchLastReport(t0)
+
+		// A critical event and an attribute change, 200 ms after the last report.
+		b.EmitEvent(attrPath.Endpoint, 0x003B, 0x01, uint8(1), contract.EventPriority(im.EventPriorityCritical))
+		m.OnAttributeChanged(attrPath)
+
+		m.Tick(context.Background(), t0.Add(200*time.Millisecond))
+		if got, ok := readReportData(t, peerConn, peerSess, 300*time.Millisecond); ok {
+			t.Fatalf("a report inside MinIntervalFloor: %d attribute and %d event reports; a critical event does not pass the floor", len(got.Reports), len(got.EventReports))
+		}
+
+		// The report's reporter holds the tick until the peer's
+		// StatusResponse settles it ([Bridge.deliverOngoingReport]): the
+		// test answers it once it has read the report.
+		ticked := make(chan struct{})
+		go func() {
+			defer close(ticked)
+			m.Tick(context.Background(), t0.Add(time.Second))
+		}()
+		got, ok := readReportData(t, peerConn, peerSess, 5*time.Second)
+		if !ok {
+			t.Fatal("no report when the floor ended")
+		}
+		answerOngoingReport(t, b, sessionID, im.StatusSuccess)
+		<-ticked
+		if !got.HasSubscription || got.SubscriptionID != sub.ID {
+			t.Fatalf("report of subscription %d (present %v), want %d", got.SubscriptionID, got.HasSubscription, sub.ID)
+		}
+		if len(got.Reports) != 1 || got.Reports[0].Path.Endpoint != attrPath.Endpoint || got.Reports[0].Path.Cluster != attrPath.Cluster || got.Reports[0].Path.Attribute != attrPath.Attribute {
+			t.Fatalf("attribute reports = %+v, want the one changed path %+v", got.Reports, attrPath)
+		}
+		if len(got.EventReports) != 1 || got.EventReports[0].Path.Cluster != 0x003B || got.EventReports[0].Path.Event != 0x01 {
+			t.Fatalf("event reports = %+v, want the one event in the same ReportData", got.EventReports)
+		}
+		if got.SuppressResponse {
+			t.Error("SuppressResponse set on a report that carries data")
+		}
+
+		// Nothing is left: no second ReportData a tick or a floor later.
+		m.Tick(context.Background(), t0.Add(time.Second+250*time.Millisecond))
+		m.Tick(context.Background(), t0.Add(2*time.Second+250*time.Millisecond))
+		if again, ok := readReportData(t, peerConn, peerSess, 300*time.Millisecond); ok {
+			t.Fatalf("a second report followed: %d attribute and %d event reports", len(again.Reports), len(again.EventReports))
+		}
 	})
-	if err != nil {
-		t.Fatalf("Subscribe: %v", err)
-	}
-	b.routing.subTargets.Store(sub.ID, subTarget{
-		pase: true, // a PASE subscriber: the report is not ACL-gated
-		src:  peerAddr, hasPeerSourceNodeID: true, peerSourceNodeID: 0xBBBB4444,
-		exchangeID: 31, sessionID: sessionID, peerInitiator: true,
-	})
-	t0 := time.Now()
-	sub.TouchLastReport(t0)
-
-	// A critical event and an attribute change, 200 ms after the last report.
-	b.EmitEvent(attrPath.Endpoint, 0x003B, 0x01, uint8(1), contract.EventPriority(im.EventPriorityCritical))
-	m.OnAttributeChanged(attrPath)
-
-	m.Tick(context.Background(), t0.Add(200*time.Millisecond))
-	if got, ok := readReportData(t, peerConn, peerSess, 300*time.Millisecond); ok {
-		t.Fatalf("a report inside MinIntervalFloor: %d attribute and %d event reports; a critical event does not pass the floor", len(got.Reports), len(got.EventReports))
-	}
-
-	// The report's reporter holds the tick until the peer's
-	// StatusResponse settles it ([Bridge.deliverOngoingReport]): the
-	// test answers it once it has read the report.
-	ticked := make(chan struct{})
-	go func() {
-		defer close(ticked)
-		m.Tick(context.Background(), t0.Add(time.Second))
-	}()
-	got, ok := readReportData(t, peerConn, peerSess, 5*time.Second)
-	if !ok {
-		t.Fatal("no report when the floor ended")
-	}
-	answerOngoingReport(t, b, sessionID, im.StatusSuccess)
-	<-ticked
-	if !got.HasSubscription || got.SubscriptionID != sub.ID {
-		t.Fatalf("report of subscription %d (present %v), want %d", got.SubscriptionID, got.HasSubscription, sub.ID)
-	}
-	if len(got.Reports) != 1 || got.Reports[0].Path.Endpoint != attrPath.Endpoint || got.Reports[0].Path.Cluster != attrPath.Cluster || got.Reports[0].Path.Attribute != attrPath.Attribute {
-		t.Fatalf("attribute reports = %+v, want the one changed path %+v", got.Reports, attrPath)
-	}
-	if len(got.EventReports) != 1 || got.EventReports[0].Path.Cluster != 0x003B || got.EventReports[0].Path.Event != 0x01 {
-		t.Fatalf("event reports = %+v, want the one event in the same ReportData", got.EventReports)
-	}
-	if got.SuppressResponse {
-		t.Error("SuppressResponse set on a report that carries data")
-	}
-
-	// Nothing is left: no second ReportData a tick or a floor later.
-	m.Tick(context.Background(), t0.Add(time.Second+250*time.Millisecond))
-	m.Tick(context.Background(), t0.Add(2*time.Second+250*time.Millisecond))
-	if again, ok := readReportData(t, peerConn, peerSess, 300*time.Millisecond); ok {
-		t.Fatalf("a second report followed: %d attribute and %d event reports", len(again.Reports), len(again.EventReports))
-	}
 }

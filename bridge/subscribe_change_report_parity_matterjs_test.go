@@ -26,18 +26,20 @@ import (
 // update through.
 func TestSubscriptionAttributeReportsCarryNoStatus(t *testing.T) {
 	t.Parallel()
-	b := newStartedBridge(t)
-	served := im.ConcreteAttributePath{Endpoint: 2, Cluster: 0x0006, Attribute: 0x0000, HasEndpoint: true, HasCluster: true, HasAttribute: true}
-	gone := im.ConcreteAttributePath{Endpoint: 9, Cluster: 0x0006, Attribute: 0x0000, HasEndpoint: true, HasCluster: true, HasAttribute: true}
-	dispatcher := pathDispatcher{
-		served: {{Path: served, Value: im.AttributeValue{Value: true}, Status: im.StatusSuccess}},
-		gone:   {{Path: gone, Status: im.StatusUnsupportedEndpoint}},
-	}
-	sub := &subscription.Subscription{AttributePaths: []im.ConcreteAttributePath{{}}}
-	reports := b.subscriptionAttributeReports(context.Background(), dispatcher, subTarget{pase: true}, sub, []im.ConcreteAttributePath{gone, served})
-	if len(reports) != 1 || reports[0].IsStatus || reports[0].Path != served {
-		t.Fatalf("reports %+v, want the value of %+v alone", reports, served)
-	}
+	inBubble(t, func(t *testing.T) {
+		b := newStartedBridge(t)
+		served := im.ConcreteAttributePath{Endpoint: 2, Cluster: 0x0006, Attribute: 0x0000, HasEndpoint: true, HasCluster: true, HasAttribute: true}
+		gone := im.ConcreteAttributePath{Endpoint: 9, Cluster: 0x0006, Attribute: 0x0000, HasEndpoint: true, HasCluster: true, HasAttribute: true}
+		dispatcher := pathDispatcher{
+			served: {{Path: served, Value: im.AttributeValue{Value: true}, Status: im.StatusSuccess}},
+			gone:   {{Path: gone, Status: im.StatusUnsupportedEndpoint}},
+		}
+		sub := &subscription.Subscription{AttributePaths: []im.ConcreteAttributePath{{}}}
+		reports := b.subscriptionAttributeReports(context.Background(), dispatcher, subTarget{pase: true}, sub, []im.ConcreteAttributePath{gone, served})
+		if len(reports) != 1 || reports[0].IsStatus || reports[0].Path != served {
+			t.Fatalf("reports %+v, want the value of %+v alone", reports, served)
+		}
+	})
 }
 
 // TestPrimingReportStatusesFirst (review II, R2-P4-imread-06): the
@@ -48,22 +50,24 @@ func TestSubscriptionAttributeReportsCarryNoStatus(t *testing.T) {
 // the statuses back until the first value.
 func TestPrimingReportStatusesFirst(t *testing.T) {
 	t.Parallel()
-	b := newStartedBridge(t)
-	served := im.ConcreteAttributePath{Endpoint: 2, Cluster: 0x0006, Attribute: 0x0000, HasEndpoint: true, HasCluster: true, HasAttribute: true}
-	gone := im.ConcreteAttributePath{Endpoint: 9, Cluster: 0x0006, Attribute: 0x0000, HasEndpoint: true, HasCluster: true, HasAttribute: true}
-	dispatcher := pathDispatcher{
-		served: {{Path: served, Value: im.AttributeValue{Value: true}, Status: im.StatusSuccess}},
-		gone:   {{Path: gone, Status: im.StatusUnsupportedEndpoint}},
-	}
-	report, matched := b.buildInitialReport(im.WithAuthModePASE(context.Background()), dispatcher, im.SubscribeRequest{
-		AttributeRequests: []im.ConcreteAttributePath{served, gone},
+	inBubble(t, func(t *testing.T) {
+		b := newStartedBridge(t)
+		served := im.ConcreteAttributePath{Endpoint: 2, Cluster: 0x0006, Attribute: 0x0000, HasEndpoint: true, HasCluster: true, HasAttribute: true}
+		gone := im.ConcreteAttributePath{Endpoint: 9, Cluster: 0x0006, Attribute: 0x0000, HasEndpoint: true, HasCluster: true, HasAttribute: true}
+		dispatcher := pathDispatcher{
+			served: {{Path: served, Value: im.AttributeValue{Value: true}, Status: im.StatusSuccess}},
+			gone:   {{Path: gone, Status: im.StatusUnsupportedEndpoint}},
+		}
+		report, matched := b.buildInitialReport(im.WithAuthModePASE(context.Background()), dispatcher, im.SubscribeRequest{
+			AttributeRequests: []im.ConcreteAttributePath{served, gone},
+		})
+		if matched != 1 || len(report.Reports) != 2 {
+			t.Fatalf("matched %d, reports %+v, want 1 and two reports", matched, report.Reports)
+		}
+		if first, second := report.Reports[0], report.Reports[1]; !first.IsStatus || first.Path != gone || second.IsStatus || second.Path != served {
+			t.Fatalf("reports %+v, want the status of %+v before the value of %+v", report.Reports, gone, served)
+		}
 	})
-	if matched != 1 || len(report.Reports) != 2 {
-		t.Fatalf("matched %d, reports %+v, want 1 and two reports", matched, report.Reports)
-	}
-	if first, second := report.Reports[0], report.Reports[1]; !first.IsStatus || first.Path != gone || second.IsStatus || second.Path != served {
-		t.Fatalf("reports %+v, want the status of %+v before the value of %+v", report.Reports, gone, served)
-	}
 }
 
 // pathDispatcher answers each path it holds with the results it holds for
@@ -106,30 +110,32 @@ func (d *countingTopology) Read(ctx context.Context, p im.ConcreteAttributePath)
 // and reads its value once, in the producer (:283-308).
 func TestPrimingReportReadsEachPathOnce(t *testing.T) {
 	t.Parallel()
-	srv, err := onoff.New(onoff.Config{Features: onoff.FeatureLT, Bridged: true})
-	if err != nil {
-		t.Fatal(err)
-	}
-	h := newAppHarness(t, appDevice{deviceType: 0x0100, servers: []contract.ClusterServer{srv}})
-	epID := h.endpoints[0x0100]
-	at := func(ep uint16, cluster, attr uint32) im.ConcreteAttributePath {
-		return im.ConcreteAttributePath{Endpoint: ep, Cluster: cluster, Attribute: attr, HasEndpoint: true, HasCluster: true, HasAttribute: true}
-	}
-	onOff, onTime := at(epID, onoff.ClusterID, onoff.AttrOnOff), at(epID, onoff.ClusterID, onoff.AttrOnTime)
-	noCluster, noEndpoint := at(epID, 0x0999, 0), at(99, onoff.ClusterID, onoff.AttrOnOff)
-	d := &countingTopology{TopologyDispatcher: endpointpkg.NewTopologyDispatcher(h.bridge.Topology()), reads: map[im.ConcreteAttributePath]int{}}
-	report, matched := h.bridge.buildInitialReport(im.WithAuthModePASE(context.Background()), d, im.SubscribeRequest{
-		AttributeRequests: []im.ConcreteAttributePath{onOff, noCluster, onTime, noEndpoint},
-	})
-	if matched != 2 || len(report.Reports) != 4 {
-		t.Fatalf("matched %d, reports %+v; want 2 and four reports", matched, report.Reports)
-	}
-	for i, want := range []im.ConcreteAttributePath{noCluster, noEndpoint, onOff, onTime} {
-		if r := report.Reports[i]; r.Path != want || r.IsStatus != (i < 2) {
-			t.Errorf("report %d: %+v, want %+v (status %v)", i, r, want, i < 2)
+	inBubble(t, func(t *testing.T) {
+		srv, err := onoff.New(onoff.Config{Features: onoff.FeatureLT, Bridged: true})
+		if err != nil {
+			t.Fatal(err)
 		}
-	}
-	if want := map[im.ConcreteAttributePath]int{onOff: 1, onTime: 1}; !reflect.DeepEqual(d.reads, want) {
-		t.Errorf("reads %v, want %v", d.reads, want)
-	}
+		h := newAppHarness(t, appDevice{deviceType: 0x0100, servers: []contract.ClusterServer{srv}})
+		epID := h.endpoints[0x0100]
+		at := func(ep uint16, cluster, attr uint32) im.ConcreteAttributePath {
+			return im.ConcreteAttributePath{Endpoint: ep, Cluster: cluster, Attribute: attr, HasEndpoint: true, HasCluster: true, HasAttribute: true}
+		}
+		onOff, onTime := at(epID, onoff.ClusterID, onoff.AttrOnOff), at(epID, onoff.ClusterID, onoff.AttrOnTime)
+		noCluster, noEndpoint := at(epID, 0x0999, 0), at(99, onoff.ClusterID, onoff.AttrOnOff)
+		d := &countingTopology{TopologyDispatcher: endpointpkg.NewTopologyDispatcher(h.bridge.Topology()), reads: map[im.ConcreteAttributePath]int{}}
+		report, matched := h.bridge.buildInitialReport(im.WithAuthModePASE(context.Background()), d, im.SubscribeRequest{
+			AttributeRequests: []im.ConcreteAttributePath{onOff, noCluster, onTime, noEndpoint},
+		})
+		if matched != 2 || len(report.Reports) != 4 {
+			t.Fatalf("matched %d, reports %+v; want 2 and four reports", matched, report.Reports)
+		}
+		for i, want := range []im.ConcreteAttributePath{noCluster, noEndpoint, onOff, onTime} {
+			if r := report.Reports[i]; r.Path != want || r.IsStatus != (i < 2) {
+				t.Errorf("report %d: %+v, want %+v (status %v)", i, r, want, i < 2)
+			}
+		}
+		if want := map[im.ConcreteAttributePath]int{onOff: 1, onTime: 1}; !reflect.DeepEqual(d.reads, want) {
+			t.Errorf("reads %v, want %v", d.reads, want)
+		}
+	})
 }

@@ -111,42 +111,46 @@ func TestRequestBooleanFieldOfAnotherTypeAnsweredFailure(t *testing.T) {
 	for _, c := range cases {
 		t.Run("control "+c.name, func(t *testing.T) {
 			t.Parallel()
-			b, nw := newStartedBridgeNet(t)
-			reply := dispatchReply(t, b, nw, c.opcode, booleanFieldPayload(t, c.opcode, ""), 1)
-			if reply == nil {
-				t.Fatal("no reply")
-			}
-			_, hdrLen, err := message.UnmarshalHeader(reply)
-			if err != nil {
-				t.Fatal(err)
-			}
-			proto, protoLen, err := message.UnmarshalProtocolHeader(reply[hdrLen:])
-			if err != nil {
-				t.Fatal(err)
-			}
-			if proto.Opcode == im.OpcodeStatusResponse {
-				// The handler's own refusal (a Subscribe that matches
-				// nothing here: InvalidAction) is past the decode.
-				if got := decodeStatusResponseCode(t, reply[hdrLen+protoLen:]); got == im.StatusFailure {
-					t.Fatal("control answered FAILURE")
+			inBubble(t, func(t *testing.T) {
+				b, nw := newStartedBridgeNet(t)
+				reply := dispatchReply(t, b, nw, c.opcode, booleanFieldPayload(t, c.opcode, ""), 1)
+				if reply == nil {
+					t.Fatal("no reply")
 				}
-				return
-			}
-			if proto.Opcode != c.response {
-				t.Fatalf("reply opcode 0x%02X, want 0x%02X", proto.Opcode, c.response)
-			}
+				_, hdrLen, err := message.UnmarshalHeader(reply)
+				if err != nil {
+					t.Fatal(err)
+				}
+				proto, protoLen, err := message.UnmarshalProtocolHeader(reply[hdrLen:])
+				if err != nil {
+					t.Fatal(err)
+				}
+				if proto.Opcode == im.OpcodeStatusResponse {
+					// The handler's own refusal (a Subscribe that matches
+					// nothing here: InvalidAction) is past the decode.
+					if got := decodeStatusResponseCode(t, reply[hdrLen+protoLen:]); got == im.StatusFailure {
+						t.Fatal("control answered FAILURE")
+					}
+					return
+				}
+				if proto.Opcode != c.response {
+					t.Fatalf("reply opcode 0x%02X, want 0x%02X", proto.Opcode, c.response)
+				}
+			})
 		})
 		for _, field := range c.fields {
 			t.Run(c.name+" "+field, func(t *testing.T) {
 				t.Parallel()
-				b, nw := newStartedBridgeNet(t)
-				reply := dispatchReply(t, b, nw, c.opcode, booleanFieldPayload(t, c.opcode, field), 1)
-				if reply == nil {
-					t.Fatal("no reply")
-				}
-				if got := decodeWriteChunkedStatusResponse(t, reply); got != im.StatusFailure {
-					t.Fatalf("status %v, want FAILURE", got)
-				}
+				inBubble(t, func(t *testing.T) {
+					b, nw := newStartedBridgeNet(t)
+					reply := dispatchReply(t, b, nw, c.opcode, booleanFieldPayload(t, c.opcode, field), 1)
+					if reply == nil {
+						t.Fatal("no reply")
+					}
+					if got := decodeWriteChunkedStatusResponse(t, reply); got != im.StatusFailure {
+						t.Fatalf("status %v, want FAILURE", got)
+					}
+				})
 			})
 		}
 	}
@@ -164,68 +168,72 @@ func TestRequestWithoutFlagsParityMatterJS(t *testing.T) {
 	t.Parallel()
 	t.Run("writes values when the request leaves out TimedRequest", func(t *testing.T) {
 		t.Parallel()
-		var bi *mattercore.BasicInformation
-		h := newSecureHarness(t, nil, func(*store.Store, uint8) []contract.ClusterServer {
-			var err error
-			if bi, err = mattercore.NewBasicInformation(mattercore.Config{VendorID: 0xFFF1, ProductID: 0x8001, NodeLabel: "", VendorName: "v", ProductName: "p", SerialNumber: "s"}); err != nil {
+		inBubble(t, func(t *testing.T) {
+			var bi *mattercore.BasicInformation
+			h := newSecureHarness(t, nil, func(*store.Store, uint8) []contract.ClusterServer {
+				var err error
+				if bi, err = mattercore.NewBasicInformation(mattercore.Config{VendorID: 0xFFF1, ProductID: 0x8001, NodeLabel: "", VendorName: "v", ProductName: "p", SerialNumber: "s"}); err != nil {
+					t.Fatal(err)
+				}
+				return []contract.ClusterServer{bi}
+			})
+			h.allowAll()
+			enc := tlv.NewEncoder()
+			enc.StartStruct(tlv.AnonymousTag())
+			enc.StartArray(tlv.ContextTag(2))
+			enc.StartStruct(tlv.AnonymousTag())
+			im.ConcreteAttributePath{Endpoint: 0, Cluster: 0x0028, Attribute: 0x0005, HasEndpoint: true, HasCluster: true, HasAttribute: true}.MarshalTLV(enc, tlv.ContextTag(1))
+			enc.PutUTF8(tlv.ContextTag(2), "test")
+			_ = enc.EndContainer()
+			_ = enc.EndContainer()
+			enc.PutUint(tlv.ContextTag(0xFF), 12)
+			_ = enc.EndContainer()
+			body, err := enc.Bytes()
+			if err != nil {
 				t.Fatal(err)
 			}
-			return []contract.ClusterServer{bi}
+			op, payload, ok := h.exchange(im.OpcodeWriteRequest, body)
+			if !ok || op != im.OpcodeWriteResponse {
+				t.Fatalf("reply opcode 0x%02X (ok=%v), want WriteResponse", op, ok)
+			}
+			statuses := decodeTLVTree(t, payload).mustChild(t, 0).Children
+			if len(statuses) != 1 {
+				t.Fatalf("%d AttributeStatusIBs, want 1", len(statuses))
+			}
+			if got := im.StatusCode(statuses[0].mustChild(t, 1).mustChild(t, 0).El.Uint); got != im.StatusSuccess {
+				t.Fatalf("NodeLabel write status %v, want SUCCESS", got)
+			}
+			if v, _ := bi.MatterRead(bidef.AttrNodeLabel); v.(tlv.BoundedString).Value != "test" {
+				t.Fatalf("NodeLabel = %v, want test", v)
+			}
 		})
-		h.allowAll()
-		enc := tlv.NewEncoder()
-		enc.StartStruct(tlv.AnonymousTag())
-		enc.StartArray(tlv.ContextTag(2))
-		enc.StartStruct(tlv.AnonymousTag())
-		im.ConcreteAttributePath{Endpoint: 0, Cluster: 0x0028, Attribute: 0x0005, HasEndpoint: true, HasCluster: true, HasAttribute: true}.MarshalTLV(enc, tlv.ContextTag(1))
-		enc.PutUTF8(tlv.ContextTag(2), "test")
-		_ = enc.EndContainer()
-		_ = enc.EndContainer()
-		enc.PutUint(tlv.ContextTag(0xFF), 12)
-		_ = enc.EndContainer()
-		body, err := enc.Bytes()
-		if err != nil {
-			t.Fatal(err)
-		}
-		op, payload, ok := h.exchange(im.OpcodeWriteRequest, body)
-		if !ok || op != im.OpcodeWriteResponse {
-			t.Fatalf("reply opcode 0x%02X (ok=%v), want WriteResponse", op, ok)
-		}
-		statuses := decodeTLVTree(t, payload).mustChild(t, 0).Children
-		if len(statuses) != 1 {
-			t.Fatalf("%d AttributeStatusIBs, want 1", len(statuses))
-		}
-		if got := im.StatusCode(statuses[0].mustChild(t, 1).mustChild(t, 0).El.Uint); got != im.StatusSuccess {
-			t.Fatalf("NodeLabel write status %v, want SUCCESS", got)
-		}
-		if v, _ := bi.MatterRead(bidef.AttrNodeLabel); v.(tlv.BoundedString).Value != "test" {
-			t.Fatalf("NodeLabel = %v, want test", v)
-		}
 	})
 	t.Run("invokes a command whose request leaves out SuppressResponse and TimedRequest", func(t *testing.T) {
 		t.Parallel()
-		h, srv, ep := newScriptedHarness(t)
-		enc := tlv.NewEncoder()
-		enc.StartStruct(tlv.AnonymousTag())
-		enc.StartArray(tlv.ContextTag(2))
-		enc.StartStruct(tlv.AnonymousTag())
-		im.ConcreteCommandPath{Endpoint: ep, Cluster: 0x0006, Command: 0x01, HasEndpoint: true, HasCluster: true, HasCommand: true}.MarshalTLV(enc, tlv.ContextTag(0))
-		enc.StartStruct(tlv.ContextTag(1))
-		_ = enc.EndContainer()
-		_ = enc.EndContainer()
-		_ = enc.EndContainer()
-		enc.PutUint(tlv.ContextTag(0xFF), 12)
-		_ = enc.EndContainer()
-		body, err := enc.Bytes()
-		if err != nil {
-			t.Fatal(err)
-		}
-		op, _, ok := h.exchange(im.OpcodeInvokeRequest, body)
-		if !ok || op != im.OpcodeInvokeResponse {
-			t.Fatalf("reply opcode 0x%02X (ok=%v), want InvokeResponse", op, ok)
-		}
-		if !srv.isOn() {
-			t.Fatal("On did not run")
-		}
+		inBubble(t, func(t *testing.T) {
+			h, srv, ep := newScriptedHarness(t)
+			enc := tlv.NewEncoder()
+			enc.StartStruct(tlv.AnonymousTag())
+			enc.StartArray(tlv.ContextTag(2))
+			enc.StartStruct(tlv.AnonymousTag())
+			im.ConcreteCommandPath{Endpoint: ep, Cluster: 0x0006, Command: 0x01, HasEndpoint: true, HasCluster: true, HasCommand: true}.MarshalTLV(enc, tlv.ContextTag(0))
+			enc.StartStruct(tlv.ContextTag(1))
+			_ = enc.EndContainer()
+			_ = enc.EndContainer()
+			_ = enc.EndContainer()
+			enc.PutUint(tlv.ContextTag(0xFF), 12)
+			_ = enc.EndContainer()
+			body, err := enc.Bytes()
+			if err != nil {
+				t.Fatal(err)
+			}
+			op, _, ok := h.exchange(im.OpcodeInvokeRequest, body)
+			if !ok || op != im.OpcodeInvokeResponse {
+				t.Fatalf("reply opcode 0x%02X (ok=%v), want InvokeResponse", op, ok)
+			}
+			if !srv.isOn() {
+				t.Fatal("On did not run")
+			}
+		})
 	})
 }

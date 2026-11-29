@@ -100,80 +100,82 @@ func (l caseOnFabricLookup) IsPASE(id uint16) (pase, ok bool) { return false, id
 // Go-TH leg's TC-DD-3.5 step 15 reads).
 func TestCommissioningCompleteThroughTheBridgeClosesThePASESessions(t *testing.T) {
 	t.Parallel()
-	const (
-		caseSession uint16 = 91
-		paseSession uint16 = 77
-		exchangeID  uint16 = 0x3091
-	)
-	var logs syncBuffer
-	b, err := New(wbEmptySnapshotter, mdns.NewNoop(), Config{Listen: "127.0.0.1:0"},
-		slog.New(slog.NewTextHandler(&logs, nil)))
-	if err != nil {
-		t.Fatalf("New: %v", err)
-	}
-	startCtx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
-	defer cancel()
-	nw := newTestNet()
-	serveOn(t, b, nw)
-	if err := b.Start(startCtx); err != nil {
-		t.Fatalf("Start: %v", err)
-	}
-	t.Cleanup(func() {
-		stopCtx, stopCancel := context.WithTimeout(context.Background(), 2*time.Second)
-		defer stopCancel()
-		_ = b.Stop(stopCtx)
-	})
-	b.AttachACLLister(endpoint.UnenforcedACL{})
-	gc, err := core.NewGeneralCommissioning(core.GeneralCommissioningConfig{
-		LocationCapability: core.RegulatoryIndoor, FailSafeMaxSeconds: 600,
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	b.AttachRootClusters([]contract.ClusterServer{gc})
-	reg := newSessionListingRegistry(
-		operational.SessionInfo{SessionID: paseSession, FabricIndex: 1, IsPASE: true},
-		operational.SessionInfo{SessionID: caseSession, FabricIndex: 1},
-	)
-	b.AttachSessionRegistry(reg)
-	peerConn, peerSess, peerAddr := chunkTestPeer(t, b, nw, caseSession)
-	b.mu.RLock()
-	inner := b.sessions
-	b.mu.RUnlock()
-	b.AttachSessionLookup(caseOnFabricLookup{SessionLookup: inner, id: caseSession, fabric: 1})
-
-	// The fail-safe of the commissioning AddNOC moved onto fabric 1.
-	if err := gc.ArmFailSafeFor(context.Background(), 60, 1); err != nil {
-		t.Fatalf("ArmFailSafeFor: %v", err)
-	}
-	request := encryptIMFromPeer(t, peerSess, caseSession, message.ProtocolHeader{
-		Opcode: im.OpcodeInvokeRequest, ExchangeID: exchangeID, Initiator: true, NeedsAck: true,
-	}, encodeInvokeRequestSuppress(t, false, im.ConcreteCommandPath{
-		Endpoint: 0, Cluster: 0x0030, Command: 0x04, HasEndpoint: true,
-	}))
-	if err := b.dispatch(context.Background(), request, peerAddr); err != nil {
-		t.Fatalf("dispatch of CommissioningComplete: %v", err)
-	}
-	reply, _, ok := readOneIMDatagram(t, peerConn, peerSess, 5*time.Second)
-	if !ok || reply.Opcode != im.OpcodeInvokeResponse {
-		t.Fatalf("reply = (%v, opcode %#x), want the InvokeResponse", ok, reply.Opcode)
-	}
-	if gc.FailSafeArmed() {
-		t.Fatal("the fail-safe is still armed: CommissioningComplete did not succeed, the test checks nothing")
-	}
-	// The close precedes the response: it is done once the reply is here.
-	if got := reg.closedIDs(); !slices.Equal(got, []uint16{paseSession}) {
-		t.Fatalf("sessions closed after CommissioningComplete = %v, want the PASE session [%d] alone", got, paseSession)
-	}
-	// The line is written before the first close, so it is there now.
-	found := false
-	for line := range strings.Lines(logs.String()) {
-		if strings.Contains(line, "msg=matter.session.pase_close ") &&
-			strings.Contains(line, " reason=commissioning_complete ") && strings.HasSuffix(line, " ids=77\n") {
-			found = true
+	inBubble(t, func(t *testing.T) {
+		const (
+			caseSession uint16 = 91
+			paseSession uint16 = 77
+			exchangeID  uint16 = 0x3091
+		)
+		var logs syncBuffer
+		b, err := New(wbEmptySnapshotter, mdns.NewNoop(), Config{Listen: "127.0.0.1:0"},
+			slog.New(slog.NewTextHandler(&logs, nil)))
+		if err != nil {
+			t.Fatalf("New: %v", err)
 		}
-	}
-	if !found {
-		t.Fatalf("the bridge's log holds no matter.session.pase_close line naming session 77:\n%s", logs.String())
-	}
+		startCtx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+		defer cancel()
+		nw := newTestNet()
+		serveOn(t, b, nw)
+		if err := b.Start(startCtx); err != nil {
+			t.Fatalf("Start: %v", err)
+		}
+		t.Cleanup(func() {
+			stopCtx, stopCancel := context.WithTimeout(context.Background(), 2*time.Second)
+			defer stopCancel()
+			_ = b.Stop(stopCtx)
+		})
+		b.AttachACLLister(endpoint.UnenforcedACL{})
+		gc, err := core.NewGeneralCommissioning(core.GeneralCommissioningConfig{
+			LocationCapability: core.RegulatoryIndoor, FailSafeMaxSeconds: 600,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		b.AttachRootClusters([]contract.ClusterServer{gc})
+		reg := newSessionListingRegistry(
+			operational.SessionInfo{SessionID: paseSession, FabricIndex: 1, IsPASE: true},
+			operational.SessionInfo{SessionID: caseSession, FabricIndex: 1},
+		)
+		b.AttachSessionRegistry(reg)
+		peerConn, peerSess, peerAddr := chunkTestPeer(t, b, nw, caseSession)
+		b.mu.RLock()
+		inner := b.sessions
+		b.mu.RUnlock()
+		b.AttachSessionLookup(caseOnFabricLookup{SessionLookup: inner, id: caseSession, fabric: 1})
+
+		// The fail-safe of the commissioning AddNOC moved onto fabric 1.
+		if err := gc.ArmFailSafeFor(context.Background(), 60, 1); err != nil {
+			t.Fatalf("ArmFailSafeFor: %v", err)
+		}
+		request := encryptIMFromPeer(t, peerSess, caseSession, message.ProtocolHeader{
+			Opcode: im.OpcodeInvokeRequest, ExchangeID: exchangeID, Initiator: true, NeedsAck: true,
+		}, encodeInvokeRequestSuppress(t, false, im.ConcreteCommandPath{
+			Endpoint: 0, Cluster: 0x0030, Command: 0x04, HasEndpoint: true,
+		}))
+		if err := b.dispatch(context.Background(), request, peerAddr); err != nil {
+			t.Fatalf("dispatch of CommissioningComplete: %v", err)
+		}
+		reply, _, ok := readOneIMDatagram(t, peerConn, peerSess, 5*time.Second)
+		if !ok || reply.Opcode != im.OpcodeInvokeResponse {
+			t.Fatalf("reply = (%v, opcode %#x), want the InvokeResponse", ok, reply.Opcode)
+		}
+		if gc.FailSafeArmed() {
+			t.Fatal("the fail-safe is still armed: CommissioningComplete did not succeed, the test checks nothing")
+		}
+		// The close precedes the response: it is done once the reply is here.
+		if got := reg.closedIDs(); !slices.Equal(got, []uint16{paseSession}) {
+			t.Fatalf("sessions closed after CommissioningComplete = %v, want the PASE session [%d] alone", got, paseSession)
+		}
+		// The line is written before the first close, so it is there now.
+		found := false
+		for line := range strings.Lines(logs.String()) {
+			if strings.Contains(line, "msg=matter.session.pase_close ") &&
+				strings.Contains(line, " reason=commissioning_complete ") && strings.HasSuffix(line, " ids=77\n") {
+				found = true
+			}
+		}
+		if !found {
+			t.Fatalf("the bridge's log holds no matter.session.pase_close line naming session 77:\n%s", logs.String())
+		}
+	})
 }

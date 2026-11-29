@@ -231,57 +231,59 @@ func drainReportDataChunks(t *testing.T, peerConn deadlineConn, peerSess *channe
 // InteractionMessenger.ts:470 sendDataReport at db021da0).
 func TestReportSubscriptionChunksAnOversizedOngoingReport(t *testing.T) {
 	t.Parallel()
-	const sessionID uint16 = 71
-	b, nw := newStartedBridgeWithSnapshotterNet(t, manyTempSensorsSnapshotterForTest())
-	peerConn, peerSess, peerAddr := chunkTestPeer(t, b, nw, sessionID)
+	inBubble(t, func(t *testing.T) {
+		const sessionID uint16 = 71
+		b, nw := newStartedBridgeWithSnapshotterNet(t, manyTempSensorsSnapshotterForTest())
+		peerConn, peerSess, peerAddr := chunkTestPeer(t, b, nw, sessionID)
 
-	// Every reportable path of every bridged endpoint — the set a
-	// reconnect-wide value refresh produces.
-	var paths []im.ConcreteAttributePath
-	for _, ep := range b.Topology().Endpoints {
-		if ep == nil || ep.IsRoot() || ep.IsAggregator() {
-			continue
+		// Every reportable path of every bridged endpoint — the set a
+		// reconnect-wide value refresh produces.
+		var paths []im.ConcreteAttributePath
+		for _, ep := range b.Topology().Endpoints {
+			if ep == nil || ep.IsRoot() || ep.IsAggregator() {
+				continue
+			}
+			paths = append(paths, endpointpkg.ReportablePaths(ep)...)
 		}
-		paths = append(paths, endpointpkg.ReportablePaths(ep)...)
-	}
-	if len(paths) < 100 {
-		t.Fatalf("topology yielded %d reportable paths, want >=100 so the report cannot fit one datagram", len(paths))
-	}
+		if len(paths) < 100 {
+			t.Fatalf("topology yielded %d reportable paths, want >=100 so the report cannot fit one datagram", len(paths))
+		}
 
-	const subID uint32 = 8181
-	b.routing.subTargets.Store(subID, subTarget{
-		pase:                true, // a PASE subscriber: the report is not ACL-gated
-		src:                 peerAddr,
-		hasPeerSourceNodeID: true,
-		peerSourceNodeID:    0xBBBB4444,
-		exchangeID:          12,
-		sessionID:           sessionID,
-		peerInitiator:       true,
+		const subID uint32 = 8181
+		b.routing.subTargets.Store(subID, subTarget{
+			pase:                true, // a PASE subscriber: the report is not ACL-gated
+			src:                 peerAddr,
+			hasPeerSourceNodeID: true,
+			peerSourceNodeID:    0xBBBB4444,
+			exchangeID:          12,
+			sessionID:           sessionID,
+			peerInitiator:       true,
+		})
+
+		done := make(chan struct{})
+		go func() {
+			defer close(done)
+			b.reportSubscription(context.Background(), &subscription.Subscription{ID: subID}, paths)
+		}()
+		counts, moreFlags := drainReportDataChunks(t, peerConn, peerSess, chunkResponder{b, sessionID, nil})
+		<-done
+		if len(counts) < 2 {
+			t.Fatalf("peer received %d ReportData datagram(s) for %d paths; want >=2 chunks (an oversized report reached the listener unchunked and was dropped)", len(counts), len(paths))
+		}
+		total := 0
+		for _, c := range counts {
+			total += c
+		}
+		if total < len(paths) {
+			t.Errorf("chunks carried %d attribute reports for %d requested paths; reports were lost in the split", total, len(paths))
+		}
+		for i, more := range moreFlags {
+			want := i < len(moreFlags)-1
+			if more != want {
+				t.Errorf("chunk %d/%d: MoreChunkedMessages = %v, want %v", i, len(moreFlags), more, want)
+			}
+		}
 	})
-
-	done := make(chan struct{})
-	go func() {
-		defer close(done)
-		b.reportSubscription(context.Background(), &subscription.Subscription{ID: subID}, paths)
-	}()
-	counts, moreFlags := drainReportDataChunks(t, peerConn, peerSess, chunkResponder{b, sessionID, nil})
-	<-done
-	if len(counts) < 2 {
-		t.Fatalf("peer received %d ReportData datagram(s) for %d paths; want >=2 chunks (an oversized report reached the listener unchunked and was dropped)", len(counts), len(paths))
-	}
-	total := 0
-	for _, c := range counts {
-		total += c
-	}
-	if total < len(paths) {
-		t.Errorf("chunks carried %d attribute reports for %d requested paths; reports were lost in the split", total, len(paths))
-	}
-	for i, more := range moreFlags {
-		want := i < len(moreFlags)-1
-		if more != want {
-			t.Errorf("chunk %d/%d: MoreChunkedMessages = %v, want %v", i, len(moreFlags), more, want)
-		}
-	}
 }
 
 // TestReportSubscriptionEventsChunksAnOversizedReport is the event-side
@@ -291,48 +293,50 @@ func TestReportSubscriptionChunksAnOversizedOngoingReport(t *testing.T) {
 // permanently by deleting the subTarget on the first failure.
 func TestReportSubscriptionEventsChunksAnOversizedReport(t *testing.T) {
 	t.Parallel()
-	const sessionID uint16 = 72
-	b, nw := newStartedBridgeNet(t)
-	peerConn, peerSess, peerAddr := chunkTestPeer(t, b, nw, sessionID)
+	inBubble(t, func(t *testing.T) {
+		const sessionID uint16 = 72
+		b, nw := newStartedBridgeNet(t)
+		peerConn, peerSess, peerAddr := chunkTestPeer(t, b, nw, sessionID)
 
-	const subID uint32 = 8282
-	b.routing.subTargets.Store(subID, subTarget{
-		pase:                true, // a PASE subscriber: the report is not ACL-gated
-		src:                 peerAddr,
-		hasPeerSourceNodeID: true,
-		peerSourceNodeID:    0xBBBB4444,
-		exchangeID:          13,
-		sessionID:           sessionID,
-		peerInitiator:       true,
-	})
-
-	events := make([]im.EventReport, 0, 120)
-	for i := range 120 {
-		events = append(events, im.EventReport{
-			Path: im.ConcreteEventPath{
-				HasEndpoint: true, HasCluster: true, HasEvent: true,
-				Endpoint: uint16(i + 1), Cluster: 0x003B, Event: 0x01,
-			},
-			Number:    uint64(i + 1),
-			Priority:  im.EventPriorityInfo,
-			Timestamp: 1_700_000_000_000,
-			Data:      im.AttributeValue{Value: uint64(i)},
+		const subID uint32 = 8282
+		b.routing.subTargets.Store(subID, subTarget{
+			pase:                true, // a PASE subscriber: the report is not ACL-gated
+			src:                 peerAddr,
+			hasPeerSourceNodeID: true,
+			peerSourceNodeID:    0xBBBB4444,
+			exchangeID:          13,
+			sessionID:           sessionID,
+			peerInitiator:       true,
 		})
-	}
 
-	done := make(chan struct{})
-	go func() {
-		defer close(done)
-		b.reportSubscriptionEvents(context.Background(), &subscription.Subscription{ID: subID}, events)
-	}()
-	counts, _ := drainReportDataChunks(t, peerConn, peerSess, chunkResponder{b, sessionID, nil})
-	<-done
-	if len(counts) < 2 {
-		t.Fatalf("peer received %d ReportData datagram(s) for %d events; want >=2 chunks", len(counts), len(events))
-	}
-	if _, ok := b.routing.subTargets.Load(subID); !ok {
-		t.Error("subTarget was deleted; a chunked event report must not be treated as a send failure")
-	}
+		events := make([]im.EventReport, 0, 120)
+		for i := range 120 {
+			events = append(events, im.EventReport{
+				Path: im.ConcreteEventPath{
+					HasEndpoint: true, HasCluster: true, HasEvent: true,
+					Endpoint: uint16(i + 1), Cluster: 0x003B, Event: 0x01,
+				},
+				Number:    uint64(i + 1),
+				Priority:  im.EventPriorityInfo,
+				Timestamp: 1_700_000_000_000,
+				Data:      im.AttributeValue{Value: uint64(i)},
+			})
+		}
+
+		done := make(chan struct{})
+		go func() {
+			defer close(done)
+			b.reportSubscriptionEvents(context.Background(), &subscription.Subscription{ID: subID}, events)
+		}()
+		counts, _ := drainReportDataChunks(t, peerConn, peerSess, chunkResponder{b, sessionID, nil})
+		<-done
+		if len(counts) < 2 {
+			t.Fatalf("peer received %d ReportData datagram(s) for %d events; want >=2 chunks", len(counts), len(events))
+		}
+		if _, ok := b.routing.subTargets.Load(subID); !ok {
+			t.Error("subTarget was deleted; a chunked event report must not be treated as a send failure")
+		}
+	})
 }
 
 // TestOngoingReportWaitsForEachChunksStatusResponse pins the chunking
@@ -344,33 +348,35 @@ func TestReportSubscriptionEventsChunksAnOversizedReport(t *testing.T) {
 // controller still waiting for the ack of its StatusResponse.
 func TestOngoingReportWaitsForEachChunksStatusResponse(t *testing.T) {
 	t.Parallel()
-	const sessionID uint16 = 73
-	b, nw := newStartedBridgeWithSnapshotterNet(t, manyTempSensorsSnapshotterForTest())
-	b.chunkStatusResponseTimeoutOverride = 200 * time.Millisecond
-	peerConn, peerSess, peerAddr := chunkTestPeer(t, b, nw, sessionID)
-	var paths []im.ConcreteAttributePath
-	for _, ep := range b.Topology().Endpoints {
-		if ep != nil && !ep.IsRoot() && !ep.IsAggregator() {
-			paths = append(paths, endpointpkg.ReportablePaths(ep)...)
+	inBubble(t, func(t *testing.T) {
+		const sessionID uint16 = 73
+		b, nw := newStartedBridgeWithSnapshotterNet(t, manyTempSensorsSnapshotterForTest())
+		b.chunkStatusResponseTimeoutOverride = 200 * time.Millisecond
+		peerConn, peerSess, peerAddr := chunkTestPeer(t, b, nw, sessionID)
+		var paths []im.ConcreteAttributePath
+		for _, ep := range b.Topology().Endpoints {
+			if ep != nil && !ep.IsRoot() && !ep.IsAggregator() {
+				paths = append(paths, endpointpkg.ReportablePaths(ep)...)
+			}
 		}
-	}
-	const subID uint32 = 8383
-	b.routing.subTargets.Store(subID, subTarget{
-		pase: true, // a PASE subscriber: the report is not ACL-gated
-		src:  peerAddr, hasPeerSourceNodeID: true, peerSourceNodeID: 0xBBBB4444,
-		exchangeID: 14, sessionID: sessionID, peerInitiator: true,
+		const subID uint32 = 8383
+		b.routing.subTargets.Store(subID, subTarget{
+			pase: true, // a PASE subscriber: the report is not ACL-gated
+			src:  peerAddr, hasPeerSourceNodeID: true, peerSourceNodeID: 0xBBBB4444,
+			exchangeID: 14, sessionID: sessionID, peerInitiator: true,
+		})
+		done := make(chan struct{})
+		go func() {
+			defer close(done)
+			b.reportSubscription(context.Background(), &subscription.Subscription{ID: subID}, paths)
+		}()
+		// No answers: exactly one chunk may arrive before the bridge gives up.
+		counts, more := drainReportDataChunks(t, peerConn, peerSess)
+		<-done
+		if len(counts) != 1 || !more[0] {
+			t.Fatalf("an unanswered chunked report sent %d chunks (more flags %v); want exactly the first", len(counts), more)
+		}
 	})
-	done := make(chan struct{})
-	go func() {
-		defer close(done)
-		b.reportSubscription(context.Background(), &subscription.Subscription{ID: subID}, paths)
-	}()
-	// No answers: exactly one chunk may arrive before the bridge gives up.
-	counts, more := drainReportDataChunks(t, peerConn, peerSess)
-	<-done
-	if len(counts) != 1 || !more[0] {
-		t.Fatalf("an unanswered chunked report sent %d chunks (more flags %v); want exactly the first", len(counts), more)
-	}
 }
 
 // TestOngoingReportChunkPiggybacksTheStatusResponseAck pins that chunk N+1
@@ -383,38 +389,40 @@ func TestOngoingReportWaitsForEachChunksStatusResponse(t *testing.T) {
 // protocol/MessageExchange.ts:711-716 at db021da0).
 func TestOngoingReportChunkPiggybacksTheStatusResponseAck(t *testing.T) {
 	t.Parallel()
-	const sessionID uint16 = 74
-	b, nw := newStartedBridgeWithSnapshotterNet(t, manyTempSensorsSnapshotterForTest())
-	b.mu.Lock()
-	b.ackTracker = mrp.NewAckTracker(time.Hour) // obligations only; no pump
-	b.mu.Unlock()
-	peerConn, peerSess, peerAddr := chunkTestPeer(t, b, nw, sessionID)
-	var paths []im.ConcreteAttributePath
-	for _, ep := range b.Topology().Endpoints {
-		if ep != nil && !ep.IsRoot() && !ep.IsAggregator() {
-			paths = append(paths, endpointpkg.ReportablePaths(ep)...)
+	inBubble(t, func(t *testing.T) {
+		const sessionID uint16 = 74
+		b, nw := newStartedBridgeWithSnapshotterNet(t, manyTempSensorsSnapshotterForTest())
+		b.mu.Lock()
+		b.ackTracker = mrp.NewAckTracker(time.Hour) // obligations only; no pump
+		b.mu.Unlock()
+		peerConn, peerSess, peerAddr := chunkTestPeer(t, b, nw, sessionID)
+		var paths []im.ConcreteAttributePath
+		for _, ep := range b.Topology().Endpoints {
+			if ep != nil && !ep.IsRoot() && !ep.IsAggregator() {
+				paths = append(paths, endpointpkg.ReportablePaths(ep)...)
+			}
 		}
-	}
-	const subID uint32 = 8484
-	b.routing.subTargets.Store(subID, subTarget{
-		pase: true, // a PASE subscriber: the report is not ACL-gated
-		src:  peerAddr, hasPeerSourceNodeID: true, peerSourceNodeID: 0xBBBB4444,
-		exchangeID: 15, sessionID: sessionID, peerInitiator: true,
+		const subID uint32 = 8484
+		b.routing.subTargets.Store(subID, subTarget{
+			pase: true, // a PASE subscriber: the report is not ACL-gated
+			src:  peerAddr, hasPeerSourceNodeID: true, peerSourceNodeID: 0xBBBB4444,
+			exchangeID: 15, sessionID: sessionID, peerInitiator: true,
+		})
+		var acks []uint32
+		done := make(chan struct{})
+		go func() {
+			defer close(done)
+			b.reportSubscription(context.Background(), &subscription.Subscription{ID: subID}, paths)
+		}()
+		counts, _ := drainReportDataChunks(t, peerConn, peerSess, chunkResponder{b, sessionID, &acks})
+		<-done
+		if len(counts) < 2 {
+			t.Fatalf("report went out in %d chunk(s); the test needs >=2", len(counts))
+		}
+		for i, ack := range acks {
+			if want := uint32(0x5000 + i + 1); ack != want {
+				t.Errorf("chunk %d piggybacked ack %#x, want %#x (the StatusResponse to chunk %d)", i+1, ack, want, i)
+			}
+		}
 	})
-	var acks []uint32
-	done := make(chan struct{})
-	go func() {
-		defer close(done)
-		b.reportSubscription(context.Background(), &subscription.Subscription{ID: subID}, paths)
-	}()
-	counts, _ := drainReportDataChunks(t, peerConn, peerSess, chunkResponder{b, sessionID, &acks})
-	<-done
-	if len(counts) < 2 {
-		t.Fatalf("report went out in %d chunk(s); the test needs >=2", len(counts))
-	}
-	for i, ack := range acks {
-		if want := uint32(0x5000 + i + 1); ack != want {
-			t.Errorf("chunk %d piggybacked ack %#x, want %#x (the StatusResponse to chunk %d)", i+1, ack, want, i)
-		}
-	}
 }

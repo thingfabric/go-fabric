@@ -27,66 +27,68 @@ import (
 // cluster-server slice without publishing it atomically.
 func TestAttachClustersConcurrentWithLiveRead(t *testing.T) {
 	t.Parallel()
-	b := newStartedBridge(t)
+	inBubble(t, func(t *testing.T) {
+		b := newStartedBridge(t)
 
-	b.mu.RLock()
-	dispatcher := b.dispatcher
-	b.mu.RUnlock()
-	if dispatcher == nil {
-		t.Fatal("started bridge has no dispatcher")
-	}
-
-	rootPath := im.ConcreteAttributePath{Endpoint: 0, HasEndpoint: true}
-	aggPath := im.ConcreteAttributePath{Endpoint: 1, HasEndpoint: true}
-
-	const rounds = 300
-	var wg sync.WaitGroup
-	wg.Add(2)
-
-	go func() {
-		defer wg.Done()
-		for i := range rounds {
-			b.AttachRootClusters([]contract.ClusterServer{&noopCluster{id: 0x0028 + uint32(i%2)}})
-			b.AttachAggregatorClusters([]contract.ClusterServer{&noopCluster{id: 0x001D}})
+		b.mu.RLock()
+		dispatcher := b.dispatcher
+		b.mu.RUnlock()
+		if dispatcher == nil {
+			t.Fatal("started bridge has no dispatcher")
 		}
-	}()
 
-	go func() {
-		defer wg.Done()
-		ctx := context.Background()
-		for range rounds {
-			dispatcher.Read(ctx, rootPath)
-			dispatcher.Read(ctx, aggPath)
-		}
-	}()
+		rootPath := im.ConcreteAttributePath{Endpoint: 0, HasEndpoint: true}
+		aggPath := im.ConcreteAttributePath{Endpoint: 1, HasEndpoint: true}
 
-	wg.Wait()
+		const rounds = 300
+		var wg sync.WaitGroup
+		wg.Add(2)
 
-	// The publication has to stay VISIBLE to the dispatcher: a fix that
-	// parks the set where no reader loads it would silence the race and
-	// leave endpoint 0 / 1 answering UnsupportedCluster for every read.
-	b.AttachRootClusters([]contract.ClusterServer{&noopCluster{id: 0x0028}})
-	b.AttachAggregatorClusters([]contract.ClusterServer{&noopCluster{id: 0x001D}})
-	for _, tc := range []struct {
-		name    string
-		path    im.ConcreteAttributePath
-		cluster uint32
-	}{
-		{"root", rootPath, 0x0028},
-		{"aggregator", aggPath, 0x001D},
-	} {
-		path := tc.path
-		path.Cluster, path.HasCluster = tc.cluster, true
-		results := dispatcher.Read(context.Background(), path)
-		if len(results) == 0 {
-			t.Errorf("%s: read of the attached cluster 0x%04X returned no results", tc.name, tc.cluster)
-			continue
-		}
-		for _, res := range results {
-			if res.Status == im.StatusUnsupportedCluster {
-				t.Errorf("%s: attached cluster 0x%04X reads as UnsupportedCluster", tc.name, tc.cluster)
-				break
+		go func() {
+			defer wg.Done()
+			for i := range rounds {
+				b.AttachRootClusters([]contract.ClusterServer{&noopCluster{id: 0x0028 + uint32(i%2)}})
+				b.AttachAggregatorClusters([]contract.ClusterServer{&noopCluster{id: 0x001D}})
+			}
+		}()
+
+		go func() {
+			defer wg.Done()
+			ctx := context.Background()
+			for range rounds {
+				dispatcher.Read(ctx, rootPath)
+				dispatcher.Read(ctx, aggPath)
+			}
+		}()
+
+		wg.Wait()
+
+		// The publication has to stay VISIBLE to the dispatcher: a fix that
+		// parks the set where no reader loads it would silence the race and
+		// leave endpoint 0 / 1 answering UnsupportedCluster for every read.
+		b.AttachRootClusters([]contract.ClusterServer{&noopCluster{id: 0x0028}})
+		b.AttachAggregatorClusters([]contract.ClusterServer{&noopCluster{id: 0x001D}})
+		for _, tc := range []struct {
+			name    string
+			path    im.ConcreteAttributePath
+			cluster uint32
+		}{
+			{"root", rootPath, 0x0028},
+			{"aggregator", aggPath, 0x001D},
+		} {
+			path := tc.path
+			path.Cluster, path.HasCluster = tc.cluster, true
+			results := dispatcher.Read(context.Background(), path)
+			if len(results) == 0 {
+				t.Errorf("%s: read of the attached cluster 0x%04X returned no results", tc.name, tc.cluster)
+				continue
+			}
+			for _, res := range results {
+				if res.Status == im.StatusUnsupportedCluster {
+					t.Errorf("%s: attached cluster 0x%04X reads as UnsupportedCluster", tc.name, tc.cluster)
+					break
+				}
 			}
 		}
-	}
+	})
 }

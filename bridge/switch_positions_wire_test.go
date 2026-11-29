@@ -59,46 +59,48 @@ var (
 // endpoint.
 func TestSwitchPositionsReachTheWire(t *testing.T) {
 	t.Parallel()
-	src := &positionSource{}
-	h := newSecureHarnessWith(t, func(*store.Store, uint8) (Snapshotter, []contract.ClusterServer) {
-		asm, err := endpoint.New(endpointtest.NewFakeStore(), endpointtest.AssemblerConfig(), nil)
-		if err != nil {
-			t.Fatalf("endpoint.New: %v", err)
+	inBubble(t, func(t *testing.T) {
+		src := &positionSource{}
+		h := newSecureHarnessWith(t, func(*store.Store, uint8) (Snapshotter, []contract.ClusterServer) {
+			asm, err := endpoint.New(endpointtest.NewFakeStore(), endpointtest.AssemblerConfig(), nil)
+			if err != nil {
+				t.Fatalf("endpoint.New: %v", err)
+			}
+			spec := endpoint.Spec{StableKey: endpoint.StringKey("button"), DeviceType: 0x000F, FriendlyName: "Button", Measurement: src}
+			return func(ctx context.Context) (*endpoint.Topology, error) {
+				return asm.Assemble(ctx, []endpoint.Snapshot{{Scope: "app", Endpoints: []endpoint.Spec{spec}}})
+			}, nil
+		})
+		h.allowAll()
+		bridged := h.bridge.Topology().Bridged()
+		if len(bridged) != 1 {
+			t.Fatalf("assembled %d bridged endpoints, want 1", len(bridged))
 		}
-		spec := endpoint.Spec{StableKey: endpoint.StringKey("button"), DeviceType: 0x000F, FriendlyName: "Button", Measurement: src}
-		return func(ctx context.Context) (*endpoint.Topology, error) {
-			return asm.Assemble(ctx, []endpoint.Snapshot{{Scope: "app", Endpoints: []endpoint.Spec{spec}}})
-		}, nil
+		src.mu.Lock()
+		sink := src.sink
+		src.mu.Unlock()
+		if sink == nil {
+			t.Fatal("the bridge did not hand the source the position input")
+		}
+		if err := sink.SetCurrentPosition(1); err != nil {
+			t.Fatal(err)
+		}
+		if err := sink.SetCurrentPosition(0); err != nil {
+			t.Fatal(err)
+		}
+		if err := sink.SetCurrentPosition(2); err == nil {
+			t.Error("position 2 of a two-position switch was accepted")
+		}
+		events := h.readEvents(bridged[0].ID, switchClusterID)
+		ids := make([]uint64, 0, len(events))
+		for _, ev := range events {
+			ids = append(ids, ev.id)
+		}
+		// The server runs on the system clock here: MultiPressComplete (0x06)
+		// follows once the 300 ms multi-press delay has passed, which a slow
+		// run may reach before the read.
+		if !slices.Equal(ids, []uint64{0x01, 0x03}) && !slices.Equal(ids, []uint64{0x01, 0x03, 0x06}) {
+			t.Fatalf("Switch events %v, want InitialPress, ShortRelease (and MultiPressComplete)", ids)
+		}
 	})
-	h.allowAll()
-	bridged := h.bridge.Topology().Bridged()
-	if len(bridged) != 1 {
-		t.Fatalf("assembled %d bridged endpoints, want 1", len(bridged))
-	}
-	src.mu.Lock()
-	sink := src.sink
-	src.mu.Unlock()
-	if sink == nil {
-		t.Fatal("the bridge did not hand the source the position input")
-	}
-	if err := sink.SetCurrentPosition(1); err != nil {
-		t.Fatal(err)
-	}
-	if err := sink.SetCurrentPosition(0); err != nil {
-		t.Fatal(err)
-	}
-	if err := sink.SetCurrentPosition(2); err == nil {
-		t.Error("position 2 of a two-position switch was accepted")
-	}
-	events := h.readEvents(bridged[0].ID, switchClusterID)
-	ids := make([]uint64, 0, len(events))
-	for _, ev := range events {
-		ids = append(ids, ev.id)
-	}
-	// The server runs on the system clock here: MultiPressComplete (0x06)
-	// follows once the 300 ms multi-press delay has passed, which a slow
-	// run may reach before the read.
-	if !slices.Equal(ids, []uint64{0x01, 0x03}) && !slices.Equal(ids, []uint64{0x01, 0x03, 0x06}) {
-		t.Fatalf("Switch events %v, want InitialPress, ShortRelease (and MultiPressComplete)", ids)
-	}
 }

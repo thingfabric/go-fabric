@@ -146,15 +146,17 @@ func TestEmitFabricRemovedContext_InvokingSessionLast(t *testing.T) {
 // close by fabric leaves the sessions alone and sends nothing.
 func TestCloseFabricSessionsExcept_WithoutCapability(t *testing.T) {
 	t.Parallel()
-	b := newStartedBridge(t)
-	reg := &fakeSessionRegistry{}
-	b.AttachSessionRegistry(reg)
-	b.CloseFabricSessionsExcept(1, 0)
-	b.EmitFabricRemovedContext(context.Background(), 1)
-	if got := reg.closedSessions(); len(got) != 0 {
-		t.Fatalf("sessions closed without the capability: %v", got)
-	}
-	b.notifyFabricSessionsClosing(0, 0) // fabric 0 (PASE) is never told
+	inBubble(t, func(t *testing.T) {
+		b := newStartedBridge(t)
+		reg := &fakeSessionRegistry{}
+		b.AttachSessionRegistry(reg)
+		b.CloseFabricSessionsExcept(1, 0)
+		b.EmitFabricRemovedContext(context.Background(), 1)
+		if got := reg.closedSessions(); len(got) != 0 {
+			t.Fatalf("sessions closed without the capability: %v", got)
+		}
+		b.notifyFabricSessionsClosing(0, 0) // fabric 0 (PASE) is never told
+	})
 }
 
 // TestCloseFabricSessionsAfterUpdate_ClosesTheInvokingSessionToo: after
@@ -204,17 +206,19 @@ func (e establishedReporter) establishedSession() (uint16, bool) { return uint16
 // CaseServer.ts:175-176, :316-317).
 func TestSettleHandshake_BindsUDPSessionAtEstablishment(t *testing.T) {
 	t.Parallel()
-	nw := newTestNet()
-	dev := startResumeDevice(t, nw, newMemSubscriptionStore(), nil)
-	src := &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: 47000}
-	ok := mrp.EncodeStatusReport(mrp.SCStatusGeneralSuccess, uint32(mrp.SecureChannelProtocolID), 0, nil)
-	dev.br.settleHandshake(src, onExchange(0x51), establishedReporter(0x0D01), mrp.SCOpcodeStatusReport, ok, nil)
-	if got := dev.br.resolveSessionPeerAddr(0x0D01); got == nil || got.String() != src.String() {
-		t.Fatalf("peer address of the established UDP session = %v, want %v", got, src)
-	}
-	// A failed or unfinished step binds nothing.
-	dev.br.settleHandshake(src, onExchange(0x52), establishedReporter(0x0D02), mrp.SCOpcodeSigma2, []byte{1}, nil)
-	if got := dev.br.resolveSessionPeerAddr(0x0D02); got != nil {
-		t.Errorf("a Sigma2 bound session 0x0D02 to %v", got)
-	}
+	inBubble(t, func(t *testing.T) {
+		nw := newTestNet()
+		dev := startResumeDevice(t, nw, newMemSubscriptionStore(), nil)
+		src := &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: 47000}
+		ok := mrp.EncodeStatusReport(mrp.SCStatusGeneralSuccess, uint32(mrp.SecureChannelProtocolID), 0, nil)
+		dev.br.settleHandshake(src, onExchange(0x51), establishedReporter(0x0D01), mrp.SCOpcodeStatusReport, ok, nil)
+		if got := dev.br.resolveSessionPeerAddr(0x0D01); got == nil || got.String() != src.String() {
+			t.Fatalf("peer address of the established UDP session = %v, want %v", got, src)
+		}
+		// A failed or unfinished step binds nothing.
+		dev.br.settleHandshake(src, onExchange(0x52), establishedReporter(0x0D02), mrp.SCOpcodeSigma2, []byte{1}, nil)
+		if got := dev.br.resolveSessionPeerAddr(0x0D02); got != nil {
+			t.Errorf("a Sigma2 bound session 0x0D02 to %v", got)
+		}
+	})
 }

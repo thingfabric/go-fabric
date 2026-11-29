@@ -104,17 +104,19 @@ func closeSessionStatusReportBody() []byte {
 // session.gracefulClose at session-add time.
 func TestAttachSessionRegistry_SelfWiresManagerHooks(t *testing.T) {
 	t.Parallel()
-	b := newStartedBridge(t)
-	reg := &fakeSessionRegistry{}
-	b.AttachSessionRegistry(reg)
-	reg.mu.Lock()
-	defer reg.mu.Unlock()
-	if reg.notifier == nil {
-		t.Error("graceful-close notifier not wired by AttachSessionRegistry")
-	}
-	if reg.reannounce == nil {
-		t.Error("reannounce trigger not wired by AttachSessionRegistry")
-	}
+	inBubble(t, func(t *testing.T) {
+		b := newStartedBridge(t)
+		reg := &fakeSessionRegistry{}
+		b.AttachSessionRegistry(reg)
+		reg.mu.Lock()
+		defer reg.mu.Unlock()
+		if reg.notifier == nil {
+			t.Error("graceful-close notifier not wired by AttachSessionRegistry")
+		}
+		if reg.reannounce == nil {
+			t.Error("reannounce trigger not wired by AttachSessionRegistry")
+		}
+	})
 }
 
 // TestInboundCloseSessionStatusReport_ClosesSession verifies the
@@ -125,42 +127,44 @@ func TestAttachSessionRegistry_SelfWiresManagerHooks(t *testing.T) {
 // ignored (SecureChannelProtocol.ts:71-77).
 func TestInboundCloseSessionStatusReport_ClosesSession(t *testing.T) {
 	t.Parallel()
-	b := newStartedBridge(t)
-	reg := &fakeSessionRegistry{}
-	b.AttachSessionRegistry(reg)
+	inBubble(t, func(t *testing.T) {
+		b := newStartedBridge(t)
+		reg := &fakeSessionRegistry{}
+		b.AttachSessionRegistry(reg)
 
-	hdr := &message.Header{SessionID: 9, MessageCounter: 1}
-	proto := scProto(mrp.SCOpcodeStatusReport, 5, false, 0)
+		hdr := &message.Header{SessionID: 9, MessageCounter: 1}
+		proto := scProto(mrp.SCOpcodeStatusReport, 5, false, 0)
 
-	if err := b.dispatchSecureChannel(loopbackSrc(), hdr, proto, closeSessionStatusReportBody()); err != nil {
-		t.Fatalf("dispatchSecureChannel(CloseSession): %v", err)
-	}
-	if got := reg.closedSessions(); len(got) != 1 || got[0] != 9 {
-		t.Fatalf("registry Close calls = %v, want [9]", got)
-	}
+		if err := b.dispatchSecureChannel(loopbackSrc(), hdr, proto, closeSessionStatusReportBody()); err != nil {
+			t.Fatalf("dispatchSecureChannel(CloseSession): %v", err)
+		}
+		if got := reg.closedSessions(); len(got) != 1 || got[0] != 9 {
+			t.Fatalf("registry Close calls = %v, want [9]", got)
+		}
 
-	// A failure StatusReport must NOT close anything.
-	failure := mrp.EncodeStatusReport(
-		mrp.SCStatusGeneralFailure,
-		uint32(mrp.SecureChannelProtocolID),
-		mrp.SCStatusProtocolInvalidParameter,
-		nil,
-	)
-	if err := b.dispatchSecureChannel(loopbackSrc(), &message.Header{SessionID: 9, MessageCounter: 2}, proto, failure); err != nil {
-		t.Fatalf("dispatchSecureChannel(failure report): %v", err)
-	}
-	// A CloseSession on the unsecured session 0 is meaningless and
-	// must be ignored.
-	if err := b.dispatchSecureChannel(loopbackSrc(), scHdr(), proto, closeSessionStatusReportBody()); err != nil {
-		t.Fatalf("dispatchSecureChannel(session 0): %v", err)
-	}
-	// A truncated report must not panic nor close.
-	if err := b.dispatchSecureChannel(loopbackSrc(), &message.Header{SessionID: 9, MessageCounter: 3}, proto, []byte{0x00, 0x00}); err != nil {
-		t.Fatalf("dispatchSecureChannel(truncated): %v", err)
-	}
-	if got := reg.closedSessions(); len(got) != 1 {
-		t.Errorf("registry Close calls after ignore cases = %v, want still [9]", got)
-	}
+		// A failure StatusReport must NOT close anything.
+		failure := mrp.EncodeStatusReport(
+			mrp.SCStatusGeneralFailure,
+			uint32(mrp.SecureChannelProtocolID),
+			mrp.SCStatusProtocolInvalidParameter,
+			nil,
+		)
+		if err := b.dispatchSecureChannel(loopbackSrc(), &message.Header{SessionID: 9, MessageCounter: 2}, proto, failure); err != nil {
+			t.Fatalf("dispatchSecureChannel(failure report): %v", err)
+		}
+		// A CloseSession on the unsecured session 0 is meaningless and
+		// must be ignored.
+		if err := b.dispatchSecureChannel(loopbackSrc(), scHdr(), proto, closeSessionStatusReportBody()); err != nil {
+			t.Fatalf("dispatchSecureChannel(session 0): %v", err)
+		}
+		// A truncated report must not panic nor close.
+		if err := b.dispatchSecureChannel(loopbackSrc(), &message.Header{SessionID: 9, MessageCounter: 3}, proto, []byte{0x00, 0x00}); err != nil {
+			t.Fatalf("dispatchSecureChannel(truncated): %v", err)
+		}
+		if got := reg.closedSessions(); len(got) != 1 {
+			t.Errorf("registry Close calls after ignore cases = %v, want still [9]", got)
+		}
+	})
 }
 
 // TestSendCloseSessionReport_WireShapeMatchesMatterJS decrypts the
@@ -170,99 +174,101 @@ func TestInboundCloseSessionStatusReport_ClosesSession(t *testing.T) {
 // fresh bridge-initiated exchange (ExchangeManager.ts:790-800 at db91886c).
 func TestSendCloseSessionReport_WireShapeMatchesMatterJS(t *testing.T) {
 	t.Parallel()
-	b, nw := newStartedBridgeNet(t)
-	peerConn, peerAddr := openPeerSocket(t, nw)
-	defer peerConn.Close()
+	inBubble(t, func(t *testing.T) {
+		b, nw := newStartedBridgeNet(t)
+		peerConn, peerAddr := openPeerSocket(t, nw)
+		defer peerConn.Close()
 
-	encKey := make([]byte, 16) // bridge → peer
-	decKey := make([]byte, 16) // peer → bridge
-	for i := range encKey {
-		encKey[i] = byte(i)
-		decKey[i] = byte(i + 16)
-	}
-	const (
-		localSessionID uint16 = 7
-		peerSessionID  uint16 = 0x1234
-	)
-	bridgeSess, err := channel.New(channel.Config{
-		EncryptKey: encKey, DecryptKey: decKey,
-		LocalNodeID: 0xB0B, PeerNodeID: 0xA11,
-		PeerSessionID: peerSessionID, InitialCounter: 100,
+		encKey := make([]byte, 16) // bridge → peer
+		decKey := make([]byte, 16) // peer → bridge
+		for i := range encKey {
+			encKey[i] = byte(i)
+			decKey[i] = byte(i + 16)
+		}
+		const (
+			localSessionID uint16 = 7
+			peerSessionID  uint16 = 0x1234
+		)
+		bridgeSess, err := channel.New(channel.Config{
+			EncryptKey: encKey, DecryptKey: decKey,
+			LocalNodeID: 0xB0B, PeerNodeID: 0xA11,
+			PeerSessionID: peerSessionID, InitialCounter: 100,
+		})
+		if err != nil {
+			t.Fatalf("channel.New (bridge): %v", err)
+		}
+		peerSess, err := channel.New(channel.Config{
+			EncryptKey: decKey, DecryptKey: encKey,
+			LocalNodeID: 0xA11, PeerNodeID: 0xB0B,
+			InitialCounter: 100,
+		})
+		if err != nil {
+			t.Fatalf("channel.New (peer): %v", err)
+		}
+
+		// Teach the bridge the peer's address the same way production
+		// does: an authenticated Secure-Channel datagram on the session.
+		ackProto := scProto(mrp.StandaloneAckOpcode, 3, true, 1)
+		if err := b.dispatchSecureChannel(peerAddr, &message.Header{SessionID: localSessionID, MessageCounter: 1}, ackProto, nil); err != nil {
+			t.Fatalf("dispatchSecureChannel(StandaloneAck): %v", err)
+		}
+
+		b.sendCloseSessionReport(localSessionID, bridgeSess)
+
+		if err := peerConn.SetReadDeadline(time.Now().Add(time.Second)); err != nil {
+			t.Fatalf("SetReadDeadline: %v", err)
+		}
+		buf := make([]byte, 512)
+		n, _, err := peerConn.ReadFromUDP(buf)
+		if err != nil {
+			t.Fatalf("ReadFromUDP: %v (no CloseSession datagram received)", err)
+		}
+		datagram := buf[:n]
+
+		rxHdr, hdrLen, err := message.UnmarshalHeader(datagram)
+		if err != nil {
+			t.Fatalf("UnmarshalHeader: %v", err)
+		}
+		if rxHdr.SessionID != peerSessionID {
+			t.Errorf("SessionID = %#x, want the peer's view %#x", rxHdr.SessionID, peerSessionID)
+		}
+		plain, duplicate, err := peerSess.Decrypt(&rxHdr, securityFlagsByte(&rxHdr), datagram[hdrLen:])
+		if err != nil {
+			t.Fatalf("peer Decrypt: %v", err)
+		}
+		if duplicate {
+			t.Fatal("peer Decrypt flagged the farewell as a duplicate")
+		}
+		rxProto, protoLen, err := message.UnmarshalProtocolHeader(plain)
+		if err != nil {
+			t.Fatalf("UnmarshalProtocolHeader: %v", err)
+		}
+		if rxProto.ProtocolID != mrp.SecureChannelProtocolID {
+			t.Errorf("ProtocolID = %#x, want SecureChannel (0x0000)", rxProto.ProtocolID)
+		}
+		if rxProto.Opcode != mrp.SCOpcodeStatusReport {
+			t.Errorf("Opcode = %#x, want StatusReport (0x40)", rxProto.Opcode)
+		}
+		if !rxProto.Initiator {
+			t.Error("Initiator = false, want true — the farewell rides a fresh bridge-initiated exchange")
+		}
+		if rxProto.NeedsAck {
+			t.Error("NeedsAck = true, want false — matter.js sends CloseSession with requiresAck=false")
+		}
+		body := plain[protoLen:]
+		if len(body) != 8 {
+			t.Fatalf("StatusReport body length = %d, want 8", len(body))
+		}
+		if general := binary.LittleEndian.Uint16(body[0:2]); general != mrp.SCStatusGeneralSuccess {
+			t.Errorf("GeneralCode = %#x, want Success (0x0000)", general)
+		}
+		if protocolID := binary.LittleEndian.Uint32(body[2:6]); protocolID != uint32(mrp.SecureChannelProtocolID) {
+			t.Errorf("ProtocolID field = %#x, want 0x00000000", protocolID)
+		}
+		if code := binary.LittleEndian.Uint16(body[6:8]); code != scStatusProtocolCloseSession {
+			t.Errorf("ProtocolCode = %#x, want CloseSession (0x0003)", code)
+		}
 	})
-	if err != nil {
-		t.Fatalf("channel.New (bridge): %v", err)
-	}
-	peerSess, err := channel.New(channel.Config{
-		EncryptKey: decKey, DecryptKey: encKey,
-		LocalNodeID: 0xA11, PeerNodeID: 0xB0B,
-		InitialCounter: 100,
-	})
-	if err != nil {
-		t.Fatalf("channel.New (peer): %v", err)
-	}
-
-	// Teach the bridge the peer's address the same way production
-	// does: an authenticated Secure-Channel datagram on the session.
-	ackProto := scProto(mrp.StandaloneAckOpcode, 3, true, 1)
-	if err := b.dispatchSecureChannel(peerAddr, &message.Header{SessionID: localSessionID, MessageCounter: 1}, ackProto, nil); err != nil {
-		t.Fatalf("dispatchSecureChannel(StandaloneAck): %v", err)
-	}
-
-	b.sendCloseSessionReport(localSessionID, bridgeSess)
-
-	if err := peerConn.SetReadDeadline(time.Now().Add(time.Second)); err != nil {
-		t.Fatalf("SetReadDeadline: %v", err)
-	}
-	buf := make([]byte, 512)
-	n, _, err := peerConn.ReadFromUDP(buf)
-	if err != nil {
-		t.Fatalf("ReadFromUDP: %v (no CloseSession datagram received)", err)
-	}
-	datagram := buf[:n]
-
-	rxHdr, hdrLen, err := message.UnmarshalHeader(datagram)
-	if err != nil {
-		t.Fatalf("UnmarshalHeader: %v", err)
-	}
-	if rxHdr.SessionID != peerSessionID {
-		t.Errorf("SessionID = %#x, want the peer's view %#x", rxHdr.SessionID, peerSessionID)
-	}
-	plain, duplicate, err := peerSess.Decrypt(&rxHdr, securityFlagsByte(&rxHdr), datagram[hdrLen:])
-	if err != nil {
-		t.Fatalf("peer Decrypt: %v", err)
-	}
-	if duplicate {
-		t.Fatal("peer Decrypt flagged the farewell as a duplicate")
-	}
-	rxProto, protoLen, err := message.UnmarshalProtocolHeader(plain)
-	if err != nil {
-		t.Fatalf("UnmarshalProtocolHeader: %v", err)
-	}
-	if rxProto.ProtocolID != mrp.SecureChannelProtocolID {
-		t.Errorf("ProtocolID = %#x, want SecureChannel (0x0000)", rxProto.ProtocolID)
-	}
-	if rxProto.Opcode != mrp.SCOpcodeStatusReport {
-		t.Errorf("Opcode = %#x, want StatusReport (0x40)", rxProto.Opcode)
-	}
-	if !rxProto.Initiator {
-		t.Error("Initiator = false, want true — the farewell rides a fresh bridge-initiated exchange")
-	}
-	if rxProto.NeedsAck {
-		t.Error("NeedsAck = true, want false — matter.js sends CloseSession with requiresAck=false")
-	}
-	body := plain[protoLen:]
-	if len(body) != 8 {
-		t.Fatalf("StatusReport body length = %d, want 8", len(body))
-	}
-	if general := binary.LittleEndian.Uint16(body[0:2]); general != mrp.SCStatusGeneralSuccess {
-		t.Errorf("GeneralCode = %#x, want Success (0x0000)", general)
-	}
-	if protocolID := binary.LittleEndian.Uint32(body[2:6]); protocolID != uint32(mrp.SecureChannelProtocolID) {
-		t.Errorf("ProtocolID field = %#x, want 0x00000000", protocolID)
-	}
-	if code := binary.LittleEndian.Uint16(body[6:8]); code != scStatusProtocolCloseSession {
-		t.Errorf("ProtocolCode = %#x, want CloseSession (0x0003)", code)
-	}
 }
 
 // TestResolveSessionPeerAddr_FallbackChain verifies the address
@@ -272,34 +278,36 @@ func TestSendCloseSessionReport_WireShapeMatchesMatterJS(t *testing.T) {
 // try/catch around matter.js ExchangeManager.ts:663-671).
 func TestResolveSessionPeerAddr_FallbackChain(t *testing.T) {
 	t.Parallel()
-	b, nw := newStartedBridgeNet(t)
+	inBubble(t, func(t *testing.T) {
+		b, nw := newStartedBridgeNet(t)
 
-	_, scAddr := openPeerSocket(t, nw)
-	_, subAddr := openPeerSocket(t, nw)
-	_, exchAddr := openPeerSocket(t, nw)
+		_, scAddr := openPeerSocket(t, nw)
+		_, subAddr := openPeerSocket(t, nw)
+		_, exchAddr := openPeerSocket(t, nw)
 
-	// SC-learned record for session 41.
-	b.sessionPeerAddrs.Store(uint16(41), scAddr)
-	// Subscription target for session 42.
-	b.routing.subTargets.Store(uint32(7), subTarget{src: subAddr, sessionID: 42})
-	// Owed-ack exchange record for session 43.
-	b.routing.exchangeSrcs.Store(
-		mrp.ExchangeKey{SessionID: 43, ExchangeID: 1},
-		exchangeReplyTarget{src: exchAddr, sessionID: 43},
-	)
+		// SC-learned record for session 41.
+		b.sessionPeerAddrs.Store(uint16(41), scAddr)
+		// Subscription target for session 42.
+		b.routing.subTargets.Store(uint32(7), subTarget{src: subAddr, sessionID: 42})
+		// Owed-ack exchange record for session 43.
+		b.routing.exchangeSrcs.Store(
+			mrp.ExchangeKey{SessionID: 43, ExchangeID: 1},
+			exchangeReplyTarget{src: exchAddr, sessionID: 43},
+		)
 
-	if got := b.resolveSessionPeerAddr(41); got != scAddr {
-		t.Errorf("resolve(41) = %v, want SC-learned %v", got, scAddr)
-	}
-	if got := b.resolveSessionPeerAddr(42); got != subAddr {
-		t.Errorf("resolve(42) = %v, want subscription target %v", got, subAddr)
-	}
-	if got := b.resolveSessionPeerAddr(43); got != exchAddr {
-		t.Errorf("resolve(43) = %v, want exchange record %v", got, exchAddr)
-	}
-	if got := b.resolveSessionPeerAddr(44); got != nil {
-		t.Errorf("resolve(44) = %v, want nil for an unknown session", got)
-	}
+		if got := b.resolveSessionPeerAddr(41); got != scAddr {
+			t.Errorf("resolve(41) = %v, want SC-learned %v", got, scAddr)
+		}
+		if got := b.resolveSessionPeerAddr(42); got != subAddr {
+			t.Errorf("resolve(42) = %v, want subscription target %v", got, subAddr)
+		}
+		if got := b.resolveSessionPeerAddr(43); got != exchAddr {
+			t.Errorf("resolve(43) = %v, want exchange record %v", got, exchAddr)
+		}
+		if got := b.resolveSessionPeerAddr(44); got != nil {
+			t.Errorf("resolve(44) = %v, want nil for an unknown session", got)
+		}
+	})
 }
 
 // TestStop_DrainsSessionsGracefully runs the full production chain
@@ -310,85 +318,87 @@ func TestResolveSessionPeerAddr_FallbackChain(t *testing.T) {
 // gracefully before transport teardown).
 func TestStop_DrainsSessionsGracefully(t *testing.T) {
 	t.Parallel()
-	b, nw := newStartedBridgeNet(t)
-	peerConn, peerAddr := openPeerSocket(t, nw)
-	defer peerConn.Close()
+	inBubble(t, func(t *testing.T) {
+		b, nw := newStartedBridgeNet(t)
+		peerConn, peerAddr := openPeerSocket(t, nw)
+		defer peerConn.Close()
 
-	opMgr := operational.NewManager(nil)
-	b.AttachSessionRegistry(opMgr)
+		opMgr := operational.NewManager(nil)
+		b.AttachSessionRegistry(opMgr)
 
-	const (
-		localNodeID   uint64 = 0xB0B
-		peerNodeID    uint64 = 0xA11
-		peerSessionID uint16 = 0x4321
-	)
-	secret := []byte("stop-drain-shared-secret")
-	entry, err := opMgr.OpenFromPase(localNodeID, peerNodeID, peerSessionID, secret)
-	if err != nil {
-		t.Fatalf("OpenFromPase: %v", err)
-	}
+		const (
+			localNodeID   uint64 = 0xB0B
+			peerNodeID    uint64 = 0xA11
+			peerSessionID uint16 = 0x4321
+		)
+		secret := []byte("stop-drain-shared-secret")
+		entry, err := opMgr.OpenFromPase(localNodeID, peerNodeID, peerSessionID, secret)
+		if err != nil {
+			t.Fatalf("OpenFromPase: %v", err)
+		}
 
-	// Peer-side keys: same HKDF split as OpenFromPase — I2R (peer
-	// encrypt) || R2I (peer decrypt) per Matter §4.13.4.2.
-	derived, err := hkdf.Key(sha256.New, secret, nil, "SessionKeys", 48)
-	if err != nil {
-		t.Fatalf("hkdf: %v", err)
-	}
-	peerSess, err := channel.New(channel.Config{
-		EncryptKey:  derived[0:16],
-		DecryptKey:  derived[16:32],
-		LocalNodeID: peerNodeID,
-		PeerNodeID:  localNodeID,
+		// Peer-side keys: same HKDF split as OpenFromPase — I2R (peer
+		// encrypt) || R2I (peer decrypt) per Matter §4.13.4.2.
+		derived, err := hkdf.Key(sha256.New, secret, nil, "SessionKeys", 48)
+		if err != nil {
+			t.Fatalf("hkdf: %v", err)
+		}
+		peerSess, err := channel.New(channel.Config{
+			EncryptKey:  derived[0:16],
+			DecryptKey:  derived[16:32],
+			LocalNodeID: peerNodeID,
+			PeerNodeID:  localNodeID,
+		})
+		if err != nil {
+			t.Fatalf("channel.New (peer): %v", err)
+		}
+
+		// Teach the bridge the peer's address via the SC receive path.
+		ackProto := scProto(mrp.StandaloneAckOpcode, 3, true, 1)
+		if err := b.dispatchSecureChannel(peerAddr, &message.Header{SessionID: entry.SessionID, MessageCounter: 1}, ackProto, nil); err != nil {
+			t.Fatalf("dispatchSecureChannel(StandaloneAck): %v", err)
+		}
+
+		stopCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		if err := b.Stop(stopCtx); err != nil {
+			t.Fatalf("Stop: %v", err)
+		}
+		if active := opMgr.Active(); active != 0 {
+			t.Errorf("operational sessions after Stop = %d, want 0", active)
+		}
+
+		if err := peerConn.SetReadDeadline(time.Now().Add(time.Second)); err != nil {
+			t.Fatalf("SetReadDeadline: %v", err)
+		}
+		buf := make([]byte, 512)
+		n, _, err := peerConn.ReadFromUDP(buf)
+		if err != nil {
+			t.Fatalf("ReadFromUDP: %v (Stop shipped no CloseSession farewell)", err)
+		}
+		rxHdr, hdrLen, err := message.UnmarshalHeader(buf[:n])
+		if err != nil {
+			t.Fatalf("UnmarshalHeader: %v", err)
+		}
+		if rxHdr.SessionID != peerSessionID {
+			t.Errorf("SessionID = %#x, want the peer's view %#x", rxHdr.SessionID, peerSessionID)
+		}
+		plain, _, err := peerSess.Decrypt(&rxHdr, securityFlagsByte(&rxHdr), buf[hdrLen:n])
+		if err != nil {
+			t.Fatalf("peer Decrypt: %v", err)
+		}
+		rxProto, protoLen, err := message.UnmarshalProtocolHeader(plain)
+		if err != nil {
+			t.Fatalf("UnmarshalProtocolHeader: %v", err)
+		}
+		if rxProto.Opcode != mrp.SCOpcodeStatusReport || rxProto.ProtocolID != mrp.SecureChannelProtocolID {
+			t.Fatalf("farewell = protocol %#x opcode %#x, want SC StatusReport", rxProto.ProtocolID, rxProto.Opcode)
+		}
+		body := plain[protoLen:]
+		if len(body) < 8 || binary.LittleEndian.Uint16(body[6:8]) != scStatusProtocolCloseSession {
+			t.Fatalf("StatusReport body = %x, want ProtocolCode CloseSession (0x0003)", body)
+		}
 	})
-	if err != nil {
-		t.Fatalf("channel.New (peer): %v", err)
-	}
-
-	// Teach the bridge the peer's address via the SC receive path.
-	ackProto := scProto(mrp.StandaloneAckOpcode, 3, true, 1)
-	if err := b.dispatchSecureChannel(peerAddr, &message.Header{SessionID: entry.SessionID, MessageCounter: 1}, ackProto, nil); err != nil {
-		t.Fatalf("dispatchSecureChannel(StandaloneAck): %v", err)
-	}
-
-	stopCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
-	if err := b.Stop(stopCtx); err != nil {
-		t.Fatalf("Stop: %v", err)
-	}
-	if active := opMgr.Active(); active != 0 {
-		t.Errorf("operational sessions after Stop = %d, want 0", active)
-	}
-
-	if err := peerConn.SetReadDeadline(time.Now().Add(time.Second)); err != nil {
-		t.Fatalf("SetReadDeadline: %v", err)
-	}
-	buf := make([]byte, 512)
-	n, _, err := peerConn.ReadFromUDP(buf)
-	if err != nil {
-		t.Fatalf("ReadFromUDP: %v (Stop shipped no CloseSession farewell)", err)
-	}
-	rxHdr, hdrLen, err := message.UnmarshalHeader(buf[:n])
-	if err != nil {
-		t.Fatalf("UnmarshalHeader: %v", err)
-	}
-	if rxHdr.SessionID != peerSessionID {
-		t.Errorf("SessionID = %#x, want the peer's view %#x", rxHdr.SessionID, peerSessionID)
-	}
-	plain, _, err := peerSess.Decrypt(&rxHdr, securityFlagsByte(&rxHdr), buf[hdrLen:n])
-	if err != nil {
-		t.Fatalf("peer Decrypt: %v", err)
-	}
-	rxProto, protoLen, err := message.UnmarshalProtocolHeader(plain)
-	if err != nil {
-		t.Fatalf("UnmarshalProtocolHeader: %v", err)
-	}
-	if rxProto.Opcode != mrp.SCOpcodeStatusReport || rxProto.ProtocolID != mrp.SecureChannelProtocolID {
-		t.Fatalf("farewell = protocol %#x opcode %#x, want SC StatusReport", rxProto.ProtocolID, rxProto.Opcode)
-	}
-	body := plain[protoLen:]
-	if len(body) < 8 || binary.LittleEndian.Uint16(body[6:8]) != scStatusProtocolCloseSession {
-		t.Fatalf("StatusReport body = %x, want ProtocolCode CloseSession (0x0003)", body)
-	}
 }
 
 // TestStop_SessionCloseBudgetCapsShutdown verifies a wedged registry
@@ -396,32 +406,34 @@ func TestStop_DrainsSessionsGracefully(t *testing.T) {
 // goroutine and Stop proceeds once the budget elapses.
 func TestStop_SessionCloseBudgetCapsShutdown(t *testing.T) {
 	t.Parallel()
-	b := newStartedBridge(t)
-	release := make(chan struct{})
-	reg := &fakeSessionRegistry{
-		closeAll: func(time.Time) int {
-			<-release // wedged until the test ends
-			return 0
-		},
-	}
-	t.Cleanup(func() { close(release) })
-	b.AttachSessionRegistry(reg)
+	inBubble(t, func(t *testing.T) {
+		b := newStartedBridge(t)
+		release := make(chan struct{})
+		reg := &fakeSessionRegistry{
+			closeAll: func(time.Time) int {
+				<-release // wedged until the test ends
+				return 0
+			},
+		}
+		t.Cleanup(func() { close(release) })
+		b.AttachSessionRegistry(reg)
 
-	stopCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-	defer cancel()
-	start := time.Now()
-	if err := b.Stop(stopCtx); err != nil {
-		t.Fatalf("Stop: %v", err)
-	}
-	if elapsed := time.Since(start); elapsed > stopSessionCloseBudget+2*time.Second {
-		t.Errorf("Stop took %v — the %v session-close budget did not cap the wedged drain", elapsed, stopSessionCloseBudget)
-	}
-	reg.mu.Lock()
-	runs := reg.closeAllRuns
-	reg.mu.Unlock()
-	if runs != 1 {
-		t.Errorf("CloseAllGraceful runs = %d, want 1", runs)
-	}
+		stopCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		start := time.Now()
+		if err := b.Stop(stopCtx); err != nil {
+			t.Fatalf("Stop: %v", err)
+		}
+		if elapsed := time.Since(start); elapsed > stopSessionCloseBudget+2*time.Second {
+			t.Errorf("Stop took %v — the %v session-close budget did not cap the wedged drain", elapsed, stopSessionCloseBudget)
+		}
+		reg.mu.Lock()
+		runs := reg.closeAllRuns
+		reg.mu.Unlock()
+		if runs != 1 {
+			t.Errorf("CloseAllGraceful runs = %d, want 1", runs)
+		}
+	})
 }
 
 // countingAdvertiser wraps the in-memory Noop advertiser and counts
@@ -520,28 +532,30 @@ func TestTriggerSessionReannounce_RepublishesActiveRecords(t *testing.T) {
 // real: the reaper zeroises the keys, so the farewell's Encrypt fails.
 func TestSendCloseSessionReport_ForgetsPeerAddrEvenWhenTheFarewellFails(t *testing.T) {
 	t.Parallel()
-	b, nw := newStartedBridgeNet(t)
-	_, peerAddr := openPeerSocket(t, nw)
+	inBubble(t, func(t *testing.T) {
+		b, nw := newStartedBridgeNet(t)
+		_, peerAddr := openPeerSocket(t, nw)
 
-	const sessionID uint16 = 51
-	b.sessionPeerAddrs.Store(sessionID, peerAddr)
+		const sessionID uint16 = 51
+		b.sessionPeerAddrs.Store(sessionID, peerAddr)
 
-	key := make([]byte, 16)
-	sess, err := channel.New(channel.Config{
-		EncryptKey: key, DecryptKey: key,
-		LocalNodeID: 0xB0B, PeerNodeID: 0xA11,
-		InitialCounter: 100,
+		key := make([]byte, 16)
+		sess, err := channel.New(channel.Config{
+			EncryptKey: key, DecryptKey: key,
+			LocalNodeID: 0xB0B, PeerNodeID: 0xA11,
+			InitialCounter: 100,
+		})
+		if err != nil {
+			t.Fatalf("channel.New: %v", err)
+		}
+		sess.Close()
+
+		b.sendCloseSessionReport(sessionID, sess)
+
+		if _, ok := b.sessionPeerAddrs.Load(sessionID); ok {
+			t.Error("peer address for the closed session survived the failed farewell")
+		}
 	})
-	if err != nil {
-		t.Fatalf("channel.New: %v", err)
-	}
-	sess.Close()
-
-	b.sendCloseSessionReport(sessionID, sess)
-
-	if _, ok := b.sessionPeerAddrs.Load(sessionID); ok {
-		t.Error("peer address for the closed session survived the failed farewell")
-	}
 }
 
 // TestDiagnosticEventsRecordSessionAndDiscoveryKinds pins that the two
@@ -551,37 +565,39 @@ func TestSendCloseSessionReport_ForgetsPeerAddrEvenWhenTheFarewellFails(t *testi
 // happened", which is indistinguishable from a healthy quiet bridge.
 func TestDiagnosticEventsRecordSessionAndDiscoveryKinds(t *testing.T) {
 	t.Parallel()
-	b := newStartedBridge(t)
-	ring := diagevent.NewRing(64)
-	b.AttachDiagnosticEvents(ring)
+	inBubble(t, func(t *testing.T) {
+		b := newStartedBridge(t)
+		ring := diagevent.NewRing(64)
+		b.AttachDiagnosticEvents(ring)
 
-	// A peer closing its secure session records KindSession.
-	reg := &fakeSessionRegistry{}
-	b.AttachSessionRegistry(reg)
-	closeBody := mrp.EncodeStatusReport(
-		mrp.SCStatusGeneralSuccess,
-		uint32(mrp.SecureChannelProtocolID),
-		scStatusProtocolCloseSession,
-		nil,
-	)
-	hdr := scHdr()
-	hdr.SessionID = 42
-	if err := b.dispatchSecureChannel(loopbackSrc(), hdr, scProto(mrp.SCOpcodeStatusReport, 3, false, 0), closeBody); err != nil {
-		t.Fatalf("dispatchSecureChannel(CloseSession): %v", err)
-	}
-
-	// The mDNS re-announce that follows a teardown records KindDiscovery.
-	b.triggerSessionReannounce(1)
-
-	kinds := map[diagevent.Kind]bool{}
-	for _, ev := range b.DiagnosticEvents() {
-		kinds[ev.Kind] = true
-	}
-	for _, want := range []diagevent.Kind{diagevent.KindSession, diagevent.KindDiscovery} {
-		if !kinds[want] {
-			t.Errorf("no %q event recorded; the kind is declared and surfaced but never produced", want)
+		// A peer closing its secure session records KindSession.
+		reg := &fakeSessionRegistry{}
+		b.AttachSessionRegistry(reg)
+		closeBody := mrp.EncodeStatusReport(
+			mrp.SCStatusGeneralSuccess,
+			uint32(mrp.SecureChannelProtocolID),
+			scStatusProtocolCloseSession,
+			nil,
+		)
+		hdr := scHdr()
+		hdr.SessionID = 42
+		if err := b.dispatchSecureChannel(loopbackSrc(), hdr, scProto(mrp.SCOpcodeStatusReport, 3, false, 0), closeBody); err != nil {
+			t.Fatalf("dispatchSecureChannel(CloseSession): %v", err)
 		}
-	}
+
+		// The mDNS re-announce that follows a teardown records KindDiscovery.
+		b.triggerSessionReannounce(1)
+
+		kinds := map[diagevent.Kind]bool{}
+		for _, ev := range b.DiagnosticEvents() {
+			kinds[ev.Kind] = true
+		}
+		for _, want := range []diagevent.Kind{diagevent.KindSession, diagevent.KindDiscovery} {
+			if !kinds[want] {
+				t.Errorf("no %q event recorded; the kind is declared and surfaced but never produced", want)
+			}
+		}
+	})
 }
 
 // eventAdvertiser records the responder's broadcast events.
@@ -650,21 +666,23 @@ func startedEventBridge(t *testing.T, n *memnet.Network) (b *Bridge, adv *eventA
 // announced service reach nothing.
 func TestTriggerSessionReannounce_ReconnectEvent(t *testing.T) {
 	t.Parallel()
-	nw := newTestNet()
-	b, adv, _, op2 := startedEventBridge(t, nw)
+	inBubble(t, func(t *testing.T) {
+		nw := newTestNet()
+		b, adv, _, op2 := startedEventBridge(t, nw)
 
-	b.triggerSessionReannounce(2)
-	b.triggerSessionReannounce(0)
-	b.triggerSessionReannounce(9)
-	b.reannounces.Wait()
+		b.triggerSessionReannounce(2)
+		b.triggerSessionReannounce(0)
+		b.triggerSessionReannounce(9)
+		b.reannounces.Wait()
 
-	d, r := adv.events()
-	if want := []string{op2 + "|" + mdns.ServiceTypeOperational}; !slices.Equal(d, want) {
-		t.Errorf("disconnected events %v, want %v — fabric 2's service only", d, want)
-	}
-	if len(r) != 0 {
-		t.Errorf("retransmission events %v, want none", r)
-	}
+		d, r := adv.events()
+		if want := []string{op2 + "|" + mdns.ServiceTypeOperational}; !slices.Equal(d, want) {
+			t.Errorf("disconnected events %v, want %v — fabric 2's service only", d, want)
+		}
+		if len(r) != 0 {
+			t.Errorf("retransmission events %v, want none", r)
+		}
+	})
 }
 
 // TestTickOutboundReliable_RetransmitEvent: each re-sent message of a
@@ -675,29 +693,31 @@ func TestTriggerSessionReannounce_ReconnectEvent(t *testing.T) {
 // at db021da0).
 func TestTickOutboundReliable_RetransmitEvent(t *testing.T) {
 	t.Parallel()
-	nw := newTestNet()
-	b, adv, op1, op2 := startedEventBridge(t, nw)
-	b.AttachSessionLookup(fabricResolvingLookup{fabricMap: map[uint16]uint8{
-		0x10: 1, 0x11: 1, 0x20: 2,
-	}})
-	peerConn, peerAddr := openPeerSocket(t, nw)
-	defer peerConn.Close()
+	inBubble(t, func(t *testing.T) {
+		nw := newTestNet()
+		b, adv, op1, op2 := startedEventBridge(t, nw)
+		b.AttachSessionLookup(fabricResolvingLookup{fabricMap: map[uint16]uint8{
+			0x10: 1, 0x11: 1, 0x20: 2,
+		}})
+		peerConn, peerAddr := openPeerSocket(t, nw)
+		defer peerConn.Close()
 
-	outbound := newOutboundReliableTracker(nil, nil)
-	now := time.Now()
-	for i, sid := range []uint16{0x10, 0x11, 0x20, 0x30} {
-		outbound.Track(uint32(100+i), sid, uint16(i+1), []byte{0x00}, peerAddr, now)
-	}
-	b.tickOutboundReliable(outbound, now.Add(time.Hour))
+		outbound := newOutboundReliableTracker(nil, nil)
+		now := time.Now()
+		for i, sid := range []uint16{0x10, 0x11, 0x20, 0x30} {
+			outbound.Track(uint32(100+i), sid, uint16(i+1), []byte{0x00}, peerAddr, now)
+		}
+		b.tickOutboundReliable(outbound, now.Add(time.Hour))
 
-	d, r := adv.events()
-	slices.Sort(r)
-	want := []string{op1 + "|" + mdns.ServiceTypeOperational, op2 + "|" + mdns.ServiceTypeOperational}
-	slices.Sort(want)
-	if !slices.Equal(r, want) {
-		t.Errorf("retransmission events %v, want %v — one per fabric", r, want)
-	}
-	if len(d) != 0 {
-		t.Errorf("disconnected events %v, want none", d)
-	}
+		d, r := adv.events()
+		slices.Sort(r)
+		want := []string{op1 + "|" + mdns.ServiceTypeOperational, op2 + "|" + mdns.ServiceTypeOperational}
+		slices.Sort(want)
+		if !slices.Equal(r, want) {
+			t.Errorf("retransmission events %v, want %v — one per fabric", r, want)
+		}
+		if len(d) != 0 {
+			t.Errorf("disconnected events %v, want none", d)
+		}
+	})
 }

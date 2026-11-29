@@ -208,23 +208,25 @@ func TestHostEncoderFailureCostsItsPathOnReadW625(t *testing.T) {
 	for i, kind := range failingKindsW625 {
 		t.Run(kind, func(t *testing.T) {
 			t.Parallel()
-			srv := &failingServerW625{}
-			srv.set(kind)
-			b, logs, nw := newLoggedBridgeW625(t, srv)
-			peerConn, peerAddr := newSubscribeTestPeer(t, nw)
-			sent := answerAndDecodeW625(t, b, peerConn)
-			hdr := &message.Header{SessionID: paseTestSessionID, MessageCounter: uint32(500 + i)}
-			proto := message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeReadRequest, ExchangeID: uint16(0x6250 + i), Initiator: true}
-			req := im.ReadRequest{AttributeRequests: []im.ConcreteAttributePath{
-				{Endpoint: 0, HasEndpoint: true, Cluster: 0x0006, HasCluster: true, Attribute: 0, HasAttribute: true},
-				{Endpoint: 0, HasEndpoint: true, Cluster: 0x0006, HasCluster: true, Attribute: 1, HasAttribute: true},
-			}}
-			if err := b.dispatchReadRequest(context.Background(), peerAddr, hdr, proto, b.Dispatcher(), req); err != nil {
-				t.Fatalf("dispatchReadRequest: %v", err)
-			}
-			rd := nextSentW625(t, sent, im.OpcodeReportData).report
-			checkFailedAttributeW625(t, "read", rd.Reports)
-			waitLogW625(t, logs, encodeFailedLogW625)
+			inBubble(t, func(t *testing.T) {
+				srv := &failingServerW625{}
+				srv.set(kind)
+				b, logs, nw := newLoggedBridgeW625(t, srv)
+				peerConn, peerAddr := newSubscribeTestPeer(t, nw)
+				sent := answerAndDecodeW625(t, b, peerConn)
+				hdr := &message.Header{SessionID: paseTestSessionID, MessageCounter: uint32(500 + i)}
+				proto := message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeReadRequest, ExchangeID: uint16(0x6250 + i), Initiator: true}
+				req := im.ReadRequest{AttributeRequests: []im.ConcreteAttributePath{
+					{Endpoint: 0, HasEndpoint: true, Cluster: 0x0006, HasCluster: true, Attribute: 0, HasAttribute: true},
+					{Endpoint: 0, HasEndpoint: true, Cluster: 0x0006, HasCluster: true, Attribute: 1, HasAttribute: true},
+				}}
+				if err := b.dispatchReadRequest(context.Background(), peerAddr, hdr, proto, b.Dispatcher(), req); err != nil {
+					t.Fatalf("dispatchReadRequest: %v", err)
+				}
+				rd := nextSentW625(t, sent, im.OpcodeReportData).report
+				checkFailedAttributeW625(t, "read", rd.Reports)
+				waitLogW625(t, logs, encodeFailedLogW625)
+			})
 		})
 	}
 }
@@ -241,54 +243,56 @@ func TestHostEncoderFailureCostsItsPathOnSubscribeW625(t *testing.T) {
 	for i, kind := range failingKindsW625 {
 		t.Run(kind, func(t *testing.T) {
 			t.Parallel()
-			srv := &failingServerW625{}
-			srv.set(kind)
-			b, logs, nw := newLoggedBridgeW625(t, srv)
-			mgr := subscription.NewManager(subscription.Config{}, nil, nil)
-			b.AttachSubscriptionManager(mgr)
-			path := im.ConcreteAttributePath{Endpoint: 0, HasEndpoint: true, Cluster: 0x0006, HasCluster: true, Attribute: 0, HasAttribute: true}
-			other := path
-			other.Attribute = 1
-			peerConn, peerAddr := newSubscribeTestPeer(t, nw)
-			sent := answerAndDecodeW625(t, b, peerConn)
-			hdr := &message.Header{SessionID: paseTestSessionID, MessageCounter: uint32(600 + i)}
-			proto := message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeSubscribeRequest, ExchangeID: uint16(0x6260 + i)}
-			req := im.SubscribeRequest{AttributeRequests: []im.ConcreteAttributePath{path, other}, MaxIntervalCeiling: 60}
-			if err := b.handleSubscribeRequest(context.Background(), peerAddr, hdr, proto, req); err != nil {
-				t.Fatalf("handleSubscribeRequest: %v", err)
-			}
-			checkFailedAttributeW625(t, "priming", nextSentW625(t, sent, im.OpcodeReportData).report.Reports)
-			nextSentW625(t, sent, im.OpcodeSubscribeResponse)
-			if n := mgr.Active(); n != 1 {
-				t.Fatalf("mgr.Active() = %d after the priming, want the subscription established", n)
-			}
-			waitLogW625(t, logs, encodeFailedLogW625)
+			inBubble(t, func(t *testing.T) {
+				srv := &failingServerW625{}
+				srv.set(kind)
+				b, logs, nw := newLoggedBridgeW625(t, srv)
+				mgr := subscription.NewManager(subscription.Config{}, nil, nil)
+				b.AttachSubscriptionManager(mgr)
+				path := im.ConcreteAttributePath{Endpoint: 0, HasEndpoint: true, Cluster: 0x0006, HasCluster: true, Attribute: 0, HasAttribute: true}
+				other := path
+				other.Attribute = 1
+				peerConn, peerAddr := newSubscribeTestPeer(t, nw)
+				sent := answerAndDecodeW625(t, b, peerConn)
+				hdr := &message.Header{SessionID: paseTestSessionID, MessageCounter: uint32(600 + i)}
+				proto := message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeSubscribeRequest, ExchangeID: uint16(0x6260 + i)}
+				req := im.SubscribeRequest{AttributeRequests: []im.ConcreteAttributePath{path, other}, MaxIntervalCeiling: 60}
+				if err := b.handleSubscribeRequest(context.Background(), peerAddr, hdr, proto, req); err != nil {
+					t.Fatalf("handleSubscribeRequest: %v", err)
+				}
+				checkFailedAttributeW625(t, "priming", nextSentW625(t, sent, im.OpcodeReportData).report.Reports)
+				nextSentW625(t, sent, im.OpcodeSubscribeResponse)
+				if n := mgr.Active(); n != 1 {
+					t.Fatalf("mgr.Active() = %d after the priming, want the subscription established", n)
+				}
+				waitLogW625(t, logs, encodeFailedLogW625)
 
-			t0 := time.Now()
-			srv.set("")
-			mgr.OnAttributeChanged(path)
-			mgr.Tick(context.Background(), t0.Add(2*time.Second))
-			if r := nextSentW625(t, sent, im.OpcodeReportData).report.Reports; len(r) != 1 || r[0].IsStatus {
-				t.Fatalf("report of the good value %+v, want its data", r)
-			}
+				t0 := time.Now()
+				srv.set("")
+				mgr.OnAttributeChanged(path)
+				mgr.Tick(context.Background(), t0.Add(2*time.Second))
+				if r := nextSentW625(t, sent, im.OpcodeReportData).report.Reports; len(r) != 1 || r[0].IsStatus {
+					t.Fatalf("report of the good value %+v, want its data", r)
+				}
 
-			srv.set(kind)
-			mgr.OnAttributeChanged(path)
-			mgr.Tick(context.Background(), t0.Add(4*time.Second))
-			r := nextSentW625(t, sent, im.OpcodeReportData).report.Reports
-			if len(r) != 1 || !r[0].IsStatus || r[0].Status.Status != im.StatusFailure || r[0].Path.Attribute != 0 {
-				t.Fatalf("ongoing report %+v, want FAILURE for attribute 0", r)
-			}
-			if n := mgr.Active(); n != 1 {
-				t.Fatalf("mgr.Active() = %d after the failing report, want the subscription kept", n)
-			}
+				srv.set(kind)
+				mgr.OnAttributeChanged(path)
+				mgr.Tick(context.Background(), t0.Add(4*time.Second))
+				r := nextSentW625(t, sent, im.OpcodeReportData).report.Reports
+				if len(r) != 1 || !r[0].IsStatus || r[0].Status.Status != im.StatusFailure || r[0].Path.Attribute != 0 {
+					t.Fatalf("ongoing report %+v, want FAILURE for attribute 0", r)
+				}
+				if n := mgr.Active(); n != 1 {
+					t.Fatalf("mgr.Active() = %d after the failing report, want the subscription kept", n)
+				}
 
-			srv.set("")
-			mgr.OnAttributeChanged(path)
-			mgr.Tick(context.Background(), t0.Add(6*time.Second))
-			if r := nextSentW625(t, sent, im.OpcodeReportData).report.Reports; len(r) != 1 || r[0].IsStatus {
-				t.Fatalf("report after the failing one %+v, want the good value's data", r)
-			}
+				srv.set("")
+				mgr.OnAttributeChanged(path)
+				mgr.Tick(context.Background(), t0.Add(6*time.Second))
+				if r := nextSentW625(t, sent, im.OpcodeReportData).report.Reports; len(r) != 1 || r[0].IsStatus {
+					t.Fatalf("report after the failing one %+v, want the good value's data", r)
+				}
+			})
 		})
 	}
 }
@@ -321,55 +325,57 @@ func TestHostEncoderFailureCostsItsCommandW625(t *testing.T) {
 	for i, kind := range failingKindsW625 {
 		t.Run(kind, func(t *testing.T) {
 			t.Parallel()
-			b, logs, nw := newLoggedBridgeW625(t, nil)
-			peerConn, peerAddr := newSubscribeTestPeer(t, nw)
-			cmd := func(id uint32, ref uint16) im.CommandInvocation {
-				return im.CommandInvocation{
-					Path:       im.ConcreteCommandPath{Endpoint: 1, Cluster: 0xFFF1FC01, Command: id, HasEndpoint: true, HasCluster: true, HasCommand: true},
-					CommandRef: ref, HasCommandRef: true,
+			inBubble(t, func(t *testing.T) {
+				b, logs, nw := newLoggedBridgeW625(t, nil)
+				peerConn, peerAddr := newSubscribeTestPeer(t, nw)
+				cmd := func(id uint32, ref uint16) im.CommandInvocation {
+					return im.CommandInvocation{
+						Path:       im.ConcreteCommandPath{Endpoint: 1, Cluster: 0xFFF1FC01, Command: id, HasEndpoint: true, HasCluster: true, HasCommand: true},
+						CommandRef: ref, HasCommandRef: true,
+					}
 				}
-			}
-			req := im.InvokeRequest{Invokes: []im.CommandInvocation{cmd(1, 7), cmd(2, 8)}}
-			proto := message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeInvokeRequest, ExchangeID: uint16(0x6270 + i), Initiator: true}
-			hdr := &message.Header{MessageCounter: uint32(700 + i), HasSourceNodeID: true, SourceNodeID: 0x1234}
-			if err := b.dispatchInvokeRequest(im.WithAuthModePASE(context.Background()), peerAddr, hdr, proto, failingInvokerW625{kind: kind}, req); err != nil {
-				t.Fatalf("dispatchInvokeRequest: %v", err)
-			}
-			buf := make([]byte, 1500)
-			for {
-				_ = peerConn.SetReadDeadline(time.Now().Add(3 * time.Second))
-				n, _, err := peerConn.ReadFromUDP(buf)
-				if err != nil {
-					t.Fatalf("no InvokeResponse: %v", err)
+				req := im.InvokeRequest{Invokes: []im.CommandInvocation{cmd(1, 7), cmd(2, 8)}}
+				proto := message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeInvokeRequest, ExchangeID: uint16(0x6270 + i), Initiator: true}
+				hdr := &message.Header{MessageCounter: uint32(700 + i), HasSourceNodeID: true, SourceNodeID: 0x1234}
+				if err := b.dispatchInvokeRequest(im.WithAuthModePASE(context.Background()), peerAddr, hdr, proto, failingInvokerW625{kind: kind}, req); err != nil {
+					t.Fatalf("dispatchInvokeRequest: %v", err)
 				}
-				_, hl, err := message.UnmarshalHeader(buf[:n])
-				if err != nil {
-					t.Fatal(err)
+				buf := make([]byte, 1500)
+				for {
+					_ = peerConn.SetReadDeadline(time.Now().Add(3 * time.Second))
+					n, _, err := peerConn.ReadFromUDP(buf)
+					if err != nil {
+						t.Fatalf("no InvokeResponse: %v", err)
+					}
+					_, hl, err := message.UnmarshalHeader(buf[:n])
+					if err != nil {
+						t.Fatal(err)
+					}
+					p, pl, err := message.UnmarshalProtocolHeader(buf[hl:n])
+					if err != nil || p.ProtocolID != im.InteractionModelProtocolID {
+						continue
+					}
+					if p.Opcode != im.OpcodeInvokeResponse {
+						t.Fatalf("IM opcode 0x%02X, want InvokeResponse", p.Opcode)
+					}
+					resp, err := im.UnmarshalInvokeResponseTLV(tlv.NewDecoder(buf[hl+pl:n]), nil)
+					if err != nil {
+						t.Fatal(err)
+					}
+					if len(resp.Responses) != 2 {
+						t.Fatalf("%d responses, want 2: %+v", len(resp.Responses), resp.Responses)
+					}
+					bad, good := resp.Responses[0], resp.Responses[1]
+					if !bad.IsStatus || bad.Status.Status != im.StatusFailure || bad.Path.Command != 1 || bad.Path.Endpoint != 1 || !bad.HasCommandRef || bad.CommandRef != 7 {
+						t.Fatalf("failing command answered %+v, want FAILURE on command 1 with CommandRef 7", bad)
+					}
+					if good.IsStatus || good.Path.Command != 0x82 || good.CommandRef != 8 {
+						t.Fatalf("good command answered %+v, want response 0x82 with CommandRef 8", good)
+					}
+					break
 				}
-				p, pl, err := message.UnmarshalProtocolHeader(buf[hl:n])
-				if err != nil || p.ProtocolID != im.InteractionModelProtocolID {
-					continue
-				}
-				if p.Opcode != im.OpcodeInvokeResponse {
-					t.Fatalf("IM opcode 0x%02X, want InvokeResponse", p.Opcode)
-				}
-				resp, err := im.UnmarshalInvokeResponseTLV(tlv.NewDecoder(buf[hl+pl:n]), nil)
-				if err != nil {
-					t.Fatal(err)
-				}
-				if len(resp.Responses) != 2 {
-					t.Fatalf("%d responses, want 2: %+v", len(resp.Responses), resp.Responses)
-				}
-				bad, good := resp.Responses[0], resp.Responses[1]
-				if !bad.IsStatus || bad.Status.Status != im.StatusFailure || bad.Path.Command != 1 || bad.Path.Endpoint != 1 || !bad.HasCommandRef || bad.CommandRef != 7 {
-					t.Fatalf("failing command answered %+v, want FAILURE on command 1 with CommandRef 7", bad)
-				}
-				if good.IsStatus || good.Path.Command != 0x82 || good.CommandRef != 8 {
-					t.Fatalf("good command answered %+v, want response 0x82 with CommandRef 8", good)
-				}
-				break
-			}
-			waitLogW625(t, logs, "level=ERROR msg=matter.command.encode_failed subsystem=matter.bridge endpoint=1 cluster=4294048769 command=1")
+				waitLogW625(t, logs, "level=ERROR msg=matter.command.encode_failed subsystem=matter.bridge endpoint=1 cluster=4294048769 command=1")
+			})
 		})
 	}
 }
@@ -421,19 +427,21 @@ func TestEmitEventWithAPayloadThatCannotBeEncodedW625(t *testing.T) {
 	for _, kind := range failingKindsW625 {
 		t.Run(kind, func(t *testing.T) {
 			t.Parallel()
-			b, logs, _ := newLoggedBridgeW625(t, nil)
-			var numbers []uint64
-			b.SetOnEvent(func(rec im.EventRecord) { numbers = append(numbers, rec.Number) })
-			b.EmitEvent(1, 0x003B, 1, failingValueW625{}, contract.EventPriorityInfo)
-			b.EmitEvent(1, 0x003B, 2, failingValueW625{kind: kind}, contract.EventPriorityInfo)
-			b.EmitEvent(1, 0x003B, 1, failingValueW625{}, contract.EventPriorityInfo)
-			if len(numbers) != 2 || numbers[1] != numbers[0]+1 {
-				t.Fatalf("event numbers %v, want two consecutive: the failing event consumed none", numbers)
-			}
-			if recs := b.EventLog().Query(1, 0x003B, 2, 0); len(recs) != 0 {
-				t.Fatalf("the failing event was recorded: %+v", recs)
-			}
-			waitLogW625(t, logs, "level=ERROR msg=matter.event.encode_failed subsystem=matter.bridge endpoint=1 cluster=59 event=2 err=")
+			inBubble(t, func(t *testing.T) {
+				b, logs, _ := newLoggedBridgeW625(t, nil)
+				var numbers []uint64
+				b.SetOnEvent(func(rec im.EventRecord) { numbers = append(numbers, rec.Number) })
+				b.EmitEvent(1, 0x003B, 1, failingValueW625{}, contract.EventPriorityInfo)
+				b.EmitEvent(1, 0x003B, 2, failingValueW625{kind: kind}, contract.EventPriorityInfo)
+				b.EmitEvent(1, 0x003B, 1, failingValueW625{}, contract.EventPriorityInfo)
+				if len(numbers) != 2 || numbers[1] != numbers[0]+1 {
+					t.Fatalf("event numbers %v, want two consecutive: the failing event consumed none", numbers)
+				}
+				if recs := b.EventLog().Query(1, 0x003B, 2, 0); len(recs) != 0 {
+					t.Fatalf("the failing event was recorded: %+v", recs)
+				}
+				waitLogW625(t, logs, "level=ERROR msg=matter.event.encode_failed subsystem=matter.bridge endpoint=1 cluster=59 event=2 err=")
+			})
 		})
 	}
 }
@@ -458,31 +466,33 @@ func (v laterFailingValueW625) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 // the chunker's encode failed and the Read went unanswered.
 func TestReadEventWhosePayloadFailsAtReportTimeW625(t *testing.T) {
 	t.Parallel()
-	b, logs, nw := newLoggedBridgeW625(t, nil)
-	peerConn, peerAddr := newSubscribeTestPeer(t, nw)
-	sent := answerAndDecodeW625(t, b, peerConn)
-	b.EmitEvent(1, 0x003B, 1, failingValueW625{}, contract.EventPriorityInfo)
-	b.EmitEvent(1, 0x003B, 2, laterFailingValueW625{calls: &atomic.Int32{}}, contract.EventPriorityInfo)
-	hdr := &message.Header{SessionID: paseTestSessionID, MessageCounter: 800}
-	proto := message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeReadRequest, ExchangeID: 0x6280, Initiator: true}
-	req := im.ReadRequest{EventRequests: []im.ConcreteEventPath{{Endpoint: 1, HasEndpoint: true, Cluster: 0x003B, HasCluster: true}}}
-	if err := b.dispatchReadRequest(context.Background(), peerAddr, hdr, proto, failingInvokerW625{}, req); err != nil {
-		t.Fatalf("dispatchReadRequest: %v", err)
-	}
-	evs := nextSentW625(t, sent, im.OpcodeReportData).report.EventReports
-	var failed, delivered bool
-	for _, ev := range evs {
-		switch {
-		case ev.Path.Event == 2 && ev.IsStatus && ev.Status.Status == im.StatusFailure:
-			failed = true
-		case ev.Path.Event == 1 && !ev.IsStatus:
-			delivered = true
+	inBubble(t, func(t *testing.T) {
+		b, logs, nw := newLoggedBridgeW625(t, nil)
+		peerConn, peerAddr := newSubscribeTestPeer(t, nw)
+		sent := answerAndDecodeW625(t, b, peerConn)
+		b.EmitEvent(1, 0x003B, 1, failingValueW625{}, contract.EventPriorityInfo)
+		b.EmitEvent(1, 0x003B, 2, laterFailingValueW625{calls: &atomic.Int32{}}, contract.EventPriorityInfo)
+		hdr := &message.Header{SessionID: paseTestSessionID, MessageCounter: 800}
+		proto := message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeReadRequest, ExchangeID: 0x6280, Initiator: true}
+		req := im.ReadRequest{EventRequests: []im.ConcreteEventPath{{Endpoint: 1, HasEndpoint: true, Cluster: 0x003B, HasCluster: true}}}
+		if err := b.dispatchReadRequest(context.Background(), peerAddr, hdr, proto, failingInvokerW625{}, req); err != nil {
+			t.Fatalf("dispatchReadRequest: %v", err)
 		}
-	}
-	if !failed || !delivered {
-		t.Fatalf("event reports %+v; want FAILURE for event 2 and event 1 delivered", evs)
-	}
-	waitLogW625(t, logs, "level=ERROR msg=matter.event.encode_failed subsystem=matter.bridge endpoint=1 cluster=59 event=2 status=Failure")
+		evs := nextSentW625(t, sent, im.OpcodeReportData).report.EventReports
+		var failed, delivered bool
+		for _, ev := range evs {
+			switch {
+			case ev.Path.Event == 2 && ev.IsStatus && ev.Status.Status == im.StatusFailure:
+				failed = true
+			case ev.Path.Event == 1 && !ev.IsStatus:
+				delivered = true
+			}
+		}
+		if !failed || !delivered {
+			t.Fatalf("event reports %+v; want FAILURE for event 2 and event 1 delivered", evs)
+		}
+		waitLogW625(t, logs, "level=ERROR msg=matter.event.encode_failed subsystem=matter.bridge endpoint=1 cluster=59 event=2 status=Failure")
+	})
 }
 
 // TestAlwaysFailingValueIsNoChangeW625 (#625, review L4): a value whose

@@ -41,64 +41,72 @@ func TestSubscriptionTerminated_StartsTheFabricsReconnect(t *testing.T) {
 
 	t.Run("closed by the peer's error status", func(t *testing.T) {
 		t.Parallel()
-		nw := newTestNet()
-		b, adv, _, op2 := startedEventBridge(t, nw)
-		m := subscription.NewManager(subscription.Config{}, nil, nil)
-		b.AttachSubscriptionManager(m)
-		sub := subscribeOn(t, m, 2, 0xC2, 0x20)
-		b.rememberReportExchange(sub.ID, 0x20, 5)
-		b.closeSubscriptionByExchange(0x20, 5, im.StatusFailure)
-		b.reannounces.Wait()
-		if d, _ := adv.events(); !slices.Equal(d, op(op2)) {
-			t.Errorf("disconnected events %v, want %v", d, op(op2))
-		}
+		inBubble(t, func(t *testing.T) {
+			nw := newTestNet()
+			b, adv, _, op2 := startedEventBridge(t, nw)
+			m := subscription.NewManager(subscription.Config{}, nil, nil)
+			b.AttachSubscriptionManager(m)
+			sub := subscribeOn(t, m, 2, 0xC2, 0x20)
+			b.rememberReportExchange(sub.ID, 0x20, 5)
+			b.closeSubscriptionByExchange(0x20, 5, im.StatusFailure)
+			b.reannounces.Wait()
+			if d, _ := adv.events(); !slices.Equal(d, op(op2)) {
+				t.Errorf("disconnected events %v, want %v", d, op(op2))
+			}
+		})
 	})
 
 	t.Run("abandoned by the ack pump", func(t *testing.T) {
 		t.Parallel()
-		nw := newTestNet()
-		b, adv, op1, _ := startedEventBridge(t, nw)
-		m := subscription.NewManager(subscription.Config{}, nil, nil)
-		b.AttachSubscriptionManager(m)
-		sub := subscribeOn(t, m, 1, 0xC1, 0x10)
-		b.routing.subTargets.Store(sub.ID, subTarget{sessionID: 0x10, fabricIndex: 1})
-		b.subSendErrorCount.Store(sub.ID, sendErrorRetryLimit)
-		b.reportCounterOwner.Store(reportCounterKey(0x10, 77), &owedReport{subID: sub.ID})
-		b.noteReportUndelivered(0x10, 77)
-		b.reannounces.Wait()
-		if d, _ := adv.events(); !slices.Equal(d, op(op1)) {
-			t.Errorf("disconnected events %v, want %v", d, op(op1))
-		}
+		inBubble(t, func(t *testing.T) {
+			nw := newTestNet()
+			b, adv, op1, _ := startedEventBridge(t, nw)
+			m := subscription.NewManager(subscription.Config{}, nil, nil)
+			b.AttachSubscriptionManager(m)
+			sub := subscribeOn(t, m, 1, 0xC1, 0x10)
+			b.routing.subTargets.Store(sub.ID, subTarget{sessionID: 0x10, fabricIndex: 1})
+			b.subSendErrorCount.Store(sub.ID, sendErrorRetryLimit)
+			b.reportCounterOwner.Store(reportCounterKey(0x10, 77), &owedReport{subID: sub.ID})
+			b.noteReportUndelivered(0x10, 77)
+			b.reannounces.Wait()
+			if d, _ := adv.events(); !slices.Equal(d, op(op1)) {
+				t.Errorf("disconnected events %v, want %v", d, op(op1))
+			}
+		})
 	})
 
 	t.Run("released is not terminated", func(t *testing.T) {
 		t.Parallel()
-		nw := newTestNet()
-		b, adv, _, _ := startedEventBridge(t, nw)
-		m := subscription.NewManager(subscription.Config{}, nil, nil)
-		b.AttachSubscriptionManager(m)
-		sub := subscribeOn(t, m, 1, 0xC1, 0x10)
-		if err := m.Release(sub.ID); err != nil {
-			t.Fatalf("Release: %v", err)
-		}
-		b.reannounces.Wait()
-		if d, _ := adv.events(); len(d) != 0 {
-			t.Errorf("disconnected events %v, want none", d)
-		}
+		inBubble(t, func(t *testing.T) {
+			nw := newTestNet()
+			b, adv, _, _ := startedEventBridge(t, nw)
+			m := subscription.NewManager(subscription.Config{}, nil, nil)
+			b.AttachSubscriptionManager(m)
+			sub := subscribeOn(t, m, 1, 0xC1, 0x10)
+			if err := m.Release(sub.ID); err != nil {
+				t.Fatalf("Release: %v", err)
+			}
+			b.reannounces.Wait()
+			if d, _ := adv.events(); len(d) != 0 {
+				t.Errorf("disconnected events %v, want none", d)
+			}
+		})
 	})
 
 	t.Run("a removed fabric has no service left", func(t *testing.T) {
 		t.Parallel()
-		nw := newTestNet()
-		b, adv, _, _ := startedEventBridge(t, nw)
-		m := subscription.NewManager(subscription.Config{}, nil, nil)
-		b.AttachSubscriptionManager(m)
-		subscribeOn(t, m, 2, 0xC2, 0x20)
-		b.WithdrawFabric(t.Context(), 2, [8]byte{0x02}, 0x22)
-		m.CloseFabric(2)
-		b.reannounces.Wait()
-		if d, _ := adv.events(); len(d) != 0 {
-			t.Errorf("disconnected events %v, want none", d)
-		}
+		inBubble(t, func(t *testing.T) {
+			nw := newTestNet()
+			b, adv, _, _ := startedEventBridge(t, nw)
+			m := subscription.NewManager(subscription.Config{}, nil, nil)
+			b.AttachSubscriptionManager(m)
+			subscribeOn(t, m, 2, 0xC2, 0x20)
+			b.WithdrawFabric(t.Context(), 2, [8]byte{0x02}, 0x22)
+			m.CloseFabric(2)
+			b.reannounces.Wait()
+			if d, _ := adv.events(); len(d) != 0 {
+				t.Errorf("disconnected events %v, want none", d)
+			}
+		})
 	})
 }

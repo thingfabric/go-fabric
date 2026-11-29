@@ -41,106 +41,108 @@ func TestChunkedFlushAwaitsTheLastChunk(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			const sessionID uint16 = 91
-			fake := clocktest.New(time.Date(2026, 11, 9, 12, 0, 0, 0, time.UTC))
-			b, err := New(wbEmptySnapshotter, mdns.NewNoop(), Config{Listen: "127.0.0.1:0", Clock: fake}, nil)
-			if err != nil {
-				t.Fatal(err)
-			}
-			ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-			defer cancel()
-			nw := newTestNet()
-			serveOn(t, b, nw)
-			if err := b.Start(ctx); err != nil {
-				t.Fatalf("Start: %v", err)
-			}
-			t.Cleanup(func() { _ = b.Stop(context.Background()) })
-			peerConn, peerSess, peerAddr := chunkTestPeer(t, b, nw, sessionID)
-
-			report := im.ReportData{HasSubscription: true, SubscriptionID: 0x473}
-			attributes := 1
-			if tc.chunked {
-				attributes = 200
-			}
-			for i := range attributes {
-				report.Reports = append(report.Reports, im.AttributeReport{
-					Path:        im.ConcreteAttributePath{Endpoint: 1, Cluster: 0x0028, Attribute: uint32(i)},
-					DataVersion: 1,
-					Value:       im.AttributeValue{Value: "a string long enough to need a second chunk"},
-				})
-			}
-			report.EventReports = []im.EventReport{{
-				Path:     im.ConcreteEventPath{Endpoint: 0, Cluster: 0x0028, Event: 0x02, HasEndpoint: true, HasCluster: true, HasEvent: true},
-				Number:   7,
-				Priority: im.EventPriorityInfo,
-				Data:     im.AttributeValue{Value: uint8(1)},
-			}}
-			target := subTarget{src: peerAddr, exchangeID: 5, sessionID: sessionID, peerInitiator: true, flush: true}
-
-			done := make(chan struct{})
-			go func() {
-				defer close(done)
-				_, exch, wait, err := b.sendInitiatedReportArmed(target, report, true)
+			inBubble(t, func(t *testing.T) {
+				const sessionID uint16 = 91
+				fake := clocktest.New(time.Date(2026, 11, 9, 12, 0, 0, 0, time.UTC))
+				b, err := New(wbEmptySnapshotter, mdns.NewNoop(), Config{Listen: "127.0.0.1:0", Clock: fake}, nil)
 				if err != nil {
-					t.Errorf("sendInitiatedReportArmed: %v", err)
-					return
+					t.Fatal(err)
 				}
-				b.awaitFlushedReport(ctx, "subscribe.flush", sessionID, exch, wait)
-			}()
+				ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+				defer cancel()
+				nw := newTestNet()
+				serveOn(t, b, nw)
+				if err := b.Start(ctx); err != nil {
+					t.Fatalf("Start: %v", err)
+				}
+				t.Cleanup(func() { _ = b.Stop(context.Background()) })
+				peerConn, peerSess, peerAddr := chunkTestPeer(t, b, nw, sessionID)
 
-			// Read to the last chunk, answering the ones that announce more.
-			exch, more, events := readFlushChunk(t, peerConn, peerSess)
-			if more != tc.chunked {
-				t.Fatalf("chunk 0: more=%v, want %v", more, tc.chunked)
-			}
-			chunks := 1
-			for more {
-				if events != 0 {
-					t.Fatalf("chunk %d announces more and carries %d events, want the Leave last", chunks-1, events)
+				report := im.ReportData{HasSubscription: true, SubscriptionID: 0x473}
+				attributes := 1
+				if tc.chunked {
+					attributes = 200
 				}
-				b.signalStatusResponseRX(sessionID, exch, true, im.StatusSuccess)
-				exch, more, events = readFlushChunk(t, peerConn, peerSess)
-				chunks++
-			}
-			if tc.chunked && chunks < 2 {
-				t.Fatalf("the report went out in %d chunk, want more than one", chunks)
-			}
-			if events != 1 {
-				t.Fatalf("the last chunk carries %d events, want the Leave", events)
-			}
-			// The flush now waits for the last chunk's answer on its 500 ms
-			// timer.
-			for !slices.Contains(fake.Armed(), flushStatusResponseTimeout) {
+				for i := range attributes {
+					report.Reports = append(report.Reports, im.AttributeReport{
+						Path:        im.ConcreteAttributePath{Endpoint: 1, Cluster: 0x0028, Attribute: uint32(i)},
+						DataVersion: 1,
+						Value:       im.AttributeValue{Value: "a string long enough to need a second chunk"},
+					})
+				}
+				report.EventReports = []im.EventReport{{
+					Path:     im.ConcreteEventPath{Endpoint: 0, Cluster: 0x0028, Event: 0x02, HasEndpoint: true, HasCluster: true, HasEvent: true},
+					Number:   7,
+					Priority: im.EventPriorityInfo,
+					Data:     im.AttributeValue{Value: uint8(1)},
+				}}
+				target := subTarget{src: peerAddr, exchangeID: 5, sessionID: sessionID, peerInitiator: true, flush: true}
+
+				done := make(chan struct{})
+				go func() {
+					defer close(done)
+					_, exch, wait, err := b.sendInitiatedReportArmed(target, report, true)
+					if err != nil {
+						t.Errorf("sendInitiatedReportArmed: %v", err)
+						return
+					}
+					b.awaitFlushedReport(ctx, "subscribe.flush", sessionID, exch, wait)
+				}()
+
+				// Read to the last chunk, answering the ones that announce more.
+				exch, more, events := readFlushChunk(t, peerConn, peerSess)
+				if more != tc.chunked {
+					t.Fatalf("chunk 0: more=%v, want %v", more, tc.chunked)
+				}
+				chunks := 1
+				for more {
+					if events != 0 {
+						t.Fatalf("chunk %d announces more and carries %d events, want the Leave last", chunks-1, events)
+					}
+					b.signalStatusResponseRX(sessionID, exch, true, im.StatusSuccess)
+					exch, more, events = readFlushChunk(t, peerConn, peerSess)
+					chunks++
+				}
+				if tc.chunked && chunks < 2 {
+					t.Fatalf("the report went out in %d chunk, want more than one", chunks)
+				}
+				if events != 1 {
+					t.Fatalf("the last chunk carries %d events, want the Leave", events)
+				}
+				// The flush now waits for the last chunk's answer on its 500 ms
+				// timer.
+				for !slices.Contains(fake.Armed(), flushStatusResponseTimeout) {
+					select {
+					case <-done:
+						t.Fatal("the flush returned before the last chunk's answer")
+					case <-ctx.Done():
+						t.Fatal("the flush never waited for the last chunk")
+					default:
+						runtime.Gosched()
+					}
+				}
+				fake.Advance(flushStatusResponseTimeout - time.Millisecond)
 				select {
 				case <-done:
-					t.Fatal("the flush returned before the last chunk's answer")
-				case <-ctx.Done():
-					t.Fatal("the flush never waited for the last chunk")
+					t.Fatal("the flush returned before the last chunk's answer and before its bound")
 				default:
-					runtime.Gosched()
 				}
-			}
-			fake.Advance(flushStatusResponseTimeout - time.Millisecond)
-			select {
-			case <-done:
-				t.Fatal("the flush returned before the last chunk's answer and before its bound")
-			default:
-			}
-			if tc.answered {
-				if !b.signalStatusResponseRX(sessionID, exch, true, im.StatusSuccess) {
-					t.Fatal("the last chunk's answer found no waiter")
+				if tc.answered {
+					if !b.signalStatusResponseRX(sessionID, exch, true, im.StatusSuccess) {
+						t.Fatal("the last chunk's answer found no waiter")
+					}
+				} else {
+					fake.Advance(time.Millisecond)
 				}
-			} else {
-				fake.Advance(time.Millisecond)
-			}
-			select {
-			case <-done:
-			case <-ctx.Done():
-				t.Fatal("the flush did not end")
-			}
-			if b.signalStatusResponseRX(sessionID, exch, true, im.StatusSuccess) {
-				t.Fatal("the flush's waiter stayed armed after it ended")
-			}
+				select {
+				case <-done:
+				case <-ctx.Done():
+					t.Fatal("the flush did not end")
+				}
+				if b.signalStatusResponseRX(sessionID, exch, true, im.StatusSuccess) {
+					t.Fatal("the flush's waiter stayed armed after it ended")
+				}
+			})
 		})
 	}
 }

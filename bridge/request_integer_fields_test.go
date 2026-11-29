@@ -146,14 +146,16 @@ func TestRequestIntegerFieldOfAnotherTypeAnsweredFailure(t *testing.T) {
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
-			b, nw := newStartedBridgeNet(t)
-			reply := dispatchReply(t, b, nw, c.opcode, integerFieldRequest(t, c.body), 1)
-			if reply == nil {
-				t.Fatal("no reply")
-			}
-			if got := decodeWriteChunkedStatusResponse(t, reply); got != c.want {
-				t.Fatalf("status %v, want %v", got, c.want)
-			}
+			inBubble(t, func(t *testing.T) {
+				b, nw := newStartedBridgeNet(t)
+				reply := dispatchReply(t, b, nw, c.opcode, integerFieldRequest(t, c.body), 1)
+				if reply == nil {
+					t.Fatal("no reply")
+				}
+				if got := decodeWriteChunkedStatusResponse(t, reply); got != c.want {
+					t.Fatalf("status %v, want %v", got, c.want)
+				}
+			})
 		})
 	}
 }

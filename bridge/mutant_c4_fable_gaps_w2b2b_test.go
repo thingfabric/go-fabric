@@ -206,46 +206,48 @@ func (c *udpLikeConnW2B2b) sentCount() int {
 // fail, so the two guards are defensive.
 func TestPrimingReportWithAValueThatCannotBeEncodedEstablishesTheSubscriptionW2B2b(t *testing.T) {
 	t.Parallel()
-	const cluster = uint32(0xFFF6)
-	big := strings.Repeat("x", 900)
-	srv := valuesServerW2B2b{id: cluster, values: map[uint32]any{0: big, 1: big, 2: openContainersW2B2b{}}}
-	src := notifierSourceW2B2b{registrationsW2B2b: &registrationsW2B2b{}, servers: []contract.ClusterServer{srv}}
-	asm, err := endpoint.New(endpointtest.NewFakeStore(), endpointtest.AssemblerConfig(), nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	b := newStartedBridgeWithSnapshotter(t, func(ctx context.Context) (*endpoint.Topology, error) {
-		return asm.Assemble(ctx, []endpoint.Snapshot{{Scope: "app", Endpoints: []endpoint.Spec{{StableKey: endpoint.StringKey("v"), DeviceType: src.MatterDeviceType(), FriendlyName: "V", Source: src}}}})
-	})
-	mgr := subscription.NewManager(subscription.Config{}, nil, nil)
-	b.AttachSubscriptionManager(mgr)
-	attachPASETestPeer(t, b)
-	ep := b.Topology().Bridged()[0].ID
-	attr := func(a uint32) im.ConcreteAttributePath {
-		return im.ConcreteAttributePath{HasEndpoint: true, Endpoint: ep, HasCluster: true, Cluster: cluster, HasAttribute: true, Attribute: a}
-	}
-	for i, tc := range []struct {
-		paths  []im.ConcreteAttributePath
-		chunks int // priming chunks: the two large values fit no chunk together
-	}{
-		{[]im.ConcreteAttributePath{attr(2)}, 1},                   // the failing value in the first chunk (:683)
-		{[]im.ConcreteAttributePath{attr(0), attr(1), attr(2)}, 2}, // the failing value in a later one (:761)
-	} {
-		exchange := uint16(0x5700 + i)
-		c := &udpLikeConnW2B2b{b: b, exchange: exchange}
-		hdr := &message.Header{SessionID: paseTestSessionID, MessageCounter: uint32(300 + i)}
-		proto := message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeSubscribeRequest, ExchangeID: exchange, Initiator: true}
-		err := b.handleSubscribeRequest(context.Background(), &connRoute{conn: c}, hdr, proto, im.SubscribeRequest{AttributeRequests: tc.paths, MaxIntervalCeiling: 60})
+	inBubble(t, func(t *testing.T) {
+		const cluster = uint32(0xFFF6)
+		big := strings.Repeat("x", 900)
+		srv := valuesServerW2B2b{id: cluster, values: map[uint32]any{0: big, 1: big, 2: openContainersW2B2b{}}}
+		src := notifierSourceW2B2b{registrationsW2B2b: &registrationsW2B2b{}, servers: []contract.ClusterServer{srv}}
+		asm, err := endpoint.New(endpointtest.NewFakeStore(), endpointtest.AssemblerConfig(), nil)
 		if err != nil {
-			t.Errorf("case %d: a priming report with a value that cannot be encoded failed: %v", i, err)
+			t.Fatal(err)
 		}
-		// A Subscribe without KeepSubscriptions replaces the peer's earlier
-		// one: one subscription after each case.
-		if n := mgr.Active(); n != 1 {
-			t.Errorf("case %d: mgr.Active() = %d, want 1", i, n)
+		b := newStartedBridgeWithSnapshotter(t, func(ctx context.Context) (*endpoint.Topology, error) {
+			return asm.Assemble(ctx, []endpoint.Snapshot{{Scope: "app", Endpoints: []endpoint.Spec{{StableKey: endpoint.StringKey("v"), DeviceType: src.MatterDeviceType(), FriendlyName: "V", Source: src}}}})
+		})
+		mgr := subscription.NewManager(subscription.Config{}, nil, nil)
+		b.AttachSubscriptionManager(mgr)
+		attachPASETestPeer(t, b)
+		ep := b.Topology().Bridged()[0].ID
+		attr := func(a uint32) im.ConcreteAttributePath {
+			return im.ConcreteAttributePath{HasEndpoint: true, Endpoint: ep, HasCluster: true, Cluster: cluster, HasAttribute: true, Attribute: a}
 		}
-		if got := c.sentCount(); got != tc.chunks+1 {
-			t.Errorf("case %d: %d datagrams sent, want %d priming chunk(s) and the SubscribeResponse", i, got, tc.chunks)
+		for i, tc := range []struct {
+			paths  []im.ConcreteAttributePath
+			chunks int // priming chunks: the two large values fit no chunk together
+		}{
+			{[]im.ConcreteAttributePath{attr(2)}, 1},                   // the failing value in the first chunk (:683)
+			{[]im.ConcreteAttributePath{attr(0), attr(1), attr(2)}, 2}, // the failing value in a later one (:761)
+		} {
+			exchange := uint16(0x5700 + i)
+			c := &udpLikeConnW2B2b{b: b, exchange: exchange}
+			hdr := &message.Header{SessionID: paseTestSessionID, MessageCounter: uint32(300 + i)}
+			proto := message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeSubscribeRequest, ExchangeID: exchange, Initiator: true}
+			err := b.handleSubscribeRequest(context.Background(), &connRoute{conn: c}, hdr, proto, im.SubscribeRequest{AttributeRequests: tc.paths, MaxIntervalCeiling: 60})
+			if err != nil {
+				t.Errorf("case %d: a priming report with a value that cannot be encoded failed: %v", i, err)
+			}
+			// A Subscribe without KeepSubscriptions replaces the peer's earlier
+			// one: one subscription after each case.
+			if n := mgr.Active(); n != 1 {
+				t.Errorf("case %d: mgr.Active() = %d, want 1", i, n)
+			}
+			if got := c.sentCount(); got != tc.chunks+1 {
+				t.Errorf("case %d: %d datagrams sent, want %d priming chunk(s) and the SubscribeResponse", i, got, tc.chunks)
+			}
 		}
-	}
+	})
 }

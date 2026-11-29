@@ -43,48 +43,50 @@ func (s stubTransports) TransportParametersFor(sessionID uint16) (transports uin
 // Session.peerMaxTcpMessageSize (MessageChannel.ts:86-92, Session.ts:237-239
 // at db021da0).
 func TestChunkLimitsForRoute(t *testing.T) {
-	b := newStartedBridgeWithSnapshotter(t, wbEmptySnapshotter)
-	udp := &net.UDPAddr{IP: net.IPv6loopback, Port: 5540}
-	if got := b.chunkLimitsFor(udp, 1); got != udpChunkLimits {
-		t.Fatalf("udp route: %+v", got)
-	}
-	conn := &sizedConn{size: 64_000 - 4}
-	var c transport.Conn = conn
-	route := b.routeFor(c)
-	if got := b.chunkLimitsFor(route, 1); got.budget != 64_000-4-200 || got.hardCap != got.budget {
-		t.Fatalf("tcp route without a peer bound: %+v", got)
-	}
-	b.mu.Lock()
-	prev := b.sessions
-	b.sessions = stubTransports{SessionLookup: prev, sid: 1, trans: 1 << 2, max: 8192}
-	b.mu.Unlock()
-	if got := b.chunkLimitsFor(route, 1); got.budget != 8192-200 {
-		t.Fatalf("peer bound 8192: %+v", got)
-	}
-	if got := b.chunkLimitsFor(route, 2); got.budget != 64_000-4-200 {
-		t.Fatalf("unknown session keeps the frame size: %+v", got)
-	}
-	b.mu.Lock()
-	b.sessions = stubTransports{SessionLookup: prev, sid: 1, trans: 1 << 2, max: 1000}
-	b.mu.Unlock()
-	if got := b.chunkLimitsFor(route, 1); got != (chunkLimits{budget: 1232 - 200, hardCap: 1232 - 200}) {
-		t.Fatalf("a peer bound below 1232 is raised to it: %+v", got)
-	}
-	b.mu.Lock()
-	b.sessions = stubTransports{SessionLookup: prev, sid: 1, trans: 1 << 2, max: 1500}
-	b.mu.Unlock()
-	if got := b.chunkLimitsFor(route, 1); got != (chunkLimits{budget: reportChunkPayloadBudget, hardCap: 1500 - 200}) {
-		t.Fatalf("peer bound 1500: %+v, want the UDP budget under a 1300 hard cap", got)
-	}
-	// A connection larger than 64000: a peer that states nothing is
-	// bounded by the 64000 fallback.
-	big := b.routeFor(&sizedConn{size: 100_000})
-	b.mu.Lock()
-	b.sessions = prev
-	b.mu.Unlock()
-	if got := b.chunkLimitsFor(big, 1); got.budget != 64_000-200 || got.hardCap != 64_000-200 {
-		t.Fatalf("no peer bound on a 100000-byte connection: %+v, want the 64000 fallback", got)
-	}
+	inBubble(t, func(t *testing.T) {
+		b := newStartedBridgeWithSnapshotter(t, wbEmptySnapshotter)
+		udp := &net.UDPAddr{IP: net.IPv6loopback, Port: 5540}
+		if got := b.chunkLimitsFor(udp, 1); got != udpChunkLimits {
+			t.Fatalf("udp route: %+v", got)
+		}
+		conn := &sizedConn{size: 64_000 - 4}
+		var c transport.Conn = conn
+		route := b.routeFor(c)
+		if got := b.chunkLimitsFor(route, 1); got.budget != 64_000-4-200 || got.hardCap != got.budget {
+			t.Fatalf("tcp route without a peer bound: %+v", got)
+		}
+		b.mu.Lock()
+		prev := b.sessions
+		b.sessions = stubTransports{SessionLookup: prev, sid: 1, trans: 1 << 2, max: 8192}
+		b.mu.Unlock()
+		if got := b.chunkLimitsFor(route, 1); got.budget != 8192-200 {
+			t.Fatalf("peer bound 8192: %+v", got)
+		}
+		if got := b.chunkLimitsFor(route, 2); got.budget != 64_000-4-200 {
+			t.Fatalf("unknown session keeps the frame size: %+v", got)
+		}
+		b.mu.Lock()
+		b.sessions = stubTransports{SessionLookup: prev, sid: 1, trans: 1 << 2, max: 1000}
+		b.mu.Unlock()
+		if got := b.chunkLimitsFor(route, 1); got != (chunkLimits{budget: 1232 - 200, hardCap: 1232 - 200}) {
+			t.Fatalf("a peer bound below 1232 is raised to it: %+v", got)
+		}
+		b.mu.Lock()
+		b.sessions = stubTransports{SessionLookup: prev, sid: 1, trans: 1 << 2, max: 1500}
+		b.mu.Unlock()
+		if got := b.chunkLimitsFor(route, 1); got != (chunkLimits{budget: reportChunkPayloadBudget, hardCap: 1500 - 200}) {
+			t.Fatalf("peer bound 1500: %+v, want the UDP budget under a 1300 hard cap", got)
+		}
+		// A connection larger than 64000: a peer that states nothing is
+		// bounded by the 64000 fallback.
+		big := b.routeFor(&sizedConn{size: 100_000})
+		b.mu.Lock()
+		b.sessions = prev
+		b.mu.Unlock()
+		if got := b.chunkLimitsFor(big, 1); got.budget != 64_000-200 || got.hardCap != 64_000-200 {
+			t.Fatalf("no peer bound on a 100000-byte connection: %+v, want the 64000 fallback", got)
+		}
+	})
 }
 
 // TestTCPSendAboveThePeerLimitIsRefused: over TCP a message above the
@@ -124,36 +126,38 @@ func TestTCPSendAboveThePeerLimitIsRefused(t *testing.T) {
 // peer that states a small MaxTcpMessageSize each encode within the limit
 // the route gives the chunker.
 func TestReportChunksStayWithinThePeerLimit(t *testing.T) {
-	b := newStartedBridgeWithSnapshotter(t, wbEmptySnapshotter)
-	route := b.routeFor(&sizedConn{size: 64_000})
-	b.mu.Lock()
-	prev := b.sessions
-	b.sessions = stubTransports{SessionLookup: prev, sid: 1, trans: 1 << 2, max: 3000}
-	b.mu.Unlock()
-	limits := b.chunkLimitsFor(route, 1)
-	if limits.hardCap != 3000-200 {
-		t.Fatalf("limits %+v, want a 2800 hard cap", limits)
-	}
-	reports := make([]im.AttributeReport, 400)
-	for i := range reports {
-		reports[i] = makeAttributeReport(uint16(i + 1)) //nolint:gosec // bounded fixture
-	}
-	chunks, err := chunkReportData(nil, im.ReportData{Reports: reports}, limits.budget, limits.hardCap)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(chunks) < 2 {
-		t.Fatalf("%d chunks, want the report split", len(chunks))
-	}
-	for i, c := range chunks {
-		enc, err := EncodeReportData(c)
+	inBubble(t, func(t *testing.T) {
+		b := newStartedBridgeWithSnapshotter(t, wbEmptySnapshotter)
+		route := b.routeFor(&sizedConn{size: 64_000})
+		b.mu.Lock()
+		prev := b.sessions
+		b.sessions = stubTransports{SessionLookup: prev, sid: 1, trans: 1 << 2, max: 3000}
+		b.mu.Unlock()
+		limits := b.chunkLimitsFor(route, 1)
+		if limits.hardCap != 3000-200 {
+			t.Fatalf("limits %+v, want a 2800 hard cap", limits)
+		}
+		reports := make([]im.AttributeReport, 400)
+		for i := range reports {
+			reports[i] = makeAttributeReport(uint16(i + 1)) //nolint:gosec // bounded fixture
+		}
+		chunks, err := chunkReportData(nil, im.ReportData{Reports: reports}, limits.budget, limits.hardCap)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if len(enc) > limits.budget {
-			t.Fatalf("chunk %d encodes to %d bytes, above the %d budget", i, len(enc), limits.budget)
+		if len(chunks) < 2 {
+			t.Fatalf("%d chunks, want the report split", len(chunks))
 		}
-	}
+		for i, c := range chunks {
+			enc, err := EncodeReportData(c)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(enc) > limits.budget {
+				t.Fatalf("chunk %d encodes to %d bytes, above the %d budget", i, len(enc), limits.budget)
+			}
+		}
+	})
 }
 
 // TestEncodesAttributeValue: the exported predicate says whether the

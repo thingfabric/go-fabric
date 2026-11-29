@@ -50,67 +50,69 @@ var _ clusterwire.GenericSwitchSource = (*pressSource)(nil)
 // types were exported the Data slot carried TLV null.
 func TestSwitchPressEventsMatchMatterJSOverTheWire(t *testing.T) {
 	t.Parallel()
-	src := &pressSource{}
-	h := newSecureHarnessWith(t, func(*store.Store, uint8) (Snapshotter, []contract.ClusterServer) {
-		asm, err := endpoint.New(endpointtest.NewFakeStore(), endpointtest.AssemblerConfig(), nil)
-		if err != nil {
-			t.Fatalf("endpoint.New: %v", err)
+	inBubble(t, func(t *testing.T) {
+		src := &pressSource{}
+		h := newSecureHarnessWith(t, func(*store.Store, uint8) (Snapshotter, []contract.ClusterServer) {
+			asm, err := endpoint.New(endpointtest.NewFakeStore(), endpointtest.AssemblerConfig(), nil)
+			if err != nil {
+				t.Fatalf("endpoint.New: %v", err)
+			}
+			spec := endpoint.Spec{StableKey: endpoint.StringKey("button"), DeviceType: 0x000F, FriendlyName: "Button", Measurement: src}
+			return func(ctx context.Context) (*endpoint.Topology, error) {
+				return asm.Assemble(ctx, []endpoint.Snapshot{{Scope: "app", Endpoints: []endpoint.Spec{spec}}})
+			}, nil
+		})
+		h.allowAll()
+		bridged := h.bridge.Topology().Bridged()
+		if len(bridged) != 1 {
+			t.Fatalf("assembled %d bridged endpoints, want 1", len(bridged))
 		}
-		spec := endpoint.Spec{StableKey: endpoint.StringKey("button"), DeviceType: 0x000F, FriendlyName: "Button", Measurement: src}
-		return func(ctx context.Context) (*endpoint.Topology, error) {
-			return asm.Assemble(ctx, []endpoint.Snapshot{{Scope: "app", Endpoints: []endpoint.Spec{spec}}})
-		}, nil
-	})
-	h.allowAll()
-	bridged := h.bridge.Topology().Bridged()
-	if len(bridged) != 1 {
-		t.Fatalf("assembled %d bridged endpoints, want 1", len(bridged))
-	}
-	src.mu.Lock()
-	emitter := src.emitter
-	src.mu.Unlock()
-	if emitter == nil {
-		t.Fatal("the bridge did not wire the switch hook")
-	}
+		src.mu.Lock()
+		emitter := src.emitter
+		src.mu.Unlock()
+		if emitter == nil {
+			t.Fatal("the bridge did not wire the switch hook")
+		}
 
-	var fixtures []applicationWireFixture
-	if err := json.Unmarshal(applicationWireFixturesJSON, &fixtures); err != nil {
-		t.Fatal(err)
-	}
-	want := map[uint64]string{}
-	for _, f := range fixtures {
-		if f.Cluster != switchClusterID {
-			continue
-		}
-		id := map[string]uint64{"InitialPress": 1, "LongPress": 2, "ShortRelease": 3, "LongRelease": 4}[f.Element]
-		want[id] = f.BytesHex
-		switch f.Element {
-		case "InitialPress":
-			emitter.FireInitialPress(f.Fixture.NewPosition)
-		case "LongPress":
-			emitter.FireLongPress(f.Fixture.NewPosition)
-		case "ShortRelease":
-			emitter.FireShortRelease(f.Fixture.PreviousPosition)
-		case "LongRelease":
-			emitter.FireLongRelease(f.Fixture.PreviousPosition)
-		}
-	}
-	if len(want) != 4 {
-		t.Fatalf("found %d Switch fixtures, want 4", len(want))
-	}
-	events := h.readEvents(bridged[0].ID, switchClusterID)
-	if len(events) != 4 {
-		t.Fatalf("read back %d Switch events, want 4", len(events))
-	}
-	for _, ev := range events {
-		raw, err := hex.DecodeString(want[ev.id])
-		if err != nil {
+		var fixtures []applicationWireFixture
+		if err := json.Unmarshal(applicationWireFixturesJSON, &fixtures); err != nil {
 			t.Fatal(err)
 		}
-		if !sameTLV(ev.data, decodeTLVTree(t, raw)) {
-			t.Errorf("event 0x%02X Data = %+v, matter.js %s", ev.id, ev.data, want[ev.id])
+		want := map[uint64]string{}
+		for _, f := range fixtures {
+			if f.Cluster != switchClusterID {
+				continue
+			}
+			id := map[string]uint64{"InitialPress": 1, "LongPress": 2, "ShortRelease": 3, "LongRelease": 4}[f.Element]
+			want[id] = f.BytesHex
+			switch f.Element {
+			case "InitialPress":
+				emitter.FireInitialPress(f.Fixture.NewPosition)
+			case "LongPress":
+				emitter.FireLongPress(f.Fixture.NewPosition)
+			case "ShortRelease":
+				emitter.FireShortRelease(f.Fixture.PreviousPosition)
+			case "LongRelease":
+				emitter.FireLongRelease(f.Fixture.PreviousPosition)
+			}
 		}
-	}
+		if len(want) != 4 {
+			t.Fatalf("found %d Switch fixtures, want 4", len(want))
+		}
+		events := h.readEvents(bridged[0].ID, switchClusterID)
+		if len(events) != 4 {
+			t.Fatalf("read back %d Switch events, want 4", len(events))
+		}
+		for _, ev := range events {
+			raw, err := hex.DecodeString(want[ev.id])
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !sameTLV(ev.data, decodeTLVTree(t, raw)) {
+				t.Errorf("event 0x%02X Data = %+v, matter.js %s", ev.id, ev.data, want[ev.id])
+			}
+		}
+	})
 }
 
 // sameTLV compares two decoded TLV trees by element type, context tag

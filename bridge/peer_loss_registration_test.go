@@ -40,51 +40,53 @@ func (c frozenClock) Monotonic() time.Duration { return time.Hour }
 // packages/protocol/src/session/SessionManager.ts:812-838 at db91886c.
 func TestInitiatedPeerLossCutsByRegistrationOrder(t *testing.T) {
 	t.Parallel()
-	frozen := frozenClock{at: time.UnixMilli(1_700_000_000_000)}
-	nw := newTestNet()
-	dev := startResumeDevice(t, nw, newMemSubscriptionStore(), func(br *Bridge, sessions *operational.Manager) {
-		br.clock = frozen
-		sessions.SetClock(frozen)
-		br.AttachAckTracker(mrp.NewAckTracker(0))
+	inBubble(t, func(t *testing.T) {
+		frozen := frozenClock{at: time.UnixMilli(1_700_000_000_000)}
+		nw := newTestNet()
+		dev := startResumeDevice(t, nw, newMemSubscriptionStore(), func(br *Bridge, sessions *operational.Manager) {
+			br.clock = frozen
+			sessions.SetClock(frozen)
+			br.AttachAckTracker(mrp.NewAckTracker(0))
+		})
+		silent := memPeer(t, nw)
+		const (
+			ownSID   = uint16(0x0E01)
+			laterSID = uint16(0x0E02)
+		)
+		if _, err := sessionseam.OpenAt(dev.sessions, ownSID, true, resumeFabricIndex, resumeDeviceNode, resumeCtrlNode, 0x0F01, nil, peerLossKeys(t)); err != nil {
+			t.Fatal(err)
+		}
+		dev.br.sessionPeerAddrs.Store(ownSID, silent.LocalAddr())
+		link, ok := dev.br.existingPeerSession(resumeFabricIndex, resumeCtrlNode)
+		if !ok {
+			t.Fatal("no session to reuse")
+		}
+		ex, err := dev.br.openInitiatedExchange(link)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer func() { _ = ex.Close() }()
+		if !ex.counted {
+			t.Fatal("the exchange took no registration count from the operational manager")
+		}
+		if _, err := sessionseam.OpenAt(dev.sessions, laterSID, false, resumeFabricIndex, resumeDeviceNode, resumeCtrlNode, 0x0F02, nil, peerLossKeys(t)); err != nil {
+			t.Fatal(err)
+		}
+		own, _ := dev.sessions.Get(ownSID)
+		later, _ := dev.sessions.Get(laterSID)
+		if own.CreatedAtMonotonic() != ex.createdAtMono || later.CreatedAtMonotonic() != ex.createdAtMono {
+			t.Fatal("the stamps differ")
+		}
+
+		dev.br.handleInitiatedPeerLoss(ownSID, ex.exchangeID)
+
+		if _, err := dev.sessions.Get(ownSID); !errors.Is(err, operational.ErrSessionNotFound) {
+			t.Errorf("the exchange's own session after the loss: %v, want ErrSessionNotFound", err)
+		}
+		if _, err := dev.sessions.Get(laterSID); err != nil {
+			t.Errorf("a session registered after the exchange opened must survive: %v", err)
+		}
 	})
-	silent := memPeer(t, nw)
-	const (
-		ownSID   = uint16(0x0E01)
-		laterSID = uint16(0x0E02)
-	)
-	if _, err := sessionseam.OpenAt(dev.sessions, ownSID, true, resumeFabricIndex, resumeDeviceNode, resumeCtrlNode, 0x0F01, nil, peerLossKeys(t)); err != nil {
-		t.Fatal(err)
-	}
-	dev.br.sessionPeerAddrs.Store(ownSID, silent.LocalAddr())
-	link, ok := dev.br.existingPeerSession(resumeFabricIndex, resumeCtrlNode)
-	if !ok {
-		t.Fatal("no session to reuse")
-	}
-	ex, err := dev.br.openInitiatedExchange(link)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = ex.Close() }()
-	if !ex.counted {
-		t.Fatal("the exchange took no registration count from the operational manager")
-	}
-	if _, err := sessionseam.OpenAt(dev.sessions, laterSID, false, resumeFabricIndex, resumeDeviceNode, resumeCtrlNode, 0x0F02, nil, peerLossKeys(t)); err != nil {
-		t.Fatal(err)
-	}
-	own, _ := dev.sessions.Get(ownSID)
-	later, _ := dev.sessions.Get(laterSID)
-	if own.CreatedAtMonotonic() != ex.createdAtMono || later.CreatedAtMonotonic() != ex.createdAtMono {
-		t.Fatal("the stamps differ")
-	}
-
-	dev.br.handleInitiatedPeerLoss(ownSID, ex.exchangeID)
-
-	if _, err := dev.sessions.Get(ownSID); !errors.Is(err, operational.ErrSessionNotFound) {
-		t.Errorf("the exchange's own session after the loss: %v, want ErrSessionNotFound", err)
-	}
-	if _, err := dev.sessions.Get(laterSID); err != nil {
-		t.Errorf("a session registered after the exchange opened must survive: %v", err)
-	}
 }
 
 // orderedRegistry is a [SessionRegistry] with both peer-loss capabilities;

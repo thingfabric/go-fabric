@@ -118,18 +118,19 @@ func encodeReliabilityTestTimedRequest(t *testing.T, timeoutMs uint16) []byte {
 // the best-effort sendReply.
 func TestDispatchInvokeRequest_ReplyIsMRPReliable(t *testing.T) {
 	t.Parallel()
+	inBubble(t, func(t *testing.T) {
+		proto := buildProtocolHeader(im.InteractionModelProtocolID, im.OpcodeInvokeRequest)
+		payload := encodeTimedTestInvokeRequest(t, false, im.ConcreteCommandPath{
+			Endpoint: unreliabilityTestEndpoint, Cluster: 0x0006, Command: 0x0, // OnOff.Off — not timed-required.
+			HasEndpoint: true, HasCluster: true, HasCommand: true,
+		})
+		got := dispatchReliabilityTestRequest(t, proto, payload)
+		rproto := decodeReliabilityTestReply(t, got, im.OpcodeInvokeResponse)
 
-	proto := buildProtocolHeader(im.InteractionModelProtocolID, im.OpcodeInvokeRequest)
-	payload := encodeTimedTestInvokeRequest(t, false, im.ConcreteCommandPath{
-		Endpoint: unreliabilityTestEndpoint, Cluster: 0x0006, Command: 0x0, // OnOff.Off — not timed-required.
-		HasEndpoint: true, HasCluster: true, HasCommand: true,
+		if !rproto.NeedsAck {
+			t.Error("InvokeResponse NeedsAck = false, want true (reply must be MRP-reliable, not best-effort)")
+		}
 	})
-	got := dispatchReliabilityTestRequest(t, proto, payload)
-	rproto := decodeReliabilityTestReply(t, got, im.OpcodeInvokeResponse)
-
-	if !rproto.NeedsAck {
-		t.Error("InvokeResponse NeedsAck = false, want true (reply must be MRP-reliable, not best-effort)")
-	}
 }
 
 // TestDispatchWriteRequest_ReplyIsMRPReliable covers the WriteResponse
@@ -140,21 +141,22 @@ func TestDispatchInvokeRequest_ReplyIsMRPReliable(t *testing.T) {
 // the best-effort sendReply.
 func TestDispatchWriteRequest_ReplyIsMRPReliable(t *testing.T) {
 	t.Parallel()
+	inBubble(t, func(t *testing.T) {
+		proto := buildProtocolHeader(im.InteractionModelProtocolID, im.OpcodeWriteRequest)
+		writePayload, err := encodeScenarioWriteRequest(im.ConcreteAttributePath{
+			Endpoint: unreliabilityTestEndpoint, Cluster: 0x0006, Attribute: 0x0000, // OnOff.OnOff
+			HasEndpoint: true, HasCluster: true, HasAttribute: true,
+		}, true)
+		if err != nil {
+			t.Fatalf("encodeScenarioWriteRequest: %v", err)
+		}
+		got := dispatchReliabilityTestRequest(t, proto, writePayload)
+		rproto := decodeReliabilityTestReply(t, got, im.OpcodeWriteResponse)
 
-	proto := buildProtocolHeader(im.InteractionModelProtocolID, im.OpcodeWriteRequest)
-	writePayload, err := encodeScenarioWriteRequest(im.ConcreteAttributePath{
-		Endpoint: unreliabilityTestEndpoint, Cluster: 0x0006, Attribute: 0x0000, // OnOff.OnOff
-		HasEndpoint: true, HasCluster: true, HasAttribute: true,
-	}, true)
-	if err != nil {
-		t.Fatalf("encodeScenarioWriteRequest: %v", err)
-	}
-	got := dispatchReliabilityTestRequest(t, proto, writePayload)
-	rproto := decodeReliabilityTestReply(t, got, im.OpcodeWriteResponse)
-
-	if !rproto.NeedsAck {
-		t.Error("WriteResponse NeedsAck = false, want true (reply must be MRP-reliable, not best-effort)")
-	}
+		if !rproto.NeedsAck {
+			t.Error("WriteResponse NeedsAck = false, want true (reply must be MRP-reliable, not best-effort)")
+		}
+	})
 }
 
 // TestDispatchTimedRequest_ReplyIsMRPReliable covers the
@@ -165,13 +167,14 @@ func TestDispatchWriteRequest_ReplyIsMRPReliable(t *testing.T) {
 // the best-effort sendReply.
 func TestDispatchTimedRequest_ReplyIsMRPReliable(t *testing.T) {
 	t.Parallel()
+	inBubble(t, func(t *testing.T) {
+		proto := buildProtocolHeader(im.InteractionModelProtocolID, im.OpcodeTimedRequest)
+		payload := encodeReliabilityTestTimedRequest(t, 5000)
+		got := dispatchReliabilityTestRequest(t, proto, payload)
+		rproto := decodeReliabilityTestReply(t, got, im.OpcodeStatusResponse)
 
-	proto := buildProtocolHeader(im.InteractionModelProtocolID, im.OpcodeTimedRequest)
-	payload := encodeReliabilityTestTimedRequest(t, 5000)
-	got := dispatchReliabilityTestRequest(t, proto, payload)
-	rproto := decodeReliabilityTestReply(t, got, im.OpcodeStatusResponse)
-
-	if !rproto.NeedsAck {
-		t.Error("TimedRequest StatusResponse NeedsAck = false, want true (reply must be MRP-reliable, not best-effort)")
-	}
+		if !rproto.NeedsAck {
+			t.Error("TimedRequest StatusResponse NeedsAck = false, want true (reply must be MRP-reliable, not best-effort)")
+		}
+	})
 }

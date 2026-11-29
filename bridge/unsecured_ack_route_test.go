@@ -27,26 +27,28 @@ func TestAckOfAnUnsecuredMessageGoesToItsInitiator(t *testing.T) {
 		}
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			r := newUnsecuredRig(t)
-			commissioner := newPipelinePeer(t, r.b, r.net, 0xC0FFEE)
-			stranger := newPipelinePeer(t, r.b, r.net, 0xBAD0BAD0)
-			const exchange = uint16(0x0303)
-			// A reliable message the node answers with nothing but an ack:
-			// an unhandled Secure-Channel opcode stands in for any
-			// reliable message whose reply is not piggybacked in time.
-			const opcode = uint8(0x7E)
-			_ = commissioner.send(opcode, exchange, nil, nil)
-			counter := commissioner.counter
-			if other {
-				_ = stranger.send(opcode, exchange, nil, nil)
-				if !ackArrives(t, stranger.conn, stranger.counter) {
-					t.Error("the other initiator's message was not acknowledged to it")
+			inBubble(t, func(t *testing.T) {
+				r := newUnsecuredRig(t)
+				commissioner := newPipelinePeer(t, r.b, r.net, 0xC0FFEE)
+				stranger := newPipelinePeer(t, r.b, r.net, 0xBAD0BAD0)
+				const exchange = uint16(0x0303)
+				// A reliable message the node answers with nothing but an ack:
+				// an unhandled Secure-Channel opcode stands in for any
+				// reliable message whose reply is not piggybacked in time.
+				const opcode = uint8(0x7E)
+				_ = commissioner.send(opcode, exchange, nil, nil)
+				counter := commissioner.counter
+				if other {
+					_ = stranger.send(opcode, exchange, nil, nil)
+					if !ackArrives(t, stranger.conn, stranger.counter) {
+						t.Error("the other initiator's message was not acknowledged to it")
+					}
 				}
-			}
-			r.b.RunAckPumpOnce(r.b.clk().Now().Add(time.Second))
-			if !ackArrives(t, commissioner.conn, counter) {
-				t.Fatalf("the acknowledgement of the commissioner's counter %d did not reach the commissioner", counter)
-			}
+				r.b.RunAckPumpOnce(r.b.clk().Now().Add(time.Second))
+				if !ackArrives(t, commissioner.conn, counter) {
+					t.Fatalf("the acknowledgement of the commissioner's counter %d did not reach the commissioner", counter)
+				}
+			})
 		})
 	}
 }

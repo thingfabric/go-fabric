@@ -139,27 +139,29 @@ func TestFailedStartLeavesNoHostListeners(t *testing.T) {
 // afterwards; it returns ErrNotStarted.
 func TestReassembleOverlappingStopLeavesNoHostListeners(t *testing.T) {
 	t.Parallel()
-	snap := newHeldSnapshotter(t, 2)
-	b := newStartedBridgeWithSnapshotter(t, snap.snapshot)
-	b.AttachSubscriptionManager(subscription.NewManager(subscription.Config{}, nil, nil))
-	if got := snap.src.live.Load(); got != 1 {
-		t.Fatalf("%d listeners on the started bridge, want 1", got)
-	}
-	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
-	defer cancel()
-	reassembled := make(chan error, 1)
-	go func() { reassembled <- b.Reassemble(ctx) }()
-	<-snap.entered
-	if err := b.Stop(ctx); err != nil {
-		t.Fatalf("Stop: %v", err)
-	}
-	close(snap.release)
-	if err := <-reassembled; !errors.Is(err, ErrNotStarted) {
-		t.Errorf("Reassemble overlapping Stop returned %v, want ErrNotStarted", err)
-	}
-	if got := snap.src.live.Load(); got != 0 {
-		t.Fatalf("%d host listeners registered on the stopped bridge, want 0", got)
-	}
+	inBubble(t, func(t *testing.T) {
+		snap := newHeldSnapshotter(t, 2)
+		b := newStartedBridgeWithSnapshotter(t, snap.snapshot)
+		b.AttachSubscriptionManager(subscription.NewManager(subscription.Config{}, nil, nil))
+		if got := snap.src.live.Load(); got != 1 {
+			t.Fatalf("%d listeners on the started bridge, want 1", got)
+		}
+		ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+		defer cancel()
+		reassembled := make(chan error, 1)
+		go func() { reassembled <- b.Reassemble(ctx) }()
+		<-snap.entered
+		if err := b.Stop(ctx); err != nil {
+			t.Fatalf("Stop: %v", err)
+		}
+		close(snap.release)
+		if err := <-reassembled; !errors.Is(err, ErrNotStarted) {
+			t.Errorf("Reassemble overlapping Stop returned %v, want ErrNotStarted", err)
+		}
+		if got := snap.src.live.Load(); got != 0 {
+			t.Fatalf("%d host listeners registered on the stopped bridge, want 0", got)
+		}
+	})
 }
 
 // TestStopWithDoneContextTearsDown (review II, R2-P1-dr-req-01): a Stop

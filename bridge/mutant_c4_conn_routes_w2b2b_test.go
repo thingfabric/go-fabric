@@ -68,16 +68,18 @@ func boundW2B2b(b *Bridge, sid uint16) bool {
 // route, with a listener too. Kills conn.go:191 (guard off).
 func TestSendViaNilUDPAddrHasNoRouteW2B2b(t *testing.T) {
 	t.Parallel()
-	b := newStartedBridge(t)
-	b.mu.RLock()
-	listener := b.listener
-	b.mu.RUnlock()
-	if listener == nil {
-		t.Fatal("started bridge has no listener")
-	}
-	if err := sendVia(listener, (*net.UDPAddr)(nil), []byte{0}); !errors.Is(err, errNoRoute) {
-		t.Fatalf("sendVia(nil *UDPAddr) = %v, want errNoRoute", err)
-	}
+	inBubble(t, func(t *testing.T) {
+		b := newStartedBridge(t)
+		b.mu.RLock()
+		listener := b.listener
+		b.mu.RUnlock()
+		if listener == nil {
+			t.Fatal("started bridge has no listener")
+		}
+		if err := sendVia(listener, (*net.UDPAddr)(nil), []byte{0}); !errors.Is(err, errNoRoute) {
+			t.Fatalf("sendVia(nil *UDPAddr) = %v, want errNoRoute", err)
+		}
+	})
 }
 
 // TestNilConnRoutesAreSkippedW2B2b: a typed nil connection route, as the

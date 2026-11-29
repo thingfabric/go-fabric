@@ -107,39 +107,41 @@ func encryptIMFromPeer(t *testing.T, peerSess *channel.Session, localSessionID u
 // initiateExchange at db021da0).
 func TestReportSubscriptionEventsRidesAFreshBridgeInitiatedExchange(t *testing.T) {
 	t.Parallel()
-	const sessionID uint16 = 75
-	b, nw := newStartedBridgeNet(t)
-	peerConn, peerSess, peerAddr := chunkTestPeer(t, b, nw, sessionID)
+	inBubble(t, func(t *testing.T) {
+		const sessionID uint16 = 75
+		b, nw := newStartedBridgeNet(t)
+		peerConn, peerSess, peerAddr := chunkTestPeer(t, b, nw, sessionID)
 
-	const (
-		subID             uint32 = 8585
-		subscribeExchange uint16 = 17
-	)
-	b.routing.subTargets.Store(subID, subTarget{
-		pase:                true, // a PASE subscriber: the report is not ACL-gated
-		src:                 peerAddr,
-		hasPeerSourceNodeID: true,
-		peerSourceNodeID:    0xBBBB4444,
-		exchangeID:          subscribeExchange,
-		sessionID:           sessionID,
-		peerInitiator:       true,
+		const (
+			subID             uint32 = 8585
+			subscribeExchange uint16 = 17
+		)
+		b.routing.subTargets.Store(subID, subTarget{
+			pase:                true, // a PASE subscriber: the report is not ACL-gated
+			src:                 peerAddr,
+			hasPeerSourceNodeID: true,
+			peerSourceNodeID:    0xBBBB4444,
+			exchangeID:          subscribeExchange,
+			sessionID:           sessionID,
+			peerInitiator:       true,
+		})
+
+		b.reportSubscriptionEvents(context.Background(), &subscription.Subscription{ID: subID}, oneEventReport())
+
+		proto, _, ok := readOneIMDatagram(t, peerConn, peerSess, time.Second)
+		if !ok {
+			t.Fatal("no event report reached the peer")
+		}
+		if proto.Opcode != im.OpcodeReportData {
+			t.Fatalf("opcode = %#x, want ReportData %#x", proto.Opcode, im.OpcodeReportData)
+		}
+		if !proto.Initiator {
+			t.Error("event report sent with Initiator=false; an ongoing report must open a bridge-initiated exchange")
+		}
+		if proto.ExchangeID == subscribeExchange {
+			t.Errorf("event report sent on the commissioner's Subscribe exchange %d; want a fresh exchange id", subscribeExchange)
+		}
 	})
-
-	b.reportSubscriptionEvents(context.Background(), &subscription.Subscription{ID: subID}, oneEventReport())
-
-	proto, _, ok := readOneIMDatagram(t, peerConn, peerSess, time.Second)
-	if !ok {
-		t.Fatal("no event report reached the peer")
-	}
-	if proto.Opcode != im.OpcodeReportData {
-		t.Fatalf("opcode = %#x, want ReportData %#x", proto.Opcode, im.OpcodeReportData)
-	}
-	if !proto.Initiator {
-		t.Error("event report sent with Initiator=false; an ongoing report must open a bridge-initiated exchange")
-	}
-	if proto.ExchangeID == subscribeExchange {
-		t.Errorf("event report sent on the commissioner's Subscribe exchange %d; want a fresh exchange id", subscribeExchange)
-	}
 }
 
 // TestOngoingReportsFollowThePeerAddressOfLaterInboundTraffic pins that
@@ -153,43 +155,45 @@ func TestReportSubscriptionEventsRidesAFreshBridgeInitiatedExchange(t *testing.T
 // the session's current channel (ServerSubscription.ts:823).
 func TestOngoingReportsFollowThePeerAddressOfLaterInboundTraffic(t *testing.T) {
 	t.Parallel()
-	const sessionID uint16 = 76
-	b, nw := newStartedBridgeNet(t)
-	oldConn, peerSess, oldAddr := chunkTestPeer(t, b, nw, sessionID)
+	inBubble(t, func(t *testing.T) {
+		const sessionID uint16 = 76
+		b, nw := newStartedBridgeNet(t)
+		oldConn, peerSess, oldAddr := chunkTestPeer(t, b, nw, sessionID)
 
-	newConn := memPeer(t, nw)
-	newAddr := newConn.UDPAddr()
+		newConn := memPeer(t, nw)
+		newAddr := newConn.UDPAddr()
 
-	const subID uint32 = 8686
-	b.routing.subTargets.Store(subID, subTarget{
-		pase:                true, // a PASE subscriber: the report is not ACL-gated
-		src:                 oldAddr,
-		hasPeerSourceNodeID: true,
-		peerSourceNodeID:    0xBBBB4444,
-		exchangeID:          18,
-		sessionID:           sessionID,
-		peerInitiator:       true,
+		const subID uint32 = 8686
+		b.routing.subTargets.Store(subID, subTarget{
+			pase:                true, // a PASE subscriber: the report is not ACL-gated
+			src:                 oldAddr,
+			hasPeerSourceNodeID: true,
+			peerSourceNodeID:    0xBBBB4444,
+			exchangeID:          18,
+			sessionID:           sessionID,
+			peerInitiator:       true,
+		})
+
+		// The peer moves: an authenticated IM datagram on the same session
+		// arrives from the new address.
+		status, err := EncodeStatusResponse(im.StatusResponse{Status: im.StatusSuccess})
+		if err != nil {
+			t.Fatalf("EncodeStatusResponse: %v", err)
+		}
+		datagram := encryptIMFromPeer(t, peerSess, sessionID, message.ProtocolHeader{
+			Opcode: im.OpcodeStatusResponse, ExchangeID: 0x1234,
+		}, status)
+		if err := b.dispatch(context.Background(), datagram, newAddr); err != nil {
+			t.Fatalf("dispatch: %v", err)
+		}
+
+		b.reportSubscriptionEvents(context.Background(), &subscription.Subscription{ID: subID}, oneEventReport())
+
+		if _, _, got := readOneIMDatagram(t, newConn, peerSess, time.Second); !got {
+			t.Error("no report reached the peer's current address")
+		}
+		if _, _, got := readOneIMDatagram(t, oldConn, peerSess, 200*time.Millisecond); got {
+			t.Error("a report was still sent to the address frozen at Subscribe time")
+		}
 	})
-
-	// The peer moves: an authenticated IM datagram on the same session
-	// arrives from the new address.
-	status, err := EncodeStatusResponse(im.StatusResponse{Status: im.StatusSuccess})
-	if err != nil {
-		t.Fatalf("EncodeStatusResponse: %v", err)
-	}
-	datagram := encryptIMFromPeer(t, peerSess, sessionID, message.ProtocolHeader{
-		Opcode: im.OpcodeStatusResponse, ExchangeID: 0x1234,
-	}, status)
-	if err := b.dispatch(context.Background(), datagram, newAddr); err != nil {
-		t.Fatalf("dispatch: %v", err)
-	}
-
-	b.reportSubscriptionEvents(context.Background(), &subscription.Subscription{ID: subID}, oneEventReport())
-
-	if _, _, got := readOneIMDatagram(t, newConn, peerSess, time.Second); !got {
-		t.Error("no report reached the peer's current address")
-	}
-	if _, _, got := readOneIMDatagram(t, oldConn, peerSess, 200*time.Millisecond); got {
-		t.Error("a report was still sent to the address frozen at Subscribe time")
-	}
 }

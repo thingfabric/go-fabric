@@ -45,34 +45,36 @@ func closeSessionOnFirstAdd(m *subscription.Manager) {
 // existed, and nothing would delete it later (review II, R2-P2-sess-07).
 func TestSubscribeClosedBeforeItsTargetLeavesNoTarget(t *testing.T) {
 	t.Parallel()
-	const (
-		bridgeNode, peerNode uint64 = 0x1111, 0xAAAA
-		sess                 uint16 = 10
-	)
-	b, nw := newStartedBridgeWithSnapshotterNet(t, manyTempSensorsSnapshotterForTest())
-	bs, _ := identityTestPair(t, bridgeNode, peerNode, 0x10, 0x20)
-	b.AttachSessionLookup(identityTestLookup{
-		sess:    map[uint16]*channel.Session{sess: bs},
-		fabric:  map[uint16]uint8{sess: 1},
-		subject: map[uint16]uint64{sess: peerNode},
+	inBubble(t, func(t *testing.T) {
+		const (
+			bridgeNode, peerNode uint64 = 0x1111, 0xAAAA
+			sess                 uint16 = 10
+		)
+		b, nw := newStartedBridgeWithSnapshotterNet(t, manyTempSensorsSnapshotterForTest())
+		bs, _ := identityTestPair(t, bridgeNode, peerNode, 0x10, 0x20)
+		b.AttachSessionLookup(identityTestLookup{
+			sess:    map[uint16]*channel.Session{sess: bs},
+			fabric:  map[uint16]uint8{sess: 1},
+			subject: map[uint16]uint64{sess: peerNode},
+		})
+		mgr := subscription.NewManager(subscription.Config{}, nil, nil)
+		b.AttachSubscriptionManager(mgr)
+		closeSessionOnFirstAdd(mgr)
+
+		peerConn, peerAddr := openPeerSocket(t, nw)
+		t.Cleanup(func() { _ = peerConn.Close() })
+		path := im.ConcreteAttributePath{HasEndpoint: true, Endpoint: 0, HasCluster: true, Cluster: 0x001D, HasAttribute: true, Attribute: 0}
+		proto := message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeSubscribeRequest, ExchangeID: 77, Initiator: true, NeedsAck: true}
+		req := im.SubscribeRequest{KeepSubscriptions: true, MaxIntervalCeiling: 60, AttributeRequests: []im.ConcreteAttributePath{path}}
+		_ = b.handleSubscribeRequest(context.Background(), peerAddr, &message.Header{SessionID: sess}, proto, req)
+
+		if n := len(mgr.Snapshot()); n != 0 {
+			t.Fatalf("%d subscriptions live; the session's close should have taken it", n)
+		}
+		if n := subTargetCount(b); n != 0 {
+			t.Fatalf("%d routing targets left for a subscription closed before its target was stored", n)
+		}
 	})
-	mgr := subscription.NewManager(subscription.Config{}, nil, nil)
-	b.AttachSubscriptionManager(mgr)
-	closeSessionOnFirstAdd(mgr)
-
-	peerConn, peerAddr := openPeerSocket(t, nw)
-	t.Cleanup(func() { _ = peerConn.Close() })
-	path := im.ConcreteAttributePath{HasEndpoint: true, Endpoint: 0, HasCluster: true, Cluster: 0x001D, HasAttribute: true, Attribute: 0}
-	proto := message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeSubscribeRequest, ExchangeID: 77, Initiator: true, NeedsAck: true}
-	req := im.SubscribeRequest{KeepSubscriptions: true, MaxIntervalCeiling: 60, AttributeRequests: []im.ConcreteAttributePath{path}}
-	_ = b.handleSubscribeRequest(context.Background(), peerAddr, &message.Header{SessionID: sess}, proto, req)
-
-	if n := len(mgr.Snapshot()); n != 0 {
-		t.Fatalf("%d subscriptions live; the session's close should have taken it", n)
-	}
-	if n := subTargetCount(b); n != 0 {
-		t.Fatalf("%d routing targets left for a subscription closed before its target was stored", n)
-	}
 }
 
 // TestReestablishClosedBeforeItsTargetLeavesNoTarget: the same for a

@@ -78,65 +78,67 @@ func TestCASEResumeSecondSigma1FailsTheFirstWait(t *testing.T) {
 	for name, provided := range map[string]bool{"singleton": false, "provider": true} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			clk := clocktest.New(time.Unix(1_700_000_000, 0))
-			r := newUnsecuredRigOn(t, clk)
-			r.b.AttachSessionRegistry(&fakeSessionRegistry{})
-			ipk := newCaseTestIPK(t)
-			id := newCaseTestIdentity(t, 0xBBBB, 1, ipk)
-			first, secret, rid := buildResumeSigma1(t)
-			rec := &completions{}
-			var next atomic.Uint32
-			next.Store(0x2000)
-			adapter := func() *CaseAdapter {
-				responder := sigma.NewResponder(id, caseTestVerifier{}, 0)
-				responder.SetResumptionStore(&fakeResumptionStore{id: rid, secret: secret})
-				responder.SetSessionIDRenewer(func(uint16) (uint16, bool) { return uint16(next.Add(1)), true })
-				a := NewCaseAdapter(responder)
-				a.SetOnSessionEstablished(func(sigma.SessionKeys, uint16) error { return nil })
-				a.setOnCompletion(rec.hook)
-				return a
-			}
-			if provided {
-				r.b.AttachCaseHandlerProvider(NewPerExchangeCaseProvider(adapter).Resolve)
-			} else {
-				r.b.AttachCaseHandler(adapter())
-			}
-			p := newPipelinePeer(t, r.b, r.net, 0xD00D)
-			if err := p.send(mrp.SCOpcodeSigma1, 0x0400, first, nil); err != nil {
-				t.Fatal(err)
-			}
-			_, counter, _ := p.recv(mrp.SCOpcodeSigma2Resume, "Sigma2_Resume")
-			// A copy of the resuming Sigma1 — its retransmission, or Apple's
-			// over another interface, under the same message counter —
-			// leaves the wait.
-			p.counter--
-			if err := p.send(mrp.SCOpcodeSigma1, 0x0400, first, nil); err != nil {
-				t.Fatal(err)
-			}
-			if got := rec.snapshot(); len(got) != 0 {
-				t.Fatalf("completions %+v after a copy of the resuming Sigma1, want none", got)
-			}
-			if err := p.send(mrp.StandaloneAckOpcode, 0x0400, nil, &counter); err != nil {
-				t.Fatal(err)
-			}
-			if provided {
-				// The provider's adapter still holds the Sigma1's record
-				// after the acknowledgement: a copy of the same bytes under
-				// a new counter is recognised by them and leaves the wait
-				// too (BD-Matter-CASE-ResumeWaitSigma1Copies).
+			inBubble(t, func(t *testing.T) {
+				clk := clocktest.New(time.Unix(1_700_000_000, 0))
+				r := newUnsecuredRigOn(t, clk)
+				r.b.AttachSessionRegistry(&fakeSessionRegistry{})
+				ipk := newCaseTestIPK(t)
+				id := newCaseTestIdentity(t, 0xBBBB, 1, ipk)
+				first, secret, rid := buildResumeSigma1(t)
+				rec := &completions{}
+				var next atomic.Uint32
+				next.Store(0x2000)
+				adapter := func() *CaseAdapter {
+					responder := sigma.NewResponder(id, caseTestVerifier{}, 0)
+					responder.SetResumptionStore(&fakeResumptionStore{id: rid, secret: secret})
+					responder.SetSessionIDRenewer(func(uint16) (uint16, bool) { return uint16(next.Add(1)), true })
+					a := NewCaseAdapter(responder)
+					a.SetOnSessionEstablished(func(sigma.SessionKeys, uint16) error { return nil })
+					a.setOnCompletion(rec.hook)
+					return a
+				}
+				if provided {
+					r.b.AttachCaseHandlerProvider(NewPerExchangeCaseProvider(adapter).Resolve)
+				} else {
+					r.b.AttachCaseHandler(adapter())
+				}
+				p := newPipelinePeer(t, r.b, r.net, 0xD00D)
+				if err := p.send(mrp.SCOpcodeSigma1, 0x0400, first, nil); err != nil {
+					t.Fatal(err)
+				}
+				_, counter, _ := p.recv(mrp.SCOpcodeSigma2Resume, "Sigma2_Resume")
+				// A copy of the resuming Sigma1 — its retransmission, or Apple's
+				// over another interface, under the same message counter —
+				// leaves the wait.
+				p.counter--
 				if err := p.send(mrp.SCOpcodeSigma1, 0x0400, first, nil); err != nil {
 					t.Fatal(err)
 				}
 				if got := rec.snapshot(); len(got) != 0 {
-					t.Fatalf("completions %+v after the same bytes again, want none", got)
+					t.Fatalf("completions %+v after a copy of the resuming Sigma1, want none", got)
 				}
-			}
-			if err := p.send(mrp.SCOpcodeSigma1, 0x0400, resumingSigma1(t, secret, rid), nil); err != nil {
-				t.Fatal(err)
-			}
-			if got := rec.snapshot(); len(got) == 0 || got[0].sessionID != 0x2001 || got[0].completed {
-				t.Fatalf("completions %+v at the second Sigma1, want session 0x2001 failed first", got)
-			}
+				if err := p.send(mrp.StandaloneAckOpcode, 0x0400, nil, &counter); err != nil {
+					t.Fatal(err)
+				}
+				if provided {
+					// The provider's adapter still holds the Sigma1's record
+					// after the acknowledgement: a copy of the same bytes under
+					// a new counter is recognised by them and leaves the wait
+					// too (BD-Matter-CASE-ResumeWaitSigma1Copies).
+					if err := p.send(mrp.SCOpcodeSigma1, 0x0400, first, nil); err != nil {
+						t.Fatal(err)
+					}
+					if got := rec.snapshot(); len(got) != 0 {
+						t.Fatalf("completions %+v after the same bytes again, want none", got)
+					}
+				}
+				if err := p.send(mrp.SCOpcodeSigma1, 0x0400, resumingSigma1(t, secret, rid), nil); err != nil {
+					t.Fatal(err)
+				}
+				if got := rec.snapshot(); len(got) == 0 || got[0].sessionID != 0x2001 || got[0].completed {
+					t.Fatalf("completions %+v at the second Sigma1, want session 0x2001 failed first", got)
+				}
+			})
 		})
 	}
 }

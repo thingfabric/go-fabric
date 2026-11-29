@@ -155,20 +155,22 @@ func onTimePath() im.ConcreteAttributePath {
 // it have been written.
 func TestWriteWildcardPathFlagsEndsTheInteractionParity(t *testing.T) {
 	t.Parallel()
-	b, srv, nw := onTimeBridge(t)
-	p := newIMPeer(t, b, nw)
-	flagged := onTimePath()
-	flagged.WildcardPathFlags = 1
-	p.send(0x4101, im.OpcodeWriteRequest, writeRequestBytes(t, im.WriteRequest{Writes: []im.AttributeWrite{
-		{Path: onTimePath(), Value: im.AttributeValue{Value: uint16(7)}},
-		{Path: flagged, Value: im.AttributeValue{Value: uint16(9)}},
-	}}))
-	if got := p.status(); got != im.StatusInvalidAction {
-		t.Fatalf("status %v, want INVALID_ACTION", got)
-	}
-	if v, _ := srv.MatterRead(0x4001); fmt.Sprint(v) != "7" || srv.writes() != 1 {
-		t.Fatalf("OnTime %v after %d writes, want 7 after one", v, srv.writes())
-	}
+	inBubble(t, func(t *testing.T) {
+		b, srv, nw := onTimeBridge(t)
+		p := newIMPeer(t, b, nw)
+		flagged := onTimePath()
+		flagged.WildcardPathFlags = 1
+		p.send(0x4101, im.OpcodeWriteRequest, writeRequestBytes(t, im.WriteRequest{Writes: []im.AttributeWrite{
+			{Path: onTimePath(), Value: im.AttributeValue{Value: uint16(7)}},
+			{Path: flagged, Value: im.AttributeValue{Value: uint16(9)}},
+		}}))
+		if got := p.status(); got != im.StatusInvalidAction {
+			t.Fatalf("status %v, want INVALID_ACTION", got)
+		}
+		if v, _ := srv.MatterRead(0x4001); fmt.Sprint(v) != "7" || srv.writes() != 1 {
+			t.Fatalf("OnTime %v after %d writes, want 7 after one", v, srv.writes())
+		}
+	})
 }
 
 // TestWriteNumericListIndexEndsTheInteractionParity: a write path with a
@@ -176,19 +178,21 @@ func TestWriteWildcardPathFlagsEndsTheInteractionParity(t *testing.T) {
 // written (AttributeWriteResponse.ts:419-424 at db021da0).
 func TestWriteNumericListIndexEndsTheInteractionParity(t *testing.T) {
 	t.Parallel()
-	b, srv, nw := onTimeBridge(t)
-	p := newIMPeer(t, b, nw)
-	indexed := onTimePath()
-	indexed.HasListIndex, indexed.ListIndex = true, 3
-	p.send(0x4102, im.OpcodeWriteRequest, writeRequestBytes(t, im.WriteRequest{Writes: []im.AttributeWrite{
-		{Path: indexed, Value: im.AttributeValue{Value: uint16(7)}},
-	}}))
-	if got := p.status(); got != im.StatusInvalidAction {
-		t.Fatalf("status %v, want INVALID_ACTION", got)
-	}
-	if n := srv.writes(); n != 0 {
-		t.Fatalf("%d writes, want 0", n)
-	}
+	inBubble(t, func(t *testing.T) {
+		b, srv, nw := onTimeBridge(t)
+		p := newIMPeer(t, b, nw)
+		indexed := onTimePath()
+		indexed.HasListIndex, indexed.ListIndex = true, 3
+		p.send(0x4102, im.OpcodeWriteRequest, writeRequestBytes(t, im.WriteRequest{Writes: []im.AttributeWrite{
+			{Path: indexed, Value: im.AttributeValue{Value: uint16(7)}},
+		}}))
+		if got := p.status(); got != im.StatusInvalidAction {
+			t.Fatalf("status %v, want INVALID_ACTION", got)
+		}
+		if n := srv.writes(); n != 0 {
+			t.Fatalf("%d writes, want 0", n)
+		}
+	})
 }
 
 // TestWriteOtherNodeParity: a concrete write path naming a node other than
@@ -197,27 +201,29 @@ func TestWriteNumericListIndexEndsTheInteractionParity(t *testing.T) {
 // (AttributeWriteResponse.ts:171-173, DataResponse.ts:54-63 at db021da0).
 func TestWriteOtherNodeParity(t *testing.T) {
 	t.Parallel()
-	b, srv, nw := onTimeBridge(t)
-	p := newIMPeer(t, b, nw)
-	other := onTimePath()
-	other.Node, other.HasNode = 0xDEADBEEF, true
-	p.send(0x4103, im.OpcodeWriteRequest, writeRequestBytes(t, im.WriteRequest{Writes: []im.AttributeWrite{
-		{Path: other, Value: im.AttributeValue{Value: uint16(7)}},
-	}}))
-	proto, body, ok := p.next(2 * time.Second)
-	if !ok || proto.Opcode != im.OpcodeWriteResponse {
-		t.Fatalf("reply %+v (ok %t), want a WriteResponse", proto, ok)
-	}
-	resp, err := im.UnmarshalWriteResponseTLV(tlv.NewDecoder(body))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(resp.Responses) != 1 || resp.Responses[0].Status.Status != im.StatusUnsupportedNode {
-		t.Fatalf("responses %+v, want one UNSUPPORTED_NODE", resp.Responses)
-	}
-	if n := srv.writes(); n != 0 {
-		t.Fatalf("%d writes, want 0", n)
-	}
+	inBubble(t, func(t *testing.T) {
+		b, srv, nw := onTimeBridge(t)
+		p := newIMPeer(t, b, nw)
+		other := onTimePath()
+		other.Node, other.HasNode = 0xDEADBEEF, true
+		p.send(0x4103, im.OpcodeWriteRequest, writeRequestBytes(t, im.WriteRequest{Writes: []im.AttributeWrite{
+			{Path: other, Value: im.AttributeValue{Value: uint16(7)}},
+		}}))
+		proto, body, ok := p.next(2 * time.Second)
+		if !ok || proto.Opcode != im.OpcodeWriteResponse {
+			t.Fatalf("reply %+v (ok %t), want a WriteResponse", proto, ok)
+		}
+		resp, err := im.UnmarshalWriteResponseTLV(tlv.NewDecoder(body))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(resp.Responses) != 1 || resp.Responses[0].Status.Status != im.StatusUnsupportedNode {
+			t.Fatalf("responses %+v, want one UNSUPPORTED_NODE", resp.Responses)
+		}
+		if n := srv.writes(); n != 0 {
+			t.Fatalf("%d writes, want 0", n)
+		}
+	})
 }
 
 // sendReliable dispatches one IM message on exchange with the R flag set,
@@ -283,24 +289,26 @@ func timedRequestBytes(t *testing.T, ms uint16) []byte {
 // timed Invoke mismatches.
 func TestSecondTimedRequestParity(t *testing.T) {
 	t.Parallel()
-	b, nw := newStartedBridgeNet(t)
-	b.AttachRootClusters([]contract.ClusterServer{&noopCluster{id: 0x003C}})
-	p := newIMPeer(t, b, nw)
-	const x = 0x4201
-	p.send(x, im.OpcodeTimedRequest, timedRequestBytes(t, 30000))
-	if got := p.status(); got != im.StatusSuccess {
-		t.Fatalf("first TimedRequest: %v, want SUCCESS", got)
-	}
-	p.send(x, im.OpcodeTimedRequest, timedRequestBytes(t, 30000))
-	if got := p.status(); got != im.StatusInvalidAction {
-		t.Fatalf("second TimedRequest: %v, want INVALID_ACTION", got)
-	}
-	p.send(x, im.OpcodeInvokeRequest, encodeTimedTestInvokeRequest(t, true, im.ConcreteCommandPath{
-		Endpoint: 0, Cluster: 0x003C, Command: 0x02, HasEndpoint: true, HasCluster: true, HasCommand: true,
-	}))
-	if got := p.status(); got != im.StatusTimedRequestMismatch {
-		t.Fatalf("timed Invoke after the refused TimedRequest: %v, want TIMED_REQUEST_MISMATCH", got)
-	}
+	inBubble(t, func(t *testing.T) {
+		b, nw := newStartedBridgeNet(t)
+		b.AttachRootClusters([]contract.ClusterServer{&noopCluster{id: 0x003C}})
+		p := newIMPeer(t, b, nw)
+		const x = 0x4201
+		p.send(x, im.OpcodeTimedRequest, timedRequestBytes(t, 30000))
+		if got := p.status(); got != im.StatusSuccess {
+			t.Fatalf("first TimedRequest: %v, want SUCCESS", got)
+		}
+		p.send(x, im.OpcodeTimedRequest, timedRequestBytes(t, 30000))
+		if got := p.status(); got != im.StatusInvalidAction {
+			t.Fatalf("second TimedRequest: %v, want INVALID_ACTION", got)
+		}
+		p.send(x, im.OpcodeInvokeRequest, encodeTimedTestInvokeRequest(t, true, im.ConcreteCommandPath{
+			Endpoint: 0, Cluster: 0x003C, Command: 0x02, HasEndpoint: true, HasCluster: true, HasCommand: true,
+		}))
+		if got := p.status(); got != im.StatusTimedRequestMismatch {
+			t.Fatalf("timed Invoke after the refused TimedRequest: %v, want TIMED_REQUEST_MISMATCH", got)
+		}
+	})
 }
 
 // TestExpiredTimedWindowParity: a timed window that expired answers the
@@ -329,22 +337,24 @@ func TestExpiredTimedWindowParity(t *testing.T) {
 // (InteractionServer.ts:417-424 at db021da0).
 func TestChunkedWriteInTimedWindowParity(t *testing.T) {
 	t.Parallel()
-	b, srv, nw := onTimeBridge(t)
-	p := newIMPeer(t, b, nw)
-	const x = 0x4202
-	p.send(x, im.OpcodeTimedRequest, timedRequestBytes(t, 30000))
-	if got := p.status(); got != im.StatusSuccess {
-		t.Fatalf("TimedRequest: %v", got)
-	}
-	p.send(x, im.OpcodeWriteRequest, writeRequestBytes(t, im.WriteRequest{MoreChunkedMessages: true, Writes: []im.AttributeWrite{
-		{Path: onTimePath(), Value: im.AttributeValue{Value: uint16(7)}},
-	}}))
-	if got := p.status(); got != im.StatusInvalidAction {
-		t.Fatalf("chunked write, Timed flag clear, in a running window: %v, want INVALID_ACTION", got)
-	}
-	if n := srv.writes(); n != 0 {
-		t.Fatalf("%d writes, want 0", n)
-	}
+	inBubble(t, func(t *testing.T) {
+		b, srv, nw := onTimeBridge(t)
+		p := newIMPeer(t, b, nw)
+		const x = 0x4202
+		p.send(x, im.OpcodeTimedRequest, timedRequestBytes(t, 30000))
+		if got := p.status(); got != im.StatusSuccess {
+			t.Fatalf("TimedRequest: %v", got)
+		}
+		p.send(x, im.OpcodeWriteRequest, writeRequestBytes(t, im.WriteRequest{MoreChunkedMessages: true, Writes: []im.AttributeWrite{
+			{Path: onTimePath(), Value: im.AttributeValue{Value: uint16(7)}},
+		}}))
+		if got := p.status(); got != im.StatusInvalidAction {
+			t.Fatalf("chunked write, Timed flag clear, in a running window: %v, want INVALID_ACTION", got)
+		}
+		if n := srv.writes(); n != 0 {
+			t.Fatalf("%d writes, want 0", n)
+		}
+	})
 }
 
 // TestWriteContinuationChunkParity: of a chunk that continues a chunked
@@ -361,37 +371,41 @@ func TestWriteContinuationChunkParity(t *testing.T) {
 	}
 	t.Run("SuppressResponse on the final chunk", func(t *testing.T) {
 		t.Parallel()
-		b, srv, nw := onTimeBridge(t)
-		p := newIMPeer(t, b, nw)
-		const x = 0x4203
-		p.send(x, im.OpcodeWriteRequest, writeRequestBytes(t, chunk(5, true, false, false)))
-		if proto, _, ok := p.next(2 * time.Second); !ok || proto.Opcode != im.OpcodeWriteResponse {
-			t.Fatalf("chunk 1: reply %+v (ok %t), want a WriteResponse", proto, ok)
-		}
-		p.send(x, im.OpcodeWriteRequest, writeRequestBytes(t, chunk(9, false, true, false)))
-		if !p.silent(300 * time.Millisecond) {
-			t.Error("the bridge answered a suppressed continuation chunk")
-		}
-		if v, _ := srv.MatterRead(0x4001); fmt.Sprint(v) != "5" || srv.writes() != 1 {
-			t.Fatalf("OnTime %v after %d writes, want 5 after one", v, srv.writes())
-		}
+		inBubble(t, func(t *testing.T) {
+			b, srv, nw := onTimeBridge(t)
+			p := newIMPeer(t, b, nw)
+			const x = 0x4203
+			p.send(x, im.OpcodeWriteRequest, writeRequestBytes(t, chunk(5, true, false, false)))
+			if proto, _, ok := p.next(2 * time.Second); !ok || proto.Opcode != im.OpcodeWriteResponse {
+				t.Fatalf("chunk 1: reply %+v (ok %t), want a WriteResponse", proto, ok)
+			}
+			p.send(x, im.OpcodeWriteRequest, writeRequestBytes(t, chunk(9, false, true, false)))
+			if !p.silent(300 * time.Millisecond) {
+				t.Error("the bridge answered a suppressed continuation chunk")
+			}
+			if v, _ := srv.MatterRead(0x4001); fmt.Sprint(v) != "5" || srv.writes() != 1 {
+				t.Fatalf("OnTime %v after %d writes, want 5 after one", v, srv.writes())
+			}
+		})
 	})
 	t.Run("Timed flag on a continuation chunk", func(t *testing.T) {
 		t.Parallel()
-		b, srv, nw := onTimeBridge(t)
-		p := newIMPeer(t, b, nw)
-		const x = 0x4204
-		p.send(x, im.OpcodeWriteRequest, writeRequestBytes(t, chunk(5, true, false, false)))
-		if proto, _, ok := p.next(2 * time.Second); !ok || proto.Opcode != im.OpcodeWriteResponse {
-			t.Fatalf("chunk 1: reply %+v (ok %t), want a WriteResponse", proto, ok)
-		}
-		p.send(x, im.OpcodeWriteRequest, writeRequestBytes(t, chunk(9, false, false, true)))
-		if proto, _, ok := p.next(2 * time.Second); !ok || proto.Opcode != im.OpcodeWriteResponse {
-			t.Fatalf("chunk 2: reply %+v (ok %t), want a WriteResponse", proto, ok)
-		}
-		if v, _ := srv.MatterRead(0x4001); fmt.Sprint(v) != "9" || srv.writes() != 2 {
-			t.Fatalf("OnTime %v after %d writes, want 9 after two", v, srv.writes())
-		}
+		inBubble(t, func(t *testing.T) {
+			b, srv, nw := onTimeBridge(t)
+			p := newIMPeer(t, b, nw)
+			const x = 0x4204
+			p.send(x, im.OpcodeWriteRequest, writeRequestBytes(t, chunk(5, true, false, false)))
+			if proto, _, ok := p.next(2 * time.Second); !ok || proto.Opcode != im.OpcodeWriteResponse {
+				t.Fatalf("chunk 1: reply %+v (ok %t), want a WriteResponse", proto, ok)
+			}
+			p.send(x, im.OpcodeWriteRequest, writeRequestBytes(t, chunk(9, false, false, true)))
+			if proto, _, ok := p.next(2 * time.Second); !ok || proto.Opcode != im.OpcodeWriteResponse {
+				t.Fatalf("chunk 2: reply %+v (ok %t), want a WriteResponse", proto, ok)
+			}
+			if v, _ := srv.MatterRead(0x4001); fmt.Sprint(v) != "9" || srv.writes() != 2 {
+				t.Fatalf("OnTime %v after %d writes, want 9 after two", v, srv.writes())
+			}
+		})
 	})
 }
 
@@ -405,21 +419,23 @@ func TestWriteContinuationChunkParity(t *testing.T) {
 // out when the request is ignored, not after the pump's grace window.
 func TestNonInitiatorRequestIgnoredParity(t *testing.T) {
 	t.Parallel()
-	b, nw := newStartedBridgeNet(t)
-	srv := &countingInvokeServer{id: 0x0006}
-	b.AttachRootClusters([]contract.ClusterServer{srv})
-	b.AttachAckTracker(mrp.NewAckTracker(time.Hour)) // attached after Start: no pump
-	p := newIMPeer(t, b, nw)
-	payload := encodeTimedTestInvokeRequest(t, false, im.ConcreteCommandPath{Endpoint: 0, Cluster: 0x0006, Command: 0x01, HasEndpoint: true, HasCluster: true, HasCommand: true})
-	if err := p.sendReliable(0x4205, im.OpcodeInvokeRequest, false, payload); err != nil {
-		t.Fatalf("dispatch: %v", err)
-	}
-	if acks, others := p.received(300 * time.Millisecond); acks != 1 || len(others) != 0 {
-		t.Errorf("the bridge sent %d standalone acks and the messages %v, want one standalone ack and nothing else", acks, others)
-	}
-	if n := srv.invokes.Load(); n != 0 {
-		t.Errorf("the command ran %d times, want 0", n)
-	}
+	inBubble(t, func(t *testing.T) {
+		b, nw := newStartedBridgeNet(t)
+		srv := &countingInvokeServer{id: 0x0006}
+		b.AttachRootClusters([]contract.ClusterServer{srv})
+		b.AttachAckTracker(mrp.NewAckTracker(time.Hour)) // attached after Start: no pump
+		p := newIMPeer(t, b, nw)
+		payload := encodeTimedTestInvokeRequest(t, false, im.ConcreteCommandPath{Endpoint: 0, Cluster: 0x0006, Command: 0x01, HasEndpoint: true, HasCluster: true, HasCommand: true})
+		if err := p.sendReliable(0x4205, im.OpcodeInvokeRequest, false, payload); err != nil {
+			t.Fatalf("dispatch: %v", err)
+		}
+		if acks, others := p.received(300 * time.Millisecond); acks != 1 || len(others) != 0 {
+			t.Errorf("the bridge sent %d standalone acks and the messages %v, want one standalone ack and nothing else", acks, others)
+		}
+		if n := srv.invokes.Load(); n != 0 {
+			t.Errorf("the command ran %d times, want 0", n)
+		}
+	})
 }
 
 // countingInvokeServer serves cluster id and counts the commands it runs.

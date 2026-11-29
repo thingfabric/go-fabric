@@ -316,12 +316,14 @@ func minHeader(sessionID uint16) (*message.Header, message.ProtocolHeader) {
 // when src is nil, even when the bridge is fully started.
 func TestSendReply_NilSrcReturnsErr(t *testing.T) {
 	t.Parallel()
-	b := newStartedBridge(t)
-	hdr, proto := minHeader(0)
-	err := b.sendReply(nil, hdr, proto, im.OpcodeReportData, []byte{0x15, 0x18})
-	if !errors.Is(err, ErrReplySend) {
-		t.Errorf("want ErrReplySend for nil src, got %v", err)
-	}
+	inBubble(t, func(t *testing.T) {
+		b := newStartedBridge(t)
+		hdr, proto := minHeader(0)
+		err := b.sendReply(nil, hdr, proto, im.OpcodeReportData, []byte{0x15, 0x18})
+		if !errors.Is(err, ErrReplySend) {
+			t.Errorf("want ErrReplySend for nil src, got %v", err)
+		}
+	})
 }
 
 // TestSendReply_UnstartedListenerReturnsErr verifies that sendReply returns
@@ -353,47 +355,51 @@ func TestSendReply_UnstartedListenerReturnsErr(t *testing.T) {
 // assert that the reply path constructs and ships without error.
 func TestSendReply_UnsecuredSucceeds(t *testing.T) {
 	t.Parallel()
-	b := newStartedBridge(t)
+	inBubble(t, func(t *testing.T) {
+		b := newStartedBridge(t)
 
-	b.mu.RLock()
-	udpAddr := b.listener.LocalAddr()
-	b.mu.RUnlock()
-	if udpAddr == nil {
-		t.Fatal("listener.LocalAddr() returned nil")
-	}
-	// Map the wildcard-bind to the matching loopback peer. `[::]` listens
-	// on both v4 + v6; `::1` is always routable on a running system.
-	src := &net.UDPAddr{IP: net.IPv6loopback, Port: udpAddr.Port}
-	if udpAddr.IP.To4() != nil && !udpAddr.IP.IsUnspecified() {
-		src.IP = net.IPv4(127, 0, 0, 1)
-	}
+		b.mu.RLock()
+		udpAddr := b.listener.LocalAddr()
+		b.mu.RUnlock()
+		if udpAddr == nil {
+			t.Fatal("listener.LocalAddr() returned nil")
+		}
+		// Map the wildcard-bind to the matching loopback peer. `[::]` listens
+		// on both v4 + v6; `::1` is always routable on a running system.
+		src := &net.UDPAddr{IP: net.IPv6loopback, Port: udpAddr.Port}
+		if udpAddr.IP.To4() != nil && !udpAddr.IP.IsUnspecified() {
+			src.IP = net.IPv4(127, 0, 0, 1)
+		}
 
-	hdr, proto := minHeader(0)
-	counterBefore := b.unsecuredCounter.Load()
+		hdr, proto := minHeader(0)
+		counterBefore := b.unsecuredCounter.Load()
 
-	if err := b.sendReply(src, hdr, proto, im.OpcodeReportData, []byte{0x15, 0x18}); err != nil {
-		t.Fatalf("sendReply (unsecured): unexpected error: %v", err)
-	}
+		if err := b.sendReply(src, hdr, proto, im.OpcodeReportData, []byte{0x15, 0x18}); err != nil {
+			t.Fatalf("sendReply (unsecured): unexpected error: %v", err)
+		}
 
-	counterAfter := b.unsecuredCounter.Load()
-	if counterAfter <= counterBefore {
-		t.Errorf("unsecuredCounter did not increment: before=%d after=%d", counterBefore, counterAfter)
-	}
+		counterAfter := b.unsecuredCounter.Load()
+		if counterAfter <= counterBefore {
+			t.Errorf("unsecuredCounter did not increment: before=%d after=%d", counterBefore, counterAfter)
+		}
+	})
 }
 
 // TestSendReply_EncryptedSessionMissingReturnsErr verifies that sendReply returns
 // ErrReplySend when the session cannot be found (SessionID!=0, no lookup registered).
 func TestSendReply_EncryptedSessionMissingReturnsErr(t *testing.T) {
 	t.Parallel()
-	b := newStartedBridge(t) // uses noopSessionLookup by default → always misses
+	inBubble(t, func(t *testing.T) {
+		b := newStartedBridge(t) // uses noopSessionLookup by default → always misses
 
-	src := loopbackSrc()
-	hdr, proto := minHeader(42) // non-zero SessionID
+		src := loopbackSrc()
+		hdr, proto := minHeader(42) // non-zero SessionID
 
-	err := b.sendReply(src, hdr, proto, im.OpcodeReportData, []byte{0x15, 0x18})
-	if !errors.Is(err, ErrReplySend) {
-		t.Errorf("want ErrReplySend for unknown session, got %v", err)
-	}
+		err := b.sendReply(src, hdr, proto, im.OpcodeReportData, []byte{0x15, 0x18})
+		if !errors.Is(err, ErrReplySend) {
+			t.Errorf("want ErrReplySend for unknown session, got %v", err)
+		}
+	})
 }
 
 // ─── chunkReportData ────────────────────────────────────────────────────────

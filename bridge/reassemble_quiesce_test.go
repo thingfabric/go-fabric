@@ -123,33 +123,35 @@ func await(ctx context.Context, t *testing.T, ch <-chan struct{}, what string) {
 // running on the stopped bridge.
 func TestReassembleOverlappingStopLeavesNoTimerArmed(t *testing.T) {
 	t.Parallel()
-	srv := &rearmingServer{armed: true}
-	snap := newSwitchedSnapshotter(srv)
-	b := newStartedBridgeWithSnapshotter(t, snap.snapshot)
-	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
-	defer cancel()
-	snap.set(false, 0)
-	if err := b.Reassemble(ctx); err != nil {
-		t.Fatalf("the Reassemble removing the server: %v", err)
-	}
-	if q, _ := srv.state(); !q {
-		t.Fatal("the removed server was not quiesced")
-	}
+	inBubble(t, func(t *testing.T) {
+		srv := &rearmingServer{armed: true}
+		snap := newSwitchedSnapshotter(srv)
+		b := newStartedBridgeWithSnapshotter(t, snap.snapshot)
+		ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+		defer cancel()
+		snap.set(false, 0)
+		if err := b.Reassemble(ctx); err != nil {
+			t.Fatalf("the Reassemble removing the server: %v", err)
+		}
+		if q, _ := srv.state(); !q {
+			t.Fatal("the removed server was not quiesced")
+		}
 
-	snap.set(true, 1)
-	reassembled := make(chan error, 1)
-	go func() { reassembled <- b.Reassemble(ctx) }()
-	await(ctx, t, snap.entered, "the Reassemble never reached its snapshot")
-	if err := b.Stop(ctx); err != nil {
-		t.Fatalf("Stop: %v", err)
-	}
-	close(snap.release)
-	if err := <-reassembled; !errors.Is(err, ErrNotStarted) {
-		t.Fatalf("the Reassemble overlapping Stop returned %v, want ErrNotStarted", err)
-	}
-	if q, armed := srv.state(); armed || !q {
-		t.Fatalf("the server after a Reassemble that found its run over: quiesced %v, armed %v; want quiesced on the stopped bridge", q, armed)
-	}
+		snap.set(true, 1)
+		reassembled := make(chan error, 1)
+		go func() { reassembled <- b.Reassemble(ctx) }()
+		await(ctx, t, snap.entered, "the Reassemble never reached its snapshot")
+		if err := b.Stop(ctx); err != nil {
+			t.Fatalf("Stop: %v", err)
+		}
+		close(snap.release)
+		if err := <-reassembled; !errors.Is(err, ErrNotStarted) {
+			t.Fatalf("the Reassemble overlapping Stop returned %v, want ErrNotStarted", err)
+		}
+		if q, armed := srv.state(); armed || !q {
+			t.Fatalf("the server after a Reassemble that found its run over: quiesced %v, armed %v; want quiesced on the stopped bridge", q, armed)
+		}
+	})
 }
 
 // TestConcurrentReassemblesLeaveTheLiveServerRunning (review II,
@@ -162,39 +164,41 @@ func TestReassembleOverlappingStopLeavesNoTimerArmed(t *testing.T) {
 // replaced it; the server the live topology serves still had to run.
 func TestConcurrentReassemblesLeaveTheLiveServerRunning(t *testing.T) {
 	t.Parallel()
-	srv := &rearmingServer{armed: true}
-	snap := newSwitchedSnapshotter(srv)
-	b := newStartedBridgeWithSnapshotter(t, snap.snapshot)
-	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
-	defer cancel()
+	inBubble(t, func(t *testing.T) {
+		srv := &rearmingServer{armed: true}
+		snap := newSwitchedSnapshotter(srv)
+		b := newStartedBridgeWithSnapshotter(t, snap.snapshot)
+		ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+		defer cancel()
 
-	inR2, releaseR2 := make(chan struct{}), make(chan struct{})
-	var once sync.Once
-	srv.setAfterSetEndpoint(func() {
-		once.Do(func() {
-			close(inR2)
-			<-releaseR2
+		inR2, releaseR2 := make(chan struct{}), make(chan struct{})
+		var once sync.Once
+		srv.setAfterSetEndpoint(func() {
+			once.Do(func() {
+				close(inR2)
+				<-releaseR2
+			})
 		})
+		r2 := make(chan error, 1)
+		go func() { r2 <- b.Reassemble(ctx) }() // keeps the server
+		await(ctx, t, inR2, "R2 never reached the server's SetEndpoint")
+		snap.set(false, 0)
+		r1 := make(chan error, 1)
+		go func() { r1 <- b.Reassemble(ctx) }() // removes it, after R2
+		close(releaseR2)
+		if err := <-r2; err != nil {
+			t.Fatalf("R2: %v", err)
+		}
+		if err := <-r1; err != nil {
+			t.Fatalf("R1: %v", err)
+		}
+		if topologyCarries(b.Topology(), srv) {
+			t.Fatal("R1's swap did not come last: the topology installed last is the one snapshotted last")
+		}
+		if q, armed := srv.state(); !q || armed {
+			t.Fatalf("the server the live topology no longer serves: quiesced %v, armed %v; want quiesced", q, armed)
+		}
 	})
-	r2 := make(chan error, 1)
-	go func() { r2 <- b.Reassemble(ctx) }() // keeps the server
-	await(ctx, t, inR2, "R2 never reached the server's SetEndpoint")
-	snap.set(false, 0)
-	r1 := make(chan error, 1)
-	go func() { r1 <- b.Reassemble(ctx) }() // removes it, after R2
-	close(releaseR2)
-	if err := <-r2; err != nil {
-		t.Fatalf("R2: %v", err)
-	}
-	if err := <-r1; err != nil {
-		t.Fatalf("R1: %v", err)
-	}
-	if topologyCarries(b.Topology(), srv) {
-		t.Fatal("R1's swap did not come last: the topology installed last is the one snapshotted last")
-	}
-	if q, armed := srv.state(); !q || armed {
-		t.Fatalf("the server the live topology no longer serves: quiesced %v, armed %v; want quiesced", q, armed)
-	}
 }
 
 // topologyCarries reports whether srv serves on one of topo's endpoints.
