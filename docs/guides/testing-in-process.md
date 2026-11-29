@@ -145,7 +145,10 @@ its long discriminator, the registry's node for it is commissioned with
 `client.CommissionOptions` and started. `Controller.Discover(ctx, id,
 timeout)` is the discovery alone, the timeout on the site's clock.
 `ControllerOptions.Registry` edits the registry's configuration — hooks,
-`AutoStart`, a store — before the registry is built, on every start;
+`AutoStart`, a store — before the registry is built, on every start
+(`AddController` only: `Site.ControllerConfig` fails the test when it is
+set, since a `controller.Config` carries the registry's node template and
+hooks alone, `Node` and `HooksFor`);
 `ControllerOptions.Attestation` sets the commissioner's trust store and
 `NoAttestationStore` commissions without one. The registry itself is not
 started: a test that wants `AutoStart` calls `Registry().Start`.
@@ -232,6 +235,24 @@ _ = site.Run(ctx, func(ctx context.Context) error {
 })
 ```
 
+A node that fails to load — the registry keeps it unavailable, with its
+stored address and its cause (`client.Node.LoadError`, wrapping
+`client.ErrLoadFailed`) — comes from `fabrictest.FailNodeLoad(t, cfg, id)`.
+Called between `Close` and the next `controller.New` on the same
+configuration, it replaces one field of the stored node's record with a
+value that does not decode and leaves its peer address as it was; the
+next start finds the node by `Registry().GetByAddress`, not commissioned,
+and `Registry().Forget` drops it. With a `Sealer` on the configuration it
+opens the store sealed, as `controller.New` does; an id the database does
+not hold fails the test.
+
+```go
+_ = site.Run(ctx, c.Close)
+fabrictest.FailNodeLoad(t, cfg, id)
+_ = site.Run(ctx, func(ctx context.Context) (err error) { c, err = controller.New(ctx, cfg); return err })
+n := c.Registry().GetByAddress(addr) // n.LoadError() != nil, !n.IsCommissioned()
+```
+
 The device side has the same route. `Site.AddNode(cfg)` takes the
 `node.Config` a daemon composes for `node.New` and runs it on the site:
 the site puts in its network (the listen address and, with
@@ -245,7 +266,7 @@ configuration, the host topology — is the daemon's. The device serves
 through `Device.Act`; `Device.Restart` builds the node from the same
 configuration again.
 
-*Source: `fabrictest/controller_config.go`, `fabrictest/device.go` (`AddNode`), `controller/site_test.go`, `fabrictest/addnode_test.go`.*
+*Source: `fabrictest/controller_config.go`, `fabrictest/fail_node_load.go`, `fabrictest/device.go` (`AddNode`), `controller/site_test.go`, `fabrictest/fail_node_load_test.go`, `fabrictest/addnode_test.go`.*
 
 ## Time
 

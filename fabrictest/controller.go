@@ -60,7 +60,9 @@ type ControllerOptions struct {
 	// registry before it is built, on every start of the controller
 	// ([Controller.Restart] included): its hooks, AutoStart, the node
 	// template. Its Store is the controller's own [client.MemoryStore],
-	// kept across restarts; an edit may replace it.
+	// kept across restarts; an edit may replace it. [Site.ControllerConfig]
+	// fails the test when it is set: a controller.Config takes the
+	// registry's node template and hooks only (Node, HooksFor).
 	Registry func(*client.RegistryConfig)
 	// Scanners are the commissioner's scanners, told to forget a device it
 	// commissioned (controller.Config.Scanners); nil is none.

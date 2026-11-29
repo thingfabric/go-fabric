@@ -28,6 +28,11 @@ import (
 // id, the label, the logger and the trust store (attestation.TestStore
 // when nil; NoAttestationStore has no meaning here, controller.New needs
 // a store); the fabric and node ids are controller.New's to draw.
+// opts.Registry has no counterpart in a controller.Config, which takes the
+// registry's node template and hooks only (controller.Config.Node,
+// HooksFor): ControllerConfig fails the test when it is set rather than
+// drop it, and the caller sets those two fields on the returned
+// configuration instead.
 //
 // The caller edits the configuration as its program would, builds the
 // controller with controller.New and closes it before the site closes —
@@ -42,6 +47,10 @@ import (
 // ServerNode in the same environment (mock-site.ts:112 at db91886c).
 func (s *Site) ControllerConfig(opts ControllerOptions) controller.Config {
 	s.tb.Helper()
+	if opts.Registry != nil {
+		s.tb.Fatal("fabrictest: ControllerConfig: ControllerOptions.Registry has no counterpart in a controller.Config; set Node or HooksFor on the returned configuration")
+		return controller.Config{}
+	}
 	index := s.index()
 	g := s.newGroup("controller " + strconv.Itoa(index))
 	// On loopback New binds the socket itself: with incoming TCP it binds
