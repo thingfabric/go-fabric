@@ -12,6 +12,7 @@ import (
 	"testing/synctest"
 	"time"
 
+	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/contract"
 )
@@ -221,6 +222,78 @@ func TestIdentify_MatterQuiesceConcurrentWithRequests(t *testing.T) {
 		got := h.seen()
 		if len(got) == 0 || got[len(got)-1] != 0 {
 			t.Errorf("the host's last call of %v is not a stop", got)
+		}
+		id.Close()
+	})
+}
+
+// gatedStopClock is the system clock whose first ticker's Stop waits for
+// release after closing entered: the countdown that ticker paces has
+// ended, and its goroutine is held on its way out.
+type gatedStopClock struct {
+	clock.Clock
+	gated            atomic.Bool
+	entered, release chan struct{}
+}
+
+func (c *gatedStopClock) NewTicker(d time.Duration) clock.Ticker {
+	tk := c.Clock.NewTicker(d)
+	if c.gated.CompareAndSwap(false, true) {
+		return gatedTicker{Ticker: tk, c: c}
+	}
+	return tk
+}
+
+type gatedTicker struct {
+	clock.Ticker
+	c *gatedStopClock
+}
+
+func (g gatedTicker) Stop() {
+	g.Ticker.Stop()
+	close(g.c.entered)
+	<-g.c.release
+}
+
+// TestIdentify_RequestDuringTheQuiesceStands: a request that lands while
+// MatterQuiesce waits for the ended countdown's goroutine stands — its
+// IdentifyTime is not overwritten by the quiesce's 0, its countdown runs,
+// and the host is not told to stop after it (#654,
+// fact-identify-review item 1). The ended countdown's goroutine is held
+// in its ticker's Stop, so the request lands in that window every run:
+// before the fix MatterQuiesce zeroed IdentifyTime once the goroutine
+// returned, after the request.
+func TestIdentify_RequestDuringTheQuiesceStands(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		clk := &gatedStopClock{Clock: clock.System{}, entered: make(chan struct{}), release: make(chan struct{})}
+		id := core.NewIdentify()
+		id.SetClock(clk)
+		h := &recordingIdentify{}
+		id.SetHandler(h)
+		identifyFor(t, id, 5)
+
+		quiesced := make(chan struct{})
+		go func() {
+			id.MatterQuiesce()
+			close(quiesced)
+		}()
+		<-clk.entered // the countdown ended; its goroutine is on its way out
+		identifyFor(t, id, 9)
+		close(clk.release)
+		<-quiesced
+		synctest.Wait() // the quiesce's stop goroutine has run
+
+		if v := identifyTimeOf(t, id); v != 9 {
+			t.Fatalf("IdentifyTime %d after a request during the quiesce, want the request's 9", v)
+		}
+		if got := h.seen(); !slices.Equal(got, []uint16{5, 9}) {
+			t.Errorf("the host saw %v, want [5 9]: the request's identify stands", got)
+		}
+		time.Sleep(time.Second)
+		synctest.Wait()
+		if v := identifyTimeOf(t, id); v != 8 {
+			t.Errorf("IdentifyTime %d a second later, want 8: the request's countdown runs", v)
 		}
 		id.Close()
 	})

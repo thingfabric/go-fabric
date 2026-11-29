@@ -106,7 +106,10 @@ type Identify struct {
 	// in the stop it reports, which runs on a goroutine of its own that
 	// takes the slot with it (review II, R2-P0-rv-B04).
 	op atomic.Pointer[chan struct{}]
-	// timerMu guards run and closed.
+	// timerMu guards run and closed, and puts the stores of IdentifyTime
+	// that must not interleave with a run's end one after the other: a
+	// request's store, a tick's decrement (checked against its run) and
+	// MatterQuiesce's zero. It is never held across a call to the host.
 	timerMu sync.Mutex
 	closed  bool
 	// run is the countdown running, nil while none does. [Identify.Close]
@@ -215,7 +218,7 @@ func (i *Identify) hostHandler() contract.IdentifyHandler {
 func (i *Identify) Close() {
 	// The countdown's goroutine has returned: a tick that took
 	// IdentifyTime to zero has already told the host to stop.
-	if !i.endRun(true) || i.identifyTime.Load() == 0 {
+	if !i.endRun() || i.identifyTime.Load() == 0 {
 		return
 	}
 	h := i.hostHandler()
@@ -261,12 +264,28 @@ func (i *Identify) Close() {
 // :117-120). matter.js leaves identifyTime at its last value there, its
 // state being destroyed; this server outlives the quiesce, hence the 0.
 func (i *Identify) MatterQuiesce() {
-	if !i.endRun(false) {
+	// The run ends and IdentifyTime goes to 0 in one step under timerMu,
+	// the lock a request's store takes ([Identify.setIdentifyTime]) and a
+	// tick's decrement checks its run under ([Identify.tick]): a request
+	// stores before it — its value was this countdown's, which ends here —
+	// or after it, and then stands and starts a countdown of its own. The
+	// zero never overwrites a request's value (#654, fact-identify-review
+	// item 1: zeroed after the run's goroutine returned, a request that
+	// landed in between was lost).
+	i.timerMu.Lock()
+	r := i.run
+	if r == nil {
+		i.timerMu.Unlock()
 		return
 	}
-	// The countdown's goroutine has returned: a tick that took
-	// IdentifyTime to zero has already told the host to stop.
-	if i.identifyTime.Swap(0) == 0 {
+	i.run = nil
+	close(r.stop)
+	was := i.identifyTime.Swap(0)
+	i.timerMu.Unlock()
+	<-r.exited
+	// A tick that took IdentifyTime to zero has already told the host to
+	// stop.
+	if was == 0 {
 		return
 	}
 	i.dataVersion.Bump()
@@ -288,19 +307,18 @@ func (i *Identify) MatterQuiesce() {
 	}()
 }
 
-// endRun ends the countdown running, if one is, and returns once its
-// goroutine has; ended reports that one was running. closing is
-// [Identify.Close]'s: it closes the server for good, and on a server
-// already closed endRun does nothing.
-func (i *Identify) endRun(closing bool) (ended bool) {
+// endRun closes the server for good and ends the countdown running, if
+// one is, and returns once its goroutine has; ended reports that one was
+// running. On a server already closed it does nothing. It is
+// [Identify.Close]'s; [Identify.MatterQuiesce] ends a run with the zero
+// of IdentifyTime in the same step instead.
+func (i *Identify) endRun() (ended bool) {
 	i.timerMu.Lock()
-	if closing {
-		if i.closed {
-			i.timerMu.Unlock()
-			return false
-		}
-		i.closed = true
+	if i.closed {
+		i.timerMu.Unlock()
+		return false
 	}
+	i.closed = true
 	r := i.run
 	i.run = nil
 	if r != nil {
@@ -431,7 +449,12 @@ func (i *Identify) setIdentifyTime(ctx context.Context, t uint16) (changed bool,
 			return false, err
 		}
 	}
-	return i.identifyTime.Swap(uint32(t)) != uint32(t), nil
+	// Stored under timerMu: one step with a quiesce's end of the run and
+	// its zero, which the store therefore precedes or follows whole.
+	i.timerMu.Lock()
+	changed = i.identifyTime.Swap(uint32(t)) != uint32(t)
+	i.timerMu.Unlock()
+	return changed, nil
 }
 
 // MatterInvoke dispatches Identify and TriggerEffect commands.
@@ -581,7 +604,17 @@ func (i *Identify) tick(r *identifyRun) (over, zero bool) {
 		<-op
 		return true, false
 	}
+	// The decrement belongs to the run: one ended by Close or
+	// MatterQuiesce while this tick waited for the slot counts no more —
+	// MatterQuiesce has set the value it leaves.
+	i.timerMu.Lock()
+	if i.run != r {
+		i.timerMu.Unlock()
+		<-op
+		return true, false
+	}
 	i.identifyTime.Store(v - 1)
+	i.timerMu.Unlock()
 	if v != 1 {
 		<-op
 		return false, false
