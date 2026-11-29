@@ -40,35 +40,41 @@ func TestStartBLERegistersBeforeItAdvertises(t *testing.T) {
 	t.Parallel()
 	t.Run("refused", func(t *testing.T) {
 		t.Parallel()
-		p := &bletest.Peripheral{Address: "C0:FF:EE:00:00:02", Discriminator: 3840, VendorID: 0xFFF1, ProductID: 0x8001}
-		refused := errors.New("the platform refuses the service")
-		g := &refusingGATT{Radio: p.Radio(), refusal: refused}
-		h := newConnHarness(t, Config{Listen: "127.0.0.1:0", GATT: g})
-		if err := h.bridge.StartBLE(context.Background(), bleWindow); !errors.Is(err, refused) {
-			t.Fatalf("StartBLE with a refused service = %v, want the refusal", err)
-		}
-		if g.advertised != 0 {
-			t.Errorf("%d advertisements started for a service that is not there", g.advertised)
-		}
-		if _, advertising := p.Radio().Advertising(); advertising {
-			t.Error("the radio advertises")
-		}
+		inBubble(t, func(t *testing.T) {
+			p := &bletest.Peripheral{Address: "C0:FF:EE:00:00:02", Discriminator: 3840, VendorID: 0xFFF1, ProductID: 0x8001}
+			refused := errors.New("the platform refuses the service")
+			g := &refusingGATT{Radio: p.Radio(), refusal: refused}
+			h := newConnHarness(t, Config{Listen: "127.0.0.1:0", GATT: g})
+			if err := h.bridge.StartBLE(context.Background(), bleWindow); !errors.Is(err, refused) {
+				t.Fatalf("StartBLE with a refused service = %v, want the refusal", err)
+			}
+			if g.advertised != 0 {
+				t.Errorf("%d advertisements started for a service that is not there", g.advertised)
+			}
+			if _, advertising := p.Radio().Advertising(); advertising {
+				t.Error("the radio advertises")
+			}
+		})
 	})
 	t.Run("accepted", func(t *testing.T) {
 		t.Parallel()
-		p := &bletest.Peripheral{Address: "C0:FF:EE:00:00:03", Discriminator: 3840, VendorID: 0xFFF1, ProductID: 0x8001}
-		h := newConnHarness(t, Config{Listen: "127.0.0.1:0", GATT: p.Radio()})
-		if err := h.bridge.StartBLE(context.Background(), bleWindow); err != nil {
-			t.Fatalf("StartBLE: %v", err)
-		}
-		waitForWall(t, "the GATT service served", func() bool { s, _ := p.Radio().Serving(); return s })
-		waitForWall(t, "advertised", func() bool { _, a := p.Radio().Advertising(); return a })
+		inBubble(t, func(t *testing.T) {
+			p := &bletest.Peripheral{Address: "C0:FF:EE:00:00:03", Discriminator: 3840, VendorID: 0xFFF1, ProductID: 0x8001}
+			h := newConnHarness(t, Config{Listen: "127.0.0.1:0", GATT: p.Radio()})
+			if err := h.bridge.StartBLE(context.Background(), bleWindow); err != nil {
+				t.Fatalf("StartBLE: %v", err)
+			}
+			settle(t, "the GATT service served", func() bool { s, _ := p.Radio().Serving(); return s })
+			settle(t, "advertised", func() bool { _, a := p.Radio().Advertising(); return a })
+		})
 	})
 	t.Run("both ports", func(t *testing.T) {
 		t.Parallel()
-		p := &bletest.Peripheral{Address: "C0:FF:EE:00:00:04"}
-		if _, err := New(wbEmptySnapshotter, newFakeAdvertiser(), Config{Listen: "127.0.0.1:0", GATT: p.Radio(), BLE: p.Radio()}, nil); err == nil {
-			t.Error("New took GATT and the deprecated BLE together")
-		}
+		inBubble(t, func(t *testing.T) {
+			p := &bletest.Peripheral{Address: "C0:FF:EE:00:00:04"}
+			if _, err := New(wbEmptySnapshotter, newFakeAdvertiser(), Config{Listen: "127.0.0.1:0", GATT: p.Radio(), BLE: p.Radio()}, nil); err == nil {
+				t.Error("New took GATT and the deprecated BLE together")
+			}
+		})
 	})
 }

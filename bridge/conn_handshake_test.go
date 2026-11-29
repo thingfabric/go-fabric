@@ -13,7 +13,6 @@ import (
 	"thingfabric.dev/go-fabric/secure/spake2"
 	"thingfabric.dev/go-fabric/transport/message"
 	"thingfabric.dev/go-fabric/transport/mrp"
-	"thingfabric.dev/go-fabric/transport/tcp"
 )
 
 // handshakeCaseHandler answers Sigma1 with a Sigma2 and Sigma3 with the
@@ -70,6 +69,11 @@ func TestTCPHandshakeHoldsConnection(t *testing.T) {
 		t.Fatal(err)
 	}
 	waitReply(t, "TCP", replies)
+	raw, ok := h.bridge.sessionPeerAddrs.Load(harnessLocalSessionID)
+	first, _ := raw.(*connRoute)
+	if !ok || first == nil {
+		t.Fatalf("the first session is bound to %v, want the connection", raw)
+	}
 
 	const xid = 0x0321
 	if err := conn.Send(unsecuredSC(mrp.SCOpcodeSigma1, xid, 1)); err != nil {
@@ -80,7 +84,7 @@ func TestTCPHandshakeHoldsConnection(t *testing.T) {
 	}
 
 	h.bridge.SessionClosed(harnessLocalSessionID)
-	assertConnOpen(t, conn, "its last secure session closed while a handshake was in flight")
+	assertConnOpen(t, first, "its last secure session closed while a handshake was in flight")
 
 	if err := conn.Send(unsecuredSC(mrp.SCOpcodeSigma3, xid, 2)); err != nil {
 		t.Fatal(err)
@@ -88,7 +92,7 @@ func TestTCPHandshakeHoldsConnection(t *testing.T) {
 	if got := scOpcodeOf(t, waitReply(t, "TCP", replies)); got != mrp.SCOpcodeStatusReport {
 		t.Fatalf("Sigma3 answered with opcode %#x", got)
 	}
-	raw, ok := h.bridge.sessionPeerAddrs.Load(established)
+	raw, ok = h.bridge.sessionPeerAddrs.Load(established)
 	route, _ := raw.(*connRoute)
 	if !ok || route == nil {
 		t.Fatalf("the established session is bound to %v, want the connection", raw)
@@ -99,22 +103,22 @@ func TestTCPHandshakeHoldsConnection(t *testing.T) {
 	if sessions != 1 || handshakes != 0 {
 		t.Fatalf("connection counts %d sessions and %d handshakes, want 1 and 0", sessions, handshakes)
 	}
-	assertConnOpen(t, conn, "the handshake completed")
+	assertConnOpen(t, route, "the handshake completed")
 
 	h.bridge.SessionClosed(established)
-	select {
-	case <-conn.Closed():
-	case <-time.After(5 * time.Second):
+	if serverConnOpen(t, route) {
 		t.Fatal("connection still open after the handshake's session went")
 	}
+	recvWall(t, conn.Closed(), "the peer's side of the connection closing")
 }
 
-func assertConnOpen(t *testing.T, conn *tcp.Conn, when string) {
+// assertConnOpen fails the test when r's connection is closed. A close
+// the bridge decides is synchronous ([serverConnOpen]), so the check
+// needs no wait.
+func assertConnOpen(t *testing.T, r *connRoute, when string) {
 	t.Helper()
-	select {
-	case <-conn.Closed():
+	if !serverConnOpen(t, r) {
 		t.Fatalf("connection closed after %s", when)
-	case <-time.After(100 * time.Millisecond):
 	}
 }
 

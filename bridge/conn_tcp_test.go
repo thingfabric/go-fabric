@@ -42,7 +42,9 @@ func newTCPHarness(t *testing.T) *tcpHarness {
 }
 
 // newConnHarness is the harness's bridge built from cfg: TCP for the TCP
-// tests, a BLE peripheral for the BLE ones.
+// tests, a BLE peripheral for the BLE ones. A cfg without TCP incoming
+// serves an in-memory network ([serveInMemory]); one with it binds kernel
+// sockets, the TCP listener being the subject.
 func newConnHarness(t *testing.T, cfg Config) *tcpHarness {
 	t.Helper()
 	st := openHarnessStore(t)
@@ -55,8 +57,14 @@ func newConnHarness(t *testing.T, cfg Config) *tcpHarness {
 	b.AttachACLLister(st)
 	ack := mrp.NewAckTracker(20 * time.Millisecond)
 	b.AttachAckTracker(ack)
-	reg := &fakeSessionRegistry{}
+	reg := &fakeSessionRegistry{closedSig: make(chan uint16, 16)}
 	b.AttachSessionRegistry(reg)
+	if !cfg.TCP.Incoming {
+		// Without a TCP listener the harness's sockets are all the
+		// test's own: its UDP side serves an in-memory network, and
+		// the BLE tests run in bubbles.
+		serveInMemory(t, b)
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	if err := b.Start(ctx); err != nil {
@@ -173,15 +181,38 @@ func (h *tcpHarness) open(msg []byte) message.ProtocolHeader {
 }
 
 // waitReply waits for the next reply on replies, which carry the
-// transport named by over ("TCP", "BLE") into the failure.
+// transport named by over ("TCP", "BLE") into the failure; the wait is
+// bounded by [wallBudget].
 func waitReply(t *testing.T, over string, replies <-chan []byte) []byte {
 	t.Helper()
+	return recvWall(t, replies, "no reply over "+over)
+}
+
+// awaitRegistryClose waits for the harness registry to close session
+// id — the event of an eviction — and fails on any other session closed
+// first.
+func (h *tcpHarness) awaitRegistryClose(id uint16) {
+	h.t.Helper()
+	if got := recvWall(h.t, h.registry.closedSig, "the registry closing the bound session"); got != id {
+		h.t.Fatalf("the registry closed session %#x, want %#x", got, id)
+	}
+}
+
+// serverConnOpen reports whether r's connection — the bridge's side of
+// it — is still open. The bridge closes it synchronously when the last
+// session bound to it goes (unbindSessionRoute → closeConnRoute), so
+// the state is read right after the call, with no wait.
+func serverConnOpen(t *testing.T, r *connRoute) bool {
+	t.Helper()
+	c, ok := r.conn.(*tcp.Conn)
+	if !ok {
+		t.Fatalf("route over %T, want a TCP connection", r.conn)
+	}
 	select {
-	case r := <-replies:
-		return r
-	case <-time.After(5 * time.Second):
-		t.Fatalf("no reply over %s", over)
-		return nil
+	case <-c.Closed():
+		return false
+	default:
+		return true
 	}
 }
 
@@ -230,11 +261,7 @@ func TestTCPConnectionDropEvictsBoundSessions(t *testing.T) {
 	waitReply(t, "TCP", replies)
 	_ = conn.Close()
 
-	waitForWall(t, "the registry closing the bound session", func() bool {
-		h.registry.mu.Lock()
-		defer h.registry.mu.Unlock()
-		return len(h.registry.closed) == 1 && h.registry.closed[0] == harnessLocalSessionID
-	})
+	h.awaitRegistryClose(harnessLocalSessionID)
 	if _, ok := h.bridge.sessionPeerAddrs.Load(harnessLocalSessionID); ok {
 		t.Fatal("evicted session still has a route")
 	}
@@ -278,25 +305,20 @@ func TestTCPConnClosedWhenLastSessionGoes(t *testing.T) {
 	}
 
 	h.bridge.SessionClosed(harnessLocalSessionID)
-	select {
-	case <-conn.Closed():
+	if !serverConnOpen(t, route) {
 		t.Fatal("connection closed while a session was still bound to it")
-	case <-time.After(100 * time.Millisecond):
 	}
 	h.bridge.SessionClosed(harnessLocalSessionID) // a repeat changes nothing
-	select {
-	case <-conn.Closed():
+	if !serverConnOpen(t, route) {
 		t.Fatal("a repeated close released the remaining session")
-	case <-time.After(50 * time.Millisecond):
 	}
 
 	h.bridge.SessionClosed(second)
-	select {
-	case <-conn.Closed():
-	case <-time.After(5 * time.Second):
+	if serverConnOpen(t, route) {
 		t.Fatal("connection still open after its last session went")
 	}
-	waitForWall(t, "no connection route after the close", func() bool {
+	recvWall(t, conn.Closed(), "the peer's side of the connection closing")
+	pollWall(t, "no connection route after the close", func() bool {
 		n := 0
 		h.bridge.connRoutes.Range(func(_, _ any) bool { n++; return true })
 		return n == 0
@@ -328,11 +350,7 @@ func TestTCPInboundCloseSessionClosesConn(t *testing.T) {
 	if err := conn.Send(append(hdr.Marshal(), sealed.Ciphertext...)); err != nil {
 		t.Fatal(err)
 	}
-	select {
-	case <-conn.Closed():
-	case <-time.After(5 * time.Second):
-		t.Fatal("connection still open after the peer closed its only session")
-	}
+	recvWall(t, conn.Closed(), "connection still open after the peer closed its only session")
 	h.registry.mu.Lock()
 	closed := append([]uint16(nil), h.registry.closed...)
 	h.registry.mu.Unlock()

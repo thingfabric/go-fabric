@@ -48,12 +48,22 @@ type fakeSessionRegistry struct {
 	reannounce   func(fabricIndex uint8)
 	closeAll     func(deadline time.Time) int // optional override
 	closeAllRuns int
+	// closedSig, when set before the registry is in use, receives every
+	// closed session id (without blocking: a full channel drops it) — the
+	// event a test on kernel sockets waits on instead of polling closed.
+	closedSig chan uint16
 }
 
 func (f *fakeSessionRegistry) Close(sessionID uint16) error {
 	f.mu.Lock()
 	f.closed = append(f.closed, sessionID)
 	f.mu.Unlock()
+	if f.closedSig != nil {
+		select {
+		case f.closedSig <- sessionID:
+		default:
+		}
+	}
 	return nil
 }
 

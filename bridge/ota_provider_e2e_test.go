@@ -342,21 +342,11 @@ func TestOtaRequestor_EndToEnd_TCPBlockSize(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	select {
-	case got := <-applier.applied:
-		if !bytes.Equal(got, image) {
-			t.Fatalf("applied %d bytes, the provider served %d", len(got), len(image))
-		}
-	case <-time.After(10 * time.Second):
-		t.Fatal("the update was never applied")
+	if got := recvWall(t, applier.applied, "the update was never applied"); !bytes.Equal(got, image) {
+		t.Fatalf("applied %d bytes, the provider served %d", len(got), len(image))
 	}
-	select {
-	case n := <-provider.ackEOF:
-		if want := uint32((len(image) - 1) / 8192); n != want {
-			t.Fatalf("BlockAckEof counter %d, want %d", n, want)
-		}
-	case <-time.After(3 * time.Second):
-		t.Fatal("no BlockAckEof")
+	if n, want := recvWall(t, provider.ackEOF, "no BlockAckEof"), uint32((len(image)-1)/8192); n != want {
+		t.Fatalf("BlockAckEof counter %d, want %d", n, want)
 	}
 	provider.mu.Lock()
 	defer provider.mu.Unlock()

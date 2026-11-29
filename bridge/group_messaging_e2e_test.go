@@ -482,6 +482,11 @@ func TestGroupJoinFailureIsRetried(t *testing.T) {
 	})
 }
 
+// multicastLoopWindow is how long [TestGroupMessageArrivesOverRealMulticast]
+// waits for its datagram to loop back on one interface before it tries
+// the next; a host that loops it back on none skips the test.
+const multicastLoopWindow = time.Second
+
 // TestGroupMessageArrivesOverRealMulticast sends a group Toggle to the
 // group's multicast address on the bridge's port through the operating
 // system: the socket must have joined the group for the datagram to
@@ -511,6 +516,10 @@ func TestGroupMessageArrivesOverRealMulticast(t *testing.T) {
 	datagram := newGroupSender(t, key).seal(0x0101, im.OpcodeInvokeRequest, groupInvoke(t, 0x0006, 0x02, nil))
 	group := groups.MulticastAddress(harnessFabricID, 0x0101)
 	lamp := gh.lamps[gh.lampIDs()[0]]
+	invoked := make(chan uint32, 1)
+	lamp.mu.Lock() // MatterInvoke reads it under the lock
+	lamp.invoked = invoked
+	lamp.mu.Unlock()
 	out, err := net.ListenUDP("udp6", &net.UDPAddr{})
 	if err != nil {
 		t.Skipf("no IPv6 socket: %v", err)
@@ -531,11 +540,15 @@ func TestGroupMessageArrivesOverRealMulticast(t *testing.T) {
 			continue
 		}
 		sent = true
-		deadline := time.Now().Add(time.Second)
-		for time.Now().Before(deadline) && len(lamp.received()) == 0 {
-			time.Sleep(10 * time.Millisecond)
+		// A datagram the host does not loop back on this interface
+		// never arrives: the window only moves on to the next one.
+		looped := false
+		select {
+		case <-invoked:
+			looped = true
+		case <-time.After(multicastLoopWindow):
 		}
-		if len(lamp.received()) > 0 {
+		if looped {
 			break
 		}
 	}

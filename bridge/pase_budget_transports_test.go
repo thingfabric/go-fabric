@@ -6,10 +6,10 @@ package bridge
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net"
 	"sync/atomic"
 	"testing"
-	"time"
 
 	"thingfabric.dev/go-fabric/controller/ble/bletest"
 	"thingfabric.dev/go-fabric/im"
@@ -77,65 +77,61 @@ func TestPASEFailuresShareOneBudgetAcrossTransports(t *testing.T) {
 	if err := b.StartBLE(context.Background(), bleWindow); err != nil {
 		t.Fatalf("StartBLE: %v", err)
 	}
-	waitForWall(t, "the GATT service served", func() bool { s, _ := p.Radio().Serving(); return s })
+	pollWall(t, "the GATT service served", func() bool { s, _ := p.Radio().Serving(); return s })
 	var calls atomic.Int32
 	b.AttachPaseHandler(failingPaseHandler{calls: &calls})
 
 	// Each failure is answered with a StatusReport on the transport it
 	// came over, and moves the one counter.
-	udp, err := net.Dial("udp", b.LocalAddr())
+	udp, err := net.ListenUDP("udp4", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1)})
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = udp.Close() })
-	if _, err := udp.Write(pbkdfParamRequest(0xA001, 0x101)); err != nil {
-		t.Fatal(err)
-	}
-	if err := udp.SetReadDeadline(time.Now().Add(5 * time.Second)); err != nil {
+	bridgeAddr := bridgeUDPAddr(t, b)
+	if _, err := udp.WriteToUDP(pbkdfParamRequest(0xA001, 0x101), bridgeAddr); err != nil {
 		t.Fatal(err)
 	}
 	buf := make([]byte, 1500)
-	n, err := udp.Read(buf)
-	if err != nil {
-		t.Fatalf("no reply over UDP: %v", err)
-	}
+	n := readFromPeer(t, udp, bridgeAddr, buf, "no reply over UDP")
 	if proto := unsecuredOpcode(t, buf[:n]); proto.Opcode != mrp.SCOpcodeStatusReport || proto.ExchangeID != 0x101 {
 		t.Fatalf("UDP reply opcode 0x%02X on exchange 0x%X, want the StatusReport of 0x101", proto.Opcode, proto.ExchangeID)
 	}
-	// The StatusReport goes out before the failure is counted
-	// (handlePase), so the count is awaited.
-	waitForWall(t, "failure 1 counted after UDP", func() bool { return b.failedAttempts.Load() == 1 })
+	// The StatusReport goes out before the failure is counted and the
+	// single-active-PASE claim released (handlePase), so both are
+	// awaited: a PBKDFParamRequest that arrives while the failed
+	// handshake still holds the claim is dropped pase_busy, and a BLE or
+	// TCP central does not retransmit it (#654 stage 4).
+	paseFailureSettled(t, b, 1, "after UDP")
 
 	tcpConn, tcpReplies := h.dial()
 	if err := tcpConn.Send(pbkdfParamRequest(0xA002, 0x102)); err != nil {
 		t.Fatal(err)
 	}
-	if proto := unsecuredOpcode(t, waitReply(t, "TCP", tcpReplies)); proto.Opcode != mrp.SCOpcodeStatusReport || proto.ExchangeID != 0x102 {
+	if proto := unsecuredOpcode(t, recvWall(t, tcpReplies, "no reply over TCP")); proto.Opcode != mrp.SCOpcodeStatusReport || proto.ExchangeID != 0x102 {
 		t.Fatalf("TCP reply opcode 0x%02X on exchange 0x%X, want the StatusReport of 0x102", proto.Opcode, proto.ExchangeID)
 	}
-	waitForWall(t, "failure 2 counted after TCP", func() bool { return b.failedAttempts.Load() == 2 })
+	paseFailureSettled(t, b, 2, "after TCP")
 
 	central := dialRadio(t, p)
 	if err := central.s.Send(pbkdfParamRequest(0xA003, 0x103)); err != nil {
 		t.Fatal(err)
 	}
-	if proto := unsecuredOpcode(t, waitReply(t, "BLE", central.replies)); proto.Opcode != mrp.SCOpcodeStatusReport || proto.ExchangeID != 0x103 {
+	if proto := unsecuredOpcode(t, recvWall(t, central.replies, "no reply over BLE")); proto.Opcode != mrp.SCOpcodeStatusReport || proto.ExchangeID != 0x103 {
 		t.Fatalf("BLE reply opcode 0x%02X on exchange 0x%X, want the StatusReport of 0x103", proto.Opcode, proto.ExchangeID)
 	}
-	waitForWall(t, "failure 3 counted after BLE", func() bool { return b.failedAttempts.Load() == 3 })
+	paseFailureSettled(t, b, 3, "after BLE")
 
 	// The last failure of the budget arrives over UDP and engages the
 	// lockout, which starts the counter over (engagePaseLockout).
 	for b.failedAttempts.Load() < paseMaxErrors-1 {
 		b.recordFailedAttempt(attemptPASEPairing)
 	}
-	if _, err := udp.Write(pbkdfParamRequest(0xA001, 0x104)); err != nil {
+	if _, err := udp.WriteToUDP(pbkdfParamRequest(0xA001, 0x104), bridgeAddr); err != nil {
 		t.Fatal(err)
 	}
-	if _, err = udp.Read(buf); err != nil {
-		t.Fatalf("no reply over UDP: %v", err)
-	}
-	waitForWall(t, "the lockout", b.paseLockedOut)
+	readFromPeer(t, udp, bridgeAddr, buf, "no reply over UDP")
+	pollWall(t, "the lockout", b.paseLockedOut)
 
 	// TCP and BLE refuse PASE now: the PBKDFParamRequest reaches no
 	// handler and gets no reply. A connection hands its messages to the
@@ -157,7 +153,7 @@ func TestPASEFailuresShareOneBudgetAcrossTransports(t *testing.T) {
 		if err := leg.send(h.sealedInvoke(leg.xid + 0x100)); err != nil {
 			t.Fatal(err)
 		}
-		reply := waitReply(t, leg.name, leg.replies)
+		reply := recvWall(t, leg.replies, "no reply over "+leg.name)
 		if hdr, _, err := message.UnmarshalHeader(reply); err == nil && hdr.SessionID == 0 {
 			t.Fatalf("%s: the PBKDFParamRequest was answered under the lockout (opcode 0x%02X)", leg.name, unsecuredOpcode(t, reply).Opcode)
 		}
@@ -171,4 +167,18 @@ func TestPASEFailuresShareOneBudgetAcrossTransports(t *testing.T) {
 			t.Fatalf("%s: failures = %d under the lockout, want 0", leg.name, got)
 		}
 	}
+}
+
+// paseFailureSettled waits until the bridge counted n failed PASE
+// attempts and the failed handshake released the single-active-PASE
+// claim — the two steps handlePase takes after the StatusReport the test
+// saw, in that order.
+func paseFailureSettled(t *testing.T, b *Bridge, n int32, after string) {
+	t.Helper()
+	pollWall(t, fmt.Sprintf("failure %d counted and its claim released %s", n, after), func() bool {
+		b.mu.Lock()
+		free := b.paseInFlightSince.IsZero()
+		b.mu.Unlock()
+		return free && b.failedAttempts.Load() == n
+	})
 }

@@ -68,45 +68,48 @@ func (b *Bridge) isStarted() bool {
 // nor tears down a run whose ACK pump and radio Start goes on to start.
 func TestStopDuringStartWaitsForIt(t *testing.T) {
 	t.Parallel()
-	snap := newHeldSnapshotter(t, 1)
-	b, err := New(snap.snapshot, mdns.NewNoop(), Config{Listen: "127.0.0.1:0"}, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	b.AttachAckTracker(mrp.NewAckTracker(mrp.DefaultStandaloneAckDelay))
-	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
-	defer cancel()
-	started := make(chan error, 1)
-	go func() { started <- b.Start(ctx) }()
-	<-snap.entered
+	inBubble(t, func(t *testing.T) {
+		snap := newHeldSnapshotter(t, 1)
+		b, err := New(snap.snapshot, mdns.NewNoop(), Config{Listen: "127.0.0.1:0"}, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		serveInMemory(t, b)
+		b.AttachAckTracker(mrp.NewAckTracker(mrp.DefaultStandaloneAckDelay))
+		ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+		defer cancel()
+		started := make(chan error, 1)
+		go func() { started <- b.Start(ctx) }()
+		<-snap.entered
 
-	stopped := make(chan error, 1)
-	go func() { stopped <- b.Stop(ctx) }()
-	early, earlyCancel := context.WithTimeout(t.Context(), 300*time.Millisecond)
-	defer earlyCancel()
-	select {
-	case err := <-stopped:
+		stopped := make(chan error, 1)
+		go func() { stopped <- b.Stop(ctx) }()
+		early, earlyCancel := context.WithTimeout(t.Context(), 300*time.Millisecond)
+		defer earlyCancel()
+		select {
+		case err := <-stopped:
+			close(snap.release)
+			<-started
+			t.Fatalf("Stop returned (%v) while a Start was still running; the bridge came up after it (started=%v)", err, b.isStarted())
+		case <-early.Done():
+		}
 		close(snap.release)
-		<-started
-		t.Fatalf("Stop returned (%v) while a Start was still running; the bridge came up after it (started=%v)", err, b.isStarted())
-	case <-early.Done():
-	}
-	close(snap.release)
-	if err := <-started; err != nil {
-		t.Fatalf("Start: %v", err)
-	}
-	if err := <-stopped; err != nil {
-		t.Fatalf("Stop: %v", err)
-	}
-	b.mu.RLock()
-	running, pump := b.started, b.pumpCancel
-	b.mu.RUnlock()
-	if running || pump != nil {
-		t.Fatalf("after Start and the Stop that followed it: started=%v, ACK pump left running=%v", running, pump != nil)
-	}
-	if got := snap.src.live.Load(); got != 0 {
-		t.Errorf("%d host listeners registered after Stop returned, want 0", got)
-	}
+		if err := <-started; err != nil {
+			t.Fatalf("Start: %v", err)
+		}
+		if err := <-stopped; err != nil {
+			t.Fatalf("Stop: %v", err)
+		}
+		b.mu.RLock()
+		running, pump := b.started, b.pumpCancel
+		b.mu.RUnlock()
+		if running || pump != nil {
+			t.Fatalf("after Start and the Stop that followed it: started=%v, ACK pump left running=%v", running, pump != nil)
+		}
+		if got := snap.src.live.Load(); got != 0 {
+			t.Errorf("%d host listeners registered after Stop returned, want 0", got)
+		}
+	})
 }
 
 // TestFailedStartLeavesNoHostListeners (review II, R2-P1-req2-06): a Start
@@ -186,6 +189,7 @@ func TestStopWithDoneContextTearsDown(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+		serveInMemory(t, b)
 		socket := useOwnedSocket(t, b)
 		if err := b.Start(t.Context()); err != nil {
 			t.Fatalf("run %d: Start: %v", i, err)
@@ -238,44 +242,46 @@ func (s *gatedContact) OnMatterValueChanged(fn func()) func() {
 // for).
 func TestReassembleStraddlingARestartKeepsTheNewRunsListeners(t *testing.T) {
 	t.Parallel()
-	src := &gatedContact{entered: make(chan struct{}), release: make(chan struct{})}
-	asm, err := endpoint.New(endpointtest.NewFakeStore(), endpointtest.AssemblerConfig(), nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	snap := func(ctx context.Context) (*endpoint.Topology, error) {
-		return asm.Assemble(ctx, []endpoint.Snapshot{{Scope: "s", Endpoints: []endpoint.Spec{{
-			StableKey: endpoint.StringKey("contact"), DeviceAddress: "C", DeviceType: 0x0015,
-			FriendlyName: "Contact", ChannelAddress: "C:1", Measurement: src,
-		}}}})
-	}
-	b := newStartedBridgeWithSnapshotter(t, snap)
-	b.AttachSubscriptionManager(subscription.NewManager(subscription.Config{}, nil, nil))
-	if got := src.live.Load(); got != 1 {
-		t.Fatalf("%d listeners on the started bridge, want 1", got)
-	}
-	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
-	defer cancel()
+	inBubble(t, func(t *testing.T) {
+		src := &gatedContact{entered: make(chan struct{}), release: make(chan struct{})}
+		asm, err := endpoint.New(endpointtest.NewFakeStore(), endpointtest.AssemblerConfig(), nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		snap := func(ctx context.Context) (*endpoint.Topology, error) {
+			return asm.Assemble(ctx, []endpoint.Snapshot{{Scope: "s", Endpoints: []endpoint.Spec{{
+				StableKey: endpoint.StringKey("contact"), DeviceAddress: "C", DeviceType: 0x0015,
+				FriendlyName: "Contact", ChannelAddress: "C:1", Measurement: src,
+			}}}})
+		}
+		b := newStartedBridgeWithSnapshotter(t, snap)
+		b.AttachSubscriptionManager(subscription.NewManager(subscription.Config{}, nil, nil))
+		if got := src.live.Load(); got != 1 {
+			t.Fatalf("%d listeners on the started bridge, want 1", got)
+		}
+		ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+		defer cancel()
 
-	src.armed.Store(true)
-	reassembled := make(chan error, 1)
-	go func() { reassembled <- b.Reassemble(ctx) }()
-	select {
-	case <-src.entered:
-	case <-ctx.Done():
-		t.Fatal("the Reassemble never registered with the host's notifier")
-	}
-	if err := b.Stop(ctx); err != nil {
-		t.Fatalf("Stop: %v", err)
-	}
-	if err := b.Start(ctx); !errors.Is(err, ErrStopped) {
-		t.Fatalf("the second Start = %v, want ErrStopped", err)
-	}
-	close(src.release)
-	<-reassembled
-	if got := src.live.Load(); got != 0 {
-		t.Fatalf("%d listeners once the Reassemble of the stopped run returned, want 0", got)
-	}
+		src.armed.Store(true)
+		reassembled := make(chan error, 1)
+		go func() { reassembled <- b.Reassemble(ctx) }()
+		select {
+		case <-src.entered:
+		case <-ctx.Done():
+			t.Fatal("the Reassemble never registered with the host's notifier")
+		}
+		if err := b.Stop(ctx); err != nil {
+			t.Fatalf("Stop: %v", err)
+		}
+		if err := b.Start(ctx); !errors.Is(err, ErrStopped) {
+			t.Fatalf("the second Start = %v, want ErrStopped", err)
+		}
+		close(src.release)
+		<-reassembled
+		if got := src.live.Load(); got != 0 {
+			t.Fatalf("%d listeners once the Reassemble of the stopped run returned, want 0", got)
+		}
+	})
 }
 
 // TestAttachSubscriptionManagerAfterStopWiresNoHostListeners (review II,
@@ -285,33 +291,36 @@ func TestReassembleStraddlingARestartKeepsTheNewRunsListeners(t *testing.T) {
 // Attached to a running bridge, it is wired.
 func TestAttachSubscriptionManagerAfterStopWiresNoHostListeners(t *testing.T) {
 	t.Parallel()
-	snap := newHeldSnapshotter(t, 0)
-	b, err := New(snap.snapshot, mdns.NewNoop(), Config{Listen: "127.0.0.1:0"}, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := b.Start(t.Context()); err != nil {
-		t.Fatal(err)
-	}
-	b.AttachSubscriptionManager(subscription.NewManager(subscription.Config{}, nil, nil))
-	if got := snap.src.live.Load(); got == 0 {
-		t.Fatal("a manager attached to the running bridge wired no host listener")
-	}
-	if err := b.Stop(t.Context()); err != nil {
-		t.Fatal(err)
-	}
-	if got := snap.src.live.Load(); got != 0 {
-		t.Fatalf("%d host listeners registered after Stop, want 0", got)
-	}
+	inBubble(t, func(t *testing.T) {
+		snap := newHeldSnapshotter(t, 0)
+		b, err := New(snap.snapshot, mdns.NewNoop(), Config{Listen: "127.0.0.1:0"}, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		serveInMemory(t, b)
+		if err := b.Start(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+		b.AttachSubscriptionManager(subscription.NewManager(subscription.Config{}, nil, nil))
+		if got := snap.src.live.Load(); got == 0 {
+			t.Fatal("a manager attached to the running bridge wired no host listener")
+		}
+		if err := b.Stop(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+		if got := snap.src.live.Load(); got != 0 {
+			t.Fatalf("%d host listeners registered after Stop, want 0", got)
+		}
 
-	m := subscription.NewManager(subscription.Config{}, nil, nil)
-	b.AttachSubscriptionManager(m)
-	if got := snap.src.live.Load(); got != 0 {
-		t.Fatalf("%d host listeners registered by an attach after Stop, want 0", got)
-	}
-	if b.subscriptionManagerLocked() != m {
-		t.Fatal("the attached manager was not stored")
-	}
+		m := subscription.NewManager(subscription.Config{}, nil, nil)
+		b.AttachSubscriptionManager(m)
+		if got := snap.src.live.Load(); got != 0 {
+			t.Fatalf("%d host listeners registered by an attach after Stop, want 0", got)
+		}
+		if b.subscriptionManagerLocked() != m {
+			t.Fatal("the attached manager was not stored")
+		}
+	})
 }
 
 // heldLoadStore is a SubscriptionStore whose load — the step of Start
@@ -335,26 +344,29 @@ func (s *heldLoadStore) LoadServerSubscriptions(ctx context.Context) ([][]byte, 
 // without waiting for the next Reassemble.
 func TestAttachSubscriptionManagerDuringStartIsWired(t *testing.T) {
 	t.Parallel()
-	snap := newHeldSnapshotter(t, 0)
-	b, err := New(snap.snapshot, mdns.NewNoop(), Config{Listen: "127.0.0.1:0"}, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	st := &heldLoadStore{memSubscriptionStore: newMemSubscriptionStore(), entered: make(chan struct{}), release: make(chan struct{})}
-	b.AttachSubscriptionStore(st)
-	started := make(chan error, 1)
-	go func() { started <- b.Start(t.Context()) }()
-	<-st.entered
-	if got := snap.src.live.Load(); got != 0 {
-		t.Fatalf("%d host listeners after an assembly without a manager, want 0", got)
-	}
-	b.AttachSubscriptionManager(subscription.NewManager(subscription.Config{}, nil, nil))
-	close(st.release)
-	if err := <-started; err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = b.Stop(context.Background()) })
-	if got := snap.src.live.Load(); got == 0 {
-		t.Fatal("a manager attached while Start ran wired no host listener")
-	}
+	inBubble(t, func(t *testing.T) {
+		snap := newHeldSnapshotter(t, 0)
+		b, err := New(snap.snapshot, mdns.NewNoop(), Config{Listen: "127.0.0.1:0"}, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		serveInMemory(t, b)
+		st := &heldLoadStore{memSubscriptionStore: newMemSubscriptionStore(), entered: make(chan struct{}), release: make(chan struct{})}
+		b.AttachSubscriptionStore(st)
+		started := make(chan error, 1)
+		go func() { started <- b.Start(t.Context()) }()
+		<-st.entered
+		if got := snap.src.live.Load(); got != 0 {
+			t.Fatalf("%d host listeners after an assembly without a manager, want 0", got)
+		}
+		b.AttachSubscriptionManager(subscription.NewManager(subscription.Config{}, nil, nil))
+		close(st.release)
+		if err := <-started; err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = b.Stop(context.Background()) })
+		if got := snap.src.live.Load(); got == 0 {
+			t.Fatal("a manager attached while Start ran wired no host listener")
+		}
+	})
 }

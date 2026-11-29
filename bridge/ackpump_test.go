@@ -474,35 +474,37 @@ func TestAckPump_MultipleExchanges(t *testing.T) {
 // loopback waited 50 ms for a datagram (F-db021da0-37).
 func TestAckPump_NoSrcDropsObligation(t *testing.T) {
 	t.Parallel()
-	b, err := New(wbEmptySnapshotter, mdns.NewNoop(), Config{Listen: "127.0.0.1:0"}, nil)
-	if err != nil {
-		t.Fatalf("New: %v", err)
-	}
-	socket := useOwnedSocket(t, b)
-	if err := b.Start(t.Context()); err != nil {
-		t.Fatalf("Start: %v", err)
-	}
-	t.Cleanup(func() { _ = b.Stop(context.Background()) })
-	sock := socket()
-	tracker := mrp.NewAckTracker(0)
-	b.AttachAckTracker(tracker)
+	inBubble(t, func(t *testing.T) {
+		b, err := New(wbEmptySnapshotter, mdns.NewNoop(), Config{Listen: "127.0.0.1:0"}, nil)
+		if err != nil {
+			t.Fatalf("New: %v", err)
+		}
+		socket := useOwnedSocketOn(t, b, newTestNet())
+		if err := b.Start(t.Context()); err != nil {
+			t.Fatalf("Start: %v", err)
+		}
+		t.Cleanup(func() { _ = b.Stop(context.Background()) })
+		sock := socket()
+		tracker := mrp.NewAckTracker(0)
+		b.AttachAckTracker(tracker)
 
-	// Add an obligation directly to the tracker — no src in exchangeSrcs.
-	const (
-		exchangeID uint16 = 77
-		msgCounter uint32 = 1234
-	)
-	tracker.Owe(msgCounter, 0, exchangeID, false, time.Now())
-	before := sock.writes.Load()
+		// Add an obligation directly to the tracker — no src in exchangeSrcs.
+		const (
+			exchangeID uint16 = 77
+			msgCounter uint32 = 1234
+		)
+		tracker.Owe(msgCounter, 0, exchangeID, false, time.Now())
+		before := sock.writes.Load()
 
-	// Pump should drain the obligation (returns 1) but not send to any peer.
-	n := b.RunAckPumpOnce(time.Now())
-	if n != 1 {
-		t.Errorf("RunAckPumpOnce: want 1 (drained), got %d", n)
-	}
-	if sent := sock.writes.Load() - before; sent != 0 {
-		t.Errorf("the pump sent %d datagram(s) for an obligation without a route; emitStandaloneAck should have dropped it", sent)
-	}
+		// Pump should drain the obligation (returns 1) but not send to any peer.
+		n := b.RunAckPumpOnce(time.Now())
+		if n != 1 {
+			t.Errorf("RunAckPumpOnce: want 1 (drained), got %d", n)
+		}
+		if sent := sock.writes.Load() - before; sent != 0 {
+			t.Errorf("the pump sent %d datagram(s) for an obligation without a route; emitStandaloneAck should have dropped it", sent)
+		}
+	})
 }
 
 // TestTickOutboundReliable_NilListener verifies that tickOutboundReliable

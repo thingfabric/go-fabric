@@ -62,67 +62,73 @@ func TestStartBLERegistersWithoutTheLock(t *testing.T) {
 	t.Parallel()
 	t.Run("StopBLE ends the registration", func(t *testing.T) {
 		t.Parallel()
-		p := &bletest.Peripheral{Address: "C0:FF:EE:00:01:01"}
-		g := newSlowGATT(p.Radio(), true)
-		h := newConnHarness(t, Config{Listen: "127.0.0.1:0", GATT: g})
-		started := make(chan error, 1)
-		go func() { started <- h.bridge.StartBLE(context.Background(), bleWindow) }()
-		<-g.entered
-		// The registration never ends on its own (release stays shut):
-		// StopBLE returns only because it ends the registration.
-		if stopErr := h.bridge.StopBLE(context.Background()); stopErr != nil {
-			t.Errorf("StopBLE: %v", stopErr)
-		}
-		if err := <-started; !errors.Is(err, context.Canceled) {
-			t.Errorf("StartBLE whose registration StopBLE ended = %v, want the registration's context.Canceled", err)
-		}
-		if _, advertising := p.Radio().Advertising(); advertising {
-			t.Error("the radio advertises")
-		}
+		inBubble(t, func(t *testing.T) {
+			p := &bletest.Peripheral{Address: "C0:FF:EE:00:01:01"}
+			g := newSlowGATT(p.Radio(), true)
+			h := newConnHarness(t, Config{Listen: "127.0.0.1:0", GATT: g})
+			started := make(chan error, 1)
+			go func() { started <- h.bridge.StartBLE(context.Background(), bleWindow) }()
+			<-g.entered
+			// The registration never ends on its own (release stays shut):
+			// StopBLE returns only because it ends the registration.
+			if stopErr := h.bridge.StopBLE(context.Background()); stopErr != nil {
+				t.Errorf("StopBLE: %v", stopErr)
+			}
+			if err := <-started; !errors.Is(err, context.Canceled) {
+				t.Errorf("StartBLE whose registration StopBLE ended = %v, want the registration's context.Canceled", err)
+			}
+			if _, advertising := p.Radio().Advertising(); advertising {
+				t.Error("the radio advertises")
+			}
+		})
 	})
 	t.Run("a late registration is unregistered", func(t *testing.T) {
 		t.Parallel()
-		p := &bletest.Peripheral{Address: "C0:FF:EE:00:01:02"}
-		g := newSlowGATT(p.Radio(), false)
-		h := newConnHarness(t, Config{Listen: "127.0.0.1:0", GATT: g})
-		started := make(chan error, 1)
-		go func() { started <- h.bridge.StartBLE(context.Background(), bleWindow) }()
-		<-g.entered
-		// The platform ignores the registration's ctx: StopBLE waits for
-		// it until its own ctx ends, not for the lock.
-		ctx, cancel := context.WithCancel(context.Background())
-		cancel()
-		if stopErr := h.bridge.StopBLE(ctx); !errors.Is(stopErr, context.Canceled) {
-			t.Errorf("StopBLE while the platform still registers = %v, want its context's end", stopErr)
-		}
-		close(g.release)
-		if err := <-started; !errors.Is(err, errBLEStoppedWhileRegistering) {
-			t.Errorf("StartBLE stopped while registering = %v, want errBLEStoppedWhileRegistering", err)
-		}
-		if _, advertising := p.Radio().Advertising(); advertising {
-			t.Error("the radio advertises a service StopBLE took down")
-		}
-		// The late service was unregistered: a new StartBLE registers it.
-		if err := h.bridge.StartBLE(context.Background(), bleWindow); err != nil {
-			t.Fatalf("StartBLE after the late registration: %v", err)
-		}
-		waitForWall(t, "the GATT service served", func() bool { s, _ := p.Radio().Serving(); return s })
+		inBubble(t, func(t *testing.T) {
+			p := &bletest.Peripheral{Address: "C0:FF:EE:00:01:02"}
+			g := newSlowGATT(p.Radio(), false)
+			h := newConnHarness(t, Config{Listen: "127.0.0.1:0", GATT: g})
+			started := make(chan error, 1)
+			go func() { started <- h.bridge.StartBLE(context.Background(), bleWindow) }()
+			<-g.entered
+			// The platform ignores the registration's ctx: StopBLE waits for
+			// it until its own ctx ends, not for the lock.
+			ctx, cancel := context.WithCancel(context.Background())
+			cancel()
+			if stopErr := h.bridge.StopBLE(ctx); !errors.Is(stopErr, context.Canceled) {
+				t.Errorf("StopBLE while the platform still registers = %v, want its context's end", stopErr)
+			}
+			close(g.release)
+			if err := <-started; !errors.Is(err, errBLEStoppedWhileRegistering) {
+				t.Errorf("StartBLE stopped while registering = %v, want errBLEStoppedWhileRegistering", err)
+			}
+			if _, advertising := p.Radio().Advertising(); advertising {
+				t.Error("the radio advertises a service StopBLE took down")
+			}
+			// The late service was unregistered: a new StartBLE registers it.
+			if err := h.bridge.StartBLE(context.Background(), bleWindow); err != nil {
+				t.Fatalf("StartBLE after the late registration: %v", err)
+			}
+			settle(t, "the GATT service served", func() bool { s, _ := p.Radio().Serving(); return s })
+		})
 	})
 	t.Run("a call back from the registration", func(t *testing.T) {
 		t.Parallel()
-		p := &bletest.Peripheral{Address: "C0:FF:EE:00:01:03", Discriminator: 3840, VendorID: 0xFFF1, ProductID: 0x8001}
-		g := newSlowGATT(p.Radio(), true)
-		close(g.release)
-		h := newConnHarness(t, Config{Listen: "127.0.0.1:0", GATT: g})
-		g.during = func(ctx context.Context) {
-			if err := h.bridge.WithdrawBLE(ctx); err != nil {
-				t.Errorf("WithdrawBLE from inside RegisterService: %v", err)
+		inBubble(t, func(t *testing.T) {
+			p := &bletest.Peripheral{Address: "C0:FF:EE:00:01:03", Discriminator: 3840, VendorID: 0xFFF1, ProductID: 0x8001}
+			g := newSlowGATT(p.Radio(), true)
+			close(g.release)
+			h := newConnHarness(t, Config{Listen: "127.0.0.1:0", GATT: g})
+			g.during = func(ctx context.Context) {
+				if err := h.bridge.WithdrawBLE(ctx); err != nil {
+					t.Errorf("WithdrawBLE from inside RegisterService: %v", err)
+				}
 			}
-		}
-		if err := h.bridge.StartBLE(context.Background(), bleWindow); err != nil {
-			t.Fatalf("StartBLE: %v", err)
-		}
-		waitForWall(t, "the GATT service served", func() bool { s, _ := p.Radio().Serving(); return s })
-		waitForWall(t, "advertised", func() bool { _, a := p.Radio().Advertising(); return a })
+			if err := h.bridge.StartBLE(context.Background(), bleWindow); err != nil {
+				t.Fatalf("StartBLE: %v", err)
+			}
+			settle(t, "the GATT service served", func() bool { s, _ := p.Radio().Serving(); return s })
+			settle(t, "advertised", func() bool { _, a := p.Radio().Advertising(); return a })
+		})
 	})
 }
