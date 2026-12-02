@@ -834,10 +834,20 @@ func (s *Server) Set(on bool) {
 // onOff$Changed); no timer moves and the [Sink] is not called. It takes
 // the state lock only, as Set does.
 func (s *Server) SetAttributes(values map[uint32]any) error {
+	return s.SetAttributesFrom(contract.OriginHostSet, values)
+}
+
+// SetAttributesFrom is [Server.SetAttributes] reported with origin: the
+// change another server makes on its own after a command — the "with
+// On/Off" coupling of a LevelControl server, matter.js's
+// `onOff.state.onOff = …` in the command's transaction
+// (LevelControlServer.ts:597-617) — is reported as
+// [contract.OriginCommand], not as the host's Set (issue #658).
+func (s *Server) SetAttributesFrom(origin contract.Origin, values map[uint32]any) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	before := s.OnOff()
-	if err := s.srv.SetAttributes(values); err != nil {
+	if err := s.srv.SetAttributesFrom(origin, values); err != nil {
 		return err
 	}
 	if s.OnOff() != before {
