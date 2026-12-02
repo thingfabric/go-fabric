@@ -15,7 +15,9 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/endpoint"
+	"thingfabric.dev/go-fabric/internal/bridgeseam"
 	"thingfabric.dev/go-fabric/node"
+	"thingfabric.dev/go-fabric/transport/udp"
 )
 
 // releasedPort binds addr itself, at once, and closes it again: the proof
@@ -129,11 +131,30 @@ func (g *gatedPlug) Spec() endpoint.Spec {
 // later Stop returned nil at once.
 func TestStopThatDidNotStopTheBridgeLeavesTheNodeStoppable(t *testing.T) {
 	t.Parallel()
-	// The node binds a port the system assigns; the test reads it once the
-	// bridge Start below has bound it (no probe bind, R2-P6-test-3104).
+	// The node binds a port the system assigns, through a listener the test
+	// opens with the node's own configuration (internal/bridgeseam
+	// UseListener), so the proof that the second Stop freed it is that very
+	// socket closed. A re-bind of the port proves nothing here: it is in the
+	// ephemeral range, and under parallel load another socket on the host
+	// can be assigned it the moment the node closed it.
 	cfg := minimalConfig(nil)
 	cfg.Store = node.Store{Path: filepath.Join(t.TempDir(), "n.db")}
 	n := newNode(t, cfg)
+	var (
+		listenerMu sync.Mutex
+		listeners  []*udp.Listener
+	)
+	if !bridgeseam.UseListener(n.Bridge(), func() (*udp.Listener, error) {
+		l, err := udp.New(udp.Config{LocalAddr: cfg.Network.Listen, PreferIPv4: cfg.Network.PreferIPv4})
+		if err == nil {
+			listenerMu.Lock()
+			listeners = append(listeners, l)
+			listenerMu.Unlock()
+		}
+		return l, err
+	}) {
+		t.Fatal("the bridge took no listener")
+	}
 	ctx, cancelCtx := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancelCtx()
 	g := &gatedPlug{plug: newPlug(t, "gated"), armed: make(chan struct{}), entered: make(chan struct{}), release: make(chan struct{})}
@@ -178,5 +199,13 @@ func TestStopThatDidNotStopTheBridgeLeavesTheNodeStoppable(t *testing.T) {
 	if got := n.LocalAddr(); got != "" {
 		t.Fatalf("the bridge still bound to %s after the second Stop", got)
 	}
-	releasedPort(t, addr, "after the second Stop")
+	listenerMu.Lock()
+	defer listenerMu.Unlock()
+	if len(listeners) != 1 {
+		t.Fatalf("the bridge opened %d listeners, want 1", len(listeners))
+	}
+	dst := &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: 9}
+	if err := listeners[0].Send(dst, []byte{0}); !errors.Is(err, udp.ErrListenerClosed) {
+		t.Errorf("the socket on %s after the second Stop: Send %v, want %v", addr, err, udp.ErrListenerClosed)
+	}
 }

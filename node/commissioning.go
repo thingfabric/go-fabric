@@ -15,6 +15,7 @@ import (
 	"thingfabric.dev/go-fabric/bridge"
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/cluster/wire"
+	"thingfabric.dev/go-fabric/internal/bridgeseam"
 	"thingfabric.dev/go-fabric/internal/facadeseam"
 	"thingfabric.dev/go-fabric/secure/operational"
 	"thingfabric.dev/go-fabric/secure/sessionparams"
@@ -444,13 +445,17 @@ func (h *commissioningHost) notifyTransition(window *bridge.CommissioningWindow)
 // snapshot is the window as the node serves it now: what the window
 // observer receives and [Node.Window] returns.
 func (h *commissioningHost) snapshot(window *bridge.CommissioningWindow) WindowSnapshot {
+	// One read of the window's state, so Open, Own, Generation, the
+	// administrator's view and the timing describe one window (issue #657).
+	st, _ := bridgeseam.WindowStateOf(window)
 	snap := WindowSnapshot{
-		Open:          window.IsOpen(),
-		Own:           window.IsOwnWindow(),
-		Administrator: window.CurrentWindow(),
+		Open:          st.Open,
+		Own:           st.Own,
+		Administrator: st.Administrator,
+		Generation:    st.Generation,
 	}
 	if snap.Open {
-		snap.OpenedAt, snap.Deadline, snap.Timeout = window.Timing()
+		snap.OpenedAt, snap.Deadline, snap.Timeout = st.OpenedAt, st.Deadline, st.Timeout
 		switch {
 		case !snap.Own && snap.Administrator.Status == wire.WindowStatusBasic:
 			snap.Kind = WindowAdministratorBasic

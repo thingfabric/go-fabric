@@ -158,7 +158,7 @@ func kitOf[T contract.ClusterServer]() reflect.Type { return reflect.TypeFor[T](
 // Set covers every attribute setter and getter of these servers; the
 // lists name the kit methods Set / Get reach or that are wiring.
 var hostCases = map[uint32]hostCase{
-	h_onoff.ClusterID: {kit: kitOf[*onoff.Server](), covered: []string{"OnOff", "Set", "SetScenes"}},
+	h_onoff.ClusterID: {kit: kitOf[*onoff.Server](), covered: []string{"OnOff", "Set", "SetAttributesFrom", "SetScenes"}},
 	h_level.ClusterID: {kit: kitOf[*levelcontrol.Server](), covered: []string{"SetScenes"}},
 	// Binding: Persist and RemoveFabric are the node's wiring.
 	h_binding.ClusterID: {kit: kitOf[*core.Binding](), host: hostOf[h_binding.Host](h_binding.Wrap), covered: []string{"Persist", "RemoveFabric", "SetFabricSource"}},

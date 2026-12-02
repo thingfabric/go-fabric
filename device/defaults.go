@@ -583,13 +583,28 @@ func (p onOffPort) OnOff() bool {
 	return on
 }
 
-// SetOnOff implements [levelcontrol.OnOff].
+// originSetter is an OnOff server that reports a set with the origin it
+// is given ([onoff.Server], a held spec server).
+type originSetter interface {
+	SetAttributesFrom(origin contract.Origin, values map[uint32]any) error
+}
+
+// SetOnOff implements [levelcontrol.OnOff]. It is called only from a
+// "with On/Off" command and the transition that command started, so the
+// switch is reported as [contract.OriginCommand]: the coupled state write
+// [onOffPort] names is committed in the command's transaction
+// (BD-Matter-CommandOrigin-PerServerFlag, issue #658). A server that
+// cannot take an origin is set as the host's Set.
 func (p onOffPort) SetOnOff(_ context.Context, on bool) error {
+	values := map[uint32]any{onoff.AttrOnOff: on}
+	if setter, ok := p.srv.(originSetter); ok {
+		return setter.SetAttributesFrom(contract.OriginCommand, values)
+	}
 	setter, ok := p.srv.(spec.AttributeSetter)
 	if !ok {
 		return fmt.Errorf("%w: %T", spec.ErrNotSettable, p.srv)
 	}
-	return setter.SetAttributes(map[uint32]any{onoff.AttrOnOff: on})
+	return setter.SetAttributes(values)
 }
 
 // OnAttributeChange implements [contract.AttributeChangeNotifier]

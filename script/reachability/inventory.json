@@ -1,6 +1,6 @@
 {
   "root_set": "test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)",
-  "entry_points": 11118,
+  "entry_points": 11121,
   "initializers": 375,
   "entry_packages": [
     ".",
@@ -299,9 +299,9 @@
     "transport/udp"
   ],
   "summary": {
-    "total_exported": 28839,
-    "reachable": 22401,
-    "whitelisted": 6416,
+    "total_exported": 28843,
+    "reachable": 22404,
+    "whitelisted": 6417,
     "unreachable": 22
   },
   "by_package": [
@@ -29452,6 +29452,13 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "device/defaults_test.go",
       "line": 190
+    },
+    {
+      "package": "device",
+      "identifier": "TestDimmableLightCouplingIsTheCommands",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "device/defaults_test.go",
+      "line": 223
     },
     {
       "package": "device",

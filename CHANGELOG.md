@@ -10,6 +10,14 @@ pseudo-version of `main`.
 
 ## [Unreleased]
 
+### Added
+
+- `node`: `WindowSnapshot.Generation` (issue 657) names the commissioning window a snapshot describes. It moves on every open: an administrator's window, the node's own, a restart of the node's own, the reopen after a basic window. Nothing else moves it, so two windows opened at the same clock instant (`OpenedAt` equal) still differ. While no window is open it names the last one, and it is 0 only before the first. `Node.Window` and `OnWindowTransition` now read `Open`, `Own`, `Administrator`, the timing and `Generation` under one lock of the bridge's window, so a snapshot can no longer straddle a transition and describe two windows.
+
+### Fixed
+
+- `device`: the OnOff switch a "with On/Off" LevelControl command makes reaches the OnOff server's listeners as `contract.OriginCommand`, not `contract.OriginHostSet` (issue 658). This covers MoveToLevelWithOnOff, MoveWithOnOff and StepWithOnOff, on before a move and off once a move ends at the minimum. A host that skips its own Sets by ignoring `OriginHostSet` (as `examples/host-view` does) now sees a controller's switch-off. `cluster/onoff`: `(*Server).SetAttributesFrom` sets attributes with an origin, as `spec.Server` does; `SetAttributes` is it with `OriginHostSet`.
+
 ## [0.31.0] — 2026-11-29
 
 After v0.30.0: `fabrictest.FailNodeLoad` lets a host test reach a client node that failed to load (issue 639, #653); `(*Identify).MatterQuiesce` lets `Bridge.Stop` end a running Identify countdown (issue 654, F-db91886c-9, #655), and the bridge tests run without the wall clock (`internal/memnet`, synctest bubbles); `fabrictest.Site.ControllerConfig` fails the test when `ControllerOptions.Registry` is set, which it dropped silently before (**a behavioural change for a test that passed the option**); plus the CI changes of #643 and #652 and the nested release `v0.30.0` (#650). `make apidiff` reports no incompatible change against `v0.30.0`, and none in the nested modules against their `v0.30.0` tags. The root `go.mod` did not change since `v0.30.0`; the nested modules did not change since their `v0.30.0` tags and are not tagged again.

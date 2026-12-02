@@ -214,6 +214,38 @@ func TestDimmableLightCouplesItsServers(t *testing.T) {
 	}
 }
 
+// TestDimmableLightCouplingIsTheCommands: the OnOff switch a "with On/Off"
+// LevelControl command makes — on before the move, off at the minimum —
+// reaches the OnOff server's listeners as [contract.OriginCommand], not as
+// the host's Set: matter.js commits the coupled `onOff.state.onOff` write
+// in the command's transaction (LevelControlServer.ts:597-617,
+// BD-Matter-CommandOrigin-PerServerFlag). Issue #658.
+func TestDimmableLightCouplingIsTheCommands(t *testing.T) {
+	t.Parallel()
+	d, err := NewDimmableLight(testOptions("dim"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []contract.Origin
+	defer d.Server(0x0006).(contract.AttributeChangeNotifier).OnAttributeChange(func(c contract.Change) {
+		if slices.Contains(c.Attributes, onoff.AttrOnOff) {
+			got = append(got, c.Origin)
+		}
+	})()
+	ctx := contract.WithOrigin(t.Context(), contract.OriginCommand)
+	for _, level := range []uint8{150, 0} { // on, then off at the minimum
+		if _, err := d.Server(0x0008).MatterInvoke(ctx, 0x04, levelcontrolMoveWithOnOff(level)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if want := []contract.Origin{contract.OriginCommand, contract.OriginCommand}; !slices.Equal(got, want) {
+		t.Errorf("OnOff origins %v, want %v", got, want)
+	}
+	if d.OnOff().Get().OnOff {
+		t.Error("MoveToLevelWithOnOff 0 left the light on")
+	}
+}
+
 // levelcontrolMoveWithOnOff is a MoveToLevelWithOnOff request to level,
 // at once.
 func levelcontrolMoveWithOnOff(level uint8) levelcontroldef.MoveToLevelWithOnOffRequest {
