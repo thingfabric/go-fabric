@@ -25,6 +25,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	endpointpkg "thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/memnet"
 	"thingfabric.dev/go-fabric/store"
 )
 
@@ -70,7 +71,14 @@ func accessControlACLPath() im.ConcreteAttributePath {
 // live TopologyDispatcher picks up both.
 func newACLTestBridge(t *testing.T, fake *aclStoreFake) *Bridge {
 	t.Helper()
-	b := newStartedBridge(t)
+	b, _ := newACLTestBridgeNet(t, fake)
+	return b
+}
+
+// newACLTestBridgeNet is [newACLTestBridge] and the bridge's network.
+func newACLTestBridgeNet(t *testing.T, fake *aclStoreFake) (*Bridge, *memnet.Network) {
+	t.Helper()
+	b, nw := newStartedBridgeNet(t)
 	ac, err := core.NewAccessControlWith(context.Background(), core.AccessControlConfig{Store: fake})
 	if err != nil {
 		t.Fatalf("NewAccessControl: %v", err)
@@ -80,7 +88,7 @@ func newACLTestBridge(t *testing.T, fake *aclStoreFake) *Bridge {
 	if err := b.Reassemble(context.Background()); err != nil {
 		t.Fatalf("Reassemble: %v", err)
 	}
-	return b
+	return b, nw
 }
 
 // TestReadAuthorizedResults_UnauthorizedAttributeDropped verifies that a
@@ -88,18 +96,20 @@ func newACLTestBridge(t *testing.T, fake *aclStoreFake) *Bridge {
 // gets nothing back for AccessControl.ACL, which requires Administer.
 func TestReadAuthorizedResults_UnauthorizedAttributeDropped(t *testing.T) {
 	t.Parallel()
-	fake := &aclStoreFake{entries: []store.ACLEntry{
-		{FabricIndex: 1, Privilege: store.PrivilegeView, AuthMode: store.AuthModeCASE},
-	}}
-	b := newACLTestBridge(t, fake)
+	inBubble(t, func(t *testing.T) {
+		fake := &aclStoreFake{entries: []store.ACLEntry{
+			{FabricIndex: 1, Privilege: store.PrivilegeView, AuthMode: store.AuthModeCASE},
+		}}
+		b := newACLTestBridge(t, fake)
 
-	ctx := im.WithFabricFilter(context.Background(), true, 1)
-	ctx = im.WithSubject(ctx, 0x0000000000001111, nil)
+		ctx := im.WithFabricFilter(context.Background(), true, 1)
+		ctx = im.WithSubject(ctx, 0x0000000000001111, nil)
 
-	got := b.readAuthorizedResults(ctx, b.Dispatcher(), accessControlACLPath())
-	if len(got) != 0 {
-		t.Fatalf("readAuthorizedResults: want 0 results (View is insufficient for AccessControl.ACL), got %d: %+v", len(got), got)
-	}
+		got := b.readAuthorizedResults(ctx, b.Dispatcher(), accessControlACLPath())
+		if len(got) != 0 {
+			t.Fatalf("readAuthorizedResults: want 0 results (View is insufficient for AccessControl.ACL), got %d: %+v", len(got), got)
+		}
+	})
 }
 
 // TestReadAuthorizedResults_AuthorizedAttributeKept verifies that a CASE
@@ -107,25 +117,27 @@ func TestReadAuthorizedResults_UnauthorizedAttributeDropped(t *testing.T) {
 // AccessControl.ACL result back unfiltered.
 func TestReadAuthorizedResults_AuthorizedAttributeKept(t *testing.T) {
 	t.Parallel()
-	fake := &aclStoreFake{entries: []store.ACLEntry{
-		{FabricIndex: 1, Privilege: store.PrivilegeAdminister, AuthMode: store.AuthModeCASE},
-	}}
-	b := newACLTestBridge(t, fake)
+	inBubble(t, func(t *testing.T) {
+		fake := &aclStoreFake{entries: []store.ACLEntry{
+			{FabricIndex: 1, Privilege: store.PrivilegeAdminister, AuthMode: store.AuthModeCASE},
+		}}
+		b := newACLTestBridge(t, fake)
 
-	ctx := im.WithFabricFilter(context.Background(), true, 1)
-	ctx = im.WithSubject(ctx, 0x0000000000001111, nil)
+		ctx := im.WithFabricFilter(context.Background(), true, 1)
+		ctx = im.WithSubject(ctx, 0x0000000000001111, nil)
 
-	got := b.readAuthorizedResults(ctx, b.Dispatcher(), accessControlACLPath())
-	if len(got) != 1 {
-		t.Fatalf("readAuthorizedResults: want 1 result (Administer grants AccessControl.ACL), got %d: %+v", len(got), got)
-	}
-	want := accessControlACLPath()
-	if got[0].Path != want {
-		t.Errorf("readAuthorizedResults: path = %+v, want %+v", got[0].Path, want)
-	}
-	if got[0].Status != im.StatusSuccess {
-		t.Errorf("readAuthorizedResults: status = %v, want StatusSuccess", got[0].Status)
-	}
+		got := b.readAuthorizedResults(ctx, b.Dispatcher(), accessControlACLPath())
+		if len(got) != 1 {
+			t.Fatalf("readAuthorizedResults: want 1 result (Administer grants AccessControl.ACL), got %d: %+v", len(got), got)
+		}
+		want := accessControlACLPath()
+		if got[0].Path != want {
+			t.Errorf("readAuthorizedResults: path = %+v, want %+v", got[0].Path, want)
+		}
+		if got[0].Status != im.StatusSuccess {
+			t.Errorf("readAuthorizedResults: status = %v, want StatusSuccess", got[0].Status)
+		}
+	})
 }
 
 // TestReadAuthorizedResults_PASEBypassesACL verifies that a PASE session
@@ -135,26 +147,28 @@ func TestReadAuthorizedResults_AuthorizedAttributeKept(t *testing.T) {
 // 2026-11 W2-sec-03; matter.js FabricAccessControl.ts:189-191).
 func TestReadAuthorizedResults_PASEBypassesACL(t *testing.T) {
 	t.Parallel()
-	// A restrictive lister: fabric 1 holds no grant at all, and the
-	// request below carries fabricIndex 0 (PASE) so this must never be
-	// consulted for the drop/keep decision.
-	fake := &aclStoreFake{}
-	b := newACLTestBridge(t, fake)
+	inBubble(t, func(t *testing.T) {
+		// A restrictive lister: fabric 1 holds no grant at all, and the
+		// request below carries fabricIndex 0 (PASE) so this must never be
+		// consulted for the drop/keep decision.
+		fake := &aclStoreFake{}
+		b := newACLTestBridge(t, fake)
 
-	ctx := im.WithFabricFilter(context.Background(), false, 0)
-	ctx = im.WithSubject(ctx, 0, nil)
-	if got := b.readAuthorizedResults(ctx, b.Dispatcher(), accessControlACLPath()); len(got) != 0 {
-		t.Fatalf("readAuthorizedResults: fabric 0 without PASE read %d results, want none", len(got))
-	}
-	ctx = im.WithAuthModePASE(ctx)
+		ctx := im.WithFabricFilter(context.Background(), false, 0)
+		ctx = im.WithSubject(ctx, 0, nil)
+		if got := b.readAuthorizedResults(ctx, b.Dispatcher(), accessControlACLPath()); len(got) != 0 {
+			t.Fatalf("readAuthorizedResults: fabric 0 without PASE read %d results, want none", len(got))
+		}
+		ctx = im.WithAuthModePASE(ctx)
 
-	got := b.readAuthorizedResults(ctx, b.Dispatcher(), accessControlACLPath())
-	if len(got) != 1 {
-		t.Fatalf("readAuthorizedResults: want 1 result under PASE bypass, got %d: %+v", len(got), got)
-	}
-	if got[0].Status != im.StatusSuccess {
-		t.Errorf("readAuthorizedResults: status = %v, want StatusSuccess", got[0].Status)
-	}
+		got := b.readAuthorizedResults(ctx, b.Dispatcher(), accessControlACLPath())
+		if len(got) != 1 {
+			t.Fatalf("readAuthorizedResults: want 1 result under PASE bypass, got %d: %+v", len(got), got)
+		}
+		if got[0].Status != im.StatusSuccess {
+			t.Errorf("readAuthorizedResults: status = %v, want StatusSuccess", got[0].Status)
+		}
+	})
 }
 
 // fakeReadOnlyDispatcher implements im.Dispatcher but deliberately does

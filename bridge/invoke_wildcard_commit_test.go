@@ -57,49 +57,51 @@ func TestWildcardAndGroupInvokeChangesReachASubscriber(t *testing.T) {
 	for _, mode := range []string{"concrete", "wildcard", "group"} {
 		t.Run(mode, func(t *testing.T) {
 			t.Parallel()
-			ep := &endpointpkg.Endpoint{ID: 7, DeviceType: 0x010A, SourceKey: endpointpkg.StringKey("i"), Scope: "s", DeviceAddress: "d"}
-			b := newReachabilityBridge(t, ep)
-			spy := &reachAttrReporterSpy{}
-			mgr := subscription.NewManager(subscription.Config{}, spy.report, nil)
-			breadcrumb := im.ConcreteAttributePath{Endpoint: 7, Cluster: 0x0030, Attribute: 0x0000, HasEndpoint: true, HasCluster: true, HasAttribute: true}
-			if _, err := mgr.Subscribe(subscription.SubscribeArgs{
-				PeerNodeID: 1, SessionID: 1, MaxIntervalCeiling: 60,
-				AttributePaths: []im.ConcreteAttributePath{breadcrumb},
-			}); err != nil {
-				t.Fatal(err)
-			}
-			b.AttachSubscriptionManager(mgr)
-			topoEP := b.Topology().FindByID(7)
-			if topoEP == nil {
-				t.Fatal("endpoint 7 not in the topology")
-			}
-			v0 := topoEP.ClusterDataVersion(0x0030)
-			d := &wildcardInvoker{targets: []uint16{7}}
-			path := im.ConcreteCommandPath{Endpoint: 7, Cluster: 0x0030, Command: 0x00, HasEndpoint: mode == "concrete", HasCluster: true, HasCommand: true}
-			req := im.InvokeRequest{Invokes: []im.CommandInvocation{{Path: path}}}
-			ctx := im.WithAuthModePASE(im.WithSubject(im.WithFabricFilter(context.Background(), false, 1), 1, nil))
-			switch mode {
-			case "group":
-				gctx := im.WithGroupSubject(im.WithFabricFilter(ctx, false, 1), im.GroupSubject{GroupID: 1, HasValidMapping: true, Endpoints: []uint16{7}})
-				_ = b.handleGroupInvoke(gctx, d, req)
-			default:
-				before := b.snapshotInvokedClusters(ctx, d, req)
-				_ = im.HandleInvokeRequest(ctx, d, req)
-				b.reportInvokeChanges(ctx, d, before)
-			}
-			if d.breadcrumb != 1 {
-				t.Fatalf("the command ran %d times", d.breadcrumb)
-			}
-			mgr.Tick(ctx, time.Now().Add(2*time.Second))
-			spy.mu.Lock()
-			calls := len(spy.calls)
-			spy.mu.Unlock()
-			if calls != 1 {
-				t.Errorf("reports to the subscriber: %d, want 1", calls)
-			}
-			if v := topoEP.ClusterDataVersion(0x0030); v == v0 {
-				t.Errorf("DataVersion stayed %d", v)
-			}
+			inBubble(t, func(t *testing.T) {
+				ep := &endpointpkg.Endpoint{ID: 7, DeviceType: 0x010A, SourceKey: endpointpkg.StringKey("i"), Scope: "s", DeviceAddress: "d"}
+				b := newReachabilityBridge(t, ep)
+				spy := &reachAttrReporterSpy{}
+				mgr := subscription.NewManager(subscription.Config{}, spy.report, nil)
+				breadcrumb := im.ConcreteAttributePath{Endpoint: 7, Cluster: 0x0030, Attribute: 0x0000, HasEndpoint: true, HasCluster: true, HasAttribute: true}
+				if _, err := mgr.Subscribe(subscription.SubscribeArgs{
+					PeerNodeID: 1, SessionID: 1, MaxIntervalCeiling: 60,
+					AttributePaths: []im.ConcreteAttributePath{breadcrumb},
+				}); err != nil {
+					t.Fatal(err)
+				}
+				b.AttachSubscriptionManager(mgr)
+				topoEP := b.Topology().FindByID(7)
+				if topoEP == nil {
+					t.Fatal("endpoint 7 not in the topology")
+				}
+				v0 := topoEP.ClusterDataVersion(0x0030)
+				d := &wildcardInvoker{targets: []uint16{7}}
+				path := im.ConcreteCommandPath{Endpoint: 7, Cluster: 0x0030, Command: 0x00, HasEndpoint: mode == "concrete", HasCluster: true, HasCommand: true}
+				req := im.InvokeRequest{Invokes: []im.CommandInvocation{{Path: path}}}
+				ctx := im.WithAuthModePASE(im.WithSubject(im.WithFabricFilter(context.Background(), false, 1), 1, nil))
+				switch mode {
+				case "group":
+					gctx := im.WithGroupSubject(im.WithFabricFilter(ctx, false, 1), im.GroupSubject{GroupID: 1, HasValidMapping: true, Endpoints: []uint16{7}})
+					_ = b.handleGroupInvoke(gctx, d, req)
+				default:
+					before := b.snapshotInvokedClusters(ctx, d, req)
+					_ = im.HandleInvokeRequest(ctx, d, req)
+					b.reportInvokeChanges(ctx, d, before)
+				}
+				if d.breadcrumb != 1 {
+					t.Fatalf("the command ran %d times", d.breadcrumb)
+				}
+				mgr.Tick(ctx, time.Now().Add(2*time.Second))
+				spy.mu.Lock()
+				calls := len(spy.calls)
+				spy.mu.Unlock()
+				if calls != 1 {
+					t.Errorf("reports to the subscriber: %d, want 1", calls)
+				}
+				if v := topoEP.ClusterDataVersion(0x0030); v == v0 {
+					t.Errorf("DataVersion stayed %d", v)
+				}
+			})
 		})
 	}
 }
@@ -109,18 +111,20 @@ func TestWildcardAndGroupInvokeChangesReachASubscriber(t *testing.T) {
 // the cluster's DataVersion; only the marks need a manager.
 func TestInvokeCommitAdvancesWithoutAManager(t *testing.T) {
 	t.Parallel()
-	ep := &endpointpkg.Endpoint{ID: 7, DeviceType: 0x010A, SourceKey: endpointpkg.StringKey("i"), Scope: "s", DeviceAddress: "d"}
-	b := newReachabilityBridge(t, ep)
-	b.AttachSubscriptionManager(subscription.NewManager(subscription.Config{}, (&reachAttrReporterSpy{}).report, nil))
-	topoEP := b.Topology().FindByID(7)
-	v0 := topoEP.ClusterDataVersion(0x0030)
-	d := &invokeChangeDispatcher{}
-	req := im.InvokeRequest{Invokes: []im.CommandInvocation{{Path: im.ConcreteCommandPath{Endpoint: 7, Cluster: 0x0030, HasEndpoint: true, HasCluster: true, HasCommand: true}}}}
-	before := b.snapshotInvokedClusters(context.Background(), d, req)
-	_ = im.HandleInvokeRequest(im.WithAuthModePASE(context.Background()), d, req)
-	b.AttachSubscriptionManager(nil)
-	b.reportInvokeChanges(context.Background(), d, before)
-	if v := topoEP.ClusterDataVersion(0x0030); v == v0 {
-		t.Errorf("DataVersion stayed %d with the manager detached", v)
-	}
+	inBubble(t, func(t *testing.T) {
+		ep := &endpointpkg.Endpoint{ID: 7, DeviceType: 0x010A, SourceKey: endpointpkg.StringKey("i"), Scope: "s", DeviceAddress: "d"}
+		b := newReachabilityBridge(t, ep)
+		b.AttachSubscriptionManager(subscription.NewManager(subscription.Config{}, (&reachAttrReporterSpy{}).report, nil))
+		topoEP := b.Topology().FindByID(7)
+		v0 := topoEP.ClusterDataVersion(0x0030)
+		d := &invokeChangeDispatcher{}
+		req := im.InvokeRequest{Invokes: []im.CommandInvocation{{Path: im.ConcreteCommandPath{Endpoint: 7, Cluster: 0x0030, HasEndpoint: true, HasCluster: true, HasCommand: true}}}}
+		before := b.snapshotInvokedClusters(context.Background(), d, req)
+		_ = im.HandleInvokeRequest(im.WithAuthModePASE(context.Background()), d, req)
+		b.AttachSubscriptionManager(nil)
+		b.reportInvokeChanges(context.Background(), d, before)
+		if v := topoEP.ClusterDataVersion(0x0030); v == v0 {
+			t.Errorf("DataVersion stayed %d with the manager detached", v)
+		}
+	})
 }

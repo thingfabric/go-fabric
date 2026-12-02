@@ -71,90 +71,96 @@ func withBridgedEndpoint(ctx context.Context) (*endpoint.Topology, error) {
 // live (review II, R2-P6-conc-0603).
 func TestReassembleInstallsTheNewestSnapshot(t *testing.T) {
 	t.Parallel()
-	var calls atomic.Int32
-	firstSnapped, releaseFirst := make(chan struct{}), make(chan struct{})
-	var last atomic.Pointer[endpoint.Topology]
-	snap := func(ctx context.Context) (*endpoint.Topology, error) {
-		topo, err := wbEmptySnapshotter(ctx)
-		last.Store(topo)
-		if calls.Add(1) == 2 { // the first Reassemble; 1 is Start's
-			close(firstSnapped)
-			<-releaseFirst
+	inBubble(t, func(t *testing.T) {
+		var calls atomic.Int32
+		firstSnapped, releaseFirst := make(chan struct{}), make(chan struct{})
+		var last atomic.Pointer[endpoint.Topology]
+		snap := func(ctx context.Context) (*endpoint.Topology, error) {
+			topo, err := wbEmptySnapshotter(ctx)
+			last.Store(topo)
+			if calls.Add(1) == 2 { // the first Reassemble; 1 is Start's
+				close(firstSnapped)
+				<-releaseFirst
+			}
+			return topo, err
 		}
-		return topo, err
-	}
-	b, err := New(snap, mdns.NewNoop(), Config{Listen: "127.0.0.1:0"}, nil)
-	if err != nil {
-		t.Fatalf("New: %v", err)
-	}
-	if err := b.Start(context.Background()); err != nil {
-		t.Fatalf("Start: %v", err)
-	}
-	t.Cleanup(func() { _ = b.Stop(context.Background()) })
+		b, err := New(snap, mdns.NewNoop(), Config{Listen: "127.0.0.1:0"}, nil)
+		if err != nil {
+			t.Fatalf("New: %v", err)
+		}
+		serveInMemory(t, b)
+		if err := b.Start(context.Background()); err != nil {
+			t.Fatalf("Start: %v", err)
+		}
+		t.Cleanup(func() { _ = b.Stop(context.Background()) })
 
-	firstDone, secondDone := make(chan error, 1), make(chan error, 1)
-	go func() { firstDone <- b.Reassemble(context.Background()) }()
-	<-firstSnapped
-	second := &doneWatchingContext{Context: context.Background(), asked: make(chan struct{})}
-	go func() { secondDone <- b.Reassemble(second) }()
-	// Serialised, the second waits for the first's assembly — it asks for
-	// its context's Done channel to wait on; unserialised, it runs to its
-	// end beside the first.
-	select {
-	case <-second.asked:
-	case err := <-secondDone:
-		secondDone <- err
-	}
-	close(releaseFirst)
-	for _, done := range []chan error{firstDone, secondDone} {
-		if err := <-done; err != nil {
-			t.Fatalf("Reassemble: %v", err)
+		firstDone, secondDone := make(chan error, 1), make(chan error, 1)
+		go func() { firstDone <- b.Reassemble(context.Background()) }()
+		<-firstSnapped
+		second := &doneWatchingContext{Context: context.Background(), asked: make(chan struct{})}
+		go func() { secondDone <- b.Reassemble(second) }()
+		// Serialised, the second waits for the first's assembly — it asks for
+		// its context's Done channel to wait on; unserialised, it runs to its
+		// end beside the first.
+		select {
+		case <-second.asked:
+		case err := <-secondDone:
+			secondDone <- err
 		}
-	}
-	if got, want := b.Topology(), last.Load(); got != want {
-		t.Error("the live topology is not the snapshot taken last: an older snapshot replaced a newer one")
-	}
-	if got := calls.Load(); got != 3 {
-		t.Errorf("snapshots taken = %d, want 3", got)
-	}
+		close(releaseFirst)
+		for _, done := range []chan error{firstDone, secondDone} {
+			if err := <-done; err != nil {
+				t.Fatalf("Reassemble: %v", err)
+			}
+		}
+		if got, want := b.Topology(), last.Load(); got != want {
+			t.Error("the live topology is not the snapshot taken last: an older snapshot replaced a newer one")
+		}
+		if got := calls.Load(); got != 3 {
+			t.Errorf("snapshots taken = %d, want 3", got)
+		}
+	})
 }
 
 // TestReassembleWaitsForTheAssemblyUntilItsContextEnds: a Reassemble that
 // finds another in progress waits for it no longer than its context.
 func TestReassembleWaitsForTheAssemblyUntilItsContextEnds(t *testing.T) {
 	t.Parallel()
-	var calls atomic.Int32
-	firstSnapped, releaseFirst := make(chan struct{}), make(chan struct{})
-	snap := func(ctx context.Context) (*endpoint.Topology, error) {
-		if calls.Add(1) == 2 {
-			close(firstSnapped)
-			<-releaseFirst
+	inBubble(t, func(t *testing.T) {
+		var calls atomic.Int32
+		firstSnapped, releaseFirst := make(chan struct{}), make(chan struct{})
+		snap := func(ctx context.Context) (*endpoint.Topology, error) {
+			if calls.Add(1) == 2 {
+				close(firstSnapped)
+				<-releaseFirst
+			}
+			return wbEmptySnapshotter(ctx)
 		}
-		return wbEmptySnapshotter(ctx)
-	}
-	b, err := New(snap, mdns.NewNoop(), Config{Listen: "127.0.0.1:0"}, nil)
-	if err != nil {
-		t.Fatalf("New: %v", err)
-	}
-	if err := b.Start(context.Background()); err != nil {
-		t.Fatalf("Start: %v", err)
-	}
-	t.Cleanup(func() { _ = b.Stop(context.Background()) })
-	firstDone := make(chan error, 1)
-	go func() { firstDone <- b.Reassemble(context.Background()) }()
-	<-firstSnapped
-	ctx, cancel := context.WithCancel(context.Background())
-	cancel()
-	if err := b.Reassemble(ctx); !errors.Is(err, context.Canceled) {
-		t.Errorf("Reassemble beside one in progress, context done: %v, want context.Canceled", err)
-	}
-	close(releaseFirst)
-	if err := <-firstDone; err != nil {
-		t.Fatalf("first Reassemble: %v", err)
-	}
-	if got := calls.Load(); got != 2 {
-		t.Errorf("snapshots taken = %d, want 2 (the refused Reassemble takes none)", got)
-	}
+		b, err := New(snap, mdns.NewNoop(), Config{Listen: "127.0.0.1:0"}, nil)
+		if err != nil {
+			t.Fatalf("New: %v", err)
+		}
+		serveInMemory(t, b)
+		if err := b.Start(context.Background()); err != nil {
+			t.Fatalf("Start: %v", err)
+		}
+		t.Cleanup(func() { _ = b.Stop(context.Background()) })
+		firstDone := make(chan error, 1)
+		go func() { firstDone <- b.Reassemble(context.Background()) }()
+		<-firstSnapped
+		ctx, cancel := context.WithCancel(context.Background())
+		cancel()
+		if err := b.Reassemble(ctx); !errors.Is(err, context.Canceled) {
+			t.Errorf("Reassemble beside one in progress, context done: %v, want context.Canceled", err)
+		}
+		close(releaseFirst)
+		if err := <-firstDone; err != nil {
+			t.Fatalf("first Reassemble: %v", err)
+		}
+		if got := calls.Load(); got != 2 {
+			t.Errorf("snapshots taken = %d, want 2 (the refused Reassemble takes none)", got)
+		}
+	})
 }
 
 // TestAttachedDescriptorGetsTheLivePartsList: the root's and the
@@ -195,36 +201,39 @@ func TestAttachedDescriptorGetsTheLivePartsList(t *testing.T) {
 				}
 				t.Run(name, func(t *testing.T) {
 					t.Parallel()
-					b, err := New(withBridgedEndpoint, mdns.NewNoop(), Config{Listen: "127.0.0.1:0"}, nil)
-					if err != nil {
-						t.Fatalf("New: %v", err)
-					}
-					d := descriptor(t, ep.deviceType)
-					attach := func() {
-						ep.attach(b, []contract.ClusterServer{d})
-						if hostProvider && !ep.provide(b, func() []uint16 { return []uint16{42} }) {
-							t.Fatal("the host's provider was not installed")
+					inBubble(t, func(t *testing.T) {
+						b, err := New(withBridgedEndpoint, mdns.NewNoop(), Config{Listen: "127.0.0.1:0"}, nil)
+						if err != nil {
+							t.Fatalf("New: %v", err)
 						}
-					}
-					if !afterStart {
-						attach()
-					}
-					if err := b.Start(context.Background()); err != nil {
-						t.Fatalf("Start: %v", err)
-					}
-					t.Cleanup(func() { _ = b.Stop(context.Background()) })
-					if afterStart {
-						attach()
-					}
-					want := ep.want
-					if hostProvider {
-						want = []uint16{42}
-					}
-					v, ok := d.MatterRead(0x0003)
-					got, _ := v.([]uint16)
-					if !ok || !slices.Equal(got, want) {
-						t.Errorf("PartsList = %v (ok %v), want %v", v, ok, want)
-					}
+						serveInMemory(t, b)
+						d := descriptor(t, ep.deviceType)
+						attach := func() {
+							ep.attach(b, []contract.ClusterServer{d})
+							if hostProvider && !ep.provide(b, func() []uint16 { return []uint16{42} }) {
+								t.Fatal("the host's provider was not installed")
+							}
+						}
+						if !afterStart {
+							attach()
+						}
+						if err := b.Start(context.Background()); err != nil {
+							t.Fatalf("Start: %v", err)
+						}
+						t.Cleanup(func() { _ = b.Stop(context.Background()) })
+						if afterStart {
+							attach()
+						}
+						want := ep.want
+						if hostProvider {
+							want = []uint16{42}
+						}
+						v, ok := d.MatterRead(0x0003)
+						got, _ := v.([]uint16)
+						if !ok || !slices.Equal(got, want) {
+							t.Errorf("PartsList = %v (ok %v), want %v", v, ok, want)
+						}
+					})
 				})
 			}
 		}
@@ -246,46 +255,48 @@ func TestStopOfAnUnstartedBridgeClosesWhatItHolds(t *testing.T) {
 		}
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			adv := &closeCountingAdvertiser{Noop: mdns.NewNoop()}
-			cfg := Config{Listen: "127.0.0.1:0"}
-			if failedStart {
-				cfg.Listen = "999.999.999.999:5540"
-			}
-			b, err := New(wbEmptySnapshotter, adv, cfg, nil)
-			if err != nil {
-				t.Fatalf("New: %v", err)
-			}
-			w := NewCommissioningWindow()
-			b.AttachCommissioningWindow(w)
-			ctx := context.Background()
-			if err := b.AnnounceCommissioning(ctx, CommissioningAdvertisement{Discriminator: 3840, VendorID: 0xFFF1, ProductID: 0x8000, CommissioningMode: 1}); err != nil {
-				t.Fatalf("AnnounceCommissioning: %v", err)
-			}
-			if err := w.OpenOwnWindow(ctx, time.Hour); err != nil {
-				t.Fatalf("OpenOwnWindow: %v", err)
-			}
-			if failedStart {
-				if err := b.Start(ctx); err == nil {
-					t.Fatal("Start on an unresolvable address succeeded")
+			inBubble(t, func(t *testing.T) {
+				adv := &closeCountingAdvertiser{Noop: mdns.NewNoop()}
+				cfg := Config{Listen: "127.0.0.1:0"}
+				if failedStart {
+					cfg.Listen = "999.999.999.999:5540"
 				}
-			}
-			for range 2 {
-				if err := b.Stop(ctx); err != nil {
-					t.Fatalf("Stop: %v", err)
+				b, err := New(wbEmptySnapshotter, adv, cfg, nil)
+				if err != nil {
+					t.Fatalf("New: %v", err)
 				}
-			}
-			if got := adv.closed.Load(); got != 1 {
-				t.Errorf("advertiser Close calls after two Stops = %d, want 1", got)
-			}
-			if active := adv.Active(); len(active) != 0 {
-				t.Errorf("records still published after Stop: %d", len(active))
-			}
-			if w.IsOpen() {
-				t.Error("the commissioning window is open after Stop")
-			}
-			if err := w.OpenOwnWindow(ctx, time.Hour); !errors.Is(err, ErrStopped) {
-				t.Errorf("OpenOwnWindow after Stop: %v, want ErrStopped", err)
-			}
+				w := NewCommissioningWindow()
+				b.AttachCommissioningWindow(w)
+				ctx := context.Background()
+				if err := b.AnnounceCommissioning(ctx, CommissioningAdvertisement{Discriminator: 3840, VendorID: 0xFFF1, ProductID: 0x8000, CommissioningMode: 1}); err != nil {
+					t.Fatalf("AnnounceCommissioning: %v", err)
+				}
+				if err := w.OpenOwnWindow(ctx, time.Hour); err != nil {
+					t.Fatalf("OpenOwnWindow: %v", err)
+				}
+				if failedStart {
+					if err := b.Start(ctx); err == nil {
+						t.Fatal("Start on an unresolvable address succeeded")
+					}
+				}
+				for range 2 {
+					if err := b.Stop(ctx); err != nil {
+						t.Fatalf("Stop: %v", err)
+					}
+				}
+				if got := adv.closed.Load(); got != 1 {
+					t.Errorf("advertiser Close calls after two Stops = %d, want 1", got)
+				}
+				if active := adv.Active(); len(active) != 0 {
+					t.Errorf("records still published after Stop: %d", len(active))
+				}
+				if w.IsOpen() {
+					t.Error("the commissioning window is open after Stop")
+				}
+				if err := w.OpenOwnWindow(ctx, time.Hour); !errors.Is(err, ErrStopped) {
+					t.Errorf("OpenOwnWindow after Stop: %v, want ErrStopped", err)
+				}
+			})
 		})
 	}
 }
@@ -335,43 +346,47 @@ func TestStopLeavesNoPASECloseTimer(t *testing.T) {
 	t.Parallel()
 	t.Run("CommissioningComplete before Stop", func(t *testing.T) {
 		t.Parallel()
-		b, mgr, clk := paseCloseBridge(t)
-		after := &im.AfterResponse{}
-		ctx := im.WithAfterResponse(context.Background(), after)
-		b.closePASESessionsOnCommissioningComplete(ctx, commissioningCompleteAnswer(mattercore.CommissioningErrorOK))
-		if got := openPASESessions(mgr); got != 0 {
-			t.Fatalf("PASE sessions after CommissioningComplete = %d, want 0", got)
-		}
-		after.Run()
-		if got := clk.Pending(); got != 0 {
-			t.Fatalf("timers armed after the response = %d, want 0", got)
-		}
-		if err := b.Stop(context.Background()); err != nil {
-			t.Fatalf("Stop: %v", err)
-		}
-		if got := clk.Pending(); got != 0 {
-			t.Errorf("timers armed after Stop = %d, want 0", got)
-		}
+		inBubble(t, func(t *testing.T) {
+			b, mgr, clk := paseCloseBridge(t)
+			after := &im.AfterResponse{}
+			ctx := im.WithAfterResponse(context.Background(), after)
+			b.closePASESessionsOnCommissioningComplete(ctx, commissioningCompleteAnswer(mattercore.CommissioningErrorOK))
+			if got := openPASESessions(mgr); got != 0 {
+				t.Fatalf("PASE sessions after CommissioningComplete = %d, want 0", got)
+			}
+			after.Run()
+			if got := clk.Pending(); got != 0 {
+				t.Fatalf("timers armed after the response = %d, want 0", got)
+			}
+			if err := b.Stop(context.Background()); err != nil {
+				t.Fatalf("Stop: %v", err)
+			}
+			if got := clk.Pending(); got != 0 {
+				t.Errorf("timers armed after Stop = %d, want 0", got)
+			}
+		})
 	})
 	t.Run("response sent after Stop", func(t *testing.T) {
 		t.Parallel()
-		b, mgr, clk := paseCloseBridge(t)
-		after := &im.AfterResponse{}
-		ctx := im.WithAfterResponse(context.Background(), after)
-		var closings atomic.Int32
-		if ids := b.closePASESessions(ctx, func([]uint16) { closings.Add(1) }); len(ids) != 1 {
-			t.Fatalf("closePASESessions named %v, want one session", ids)
-		}
-		if err := b.Stop(context.Background()); err != nil {
-			t.Fatalf("Stop: %v", err)
-		}
-		after.Run()
-		if got := clk.Pending(); got != 0 {
-			t.Errorf("timers armed after Stop = %d, want 0", got)
-		}
-		if got, open := closings.Load(), openPASESessions(mgr); got != 1 || open != 0 {
-			t.Errorf("after the response: %d closes run, %d PASE sessions open; want 1 and 0", got, open)
-		}
+		inBubble(t, func(t *testing.T) {
+			b, mgr, clk := paseCloseBridge(t)
+			after := &im.AfterResponse{}
+			ctx := im.WithAfterResponse(context.Background(), after)
+			var closings atomic.Int32
+			if ids := b.closePASESessions(ctx, func([]uint16) { closings.Add(1) }); len(ids) != 1 {
+				t.Fatalf("closePASESessions named %v, want one session", ids)
+			}
+			if err := b.Stop(context.Background()); err != nil {
+				t.Fatalf("Stop: %v", err)
+			}
+			after.Run()
+			if got := clk.Pending(); got != 0 {
+				t.Errorf("timers armed after Stop = %d, want 0", got)
+			}
+			if got, open := closings.Load(), openPASESessions(mgr); got != 1 || open != 0 {
+				t.Errorf("after the response: %d closes run, %d PASE sessions open; want 1 and 0", got, open)
+			}
+		})
 	})
 }
 
@@ -382,26 +397,29 @@ func TestStopLeavesNoPASECloseTimer(t *testing.T) {
 // served (review II, R2-P6-api-0611).
 func TestStrictValidationSetAfterStartJudgesEveryEndpointAsAdded(t *testing.T) {
 	t.Parallel()
-	b, err := New(wbEmptySnapshotter, mdns.NewNoop(), Config{Listen: "127.0.0.1:0"}, nil)
-	if err != nil {
-		t.Fatalf("New: %v", err)
-	}
-	if err := b.Start(context.Background()); err != nil {
-		t.Fatalf("Start: %v", err)
-	}
-	t.Cleanup(func() { _ = b.Stop(context.Background()) })
-	if len(b.DeviceTypeViolations()) == 0 {
-		t.Fatal("the served topology violates nothing: the scenario needs a violation on a served endpoint")
-	}
-	served := b.Topology()
-	b.SetDeviceTypeValidation(endpoint.DeviceTypeValidationStrict)
-	var refusal *endpoint.DeviceTypeConformanceError
-	if err := b.Reassemble(context.Background()); !errors.As(err, &refusal) {
-		t.Fatalf("Reassemble of the unchanged topology under strict set after Start: %v, want a DeviceTypeConformanceError", err)
-	}
-	if b.Topology() != served {
-		t.Error("the refused topology replaced the served one")
-	}
+	inBubble(t, func(t *testing.T) {
+		b, err := New(wbEmptySnapshotter, mdns.NewNoop(), Config{Listen: "127.0.0.1:0"}, nil)
+		if err != nil {
+			t.Fatalf("New: %v", err)
+		}
+		serveInMemory(t, b)
+		if err := b.Start(context.Background()); err != nil {
+			t.Fatalf("Start: %v", err)
+		}
+		t.Cleanup(func() { _ = b.Stop(context.Background()) })
+		if len(b.DeviceTypeViolations()) == 0 {
+			t.Fatal("the served topology violates nothing: the scenario needs a violation on a served endpoint")
+		}
+		served := b.Topology()
+		b.SetDeviceTypeValidation(endpoint.DeviceTypeValidationStrict)
+		var refusal *endpoint.DeviceTypeConformanceError
+		if err := b.Reassemble(context.Background()); !errors.As(err, &refusal) {
+			t.Fatalf("Reassemble of the unchanged topology under strict set after Start: %v, want a DeviceTypeConformanceError", err)
+		}
+		if b.Topology() != served {
+			t.Error("the refused topology replaced the served one")
+		}
+	})
 }
 
 // TestReassembleQueuedAcrossStopTakesNoSnapshot: a Reassemble that waited
@@ -409,38 +427,41 @@ func TestStrictValidationSetAfterStartJudgesEveryEndpointAsAdded(t *testing.T) {
 // without calling the host's Snapshotter (review II, R2-P6-conc-0603).
 func TestReassembleQueuedAcrossStopTakesNoSnapshot(t *testing.T) {
 	t.Parallel()
-	var calls atomic.Int32
-	firstSnapped, releaseFirst := make(chan struct{}), make(chan struct{})
-	snap := func(ctx context.Context) (*endpoint.Topology, error) {
-		if calls.Add(1) == 2 { // the first Reassemble; 1 is Start's
-			close(firstSnapped)
-			<-releaseFirst
+	inBubble(t, func(t *testing.T) {
+		var calls atomic.Int32
+		firstSnapped, releaseFirst := make(chan struct{}), make(chan struct{})
+		snap := func(ctx context.Context) (*endpoint.Topology, error) {
+			if calls.Add(1) == 2 { // the first Reassemble; 1 is Start's
+				close(firstSnapped)
+				<-releaseFirst
+			}
+			return wbEmptySnapshotter(ctx)
 		}
-		return wbEmptySnapshotter(ctx)
-	}
-	b, err := New(snap, mdns.NewNoop(), Config{Listen: "127.0.0.1:0"}, nil)
-	if err != nil {
-		t.Fatalf("New: %v", err)
-	}
-	if err := b.Start(context.Background()); err != nil {
-		t.Fatalf("Start: %v", err)
-	}
-	firstDone, secondDone := make(chan error, 1), make(chan error, 1)
-	go func() { firstDone <- b.Reassemble(context.Background()) }()
-	<-firstSnapped
-	second := &doneWatchingContext{Context: context.Background(), asked: make(chan struct{})}
-	go func() { secondDone <- b.Reassemble(second) }()
-	<-second.asked // waiting for the slot
-	if err := b.Stop(context.Background()); err != nil {
-		t.Fatalf("Stop: %v", err)
-	}
-	close(releaseFirst)
-	for i, done := range []chan error{firstDone, secondDone} {
-		if err := <-done; !errors.Is(err, ErrNotStarted) {
-			t.Errorf("Reassemble %d across Stop: %v, want ErrNotStarted", i+1, err)
+		b, err := New(snap, mdns.NewNoop(), Config{Listen: "127.0.0.1:0"}, nil)
+		if err != nil {
+			t.Fatalf("New: %v", err)
 		}
-	}
-	if got := calls.Load(); got != 2 {
-		t.Errorf("snapshots taken = %d, want 2 (the queued Reassemble takes none)", got)
-	}
+		serveInMemory(t, b)
+		if err := b.Start(context.Background()); err != nil {
+			t.Fatalf("Start: %v", err)
+		}
+		firstDone, secondDone := make(chan error, 1), make(chan error, 1)
+		go func() { firstDone <- b.Reassemble(context.Background()) }()
+		<-firstSnapped
+		second := &doneWatchingContext{Context: context.Background(), asked: make(chan struct{})}
+		go func() { secondDone <- b.Reassemble(second) }()
+		<-second.asked // waiting for the slot
+		if err := b.Stop(context.Background()); err != nil {
+			t.Fatalf("Stop: %v", err)
+		}
+		close(releaseFirst)
+		for i, done := range []chan error{firstDone, secondDone} {
+			if err := <-done; !errors.Is(err, ErrNotStarted) {
+				t.Errorf("Reassemble %d across Stop: %v, want ErrNotStarted", i+1, err)
+			}
+		}
+		if got := calls.Load(); got != 2 {
+			t.Errorf("snapshots taken = %d, want 2 (the queued Reassemble takes none)", got)
+		}
+	})
 }

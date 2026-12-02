@@ -33,20 +33,22 @@ func (c *endNotingConn) NoteSessionsEnded()  { c.ended.Add(1) }
 // listener's bound. A connection that still carries a session is not told.
 func TestLastSessionEndTellsTheConnection(t *testing.T) {
 	t.Parallel()
-	b := newStartedBridgeWithSnapshotter(t, wbEmptySnapshotter)
-	c := &endNotingConn{}
-	route := b.routeFor(c)
-	b.bindSessionRoute(0x0901, route)
-	b.bindSessionRoute(0x0902, route)
-	b.holdHandshake(route, onExchange(1), false) // a Sigma1 in flight
-	b.unbindSessionRoute(0x0901)
-	if n := c.ended.Load(); n != 0 {
-		t.Fatalf("told %d times with a session still bound, want 0", n)
-	}
-	b.unbindSessionRoute(0x0902)
-	if n := c.ended.Load(); n != 1 {
-		t.Fatalf("told %d times after the last session went with a handshake in flight, want 1", n)
-	}
+	inBubble(t, func(t *testing.T) {
+		b := newStartedBridgeWithSnapshotter(t, wbEmptySnapshotter)
+		c := &endNotingConn{}
+		route := b.routeFor(c)
+		b.bindSessionRoute(0x0901, route)
+		b.bindSessionRoute(0x0902, route)
+		b.holdHandshake(route, onExchange(1), false) // a Sigma1 in flight
+		b.unbindSessionRoute(0x0901)
+		if n := c.ended.Load(); n != 0 {
+			t.Fatalf("told %d times with a session still bound, want 0", n)
+		}
+		b.unbindSessionRoute(0x0902)
+		if n := c.ended.Load(); n != 1 {
+			t.Fatalf("told %d times after the last session went with a handshake in flight, want 1", n)
+		}
+	})
 }
 
 // TestBusyPaseRequestsRecordOneRingEventPerClaim (R3-bound-3451): while a
@@ -56,49 +58,51 @@ func TestLastSessionEndTellsTheConnection(t *testing.T) {
 // (a seeded one here) out. A new claim records its own busy event again.
 func TestBusyPaseRequestsRecordOneRingEventPerClaim(t *testing.T) {
 	t.Parallel()
-	b := newStartedBridgeWithSnapshotter(t, wbEmptySnapshotter)
-	ring := diagevent.NewRing(16)
-	b.AttachDiagnosticEvents(ring)
-	ring.Record(diagevent.Event{Kind: diagevent.KindSession, Message: "seeded"})
-	if b.claimPase(HandshakeKey{InitiatorNodeID: 0x1111, ExchangeID: 1}) != paseClaimTaken {
-		t.Fatal("the first claim was not taken")
-	}
-	busy := func() int {
-		n := 0
-		for _, e := range b.DiagnosticEvents() {
-			if e.Kind == diagevent.KindPairing {
-				n++
+	inBubble(t, func(t *testing.T) {
+		b := newStartedBridgeWithSnapshotter(t, wbEmptySnapshotter)
+		ring := diagevent.NewRing(16)
+		b.AttachDiagnosticEvents(ring)
+		ring.Record(diagevent.Event{Kind: diagevent.KindSession, Message: "seeded"})
+		if b.claimPase(HandshakeKey{InitiatorNodeID: 0x1111, ExchangeID: 1}) != paseClaimTaken {
+			t.Fatal("the first claim was not taken")
+		}
+		busy := func() int {
+			n := 0
+			for _, e := range b.DiagnosticEvents() {
+				if e.Kind == diagevent.KindPairing {
+					n++
+				}
+			}
+			return n
+		}
+		for i := range 300 {
+			hdr := &message.Header{MessageCounter: uint32(i + 1), HasSourceNodeID: true, SourceNodeID: 0x2222}
+			if err := b.dispatchPase(loopbackSrc(), hdr, scProto(mrp.SCOpcodePBKDFParamRequest, uint16(100+i), false, 0), nil); err != nil {
+				t.Fatal(err)
 			}
 		}
-		return n
-	}
-	for i := range 300 {
-		hdr := &message.Header{MessageCounter: uint32(i + 1), HasSourceNodeID: true, SourceNodeID: 0x2222}
-		if err := b.dispatchPase(loopbackSrc(), hdr, scProto(mrp.SCOpcodePBKDFParamRequest, uint16(100+i), false, 0), nil); err != nil {
+		seeded := false
+		for _, e := range b.DiagnosticEvents() {
+			seeded = seeded || e.Message == "seeded"
+		}
+		if !seeded {
+			t.Fatal("300 busy PBKDFParamRequests pushed the seeded event out of the ring")
+		}
+		if n := busy(); n != 1 {
+			t.Fatalf("ring holds %d busy events for one claim, want 1", n)
+		}
+		b.releasePaseInFlight(HandshakeKey{InitiatorNodeID: 0x1111, ExchangeID: 1})
+		if b.claimPase(HandshakeKey{InitiatorNodeID: 0x3333, ExchangeID: 2}) != paseClaimTaken {
+			t.Fatal("the second claim was not taken")
+		}
+		hdr := &message.Header{MessageCounter: 1000, HasSourceNodeID: true, SourceNodeID: 0x2222}
+		if err := b.dispatchPase(loopbackSrc(), hdr, scProto(mrp.SCOpcodePBKDFParamRequest, 999, false, 0), nil); err != nil {
 			t.Fatal(err)
 		}
-	}
-	seeded := false
-	for _, e := range b.DiagnosticEvents() {
-		seeded = seeded || e.Message == "seeded"
-	}
-	if !seeded {
-		t.Fatal("300 busy PBKDFParamRequests pushed the seeded event out of the ring")
-	}
-	if n := busy(); n != 1 {
-		t.Fatalf("ring holds %d busy events for one claim, want 1", n)
-	}
-	b.releasePaseInFlight(HandshakeKey{InitiatorNodeID: 0x1111, ExchangeID: 1})
-	if b.claimPase(HandshakeKey{InitiatorNodeID: 0x3333, ExchangeID: 2}) != paseClaimTaken {
-		t.Fatal("the second claim was not taken")
-	}
-	hdr := &message.Header{MessageCounter: 1000, HasSourceNodeID: true, SourceNodeID: 0x2222}
-	if err := b.dispatchPase(loopbackSrc(), hdr, scProto(mrp.SCOpcodePBKDFParamRequest, 999, false, 0), nil); err != nil {
-		t.Fatal(err)
-	}
-	if n := busy(); n != 2 {
-		t.Fatalf("ring holds %d busy events after a busy request of a second claim, want 2", n)
-	}
+		if n := busy(); n != 2 {
+			t.Fatalf("ring holds %d busy events after a busy request of a second claim, want 2", n)
+		}
+	})
 }
 
 // resumedBetweenHandler answers Sigma3 with success, establishing sid; the
@@ -127,29 +131,31 @@ func (h resumedBetweenHandler) establishedSession() (uint16, bool) {
 // fabric, where that fabric's RetrieveLogs shows it.
 func TestSigma3EventNamesTheSessionItsStepEstablished(t *testing.T) {
 	t.Parallel()
-	const sid, other = 0x4242, 0x5151
-	r := newUnsecuredRig(t)
-	ring := diagevent.NewRing(16)
-	r.b.AttachDiagnosticEvents(ring)
-	r.b.mu.Lock()
-	r.b.sessions = sessionTable{sid: {3, 0x1234}, other: {5, 0x5678}}
-	r.b.mu.Unlock()
-	r.b.AttachCaseHandler(resumedBetweenHandler{sid: sid, other: other, reads: new(atomic.Int32)})
-	hdr, proto := r.request(mrp.SCOpcodeSigma1, 0x5009)
-	if err := r.b.dispatchSecureChannel(r.peer.LocalAddr(), hdr, proto, []byte{0x15, 0x18}); err != nil {
-		t.Fatalf("Sigma1: %v", err)
-	}
-	hdr, proto = r.request(mrp.SCOpcodeSigma3, 0x5009)
-	if err := r.b.dispatchSecureChannel(r.peer.LocalAddr(), hdr, proto, []byte{0x15, 0x18}); err != nil {
-		t.Fatalf("Sigma3: %v", err)
-	}
-	evs := sessionEvents(ring)
-	if len(evs) != 1 {
-		t.Fatalf("%d session events, want 1: %+v", len(evs), evs)
-	}
-	if got := evs[0].Detail[diagevent.DetailFabricIndex]; got != "3" {
-		t.Errorf("the Sigma3's event names fabric %q, want the established session's fabric 3", got)
-	}
+	inBubble(t, func(t *testing.T) {
+		const sid, other = 0x4242, 0x5151
+		r := newUnsecuredRig(t)
+		ring := diagevent.NewRing(16)
+		r.b.AttachDiagnosticEvents(ring)
+		r.b.mu.Lock()
+		r.b.sessions = sessionTable{sid: {3, 0x1234}, other: {5, 0x5678}}
+		r.b.mu.Unlock()
+		r.b.AttachCaseHandler(resumedBetweenHandler{sid: sid, other: other, reads: new(atomic.Int32)})
+		hdr, proto := r.request(mrp.SCOpcodeSigma1, 0x5009)
+		if err := r.b.dispatchSecureChannel(r.peer.LocalAddr(), hdr, proto, []byte{0x15, 0x18}); err != nil {
+			t.Fatalf("Sigma1: %v", err)
+		}
+		hdr, proto = r.request(mrp.SCOpcodeSigma3, 0x5009)
+		if err := r.b.dispatchSecureChannel(r.peer.LocalAddr(), hdr, proto, []byte{0x15, 0x18}); err != nil {
+			t.Fatalf("Sigma3: %v", err)
+		}
+		evs := sessionEvents(ring)
+		if len(evs) != 1 {
+			t.Fatalf("%d session events, want 1: %+v", len(evs), evs)
+		}
+		if got := evs[0].Detail[diagevent.DetailFabricIndex]; got != "3" {
+			t.Errorf("the Sigma3's event names fabric %q, want the established session's fabric 3", got)
+		}
+	})
 }
 
 // TestRemovedFabricsEventsAreNotServedToItsIndexsNextHolder
@@ -162,39 +168,41 @@ func TestSigma3EventNamesTheSessionItsStepEstablished(t *testing.T) {
 // event carries the removed index; another fabric's event keeps its own.
 func TestRemovedFabricsEventsAreNotServedToItsIndexsNextHolder(t *testing.T) {
 	t.Parallel()
-	b := newStartedBridgeWithSnapshotter(t, wbEmptySnapshotter)
-	ring := diagevent.NewRing(16)
-	b.AttachDiagnosticEvents(ring)
-	ring.Record(diagevent.Event{Kind: diagevent.KindSession, Message: "fabric A's session", Detail: map[string]string{
-		diagevent.DetailPeer: "[fd00::a]:5540", diagevent.DetailSessionID: "17", diagevent.DetailFabricIndex: "2",
-	}})
-	ring.Record(diagevent.Event{Kind: diagevent.KindSession, Message: "fabric C's session", Detail: map[string]string{
-		diagevent.DetailPeer: "[fd00::c]:5540", diagevent.DetailSessionID: "18", diagevent.DetailFabricIndex: "3",
-	}})
+	inBubble(t, func(t *testing.T) {
+		b := newStartedBridgeWithSnapshotter(t, wbEmptySnapshotter)
+		ring := diagevent.NewRing(16)
+		b.AttachDiagnosticEvents(ring)
+		ring.Record(diagevent.Event{Kind: diagevent.KindSession, Message: "fabric A's session", Detail: map[string]string{
+			diagevent.DetailPeer: "[fd00::a]:5540", diagevent.DetailSessionID: "17", diagevent.DetailFabricIndex: "2",
+		}})
+		ring.Record(diagevent.Event{Kind: diagevent.KindSession, Message: "fabric C's session", Detail: map[string]string{
+			diagevent.DetailPeer: "[fd00::c]:5540", diagevent.DetailSessionID: "18", diagevent.DetailFabricIndex: "3",
+		}})
 
-	b.EmitFabricRemoved(2) // fabric A goes; index 2 is free for reuse
+		b.EmitFabricRemoved(2) // fabric A goes; index 2 is free for reuse
 
-	// Fabric B is given index 2 and records its own session.
-	ring.Record(diagevent.Event{Kind: diagevent.KindSession, Message: "fabric B's session", Detail: map[string]string{
-		diagevent.DetailPeer: "[fd00::b]:5540", diagevent.DetailSessionID: "19", diagevent.DetailFabricIndex: "2",
-	}})
+		// Fabric B is given index 2 and records its own session.
+		ring.Record(diagevent.Event{Kind: diagevent.KindSession, Message: "fabric B's session", Detail: map[string]string{
+			diagevent.DetailPeer: "[fd00::b]:5540", diagevent.DetailSessionID: "19", diagevent.DetailFabricIndex: "2",
+		}})
 
-	var own []string
-	keptC := false
-	for _, e := range ring.Snapshot() {
-		if e.Detail[diagevent.DetailFabricIndex] == "2" {
-			own = append(own, e.Message+" peer="+e.Detail[diagevent.DetailPeer])
+		var own []string
+		keptC := false
+		for _, e := range ring.Snapshot() {
+			if e.Detail[diagevent.DetailFabricIndex] == "2" {
+				own = append(own, e.Message+" peer="+e.Detail[diagevent.DetailPeer])
+			}
+			if e.Message == "fabric C's session" && e.Detail[diagevent.DetailFabricIndex] == "3" {
+				keptC = true
+			}
 		}
-		if e.Message == "fabric C's session" && e.Detail[diagevent.DetailFabricIndex] == "3" {
-			keptC = true
+		if len(own) != 1 || own[0] != "fabric B's session peer=[fd00::b]:5540" {
+			t.Fatalf("fabric B (index 2) reads as its own %q, want only its own session", own)
 		}
-	}
-	if len(own) != 1 || own[0] != "fabric B's session peer=[fd00::b]:5540" {
-		t.Fatalf("fabric B (index 2) reads as its own %q, want only its own session", own)
-	}
-	if !keptC {
-		t.Fatal("removing fabric 2 changed fabric 3's event")
-	}
+		if !keptC {
+			t.Fatal("removing fabric 2 changed fabric 3's event")
+		}
+	})
 }
 
 // TestFabricEventsRecordedBeforeTheDeferredCloseLeaveTheRing (R3-sec-3403,

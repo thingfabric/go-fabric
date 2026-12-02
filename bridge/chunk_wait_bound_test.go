@@ -12,6 +12,7 @@ import (
 
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
+	"thingfabric.dev/go-fabric/internal/memnet"
 	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/tlv"
 	"thingfabric.dev/go-fabric/transport/message"
@@ -27,7 +28,7 @@ import (
 // session and its address.
 type chunkWaitPeer struct {
 	id   uint16
-	conn *net.UDPConn
+	conn deadlineConn
 	sess *channel.Session
 	addr *net.UDPAddr
 }
@@ -48,12 +49,12 @@ func (l pasePeersLookup) IsPASE(id uint16) (pase, ok bool) {
 
 // chunkWaitPeers wires one PASE session per id onto b, each with its own
 // peer socket.
-func chunkWaitPeers(t *testing.T, b *Bridge, ids ...uint16) []chunkWaitPeer {
+func chunkWaitPeers(t *testing.T, b *Bridge, n *memnet.Network, ids ...uint16) []chunkWaitPeer {
 	t.Helper()
 	lookup := pasePeersLookup{}
 	peers := make([]chunkWaitPeer, 0, len(ids))
 	for _, id := range ids {
-		conn, peerSess, addr := chunkTestPeer(t, b, id)
+		conn, peerSess, addr := chunkTestPeer(t, b, n, id)
 		b.mu.RLock()
 		bridgeSess, ok := b.sessions.Lookup(id)
 		b.mu.RUnlock()
@@ -97,42 +98,44 @@ func wildcardRead(t *testing.T, p chunkWaitPeer, exchange uint16) []byte {
 // budget until its wait ended, so one peer could fill the budget.
 func TestChunkWaitsOfOneSessionAreBounded(t *testing.T) {
 	t.Parallel()
-	b := newStartedBridgeWithSnapshotter(t, manyTempSensorsSnapshotterForTest())
-	b.chunkStatusResponseTimeoutOverride = time.Minute // only the bound can answer in time
-	peers := chunkWaitPeers(t, b, 61, 62)
-	a, other := peers[0], peers[1]
+	inBubble(t, func(t *testing.T) {
+		b, nw := newStartedBridgeWithSnapshotterNet(t, manyTempSensorsSnapshotterForTest())
+		b.chunkStatusResponseTimeoutOverride = time.Minute // only the bound can answer in time
+		peers := chunkWaitPeers(t, b, nw, 61, 62)
+		a, other := peers[0], peers[1]
 
-	const extra = 2
-	for i := range maxChunkWaitsPerSession + extra {
-		sendToBridge(t, b, a, wildcardRead(t, a, uint16(0x3100+i)))
-	}
-	var parked, busy int
-	for range maxChunkWaitsPerSession + extra {
-		proto, body, ok := readOneIMDatagram(t, a.conn, a.sess, 3*time.Second)
-		if !ok {
-			break
+		const extra = 2
+		for i := range maxChunkWaitsPerSession + extra {
+			sendToBridge(t, b, a, wildcardRead(t, a, uint16(0x3100+i)))
 		}
-		switch proto.Opcode {
-		case im.OpcodeReportData:
-			parked++
-		case im.OpcodeStatusResponse:
-			if got := decodeStatusResponsePayload(t, body); got != im.StatusBusy {
-				t.Errorf("the read beyond the bound was answered %v, want Busy", got)
+		var parked, busy int
+		for range maxChunkWaitsPerSession + extra {
+			proto, body, ok := readOneIMDatagram(t, a.conn, a.sess, 3*time.Second)
+			if !ok {
+				break
 			}
-			busy++
-		default:
-			t.Errorf("unexpected opcode %#x", proto.Opcode)
+			switch proto.Opcode {
+			case im.OpcodeReportData:
+				parked++
+			case im.OpcodeStatusResponse:
+				if got := decodeStatusResponsePayload(t, body); got != im.StatusBusy {
+					t.Errorf("the read beyond the bound was answered %v, want Busy", got)
+				}
+				busy++
+			default:
+				t.Errorf("unexpected opcode %#x", proto.Opcode)
+			}
 		}
-	}
-	if parked != maxChunkWaitsPerSession || busy != extra {
-		t.Fatalf("session %d: %d reads parked on their first chunk and %d answered Busy; want %d and %d", a.id, parked, busy, maxChunkWaitsPerSession, extra)
-	}
+		if parked != maxChunkWaitsPerSession || busy != extra {
+			t.Fatalf("session %d: %d reads parked on their first chunk and %d answered Busy; want %d and %d", a.id, parked, busy, maxChunkWaitsPerSession, extra)
+		}
 
-	sendToBridge(t, b, other, wildcardRead(t, other, 0x3200))
-	proto, _, ok := readOneIMDatagram(t, other.conn, other.sess, 3*time.Second)
-	if !ok || proto.Opcode != im.OpcodeReportData {
-		t.Fatalf("session %d's read was not answered with a ReportData (got=%v opcode %#x)", other.id, ok, proto.Opcode)
-	}
+		sendToBridge(t, b, other, wildcardRead(t, other, 0x3200))
+		proto, _, ok := readOneIMDatagram(t, other.conn, other.sess, 3*time.Second)
+		if !ok || proto.Opcode != im.OpcodeReportData {
+			t.Fatalf("session %d's read was not answered with a ReportData (got=%v opcode %#x)", other.id, ok, proto.Opcode)
+		}
+	})
 }
 
 // TestStopEndsPendingChunkWaits: Stop cancels the handler context, and a
@@ -140,103 +143,109 @@ func TestChunkWaitsOfOneSessionAreBounded(t *testing.T) {
 // for the handlers in flight no longer runs out the chunk bound.
 func TestStopEndsPendingChunkWaits(t *testing.T) {
 	t.Parallel()
-	b := newStartedBridgeWithSnapshotter(t, manyTempSensorsSnapshotterForTest())
-	b.chunkStatusResponseTimeoutOverride = time.Minute
-	a := chunkWaitPeers(t, b, 63)[0]
-	for i := range 2 {
-		sendToBridge(t, b, a, wildcardRead(t, a, uint16(0x3300+i)))
-	}
-	for range 2 {
-		if _, _, ok := readOneIMDatagram(t, a.conn, a.sess, 3*time.Second); !ok {
-			t.Fatal("a read's first chunk did not reach the peer")
+	inBubble(t, func(t *testing.T) {
+		b, nw := newStartedBridgeWithSnapshotterNet(t, manyTempSensorsSnapshotterForTest())
+		b.chunkStatusResponseTimeoutOverride = time.Minute
+		a := chunkWaitPeers(t, b, nw, 63)[0]
+		for i := range 2 {
+			sendToBridge(t, b, a, wildcardRead(t, a, uint16(0x3300+i)))
 		}
-	}
+		for range 2 {
+			if _, _, ok := readOneIMDatagram(t, a.conn, a.sess, 3*time.Second); !ok {
+				t.Fatal("a read's first chunk did not reach the peer")
+			}
+		}
 
-	stopCtx, stopCancel := context.WithTimeout(t.Context(), 30*time.Second)
-	defer stopCancel()
-	stopped := make(chan error, 1)
-	go func() { stopped <- b.Stop(stopCtx) }()
-	wait, cancel := context.WithTimeout(t.Context(), 5*time.Second)
-	defer cancel()
-	select {
-	case err := <-stopped:
-		if err != nil {
-			t.Errorf("Stop: %v", err)
+		stopCtx, stopCancel := context.WithTimeout(t.Context(), 30*time.Second)
+		defer stopCancel()
+		stopped := make(chan error, 1)
+		go func() { stopped <- b.Stop(stopCtx) }()
+		wait, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+		defer cancel()
+		select {
+		case err := <-stopped:
+			if err != nil {
+				t.Errorf("Stop: %v", err)
+			}
+		case <-wait.Done():
+			t.Fatal("Stop still waits after 5 s on handlers parked on unanswered chunks")
 		}
-	case <-wait.Done():
-		t.Fatal("Stop still waits after 5 s on handlers parked on unanswered chunks")
-	}
+	})
 }
 
 // TestSessionCloseEndsItsChunkWaits: the close of a session ends the
 // chunk waits of its handlers at once.
 func TestSessionCloseEndsItsChunkWaits(t *testing.T) {
 	t.Parallel()
-	b := newStartedBridgeWithSnapshotter(t, manyTempSensorsSnapshotterForTest())
-	b.chunkStatusResponseTimeoutOverride = time.Minute
-	a := chunkWaitPeers(t, b, 64)[0]
+	inBubble(t, func(t *testing.T) {
+		b, nw := newStartedBridgeWithSnapshotterNet(t, manyTempSensorsSnapshotterForTest())
+		b.chunkStatusResponseTimeoutOverride = time.Minute
+		a := chunkWaitPeers(t, b, nw, 64)[0]
 
-	done := make(chan error, 1)
-	go func() { done <- b.dispatch(context.Background(), wildcardRead(t, a, 0x3400), a.addr) }()
-	if _, _, ok := readOneIMDatagram(t, a.conn, a.sess, 3*time.Second); !ok {
-		t.Fatal("the read's first chunk did not reach the peer")
-	}
-	b.SessionClosed(a.id)
-
-	wait, cancel := context.WithTimeout(t.Context(), 5*time.Second)
-	defer cancel()
-	select {
-	case err := <-done:
-		if err == nil {
-			t.Error("the read returned nil after its session closed mid-wait; want the abort")
+		done := make(chan error, 1)
+		go func() { done <- b.dispatch(context.Background(), wildcardRead(t, a, 0x3400), a.addr) }()
+		if _, _, ok := readOneIMDatagram(t, a.conn, a.sess, 3*time.Second); !ok {
+			t.Fatal("the read's first chunk did not reach the peer")
 		}
-	case <-wait.Done():
-		t.Fatal("the read still waits for its chunk's answer 5 s after its session closed")
-	}
+		b.SessionClosed(a.id)
+
+		wait, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+		defer cancel()
+		select {
+		case err := <-done:
+			if err == nil {
+				t.Error("the read returned nil after its session closed mid-wait; want the abort")
+			}
+		case <-wait.Done():
+			t.Fatal("the read still waits for its chunk's answer 5 s after its session closed")
+		}
+	})
 }
 
 // TestSubscriptionCloseEndsItsPrimingWait: the close of a subscription
 // still priming ends the wait of the handler streaming its priming report.
 func TestSubscriptionCloseEndsItsPrimingWait(t *testing.T) {
 	t.Parallel()
-	b := newStartedBridgeWithSnapshotter(t, manyTempSensorsSnapshotterForTest())
-	b.chunkStatusResponseTimeoutOverride = time.Minute
-	a := chunkWaitPeers(t, b, 65)[0]
-	mgr := subscription.NewManager(subscription.Config{}, b.SubscriptionReporter(), nil)
-	b.AttachSubscriptionManager(mgr)
+	inBubble(t, func(t *testing.T) {
+		b, nw := newStartedBridgeWithSnapshotterNet(t, manyTempSensorsSnapshotterForTest())
+		b.chunkStatusResponseTimeoutOverride = time.Minute
+		a := chunkWaitPeers(t, b, nw, 65)[0]
+		mgr := subscription.NewManager(subscription.Config{}, b.SubscriptionReporter(), nil)
+		b.AttachSubscriptionManager(mgr)
 
-	enc := tlv.NewEncoder()
-	im.SubscribeRequest{MaxIntervalCeiling: 60, AttributeRequests: []im.ConcreteAttributePath{{}}}.MarshalTLV(enc)
-	payload, err := enc.Bytes()
-	if err != nil {
-		t.Fatalf("SubscribeRequest.MarshalTLV: %v", err)
-	}
-	subscribe := encryptIMFromPeer(t, a.sess, a.id, message.ProtocolHeader{
-		Opcode: im.OpcodeSubscribeRequest, ExchangeID: 0x3500, Initiator: true,
-	}, payload)
-	priming := make(chan error, 1)
-	go func() { priming <- b.dispatch(context.Background(), subscribe, a.addr) }()
-	if _, _, ok := readOneIMDatagram(t, a.conn, a.sess, 3*time.Second); !ok {
-		t.Fatal("the subscription's priming chunk did not reach the peer")
-	}
-	open := mgr.Snapshot()
-	if len(open) != 1 {
-		t.Fatalf("%d subscriptions open, want the priming one", len(open))
-	}
-	if err := mgr.Close(open[0].ID); err != nil {
-		t.Fatalf("Close: %v", err)
-	}
-
-	wait, cancel := context.WithTimeout(t.Context(), 5*time.Second)
-	defer cancel()
-	select {
-	case err := <-priming:
-		if err == nil {
-			t.Error("the priming returned nil after its subscription was closed")
+		enc := tlv.NewEncoder()
+		im.SubscribeRequest{MaxIntervalCeiling: 60, AttributeRequests: []im.ConcreteAttributePath{{}}}.MarshalTLV(enc)
+		payload, err := enc.Bytes()
+		if err != nil {
+			t.Fatalf("SubscribeRequest.MarshalTLV: %v", err)
 		}
-	case <-wait.Done():
-		t.Fatal("the priming still waits 5 s after its subscription was closed")
-	}
+		subscribe := encryptIMFromPeer(t, a.sess, a.id, message.ProtocolHeader{
+			Opcode: im.OpcodeSubscribeRequest, ExchangeID: 0x3500, Initiator: true,
+		}, payload)
+		priming := make(chan error, 1)
+		go func() { priming <- b.dispatch(context.Background(), subscribe, a.addr) }()
+		if _, _, ok := readOneIMDatagram(t, a.conn, a.sess, 3*time.Second); !ok {
+			t.Fatal("the subscription's priming chunk did not reach the peer")
+		}
+		open := mgr.Snapshot()
+		if len(open) != 1 {
+			t.Fatalf("%d subscriptions open, want the priming one", len(open))
+		}
+		if err := mgr.Close(open[0].ID); err != nil {
+			t.Fatalf("Close: %v", err)
+		}
+
+		wait, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+		defer cancel()
+		select {
+		case err := <-priming:
+			if err == nil {
+				t.Error("the priming returned nil after its subscription was closed")
+			}
+		case <-wait.Done():
+			t.Fatal("the priming still waits 5 s after its subscription was closed")
+		}
+	})
 }
 
 // TestReestablishPrimingWaitEnds (review II, R2-P5-write-07): the priming
@@ -263,34 +272,36 @@ func TestReestablishPrimingWaitEnds(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
-			b := newStartedBridge(t)
-			b.chunkStatusResponseTimeoutOverride = time.Minute
-			p := chunkWaitPeers(t, b, 65)[0]
-			target := subTarget{src: p.addr, sessionID: p.id, exchangeID: 0x3500}
-			reports := make([]im.AttributeReport, 200)
-			for i := range reports {
-				reports[i] = im.AttributeReport{
-					Path:  im.ConcreteAttributePath{Endpoint: 1, Cluster: 6, Attribute: uint32(i), HasEndpoint: true, HasCluster: true, HasAttribute: true},
-					Value: im.AttributeValue{Value: uint32(i)},
+			inBubble(t, func(t *testing.T) {
+				b, nw := newStartedBridgeNet(t)
+				b.chunkStatusResponseTimeoutOverride = time.Minute
+				p := chunkWaitPeers(t, b, nw, 65)[0]
+				target := subTarget{src: p.addr, sessionID: p.id, exchangeID: 0x3500}
+				reports := make([]im.AttributeReport, 200)
+				for i := range reports {
+					reports[i] = im.AttributeReport{
+						Path:  im.ConcreteAttributePath{Endpoint: 1, Cluster: 6, Attribute: uint32(i), HasEndpoint: true, HasCluster: true, HasAttribute: true},
+						Value: im.AttributeValue{Value: uint32(i)},
+					}
 				}
-			}
-			chunker := newReportChunker(nil, im.ReportData{HasSubscription: true, SubscriptionID: 9}, reportChunkPayloadBudget, reportChunkHardCap, sliceAttributeReports(reports), nil)
-			done := make(chan error, 1)
-			go func() { done <- b.sendPrimingReport(target, chunker) }()
-			if _, _, ok := readOneIMDatagram(t, p.conn, p.sess, 3*time.Second); !ok {
-				t.Fatal("the priming report's first chunk did not reach the peer")
-			}
-			c.end(b, p.id)
-			wait, stop := context.WithTimeout(t.Context(), 5*time.Second)
-			defer stop()
-			select {
-			case err := <-done:
-				if !errors.Is(err, c.want) {
-					t.Errorf("the priming report ended with %v, want %v", err, c.want)
+				chunker := newReportChunker(nil, im.ReportData{HasSubscription: true, SubscriptionID: 9}, reportChunkPayloadBudget, reportChunkHardCap, sliceAttributeReports(reports), nil)
+				done := make(chan error, 1)
+				go func() { done <- b.sendPrimingReport(target, chunker) }()
+				if _, _, ok := readOneIMDatagram(t, p.conn, p.sess, 3*time.Second); !ok {
+					t.Fatal("the priming report's first chunk did not reach the peer")
 				}
-			case <-wait.Done():
-				t.Fatal("the priming report still waits for its chunk's answer 5 s later")
-			}
+				c.end(b, p.id)
+				wait, stop := context.WithTimeout(t.Context(), 5*time.Second)
+				defer stop()
+				select {
+				case err := <-done:
+					if !errors.Is(err, c.want) {
+						t.Errorf("the priming report ended with %v, want %v", err, c.want)
+					}
+				case <-wait.Done():
+					t.Fatal("the priming report still waits for its chunk's answer 5 s later")
+				}
+			})
 		})
 	}
 }
@@ -303,64 +314,66 @@ func TestReestablishPrimingWaitEnds(t *testing.T) {
 // bound (R2-P6-bound-0809).
 func TestChunkWaitsBoundTheBatchInvoke(t *testing.T) {
 	t.Parallel()
-	b := newStartedBridge(t)
-	for range maxChunkWaitsPerSession {
-		if !b.routing.chunkWaits.claim(paseTestSessionID, 0, 0) {
-			t.Fatal("a claim below the bound was refused")
-		}
-	}
-	claims := func() int {
-		b.routing.chunkWaits.mu.Lock()
-		defer b.routing.chunkWaits.mu.Unlock()
-		return b.routing.chunkWaits.n[paseTestSessionID]
-	}
-	on := im.ConcreteCommandPath{Endpoint: unreliabilityTestEndpoint, Cluster: 0x0006, Command: 0x01, HasEndpoint: true, HasCluster: true, HasCommand: true}
-	off := im.ConcreteCommandPath{Endpoint: unreliabilityTestEndpoint, Cluster: 0x0006, Command: 0x00, HasEndpoint: true, HasCluster: true, HasCommand: true}
-	invoke := func(exchange uint16, payload []byte) uint8 {
-		t.Helper()
-		proto := message.ProtocolHeader{
-			ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeInvokeRequest,
-			ExchangeID: exchange, Initiator: true,
-		}.Marshal()
-		got, ok := dispatchInvokeCapture(t, b, secureTestDatagram(t, b, proto, payload), 2*time.Second)
-		if !ok {
-			t.Fatalf("the invoke on exchange %#x was not answered", exchange)
-		}
-		_, hdrLen, err := message.UnmarshalHeader(got)
-		if err != nil {
-			t.Fatal(err)
-		}
-		rproto, _, err := message.UnmarshalProtocolHeader(got[hdrLen:])
-		if err != nil {
-			t.Fatal(err)
-		}
-		if rproto.Opcode == im.OpcodeStatusResponse {
-			if s := decodeWriteChunkedStatusResponse(t, got); s != im.StatusBusy {
-				t.Fatalf("the invoke on exchange %#x answered %v", exchange, s)
+	inBubble(t, func(t *testing.T) {
+		b, nw := newStartedBridgeNet(t)
+		for range maxChunkWaitsPerSession {
+			if !b.routing.chunkWaits.claim(paseTestSessionID, 0, 0) {
+				t.Fatal("a claim below the bound was refused")
 			}
 		}
-		return rproto.Opcode
-	}
+		claims := func() int {
+			b.routing.chunkWaits.mu.Lock()
+			defer b.routing.chunkWaits.mu.Unlock()
+			return b.routing.chunkWaits.n[paseTestSessionID]
+		}
+		on := im.ConcreteCommandPath{Endpoint: unreliabilityTestEndpoint, Cluster: 0x0006, Command: 0x01, HasEndpoint: true, HasCluster: true, HasCommand: true}
+		off := im.ConcreteCommandPath{Endpoint: unreliabilityTestEndpoint, Cluster: 0x0006, Command: 0x00, HasEndpoint: true, HasCluster: true, HasCommand: true}
+		invoke := func(exchange uint16, payload []byte) uint8 {
+			t.Helper()
+			proto := message.ProtocolHeader{
+				ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeInvokeRequest,
+				ExchangeID: exchange, Initiator: true,
+			}.Marshal()
+			got, ok := dispatchInvokeCapture(t, b, nw, secureTestDatagram(t, b, proto, payload), 2*time.Second)
+			if !ok {
+				t.Fatalf("the invoke on exchange %#x was not answered", exchange)
+			}
+			_, hdrLen, err := message.UnmarshalHeader(got)
+			if err != nil {
+				t.Fatal(err)
+			}
+			rproto, _, err := message.UnmarshalProtocolHeader(got[hdrLen:])
+			if err != nil {
+				t.Fatal(err)
+			}
+			if rproto.Opcode == im.OpcodeStatusResponse {
+				if s := decodeWriteChunkedStatusResponse(t, got); s != im.StatusBusy {
+					t.Fatalf("the invoke on exchange %#x answered %v", exchange, s)
+				}
+			}
+			return rproto.Opcode
+		}
 
-	if op := invoke(0x3500, encodeInvokeRequestWithRefs(t, on, off)); op != im.OpcodeStatusResponse {
-		t.Errorf("a batch invoke at the bound answered with opcode %#x, want StatusResponse Busy", op)
-	}
-	if n := claims(); n != maxChunkWaitsPerSession {
-		t.Errorf("claims after the refused batch = %d, want %d", n, maxChunkWaitsPerSession)
-	}
-	if op := invoke(0x3501, encodeInvokeRequestSuppress(t, false, on)); op != im.OpcodeInvokeResponse {
-		t.Errorf("a single-command invoke at the bound answered with opcode %#x, want InvokeResponse", op)
-	}
-	if n := claims(); n != maxChunkWaitsPerSession {
-		t.Errorf("claims after the single invoke = %d, want %d", n, maxChunkWaitsPerSession)
-	}
-	b.routing.chunkWaits.release(paseTestSessionID, 0)
-	if op := invoke(0x3502, encodeInvokeRequestWithRefs(t, on, off)); op != im.OpcodeInvokeResponse {
-		t.Errorf("a batch invoke below the bound answered with opcode %#x, want InvokeResponse", op)
-	}
-	if n := claims(); n != maxChunkWaitsPerSession-1 {
-		t.Errorf("claims after the served batch = %d, want %d (its claim given back)", n, maxChunkWaitsPerSession-1)
-	}
+		if op := invoke(0x3500, encodeInvokeRequestWithRefs(t, on, off)); op != im.OpcodeStatusResponse {
+			t.Errorf("a batch invoke at the bound answered with opcode %#x, want StatusResponse Busy", op)
+		}
+		if n := claims(); n != maxChunkWaitsPerSession {
+			t.Errorf("claims after the refused batch = %d, want %d", n, maxChunkWaitsPerSession)
+		}
+		if op := invoke(0x3501, encodeInvokeRequestSuppress(t, false, on)); op != im.OpcodeInvokeResponse {
+			t.Errorf("a single-command invoke at the bound answered with opcode %#x, want InvokeResponse", op)
+		}
+		if n := claims(); n != maxChunkWaitsPerSession {
+			t.Errorf("claims after the single invoke = %d, want %d", n, maxChunkWaitsPerSession)
+		}
+		b.routing.chunkWaits.release(paseTestSessionID, 0)
+		if op := invoke(0x3502, encodeInvokeRequestWithRefs(t, on, off)); op != im.OpcodeInvokeResponse {
+			t.Errorf("a batch invoke below the bound answered with opcode %#x, want InvokeResponse", op)
+		}
+		if n := claims(); n != maxChunkWaitsPerSession-1 {
+			t.Errorf("claims after the served batch = %d, want %d (its claim given back)", n, maxChunkWaitsPerSession-1)
+		}
+	})
 }
 
 // TestEndSessionChunkWaitsEndsOnlyItsOwn: the end of one session's chunk
@@ -368,19 +381,21 @@ func TestChunkWaitsBoundTheBatchInvoke(t *testing.T) {
 // test of a mutant only fabrictest caught).
 func TestEndSessionChunkWaitsEndsOnlyItsOwn(t *testing.T) {
 	t.Parallel()
-	b := newStartedBridge(t)
-	mine := b.armStatusResponseWait(1, 0x10, false)
-	theirs := b.armStatusResponseWait(2, 0x10, false)
-	b.endSessionChunkWaits(1)
-	if _, open := <-mine; open {
-		t.Fatal("session 1's wait was not ended")
-	}
-	if _, armed := b.routing.statusResponseWaits.Load(mrp.ExchangeKey{SessionID: 2, ExchangeID: 0x10}); !armed {
-		t.Fatal("session 2's wait was ended with session 1's")
-	}
-	select {
-	case <-theirs:
-		t.Fatal("session 2's wait channel was closed")
-	default:
-	}
+	inBubble(t, func(t *testing.T) {
+		b := newStartedBridge(t)
+		mine := b.armStatusResponseWait(1, 0x10, false)
+		theirs := b.armStatusResponseWait(2, 0x10, false)
+		b.endSessionChunkWaits(1)
+		if _, open := <-mine; open {
+			t.Fatal("session 1's wait was not ended")
+		}
+		if _, armed := b.routing.statusResponseWaits.Load(mrp.ExchangeKey{SessionID: 2, ExchangeID: 0x10}); !armed {
+			t.Fatal("session 2's wait was ended with session 1's")
+		}
+		select {
+		case <-theirs:
+			t.Fatal("session 2's wait channel was closed")
+		default:
+		}
+	})
 }

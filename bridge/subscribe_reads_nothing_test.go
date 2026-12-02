@@ -123,22 +123,24 @@ func rootOnOffPath() im.ConcreteAttributePath {
 // observations starts the count again.
 func TestSubjectReadsNothingTakesTwoObservationsOfOneACL(t *testing.T) {
 	t.Parallel()
-	acl := &switchableACL{}
-	acl.set(otherAdminEntry(0xA0AD))
-	b := readsNothingBridge(t, acl, &countingOnOff{})
-	target, sub := readsNothingSubscription(rootOnOffPath())
-	ctx := t.Context()
+	inBubble(t, func(t *testing.T) {
+		acl := &switchableACL{}
+		acl.set(otherAdminEntry(0xA0AD))
+		b := readsNothingBridge(t, acl, &countingOnOff{})
+		target, sub := readsNothingSubscription(rootOnOffPath())
+		ctx := t.Context()
 
-	if b.subjectReadsNothing(ctx, b.Dispatcher(), target, sub) {
-		t.Fatal("the subject reads nothing after one observation of the ACL, want a second one first")
-	}
-	acl.set(otherAdminEntry(0xA0AE)) // changed, still refusing
-	if b.subjectReadsNothing(ctx, b.Dispatcher(), target, sub) {
-		t.Fatal("the subject reads nothing at an observation of an ACL that changed since the first, want the count started again")
-	}
-	if !b.subjectReadsNothing(ctx, b.Dispatcher(), target, sub) {
-		t.Fatal("the subject refused every path at two observations of one ACL is not found to read nothing")
-	}
+		if b.subjectReadsNothing(ctx, b.Dispatcher(), target, sub) {
+			t.Fatal("the subject reads nothing after one observation of the ACL, want a second one first")
+		}
+		acl.set(otherAdminEntry(0xA0AE)) // changed, still refusing
+		if b.subjectReadsNothing(ctx, b.Dispatcher(), target, sub) {
+			t.Fatal("the subject reads nothing at an observation of an ACL that changed since the first, want the count started again")
+		}
+		if !b.subjectReadsNothing(ctx, b.Dispatcher(), target, sub) {
+			t.Fatal("the subject refused every path at two observations of one ACL is not found to read nothing")
+		}
+	})
 }
 
 // TestSubjectReadsNothingCountsNoPathThatIsGone: a concrete path whose
@@ -146,18 +148,20 @@ func TestSubjectReadsNothingTakesTwoObservationsOfOneACL(t *testing.T) {
 // whose grant names a device type the missing endpoint cannot match.
 func TestSubjectReadsNothingCountsNoPathThatIsGone(t *testing.T) {
 	t.Parallel()
-	deviceType := uint32(0x0100)
-	acl := &switchableACL{}
-	acl.set(viewEntry(store.ACLTarget{DeviceType: &deviceType}))
-	b := readsNothingBridge(t, acl, &countingOnOff{})
-	gone := rootOnOffPath()
-	gone.Endpoint = 9
-	target, sub := readsNothingSubscription(gone)
-	for i := range 3 {
-		if b.subjectReadsNothing(t.Context(), b.Dispatcher(), target, sub) {
-			t.Fatalf("observation %d: the subscription's only path names an endpoint the node does not serve, and that counts as a refusal", i+1)
+	inBubble(t, func(t *testing.T) {
+		deviceType := uint32(0x0100)
+		acl := &switchableACL{}
+		acl.set(viewEntry(store.ACLTarget{DeviceType: &deviceType}))
+		b := readsNothingBridge(t, acl, &countingOnOff{})
+		gone := rootOnOffPath()
+		gone.Endpoint = 9
+		target, sub := readsNothingSubscription(gone)
+		for i := range 3 {
+			if b.subjectReadsNothing(t.Context(), b.Dispatcher(), target, sub) {
+				t.Fatalf("observation %d: the subscription's only path names an endpoint the node does not serve, and that counts as a refusal", i+1)
+			}
 		}
-	}
+	})
 }
 
 // TestSubjectReadsNothingIsNotDecidedOnAFailedACLRead: the walk is
@@ -166,15 +170,17 @@ func TestSubjectReadsNothingCountsNoPathThatIsGone(t *testing.T) {
 // refusals.
 func TestSubjectReadsNothingIsNotDecidedOnAFailedACLRead(t *testing.T) {
 	t.Parallel()
-	acl := &switchableACL{failAfter: 1}
-	acl.set(viewEntry())
-	b := readsNothingBridge(t, acl, &countingOnOff{})
-	target, sub := readsNothingSubscription(rootOnOffPath())
-	for i := range 3 {
-		if b.subjectReadsNothing(t.Context(), b.Dispatcher(), target, sub) {
-			t.Fatalf("observation %d: the subject granted View reads nothing once the ACL source fails", i+1)
+	inBubble(t, func(t *testing.T) {
+		acl := &switchableACL{failAfter: 1}
+		acl.set(viewEntry())
+		b := readsNothingBridge(t, acl, &countingOnOff{})
+		target, sub := readsNothingSubscription(rootOnOffPath())
+		for i := range 3 {
+			if b.subjectReadsNothing(t.Context(), b.Dispatcher(), target, sub) {
+				t.Fatalf("observation %d: the subject granted View reads nothing once the ACL source fails", i+1)
+			}
 		}
-	}
+	})
 }
 
 // TestSubjectReadsNothingWalksOnlyAfterAChange: the paths are read once
@@ -182,30 +188,32 @@ func TestSubjectReadsNothingIsNotDecidedOnAFailedACLRead(t *testing.T) {
 // served topology changed since.
 func TestSubjectReadsNothingWalksOnlyAfterAChange(t *testing.T) {
 	t.Parallel()
-	acl := &switchableACL{}
-	acl.set(viewEntry())
-	srv := &countingOnOff{}
-	b := readsNothingBridge(t, acl, srv)
-	target, sub := readsNothingSubscription(rootOnOffPath())
-	observe := func(wantReads int64, what string) {
-		t.Helper()
-		if b.subjectReadsNothing(t.Context(), b.Dispatcher(), target, sub) {
-			t.Fatalf("%s: the subject granted View reads nothing", what)
+	inBubble(t, func(t *testing.T) {
+		acl := &switchableACL{}
+		acl.set(viewEntry())
+		srv := &countingOnOff{}
+		b := readsNothingBridge(t, acl, srv)
+		target, sub := readsNothingSubscription(rootOnOffPath())
+		observe := func(wantReads int64, what string) {
+			t.Helper()
+			if b.subjectReadsNothing(t.Context(), b.Dispatcher(), target, sub) {
+				t.Fatalf("%s: the subject granted View reads nothing", what)
+			}
+			if got := srv.reads.Load(); got != wantReads {
+				t.Fatalf("%s: the paths were read %d times, want %d", what, got, wantReads)
+			}
 		}
-		if got := srv.reads.Load(); got != wantReads {
-			t.Fatalf("%s: the paths were read %d times, want %d", what, got, wantReads)
+		observe(1, "first observation")
+		observe(1, "second observation of the unchanged ACL")
+		observe(1, "third observation of the unchanged ACL")
+		acl.set(viewEntry(), otherAdminEntry(0xA0AD))
+		observe(2, "after an ACL change")
+		observe(2, "after an ACL change, once more")
+		if err := b.Reassemble(t.Context()); err != nil {
+			t.Fatalf("Reassemble: %v", err)
 		}
-	}
-	observe(1, "first observation")
-	observe(1, "second observation of the unchanged ACL")
-	observe(1, "third observation of the unchanged ACL")
-	acl.set(viewEntry(), otherAdminEntry(0xA0AD))
-	observe(2, "after an ACL change")
-	observe(2, "after an ACL change, once more")
-	if err := b.Reassemble(t.Context()); err != nil {
-		t.Fatalf("Reassemble: %v", err)
-	}
-	observe(3, "after a change of the served topology")
+		observe(3, "after a change of the served topology")
+	})
 }
 
 // countingLevel is countingOnOff served as LevelControl.
@@ -224,41 +232,45 @@ func TestSubjectReadsNothingIsDecidedAcrossAnUnchangedReassembly(t *testing.T) {
 	t.Parallel()
 	t.Run("an unchanged topology", func(t *testing.T) {
 		t.Parallel()
-		acl := &switchableACL{}
-		acl.set(otherAdminEntry(0xA0AD))
-		b := readsNothingBridge(t, acl, &countingOnOff{})
-		target, sub := readsNothingSubscription(rootOnOffPath())
-		if b.subjectReadsNothing(t.Context(), b.Dispatcher(), target, sub) {
-			t.Fatal("the subject reads nothing after one observation, want a second one first")
-		}
-		if err := b.Reassemble(t.Context()); err != nil {
-			t.Fatalf("Reassemble: %v", err)
-		}
-		if !b.subjectReadsNothing(t.Context(), b.Dispatcher(), target, sub) {
-			t.Fatal("the subject refused every path at two observations of one ACL and one served set of paths, a reassembly of the unchanged topology between them, is not found to read nothing")
-		}
+		inBubble(t, func(t *testing.T) {
+			acl := &switchableACL{}
+			acl.set(otherAdminEntry(0xA0AD))
+			b := readsNothingBridge(t, acl, &countingOnOff{})
+			target, sub := readsNothingSubscription(rootOnOffPath())
+			if b.subjectReadsNothing(t.Context(), b.Dispatcher(), target, sub) {
+				t.Fatal("the subject reads nothing after one observation, want a second one first")
+			}
+			if err := b.Reassemble(t.Context()); err != nil {
+				t.Fatalf("Reassemble: %v", err)
+			}
+			if !b.subjectReadsNothing(t.Context(), b.Dispatcher(), target, sub) {
+				t.Fatal("the subject refused every path at two observations of one ACL and one served set of paths, a reassembly of the unchanged topology between them, is not found to read nothing")
+			}
+		})
 	})
 	t.Run("one more path served", func(t *testing.T) {
 		t.Parallel()
-		acl := &switchableACL{}
-		acl.set(otherAdminEntry(0xA0AD))
-		b := readsNothingBridge(t, acl, &countingOnOff{})
-		level := rootOnOffPath()
-		level.Cluster = 0x0008
-		target, sub := readsNothingSubscription(rootOnOffPath(), level)
-		if b.subjectReadsNothing(t.Context(), b.Dispatcher(), target, sub) {
-			t.Fatal("the subject reads nothing after one observation, want a second one first")
-		}
-		b.AttachRootClusters([]contract.ClusterServer{&countingOnOff{}, &countingLevel{}})
-		if err := b.Reassemble(t.Context()); err != nil {
-			t.Fatalf("Reassemble: %v", err)
-		}
-		if b.subjectReadsNothing(t.Context(), b.Dispatcher(), target, sub) {
-			t.Fatal("the subject reads nothing at the first observation after one more of its paths became served, want the count started again")
-		}
-		if !b.subjectReadsNothing(t.Context(), b.Dispatcher(), target, sub) {
-			t.Fatal("the subject refused every path at two observations of one ACL and one served set of paths is not found to read nothing")
-		}
+		inBubble(t, func(t *testing.T) {
+			acl := &switchableACL{}
+			acl.set(otherAdminEntry(0xA0AD))
+			b := readsNothingBridge(t, acl, &countingOnOff{})
+			level := rootOnOffPath()
+			level.Cluster = 0x0008
+			target, sub := readsNothingSubscription(rootOnOffPath(), level)
+			if b.subjectReadsNothing(t.Context(), b.Dispatcher(), target, sub) {
+				t.Fatal("the subject reads nothing after one observation, want a second one first")
+			}
+			b.AttachRootClusters([]contract.ClusterServer{&countingOnOff{}, &countingLevel{}})
+			if err := b.Reassemble(t.Context()); err != nil {
+				t.Fatalf("Reassemble: %v", err)
+			}
+			if b.subjectReadsNothing(t.Context(), b.Dispatcher(), target, sub) {
+				t.Fatal("the subject reads nothing at the first observation after one more of its paths became served, want the count started again")
+			}
+			if !b.subjectReadsNothing(t.Context(), b.Dispatcher(), target, sub) {
+				t.Fatal("the subject refused every path at two observations of one ACL and one served set of paths is not found to read nothing")
+			}
+		})
 	})
 }
 
@@ -283,27 +295,29 @@ func (c *closingACL) ListACL(ctx context.Context, fabricIndex uint8) ([]store.AC
 // entry, which would otherwise outlive it for the process lifetime.
 func TestSubjectReadsNothingLeavesNoEntryForAClosedSubscription(t *testing.T) {
 	t.Parallel()
-	acl := &closingACL{}
-	acl.set(otherAdminEntry(0xA0AD))
-	b := newStartedBridge(t)
-	b.AttachRootClusters([]contract.ClusterServer{&countingOnOff{}})
-	b.AttachACLLister(acl)
-	if err := b.Reassemble(t.Context()); err != nil {
-		t.Fatalf("Reassemble: %v", err)
-	}
-	m := subscription.NewManager(subscription.Config{}, nil, nil)
-	b.AttachSubscriptionManager(m)
-	sub, err := m.Subscribe(subscription.SubscribeArgs{
-		FabricIndex: 1, PeerNodeID: readsNothingSubject, SessionID: 0x20, MinIntervalFloor: 1, MaxIntervalCeiling: 60,
-		AttributePaths: []im.ConcreteAttributePath{rootOnOffPath()},
+	inBubble(t, func(t *testing.T) {
+		acl := &closingACL{}
+		acl.set(otherAdminEntry(0xA0AD))
+		b := newStartedBridge(t)
+		b.AttachRootClusters([]contract.ClusterServer{&countingOnOff{}})
+		b.AttachACLLister(acl)
+		if err := b.Reassemble(t.Context()); err != nil {
+			t.Fatalf("Reassemble: %v", err)
+		}
+		m := subscription.NewManager(subscription.Config{}, nil, nil)
+		b.AttachSubscriptionManager(m)
+		sub, err := m.Subscribe(subscription.SubscribeArgs{
+			FabricIndex: 1, PeerNodeID: readsNothingSubject, SessionID: 0x20, MinIntervalFloor: 1, MaxIntervalCeiling: 60,
+			AttributePaths: []im.ConcreteAttributePath{rootOnOffPath()},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		target := subTarget{fabricIndex: 1, subjectNodeID: readsNothingSubject, fabricFiltered: true}
+		acl.close = func() { _ = m.Close(sub.ID) }
+		_ = b.subjectReadsNothing(t.Context(), b.Dispatcher(), target, sub)
+		if _, ok := b.subAccess.Load(sub.ID); ok {
+			t.Fatal("a closed subscription keeps its subject-access entry")
+		}
 	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	target := subTarget{fabricIndex: 1, subjectNodeID: readsNothingSubject, fabricFiltered: true}
-	acl.close = func() { _ = m.Close(sub.ID) }
-	_ = b.subjectReadsNothing(t.Context(), b.Dispatcher(), target, sub)
-	if _, ok := b.subAccess.Load(sub.ID); ok {
-		t.Fatal("a closed subscription keeps its subject-access entry")
-	}
 }

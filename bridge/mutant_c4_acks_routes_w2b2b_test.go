@@ -14,20 +14,21 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/internal/memnet"
 	"thingfabric.dev/go-fabric/transport/message"
 	"thingfabric.dev/go-fabric/transport/mrp"
 )
 
 // trackedBridgeW2B2b is a started bridge with an obligation-only ack
 // tracker.
-func trackedBridgeW2B2b(t *testing.T) (*Bridge, *mrp.AckTracker) {
+func trackedBridgeW2B2b(t *testing.T) (*Bridge, *mrp.AckTracker, *memnet.Network) {
 	t.Helper()
-	b := newStartedBridge(t)
+	b, nw := newStartedBridgeNet(t)
 	tracker := mrp.NewAckTracker(time.Hour) // obligations only; no pump
 	b.mu.Lock()
 	b.ackTracker = tracker
 	b.mu.Unlock()
-	return b, tracker
+	return b, tracker, nw
 }
 
 // TestHandshakeReplyLeavesAnotherInitiatorsAckW2B2b: a reply on the
@@ -36,18 +37,20 @@ func trackedBridgeW2B2b(t *testing.T) (*Bridge, *mrp.AckTracker) {
 // ackpump.go:390 (guard off).
 func TestHandshakeReplyLeavesAnotherInitiatorsAckW2B2b(t *testing.T) {
 	t.Parallel()
-	b, tracker := trackedBridgeW2B2b(t)
-	const exchange = 0x5100
-	route := mrp.ExchangeKey{SessionID: 0, ExchangeID: exchange, Initiator: false}
-	b.routing.exchangeSrcs.Store(route, exchangeReplyTarget{
-		src: &net.UDPAddr{IP: net.IPv6loopback, Port: 5540}, hasPeerSourceNodeID: true, peerSourceNodeID: 0xA,
-	})
-	tracker.Owe(1, 0, exchange, false, time.Now())
+	inBubble(t, func(t *testing.T) {
+		b, tracker, _ := trackedBridgeW2B2b(t)
+		const exchange = 0x5100
+		route := mrp.ExchangeKey{SessionID: 0, ExchangeID: exchange, Initiator: false}
+		b.routing.exchangeSrcs.Store(route, exchangeReplyTarget{
+			src: &net.UDPAddr{IP: net.IPv6loopback, Port: 5540}, hasPeerSourceNodeID: true, peerSourceNodeID: 0xA,
+		})
+		tracker.Owe(1, 0, exchange, false, time.Now())
 
-	b.dischargeOwedReplyAck(&message.Header{HasSourceNodeID: true, SourceNodeID: 0xB}, message.ProtocolHeader{ExchangeID: exchange, Initiator: true})
-	if !tracker.Owes(0, exchange, false) {
-		t.Fatal("a reply to initiator 0xB discharged the acknowledgement owed to initiator 0xA")
-	}
+		b.dischargeOwedReplyAck(&message.Header{HasSourceNodeID: true, SourceNodeID: 0xB}, message.ProtocolHeader{ExchangeID: exchange, Initiator: true})
+		if !tracker.Owes(0, exchange, false) {
+			t.Fatal("a reply to initiator 0xB discharged the acknowledgement owed to initiator 0xA")
+		}
+	})
 }
 
 // TestDuplicateAckRouteIsTheExchangesW2B2b: a secure session's duplicate
@@ -74,44 +77,46 @@ func TestDuplicateAckRouteIsTheExchangesW2B2b(t *testing.T) {
 // :1957 (!= → ==).
 func TestHandshakeFailureReportAckAndHoldW2B2b(t *testing.T) {
 	t.Parallel()
-	b, tracker := trackedBridgeW2B2b(t)
-	body := mrp.EncodeStatusReport(mrp.SCStatusGeneralFailure, uint32(mrp.SecureChannelProtocolID), 0, nil)
-	hdr := &message.Header{MessageCounter: 1, HasSourceNodeID: true, SourceNodeID: 0xA}
+	inBubble(t, func(t *testing.T) {
+		b, tracker, nw := trackedBridgeW2B2b(t)
+		body := mrp.EncodeStatusReport(mrp.SCStatusGeneralFailure, uint32(mrp.SecureChannelProtocolID), 0, nil)
+		hdr := &message.Header{MessageCounter: 1, HasSourceNodeID: true, SourceNodeID: 0xA}
 
-	proto := message.ProtocolHeader{ProtocolID: mrp.SecureChannelProtocolID, Opcode: mrp.SCOpcodeSigma1, ExchangeID: 0x5200, Initiator: true}
-	tracker.Owe(1, 0, proto.ExchangeID, false, time.Now())
-	if err := b.sendHandshakeFailureReport(&connRoute{conn: &fakeConn{}}, hdr, proto, body, nil); err != nil {
-		t.Fatalf("sendHandshakeFailureReport: %v", err)
-	}
-	if tracker.Owes(0, proto.ExchangeID, false) {
-		t.Error("the acknowledgement of the request is still owed after the report went out")
-	}
+		proto := message.ProtocolHeader{ProtocolID: mrp.SecureChannelProtocolID, Opcode: mrp.SCOpcodeSigma1, ExchangeID: 0x5200, Initiator: true}
+		tracker.Owe(1, 0, proto.ExchangeID, false, time.Now())
+		if err := b.sendHandshakeFailureReport(&connRoute{conn: &fakeConn{}}, hdr, proto, body, nil); err != nil {
+			t.Fatalf("sendHandshakeFailureReport: %v", err)
+		}
+		if tracker.Owes(0, proto.ExchangeID, false) {
+			t.Error("the acknowledgement of the request is still owed after the report went out")
+		}
 
-	proto.ExchangeID = 0x5201
-	if err := b.sendHandshakeFailureReport(&connRoute{}, hdr, proto, body, nil); err == nil {
-		t.Error("a report with no route to the peer returned no error")
-	}
+		proto.ExchangeID = 0x5201
+		if err := b.sendHandshakeFailureReport(&connRoute{}, hdr, proto, body, nil); err == nil {
+			t.Error("a report with no route to the peer returned no error")
+		}
 
-	// A reliable handshake reply over UDP waits for its acknowledgement
-	// on exchange 0x5202; the failure report on that exchange is not
-	// sent, whatever route it would take.
-	_, peerAddr := newSubscribeTestPeer(t)
-	b.mu.Lock()
-	b.outboundReliable = newOutboundReliableTracker(nil, nil)
-	b.mu.Unlock()
-	proto.ExchangeID = 0x5202
-	if err := b.sendHandshakeReplyReliable(peerAddr, hdr, proto, mrp.SCOpcodeSigma2, []byte{0x15, 0x18}, nil, 0); err != nil {
-		t.Fatalf("sendHandshakeReplyReliable: %v", err)
-	}
-	c := &fakeConn{}
-	if err := b.sendHandshakeFailureReport(&connRoute{conn: c}, hdr, proto, body, nil); err != nil {
-		t.Fatalf("sendHandshakeFailureReport: %v", err)
-	}
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	if len(c.sent) != 0 {
-		t.Fatalf("%d failure reports sent while the handshake's reply waits for its acknowledgement, want none", len(c.sent))
-	}
+		// A reliable handshake reply over UDP waits for its acknowledgement
+		// on exchange 0x5202; the failure report on that exchange is not
+		// sent, whatever route it would take.
+		_, peerAddr := newSubscribeTestPeer(t, nw)
+		b.mu.Lock()
+		b.outboundReliable = newOutboundReliableTracker(nil, nil)
+		b.mu.Unlock()
+		proto.ExchangeID = 0x5202
+		if err := b.sendHandshakeReplyReliable(peerAddr, hdr, proto, mrp.SCOpcodeSigma2, []byte{0x15, 0x18}, nil, 0); err != nil {
+			t.Fatalf("sendHandshakeReplyReliable: %v", err)
+		}
+		c := &fakeConn{}
+		if err := b.sendHandshakeFailureReport(&connRoute{conn: c}, hdr, proto, body, nil); err != nil {
+			t.Fatalf("sendHandshakeFailureReport: %v", err)
+		}
+		c.mu.Lock()
+		defer c.mu.Unlock()
+		if len(c.sent) != 0 {
+			t.Fatalf("%d failure reports sent while the handshake's reply waits for its acknowledgement, want none", len(c.sent))
+		}
+	})
 }
 
 // TestPeerExchangeHeldByAStatusResponseWaitW2B2b: an exchange whose
@@ -119,11 +124,13 @@ func TestHandshakeFailureReportAckAndHoldW2B2b(t *testing.T) {
 // (guard off).
 func TestPeerExchangeHeldByAStatusResponseWaitW2B2b(t *testing.T) {
 	t.Parallel()
-	b := newStartedBridge(t)
-	b.routing.statusResponseWaits.Store(mrp.ExchangeKey{SessionID: 7, ExchangeID: 8, Initiator: false}, make(chan statusAnswer, 1))
-	if !b.peerExchangeHeld(7, 8) {
-		t.Fatal("an exchange with an armed StatusResponse wait holds no state")
-	}
+	inBubble(t, func(t *testing.T) {
+		b := newStartedBridge(t)
+		b.routing.statusResponseWaits.Store(mrp.ExchangeKey{SessionID: 7, ExchangeID: 8, Initiator: false}, make(chan statusAnswer, 1))
+		if !b.peerExchangeHeld(7, 8) {
+			t.Fatal("an exchange with an armed StatusResponse wait holds no state")
+		}
+	})
 }
 
 // TestTimedSweepRunsOncePerIntervalW2B2b: the sweep runs on the first

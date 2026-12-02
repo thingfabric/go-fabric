@@ -27,71 +27,73 @@ import (
 // session, so one session cannot take another's.
 func TestTimedRequestsOfOneSessionAreBounded(t *testing.T) {
 	t.Parallel()
-	const sessionID uint16 = 95
-	b := newStartedBridge(t)
-	peerConn, peerSess, peerAddr := chunkTestPeer(t, b, sessionID)
+	inBubble(t, func(t *testing.T) {
+		const sessionID uint16 = 95
+		b, nw := newStartedBridgeNet(t)
+		peerConn, peerSess, peerAddr := chunkTestPeer(t, b, nw, sessionID)
 
-	// send drives one TimedRequest of session on exchange through the
-	// receive path.
-	send := func(sess *channel.Session, session, exchange uint16, addr *net.UDPAddr) {
-		t.Helper()
-		datagram := encryptIMFromPeer(t, sess, session, message.ProtocolHeader{
-			Opcode: im.OpcodeTimedRequest, ExchangeID: exchange, Initiator: true,
-		}, encodeReliabilityTestTimedRequest(t, 30_000))
-		if err := b.dispatch(context.Background(), datagram, addr); err != nil {
-			t.Fatalf("dispatch of the TimedRequest on exchange %#x: %v", exchange, err)
-		}
-	}
-	pending := func(session uint16) int {
-		n := 0
-		b.routing.timedDeadlines.Range(func(k, _ any) bool {
-			if key, ok := k.(timedKey); ok && key.sessionID == session {
-				n++
+		// send drives one TimedRequest of session on exchange through the
+		// receive path.
+		send := func(sess *channel.Session, session, exchange uint16, addr *net.UDPAddr) {
+			t.Helper()
+			datagram := encryptIMFromPeer(t, sess, session, message.ProtocolHeader{
+				Opcode: im.OpcodeTimedRequest, ExchangeID: exchange, Initiator: true,
+			}, encodeReliabilityTestTimedRequest(t, 30_000))
+			if err := b.dispatch(context.Background(), datagram, addr); err != nil {
+				t.Fatalf("dispatch of the TimedRequest on exchange %#x: %v", exchange, err)
 			}
-			return true
-		})
-		return n
-	}
-
-	for i := range maxPendingTimedRequests {
-		send(peerSess, sessionID, uint16(0x3000+i), peerAddr)
-		_, body, ok := readOneIMDatagram(t, peerConn, peerSess, time.Second)
-		if !ok || decodeStatusResponsePayload(t, body) != im.StatusSuccess {
-			t.Fatalf("TimedRequest %d was not answered Success", i+1)
 		}
-	}
-	if n := pending(sessionID); n != maxPendingTimedRequests {
-		t.Fatalf("pending timed requests = %d, want %d", n, maxPendingTimedRequests)
-	}
+		pending := func(session uint16) int {
+			n := 0
+			b.routing.timedDeadlines.Range(func(k, _ any) bool {
+				if key, ok := k.(timedKey); ok && key.sessionID == session {
+					n++
+				}
+				return true
+			})
+			return n
+		}
 
-	// One more on a new exchange: Busy, nothing stored.
-	send(peerSess, sessionID, 0x3100, peerAddr)
-	_, body, ok := readOneIMDatagram(t, peerConn, peerSess, time.Second)
-	if !ok {
-		t.Fatal("the TimedRequest past the bound was not answered")
-	}
-	if got := decodeStatusResponsePayload(t, body); got != im.StatusBusy {
-		t.Errorf("TimedRequest past the bound answered %v, want Busy", got)
-	}
-	if n := pending(sessionID); n != maxPendingTimedRequests {
-		t.Errorf("pending timed requests after the refused one = %d, want %d — it must store nothing", n, maxPendingTimedRequests)
-	}
+		for i := range maxPendingTimedRequests {
+			send(peerSess, sessionID, uint16(0x3000+i), peerAddr)
+			_, body, ok := readOneIMDatagram(t, peerConn, peerSess, time.Second)
+			if !ok || decodeStatusResponsePayload(t, body) != im.StatusSuccess {
+				t.Fatalf("TimedRequest %d was not answered Success", i+1)
+			}
+		}
+		if n := pending(sessionID); n != maxPendingTimedRequests {
+			t.Fatalf("pending timed requests = %d, want %d", n, maxPendingTimedRequests)
+		}
 
-	// A TimedRequest again on an exchange that already waits is not
-	// counted against the bound: it is the one the exchange's own window
-	// answers InvalidAction, ending that window (matter.js
-	// packages/protocol/src/protocol/MessageExchange.ts:1066-1070 at
-	// db021da0); another session's entries do not count.
-	send(peerSess, sessionID, 0x3000, peerAddr)
-	if _, body, ok := readOneIMDatagram(t, peerConn, peerSess, time.Second); !ok || decodeStatusResponsePayload(t, body) != im.StatusInvalidAction {
-		t.Error("a TimedRequest on an exchange that already waits was not answered InvalidAction")
-	}
-	if n := pending(sessionID); n != maxPendingTimedRequests-1 {
-		t.Errorf("pending timed requests after the refused second one = %d, want %d", n, maxPendingTimedRequests-1)
-	}
-	if n := b.routing.pendingTimedRequests(sessionID+1, 0, time.Now()); n != 0 {
-		t.Errorf("pending timed requests of another session = %d, want 0", n)
-	}
+		// One more on a new exchange: Busy, nothing stored.
+		send(peerSess, sessionID, 0x3100, peerAddr)
+		_, body, ok := readOneIMDatagram(t, peerConn, peerSess, time.Second)
+		if !ok {
+			t.Fatal("the TimedRequest past the bound was not answered")
+		}
+		if got := decodeStatusResponsePayload(t, body); got != im.StatusBusy {
+			t.Errorf("TimedRequest past the bound answered %v, want Busy", got)
+		}
+		if n := pending(sessionID); n != maxPendingTimedRequests {
+			t.Errorf("pending timed requests after the refused one = %d, want %d — it must store nothing", n, maxPendingTimedRequests)
+		}
+
+		// A TimedRequest again on an exchange that already waits is not
+		// counted against the bound: it is the one the exchange's own window
+		// answers InvalidAction, ending that window (matter.js
+		// packages/protocol/src/protocol/MessageExchange.ts:1066-1070 at
+		// db021da0); another session's entries do not count.
+		send(peerSess, sessionID, 0x3000, peerAddr)
+		if _, body, ok := readOneIMDatagram(t, peerConn, peerSess, time.Second); !ok || decodeStatusResponsePayload(t, body) != im.StatusInvalidAction {
+			t.Error("a TimedRequest on an exchange that already waits was not answered InvalidAction")
+		}
+		if n := pending(sessionID); n != maxPendingTimedRequests-1 {
+			t.Errorf("pending timed requests after the refused second one = %d, want %d", n, maxPendingTimedRequests-1)
+		}
+		if n := b.routing.pendingTimedRequests(sessionID+1, 0, time.Now()); n != 0 {
+			t.Errorf("pending timed requests of another session = %d, want 0", n)
+		}
+	})
 }
 
 // TestExpiredTimedDeadlinesDoNotCountTowardTheCap: the bound counts timed
@@ -100,24 +102,26 @@ func TestTimedRequestsOfOneSessionAreBounded(t *testing.T) {
 // next TimedRequest answered Success.
 func TestExpiredTimedDeadlinesDoNotCountTowardTheCap(t *testing.T) {
 	t.Parallel()
-	const sessionID uint16 = 96
-	b := newStartedBridge(t)
-	peerConn, peerSess, peerAddr := chunkTestPeer(t, b, sessionID)
-	lapsed := b.clk().Now().Add(-time.Second)
-	for i := range uint16(maxPendingTimedRequests) {
-		b.routing.timedDeadlines.Store(timedKey{sessionID: sessionID, exchangeID: 0x3000 + i}, lapsed)
-	}
-	datagram := encryptIMFromPeer(t, peerSess, sessionID, message.ProtocolHeader{
-		Opcode: im.OpcodeTimedRequest, ExchangeID: 0x3100, Initiator: true,
-	}, encodeReliabilityTestTimedRequest(t, 30_000))
-	if err := b.dispatch(context.Background(), datagram, peerAddr); err != nil {
-		t.Fatal(err)
-	}
-	_, body, ok := readOneIMDatagram(t, peerConn, peerSess, time.Second)
-	if !ok {
-		t.Fatal("the TimedRequest was not answered")
-	}
-	if got := decodeStatusResponsePayload(t, body); got != im.StatusSuccess {
-		t.Fatalf("TimedRequest after %d lapsed windows answered %v, want Success", maxPendingTimedRequests, got)
-	}
+	inBubble(t, func(t *testing.T) {
+		const sessionID uint16 = 96
+		b, nw := newStartedBridgeNet(t)
+		peerConn, peerSess, peerAddr := chunkTestPeer(t, b, nw, sessionID)
+		lapsed := b.clk().Now().Add(-time.Second)
+		for i := range uint16(maxPendingTimedRequests) {
+			b.routing.timedDeadlines.Store(timedKey{sessionID: sessionID, exchangeID: 0x3000 + i}, lapsed)
+		}
+		datagram := encryptIMFromPeer(t, peerSess, sessionID, message.ProtocolHeader{
+			Opcode: im.OpcodeTimedRequest, ExchangeID: 0x3100, Initiator: true,
+		}, encodeReliabilityTestTimedRequest(t, 30_000))
+		if err := b.dispatch(context.Background(), datagram, peerAddr); err != nil {
+			t.Fatal(err)
+		}
+		_, body, ok := readOneIMDatagram(t, peerConn, peerSess, time.Second)
+		if !ok {
+			t.Fatal("the TimedRequest was not answered")
+		}
+		if got := decodeStatusResponsePayload(t, body); got != im.StatusSuccess {
+			t.Fatalf("TimedRequest after %d lapsed windows answered %v, want Success", maxPendingTimedRequests, got)
+		}
+	})
 }

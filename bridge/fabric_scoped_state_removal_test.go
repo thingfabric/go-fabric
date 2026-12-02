@@ -49,12 +49,14 @@ func (s fabricStateSource) MatterClusterServers() []contract.ClusterServer {
 // capability went.
 func TestFabricRemovalDropsFabricScopedState(t *testing.T) {
 	t.Parallel()
-	srv := &fabricStateServer{notifyingServer: newNotifyingServer(0x0201)}
-	h, _ := newSourceHarness(t, fabricStateSource{srv: srv})
-	h.bridge.EmitFabricRemoved(3)
-	srv.mu.Lock()
-	defer srv.mu.Unlock()
-	if !slices.Equal(srv.dropped, []uint8{3}) {
-		t.Errorf("dropped %v after the removal of fabric 3, want [3]", srv.dropped)
-	}
+	inBubble(t, func(t *testing.T) {
+		srv := &fabricStateServer{notifyingServer: newNotifyingServer(0x0201)}
+		h, _ := newSourceHarness(t, fabricStateSource{srv: srv})
+		h.bridge.EmitFabricRemoved(3)
+		srv.mu.Lock()
+		defer srv.mu.Unlock()
+		if !slices.Equal(srv.dropped, []uint8{3}) {
+			t.Errorf("dropped %v after the removal of fabric 3, want [3]", srv.dropped)
+		}
+	})
 }

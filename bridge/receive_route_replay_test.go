@@ -50,16 +50,18 @@ func assertHarnessRoute(t *testing.T, h *secureHarness, step string, want net.Ad
 // adopts it only in a branch that requires `!isDuplicate`.
 func TestReceive_ReplayDoesNotMoveSessionRoute(t *testing.T) {
 	t.Parallel()
-	h := newSecureHarness(t, nil, nil)
-	datagram := sealHarnessStatusResponse(t, h, 0x321)
-	peer, _ := h.conn.LocalAddr().(*net.UDPAddr)
+	inBubble(t, func(t *testing.T) {
+		h := newSecureHarness(t, nil, nil)
+		datagram := sealHarnessStatusResponse(t, h, 0x321)
+		peer, _ := h.conn.LocalAddr().(*net.UDPAddr)
 
-	h.bridge.handleDatagram(append([]byte(nil), datagram...), peer)
-	assertHarnessRoute(t, h, "after the peer's datagram", peer)
+		h.bridge.handleDatagram(append([]byte(nil), datagram...), peer)
+		assertHarnessRoute(t, h, "after the peer's datagram", peer)
 
-	replayer := &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: 9}
-	h.bridge.handleDatagram(append([]byte(nil), datagram...), replayer)
-	assertHarnessRoute(t, h, "after the same datagram replayed from another address", peer)
+		replayer := &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: 9}
+		h.bridge.handleDatagram(append([]byte(nil), datagram...), replayer)
+		assertHarnessRoute(t, h, "after the same datagram replayed from another address", peer)
+	})
 }
 
 // TestReceive_NewMessageFromNewAddressMovesSessionRoute: a peer that changed
@@ -67,15 +69,17 @@ func TestReceive_ReplayDoesNotMoveSessionRoute(t *testing.T) {
 // the route.
 func TestReceive_NewMessageFromNewAddressMovesSessionRoute(t *testing.T) {
 	t.Parallel()
-	h := newSecureHarness(t, nil, nil)
-	peer, _ := h.conn.LocalAddr().(*net.UDPAddr)
+	inBubble(t, func(t *testing.T) {
+		h := newSecureHarness(t, nil, nil)
+		peer, _ := h.conn.LocalAddr().(*net.UDPAddr)
 
-	h.bridge.handleDatagram(sealHarnessStatusResponse(t, h, 0x321), peer)
-	assertHarnessRoute(t, h, "after the peer's first datagram", peer)
+		h.bridge.handleDatagram(sealHarnessStatusResponse(t, h, 0x321), peer)
+		assertHarnessRoute(t, h, "after the peer's first datagram", peer)
 
-	moved := &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: 9}
-	h.bridge.handleDatagram(sealHarnessStatusResponse(t, h, 0x322), moved)
-	assertHarnessRoute(t, h, "after a new datagram from the peer's new address", moved)
+		moved := &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: 9}
+		h.bridge.handleDatagram(sealHarnessStatusResponse(t, h, 0x322), moved)
+		assertHarnessRoute(t, h, "after a new datagram from the peer's new address", moved)
+	})
 }
 
 // TestReceive_ReplayDoesNotMoveExchangeAckRoute: the same rule for the
@@ -85,34 +89,32 @@ func TestReceive_NewMessageFromNewAddressMovesSessionRoute(t *testing.T) {
 // (by_design BD-chip-SessionRouteByNewCounter).
 func TestReceive_ReplayDoesNotMoveExchangeAckRoute(t *testing.T) {
 	t.Parallel()
-	h := newSecureHarness(t, nil, nil)
-	// A grace window longer than the test: the original's obligation waits,
-	// so the one acknowledgement sent is the duplicate's, expedited.
-	h.bridge.AttachAckTracker(mrp.NewAckTracker(time.Minute))
-	datagram := sealHarnessStatusResponse(t, h, 0x321)
-	rhdr, _, err := message.UnmarshalHeader(datagram)
-	if err != nil {
-		t.Fatal(err)
-	}
-	peer, _ := h.conn.LocalAddr().(*net.UDPAddr)
-	replayer, err := net.ListenUDP("udp", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: 0})
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = replayer.Close() })
+	inBubble(t, func(t *testing.T) {
+		h := newSecureHarness(t, nil, nil)
+		// A grace window longer than the test: the original's obligation waits,
+		// so the one acknowledgement sent is the duplicate's, expedited.
+		h.bridge.AttachAckTracker(mrp.NewAckTracker(time.Minute))
+		datagram := sealHarnessStatusResponse(t, h, 0x321)
+		rhdr, _, err := message.UnmarshalHeader(datagram)
+		if err != nil {
+			t.Fatal(err)
+		}
+		peer, _ := h.conn.LocalAddr().(*net.UDPAddr)
+		replayer := memPeer(t, h.net)
 
-	h.bridge.handleDatagram(append([]byte(nil), datagram...), peer)
-	replayerAddr, _ := replayer.LocalAddr().(*net.UDPAddr)
-	h.bridge.handleDatagram(append([]byte(nil), datagram...), replayerAddr)
+		h.bridge.handleDatagram(append([]byte(nil), datagram...), peer)
+		replayerAddr, _ := replayer.LocalAddr().(*net.UDPAddr)
+		h.bridge.handleDatagram(append([]byte(nil), datagram...), replayerAddr)
 
-	if !receivesAckFor(t, h, h.conn, rhdr.MessageCounter) {
-		t.Fatalf("no acknowledgement of counter %d reached the peer; the replay moved the exchange's ack route", rhdr.MessageCounter)
-	}
+		if !receivesAckFor(t, h, h.conn, rhdr.MessageCounter) {
+			t.Fatalf("no acknowledgement of counter %d reached the peer; the replay moved the exchange's ack route", rhdr.MessageCounter)
+		}
+	})
 }
 
 // receivesAckFor reads conn until a standalone acknowledgement of counter
 // arrives (true) or the read deadline passes (false).
-func receivesAckFor(t *testing.T, h *secureHarness, conn *net.UDPConn, counter uint32) bool {
+func receivesAckFor(t *testing.T, h *secureHarness, conn deadlineConn, counter uint32) bool {
 	t.Helper()
 	buf := make([]byte, 1500)
 	_ = conn.SetReadDeadline(time.Now().Add(2 * time.Second))

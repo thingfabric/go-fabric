@@ -240,28 +240,30 @@ func TestDispatcherScopesAHostServersFabricScopedLists(t *testing.T) {
 // read.
 func TestDispatcherScopesPrimingAndChangeReports(t *testing.T) {
 	t.Parallel()
-	d := hostDispatcher()
-	b := &Bridge{logger: slog.New(slog.DiscardHandler)}
-	ctx := im.WithAuthModePASE(im.WithFabricFilter(context.Background(), false, 2))
-	p := b.newPrimingSource(ctx, d, im.SubscribeRequest{AttributeRequests: []im.ConcreteAttributePath{membershipPath, tlsPath}})
-	var priming []im.AttributeReport
-	for rep, ok := p.next(); ok; rep, ok = p.next() {
-		priming = append(priming, rep)
-	}
-	for _, rep := range onWire(t, priming...) {
-		wantScoped(t, "priming", rep, false, 2)
-	}
+	inBubble(t, func(t *testing.T) {
+		d := hostDispatcher()
+		b := &Bridge{logger: slog.New(slog.DiscardHandler)}
+		ctx := im.WithAuthModePASE(im.WithFabricFilter(context.Background(), false, 2))
+		p := b.newPrimingSource(ctx, d, im.SubscribeRequest{AttributeRequests: []im.ConcreteAttributePath{membershipPath, tlsPath}})
+		var priming []im.AttributeReport
+		for rep, ok := p.next(); ok; rep, ok = p.next() {
+			priming = append(priming, rep)
+		}
+		for _, rep := range onWire(t, priming...) {
+			wantScoped(t, "priming", rep, false, 2)
+		}
 
-	sb := newStartedBridge(t)
-	sub := &subscription.Subscription{AttributePaths: []im.ConcreteAttributePath{membershipPath, tlsPath}}
-	changes := sb.subscriptionAttributeReports(context.Background(), d, subTarget{fabricIndex: 2, pase: true}, sub, []im.ConcreteAttributePath{membershipPath, tlsPath})
-	wire := onWire(t, changes...)
-	if len(wire) != 2 {
-		t.Fatalf("change reports %+v, want both paths", wire)
-	}
-	for _, rep := range wire {
-		wantScoped(t, "change report", rep, false, 2)
-	}
+		sb := newStartedBridge(t)
+		sub := &subscription.Subscription{AttributePaths: []im.ConcreteAttributePath{membershipPath, tlsPath}}
+		changes := sb.subscriptionAttributeReports(context.Background(), d, subTarget{fabricIndex: 2, pase: true}, sub, []im.ConcreteAttributePath{membershipPath, tlsPath})
+		wire := onWire(t, changes...)
+		if len(wire) != 2 {
+			t.Fatalf("change reports %+v, want both paths", wire)
+		}
+		for _, rep := range wire {
+			wantScoped(t, "change report", rep, false, 2)
+		}
+	})
 }
 
 // TestDispatcherScopesAListBeforeItIsSplit: a scoped list too large for one

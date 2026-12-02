@@ -32,33 +32,35 @@ func (twoAddrResolverW2B2a) ResolveOperational(context.Context, [8]byte, uint64)
 // without an initiator.
 func TestCaseInitiatorStopsWhenTheNextInitiatorFailsW2B2a(t *testing.T) {
 	t.Parallel()
-	b := newStartedBridge(t)
-	// An initiator that has sent its Sigma1 already refuses a second
-	// GenerateSigma1: the first address fails at once, before any send.
-	used := sigma.NewInitiator(nil, nil, 1, [32]byte{})
-	if _, err := used.GenerateSigma1(); err != nil {
-		t.Fatal(err)
-	}
-	errNoInitiator := errors.New("bridge: test: no second initiator")
-	var calls atomic.Int32
-	provider := func(context.Context, uint8, uint64) (*CaseInitiation, error) {
-		if calls.Add(1) == 1 {
-			return &CaseInitiation{Initiator: used}, nil
+	inBubble(t, func(t *testing.T) {
+		b := newStartedBridge(t)
+		// An initiator that has sent its Sigma1 already refuses a second
+		// GenerateSigma1: the first address fails at once, before any send.
+		used := sigma.NewInitiator(nil, nil, 1, [32]byte{})
+		if _, err := used.GenerateSigma1(); err != nil {
+			t.Fatal(err)
 		}
-		return nil, errNoInitiator
-	}
-	defer func() {
-		if p := recover(); p != nil {
-			t.Fatalf("initiateCASE panicked: %v — a handshake ran without an initiator", p)
+		errNoInitiator := errors.New("bridge: test: no second initiator")
+		var calls atomic.Int32
+		provider := func(context.Context, uint8, uint64) (*CaseInitiation, error) {
+			if calls.Add(1) == 1 {
+				return &CaseInitiation{Initiator: used}, nil
+			}
+			return nil, errNoInitiator
 		}
-	}()
-	_, err := b.initiateCASE(context.Background(), provider, twoAddrResolverW2B2a{}, 1, 0x1234)
-	if !errors.Is(err, sigma.ErrSessionState) {
-		t.Fatalf("initiateCASE = %v, want the first address's %v", err, sigma.ErrSessionState)
-	}
-	if got := calls.Load(); got != 2 {
-		t.Fatalf("provider called %d times, want 2 (the first address, then the second's fresh initiator)", got)
-	}
+		defer func() {
+			if p := recover(); p != nil {
+				t.Fatalf("initiateCASE panicked: %v — a handshake ran without an initiator", p)
+			}
+		}()
+		_, err := b.initiateCASE(context.Background(), provider, twoAddrResolverW2B2a{}, 1, 0x1234)
+		if !errors.Is(err, sigma.ErrSessionState) {
+			t.Fatalf("initiateCASE = %v, want the first address's %v", err, sigma.ErrSessionState)
+		}
+		if got := calls.Load(); got != 2 {
+			t.Fatalf("provider called %d times, want 2 (the first address, then the second's fresh initiator)", got)
+		}
+	})
 }
 
 // TestAwaitInitiatedSkipsAStrayMessageW2B2a (C4, case_initiator.go
@@ -135,17 +137,19 @@ func TestForeignSigma1ResumeNamesItsSessionW2B2a(t *testing.T) {
 // sent on and does not take the router down.
 func TestForeignSigma3AnsweringResumeIsToleratedW2B2a(t *testing.T) {
 	t.Parallel()
-	r := newUnsecuredRig(t)
-	const x = uint16(0x3301)
-	step := &sigma3Step{handler: resumingHandlerW2B2a{session: 0x0A0A}}
-	hdr, proto := r.request(mrp.SCOpcodeSigma3, x)
-	defer func() {
-		if p := recover(); p != nil {
-			t.Fatalf("handleCase panicked on a foreign Sigma3's Sigma2_Resume: %v", p)
+	inBubble(t, func(t *testing.T) {
+		r := newUnsecuredRig(t)
+		const x = uint16(0x3301)
+		step := &sigma3Step{handler: resumingHandlerW2B2a{session: 0x0A0A}}
+		hdr, proto := r.request(mrp.SCOpcodeSigma3, x)
+		defer func() {
+			if p := recover(); p != nil {
+				t.Fatalf("handleCase panicked on a foreign Sigma3's Sigma2_Resume: %v", p)
+			}
+		}()
+		process := func(p []byte) (uint8, []byte, error) { return processSigma3With(step.handler, p, step) }
+		if err := r.b.handleCase(r.peer.LocalAddr(), hdr, proto, nil, "sigma3", process, step); err != nil {
+			t.Fatalf("handleCase: %v", err)
 		}
-	}()
-	process := func(p []byte) (uint8, []byte, error) { return processSigma3With(step.handler, p, step) }
-	if err := r.b.handleCase(r.peer.LocalAddr(), hdr, proto, nil, "sigma3", process, step); err != nil {
-		t.Fatalf("handleCase: %v", err)
-	}
+	})
 }

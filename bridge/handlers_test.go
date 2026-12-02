@@ -377,7 +377,14 @@ func TestPaseAdapter_OnEstablishedRunsOutsideAdapterLock(t *testing.T) {
 	var gotParams atomic.Bool
 	a.SetOnSessionEstablished(func(_ []byte, _ uint16) error {
 		// Calling back into the adapter is what the daemon's
-		// production callback does; it must not deadlock.
+		// production callback does; it must not deadlock. Under the
+		// adapter mutex TryLock fails — a deterministic signal, where
+		// the call itself would deadlock.
+		if !a.mu.TryLock() {
+			t.Error("ProcessPake3 deadlocks: OnSessionEstablished ran under the adapter mutex")
+			return nil
+		}
+		a.mu.Unlock()
 		_ = a.PeerSessionParams()
 		gotParams.Store(true)
 		return nil
@@ -385,30 +392,15 @@ func TestPaseAdapter_OnEstablishedRunsOutsideAdapterLock(t *testing.T) {
 
 	pake3 := paseHandshakeToPake3(t, a)
 
-	type result struct {
-		opcode uint8
-		body   []byte
-		err    error
+	op, body, err := a.ProcessPake3(pake3)
+	if err != nil {
+		t.Fatalf("ProcessPake3: %v", err)
 	}
-	done := make(chan result, 1)
-	go func() {
-		op, body, err := a.ProcessPake3(pake3)
-		done <- result{op, body, err}
-	}()
-
-	select {
-	case r := <-done:
-		if r.err != nil {
-			t.Fatalf("ProcessPake3: %v", r.err)
-		}
-		if r.opcode != mrp.SCOpcodeStatusReport || len(r.body) == 0 {
-			t.Fatalf("ProcessPake3 returned opcode=0x%X body=%d bytes, want StatusReport", r.opcode, len(r.body))
-		}
-		if !gotParams.Load() {
-			t.Fatal("callback did not run")
-		}
-	case <-time.After(10 * time.Second):
-		t.Fatal("ProcessPake3 deadlocked: OnSessionEstablished ran under the adapter mutex")
+	if op != mrp.SCOpcodeStatusReport || len(body) == 0 {
+		t.Fatalf("ProcessPake3 returned opcode=0x%X body=%d bytes, want StatusReport", op, len(body))
+	}
+	if !gotParams.Load() {
+		t.Fatal("callback did not run")
 	}
 }
 

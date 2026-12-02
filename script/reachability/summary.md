@@ -1,15 +1,15 @@
 # Exported-API reachability summary
 
 Root set: test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)
-Entry points: 11105 across 293 test packages, and 374 package initializers.
+Entry points: 11121 across 294 test packages, and 375 package initializers.
 
 ## Overview
 
 | Metric | Count |
 |---|---|
-| Total exported | 28817 |
-| Reached by a test | 22379 |
-| Whitelisted | 6416 |
+| Total exported | 28843 |
+| Reached by a test | 22404 |
+| Whitelisted | 6417 |
 | **Unreached** | **22** |
 
 ## Top-20 packages by unreached exported identifiers
@@ -34,7 +34,7 @@ Entry points: 11105 across 293 test packages, and 374 package initializers.
 |---|---|---|---|
 | bdx | ServerSession.InitType | bdx/responder.go | 571 |
 | bdx | ServerSession.Scope | bdx/responder.go | 565 |
-| bridge | Bridge.ControllerRTT | bridge/bridge.go | 3382 |
+| bridge | Bridge.ControllerRTT | bridge/bridge.go | 3386 |
 | bridge | Bridge.SubscriptionFlushReporter | bridge/subscribe.go | 407 |
 | client/exchange | Manager.LocalFixedMrpBackoff | client/exchange/manager.go | 254 |
 | cluster/core | AccessControl.NotifyLocalEntryInstalled | cluster/core/access_control.go | 1716 |

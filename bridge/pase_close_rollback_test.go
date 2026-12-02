@@ -34,7 +34,7 @@ type rollbackRig struct {
 	b                 *Bridge
 	gc                *core.GeneralCommissioning
 	mgr               *operational.Manager
-	peerConn          *net.UDPConn
+	peerConn          deadlineConn
 	peers             map[uint16]*channel.Session
 	pasePeer          *channel.Session
 	casePeer          *channel.Session
@@ -58,17 +58,9 @@ func newRollbackRig(t *testing.T, adopt bool) *rollbackRig {
 	)
 	r := &rollbackRig{pasePeerSession: 0x0177, casePeerSession: 0x0191, exchange: 0x6000}
 	clk := clocktest.New(time.Unix(1_700_000_000, 0))
-	b, err := New(wbEmptySnapshotter, mdns.NewNoop(), Config{Listen: "127.0.0.1:0", Clock: clk},
-		slog.New(slog.DiscardHandler))
-	if err != nil {
-		t.Fatalf("New: %v", err)
-	}
-	startCtx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
-	defer cancel()
-	if err := b.Start(startCtx); err != nil {
-		t.Fatalf("Start: %v", err)
-	}
-	t.Cleanup(func() { _ = b.Stop(context.Background()) })
+	nw := newTestNet()
+	b := startOnLogged(t, nw, wbEmptySnapshotter, mdns.NewNoop(), Config{Listen: "127.0.0.1:0", Clock: clk},
+		slog.New(slog.DiscardHandler), nil)
 	r.b = b
 	b.AttachACLLister(caseAdministerACL{fabric: fabric, subject: peerNodeID})
 	gc, err := core.NewGeneralCommissioning(core.GeneralCommissioningConfig{
@@ -160,12 +152,8 @@ func newRollbackRig(t *testing.T, adopt bool) *rollbackRig {
 		t.Fatal(err)
 	}
 	r.peers = map[uint16]*channel.Session{r.pasePeerSession: r.pasePeer, r.casePeerSession: r.casePeer}
-	r.peerConn, err = net.ListenUDP("udp", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: 0})
-	if err != nil {
-		t.Fatalf("ListenUDP: %v", err)
-	}
-	t.Cleanup(func() { _ = r.peerConn.Close() })
-	r.peerAddr, _ = r.peerConn.LocalAddr().(*net.UDPAddr)
+	peer := memPeer(t, nw)
+	r.peerConn, r.peerAddr = peer, peer.UDPAddr()
 	return r
 }
 
@@ -253,67 +241,71 @@ func TestArmFailSafeZeroClosesThePASESessionByTheExchangeItArrivedOn(t *testing.
 
 	t.Run("over CASE, closed before the response", func(t *testing.T) {
 		t.Parallel()
-		r := newRollbackRig(t, true)
-		// The commissioning's fail-safe, moved onto the fabric by AddNOC.
-		if err := r.gc.ArmFailSafeFor(context.Background(), 60, 1); err != nil {
-			t.Fatalf("ArmFailSafeFor: %v", err)
-		}
-		probe := probeAfterResponse(t, r)
-		if err := r.sendOver(t, false, encodeArmFailSafe(t, 0)); err != nil {
-			t.Fatalf("dispatch of ArmFailSafe(0) over CASE: %v", err)
-		}
-		p := <-probe
-		got := readPeerDatagrams(t, r.peerConn, 300*time.Millisecond, r.peers)
-		if n := invokeResponsesOn(got, r.casePeerSession); n != 1 {
-			t.Fatalf("InvokeResponses on the CASE session = %d, want the ArmFailSafeResponse: %+v", n, got)
-		}
-		// M1: the PASE session was gone by the time the response was out.
-		if p.sessionOpen {
-			t.Errorf("the PASE session %d was still open after the ArmFailSafeResponse went out over CASE; matter.js closes it inside the handler", r.paseSession)
-		}
-		// M2: a request on it in that window is not served.
-		if !errors.Is(p.err, ErrSessionMissing) {
-			t.Errorf("a request on the PASE session after the rollback = %v, want ErrSessionMissing", p.err)
-		}
-		if n := invokeResponsesOn(got, r.pasePeerSession); n != 0 {
-			t.Errorf("the bridge answered %d request(s) on the PASE session after the rollback closed it", n)
-		}
-		if r.gc.FailSafeArmed() {
-			t.Error("a request on the PASE session re-armed the fail-safe its rollback had just ended")
-		}
-		if _, ok := r.open(r.caseSession); !ok {
-			t.Error("the CASE session the command arrived on was closed")
-		}
+		inBubble(t, func(t *testing.T) {
+			r := newRollbackRig(t, true)
+			// The commissioning's fail-safe, moved onto the fabric by AddNOC.
+			if err := r.gc.ArmFailSafeFor(context.Background(), 60, 1); err != nil {
+				t.Fatalf("ArmFailSafeFor: %v", err)
+			}
+			probe := probeAfterResponse(t, r)
+			if err := r.sendOver(t, false, encodeArmFailSafe(t, 0)); err != nil {
+				t.Fatalf("dispatch of ArmFailSafe(0) over CASE: %v", err)
+			}
+			p := <-probe
+			got := readPeerDatagrams(t, r.peerConn, r.b.LocalAddr(), 300*time.Millisecond, r.peers)
+			if n := invokeResponsesOn(got, r.casePeerSession); n != 1 {
+				t.Fatalf("InvokeResponses on the CASE session = %d, want the ArmFailSafeResponse: %+v", n, got)
+			}
+			// M1: the PASE session was gone by the time the response was out.
+			if p.sessionOpen {
+				t.Errorf("the PASE session %d was still open after the ArmFailSafeResponse went out over CASE; matter.js closes it inside the handler", r.paseSession)
+			}
+			// M2: a request on it in that window is not served.
+			if !errors.Is(p.err, ErrSessionMissing) {
+				t.Errorf("a request on the PASE session after the rollback = %v, want ErrSessionMissing", p.err)
+			}
+			if n := invokeResponsesOn(got, r.pasePeerSession); n != 0 {
+				t.Errorf("the bridge answered %d request(s) on the PASE session after the rollback closed it", n)
+			}
+			if r.gc.FailSafeArmed() {
+				t.Error("a request on the PASE session re-armed the fail-safe its rollback had just ended")
+			}
+			if _, ok := r.open(r.caseSession); !ok {
+				t.Error("the CASE session the command arrived on was closed")
+			}
+		})
 	})
 
 	t.Run("over the PASE session, closed after the response", func(t *testing.T) {
 		t.Parallel()
-		r := newRollbackRig(t, false)
-		if err := r.sendOver(t, true, encodeArmFailSafe(t, 60)); err != nil {
-			t.Fatalf("dispatch of ArmFailSafe(60) over PASE: %v", err)
-		}
-		if !r.gc.FailSafeArmed() {
-			t.Fatal("ArmFailSafe(60) over PASE did not arm the fail-safe: the test checks nothing")
-		}
-		_ = readPeerDatagrams(t, r.peerConn, 300*time.Millisecond, r.peers)
-		var openAfterResponse bool
-		r.afterRollbackHook = func(ctx context.Context) {
-			if !im.DeferAfterResponse(ctx, func() { _, openAfterResponse = r.open(r.paseSession) }) {
-				t.Error("the rollback's context carries no pending after-response list: the test checks nothing")
+		inBubble(t, func(t *testing.T) {
+			r := newRollbackRig(t, false)
+			if err := r.sendOver(t, true, encodeArmFailSafe(t, 60)); err != nil {
+				t.Fatalf("dispatch of ArmFailSafe(60) over PASE: %v", err)
 			}
-		}
-		if err := r.sendOver(t, true, encodeArmFailSafe(t, 0)); err != nil {
-			t.Fatalf("dispatch of ArmFailSafe(0) over PASE: %v", err)
-		}
-		got := readPeerDatagrams(t, r.peerConn, 300*time.Millisecond, r.peers)
-		if n := invokeResponsesOn(got, r.pasePeerSession); n != 1 {
-			t.Fatalf("InvokeResponses on the PASE session = %d, want the ArmFailSafeResponse: %+v", n, got)
-		}
-		if !openAfterResponse {
-			t.Error("the PASE session closed before its own ArmFailSafeResponse was out")
-		}
-		if _, ok := r.open(r.paseSession); ok {
-			t.Errorf("the PASE session %d is still open after the response of its rollback", r.paseSession)
-		}
+			if !r.gc.FailSafeArmed() {
+				t.Fatal("ArmFailSafe(60) over PASE did not arm the fail-safe: the test checks nothing")
+			}
+			_ = readPeerDatagrams(t, r.peerConn, r.b.LocalAddr(), 300*time.Millisecond, r.peers)
+			var openAfterResponse bool
+			r.afterRollbackHook = func(ctx context.Context) {
+				if !im.DeferAfterResponse(ctx, func() { _, openAfterResponse = r.open(r.paseSession) }) {
+					t.Error("the rollback's context carries no pending after-response list: the test checks nothing")
+				}
+			}
+			if err := r.sendOver(t, true, encodeArmFailSafe(t, 0)); err != nil {
+				t.Fatalf("dispatch of ArmFailSafe(0) over PASE: %v", err)
+			}
+			got := readPeerDatagrams(t, r.peerConn, r.b.LocalAddr(), 300*time.Millisecond, r.peers)
+			if n := invokeResponsesOn(got, r.pasePeerSession); n != 1 {
+				t.Fatalf("InvokeResponses on the PASE session = %d, want the ArmFailSafeResponse: %+v", n, got)
+			}
+			if !openAfterResponse {
+				t.Error("the PASE session closed before its own ArmFailSafeResponse was out")
+			}
+			if _, ok := r.open(r.paseSession); ok {
+				t.Errorf("the PASE session %d is still open after the response of its rollback", r.paseSession)
+			}
+		})
 	})
 }

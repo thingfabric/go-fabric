@@ -417,30 +417,32 @@ func TestOutboundReliable_TickSendError(t *testing.T) {
 // second waiter on the same exchange gracefully closes the orphaned channel.
 func TestArmStatusResponseWait_OrphanPreviousWaiter(t *testing.T) {
 	t.Parallel()
-	b := newStartedBridge(t)
-	const exch = uint16(13)
+	inBubble(t, func(t *testing.T) {
+		b := newStartedBridge(t)
+		const exch = uint16(13)
 
-	ch1 := b.armStatusResponseWait(0, exch, true)
-	ch2 := b.armStatusResponseWait(0, exch, true) // second arm → ch1 is orphaned
+		ch1 := b.armStatusResponseWait(0, exch, true)
+		ch2 := b.armStatusResponseWait(0, exch, true) // second arm → ch1 is orphaned
 
-	// ch1 must be closed by the second arm (orphan path).
-	select {
-	case <-ch1:
-		// OK — orphaned channel was closed.
-	case <-time.After(200 * time.Millisecond):
-		t.Error("orphaned channel was not closed by second armStatusResponseWait")
-	}
+		// ch1 must be closed by the second arm (orphan path).
+		select {
+		case <-ch1:
+			// OK — orphaned channel was closed.
+		case <-time.After(200 * time.Millisecond):
+			t.Error("orphaned channel was not closed by second armStatusResponseWait")
+		}
 
-	// ch2 should still be live.
-	select {
-	case <-ch2:
-		t.Error("second channel should still be open")
-	default:
-		// OK — live channel not yet closed.
-	}
+		// ch2 should still be live.
+		select {
+		case <-ch2:
+			t.Error("second channel should still be open")
+		default:
+			// OK — live channel not yet closed.
+		}
 
-	// Clean up.
-	b.disarmStatusResponseWait(0, exch, true)
+		// Clean up.
+		b.disarmStatusResponseWait(0, exch, true)
+	})
 }
 
 // TestSubscription_CloseUnknownCounterNoOp verifies that the close
@@ -470,55 +472,56 @@ func TestSubscription_CloseUnknownCounterNoOp(t *testing.T) {
 // manager.
 func TestReport_PeerUnreachable_ClosesSubscriptionWithoutMRP(t *testing.T) {
 	t.Parallel()
+	inBubble(t, func(t *testing.T) {
+		b := newStartedBridge(t)
+		mgr := subscription.NewManager(subscription.Config{}, nil, nil)
+		mgr.SetReportSender(b.sendSubscriptionReport) // the manager is not attached
 
-	b := newStartedBridge(t)
-	mgr := subscription.NewManager(subscription.Config{}, nil, nil)
-	mgr.SetReportSender(b.sendSubscriptionReport) // the manager is not attached
+		b.mu.Lock()
+		b.subManager = mgr
+		b.mu.Unlock()
 
-	b.mu.Lock()
-	b.subManager = mgr
-	b.mu.Unlock()
+		// Admit a subscription.
+		sub, err := mgr.Subscribe(subscription.SubscribeArgs{
+			FabricIndex:        0,
+			SessionID:          55,
+			MinIntervalFloor:   1,
+			MaxIntervalCeiling: 60,
+			AttributePaths: []im.ConcreteAttributePath{
+				{Endpoint: 2, Cluster: 0x0006, Attribute: 0x0000, HasEndpoint: true, HasCluster: true, HasAttribute: true},
+			},
+		})
+		if err != nil {
+			t.Fatalf("Subscribe: %v", err)
+		}
 
-	// Admit a subscription.
-	sub, err := mgr.Subscribe(subscription.SubscribeArgs{
-		FabricIndex:        0,
-		SessionID:          55,
-		MinIntervalFloor:   1,
-		MaxIntervalCeiling: 60,
-		AttributePaths: []im.ConcreteAttributePath{
+		// Plant a subTarget whose SessionID (55) is not in the session manager —
+		// sendUnsolicitedIM will return ErrUnsolicitedSessionMissing.
+		b.routing.subTargets.Store(sub.ID, subTarget{
+			src:       &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: 5540},
+			sessionID: 55,
+		})
+
+		paths := []im.ConcreteAttributePath{
 			{Endpoint: 2, Cluster: 0x0006, Attribute: 0x0000, HasEndpoint: true, HasCluster: true, HasAttribute: true},
-		},
+		}
+
+		// Drive reportSubscription past the retry cap (2): the first 2
+		// failures must NOT evict (peer might be transiently unreachable);
+		// the 3rd failure MUST evict.
+		for i := 1; i <= 3; i++ {
+			b.reportSubscription(context.Background(), sub, paths)
+		}
+
+		// subTarget must be deleted after the cap-exceeding call.
+		if _, ok := b.routing.subTargets.Load(sub.ID); ok {
+			t.Error("subTarget still present after 3 send failures — should have been deleted")
+		}
+		// Manager must have evicted the subscription.
+		if mgr.Active() != 0 {
+			t.Errorf("manager.Active() = %d after 3 send failures, want 0 (subscription must be closed)", mgr.Active())
+		}
 	})
-	if err != nil {
-		t.Fatalf("Subscribe: %v", err)
-	}
-
-	// Plant a subTarget whose SessionID (55) is not in the session manager —
-	// sendUnsolicitedIM will return ErrUnsolicitedSessionMissing.
-	b.routing.subTargets.Store(sub.ID, subTarget{
-		src:       &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: 5540},
-		sessionID: 55,
-	})
-
-	paths := []im.ConcreteAttributePath{
-		{Endpoint: 2, Cluster: 0x0006, Attribute: 0x0000, HasEndpoint: true, HasCluster: true, HasAttribute: true},
-	}
-
-	// Drive reportSubscription past the retry cap (2): the first 2
-	// failures must NOT evict (peer might be transiently unreachable);
-	// the 3rd failure MUST evict.
-	for i := 1; i <= 3; i++ {
-		b.reportSubscription(context.Background(), sub, paths)
-	}
-
-	// subTarget must be deleted after the cap-exceeding call.
-	if _, ok := b.routing.subTargets.Load(sub.ID); ok {
-		t.Error("subTarget still present after 3 send failures — should have been deleted")
-	}
-	// Manager must have evicted the subscription.
-	if mgr.Active() != 0 {
-		t.Errorf("manager.Active() = %d after 3 send failures, want 0 (subscription must be closed)", mgr.Active())
-	}
 }
 
 // TestReport_PeerUnreachable_RetriesBeforeEviction verifies the
@@ -532,61 +535,62 @@ func TestReport_PeerUnreachable_ClosesSubscriptionWithoutMRP(t *testing.T) {
 // behaviour.
 func TestReport_PeerUnreachable_RetriesBeforeEviction(t *testing.T) {
 	t.Parallel()
+	inBubble(t, func(t *testing.T) {
+		b := newStartedBridge(t)
+		mgr := subscription.NewManager(subscription.Config{}, nil, nil)
+		mgr.SetReportSender(b.sendSubscriptionReport) // the manager is not attached
 
-	b := newStartedBridge(t)
-	mgr := subscription.NewManager(subscription.Config{}, nil, nil)
-	mgr.SetReportSender(b.sendSubscriptionReport) // the manager is not attached
+		b.mu.Lock()
+		b.subManager = mgr
+		b.mu.Unlock()
 
-	b.mu.Lock()
-	b.subManager = mgr
-	b.mu.Unlock()
-
-	sub, err := mgr.Subscribe(subscription.SubscribeArgs{
-		FabricIndex:        0,
-		SessionID:          55,
-		MinIntervalFloor:   1,
-		MaxIntervalCeiling: 60,
-		AttributePaths: []im.ConcreteAttributePath{
+		sub, err := mgr.Subscribe(subscription.SubscribeArgs{
+			FabricIndex:        0,
+			SessionID:          55,
+			MinIntervalFloor:   1,
+			MaxIntervalCeiling: 60,
+			AttributePaths: []im.ConcreteAttributePath{
+				{Endpoint: 2, Cluster: 0x0006, Attribute: 0x0000, HasEndpoint: true, HasCluster: true, HasAttribute: true},
+			},
+		})
+		if err != nil {
+			t.Fatalf("Subscribe: %v", err)
+		}
+		b.routing.subTargets.Store(sub.ID, subTarget{
+			src:       &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: 5540},
+			sessionID: 55,
+		})
+		paths := []im.ConcreteAttributePath{
 			{Endpoint: 2, Cluster: 0x0006, Attribute: 0x0000, HasEndpoint: true, HasCluster: true, HasAttribute: true},
-		},
+		}
+
+		// First failure: counter=1, subscription stays alive.
+		b.reportSubscription(context.Background(), sub, paths)
+		if _, ok := b.routing.subTargets.Load(sub.ID); !ok {
+			t.Fatal("subscription evicted after 1 send error; want still active (retry-cap is 2)")
+		}
+		if mgr.Active() != 1 {
+			t.Fatalf("manager.Active()=%d after 1 send error, want 1", mgr.Active())
+		}
+
+		// Second failure: counter=2, subscription stays alive.
+		b.reportSubscription(context.Background(), sub, paths)
+		if _, ok := b.routing.subTargets.Load(sub.ID); !ok {
+			t.Fatal("subscription evicted after 2 send errors; want still active (retry-cap is 2)")
+		}
+		if mgr.Active() != 1 {
+			t.Fatalf("manager.Active()=%d after 2 send errors, want 1", mgr.Active())
+		}
+
+		// Third failure: counter=3 exceeds cap → eviction.
+		b.reportSubscription(context.Background(), sub, paths)
+		if _, ok := b.routing.subTargets.Load(sub.ID); ok {
+			t.Error("subscription not evicted after 3 send errors; want closed")
+		}
+		if mgr.Active() != 0 {
+			t.Errorf("manager.Active()=%d after 3 send errors, want 0", mgr.Active())
+		}
 	})
-	if err != nil {
-		t.Fatalf("Subscribe: %v", err)
-	}
-	b.routing.subTargets.Store(sub.ID, subTarget{
-		src:       &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: 5540},
-		sessionID: 55,
-	})
-	paths := []im.ConcreteAttributePath{
-		{Endpoint: 2, Cluster: 0x0006, Attribute: 0x0000, HasEndpoint: true, HasCluster: true, HasAttribute: true},
-	}
-
-	// First failure: counter=1, subscription stays alive.
-	b.reportSubscription(context.Background(), sub, paths)
-	if _, ok := b.routing.subTargets.Load(sub.ID); !ok {
-		t.Fatal("subscription evicted after 1 send error; want still active (retry-cap is 2)")
-	}
-	if mgr.Active() != 1 {
-		t.Fatalf("manager.Active()=%d after 1 send error, want 1", mgr.Active())
-	}
-
-	// Second failure: counter=2, subscription stays alive.
-	b.reportSubscription(context.Background(), sub, paths)
-	if _, ok := b.routing.subTargets.Load(sub.ID); !ok {
-		t.Fatal("subscription evicted after 2 send errors; want still active (retry-cap is 2)")
-	}
-	if mgr.Active() != 1 {
-		t.Fatalf("manager.Active()=%d after 2 send errors, want 1", mgr.Active())
-	}
-
-	// Third failure: counter=3 exceeds cap → eviction.
-	b.reportSubscription(context.Background(), sub, paths)
-	if _, ok := b.routing.subTargets.Load(sub.ID); ok {
-		t.Error("subscription not evicted after 3 send errors; want closed")
-	}
-	if mgr.Active() != 0 {
-		t.Errorf("manager.Active()=%d after 3 send errors, want 0", mgr.Active())
-	}
 }
 
 // TestDeprecatedAckWaitTimeoutKeepsItsText: nothing returns

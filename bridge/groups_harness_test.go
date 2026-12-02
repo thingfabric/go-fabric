@@ -30,6 +30,9 @@ type recordingOnOff struct {
 	mu       sync.Mutex
 	commands []uint32
 	on       bool
+	// invoked, when set (under mu), receives each command id (without
+	// blocking: a full channel drops it).
+	invoked chan uint32
 }
 
 func (s *recordingOnOff) MatterClusterID() uint32 { return 0x0006 }
@@ -61,6 +64,12 @@ func (s *recordingOnOff) MatterInvoke(_ context.Context, cmdID uint32, _ any) (a
 		return nil, fmt.Errorf("unknown command 0x%02X", cmdID)
 	}
 	s.commands = append(s.commands, cmdID)
+	if s.invoked != nil {
+		select {
+		case s.invoked <- cmdID:
+		default:
+		}
+	}
 	return nil, nil
 }
 

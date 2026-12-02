@@ -32,32 +32,34 @@ func TestSecureSessionClosedWhenItsCounterNearsExhaustion(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			b := newStartedBridge(t)
-			reg := &fakeSessionRegistry{}
-			b.AttachSessionRegistry(reg)
-			sess, err := channel.New(channel.Config{
-				EncryptKey: make([]byte, 16), DecryptKey: make([]byte, 16),
-				LocalNodeID: 0xB0B, PeerNodeID: 0xA11, PeerSessionID: 0x1234,
-				InitialCounter: tc.initial,
+			inBubble(t, func(t *testing.T) {
+				b := newStartedBridge(t)
+				reg := &fakeSessionRegistry{}
+				b.AttachSessionRegistry(reg)
+				sess, err := channel.New(channel.Config{
+					EncryptKey: make([]byte, 16), DecryptKey: make([]byte, 16),
+					LocalNodeID: 0xB0B, PeerNodeID: 0xA11, PeerSessionID: 0x1234,
+					InitialCounter: tc.initial,
+				})
+				if err != nil {
+					t.Fatal(err)
+				}
+				const sid uint16 = 7
+				_, err = b.encryptSecureOutbound(sess, sid, &message.Header{SessionID: 0x1234}, []byte{0x01})
+				if (err != nil) != tc.sendErr {
+					t.Fatalf("encryptSecureOutbound err = %v, want error %v", err, tc.sendErr)
+				}
+				b.rolloverCloses.Wait()
+				if got := reg.closedSessions(); !slices.Equal(got, []uint16{sid}) {
+					t.Fatalf("registry Close calls = %v, want [%d]", got, sid)
+				}
+				// A second send does not close it again.
+				_, _ = b.encryptSecureOutbound(sess, sid, &message.Header{SessionID: 0x1234}, []byte{0x01})
+				b.rolloverCloses.Wait()
+				if got := reg.closedSessions(); len(got) != 1 {
+					t.Fatalf("registry Close calls after a second send = %v, want one", got)
+				}
 			})
-			if err != nil {
-				t.Fatal(err)
-			}
-			const sid uint16 = 7
-			_, err = b.encryptSecureOutbound(sess, sid, &message.Header{SessionID: 0x1234}, []byte{0x01})
-			if (err != nil) != tc.sendErr {
-				t.Fatalf("encryptSecureOutbound err = %v, want error %v", err, tc.sendErr)
-			}
-			b.rolloverCloses.Wait()
-			if got := reg.closedSessions(); !slices.Equal(got, []uint16{sid}) {
-				t.Fatalf("registry Close calls = %v, want [%d]", got, sid)
-			}
-			// A second send does not close it again.
-			_, _ = b.encryptSecureOutbound(sess, sid, &message.Header{SessionID: 0x1234}, []byte{0x01})
-			b.rolloverCloses.Wait()
-			if got := reg.closedSessions(); len(got) != 1 {
-				t.Fatalf("registry Close calls after a second send = %v, want one", got)
-			}
 		})
 	}
 }
@@ -71,57 +73,59 @@ func TestSecureSessionClosedWhenItsCounterNearsExhaustion(t *testing.T) {
 // subscription of another session is not flushed.
 func TestRolloverCloseFlushesTheSessionsSubscriptions(t *testing.T) {
 	t.Parallel()
-	b := newStartedBridge(t)
-	reg := &fakeSessionRegistry{}
-	b.AttachSessionRegistry(reg)
-	mgr := subscription.NewManager(subscription.Config{}, nil, nil)
-	b.AttachSubscriptionManager(mgr)
-	const sid, otherSID uint16 = 7, 8
-	path := im.ConcreteAttributePath{HasEndpoint: true, HasCluster: true, HasAttribute: true, Endpoint: 0, Cluster: 0x0028, Attribute: 0x0005}
-	mine, err := mgr.Subscribe(subscription.SubscribeArgs{FabricIndex: 1, PeerNodeID: 0xA11, SessionID: sid, MaxIntervalCeiling: 60, AttributePaths: []im.ConcreteAttributePath{path}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := mgr.Subscribe(subscription.SubscribeArgs{FabricIndex: 1, PeerNodeID: 0xA12, SessionID: otherSID, MaxIntervalCeiling: 60, AttributePaths: []im.ConcreteAttributePath{path}}); err != nil {
-		t.Fatal(err)
-	}
-	mgr.OnAttributeChanged(path)
-	var (
-		mu      sync.Mutex
-		flushed []uint32
-		before  []uint16 // the registry's closes when the flush ran
-	)
-	mgr.SetFlushReporter(func(_ context.Context, sub *subscription.Subscription, _ []im.EventReport, paths []im.ConcreteAttributePath) { //nolint:staticcheck // the deprecated hook, held for its window (R2-P6-api-0508)
+	inBubble(t, func(t *testing.T) {
+		b := newStartedBridge(t)
+		reg := &fakeSessionRegistry{}
+		b.AttachSessionRegistry(reg)
+		mgr := subscription.NewManager(subscription.Config{}, nil, nil)
+		b.AttachSubscriptionManager(mgr)
+		const sid, otherSID uint16 = 7, 8
+		path := im.ConcreteAttributePath{HasEndpoint: true, HasCluster: true, HasAttribute: true, Endpoint: 0, Cluster: 0x0028, Attribute: 0x0005}
+		mine, err := mgr.Subscribe(subscription.SubscribeArgs{FabricIndex: 1, PeerNodeID: 0xA11, SessionID: sid, MaxIntervalCeiling: 60, AttributePaths: []im.ConcreteAttributePath{path}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := mgr.Subscribe(subscription.SubscribeArgs{FabricIndex: 1, PeerNodeID: 0xA12, SessionID: otherSID, MaxIntervalCeiling: 60, AttributePaths: []im.ConcreteAttributePath{path}}); err != nil {
+			t.Fatal(err)
+		}
+		mgr.OnAttributeChanged(path)
+		var (
+			mu      sync.Mutex
+			flushed []uint32
+			before  []uint16 // the registry's closes when the flush ran
+		)
+		mgr.SetFlushReporter(func(_ context.Context, sub *subscription.Subscription, _ []im.EventReport, paths []im.ConcreteAttributePath) { //nolint:staticcheck // the deprecated hook, held for its window (R2-P6-api-0508)
+			mu.Lock()
+			defer mu.Unlock()
+			if len(paths) > 0 {
+				flushed = append(flushed, sub.ID)
+			}
+			before = reg.closedSessions()
+		})
+		mgr.Stop()
+
+		sess, err := channel.New(channel.Config{
+			EncryptKey: make([]byte, 16), DecryptKey: make([]byte, 16),
+			LocalNodeID: 0xB0B, PeerNodeID: 0xA11, PeerSessionID: 0x1234,
+			InitialCounter: 0xFFFFFFFF - 100_000,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := b.encryptSecureOutbound(sess, sid, &message.Header{SessionID: 0x1234}, []byte{0x01}); err != nil {
+			t.Fatal(err)
+		}
+		b.rolloverCloses.Wait()
+		if got := reg.closedSessions(); !slices.Equal(got, []uint16{sid}) {
+			t.Fatalf("registry Close calls = %v, want [%d]", got, sid)
+		}
 		mu.Lock()
 		defer mu.Unlock()
-		if len(paths) > 0 {
-			flushed = append(flushed, sub.ID)
+		if !slices.Equal(flushed, []uint32{mine.ID}) {
+			t.Fatalf("flushed subscriptions %v, want the closing session's [%d] with its owed attribute", flushed, mine.ID)
 		}
-		before = reg.closedSessions()
+		if len(before) != 0 {
+			t.Fatalf("the flush ran after the registry closed %v, want it before the session closes", before)
+		}
 	})
-	mgr.Stop()
-
-	sess, err := channel.New(channel.Config{
-		EncryptKey: make([]byte, 16), DecryptKey: make([]byte, 16),
-		LocalNodeID: 0xB0B, PeerNodeID: 0xA11, PeerSessionID: 0x1234,
-		InitialCounter: 0xFFFFFFFF - 100_000,
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := b.encryptSecureOutbound(sess, sid, &message.Header{SessionID: 0x1234}, []byte{0x01}); err != nil {
-		t.Fatal(err)
-	}
-	b.rolloverCloses.Wait()
-	if got := reg.closedSessions(); !slices.Equal(got, []uint16{sid}) {
-		t.Fatalf("registry Close calls = %v, want [%d]", got, sid)
-	}
-	mu.Lock()
-	defer mu.Unlock()
-	if !slices.Equal(flushed, []uint32{mine.ID}) {
-		t.Fatalf("flushed subscriptions %v, want the closing session's [%d] with its owed attribute", flushed, mine.ID)
-	}
-	if len(before) != 0 {
-		t.Fatalf("the flush ran after the registry closed %v, want it before the session closes", before)
-	}
 }

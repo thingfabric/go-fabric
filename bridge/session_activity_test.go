@@ -111,37 +111,39 @@ func encryptInboundIMDatagram(t *testing.T, peerSess *channel.Session, localSess
 // reaped as idle while demonstrably alive.
 func TestDispatch_AuthenticatedInboundMarksRxActivity(t *testing.T) {
 	t.Parallel()
-	b := newStartedBridge(t)
-	const localSessionID uint16 = 7
-	bridgeSess, peerSess := activitySessionPair(t, 0x1234)
-	lookup := &markingSessionLookup{session: bridgeSess}
-	b.AttachSessionLookup(lookup)
+	inBubble(t, func(t *testing.T) {
+		b := newStartedBridge(t)
+		const localSessionID uint16 = 7
+		bridgeSess, peerSess := activitySessionPair(t, 0x1234)
+		lookup := &markingSessionLookup{session: bridgeSess}
+		b.AttachSessionLookup(lookup)
 
-	datagram := encryptInboundIMDatagram(t, peerSess, localSessionID)
+		datagram := encryptInboundIMDatagram(t, peerSess, localSessionID)
 
-	if err := b.dispatch(context.Background(), datagram, loopbackSrc()); err != nil {
-		t.Fatalf("dispatch (fresh): %v", err)
-	}
-	rx, tx := lookup.marks()
-	if len(rx) != 1 || rx[0] != localSessionID {
-		t.Fatalf("rx marks after fresh message = %v, want [%d]", rx, localSessionID)
-	}
-	// The Read produced a ReportData reply through the outbound
-	// chokepoint — every Tx mark must carry the LOCAL session id.
-	for _, id := range tx {
-		if id != localSessionID {
-			t.Fatalf("tx marks = %v, want only the local id %d", tx, localSessionID)
+		if err := b.dispatch(context.Background(), datagram, loopbackSrc()); err != nil {
+			t.Fatalf("dispatch (fresh): %v", err)
 		}
-	}
+		rx, tx := lookup.marks()
+		if len(rx) != 1 || rx[0] != localSessionID {
+			t.Fatalf("rx marks after fresh message = %v, want [%d]", rx, localSessionID)
+		}
+		// The Read produced a ReportData reply through the outbound
+		// chokepoint — every Tx mark must carry the LOCAL session id.
+		for _, id := range tx {
+			if id != localSessionID {
+				t.Fatalf("tx marks = %v, want only the local id %d", tx, localSessionID)
+			}
+		}
 
-	// Same datagram again: authenticates but is a duplicate — still marks.
-	if err := b.dispatch(context.Background(), datagram, loopbackSrc()); err != nil {
-		t.Fatalf("dispatch (duplicate): %v", err)
-	}
-	rx, _ = lookup.marks()
-	if len(rx) != 2 {
-		t.Fatalf("rx marks after duplicate = %v, want 2 entries (duplicates count as activity)", rx)
-	}
+		// Same datagram again: authenticates but is a duplicate — still marks.
+		if err := b.dispatch(context.Background(), datagram, loopbackSrc()); err != nil {
+			t.Fatalf("dispatch (duplicate): %v", err)
+		}
+		rx, _ = lookup.marks()
+		if len(rx) != 2 {
+			t.Fatalf("rx marks after duplicate = %v, want 2 entries (duplicates count as activity)", rx)
+		}
+	})
 }
 
 // TestDispatch_FailedDecryptDoesNotMarkActivity verifies unauthenticated
@@ -150,22 +152,24 @@ func TestDispatch_AuthenticatedInboundMarksRxActivity(t *testing.T) {
 // peer could pin a dead session in memory forever.
 func TestDispatch_FailedDecryptDoesNotMarkActivity(t *testing.T) {
 	t.Parallel()
-	b := newStartedBridge(t)
-	bridgeSess, peerSess := activitySessionPair(t, 0x1234)
-	lookup := &markingSessionLookup{session: bridgeSess}
-	b.AttachSessionLookup(lookup)
+	inBubble(t, func(t *testing.T) {
+		b := newStartedBridge(t)
+		bridgeSess, peerSess := activitySessionPair(t, 0x1234)
+		lookup := &markingSessionLookup{session: bridgeSess}
+		b.AttachSessionLookup(lookup)
 
-	datagram := encryptInboundIMDatagram(t, peerSess, 7)
-	// Corrupt the last ciphertext byte — AEAD authentication must fail.
-	datagram[len(datagram)-1] ^= 0xFF
+		datagram := encryptInboundIMDatagram(t, peerSess, 7)
+		// Corrupt the last ciphertext byte — AEAD authentication must fail.
+		datagram[len(datagram)-1] ^= 0xFF
 
-	if err := b.dispatch(context.Background(), datagram, loopbackSrc()); err == nil {
-		t.Fatal("dispatch accepted a corrupted datagram")
-	}
-	rx, tx := lookup.marks()
-	if len(rx) != 0 || len(tx) != 0 {
-		t.Fatalf("marks after failed decrypt = rx %v / tx %v, want none", rx, tx)
-	}
+		if err := b.dispatch(context.Background(), datagram, loopbackSrc()); err == nil {
+			t.Fatal("dispatch accepted a corrupted datagram")
+		}
+		rx, tx := lookup.marks()
+		if len(rx) != 0 || len(tx) != 0 {
+			t.Fatalf("marks after failed decrypt = rx %v / tx %v, want none", rx, tx)
+		}
+	})
 }
 
 // TestSendReplyOpts_SecureReplyMarksTxActivity verifies the single outbound
@@ -174,36 +178,38 @@ func TestDispatch_FailedDecryptDoesNotMarkActivity(t *testing.T) {
 // stamped into the outbound header (matter.js MessageExchange.ts:562).
 func TestSendReplyOpts_SecureReplyMarksTxActivity(t *testing.T) {
 	t.Parallel()
-	b := newStartedBridge(t)
-	const (
-		localSessionID uint16 = 7
-		peerSessionID  uint16 = 0x1234
-	)
-	bridgeSess, _ := activitySessionPair(t, peerSessionID)
-	lookup := &markingSessionLookup{session: bridgeSess}
-	b.AttachSessionLookup(lookup)
+	inBubble(t, func(t *testing.T) {
+		b := newStartedBridge(t)
+		const (
+			localSessionID uint16 = 7
+			peerSessionID  uint16 = 0x1234
+		)
+		bridgeSess, _ := activitySessionPair(t, peerSessionID)
+		lookup := &markingSessionLookup{session: bridgeSess}
+		b.AttachSessionLookup(lookup)
 
-	requestHdr := &message.Header{SessionID: localSessionID, MessageCounter: 42}
-	requestProto := message.ProtocolHeader{
-		Initiator:  true,
-		ExchangeID: 1,
-		ProtocolID: im.InteractionModelProtocolID,
-	}
-	body, err := EncodeStatusResponse(im.StatusResponse{Status: im.StatusSuccess})
-	if err != nil {
-		t.Fatalf("EncodeStatusResponse: %v", err)
-	}
-	if err := b.sendReplyOpts(loopbackSrc(), requestHdr, requestProto, im.OpcodeStatusResponse, body, false); err != nil {
-		t.Fatalf("sendReplyOpts: %v", err)
-	}
+		requestHdr := &message.Header{SessionID: localSessionID, MessageCounter: 42}
+		requestProto := message.ProtocolHeader{
+			Initiator:  true,
+			ExchangeID: 1,
+			ProtocolID: im.InteractionModelProtocolID,
+		}
+		body, err := EncodeStatusResponse(im.StatusResponse{Status: im.StatusSuccess})
+		if err != nil {
+			t.Fatalf("EncodeStatusResponse: %v", err)
+		}
+		if err := b.sendReplyOpts(loopbackSrc(), requestHdr, requestProto, im.OpcodeStatusResponse, body, false); err != nil {
+			t.Fatalf("sendReplyOpts: %v", err)
+		}
 
-	rx, tx := lookup.marks()
-	if len(tx) != 1 || tx[0] != localSessionID {
-		t.Fatalf("tx marks = %v, want [%d] (local id, not the peer's %#x)", tx, localSessionID, peerSessionID)
-	}
-	if len(rx) != 0 {
-		t.Fatalf("rx marks after outbound-only traffic = %v, want none", rx)
-	}
+		rx, tx := lookup.marks()
+		if len(tx) != 1 || tx[0] != localSessionID {
+			t.Fatalf("tx marks = %v, want [%d] (local id, not the peer's %#x)", tx, localSessionID, peerSessionID)
+		}
+		if len(rx) != 0 {
+			t.Fatalf("rx marks after outbound-only traffic = %v, want none", rx)
+		}
+	})
 }
 
 // TestSendReplyOpts_EncryptFailureDoesNotMarkTx verifies the failure
@@ -212,22 +218,24 @@ func TestSendReplyOpts_SecureReplyMarksTxActivity(t *testing.T) {
 // refresh itself out of the reaper's window.
 func TestSendReplyOpts_EncryptFailureDoesNotMarkTx(t *testing.T) {
 	t.Parallel()
-	b := newStartedBridge(t)
-	bridgeSess, _ := activitySessionPair(t, 0x1234)
-	bridgeSess.Close() // zeroise keys → Encrypt must fail
-	lookup := &markingSessionLookup{session: bridgeSess}
-	b.AttachSessionLookup(lookup)
+	inBubble(t, func(t *testing.T) {
+		b := newStartedBridge(t)
+		bridgeSess, _ := activitySessionPair(t, 0x1234)
+		bridgeSess.Close() // zeroise keys → Encrypt must fail
+		lookup := &markingSessionLookup{session: bridgeSess}
+		b.AttachSessionLookup(lookup)
 
-	requestHdr := &message.Header{SessionID: 7, MessageCounter: 42}
-	requestProto := message.ProtocolHeader{ExchangeID: 1, ProtocolID: im.InteractionModelProtocolID}
-	err := b.sendReplyOpts(loopbackSrc(), requestHdr, requestProto, im.OpcodeStatusResponse, []byte{0x15, 0x18}, false)
-	if err == nil {
-		t.Fatal("sendReplyOpts succeeded on a closed session")
-	}
-	_, tx := lookup.marks()
-	if len(tx) != 0 {
-		t.Fatalf("tx marks after failed encrypt = %v, want none", tx)
-	}
+		requestHdr := &message.Header{SessionID: 7, MessageCounter: 42}
+		requestProto := message.ProtocolHeader{ExchangeID: 1, ProtocolID: im.InteractionModelProtocolID}
+		err := b.sendReplyOpts(loopbackSrc(), requestHdr, requestProto, im.OpcodeStatusResponse, []byte{0x15, 0x18}, false)
+		if err == nil {
+			t.Fatal("sendReplyOpts succeeded on a closed session")
+		}
+		_, tx := lookup.marks()
+		if len(tx) != 0 {
+			t.Fatalf("tx marks after failed encrypt = %v, want none", tx)
+		}
+	})
 }
 
 // TestOperationalSessionLookup_ActivityMarkers pins the adapter half: the

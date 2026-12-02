@@ -57,22 +57,20 @@ func TestInvokeStatesWhetherTheSessionCarriesLargeMessages(t *testing.T) {
 
 	t.Run("UDP", func(t *testing.T) {
 		t.Parallel()
-		b := newStartedBridge(t)
-		srv := &largeMessageFactServer{countingInvokeServer: countingInvokeServer{id: 0x0006}}
-		srv.fact.Store(-2)
-		b.AttachRootClusters([]contract.ClusterServer{srv})
-		peerConn, err := net.ListenUDP("udp", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1)})
-		if err != nil {
-			t.Fatal(err)
-		}
-		t.Cleanup(func() { _ = peerConn.Close() })
-		proto := buildProtocolHeader(im.InteractionModelProtocolID, im.OpcodeInvokeRequest)
-		if err := b.dispatch(context.Background(), secureTestDatagram(t, b, proto, encodeTimedTestInvokeRequest(t, false, path)), peerConn.LocalAddr()); err != nil {
-			t.Fatalf("dispatch: %v", err)
-		}
-		if got := srv.fact.Load(); got != 0 {
-			t.Errorf("fact %d, want 0 (stated: no large messages)", got)
-		}
+		inBubble(t, func(t *testing.T) {
+			b, nw := newStartedBridgeNet(t)
+			srv := &largeMessageFactServer{countingInvokeServer: countingInvokeServer{id: 0x0006}}
+			srv.fact.Store(-2)
+			b.AttachRootClusters([]contract.ClusterServer{srv})
+			peerConn := memPeer(t, nw)
+			proto := buildProtocolHeader(im.InteractionModelProtocolID, im.OpcodeInvokeRequest)
+			if err := b.dispatch(context.Background(), secureTestDatagram(t, b, proto, encodeTimedTestInvokeRequest(t, false, path)), peerConn.LocalAddr()); err != nil {
+				t.Fatalf("dispatch: %v", err)
+			}
+			if got := srv.fact.Load(); got != 0 {
+				t.Errorf("fact %d, want 0 (stated: no large messages)", got)
+			}
+		})
 	})
 
 	t.Run("TCP", func(t *testing.T) {
@@ -85,7 +83,7 @@ func TestInvokeStatesWhetherTheSessionCarriesLargeMessages(t *testing.T) {
 		if err := conn.Send(h.sealedInvoke(0x341)); err != nil {
 			t.Fatal(err)
 		}
-		waitReply(t, replies)
+		waitReply(t, "TCP", replies)
 		if got := srv.fact.Load(); got != 1 {
 			t.Errorf("fact %d, want 1 (stated: large messages)", got)
 		}
@@ -96,19 +94,21 @@ func TestInvokeStatesWhetherTheSessionCarriesLargeMessages(t *testing.T) {
 // reliable connection that is not TCP (BTP) and no route do not.
 func TestRouteCarriesLargeMessages(t *testing.T) {
 	t.Parallel()
-	b := newStartedBridgeWithSnapshotter(t, wbEmptySnapshotter)
-	if routeCarriesLargeMessages(&net.UDPAddr{IP: net.IPv6loopback, Port: 5540}) {
-		t.Error("a UDP route carries large messages")
-	}
-	if !routeCarriesLargeMessages(b.routeFor(&fakeConn{})) {
-		t.Error("a TCP connection does not carry large messages")
-	}
-	if routeCarriesLargeMessages(b.routeFor(&bleLikeConn{})) {
-		t.Error("a BTP connection carries large messages")
-	}
-	if routeCarriesLargeMessages(nil) {
-		t.Error("no route carries large messages")
-	}
+	inBubble(t, func(t *testing.T) {
+		b := newStartedBridgeWithSnapshotter(t, wbEmptySnapshotter)
+		if routeCarriesLargeMessages(&net.UDPAddr{IP: net.IPv6loopback, Port: 5540}) {
+			t.Error("a UDP route carries large messages")
+		}
+		if !routeCarriesLargeMessages(b.routeFor(&fakeConn{})) {
+			t.Error("a TCP connection does not carry large messages")
+		}
+		if routeCarriesLargeMessages(b.routeFor(&bleLikeConn{})) {
+			t.Error("a BTP connection carries large messages")
+		}
+		if routeCarriesLargeMessages(nil) {
+			t.Error("no route carries large messages")
+		}
+	})
 }
 
 // sessionIdentityServer records the session identity its command ran with.
@@ -131,24 +131,22 @@ func (s *sessionIdentityServer) MatterInvoke(ctx context.Context, cmd uint32, fi
 // CSR binds to it as to a session of another stack (review II, Fable R2-1).
 func TestInvokeStampsTheSessionIdentity(t *testing.T) {
 	t.Parallel()
-	path := im.ConcreteCommandPath{Endpoint: 0, Cluster: 0x0006, Command: 0x01, HasEndpoint: true, HasCluster: true, HasCommand: true}
-	b := newStartedBridge(t)
-	srv := &sessionIdentityServer{countingInvokeServer: countingInvokeServer{id: 0x0006}}
-	b.AttachRootClusters([]contract.ClusterServer{srv})
-	peerConn, err := net.ListenUDP("udp", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1)})
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = peerConn.Close() })
-	proto := buildProtocolHeader(im.InteractionModelProtocolID, im.OpcodeInvokeRequest)
-	if err := b.dispatch(context.Background(), secureTestDatagram(t, b, proto, encodeTimedTestInvokeRequest(t, false, path)), peerConn.LocalAddr()); err != nil {
-		t.Fatalf("dispatch: %v", err)
-	}
-	id := uint16(srv.id.Load())
-	if id == 0 {
-		t.Fatal("no session id stamped")
-	}
-	if want := b.lookupSession(id); want == nil || srv.got.Load() != want {
-		t.Errorf("identity %p, want the session of id %d (%p)", srv.got.Load(), id, want)
-	}
+	inBubble(t, func(t *testing.T) {
+		path := im.ConcreteCommandPath{Endpoint: 0, Cluster: 0x0006, Command: 0x01, HasEndpoint: true, HasCluster: true, HasCommand: true}
+		b, nw := newStartedBridgeNet(t)
+		srv := &sessionIdentityServer{countingInvokeServer: countingInvokeServer{id: 0x0006}}
+		b.AttachRootClusters([]contract.ClusterServer{srv})
+		peerConn := memPeer(t, nw)
+		proto := buildProtocolHeader(im.InteractionModelProtocolID, im.OpcodeInvokeRequest)
+		if err := b.dispatch(context.Background(), secureTestDatagram(t, b, proto, encodeTimedTestInvokeRequest(t, false, path)), peerConn.LocalAddr()); err != nil {
+			t.Fatalf("dispatch: %v", err)
+		}
+		id := uint16(srv.id.Load())
+		if id == 0 {
+			t.Fatal("no session id stamped")
+		}
+		if want := b.lookupSession(id); want == nil || srv.got.Load() != want {
+			t.Errorf("identity %p, want the session of id %d (%p)", srv.got.Load(), id, want)
+		}
+	})
 }

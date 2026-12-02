@@ -155,36 +155,40 @@ func (s *reachAttrReporterSpy) reported(clusterID uint32) []uint32 {
 // change through its own Datasource (Datasource.ts:776-796).
 func TestServerChangeNotifierIsHeardWithoutASourceNotifier(t *testing.T) {
 	t.Parallel()
-	srv := newNotifyingServer(0xFFF1_FC02)
-	h := newAppHarness(t, appDevice{deviceType: 0x0073, servers: []contract.ClusterServer{srv}})
-	ep := h.endpoints[0x0073]
-	mgr, spy := subscribeTo(t, h.secureHarness, ep, srv.id)
-	endpointOf := h.bridge.Topology().FindByID(ep)
-	before := endpointOf.ClusterDataVersion(srv.id)
+	inBubble(t, func(t *testing.T) {
+		srv := newNotifyingServer(0xFFF1_FC02)
+		h := newAppHarness(t, appDevice{deviceType: 0x0073, servers: []contract.ClusterServer{srv}})
+		ep := h.endpoints[0x0073]
+		mgr, spy := subscribeTo(t, h.secureHarness, ep, srv.id)
+		endpointOf := h.bridge.Topology().FindByID(ep)
+		before := endpointOf.ClusterDataVersion(srv.id)
 
-	srv.set(7)
-	if endpointOf.ClusterDataVersion(srv.id) == before {
-		t.Error("the change did not advance the cluster's DataVersion")
-	}
-	mgr.Tick(context.Background(), time.Now().Add(2*time.Second))
-	if got := spy.reported(srv.id); !slices.Equal(got, []uint32{0}) {
-		t.Errorf("reported attributes %v, want [0]", got)
-	}
+		srv.set(7)
+		if endpointOf.ClusterDataVersion(srv.id) == before {
+			t.Error("the change did not advance the cluster's DataVersion")
+		}
+		mgr.Tick(context.Background(), time.Now().Add(2*time.Second))
+		if got := spy.reported(srv.id); !slices.Equal(got, []uint32{0}) {
+			t.Errorf("reported attributes %v, want [0]", got)
+		}
+	})
 }
 
 // TestSourceThatIsAServerIsSubscribedOnce: a source that is also its
 // endpoint's cluster server is subscribed once, not again as a server.
 func TestSourceThatIsAServerIsSubscribedOnce(t *testing.T) {
 	t.Parallel()
-	srv := newNotifyingServer(0xFFF1_FC03)
-	h, ep := newSourceHarness(t, selfServingSource{srv})
-	mgr, spy := subscribeTo(t, h, ep, srv.id)
-	if n := srv.subscriptions(); n != 1 {
-		t.Fatalf("the source is subscribed %d times, want 1", n)
-	}
-	srv.set(9)
-	mgr.Tick(context.Background(), time.Now().Add(2*time.Second))
-	if got := spy.reported(srv.id); !slices.Equal(got, []uint32{0}) {
-		t.Errorf("reported attributes %v, want [0]", got)
-	}
+	inBubble(t, func(t *testing.T) {
+		srv := newNotifyingServer(0xFFF1_FC03)
+		h, ep := newSourceHarness(t, selfServingSource{srv})
+		mgr, spy := subscribeTo(t, h, ep, srv.id)
+		if n := srv.subscriptions(); n != 1 {
+			t.Fatalf("the source is subscribed %d times, want 1", n)
+		}
+		srv.set(9)
+		mgr.Tick(context.Background(), time.Now().Add(2*time.Second))
+		if got := spy.reported(srv.id); !slices.Equal(got, []uint32{0}) {
+			t.Errorf("reported attributes %v, want [0]", got)
+		}
+	})
 }

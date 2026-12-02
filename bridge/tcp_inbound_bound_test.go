@@ -8,7 +8,6 @@ package bridge
 // owner decision 56).
 
 import (
-	"context"
 	"testing"
 	"time"
 
@@ -45,16 +44,10 @@ func TestTCPListenerHoldsTheConfiguredInboundBound(t *testing.T) {
 	h.bridge.mu.RLock()
 	tl := h.bridge.tcpListener
 	h.bridge.mu.RUnlock()
-	waitFor(t, "the first connection held", func() bool { return tl.Conns() == 1 })
+	pollWall(t, "the first connection held", func() bool { return tl.Conns() == 1 })
 	fake.Advance(tcp.NewConnectionIdleTimeout / 2)
 	second, _ := h.dial()
-	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
-	defer cancel()
-	select {
-	case <-first.Closed():
-	case <-ctx.Done():
-		t.Fatal("the first connection is still open beside a second under a bound of one")
-	}
+	recvWall(t, first.Closed(), "the first connection is still open beside a second under a bound of one")
 	select {
 	case <-second.Closed():
 		t.Fatalf("the second connection closed: %v", second.Err())

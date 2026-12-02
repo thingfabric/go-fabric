@@ -125,47 +125,53 @@ func returnsWithin(t *testing.T, what string, f func()) {
 
 func TestReassembleUnsubscribesOutsideTheBridgeMutex(t *testing.T) {
 	t.Parallel()
-	src := newWaitingContact()
-	b := contactBridge(t, src)
-	b.AttachSubscriptionManager(subscription.NewManager(subscription.Config{}, nil, nil))
+	inBubble(t, func(t *testing.T) {
+		src := newWaitingContact()
+		b := contactBridge(t, src)
+		b.AttachSubscriptionManager(subscription.NewManager(subscription.Config{}, nil, nil))
 
-	src.fireOnceUnsubscribing()
-	returnsWithin(t, "Reassemble with a callback in flight", func() {
-		if err := b.Reassemble(context.Background()); err != nil {
-			t.Errorf("Reassemble: %v", err)
+		src.fireOnceUnsubscribing()
+		returnsWithin(t, "Reassemble with a callback in flight", func() {
+			if err := b.Reassemble(context.Background()); err != nil {
+				t.Errorf("Reassemble: %v", err)
+			}
+		})
+		if n := src.unsubs.Load(); n != 1 {
+			t.Errorf("unsubscribe calls after the reassemble = %d, want 1 (the superseded listener)", n)
 		}
 	})
-	if n := src.unsubs.Load(); n != 1 {
-		t.Errorf("unsubscribe calls after the reassemble = %d, want 1 (the superseded listener)", n)
-	}
 }
 
 func TestNotifierMayCallBackWhileItRegisters(t *testing.T) {
 	t.Parallel()
-	src := newWaitingContact()
-	b := contactBridge(t, src)
-	src.mu.Lock()
-	src.replay = true
-	src.mu.Unlock()
-	returnsWithin(t, "AttachSubscriptionManager with a notifier that replays on registration", func() {
-		b.AttachSubscriptionManager(subscription.NewManager(subscription.Config{}, nil, nil))
+	inBubble(t, func(t *testing.T) {
+		src := newWaitingContact()
+		b := contactBridge(t, src)
+		src.mu.Lock()
+		src.replay = true
+		src.mu.Unlock()
+		returnsWithin(t, "AttachSubscriptionManager with a notifier that replays on registration", func() {
+			b.AttachSubscriptionManager(subscription.NewManager(subscription.Config{}, nil, nil))
+		})
 	})
 }
 
 func TestStopUnsubscribesTheHostNotifiers(t *testing.T) {
 	t.Parallel()
-	src := newWaitingContact()
-	b := contactBridge(t, src)
-	b.AttachSubscriptionManager(subscription.NewManager(subscription.Config{}, nil, nil))
-	if n := src.unsubs.Load(); n != 0 {
-		t.Fatalf("unsubscribe calls before Stop = %d, want 0", n)
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
-	if err := b.Stop(ctx); err != nil {
-		t.Fatalf("Stop: %v", err)
-	}
-	if n := src.unsubs.Load(); n != 1 {
-		t.Errorf("unsubscribe calls after Stop = %d, want 1 — the host's notifier still calls into a stopped bridge", n)
-	}
+	inBubble(t, func(t *testing.T) {
+		src := newWaitingContact()
+		b := contactBridge(t, src)
+		b.AttachSubscriptionManager(subscription.NewManager(subscription.Config{}, nil, nil))
+		if n := src.unsubs.Load(); n != 0 {
+			t.Fatalf("unsubscribe calls before Stop = %d, want 0", n)
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		if err := b.Stop(ctx); err != nil {
+			t.Fatalf("Stop: %v", err)
+		}
+		if n := src.unsubs.Load(); n != 1 {
+			t.Errorf("unsubscribe calls after Stop = %d, want 1 — the host's notifier still calls into a stopped bridge", n)
+		}
+	})
 }

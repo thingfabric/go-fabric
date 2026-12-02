@@ -80,43 +80,45 @@ func (d freshStructDispatcher) Invoke(ctx context.Context, p im.ConcreteCommandP
 // Found by TC-CLCTRL-5.1 (#419): step 4i matched a stale Latch report.
 func TestInvokeChangesCompareByValue(t *testing.T) {
 	t.Parallel()
-	ep := &endpointpkg.Endpoint{ID: 7, DeviceType: 0x0230, SourceKey: endpointpkg.StringKey("c"), Scope: "s", DeviceAddress: "d"}
-	b := newReachabilityBridge(t, ep)
-	spy := &reachAttrReporterSpy{}
-	mgr := subscription.NewManager(subscription.Config{}, spy.report, nil)
-	state := im.ConcreteAttributePath{Endpoint: 7, Cluster: 0x0104, Attribute: 0, HasEndpoint: true, HasCluster: true, HasAttribute: true}
-	if _, err := mgr.Subscribe(subscription.SubscribeArgs{
-		PeerNodeID: 1, SessionID: 1, MaxIntervalCeiling: 60,
-		AttributePaths: []im.ConcreteAttributePath{state},
-	}); err != nil {
-		t.Fatal(err)
-	}
-	b.AttachSubscriptionManager(mgr)
-	d := freshStructDispatcher{srv: &freshStructServer{}}
+	inBubble(t, func(t *testing.T) {
+		ep := &endpointpkg.Endpoint{ID: 7, DeviceType: 0x0230, SourceKey: endpointpkg.StringKey("c"), Scope: "s", DeviceAddress: "d"}
+		b := newReachabilityBridge(t, ep)
+		spy := &reachAttrReporterSpy{}
+		mgr := subscription.NewManager(subscription.Config{}, spy.report, nil)
+		state := im.ConcreteAttributePath{Endpoint: 7, Cluster: 0x0104, Attribute: 0, HasEndpoint: true, HasCluster: true, HasAttribute: true}
+		if _, err := mgr.Subscribe(subscription.SubscribeArgs{
+			PeerNodeID: 1, SessionID: 1, MaxIntervalCeiling: 60,
+			AttributePaths: []im.ConcreteAttributePath{state},
+		}); err != nil {
+			t.Fatal(err)
+		}
+		b.AttachSubscriptionManager(mgr)
+		d := freshStructDispatcher{srv: &freshStructServer{}}
 
-	invoke := func(cmd uint32) int {
-		t.Helper()
-		ctx, cancel := context.WithTimeout(im.WithAuthModePASE(t.Context()), 5*time.Second)
-		defer cancel()
-		req := im.InvokeRequest{Invokes: []im.CommandInvocation{{
-			Path: im.ConcreteCommandPath{Endpoint: 7, Cluster: 0x0104, Command: cmd, HasEndpoint: true, HasCluster: true, HasCommand: true},
-		}}}
-		before := b.snapshotInvokedClusters(ctx, d, req)
-		_ = im.HandleInvokeRequest(ctx, d, req)
-		b.reportInvokeChanges(ctx, d, before)
-		mgr.Tick(ctx, time.Now().Add(2*time.Second))
-		spy.mu.Lock()
-		defer spy.mu.Unlock()
-		n := len(spy.calls)
-		spy.calls = nil
-		return n
-	}
-	if n := invoke(0); n != 0 {
-		t.Fatalf("a command that changed nothing reported %d times", n)
-	}
-	if n := invoke(1); n != 1 {
-		t.Fatalf("a command that moved the nested Latch reported %d times, want 1", n)
-	}
+		invoke := func(cmd uint32) int {
+			t.Helper()
+			ctx, cancel := context.WithTimeout(im.WithAuthModePASE(t.Context()), 5*time.Second)
+			defer cancel()
+			req := im.InvokeRequest{Invokes: []im.CommandInvocation{{
+				Path: im.ConcreteCommandPath{Endpoint: 7, Cluster: 0x0104, Command: cmd, HasEndpoint: true, HasCluster: true, HasCommand: true},
+			}}}
+			before := b.snapshotInvokedClusters(ctx, d, req)
+			_ = im.HandleInvokeRequest(ctx, d, req)
+			b.reportInvokeChanges(ctx, d, before)
+			mgr.Tick(ctx, time.Now().Add(2*time.Second))
+			spy.mu.Lock()
+			defer spy.mu.Unlock()
+			n := len(spy.calls)
+			spy.calls = nil
+			return n
+		}
+		if n := invoke(0); n != 0 {
+			t.Fatalf("a command that changed nothing reported %d times", n)
+		}
+		if n := invoke(1); n != 1 {
+			t.Fatalf("a command that moved the nested Latch reported %d times, want 1", n)
+		}
+	})
 }
 
 // TestPathValuesCompareByValue: a notifier's change filter treats two

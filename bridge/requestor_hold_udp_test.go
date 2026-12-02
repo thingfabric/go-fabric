@@ -44,30 +44,32 @@ func (*offerCountingPort) End(context.Context, camera.WebRTCSession, uint8) {}
 // (P1-G repair, Fable finding F4).
 func TestRequestorSignalOverUDPIsNeverHeld(t *testing.T) {
 	t.Parallel()
-	port := &offerCountingPort{}
-	r, err := camera.NewRequestor(camera.RequestorConfig{Port: port})
-	if err != nil {
-		t.Fatal(err)
-	}
-	const deviceTypeCameraController = 0x0147
-	h := newAppHarness(t, appDevice{deviceType: deviceTypeCameraController, servers: []contract.ClusterServer{r}})
-	release := r.HoldUnknownSignals(h.fabric, harnessControllerNodeID)
-	defer release()
+	inBubble(t, func(t *testing.T) {
+		port := &offerCountingPort{}
+		r, err := camera.NewRequestor(camera.RequestorConfig{Port: port})
+		if err != nil {
+			t.Fatal(err)
+		}
+		const deviceTypeCameraController = 0x0147
+		h := newAppHarness(t, appDevice{deviceType: deviceTypeCameraController, servers: []contract.ClusterServer{r}})
+		release := r.HoldUnknownSignals(h.fabric, harnessControllerNodeID)
+		defer release()
 
-	start := time.Now()
-	resp := h.invoke(h.endpoints[deviceTypeCameraController], wrdef.ClusterID, wrdef.CmdOffer, func(enc *tlv.Encoder) {
-		enc.PutUint(tlv.ContextTag(0), 7)
-		enc.PutUTF8(tlv.ContextTag(1), "offer")
+		start := time.Now()
+		resp := h.invoke(h.endpoints[deviceTypeCameraController], wrdef.ClusterID, wrdef.CmdOffer, func(enc *tlv.Encoder) {
+			enc.PutUint(tlv.ContextTag(0), 7)
+			enc.PutUTF8(tlv.ContextTag(1), "offer")
+		})
+		if _, _, status, isStatus := invokeResult(t, resp); !isStatus || status != im.StatusInvalidTransportType {
+			t.Fatalf("status %v (status %v), want InvalidTransportType", status, isStatus)
+		}
+		if waited := time.Since(start); waited >= camera.EarlySignalHoldTime {
+			t.Fatalf("the Offer was answered after %v, the hold time", waited)
+		}
+		port.mu.Lock()
+		defer port.mu.Unlock()
+		if port.offers != 0 {
+			t.Fatalf("%d offers reached the port", port.offers)
+		}
 	})
-	if _, _, status, isStatus := invokeResult(t, resp); !isStatus || status != im.StatusInvalidTransportType {
-		t.Fatalf("status %v (status %v), want InvalidTransportType", status, isStatus)
-	}
-	if waited := time.Since(start); waited >= camera.EarlySignalHoldTime {
-		t.Fatalf("the Offer was answered after %v, the hold time", waited)
-	}
-	port.mu.Lock()
-	defer port.mu.Unlock()
-	if port.offers != 0 {
-		t.Fatalf("%d offers reached the port", port.offers)
-	}
 }

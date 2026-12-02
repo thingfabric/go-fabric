@@ -22,21 +22,23 @@ import (
 // mdns/pairing_instructions_parity_matterjs_test.go.
 func TestAnnounceCommissioningRefusesInconsistentPairingInstructions(t *testing.T) {
 	t.Parallel()
-	b := newStartedBridge(t)
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
+	inBubble(t, func(t *testing.T) {
+		b := newStartedBridge(t)
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
 
-	err := b.AnnounceCommissioning(ctx, CommissioningAdvertisement{
-		Discriminator: 0xABC, VendorID: 0x1234, ProductID: 0x5678, NodeLabel: "test",
-		PairingInstruction: "5", // an instruction, and no hint that asks for one
+		err := b.AnnounceCommissioning(ctx, CommissioningAdvertisement{
+			Discriminator: 0xABC, VendorID: 0x1234, ProductID: 0x5678, NodeLabel: "test",
+			PairingInstruction: "5", // an instruction, and no hint that asks for one
+		})
+		if !errors.Is(err, mdns.ErrInvalidService) {
+			t.Fatalf("AnnounceCommissioning with a pairing instruction and no pairing hint = %v, want mdns.ErrInvalidService", err)
+		}
+		b.mu.RLock()
+		published := b.commissioningInstanceName
+		b.mu.RUnlock()
+		if published != "" {
+			t.Errorf("a refused advertisement was recorded as published (%q)", published)
+		}
 	})
-	if !errors.Is(err, mdns.ErrInvalidService) {
-		t.Fatalf("AnnounceCommissioning with a pairing instruction and no pairing hint = %v, want mdns.ErrInvalidService", err)
-	}
-	b.mu.RLock()
-	published := b.commissioningInstanceName
-	b.mu.RUnlock()
-	if published != "" {
-		t.Errorf("a refused advertisement was recorded as published (%q)", published)
-	}
 }

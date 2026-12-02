@@ -42,43 +42,45 @@ func oneEventReport() []im.EventReport {
 // tolerates.
 func TestReportSubscriptionEventsSurvivesTransientSendError(t *testing.T) {
 	t.Parallel()
-	const liveSessionID uint16 = 73
-	b := newStartedBridge(t)
-	peerConn, peerSess, peerAddr := chunkTestPeer(t, b, liveSessionID)
+	inBubble(t, func(t *testing.T) {
+		const liveSessionID uint16 = 73
+		b, nw := newStartedBridgeNet(t)
+		peerConn, peerSess, peerAddr := chunkTestPeer(t, b, nw, liveSessionID)
 
-	const subID uint32 = 8383
-	// Point the target at a session the lookup does not know: the send
-	// fails with ErrUnsolicitedSessionMissing before any datagram leaves.
-	b.routing.subTargets.Store(subID, subTarget{
-		pase:                true, // a PASE subscriber: the report is not ACL-gated
-		src:                 peerAddr,
-		hasPeerSourceNodeID: true,
-		peerSourceNodeID:    0xBBBB4444,
-		exchangeID:          14,
-		sessionID:           liveSessionID + 100,
-		peerInitiator:       true,
+		const subID uint32 = 8383
+		// Point the target at a session the lookup does not know: the send
+		// fails with ErrUnsolicitedSessionMissing before any datagram leaves.
+		b.routing.subTargets.Store(subID, subTarget{
+			pase:                true, // a PASE subscriber: the report is not ACL-gated
+			src:                 peerAddr,
+			hasPeerSourceNodeID: true,
+			peerSourceNodeID:    0xBBBB4444,
+			exchangeID:          14,
+			sessionID:           liveSessionID + 100,
+			peerInitiator:       true,
+		})
+
+		sub := &subscription.Subscription{ID: subID}
+		b.reportSubscriptionEvents(context.Background(), sub, oneEventReport())
+		if _, ok := b.routing.subTargets.Load(subID); !ok {
+			t.Fatal("subTarget deleted after one failed event report; the subscription can never be reported on again")
+		}
+
+		// Session re-adopted — the next report must reach the peer.
+		b.routing.subTargets.Store(subID, subTarget{
+			pase:                true, // a PASE subscriber: the report is not ACL-gated
+			src:                 peerAddr,
+			hasPeerSourceNodeID: true,
+			peerSourceNodeID:    0xBBBB4444,
+			exchangeID:          15,
+			sessionID:           liveSessionID,
+			peerInitiator:       true,
+		})
+		b.reportSubscriptionEvents(context.Background(), sub, oneEventReport())
+		if counts, _ := drainReportDataChunks(t, peerConn, peerSess); len(counts) == 0 {
+			t.Error("no ReportData reached the peer after the session was re-adopted")
+		}
 	})
-
-	sub := &subscription.Subscription{ID: subID}
-	b.reportSubscriptionEvents(context.Background(), sub, oneEventReport())
-	if _, ok := b.routing.subTargets.Load(subID); !ok {
-		t.Fatal("subTarget deleted after one failed event report; the subscription can never be reported on again")
-	}
-
-	// Session re-adopted — the next report must reach the peer.
-	b.routing.subTargets.Store(subID, subTarget{
-		pase:                true, // a PASE subscriber: the report is not ACL-gated
-		src:                 peerAddr,
-		hasPeerSourceNodeID: true,
-		peerSourceNodeID:    0xBBBB4444,
-		exchangeID:          15,
-		sessionID:           liveSessionID,
-		peerInitiator:       true,
-	})
-	b.reportSubscriptionEvents(context.Background(), sub, oneEventReport())
-	if counts, _ := drainReportDataChunks(t, peerConn, peerSess); len(counts) == 0 {
-		t.Error("no ReportData reached the peer after the session was re-adopted")
-	}
 }
 
 // TestReportSubscriptionEventsEvictsAfterSendErrorCap pins the other
@@ -86,30 +88,32 @@ func TestReportSubscriptionEventsSurvivesTransientSendError(t *testing.T) {
 // consecutive-failure cap the attribute path uses.
 func TestReportSubscriptionEventsEvictsAfterSendErrorCap(t *testing.T) {
 	t.Parallel()
-	const sessionID uint16 = 74
-	b := newStartedBridge(t)
-	_, _, peerAddr := chunkTestPeer(t, b, sessionID)
+	inBubble(t, func(t *testing.T) {
+		const sessionID uint16 = 74
+		b, nw := newStartedBridgeNet(t)
+		_, _, peerAddr := chunkTestPeer(t, b, nw, sessionID)
 
-	const subID uint32 = 8484
-	b.routing.subTargets.Store(subID, subTarget{
-		pase:                true, // a PASE subscriber: the report is not ACL-gated
-		src:                 peerAddr,
-		hasPeerSourceNodeID: true,
-		peerSourceNodeID:    0xBBBB4444,
-		exchangeID:          16,
-		sessionID:           sessionID + 100, // unknown to the lookup — every send fails
-		peerInitiator:       true,
-	})
+		const subID uint32 = 8484
+		b.routing.subTargets.Store(subID, subTarget{
+			pase:                true, // a PASE subscriber: the report is not ACL-gated
+			src:                 peerAddr,
+			hasPeerSourceNodeID: true,
+			peerSourceNodeID:    0xBBBB4444,
+			exchangeID:          16,
+			sessionID:           sessionID + 100, // unknown to the lookup — every send fails
+			peerInitiator:       true,
+		})
 
-	sub := &subscription.Subscription{ID: subID}
-	for attempt := 1; attempt <= sendErrorRetryLimit; attempt++ {
-		b.reportSubscriptionEvents(context.Background(), sub, oneEventReport())
-		if _, ok := b.routing.subTargets.Load(subID); !ok {
-			t.Fatalf("subTarget evicted after %d failure(s), want survival up to the cap of %d", attempt, sendErrorRetryLimit)
+		sub := &subscription.Subscription{ID: subID}
+		for attempt := 1; attempt <= sendErrorRetryLimit; attempt++ {
+			b.reportSubscriptionEvents(context.Background(), sub, oneEventReport())
+			if _, ok := b.routing.subTargets.Load(subID); !ok {
+				t.Fatalf("subTarget evicted after %d failure(s), want survival up to the cap of %d", attempt, sendErrorRetryLimit)
+			}
 		}
-	}
-	b.reportSubscriptionEvents(context.Background(), sub, oneEventReport())
-	if _, ok := b.routing.subTargets.Load(subID); ok {
-		t.Errorf("subTarget still routed after %d consecutive failures; an unreachable peer must be reaped", sendErrorRetryLimit+1)
-	}
+		b.reportSubscriptionEvents(context.Background(), sub, oneEventReport())
+		if _, ok := b.routing.subTargets.Load(subID); ok {
+			t.Errorf("subTarget still routed after %d consecutive failures; an unreachable peer must be reaped", sendErrorRetryLimit+1)
+		}
+	})
 }

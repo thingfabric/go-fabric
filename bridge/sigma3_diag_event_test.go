@@ -27,27 +27,29 @@ func TestSigma3RecordsACompletedHandshakeOnlyWhenOneCompleted(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			r := newUnsecuredRig(t)
-			ring := diagevent.NewRing(16)
-			r.b.AttachDiagnosticEvents(ring)
-			r.b.AttachCaseHandler(tc.handler)
-			hdr, proto := r.request(mrp.SCOpcodeSigma1, 0x5009)
-			if err := r.b.dispatchSecureChannel(r.peer.LocalAddr(), hdr, proto, []byte{0x15, 0x18}); err != nil {
-				t.Fatalf("Sigma1: %v", err)
-			}
-			hdr, proto = r.request(mrp.SCOpcodeSigma3, 0x5009)
-			if err := r.b.dispatchSecureChannel(r.peer.LocalAddr(), hdr, proto, []byte{0x15, 0x18}); err != nil {
-				t.Fatalf("Sigma3: %v", err)
-			}
-			got := 0
-			for _, e := range ring.Snapshot() {
-				if e.Kind == diagevent.KindSession && e.Message == "A controller completed a secure-session handshake with the bridge." {
-					got++
+			inBubble(t, func(t *testing.T) {
+				r := newUnsecuredRig(t)
+				ring := diagevent.NewRing(16)
+				r.b.AttachDiagnosticEvents(ring)
+				r.b.AttachCaseHandler(tc.handler)
+				hdr, proto := r.request(mrp.SCOpcodeSigma1, 0x5009)
+				if err := r.b.dispatchSecureChannel(r.peer.LocalAddr(), hdr, proto, []byte{0x15, 0x18}); err != nil {
+					t.Fatalf("Sigma1: %v", err)
 				}
-			}
-			if got != tc.want {
-				t.Errorf("completed-handshake events recorded: %d, want %d", got, tc.want)
-			}
+				hdr, proto = r.request(mrp.SCOpcodeSigma3, 0x5009)
+				if err := r.b.dispatchSecureChannel(r.peer.LocalAddr(), hdr, proto, []byte{0x15, 0x18}); err != nil {
+					t.Fatalf("Sigma3: %v", err)
+				}
+				got := 0
+				for _, e := range ring.Snapshot() {
+					if e.Kind == diagevent.KindSession && e.Message == "A controller completed a secure-session handshake with the bridge." {
+						got++
+					}
+				}
+				if got != tc.want {
+					t.Errorf("completed-handshake events recorded: %d, want %d", got, tc.want)
+				}
+			})
 		})
 	}
 }

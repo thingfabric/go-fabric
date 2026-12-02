@@ -25,19 +25,21 @@ import (
 
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
+	"thingfabric.dev/go-fabric/internal/memnet"
 	"thingfabric.dev/go-fabric/transport/message"
 )
 
 // dispatchSubscribeTestRequest ships req through
 // [Bridge.handleSubscribeRequest] directly and returns the bridge's
-// first reply datagram, captured on a real loopback UDP socket.
+// first reply datagram, captured on a peer socket on nw, the bridge's
+// network.
 // Mirrors dispatchWriteChunkedTestRequest (write_chunked_dispatch_test.go)
 // and dispatchReliabilityTestRequest (reply_reliability_test.go), adapted
 // to call the Subscribe handler instead of the generic dispatch entry
 // point.
-func dispatchSubscribeTestRequest(t *testing.T, b *Bridge, hdr *message.Header, proto message.ProtocolHeader, req im.SubscribeRequest) []byte {
+func dispatchSubscribeTestRequest(t *testing.T, b *Bridge, nw *memnet.Network, hdr *message.Header, proto message.ProtocolHeader, req im.SubscribeRequest) []byte {
 	t.Helper()
-	peerConn, peerAddr := newSubscribeTestPeer(t)
+	peerConn, peerAddr := newSubscribeTestPeer(t, nw)
 
 	if err := b.handleSubscribeRequest(context.Background(), peerAddr, hdr, proto, req); err != nil {
 		t.Fatalf("handleSubscribeRequest: %v", err)
@@ -52,20 +54,13 @@ func dispatchSubscribeTestRequest(t *testing.T, b *Bridge, hdr *message.Header, 
 	return rbuf[:n]
 }
 
-// newSubscribeTestPeer opens a real loopback UDP socket standing in for
-// the commissioner, closed via t.Cleanup.
-func newSubscribeTestPeer(t *testing.T) (*net.UDPConn, *net.UDPAddr) {
+// newSubscribeTestPeer opens a socket on n, the bridge's network,
+// standing in for the commissioner, closed via t.Cleanup.
+func newSubscribeTestPeer(t *testing.T, n *memnet.Network) (*memnet.Conn, *net.UDPAddr) {
 	t.Helper()
-	peerConn, err := net.ListenUDP("udp", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: 0})
-	if err != nil {
-		t.Fatalf("ListenUDP: %v", err)
-	}
-	t.Cleanup(func() { _ = peerConn.Close() })
-	peerAddr, ok := peerConn.LocalAddr().(*net.UDPAddr)
-	if !ok {
-		t.Fatalf("unexpected peer addr type %T", peerConn.LocalAddr())
-	}
-	return peerConn, peerAddr
+	peerConn := memPeer(t, n)
+	addr := peerConn.UDPAddr()
+	return peerConn, addr
 }
 
 // decodeSubscribeStatusResponse asserts got is a StatusResponse and
@@ -96,21 +91,23 @@ func decodeSubscribeStatusResponse(t *testing.T, got []byte) im.StatusCode {
 // requested").
 func TestHandleSubscribeRequest_EmptyRequest_RejectsInvalidAction(t *testing.T) {
 	t.Parallel()
-	b := newStartedBridge(t)
-	mgr := subscription.NewManager(subscription.Config{}, nil, nil)
-	b.AttachSubscriptionManager(mgr)
+	inBubble(t, func(t *testing.T) {
+		b, nw := newStartedBridgeNet(t)
+		mgr := subscription.NewManager(subscription.Config{}, nil, nil)
+		b.AttachSubscriptionManager(mgr)
 
-	hdr := &message.Header{SessionID: 0, MessageCounter: 100, HasSourceNodeID: true, SourceNodeID: 0x5A5A}
-	proto := message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeSubscribeRequest, ExchangeID: 1}
-	req := im.SubscribeRequest{MinIntervalFloor: 0, MaxIntervalCeiling: 60}
+		hdr := &message.Header{SessionID: 0, MessageCounter: 100, HasSourceNodeID: true, SourceNodeID: 0x5A5A}
+		proto := message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeSubscribeRequest, ExchangeID: 1}
+		req := im.SubscribeRequest{MinIntervalFloor: 0, MaxIntervalCeiling: 60}
 
-	got := dispatchSubscribeTestRequest(t, b, hdr, proto, req)
-	if status := decodeSubscribeStatusResponse(t, got); status != im.StatusInvalidAction {
-		t.Errorf("StatusResponse status = %v, want StatusInvalidAction (0x80)", status)
-	}
-	if n := mgr.Active(); n != 0 {
-		t.Errorf("mgr.Active() = %d, want 0 — an empty Subscribe must not register a subscription", n)
-	}
+		got := dispatchSubscribeTestRequest(t, b, nw, hdr, proto, req)
+		if status := decodeSubscribeStatusResponse(t, got); status != im.StatusInvalidAction {
+			t.Errorf("StatusResponse status = %v, want StatusInvalidAction (0x80)", status)
+		}
+		if n := mgr.Active(); n != 0 {
+			t.Errorf("mgr.Active() = %d, want 0 — an empty Subscribe must not register a subscription", n)
+		}
+	})
 }
 
 // TestHandleSubscribeRequest_NoMatchingPaths_RejectsInvalidAction
@@ -135,28 +132,30 @@ func TestHandleSubscribeRequest_EmptyRequest_RejectsInvalidAction(t *testing.T) 
 // expansion over the requested scope produces genuinely zero results.
 func TestHandleSubscribeRequest_NoMatchingPaths_RejectsInvalidAction(t *testing.T) {
 	t.Parallel()
-	b := newStartedBridge(t)
-	mgr := subscription.NewManager(subscription.Config{}, nil, nil)
-	b.AttachSubscriptionManager(mgr)
+	inBubble(t, func(t *testing.T) {
+		b, nw := newStartedBridgeNet(t)
+		mgr := subscription.NewManager(subscription.Config{}, nil, nil)
+		b.AttachSubscriptionManager(mgr)
 
-	hdr := &message.Header{SessionID: 0, MessageCounter: 101, HasSourceNodeID: true, SourceNodeID: 0x5A5A}
-	proto := message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeSubscribeRequest, ExchangeID: 1}
-	const noSuchCluster uint32 = 0xFFFF0001 // no cluster server anywhere in the topology advertises this ID.
-	req := im.SubscribeRequest{
-		AttributeRequests: []im.ConcreteAttributePath{
-			{HasEndpoint: false, HasCluster: true, Cluster: noSuchCluster, HasAttribute: false},
-		},
-		MinIntervalFloor:   0,
-		MaxIntervalCeiling: 60,
-	}
+		hdr := &message.Header{SessionID: 0, MessageCounter: 101, HasSourceNodeID: true, SourceNodeID: 0x5A5A}
+		proto := message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeSubscribeRequest, ExchangeID: 1}
+		const noSuchCluster uint32 = 0xFFFF0001 // no cluster server anywhere in the topology advertises this ID.
+		req := im.SubscribeRequest{
+			AttributeRequests: []im.ConcreteAttributePath{
+				{HasEndpoint: false, HasCluster: true, Cluster: noSuchCluster, HasAttribute: false},
+			},
+			MinIntervalFloor:   0,
+			MaxIntervalCeiling: 60,
+		}
 
-	got := dispatchSubscribeTestRequest(t, b, hdr, proto, req)
-	if status := decodeSubscribeStatusResponse(t, got); status != im.StatusInvalidAction {
-		t.Errorf("StatusResponse status = %v, want StatusInvalidAction (0x80)", status)
-	}
-	if n := mgr.Active(); n != 0 {
-		t.Errorf("mgr.Active() = %d, want 0 — a Subscribe matching zero paths must not register a subscription", n)
-	}
+		got := dispatchSubscribeTestRequest(t, b, nw, hdr, proto, req)
+		if status := decodeSubscribeStatusResponse(t, got); status != im.StatusInvalidAction {
+			t.Errorf("StatusResponse status = %v, want StatusInvalidAction (0x80)", status)
+		}
+		if n := mgr.Active(); n != 0 {
+			t.Errorf("mgr.Active() = %d, want 0 — a Subscribe matching zero paths must not register a subscription", n)
+		}
+	})
 }
 
 // TestHandleSubscribeRequest_ManagerRejection_SendsStatusResponse pins
@@ -194,24 +193,26 @@ func TestHandleSubscribeRequest_ManagerRejection_SendsStatusResponse(t *testing.
 	for name, tc := range tests {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			b := newStartedBridge(t)
-			mgr := subscription.NewManager(tc.cfg, nil, nil)
-			b.AttachSubscriptionManager(mgr)
+			inBubble(t, func(t *testing.T) {
+				b, nw := newStartedBridgeNet(t)
+				mgr := subscription.NewManager(tc.cfg, nil, nil)
+				b.AttachSubscriptionManager(mgr)
 
-			hdr := &message.Header{SessionID: 0, MessageCounter: 102, HasSourceNodeID: true, SourceNodeID: 0x5A5A}
-			proto := message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeSubscribeRequest, ExchangeID: 1}
-			req := tc.req
-			req.AttributeRequests = []im.ConcreteAttributePath{
-				{HasEndpoint: true, Endpoint: 0, HasCluster: true, Cluster: 0x001D, HasAttribute: true, Attribute: 0x0003},
-			}
+				hdr := &message.Header{SessionID: 0, MessageCounter: 102, HasSourceNodeID: true, SourceNodeID: 0x5A5A}
+				proto := message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeSubscribeRequest, ExchangeID: 1}
+				req := tc.req
+				req.AttributeRequests = []im.ConcreteAttributePath{
+					{HasEndpoint: true, Endpoint: 0, HasCluster: true, Cluster: 0x001D, HasAttribute: true, Attribute: 0x0003},
+				}
 
-			got := dispatchSubscribeTestRequest(t, b, hdr, proto, req)
-			if status := decodeSubscribeStatusResponse(t, got); status != tc.wantStatus {
-				t.Errorf("StatusResponse status = %v, want %v", status, tc.wantStatus)
-			}
-			if n := mgr.Active(); n != 0 {
-				t.Errorf("mgr.Active() = %d, want 0", n)
-			}
+				got := dispatchSubscribeTestRequest(t, b, nw, hdr, proto, req)
+				if status := decodeSubscribeStatusResponse(t, got); status != tc.wantStatus {
+					t.Errorf("StatusResponse status = %v, want %v", status, tc.wantStatus)
+				}
+				if n := mgr.Active(); n != 0 {
+					t.Errorf("mgr.Active() = %d, want 0", n)
+				}
+			})
 		})
 	}
 }
@@ -222,25 +223,27 @@ func TestHandleSubscribeRequest_ManagerRejection_SendsStatusResponse(t *testing.
 // delete and the fabric's re-announcement) does not run for it.
 func TestHandleSubscribeRequest_NoMatchingPaths_TerminatesNothing(t *testing.T) {
 	t.Parallel()
-	b := newStartedBridge(t)
-	mgr := subscription.NewManager(subscription.Config{}, nil, nil)
-	b.AttachSubscriptionManager(mgr)
-	var terminated atomic.Int32
-	mgr.SetOnSubscriptionTerminated(func(uint32, uint8) { terminated.Add(1) })
-	attachPASETestPeer(t, b)
+	inBubble(t, func(t *testing.T) {
+		b, nw := newStartedBridgeNet(t)
+		mgr := subscription.NewManager(subscription.Config{}, nil, nil)
+		b.AttachSubscriptionManager(mgr)
+		var terminated atomic.Int32
+		mgr.SetOnSubscriptionTerminated(func(uint32, uint8) { terminated.Add(1) })
+		attachPASETestPeer(t, b)
 
-	hdr := &message.Header{SessionID: paseTestSessionID, MessageCounter: 105}
-	proto := message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeSubscribeRequest, ExchangeID: 1}
-	req := im.SubscribeRequest{
-		AttributeRequests:  []im.ConcreteAttributePath{{HasCluster: true, Cluster: 0xFFFF0001}},
-		MaxIntervalCeiling: 60,
-	}
-	_, peerAddr := newSubscribeTestPeer(t)
-	_ = b.handleSubscribeRequest(context.Background(), peerAddr, hdr, proto, req)
-	if n := mgr.Active(); n != 0 {
-		t.Fatalf("mgr.Active() = %d, want 0", n)
-	}
-	if n := terminated.Load(); n != 0 {
-		t.Fatalf("a Subscribe matching nothing fired the terminated hook %d times", n)
-	}
+		hdr := &message.Header{SessionID: paseTestSessionID, MessageCounter: 105}
+		proto := message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeSubscribeRequest, ExchangeID: 1}
+		req := im.SubscribeRequest{
+			AttributeRequests:  []im.ConcreteAttributePath{{HasCluster: true, Cluster: 0xFFFF0001}},
+			MaxIntervalCeiling: 60,
+		}
+		_, peerAddr := newSubscribeTestPeer(t, nw)
+		_ = b.handleSubscribeRequest(context.Background(), peerAddr, hdr, proto, req)
+		if n := mgr.Active(); n != 0 {
+			t.Fatalf("mgr.Active() = %d, want 0", n)
+		}
+		if n := terminated.Load(); n != 0 {
+			t.Fatalf("a Subscribe matching nothing fired the terminated hook %d times", n)
+		}
+	})
 }

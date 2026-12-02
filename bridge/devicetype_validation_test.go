@@ -52,53 +52,60 @@ func aggregatorDescriptor(t *testing.T) contract.ClusterServer {
 // the bridge keeps serving the topology it had.
 func TestDeviceTypeValidationWarnByDefault(t *testing.T) {
 	t.Parallel()
-	b := newTestBridge(t)
-	stopBridge(t, b)
-	if got := b.DeviceTypeViolations(); len(got) != 0 {
-		t.Fatalf("violations before Start: %v", got)
-	}
-	if err := b.Start(context.Background()); err != nil {
-		t.Fatalf("Start refused a topology in warn mode: %v", err)
-	}
-	// The root and the Aggregator carry no servers, so their mandatory
-	// clusters are missing.
-	if got := b.DeviceTypeViolations(); len(got) == 0 || got[0].Endpoint != 0 || got[0].Kind != endpoint.ViolationMissing {
-		t.Errorf("recorded violations = %v", got)
-	}
-	installed := b.Topology()
+	inBubble(t, func(t *testing.T) {
+		b := newTestBridge(t)
+		stopBridge(t, b)
+		if got := b.DeviceTypeViolations(); len(got) != 0 {
+			t.Fatalf("violations before Start: %v", got)
+		}
+		serveInMemory(t, b)
+		if err := b.Start(context.Background()); err != nil {
+			t.Fatalf("Start refused a topology in warn mode: %v", err)
+		}
+		// The root and the Aggregator carry no servers, so their mandatory
+		// clusters are missing.
+		if got := b.DeviceTypeViolations(); len(got) == 0 || got[0].Endpoint != 0 || got[0].Kind != endpoint.ViolationMissing {
+			t.Errorf("recorded violations = %v", got)
+		}
+		installed := b.Topology()
 
-	b.AttachAggregatorClusters([]contract.ClusterServer{aggregatorDescriptor(t), singletonServer{}})
-	err := b.Reassemble(context.Background())
-	var refusal *endpoint.DeviceTypeConformanceError
-	if !errors.As(err, &refusal) || refusal.Violations[0].Kind != endpoint.ViolationSingletonMisplaced || refusal.Violations[0].Endpoint != 1 {
-		t.Fatalf("Reassemble with a misplaced singleton = %v", err)
-	}
-	if b.Topology() != installed {
-		t.Error("a refused topology was installed")
-	}
+		b.AttachAggregatorClusters([]contract.ClusterServer{aggregatorDescriptor(t), singletonServer{}})
+		err := b.Reassemble(context.Background())
+		var refusal *endpoint.DeviceTypeConformanceError
+		if !errors.As(err, &refusal) || refusal.Violations[0].Kind != endpoint.ViolationSingletonMisplaced || refusal.Violations[0].Endpoint != 1 {
+			t.Fatalf("Reassemble with a misplaced singleton = %v", err)
+		}
+		if b.Topology() != installed {
+			t.Error("a refused topology was installed")
+		}
+	})
 }
 
 // Strict refuses any new violation at Start; off judges nothing but
 // singleton placement.
 func TestDeviceTypeValidationModes(t *testing.T) {
 	t.Parallel()
-	strict := newTestBridge(t)
-	stopBridge(t, strict)
-	strict.SetDeviceTypeValidation(endpoint.DeviceTypeValidationStrict)
-	var refusal *endpoint.DeviceTypeConformanceError
-	if err := strict.Start(context.Background()); !errors.As(err, &refusal) {
-		t.Errorf("strict Start = %v, want a refusal", err)
-	}
+	inBubble(t, func(t *testing.T) {
+		strict := newTestBridge(t)
+		stopBridge(t, strict)
+		strict.SetDeviceTypeValidation(endpoint.DeviceTypeValidationStrict)
+		var refusal *endpoint.DeviceTypeConformanceError
+		serveInMemory(t, strict)
+		if err := strict.Start(context.Background()); !errors.As(err, &refusal) {
+			t.Errorf("strict Start = %v, want a refusal", err)
+		}
 
-	off := newTestBridge(t)
-	stopBridge(t, off)
-	off.SetDeviceTypeValidation(endpoint.DeviceTypeValidationOff)
-	if err := off.Start(context.Background()); err != nil {
-		t.Fatalf("off Start = %v", err)
-	}
-	if got := off.DeviceTypeViolations(); len(got) != 0 {
-		t.Errorf("off recorded %v", got)
-	}
+		off := newTestBridge(t)
+		stopBridge(t, off)
+		off.SetDeviceTypeValidation(endpoint.DeviceTypeValidationOff)
+		serveInMemory(t, off)
+		if err := off.Start(context.Background()); err != nil {
+			t.Fatalf("off Start = %v", err)
+		}
+		if got := off.DeviceTypeViolations(); len(got) != 0 {
+			t.Errorf("off recorded %v", got)
+		}
+	})
 }
 
 // levelRecorder keeps the message and level of every record, at every level.
@@ -161,37 +168,40 @@ func (lightSource) MatterClusterServers() []contract.ClusterServer { return nil 
 
 func TestDeviceTypeValidationLogsRootAssertedAtDebug(t *testing.T) {
 	t.Parallel()
-	asm, err := endpoint.New(endpointtest.NewFakeStore(), endpointtest.AssemblerConfig(), nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	snap := func(ctx context.Context) (*endpoint.Topology, error) {
-		return asm.Assemble(ctx, []endpoint.Snapshot{{Scope: "s", Endpoints: []endpoint.Spec{{
-			StableKey: endpoint.StringKey("light"), DeviceType: 0x0100, FriendlyName: "Light", Source: lightSource{},
-		}}}})
-	}
-	rec := &levelRecorder{}
-	b, err := bridge.New(snap, mdns.NewNoop(), bridge.Config{Listen: "127.0.0.1:0"}, slog.New(rec))
-	if err != nil {
-		t.Fatal(err)
-	}
-	stopBridge(t, b)
-	if err := b.Start(context.Background()); err != nil {
-		t.Fatalf("Start refused a topology in warn mode: %v", err)
-	}
-	debug := rec.requirements("matter.devicetype.root_asserted", slog.LevelDebug, 0)
-	if len(debug) == 0 {
-		t.Fatal("nothing root-asserted logged at debug on the root")
-	}
-	verdict := b.DeviceTypeViolations()
-	for _, req := range debug {
-		if !slices.ContainsFunc(verdict, func(v endpoint.DeviceTypeViolation) bool {
-			return v.Endpoint == 0 && v.Requirement == req && v.AssertedAtRoot
-		}) {
-			t.Errorf("%s logged at debug is no root-asserted violation of the root: %+v", req, verdict)
+	inBubble(t, func(t *testing.T) {
+		asm, err := endpoint.New(endpointtest.NewFakeStore(), endpointtest.AssemblerConfig(), nil)
+		if err != nil {
+			t.Fatal(err)
 		}
-	}
-	if warned := rec.requirements("matter.devicetype.violation", slog.LevelWarn, 0); slices.ContainsFunc(warned, func(r string) bool { return slices.Contains(debug, r) }) {
-		t.Fatalf("a root-asserted requirement was warned of: %v (debug %v)", warned, debug)
-	}
+		snap := func(ctx context.Context) (*endpoint.Topology, error) {
+			return asm.Assemble(ctx, []endpoint.Snapshot{{Scope: "s", Endpoints: []endpoint.Spec{{
+				StableKey: endpoint.StringKey("light"), DeviceType: 0x0100, FriendlyName: "Light", Source: lightSource{},
+			}}}})
+		}
+		rec := &levelRecorder{}
+		b, err := bridge.New(snap, mdns.NewNoop(), bridge.Config{Listen: "127.0.0.1:0"}, slog.New(rec))
+		if err != nil {
+			t.Fatal(err)
+		}
+		stopBridge(t, b)
+		serveInMemory(t, b)
+		if err := b.Start(context.Background()); err != nil {
+			t.Fatalf("Start refused a topology in warn mode: %v", err)
+		}
+		debug := rec.requirements("matter.devicetype.root_asserted", slog.LevelDebug, 0)
+		if len(debug) == 0 {
+			t.Fatal("nothing root-asserted logged at debug on the root")
+		}
+		verdict := b.DeviceTypeViolations()
+		for _, req := range debug {
+			if !slices.ContainsFunc(verdict, func(v endpoint.DeviceTypeViolation) bool {
+				return v.Endpoint == 0 && v.Requirement == req && v.AssertedAtRoot
+			}) {
+				t.Errorf("%s logged at debug is no root-asserted violation of the root: %+v", req, verdict)
+			}
+		}
+		if warned := rec.requirements("matter.devicetype.violation", slog.LevelWarn, 0); slices.ContainsFunc(warned, func(r string) bool { return slices.Contains(debug, r) }) {
+			t.Fatalf("a root-asserted requirement was warned of: %v (debug %v)", warned, debug)
+		}
+	})
 }

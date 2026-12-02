@@ -17,7 +17,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"net"
 	"testing"
 	"time"
 
@@ -72,102 +71,96 @@ func decodeReportDataSuppressResponse(body []byte) (value, present bool, err err
 // the answer is TestKeepAliveStatusParity.
 func TestReportSubscription_EmptyPathsRequestsAStatus(t *testing.T) {
 	t.Parallel()
-
-	bridgeKey := bytes.Repeat([]byte{0x11}, 16)
-	peerKey := bytes.Repeat([]byte{0x22}, 16)
-	const (
-		bridgeNodeID uint64 = 0xAAAA1111
-		peerNodeID   uint64 = 0xBBBB2222
-		sessionID    uint16 = 55
-	)
-	bridgeSess, err := channel.New(channel.Config{
-		EncryptKey:     bridgeKey,
-		DecryptKey:     peerKey,
-		LocalNodeID:    bridgeNodeID,
-		PeerNodeID:     peerNodeID,
-		InitialCounter: 500,
-	})
-	if err != nil {
-		t.Fatalf("bridge session: %v", err)
-	}
-	peerSess, err := channel.New(channel.Config{
-		EncryptKey:     peerKey,
-		DecryptKey:     bridgeKey,
-		LocalNodeID:    peerNodeID,
-		PeerNodeID:     bridgeNodeID,
-		InitialCounter: 600,
-	})
-	if err != nil {
-		t.Fatalf("peer session: %v", err)
-	}
-
-	b := newStartedBridge(t)
-	b.AttachSessionLookup(sessionLookupFunc(func(id uint16) (*channel.Session, bool) {
-		if id == sessionID {
-			return bridgeSess, true
+	inBubble(t, func(t *testing.T) {
+		bridgeKey := bytes.Repeat([]byte{0x11}, 16)
+		peerKey := bytes.Repeat([]byte{0x22}, 16)
+		const (
+			bridgeNodeID uint64 = 0xAAAA1111
+			peerNodeID   uint64 = 0xBBBB2222
+			sessionID    uint16 = 55
+		)
+		bridgeSess, err := channel.New(channel.Config{
+			EncryptKey:     bridgeKey,
+			DecryptKey:     peerKey,
+			LocalNodeID:    bridgeNodeID,
+			PeerNodeID:     peerNodeID,
+			InitialCounter: 500,
+		})
+		if err != nil {
+			t.Fatalf("bridge session: %v", err)
 		}
-		return nil, false
-	}))
+		peerSess, err := channel.New(channel.Config{
+			EncryptKey:     peerKey,
+			DecryptKey:     bridgeKey,
+			LocalNodeID:    peerNodeID,
+			PeerNodeID:     bridgeNodeID,
+			InitialCounter: 600,
+		})
+		if err != nil {
+			t.Fatalf("peer session: %v", err)
+		}
 
-	peerConn, err := net.ListenUDP("udp", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: 0})
-	if err != nil {
-		t.Fatalf("peer ListenUDP: %v", err)
-	}
-	t.Cleanup(func() { _ = peerConn.Close() })
-	peerAddr, ok := peerConn.LocalAddr().(*net.UDPAddr)
-	if !ok {
-		t.Fatalf("unexpected peer addr type %T", peerConn.LocalAddr())
-	}
+		b, nw := newStartedBridgeNet(t)
+		b.AttachSessionLookup(sessionLookupFunc(func(id uint16) (*channel.Session, bool) {
+			if id == sessionID {
+				return bridgeSess, true
+			}
+			return nil, false
+		}))
 
-	const subID uint32 = 4242
-	b.routing.subTargets.Store(subID, subTarget{
-		src:                 peerAddr,
-		hasPeerSourceNodeID: true,
-		peerSourceNodeID:    peerNodeID,
-		exchangeID:          9,
-		sessionID:           sessionID,
-		peerInitiator:       true,
+		peerConn := memPeer(t, nw)
+		peerAddr := peerConn.UDPAddr()
+
+		const subID uint32 = 4242
+		b.routing.subTargets.Store(subID, subTarget{
+			src:                 peerAddr,
+			hasPeerSourceNodeID: true,
+			peerSourceNodeID:    peerNodeID,
+			exchangeID:          9,
+			sessionID:           sessionID,
+			peerInitiator:       true,
+		})
+
+		// Empty paths: no attribute survived the dirty-set / ACL gate, so
+		// report.Reports stays empty — the keepalive branch under test.
+		b.reportSubscription(context.Background(), &subscription.Subscription{ID: subID}, nil)
+
+		if err := peerConn.SetReadDeadline(time.Now().Add(500 * time.Millisecond)); err != nil {
+			t.Fatalf("SetReadDeadline: %v", err)
+		}
+		buf := make([]byte, 1500)
+		n, _, err := peerConn.ReadFromUDP(buf)
+		if err != nil {
+			t.Fatalf("peer ReadFromUDP: %v", err)
+		}
+		got := buf[:n]
+
+		hdr, hdrLen, err := message.UnmarshalHeader(got)
+		if err != nil {
+			t.Fatalf("UnmarshalHeader: %v", err)
+		}
+		plain, _, err := peerSess.Decrypt(&hdr, securityFlagsByte(&hdr), got[hdrLen:])
+		if err != nil {
+			t.Fatalf("peer.Decrypt: %v", err)
+		}
+		proto, protoLen, err := message.UnmarshalProtocolHeader(plain)
+		if err != nil {
+			t.Fatalf("UnmarshalProtocolHeader: %v", err)
+		}
+		if proto.Opcode != im.OpcodeReportData {
+			t.Fatalf("proto.Opcode = %#x, want OpcodeReportData=%#x", proto.Opcode, im.OpcodeReportData)
+		}
+
+		body := plain[protoLen:]
+		suppress, present, err := decodeReportDataSuppressResponse(body)
+		if err != nil {
+			t.Fatalf("decodeReportDataSuppressResponse: %v", err)
+		}
+		if !present {
+			t.Fatal("SuppressResponse tag (context tag 4) absent from the wire ReportData")
+		}
+		if suppress {
+			t.Error("SuppressResponse = true, want false for an empty-payload keepalive report")
+		}
 	})
-
-	// Empty paths: no attribute survived the dirty-set / ACL gate, so
-	// report.Reports stays empty — the keepalive branch under test.
-	b.reportSubscription(context.Background(), &subscription.Subscription{ID: subID}, nil)
-
-	if err := peerConn.SetReadDeadline(time.Now().Add(500 * time.Millisecond)); err != nil {
-		t.Fatalf("SetReadDeadline: %v", err)
-	}
-	buf := make([]byte, 1500)
-	n, _, err := peerConn.ReadFromUDP(buf)
-	if err != nil {
-		t.Fatalf("peer ReadFromUDP: %v", err)
-	}
-	got := buf[:n]
-
-	hdr, hdrLen, err := message.UnmarshalHeader(got)
-	if err != nil {
-		t.Fatalf("UnmarshalHeader: %v", err)
-	}
-	plain, _, err := peerSess.Decrypt(&hdr, securityFlagsByte(&hdr), got[hdrLen:])
-	if err != nil {
-		t.Fatalf("peer.Decrypt: %v", err)
-	}
-	proto, protoLen, err := message.UnmarshalProtocolHeader(plain)
-	if err != nil {
-		t.Fatalf("UnmarshalProtocolHeader: %v", err)
-	}
-	if proto.Opcode != im.OpcodeReportData {
-		t.Fatalf("proto.Opcode = %#x, want OpcodeReportData=%#x", proto.Opcode, im.OpcodeReportData)
-	}
-
-	body := plain[protoLen:]
-	suppress, present, err := decodeReportDataSuppressResponse(body)
-	if err != nil {
-		t.Fatalf("decodeReportDataSuppressResponse: %v", err)
-	}
-	if !present {
-		t.Fatal("SuppressResponse tag (context tag 4) absent from the wire ReportData")
-	}
-	if suppress {
-		t.Error("SuppressResponse = true, want false for an empty-payload keepalive report")
-	}
 }

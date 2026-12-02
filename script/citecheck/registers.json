@@ -100,7 +100,7 @@
   },
   {
     "file": "notes/parity/matter_behaviour_findings.md",
-    "line": 529,
+    "line": 521,
     "citation": "ValueValidatorTest.ts:478-480",
     "error": "ambiguous"
   }

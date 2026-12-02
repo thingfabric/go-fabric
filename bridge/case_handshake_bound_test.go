@@ -25,25 +25,27 @@ func sigma1From(nodeID uint64) *message.Header {
 // a record that loses its place is the oldest (review II, R2-P3-dr-dev-03).
 func TestSigma1RecordsAreBounded(t *testing.T) {
 	t.Parallel()
-	b := newStartedBridge(t)
-	b.AttachCaseHandler(&recordingCaseHandler{sigma1RespCode: mrp.SCOpcodeSigma2, sigma1Resp: []byte{0xDD}})
-	const extra = 8
-	for i := range maxCaseHandshakes + extra {
-		if err := b.dispatchSecureChannel(loopbackSrc(), sigma1From(uint64(0x1000+i)), scProto(mrp.SCOpcodeSigma1, 1, false, 0), distinctSigma1(i)); err != nil {
-			t.Fatalf("Sigma1 %d: %v", i, err)
+	inBubble(t, func(t *testing.T) {
+		b := newStartedBridge(t)
+		b.AttachCaseHandler(&recordingCaseHandler{sigma1RespCode: mrp.SCOpcodeSigma2, sigma1Resp: []byte{0xDD}})
+		const extra = 8
+		for i := range maxCaseHandshakes + extra {
+			if err := b.dispatchSecureChannel(loopbackSrc(), sigma1From(uint64(0x1000+i)), scProto(mrp.SCOpcodeSigma1, 1, false, 0), distinctSigma1(i)); err != nil {
+				t.Fatalf("Sigma1 %d: %v", i, err)
+			}
 		}
-	}
-	b.mu.RLock()
-	held := len(b.sigma1Replied)
-	_, oldest := b.sigma1Replied[HandshakeKey{InitiatorNodeID: 0x1000, ExchangeID: 1}]
-	_, newest := b.sigma1Replied[HandshakeKey{InitiatorNodeID: uint64(0x1000 + maxCaseHandshakes + extra - 1), ExchangeID: 1}]
-	b.mu.RUnlock()
-	if held > maxCaseHandshakes {
-		t.Fatalf("the bridge holds %d Sigma1 records, want at most %d", held, maxCaseHandshakes)
-	}
-	if oldest || !newest {
-		t.Fatalf("the oldest record held: %v, the newest: %v; want the oldest to have lost its place", oldest, newest)
-	}
+		b.mu.RLock()
+		held := len(b.sigma1Replied)
+		_, oldest := b.sigma1Replied[HandshakeKey{InitiatorNodeID: 0x1000, ExchangeID: 1}]
+		_, newest := b.sigma1Replied[HandshakeKey{InitiatorNodeID: uint64(0x1000 + maxCaseHandshakes + extra - 1), ExchangeID: 1}]
+		b.mu.RUnlock()
+		if held > maxCaseHandshakes {
+			t.Fatalf("the bridge holds %d Sigma1 records, want at most %d", held, maxCaseHandshakes)
+		}
+		if oldest || !newest {
+			t.Fatalf("the oldest record held: %v, the newest: %v; want the oldest to have lost its place", oldest, newest)
+		}
+	})
 }
 
 // TestCaseAdaptersAreBounded: a PerExchangeCaseProvider holds at most
@@ -100,17 +102,19 @@ func TestSigma1WithoutHandshakeStateLeavesNoRecord(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			b := newStartedBridge(t)
-			if tc.handler != nil {
-				b.AttachCaseHandler(tc.handler)
-			}
-			_ = b.dispatchSecureChannel(loopbackSrc(), scHdr(), scProto(mrp.SCOpcodeSigma1, 5, false, 0), []byte{0x01})
-			b.mu.RLock()
-			_, held := b.sigma1Replied[scKey(5)]
-			b.mu.RUnlock()
-			if held {
-				t.Fatal("a Sigma1 that left no handshake state left its record")
-			}
+			inBubble(t, func(t *testing.T) {
+				b := newStartedBridge(t)
+				if tc.handler != nil {
+					b.AttachCaseHandler(tc.handler)
+				}
+				_ = b.dispatchSecureChannel(loopbackSrc(), scHdr(), scProto(mrp.SCOpcodeSigma1, 5, false, 0), []byte{0x01})
+				b.mu.RLock()
+				_, held := b.sigma1Replied[scKey(5)]
+				b.mu.RUnlock()
+				if held {
+					t.Fatal("a Sigma1 that left no handshake state left its record")
+				}
+			})
 		})
 	}
 }
@@ -121,41 +125,43 @@ func TestSigma1WithoutHandshakeStateLeavesNoRecord(t *testing.T) {
 // a handshake takes the oldest's (review II, R2-P3-rr-dev-04).
 func TestSigma1ThatBeginsNothingTakesNoRecordsPlace(t *testing.T) {
 	t.Parallel()
-	b := newStartedBridge(t)
-	begins := &recordingCaseHandler{sigma1RespCode: mrp.SCOpcodeSigma2, sigma1Resp: []byte{0xDD}}
-	b.AttachCaseHandler(begins)
-	for i := range maxCaseHandshakes {
-		if err := b.dispatchSecureChannel(loopbackSrc(), sigma1From(uint64(0x1000+i)), scProto(mrp.SCOpcodeSigma1, 1, false, 0), distinctSigma1(i)); err != nil {
-			t.Fatalf("Sigma1 %d: %v", i, err)
+	inBubble(t, func(t *testing.T) {
+		b := newStartedBridge(t)
+		begins := &recordingCaseHandler{sigma1RespCode: mrp.SCOpcodeSigma2, sigma1Resp: []byte{0xDD}}
+		b.AttachCaseHandler(begins)
+		for i := range maxCaseHandshakes {
+			if err := b.dispatchSecureChannel(loopbackSrc(), sigma1From(uint64(0x1000+i)), scProto(mrp.SCOpcodeSigma1, 1, false, 0), distinctSigma1(i)); err != nil {
+				t.Fatalf("Sigma1 %d: %v", i, err)
+			}
 		}
-	}
-	oldest := HandshakeKey{InitiatorNodeID: 0x1000, ExchangeID: 1}
-	held := func() bool {
+		oldest := HandshakeKey{InitiatorNodeID: 0x1000, ExchangeID: 1}
+		held := func() bool {
+			b.mu.RLock()
+			defer b.mu.RUnlock()
+			_, ok := b.sigma1Replied[oldest]
+			return ok
+		}
+
+		// The handler refuses the next Sigma1 — set on the handler, not by
+		// attaching another, which would end the handshakes this one began
+		// (Bridge.AttachCaseHandler); dispatch is synchronous here.
+		begins.sigma1Err = errors.New("test: refused")
+		_ = b.dispatchSecureChannel(loopbackSrc(), sigma1From(0x9000), scProto(mrp.SCOpcodeSigma1, 1, false, 0), []byte{0x02})
+		if !held() {
+			t.Fatal("a refused Sigma1 at the bound took the oldest handshake's record")
+		}
+
+		begins.sigma1Err = nil
+		if err := b.dispatchSecureChannel(loopbackSrc(), sigma1From(0x9001), scProto(mrp.SCOpcodeSigma1, 1, false, 0), []byte{0x03}); err != nil {
+			t.Fatal(err)
+		}
 		b.mu.RLock()
-		defer b.mu.RUnlock()
-		_, ok := b.sigma1Replied[oldest]
-		return ok
-	}
-
-	// The handler refuses the next Sigma1 — set on the handler, not by
-	// attaching another, which would end the handshakes this one began
-	// (Bridge.AttachCaseHandler); dispatch is synchronous here.
-	begins.sigma1Err = errors.New("test: refused")
-	_ = b.dispatchSecureChannel(loopbackSrc(), sigma1From(0x9000), scProto(mrp.SCOpcodeSigma1, 1, false, 0), []byte{0x02})
-	if !held() {
-		t.Fatal("a refused Sigma1 at the bound took the oldest handshake's record")
-	}
-
-	begins.sigma1Err = nil
-	if err := b.dispatchSecureChannel(loopbackSrc(), sigma1From(0x9001), scProto(mrp.SCOpcodeSigma1, 1, false, 0), []byte{0x03}); err != nil {
-		t.Fatal(err)
-	}
-	b.mu.RLock()
-	n := len(b.sigma1Replied)
-	b.mu.RUnlock()
-	if held() || n > maxCaseHandshakes {
-		t.Fatalf("a Sigma1 that began a handshake at the bound: the oldest record held %v, %d records, want it gone and at most %d", held(), n, maxCaseHandshakes)
-	}
+		n := len(b.sigma1Replied)
+		b.mu.RUnlock()
+		if held() || n > maxCaseHandshakes {
+			t.Fatalf("a Sigma1 that began a handshake at the bound: the oldest record held %v, %d records, want it gone and at most %d", held(), n, maxCaseHandshakes)
+		}
+	})
 }
 
 // distinctSigma1 is a Sigma1 payload of its own for the i-th handshake: the

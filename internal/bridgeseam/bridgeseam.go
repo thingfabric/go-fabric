@@ -9,8 +9,9 @@
 // hook).
 //
 // Direction of the edge: package bridge installs the hooks below from its
-// init; bridgetest reads them, fabrictest and node one each
-// ([UseListener], [SetCaseEstablishmentCompletion]). The seam exists
+// init; bridgetest reads them, fabrictest and node's tests one
+// ([UseListener]) and node two ([SetCaseEstablishmentCompletion],
+// [WindowStateOf]). The seam exists
 // because Go has no visibility level between "exported to every consumer"
 // and "this package only" — and bridgetest and node are necessarily other
 // packages than bridge. Without the seam, every affordance bridgetest
@@ -26,6 +27,7 @@ import (
 	"net"
 	"time"
 
+	"thingfabric.dev/go-fabric/cluster/wire"
 	"thingfabric.dev/go-fabric/transport"
 	"thingfabric.dev/go-fabric/transport/message"
 	"thingfabric.dev/go-fabric/transport/udp"
@@ -122,3 +124,25 @@ var SubscriptionPersistence func(b any) (enabled bool, former int, ok bool)
 // API: the adapter's exported callbacks stay the ones a host that installs
 // established sessions needs.
 var SetCaseEstablishmentCompletion func(a any, fn func(sessionID uint16, completed bool) bool) bool
+
+// WindowState is a commissioning window read under one lock: the fields
+// the node facade's WindowSnapshot takes from the bridge.
+type WindowState struct {
+	// Open and Own: a window is open, and it is the node's own.
+	Open, Own bool
+	// Generation names the window open now or, with none open, the last
+	// one; it moves on every open (an administrator's window, the node's
+	// own, a restart of the node's own) and is 0 only before the first.
+	Generation uint64
+	// Administrator is the AdministratorCommissioning view of the window.
+	Administrator wire.WindowStatusSnapshot
+	// OpenedAt, Deadline and Timeout are the window's timing; zero while
+	// none is open.
+	OpenedAt, Deadline time.Time
+	Timeout            time.Duration
+}
+
+// WindowStateOf reads the window w (a *bridge.CommissioningWindow) under
+// one lock (issue #657); false when w is not one. Not public API: the
+// facade's WindowSnapshot is the public view of it.
+var WindowStateOf func(w any) (WindowState, bool)

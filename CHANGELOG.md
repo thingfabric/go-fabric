@@ -12,7 +12,21 @@ pseudo-version of `main`.
 
 ### Added
 
+- `node`: `WindowSnapshot.Generation` (issue 657) names the commissioning window a snapshot describes. It moves on every open: an administrator's window, the node's own, a restart of the node's own, the reopen after a basic window. Nothing else moves it, so two windows opened at the same clock instant (`OpenedAt` equal) still differ. While no window is open it names the last one, and it is 0 only before the first. `Node.Window` and `OnWindowTransition` now read `Open`, `Own`, `Administrator`, the timing and `Generation` under one lock of the bridge's window, so a snapshot can no longer straddle a transition and describe two windows.
+
+### Fixed
+
+- `device`: the OnOff switch a "with On/Off" LevelControl command makes reaches the OnOff server's listeners as `contract.OriginCommand`, not `contract.OriginHostSet` (issue 658). This covers MoveToLevelWithOnOff, MoveWithOnOff and StepWithOnOff, on before a move and off once a move ends at the minimum. A host that skips its own Sets by ignoring `OriginHostSet` (as `examples/host-view` does) now sees a controller's switch-off. `cluster/onoff`: `(*Server).SetAttributesFrom` sets attributes with an origin, as `spec.Server` does; `SetAttributes` is it with `OriginHostSet`.
+
+## [0.31.0] — 2026-11-29
+
+After v0.30.0: `fabrictest.FailNodeLoad` lets a host test reach a client node that failed to load (issue 639, #653); `(*Identify).MatterQuiesce` lets `Bridge.Stop` end a running Identify countdown (issue 654, F-db91886c-9, #655), and the bridge tests run without the wall clock (`internal/memnet`, synctest bubbles); `fabrictest.Site.ControllerConfig` fails the test when `ControllerOptions.Registry` is set, which it dropped silently before (**a behavioural change for a test that passed the option**); plus the CI changes of #643 and #652 and the nested release `v0.30.0` (#650). `make apidiff` reports no incompatible change against `v0.30.0`, and none in the nested modules against their `v0.30.0` tags. The root `go.mod` did not change since `v0.30.0`; the nested modules did not change since their `v0.30.0` tags and are not tagged again.
+
+### Added
+
 - `fabrictest.FailNodeLoad(tb, cfg, nodeID)` (issue 639): leaves a stored client node in the database of a `controller.Config` so that the next `controller.New` on it loads the node unavailable — kept with its stored address (`client.Registry.GetByAddress` finds it), not commissioned, its `LoadError` wrapping `client.ErrLoadFailed`. A host test reaches the path for a node that failed to load (`client.Registry.Forget`) with the facade and `fabrictest` only; it works on a configuration from `Site.ControllerConfig` or the host's own, sealed or not.
+
+- `cluster/core`: `(*Identify).MatterQuiesce`, so `Identify` implements `contract.ClusterQuiescer` (issue 654): a running IdentifyTime countdown ends, IdentifyTime is left at 0 without a report, the host's `IdentifyHandler` is told to stop as `Close` tells it, and a later Identify command or IdentifyTime write starts a new countdown.
 
 ### Changed
 
@@ -20,6 +34,10 @@ pseudo-version of `main`.
 
 - CI (`chiptool.yml`, issue 651): the job "chip-tool verdicts on the base commit" also takes a nightly or dispatched run on a first-parent ancestor of a release pull request's base commit, when the base commit changes documentation only from it (the `docs_only` pattern of the job "code touched", which now publishes it), up to 20 commits back. A release's two pull requests — release, then nested release — no longer need a second full dispatch for one code tree; the error names the commits it looked at and where it stopped.
 - `ble/bluez`, `ble/esphome`, `wifi/wpasupplicant`: the nested modules require go-fabric `v0.30.0` (was `v0.27.0`) and are tagged `ble/bluez/v0.30.0`, `ble/esphome/v0.30.0` and `wifi/wpasupplicant/v0.30.0` at this commit (decision 775); `examples/ble-wifi-light` requires the three at `v0.30.0`. `ble/bluez/v0.30.0` carries the `ble/bluez` fixes listed under `[0.30.0]`. The root `go.mod` and `go.sum` changed between `v0.27.0` and `v0.30.0` only in the dependency update of `v0.29.0` (#640); the nested modules' indirect requires already follow it.
+
+### Fixed
+
+- `bridge`: `Bridge.Stop` ends a running Identify countdown (issue 654, F-db91886c-9). The countdown's goroutine and ticker — and the host's identify indication — kept running after the bridge stopped, for up to IdentifyTime's 65535 s; they ended only when a reassembly dropped the endpoint. matter.js's `Node.close` disposes IdentifyServer, which stops its timer and emits stopIdentifying. `Bridge.Stop` reaches the server through `contract.ClusterQuiescer`, which also covers a reassembly that replaces the server.
 
 ## [0.30.0] — 2026-11-28
 
@@ -7208,7 +7226,8 @@ consumer of an older pseudo-version should read.
   earlier than it was. Both fields are gone; the commit holding the file is
   its provenance.
 
-[Unreleased]: https://github.com/thingfabric/go-fabric/compare/v0.30.0...HEAD
+[Unreleased]: https://github.com/thingfabric/go-fabric/compare/v0.31.0...HEAD
+[0.31.0]: https://github.com/thingfabric/go-fabric/compare/v0.30.0...v0.31.0
 [0.30.0]: https://github.com/thingfabric/go-fabric/compare/v0.29.0...v0.30.0
 [0.29.0]: https://github.com/thingfabric/go-fabric/compare/v0.28.0...v0.29.0
 [0.28.0]: https://github.com/thingfabric/go-fabric/compare/v0.27.0...v0.28.0

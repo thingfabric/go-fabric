@@ -25,26 +25,28 @@ import (
 // empty ReportData with HasSubscription=false.
 func TestBuildInitialReport_EmptyRequest_EmptyReport(t *testing.T) {
 	t.Parallel()
-	b := newStartedBridge(t)
-	dispatcher := b.Dispatcher()
-	if dispatcher == nil {
-		// Start wires the dispatcher via Reassemble.
-		t.Fatal("Start left no dispatcher")
-	}
-	req := im.SubscribeRequest{}
-	report, matched := b.buildInitialReport(context.Background(), dispatcher, req)
-	if report.HasSubscription {
-		t.Error("buildInitialReport: HasSubscription must be false on return")
-	}
-	if len(report.Reports) != 0 {
-		t.Errorf("buildInitialReport: empty request: got %d reports, want 0", len(report.Reports))
-	}
-	if len(report.EventReports) != 0 {
-		t.Errorf("buildInitialReport: empty request: got %d event reports, want 0", len(report.EventReports))
-	}
-	if matched != 0 {
-		t.Errorf("buildInitialReport: empty request: matched = %d, want 0", matched)
-	}
+	inBubble(t, func(t *testing.T) {
+		b := newStartedBridge(t)
+		dispatcher := b.Dispatcher()
+		if dispatcher == nil {
+			// Start wires the dispatcher via Reassemble.
+			t.Fatal("Start left no dispatcher")
+		}
+		req := im.SubscribeRequest{}
+		report, matched := b.buildInitialReport(context.Background(), dispatcher, req)
+		if report.HasSubscription {
+			t.Error("buildInitialReport: HasSubscription must be false on return")
+		}
+		if len(report.Reports) != 0 {
+			t.Errorf("buildInitialReport: empty request: got %d reports, want 0", len(report.Reports))
+		}
+		if len(report.EventReports) != 0 {
+			t.Errorf("buildInitialReport: empty request: got %d event reports, want 0", len(report.EventReports))
+		}
+		if matched != 0 {
+			t.Errorf("buildInitialReport: empty request: matched = %d, want 0", matched)
+		}
+	})
 }
 
 // TestBuildInitialReport_SortOrder verifies that multiple attribute reports
@@ -54,35 +56,37 @@ func TestBuildInitialReport_EmptyRequest_EmptyReport(t *testing.T) {
 // references.
 func TestBuildInitialReport_SortOrder(t *testing.T) {
 	t.Parallel()
-	b := newStartedBridge(t)
-	dispatcher := b.Dispatcher()
-	if dispatcher == nil {
-		t.Fatal("Start left no dispatcher")
-	}
-
-	// Wildcard read across all endpoints + clusters — let the real
-	// dispatcher populate whatever the no-device topology exposes and
-	// verify the sort invariant holds regardless of count.
-	req := im.SubscribeRequest{
-		AttributeRequests: []im.ConcreteAttributePath{
-			{HasEndpoint: false, HasCluster: false, HasAttribute: false},
-		},
-	}
-	report, matched := b.buildInitialReport(context.Background(), dispatcher, req)
-	if matched != len(report.Reports) {
-		t.Errorf("buildInitialReport: matched = %d, want %d (len(report.Reports), no event paths requested)", matched, len(report.Reports))
-	}
-	for i := 1; i < len(report.Reports); i++ {
-		prev, curr := report.Reports[i-1].Path, report.Reports[i].Path
-		less := prev.Endpoint < curr.Endpoint ||
-			(prev.Endpoint == curr.Endpoint && prev.Cluster < curr.Cluster) ||
-			(prev.Endpoint == curr.Endpoint && prev.Cluster == curr.Cluster && prev.Attribute <= curr.Attribute)
-		if !less {
-			t.Errorf("sort violation at index %d: [%d] ep=%d cl=0x%04X attr=0x%04X > [%d] ep=%d cl=0x%04X attr=0x%04X",
-				i, i-1, prev.Endpoint, prev.Cluster, prev.Attribute,
-				i, curr.Endpoint, curr.Cluster, curr.Attribute)
+	inBubble(t, func(t *testing.T) {
+		b := newStartedBridge(t)
+		dispatcher := b.Dispatcher()
+		if dispatcher == nil {
+			t.Fatal("Start left no dispatcher")
 		}
-	}
+
+		// Wildcard read across all endpoints + clusters — let the real
+		// dispatcher populate whatever the no-device topology exposes and
+		// verify the sort invariant holds regardless of count.
+		req := im.SubscribeRequest{
+			AttributeRequests: []im.ConcreteAttributePath{
+				{HasEndpoint: false, HasCluster: false, HasAttribute: false},
+			},
+		}
+		report, matched := b.buildInitialReport(context.Background(), dispatcher, req)
+		if matched != len(report.Reports) {
+			t.Errorf("buildInitialReport: matched = %d, want %d (len(report.Reports), no event paths requested)", matched, len(report.Reports))
+		}
+		for i := 1; i < len(report.Reports); i++ {
+			prev, curr := report.Reports[i-1].Path, report.Reports[i].Path
+			less := prev.Endpoint < curr.Endpoint ||
+				(prev.Endpoint == curr.Endpoint && prev.Cluster < curr.Cluster) ||
+				(prev.Endpoint == curr.Endpoint && prev.Cluster == curr.Cluster && prev.Attribute <= curr.Attribute)
+			if !less {
+				t.Errorf("sort violation at index %d: [%d] ep=%d cl=0x%04X attr=0x%04X > [%d] ep=%d cl=0x%04X attr=0x%04X",
+					i, i-1, prev.Endpoint, prev.Cluster, prev.Attribute,
+					i, curr.Endpoint, curr.Cluster, curr.Attribute)
+			}
+		}
+	})
 }
 
 // TestBuildInitialReport_EventOnlyEmptyLog_Establishes is the regression
@@ -107,41 +111,43 @@ func TestBuildInitialReport_SortOrder(t *testing.T) {
 // EventRequests handling.
 func TestBuildInitialReport_EventOnlyEmptyLog_Establishes(t *testing.T) {
 	t.Parallel()
-	b := newStartedBridgeWithSnapshotter(t, manyTempSensorsSnapshotterForTest())
-	dispatcher := b.Dispatcher()
-	if dispatcher == nil {
-		t.Fatal("Start left no dispatcher")
-	}
+	inBubble(t, func(t *testing.T) {
+		b := newStartedBridgeWithSnapshotter(t, manyTempSensorsSnapshotterForTest())
+		dispatcher := b.Dispatcher()
+		if dispatcher == nil {
+			t.Fatal("Start left no dispatcher")
+		}
 
-	// No EmitEvent calls precede this — the event log is empty, matching
-	// a subscribe placed before the button's first press.
-	if records := b.EventLog().Query(0xFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0); len(records) != 0 {
-		t.Fatalf("precondition: event log has %d records, want 0 (empty log)", len(records))
-	}
+		// No EmitEvent calls precede this — the event log is empty, matching
+		// a subscribe placed before the button's first press.
+		if records := b.EventLog().Query(0xFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0); len(records) != 0 {
+			t.Fatalf("precondition: event log has %d records, want 0 (empty log)", len(records))
+		}
 
-	req := im.SubscribeRequest{
-		EventRequests: []im.ConcreteEventPath{
-			// Wildcard endpoint and cluster: the path resolves to the
-			// clusters the test topology has. A concrete path to a cluster
-			// the topology lacks is not existent and is rejected, as in
-			// matter.js (TestSubscribeRejectsEventPathsTheSubjectMayNotRead).
-			{HasEvent: true, Event: 0x03},
-		},
-	}
-	// A PASE subscriber: the PASE auth mode, not fabric 0, grants (W2-sec-03).
-	report, matched := b.buildInitialReport(im.WithAuthModePASE(context.Background()), dispatcher, req)
-	if matched == 0 {
-		t.Fatal("buildInitialReport: matched = 0 for an event-only subscribe with an empty log — would misfire into no_match rejection")
-	}
-	if matched != len(req.EventRequests) {
-		t.Errorf("buildInitialReport: matched = %d, want %d (len(req.EventRequests))", matched, len(req.EventRequests))
-	}
-	if len(report.EventReports) != 0 {
-		t.Errorf("buildInitialReport: EventReports = %d, want 0 (nothing buffered yet on an empty log)", len(report.EventReports))
-	}
-	if len(report.Reports) != 0 {
-		t.Errorf("buildInitialReport: Reports = %d, want 0 (no AttributeRequests in this subscribe)", len(report.Reports))
-	}
+		req := im.SubscribeRequest{
+			EventRequests: []im.ConcreteEventPath{
+				// Wildcard endpoint and cluster: the path resolves to the
+				// clusters the test topology has. A concrete path to a cluster
+				// the topology lacks is not existent and is rejected, as in
+				// matter.js (TestSubscribeRejectsEventPathsTheSubjectMayNotRead).
+				{HasEvent: true, Event: 0x03},
+			},
+		}
+		// A PASE subscriber: the PASE auth mode, not fabric 0, grants (W2-sec-03).
+		report, matched := b.buildInitialReport(im.WithAuthModePASE(context.Background()), dispatcher, req)
+		if matched == 0 {
+			t.Fatal("buildInitialReport: matched = 0 for an event-only subscribe with an empty log — would misfire into no_match rejection")
+		}
+		if matched != len(req.EventRequests) {
+			t.Errorf("buildInitialReport: matched = %d, want %d (len(req.EventRequests))", matched, len(req.EventRequests))
+		}
+		if len(report.EventReports) != 0 {
+			t.Errorf("buildInitialReport: EventReports = %d, want 0 (nothing buffered yet on an empty log)", len(report.EventReports))
+		}
+		if len(report.Reports) != 0 {
+			t.Errorf("buildInitialReport: Reports = %d, want 0 (no AttributeRequests in this subscribe)", len(report.Reports))
+		}
+	})
 }
 
 // ─── registerSubscription ───────────────────────────────────────────────────
@@ -151,24 +157,26 @@ func TestBuildInitialReport_EventOnlyEmptyLog_Establishes(t *testing.T) {
 // leaves initialReport.HasSubscription=false.
 func TestRegisterSubscription_NoManager_ReturnsZeroSubID(t *testing.T) {
 	t.Parallel()
-	b := newStartedBridge(t)
-	// No manager wired on a fresh bridge.
-	src := &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: 5540}
-	hdr := &message.Header{SessionID: 0}
-	proto := message.ProtocolHeader{ExchangeID: 1}
-	req := im.SubscribeRequest{}
-	report := im.ReportData{}
+	inBubble(t, func(t *testing.T) {
+		b := newStartedBridge(t)
+		// No manager wired on a fresh bridge.
+		src := &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: 5540}
+		hdr := &message.Header{SessionID: 0}
+		proto := message.ProtocolHeader{ExchangeID: 1}
+		req := im.SubscribeRequest{}
+		report := im.ReportData{}
 
-	subID, err := b.registerSubscription(src, hdr, proto, req, &report)
-	if err != nil {
-		t.Fatalf("no manager: err = %v, want nil", err)
-	}
-	if subID != 0 {
-		t.Errorf("no manager: subID = %d, want 0", subID)
-	}
-	if report.HasSubscription {
-		t.Error("no manager: report.HasSubscription should remain false")
-	}
+		subID, err := b.registerSubscription(src, hdr, proto, req, &report)
+		if err != nil {
+			t.Fatalf("no manager: err = %v, want nil", err)
+		}
+		if subID != 0 {
+			t.Errorf("no manager: subID = %d, want 0", subID)
+		}
+		if report.HasSubscription {
+			t.Error("no manager: report.HasSubscription should remain false")
+		}
+	})
 }
 
 // TestRegisterSubscription_KeepSubscriptionsTrue_BothSurvive is the
@@ -186,57 +194,59 @@ func TestRegisterSubscription_NoManager_ReturnsZeroSubID(t *testing.T) {
 // silently closed the first regardless of the flag.
 func TestRegisterSubscription_KeepSubscriptionsTrue_BothSurvive(t *testing.T) {
 	t.Parallel()
-	b := newStartedBridge(t)
-	b.AttachSessionLookup(fabricResolvingLookup{fabricMap: map[uint16]uint8{42: 1}})
-	mgr := subscription.NewManager(subscription.Config{}, nil, nil)
-	b.AttachSubscriptionManager(mgr)
+	inBubble(t, func(t *testing.T) {
+		b := newStartedBridge(t)
+		b.AttachSessionLookup(fabricResolvingLookup{fabricMap: map[uint16]uint8{42: 1}})
+		mgr := subscription.NewManager(subscription.Config{}, nil, nil)
+		b.AttachSubscriptionManager(mgr)
 
-	hdr := &message.Header{SessionID: 42, SourceNodeID: 0xA1B2C3D4, HasSourceNodeID: true}
-	proto := message.ProtocolHeader{ExchangeID: 1}
+		hdr := &message.Header{SessionID: 42, SourceNodeID: 0xA1B2C3D4, HasSourceNodeID: true}
+		proto := message.ProtocolHeader{ExchangeID: 1}
 
-	req1 := im.SubscribeRequest{
-		KeepSubscriptions: true,
-		AttributeRequests: []im.ConcreteAttributePath{
-			{HasEndpoint: true, Endpoint: 1, HasCluster: true, Cluster: 0x0006, HasAttribute: true, Attribute: 0x0000},
-		},
-		MinIntervalFloor:   0,
-		MaxIntervalCeiling: 60,
-	}
-	report1 := im.ReportData{}
-	subID1, err := b.registerSubscription(loopbackSrc(), hdr, proto, req1, &report1)
-	if err != nil {
-		t.Fatalf("registerSubscription (first): %v", err)
-	}
-	if subID1 == 0 {
-		t.Fatal("registerSubscription (first): subID = 0")
-	}
+		req1 := im.SubscribeRequest{
+			KeepSubscriptions: true,
+			AttributeRequests: []im.ConcreteAttributePath{
+				{HasEndpoint: true, Endpoint: 1, HasCluster: true, Cluster: 0x0006, HasAttribute: true, Attribute: 0x0000},
+			},
+			MinIntervalFloor:   0,
+			MaxIntervalCeiling: 60,
+		}
+		report1 := im.ReportData{}
+		subID1, err := b.registerSubscription(loopbackSrc(), hdr, proto, req1, &report1)
+		if err != nil {
+			t.Fatalf("registerSubscription (first): %v", err)
+		}
+		if subID1 == 0 {
+			t.Fatal("registerSubscription (first): subID = 0")
+		}
 
-	req2 := im.SubscribeRequest{
-		KeepSubscriptions: true,
-		AttributeRequests: []im.ConcreteAttributePath{
-			{HasEndpoint: true, Endpoint: 1, HasCluster: true, Cluster: 0x0008, HasAttribute: true, Attribute: 0x0000},
-		},
-		MinIntervalFloor:   0,
-		MaxIntervalCeiling: 60,
-	}
-	report2 := im.ReportData{}
-	subID2, err := b.registerSubscription(loopbackSrc(), hdr, proto, req2, &report2)
-	if err != nil {
-		t.Fatalf("registerSubscription (second): %v", err)
-	}
-	if subID2 == 0 {
-		t.Fatal("registerSubscription (second): subID = 0")
-	}
+		req2 := im.SubscribeRequest{
+			KeepSubscriptions: true,
+			AttributeRequests: []im.ConcreteAttributePath{
+				{HasEndpoint: true, Endpoint: 1, HasCluster: true, Cluster: 0x0008, HasAttribute: true, Attribute: 0x0000},
+			},
+			MinIntervalFloor:   0,
+			MaxIntervalCeiling: 60,
+		}
+		report2 := im.ReportData{}
+		subID2, err := b.registerSubscription(loopbackSrc(), hdr, proto, req2, &report2)
+		if err != nil {
+			t.Fatalf("registerSubscription (second): %v", err)
+		}
+		if subID2 == 0 {
+			t.Fatal("registerSubscription (second): subID = 0")
+		}
 
-	if _, err := mgr.Get(subID1); err != nil {
-		t.Errorf("first subscription %d was closed despite KeepSubscriptions=true: %v", subID1, err)
-	}
-	if _, err := mgr.Get(subID2); err != nil {
-		t.Errorf("second subscription %d not registered: %v", subID2, err)
-	}
-	if got := mgr.Active(); got != 2 {
-		t.Errorf("Active() = %d, want 2 (both subscriptions survive)", got)
-	}
+		if _, err := mgr.Get(subID1); err != nil {
+			t.Errorf("first subscription %d was closed despite KeepSubscriptions=true: %v", subID1, err)
+		}
+		if _, err := mgr.Get(subID2); err != nil {
+			t.Errorf("second subscription %d not registered: %v", subID2, err)
+		}
+		if got := mgr.Active(); got != 2 {
+			t.Errorf("Active() = %d, want 2 (both subscriptions survive)", got)
+		}
+	})
 }
 
 // ─── streamInitialReportChunks ──────────────────────────────────────────────
@@ -247,23 +257,25 @@ func TestRegisterSubscription_KeepSubscriptionsTrue_BothSurvive(t *testing.T) {
 // iff no send is attempted and the function returns nil.
 func TestStreamInitialReportChunks_EmptyReport_NoSend(t *testing.T) {
 	t.Parallel()
-	b := newStartedBridge(t)
-	// No peer answers the chunk; bound the StatusResponse wait the way
-	// read_limits_test.go does instead of sitting out the full MRP-derived
-	// exchange timeout.
-	b.chunkStatusResponseTimeoutOverride = 200 * time.Millisecond
-	// A fresh started bridge has a listener, but an empty ReportData produces
-	// exactly one chunk (MoreChunkedMessages=false, zero reports) whose
-	// EncodeReportData call should still succeed.  Accept either nil or a send
-	// error here — what we are verifying is that the function does not panic
-	// and handles the empty case without incorrect state.
-	src := &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: 5540}
-	hdr := &message.Header{SessionID: 0}
-	proto := message.ProtocolHeader{ExchangeID: 2}
-	report := im.ReportData{}
-	// The call may return an error from sendReplyReliable (no real peer);
-	// but it must not panic.
-	_ = b.streamInitialReportChunks(context.Background(), nil, src, hdr, proto, 0, report)
+	inBubble(t, func(t *testing.T) {
+		b := newStartedBridge(t)
+		// No peer answers the chunk; bound the StatusResponse wait the way
+		// read_limits_test.go does instead of sitting out the full MRP-derived
+		// exchange timeout.
+		b.chunkStatusResponseTimeoutOverride = 200 * time.Millisecond
+		// A fresh started bridge has a listener, but an empty ReportData produces
+		// exactly one chunk (MoreChunkedMessages=false, zero reports) whose
+		// EncodeReportData call should still succeed.  Accept either nil or a send
+		// error here — what we are verifying is that the function does not panic
+		// and handles the empty case without incorrect state.
+		src := &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: 5540}
+		hdr := &message.Header{SessionID: 0}
+		proto := message.ProtocolHeader{ExchangeID: 2}
+		report := im.ReportData{}
+		// The call may return an error from sendReplyReliable (no real peer);
+		// but it must not panic.
+		_ = b.streamInitialReportChunks(context.Background(), nil, src, hdr, proto, 0, report)
+	})
 }
 
 // TestStreamInitialReportChunks_ChunkBudgetSplit verifies that a report large
@@ -345,38 +357,40 @@ func TestStreamInitialReportChunks_ChunkBudgetSplit(t *testing.T) {
 // the manager no longer holds it.
 func TestRegisterSubscription_KeepSubscriptionsFalse_ReplacesThePeersOthers(t *testing.T) {
 	t.Parallel()
-	b := newStartedBridge(t)
-	b.AttachSessionLookup(fabricResolvingLookup{fabricMap: map[uint16]uint8{42: 1}})
-	mgr := subscription.NewManager(subscription.Config{}, nil, nil)
-	b.AttachSubscriptionManager(mgr)
-	hdr := &message.Header{SessionID: 42, SourceNodeID: 0xA1B2C3D4, HasSourceNodeID: true}
-	proto := message.ProtocolHeader{ExchangeID: 1}
-	req := func(cluster uint32) im.SubscribeRequest {
-		return im.SubscribeRequest{
-			AttributeRequests: []im.ConcreteAttributePath{
-				{HasEndpoint: true, Endpoint: 1, HasCluster: true, Cluster: cluster, HasAttribute: true, Attribute: 0x0000},
-			},
-			MaxIntervalCeiling: 60,
+	inBubble(t, func(t *testing.T) {
+		b := newStartedBridge(t)
+		b.AttachSessionLookup(fabricResolvingLookup{fabricMap: map[uint16]uint8{42: 1}})
+		mgr := subscription.NewManager(subscription.Config{}, nil, nil)
+		b.AttachSubscriptionManager(mgr)
+		hdr := &message.Header{SessionID: 42, SourceNodeID: 0xA1B2C3D4, HasSourceNodeID: true}
+		proto := message.ProtocolHeader{ExchangeID: 1}
+		req := func(cluster uint32) im.SubscribeRequest {
+			return im.SubscribeRequest{
+				AttributeRequests: []im.ConcreteAttributePath{
+					{HasEndpoint: true, Endpoint: 1, HasCluster: true, Cluster: cluster, HasAttribute: true, Attribute: 0x0000},
+				},
+				MaxIntervalCeiling: 60,
+			}
 		}
-	}
-	var report im.ReportData
-	subID1, err := b.registerSubscription(loopbackSrc(), hdr, proto, req(0x0006), &report)
-	if err != nil || subID1 == 0 {
-		t.Fatalf("registerSubscription (first): %d, %v", subID1, err)
-	}
-	first, err := mgr.Get(subID1)
-	if err != nil {
-		t.Fatal(err)
-	}
-	first.EndPriming(time.Now()) // established
-	subID2, err := b.registerSubscription(loopbackSrc(), hdr, proto, req(0x0008), &report)
-	if err != nil || subID2 == 0 {
-		t.Fatalf("registerSubscription (second): %d, %v", subID2, err)
-	}
-	if _, err := mgr.Get(subID1); err == nil {
-		t.Errorf("first subscription %d survived a KeepSubscriptions=false request on its session", subID1)
-	}
-	if _, err := mgr.Get(subID2); err != nil {
-		t.Errorf("second subscription %d not live: %v", subID2, err)
-	}
+		var report im.ReportData
+		subID1, err := b.registerSubscription(loopbackSrc(), hdr, proto, req(0x0006), &report)
+		if err != nil || subID1 == 0 {
+			t.Fatalf("registerSubscription (first): %d, %v", subID1, err)
+		}
+		first, err := mgr.Get(subID1)
+		if err != nil {
+			t.Fatal(err)
+		}
+		first.EndPriming(time.Now()) // established
+		subID2, err := b.registerSubscription(loopbackSrc(), hdr, proto, req(0x0008), &report)
+		if err != nil || subID2 == 0 {
+			t.Fatalf("registerSubscription (second): %d, %v", subID2, err)
+		}
+		if _, err := mgr.Get(subID1); err == nil {
+			t.Errorf("first subscription %d survived a KeepSubscriptions=false request on its session", subID1)
+		}
+		if _, err := mgr.Get(subID2); err != nil {
+			t.Errorf("second subscription %d not live: %v", subID2, err)
+		}
+	})
 }

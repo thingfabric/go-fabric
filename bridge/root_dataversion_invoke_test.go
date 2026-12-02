@@ -47,19 +47,21 @@ var _ contract.ClusterCommandLister = (*counterServer)(nil)
 // alone, and such a server reported the constant 1.
 func TestRootInvokeChangeAdvancesTheEndpointHeldVersion(t *testing.T) {
 	t.Parallel()
-	srv := &counterServer{}
-	h := newSecureHarnessWith(t, func(*store.Store, uint8) (Snapshotter, []contract.ClusterServer) {
-		return nil, []contract.ClusterServer{srv}
+	inBubble(t, func(t *testing.T) {
+		srv := &counterServer{}
+		h := newSecureHarnessWith(t, func(*store.Store, uint8) (Snapshotter, []contract.ClusterServer) {
+			return nil, []contract.ClusterServer{srv}
+		})
+		h.allowAll()
+		h.bridge.AttachSubscriptionManager(subscription.NewManager(subscription.Config{}, (&reachAttrReporterSpy{}).report, nil))
+		root := h.bridge.Topology().FindByID(0)
+		before := root.ClusterDataVersion(srv.MatterClusterID())
+		h.invoke(0, srv.MatterClusterID(), 0, nil)
+		if srv.n.Load() != 1 {
+			t.Fatalf("the command ran %d times, want 1", srv.n.Load())
+		}
+		if after := root.ClusterDataVersion(srv.MatterClusterID()); after == before {
+			t.Fatalf("root DataVersion %d unchanged after a command moved its data", after)
+		}
 	})
-	h.allowAll()
-	h.bridge.AttachSubscriptionManager(subscription.NewManager(subscription.Config{}, (&reachAttrReporterSpy{}).report, nil))
-	root := h.bridge.Topology().FindByID(0)
-	before := root.ClusterDataVersion(srv.MatterClusterID())
-	h.invoke(0, srv.MatterClusterID(), 0, nil)
-	if srv.n.Load() != 1 {
-		t.Fatalf("the command ran %d times, want 1", srv.n.Load())
-	}
-	if after := root.ClusterDataVersion(srv.MatterClusterID()); after == before {
-		t.Fatalf("root DataVersion %d unchanged after a command moved its data", after)
-	}
 }

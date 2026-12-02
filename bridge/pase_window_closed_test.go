@@ -31,60 +31,68 @@ func TestPBKDFParamRequestOnAClosedWindowIsAnsweredInvalidParam(t *testing.T) {
 
 	t.Run("closed window, no acceptor", func(t *testing.T) {
 		t.Parallel()
-		r := newUnsecuredRig(t)
-		r.b.AttachCommissioningWindow(NewCommissioningWindow())
-		peer := newPipelinePeer(t, r.b, 0xD00D)
-		_ = peer.send(mrp.SCOpcodePBKDFParamRequest, exchange, request, nil)
-		body, _, _ := peer.recv(mrp.SCOpcodeStatusReport, "the window-closed StatusReport")
-		if len(body) < 8 {
-			t.Fatalf("StatusReport body %x too short", body)
-		}
-		general, protocol := binary.LittleEndian.Uint16(body[0:2]), binary.LittleEndian.Uint16(body[6:8])
-		if general != mrp.SCStatusGeneralFailure || protocol != mrp.SCStatusProtocolInvalidParameter {
-			t.Fatalf("StatusReport general %#x protocol %#x, want GeneralFailure / InvalidParameter", general, protocol)
-		}
-		if got := r.b.failedAttempts.Load(); got != 0 {
-			t.Fatalf("PASE failures = %d, want 0", got)
-		}
-		if r.b.paseHandshakeOfAnother(HandshakeKey{}) {
-			t.Fatal("the refused request took the single-active-PASE claim")
-		}
+		inBubble(t, func(t *testing.T) {
+			r := newUnsecuredRig(t)
+			r.b.AttachCommissioningWindow(NewCommissioningWindow())
+			peer := newPipelinePeer(t, r.b, r.net, 0xD00D)
+			_ = peer.send(mrp.SCOpcodePBKDFParamRequest, exchange, request, nil)
+			body, _, _ := peer.recv(mrp.SCOpcodeStatusReport, "the window-closed StatusReport")
+			if len(body) < 8 {
+				t.Fatalf("StatusReport body %x too short", body)
+			}
+			general, protocol := binary.LittleEndian.Uint16(body[0:2]), binary.LittleEndian.Uint16(body[6:8])
+			if general != mrp.SCStatusGeneralFailure || protocol != mrp.SCStatusProtocolInvalidParameter {
+				t.Fatalf("StatusReport general %#x protocol %#x, want GeneralFailure / InvalidParameter", general, protocol)
+			}
+			if got := r.b.failedAttempts.Load(); got != 0 {
+				t.Fatalf("PASE failures = %d, want 0", got)
+			}
+			if r.b.paseHandshakeOfAnother(HandshakeKey{}) {
+				t.Fatal("the refused request took the single-active-PASE claim")
+			}
+		})
 	})
 
 	t.Run("no window", func(t *testing.T) {
 		t.Parallel()
-		r := newUnsecuredRig(t)
-		peer := newPipelinePeer(t, r.b, 0xD00D)
-		_ = peer.send(mrp.SCOpcodePBKDFParamRequest, exchange, request, nil)
-		requireAcknowledgedOnly(t, r.b, exchange, "a PBKDFParamRequest without a window")
+		inBubble(t, func(t *testing.T) {
+			r := newUnsecuredRig(t)
+			peer := newPipelinePeer(t, r.b, r.net, 0xD00D)
+			_ = peer.send(mrp.SCOpcodePBKDFParamRequest, exchange, request, nil)
+			requireAcknowledgedOnly(t, r.b, exchange, "a PBKDFParamRequest without a window")
+		})
 	})
 
 	t.Run("open window, no acceptor", func(t *testing.T) {
 		t.Parallel()
-		r := newUnsecuredRig(t)
-		w := NewCommissioningWindow()
-		if err := w.OpenOwnWindow(context.Background(), 0); err != nil {
-			t.Fatal(err)
-		}
-		r.b.AttachCommissioningWindow(w)
-		peer := newPipelinePeer(t, r.b, 0xD00D)
-		_ = peer.send(mrp.SCOpcodePBKDFParamRequest, exchange, request, nil)
-		requireAcknowledgedOnly(t, r.b, exchange, "a PBKDFParamRequest on an open window without an acceptor")
+		inBubble(t, func(t *testing.T) {
+			r := newUnsecuredRig(t)
+			w := NewCommissioningWindow()
+			if err := w.OpenOwnWindow(context.Background(), 0); err != nil {
+				t.Fatal(err)
+			}
+			r.b.AttachCommissioningWindow(w)
+			peer := newPipelinePeer(t, r.b, r.net, 0xD00D)
+			_ = peer.send(mrp.SCOpcodePBKDFParamRequest, exchange, request, nil)
+			requireAcknowledgedOnly(t, r.b, exchange, "a PBKDFParamRequest on an open window without an acceptor")
+		})
 	})
 
 	t.Run("closed window, acceptor attached", func(t *testing.T) {
 		t.Parallel()
-		r := newUnsecuredRig(t)
-		r.b.AttachCommissioningWindow(NewCommissioningWindow())
-		a := newPaseAdapterWithVerifier(t)
-		a.SetPBKDFParams(1000, []byte("SPAKE2P Key Salt"), 1)
-		r.b.AttachPaseHandler(a)
-		peer := newPipelinePeer(t, r.b, 0xD00D)
-		_ = peer.send(mrp.SCOpcodePBKDFParamRequest, exchange, request, nil)
-		peer.recv(mrp.SCOpcodePBKDFParamResponse, "the PBKDFParamResponse")
-		if !r.b.paseHandshakeOfAnother(HandshakeKey{InitiatorNodeID: 0xD00D, ExchangeID: exchange + 1}) {
-			t.Fatalf("the handshake %+v holds no claim", key)
-		}
+		inBubble(t, func(t *testing.T) {
+			r := newUnsecuredRig(t)
+			r.b.AttachCommissioningWindow(NewCommissioningWindow())
+			a := newPaseAdapterWithVerifier(t)
+			a.SetPBKDFParams(1000, []byte("SPAKE2P Key Salt"), 1)
+			r.b.AttachPaseHandler(a)
+			peer := newPipelinePeer(t, r.b, r.net, 0xD00D)
+			_ = peer.send(mrp.SCOpcodePBKDFParamRequest, exchange, request, nil)
+			peer.recv(mrp.SCOpcodePBKDFParamResponse, "the PBKDFParamResponse")
+			if !r.b.paseHandshakeOfAnother(HandshakeKey{InitiatorNodeID: 0xD00D, ExchangeID: exchange + 1}) {
+				t.Fatalf("the handshake %+v holds no claim", key)
+			}
+		})
 	})
 }
 
@@ -103,18 +111,20 @@ func (r paseListingRegistry) PASESessionIDs() []uint16     { return []uint16{r.i
 // whatever sessions remain (SecureChannelProtocol.ts:129-137 at db021da0).
 func TestPBKDFParamRequestOnAClosedWindowBesideALivePASESession(t *testing.T) {
 	t.Parallel()
-	r := newUnsecuredRig(t)
-	r.b.AttachCommissioningWindow(NewCommissioningWindow())
-	r.b.mu.Lock()
-	r.b.sessionRegistry = paseListingRegistry{id: 9}
-	r.b.mu.Unlock()
-	if !r.b.paseSessionExists() {
-		t.Fatal("the stub registry's PASE session is not seen")
-	}
-	peer := newPipelinePeer(t, r.b, 0xD00E)
-	_ = peer.send(mrp.SCOpcodePBKDFParamRequest, 0x3200, buildTestPBKDFParamRequest(t, bytes.Repeat([]byte{0x23}, 32)), nil)
-	body, _, _ := peer.recv(mrp.SCOpcodeStatusReport, "the window-closed StatusReport")
-	if len(body) < 8 || binary.LittleEndian.Uint16(body[6:8]) != mrp.SCStatusProtocolInvalidParameter {
-		t.Fatalf("StatusReport body %x, want InvalidParameter", body)
-	}
+	inBubble(t, func(t *testing.T) {
+		r := newUnsecuredRig(t)
+		r.b.AttachCommissioningWindow(NewCommissioningWindow())
+		r.b.mu.Lock()
+		r.b.sessionRegistry = paseListingRegistry{id: 9}
+		r.b.mu.Unlock()
+		if !r.b.paseSessionExists() {
+			t.Fatal("the stub registry's PASE session is not seen")
+		}
+		peer := newPipelinePeer(t, r.b, r.net, 0xD00E)
+		_ = peer.send(mrp.SCOpcodePBKDFParamRequest, 0x3200, buildTestPBKDFParamRequest(t, bytes.Repeat([]byte{0x23}, 32)), nil)
+		body, _, _ := peer.recv(mrp.SCOpcodeStatusReport, "the window-closed StatusReport")
+		if len(body) < 8 || binary.LittleEndian.Uint16(body[6:8]) != mrp.SCStatusProtocolInvalidParameter {
+			t.Fatalf("StatusReport body %x, want InvalidParameter", body)
+		}
+	})
 }

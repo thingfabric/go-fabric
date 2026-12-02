@@ -19,6 +19,7 @@ import (
 	provdef "thingfabric.dev/go-fabric/cluster/spec/otasoftwareupdateprovider"
 	otadef "thingfabric.dev/go-fabric/cluster/spec/otasoftwareupdaterequestor"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/memnet"
 	"thingfabric.dev/go-fabric/secure/operational"
 	"thingfabric.dev/go-fabric/tlv"
 	"thingfabric.dev/go-fabric/transport/message"
@@ -45,9 +46,9 @@ type otaProviderPeer struct {
 	block    int
 }
 
-func newOtaProviderPeer(t *testing.T, fab resumeFabric, image []byte) *otaProviderPeer {
+func newOtaProviderPeer(t *testing.T, n *memnet.Network, fab resumeFabric, image []byte) *otaProviderPeer {
 	t.Helper()
-	p := &otaProviderPeer{fakeController: newFakeController(t, fab), image: image, nodeID: resumeCtrlNode, ackEOF: make(chan uint32, 1)}
+	p := &otaProviderPeer{fakeController: newFakeController(t, n, fab), image: image, nodeID: resumeCtrlNode, ackEOF: make(chan uint32, 1)}
 	p.mu.Lock()
 	p.fakeController.mu.Lock()
 	p.secureHook = p.handleSecure
@@ -189,73 +190,66 @@ func (a *e2eApplier) ApplyUpdate(_ context.Context, version uint32, file string)
 // #queryForUpdate (:584-642) through #applyPreparedUpdate (:1262-1285).
 func TestOtaRequestor_EndToEnd_QueryBDXApply(t *testing.T) {
 	t.Parallel()
-	fab := newResumeFabric(t)
-	image, err := otaimage.Create(otaimage.CreateOptions{
-		VendorID: 0xFFF1, ProductID: 0x8001, SoftwareVersion: 2, SoftwareVersionString: "2.0", Payload: bytes.Repeat([]byte{0x5A}, 5000),
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	provider := newOtaProviderPeer(t, fab, image)
-	dev := startResumeDevice(t, newMemSubscriptionStore(), func(br *Bridge, sessions *operational.Manager) {
-		br.AttachCaseInitiatorProvider(resumeInitiatorProvider(fab, sessions))
-		br.AttachOperationalResolver(staticResolver{addr: provider.addr})
-	})
-	provider.setBridge(dev.addr(t))
+	inBubble(t, func(t *testing.T) {
+		fab := newResumeFabric(t)
+		image, err := otaimage.Create(otaimage.CreateOptions{
+			VendorID: 0xFFF1, ProductID: 0x8001, SoftwareVersion: 2, SoftwareVersionString: "2.0", Payload: bytes.Repeat([]byte{0x5A}, 5000),
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		nw := newTestNet()
+		provider := newOtaProviderPeer(t, nw, fab, image)
+		dev := startResumeDevice(t, nw, newMemSubscriptionStore(), func(br *Bridge, sessions *operational.Manager) {
+			br.AttachCaseInitiatorProvider(resumeInitiatorProvider(fab, sessions))
+			br.AttachOperationalResolver(staticResolver{addr: provider.addr})
+		})
+		provider.setBridge(dev.addr(t))
 
-	applier := &e2eApplier{applied: make(chan []byte, 1)}
-	quick := 10 * time.Millisecond
-	r, err := core.NewOTASoftwareUpdateRequestor(core.OTARequestorConfig{
-		NodeInformation: func() core.OtaNodeInformation {
-			return core.OtaNodeInformation{VendorID: 0xFFF1, ProductID: 0x8001, SoftwareVersion: 1, HardwareVersion: 1, Location: "XX"}
-		},
-		Connector:                 dev.br,
-		Applier:                   applier,
-		DownloadDir:               t.TempDir(),
-		AnnouncedUpdateQueryDelay: &quick,
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(r.Stop)
-	if err := r.Start(context.Background()); err != nil {
-		t.Fatal(err)
-	}
-	ctx := im.WithFabricFilter(context.Background(), true, resumeFabricIndex)
-	if _, err := r.MatterInvoke(ctx, otadef.CmdAnnounceOtaProvider, otadef.AnnounceOtaProviderRequest{
-		ProviderNodeId: resumeCtrlNode, VendorId: 0xFFF1, AnnouncementReason: otadef.AnnouncementReasonUpdateAvailable, Endpoint: 0,
-	}); err != nil {
-		t.Fatal(err)
-	}
+		applier := &e2eApplier{applied: make(chan []byte, 1)}
+		quick := 10 * time.Millisecond
+		r, err := core.NewOTASoftwareUpdateRequestor(core.OTARequestorConfig{
+			NodeInformation: func() core.OtaNodeInformation {
+				return core.OtaNodeInformation{VendorID: 0xFFF1, ProductID: 0x8001, SoftwareVersion: 1, HardwareVersion: 1, Location: "XX"}
+			},
+			Connector:                 dev.br,
+			Applier:                   applier,
+			DownloadDir:               t.TempDir(),
+			AnnouncedUpdateQueryDelay: &quick,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(r.Stop)
+		if err := r.Start(context.Background()); err != nil {
+			t.Fatal(err)
+		}
+		ctx := im.WithFabricFilter(context.Background(), true, resumeFabricIndex)
+		if _, err := r.MatterInvoke(ctx, otadef.CmdAnnounceOtaProvider, otadef.AnnounceOtaProviderRequest{
+			ProviderNodeId: resumeCtrlNode, VendorId: 0xFFF1, AnnouncementReason: otadef.AnnouncementReasonUpdateAvailable, Endpoint: 0,
+		}); err != nil {
+			t.Fatal(err)
+		}
 
-	select {
-	case got := <-applier.applied:
-		if !bytes.Equal(got, image) {
+		if got, _ := recvWithin(t, applier.applied, 10*time.Second, "the update was never applied"); !bytes.Equal(got, image) {
 			t.Fatalf("applied %d bytes, the provider served %d", len(got), len(image))
 		}
-	case <-time.After(10 * time.Second):
-		t.Fatal("the update was never applied")
-	}
-	select {
-	case n := <-provider.ackEOF:
-		if want := uint32((len(image) - 1) / 1024); n != want {
-			t.Fatalf("BlockAckEof counter %d, want %d", n, want)
+		if n, _ := recvWithin(t, provider.ackEOF, 3*time.Second, "no BlockAckEof"); n != uint32((len(image)-1)/1024) {
+			t.Fatalf("BlockAckEof counter %d, want %d", n, uint32((len(image)-1)/1024))
 		}
-	case <-time.After(3 * time.Second):
-		t.Fatal("no BlockAckEof")
-	}
-	provider.mu.Lock()
-	defer provider.mu.Unlock()
-	if len(provider.queries) != 1 || provider.queries[0].VendorId != 0xFFF1 || provider.queries[0].SoftwareVersion != 1 {
-		t.Fatalf("QueryImage %+v", provider.queries)
-	}
-	if provider.init == nil || provider.init.MaxBlockSize != 1024 || !provider.init.TransferControl.ReceiverDrive || provider.init.TransferControl.SenderDrive ||
-		string(provider.init.FileDesignator) != "fff1-8001-v2.ota" {
-		t.Fatalf("ReceiveInit %+v", provider.init)
-	}
-	if len(provider.applies) != 1 || provider.applies[0].NewVersion != 2 {
-		t.Fatalf("ApplyUpdateRequest %+v", provider.applies)
-	}
+		provider.mu.Lock()
+		defer provider.mu.Unlock()
+		if len(provider.queries) != 1 || provider.queries[0].VendorId != 0xFFF1 || provider.queries[0].SoftwareVersion != 1 {
+			t.Fatalf("QueryImage %+v", provider.queries)
+		}
+		if provider.init == nil || provider.init.MaxBlockSize != 1024 || !provider.init.TransferControl.ReceiverDrive || provider.init.TransferControl.SenderDrive ||
+			string(provider.init.FileDesignator) != "fff1-8001-v2.ota" {
+			t.Fatalf("ReceiveInit %+v", provider.init)
+		}
+		if len(provider.applies) != 1 || provider.applies[0].NewVersion != 2 {
+			t.Fatalf("ApplyUpdateRequest %+v", provider.applies)
+		}
+	})
 }
 
 // peerListingRegistry adds the peer's session list to the fake registry,
@@ -291,7 +285,8 @@ func TestOtaRequestor_EndToEnd_TCPBlockSize(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	provider := newOtaProviderPeer(t, newResumeFabric(t), image)
+	// Over TCP: the provider's datagram socket carries nothing.
+	provider := newOtaProviderPeer(t, newTestNet(), newResumeFabric(t), image)
 	provider.nodeID = harnessControllerNodeID
 	// The bridge seals with the session's peer id (0x0777, the harness's),
 	// the provider with the bridge's local id.
@@ -314,7 +309,7 @@ func TestOtaRequestor_EndToEnd_TCPBlockSize(t *testing.T) {
 	if err := conn.Send(h.sealedInvoke(0x310)); err != nil {
 		t.Fatal(err)
 	}
-	waitReply(t, invokeReplies)
+	waitReply(t, "TCP", invokeReplies)
 	invokeReplies <- nil // every later message goes to the provider
 	provider.mu.Lock()
 	provider.fakeController.mu.Lock()
@@ -347,21 +342,11 @@ func TestOtaRequestor_EndToEnd_TCPBlockSize(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	select {
-	case got := <-applier.applied:
-		if !bytes.Equal(got, image) {
-			t.Fatalf("applied %d bytes, the provider served %d", len(got), len(image))
-		}
-	case <-time.After(10 * time.Second):
-		t.Fatal("the update was never applied")
+	if got := recvWall(t, applier.applied, "the update was never applied"); !bytes.Equal(got, image) {
+		t.Fatalf("applied %d bytes, the provider served %d", len(got), len(image))
 	}
-	select {
-	case n := <-provider.ackEOF:
-		if want := uint32((len(image) - 1) / 8192); n != want {
-			t.Fatalf("BlockAckEof counter %d, want %d", n, want)
-		}
-	case <-time.After(3 * time.Second):
-		t.Fatal("no BlockAckEof")
+	if n, want := recvWall(t, provider.ackEOF, "no BlockAckEof"), uint32((len(image)-1)/8192); n != want {
+		t.Fatalf("BlockAckEof counter %d, want %d", n, want)
 	}
 	provider.mu.Lock()
 	defer provider.mu.Unlock()

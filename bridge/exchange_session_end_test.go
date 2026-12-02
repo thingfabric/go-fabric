@@ -54,9 +54,10 @@ type exchangeSessionRig struct {
 func newExchangeSessionRig(t *testing.T) *exchangeSessionRig {
 	t.Helper()
 	fab := newResumeFabric(t)
-	peer := newFakeController(t, fab)
+	nw := newTestNet()
+	peer := newFakeController(t, nw, fab)
 	responder := newEndingResponder()
-	dev := startResumeDevice(t, newMemSubscriptionStore(), func(br *Bridge, sessions *operational.Manager) {
+	dev := startResumeDevice(t, nw, newMemSubscriptionStore(), func(br *Bridge, sessions *operational.Manager) {
 		br.AttachCaseInitiatorProvider(resumeInitiatorProvider(fab, sessions))
 		br.AttachOperationalResolver(staticResolver{addr: peer.addr})
 		br.AttachBDXResponder(responder)
@@ -129,32 +130,34 @@ func (r *exchangeSessionRig) responderEnded(t *testing.T) {
 // ordinary dispatch, and the old exchange sends nothing on it (review II,
 // R2-P6-sec-0302).
 func TestExchangesEndWithTheirSession(t *testing.T) {
-	r := newExchangeSessionRig(t)
-	_ = r.dev.sessions.Close(r.sid)
-	r.dev.br.SessionClosed(r.sid)
+	inBubble(t, func(t *testing.T) {
+		r := newExchangeSessionRig(t)
+		_ = r.dev.sessions.Close(r.sid)
+		r.dev.br.SessionClosed(r.sid)
 
-	if _, held := r.dev.br.bdx.exchanges.Load(secureExchangeKey{sessionID: r.sid, exchangeID: r.peerXID}); held {
-		t.Fatal("the peer's BDX exchange outlived its session")
-	}
-	held := 0
-	r.dev.br.resumption.initiated.Range(func(k, _ any) bool {
-		if key, ok := k.(secureExchangeKey); ok && key.sessionID == r.sid {
-			held++
+		if _, held := r.dev.br.bdx.exchanges.Load(secureExchangeKey{sessionID: r.sid, exchangeID: r.peerXID}); held {
+			t.Fatal("the peer's BDX exchange outlived its session")
 		}
-		return true
-	})
-	if held != 0 {
-		t.Fatalf("%d exchanges this node opened outlived their session", held)
-	}
-	r.responderEnded(t)
+		held := 0
+		r.dev.br.resumption.initiated.Range(func(k, _ any) bool {
+			if key, ok := k.(secureExchangeKey); ok && key.sessionID == r.sid {
+				held++
+			}
+			return true
+		})
+		if held != 0 {
+			t.Fatalf("%d exchanges this node opened outlived their session", held)
+		}
+		r.responderEnded(t)
 
-	r.reuseSessionID(t)
-	if r.readOnPeerExchange() {
-		t.Fatal("a message of the session that took the id over went to the closed session's exchange")
-	}
-	if err := r.nodeEx.Send(context.Background(), bdx.ProtocolID, uint8(bdx.MessageSendInit), []byte{0x01}); !errors.Is(err, ErrExchangeClosed) {
-		t.Fatalf("Send on an exchange of a closed session: %v, want ErrExchangeClosed", err)
-	}
+		r.reuseSessionID(t)
+		if r.readOnPeerExchange() {
+			t.Fatal("a message of the session that took the id over went to the closed session's exchange")
+		}
+		if err := r.nodeEx.Send(context.Background(), bdx.ProtocolID, uint8(bdx.MessageSendInit), []byte{0x01}); !errors.Is(err, ErrExchangeClosed) {
+			t.Fatalf("Send on an exchange of a closed session: %v, want ErrExchangeClosed", err)
+		}
+	})
 }
 
 // TestExchangesRefuseASessionTheyWereNotOpenedOn: a host that does not call
@@ -162,20 +165,22 @@ func TestExchangesEndWithTheirSession(t *testing.T) {
 // passing to the session that takes its id over — the exchange is bound to
 // the session object it was opened on (review II, R2-P6-sec-0302).
 func TestExchangesRefuseASessionTheyWereNotOpenedOn(t *testing.T) {
-	r := newExchangeSessionRig(t)
-	_ = r.dev.sessions.Close(r.sid) // the registry only: no SessionClosed
-	r.reuseSessionID(t)
+	inBubble(t, func(t *testing.T) {
+		r := newExchangeSessionRig(t)
+		_ = r.dev.sessions.Close(r.sid) // the registry only: no SessionClosed
+		r.reuseSessionID(t)
 
-	if r.readOnPeerExchange() {
-		t.Fatal("a message of the session that took the id over went to the closed session's exchange")
-	}
-	r.responderEnded(t)
-	if err := r.nodeEx.Send(context.Background(), bdx.ProtocolID, uint8(bdx.MessageSendInit), []byte{0x01}); !errors.Is(err, ErrExchangeClosed) {
-		t.Fatalf("Send on an exchange whose session id another session holds: %v, want ErrExchangeClosed", err)
-	}
-	if _, held := r.dev.br.resumption.initiated.Load(secureExchangeKey{sessionID: r.sid, exchangeID: exchangeIDOf(t, r.nodeEx)}); held {
-		t.Fatal("the refused exchange stayed in the table")
-	}
+		if r.readOnPeerExchange() {
+			t.Fatal("a message of the session that took the id over went to the closed session's exchange")
+		}
+		r.responderEnded(t)
+		if err := r.nodeEx.Send(context.Background(), bdx.ProtocolID, uint8(bdx.MessageSendInit), []byte{0x01}); !errors.Is(err, ErrExchangeClosed) {
+			t.Fatalf("Send on an exchange whose session id another session holds: %v, want ErrExchangeClosed", err)
+		}
+		if _, held := r.dev.br.resumption.initiated.Load(secureExchangeKey{sessionID: r.sid, exchangeID: exchangeIDOf(t, r.nodeEx)}); held {
+			t.Fatal("the refused exchange stayed in the table")
+		}
+	})
 }
 
 func exchangeIDOf(t *testing.T, ex bdx.Exchange) uint16 {
@@ -193,20 +198,22 @@ func exchangeIDOf(t *testing.T, ex bdx.Exchange) uint16 {
 // and the older one's Close leaves the newer one in place (review II,
 // R2-P2-ctr-03).
 func TestOpenedExchangeSkipsAnIDALiveExchangeHolds(t *testing.T) {
-	r := newExchangeSessionRig(t)
-	held := exchangeIDOf(t, r.nodeEx)
-	r.dev.br.outboundExchangeID.Store(uint32(held - 1))
-	next, err := r.dev.br.OpenSessionExchange(context.Background(), r.sid)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got := exchangeIDOf(t, next); got == held {
-		t.Fatalf("the new exchange took id %#x, which an open exchange holds", got)
-	}
-	_ = r.nodeEx.Close()
-	if _, ok := r.dev.br.resumption.initiated.Load(secureExchangeKey{sessionID: r.sid, exchangeID: exchangeIDOf(t, next)}); !ok {
-		t.Fatal("the older exchange's Close removed the newer one")
-	}
+	inBubble(t, func(t *testing.T) {
+		r := newExchangeSessionRig(t)
+		held := exchangeIDOf(t, r.nodeEx)
+		r.dev.br.outboundExchangeID.Store(uint32(held - 1))
+		next, err := r.dev.br.OpenSessionExchange(context.Background(), r.sid)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := exchangeIDOf(t, next); got == held {
+			t.Fatalf("the new exchange took id %#x, which an open exchange holds", got)
+		}
+		_ = r.nodeEx.Close()
+		if _, ok := r.dev.br.resumption.initiated.Load(secureExchangeKey{sessionID: r.sid, exchangeID: exchangeIDOf(t, next)}); !ok {
+			t.Fatal("the older exchange's Close removed the newer one")
+		}
+	})
 }
 
 // TestExchangeHooksTakeOnlyTheirDirection: each hook that hands a message
@@ -258,29 +265,31 @@ func TestExchangeHooksTakeOnlyTheirDirection(t *testing.T) {
 // least recently active ends when a newer one would exceed it (review II,
 // R2-P6-bound-0307).
 func TestSessionExchangesAreBounded(t *testing.T) {
-	r := newExchangeSessionRig(t)
-	for range maxExchangesPerSession {
-		if _, err := r.dev.br.OpenSessionExchange(context.Background(), r.sid); err != nil {
-			t.Fatal(err)
+	inBubble(t, func(t *testing.T) {
+		r := newExchangeSessionRig(t)
+		for range maxExchangesPerSession {
+			if _, err := r.dev.br.OpenSessionExchange(context.Background(), r.sid); err != nil {
+				t.Fatal(err)
+			}
 		}
-	}
-	open := 0
-	count := func(k, v any) bool {
-		if key, ok := k.(secureExchangeKey); ok && key.sessionID == r.sid && !v.(*initiatedSecureExchange).ended() {
-			open++
+		open := 0
+		count := func(k, v any) bool {
+			if key, ok := k.(secureExchangeKey); ok && key.sessionID == r.sid && !v.(*initiatedSecureExchange).ended() {
+				open++
+			}
+			return true
 		}
-		return true
-	}
-	r.dev.br.bdx.exchanges.Range(count)
-	r.dev.br.resumption.initiated.Range(count)
-	if open != maxExchangesPerSession {
-		t.Fatalf("the session holds %d open exchanges, want %d", open, maxExchangesPerSession)
-	}
-	// The peer's BDX exchange was the least recently active.
-	r.responderEnded(t)
-	if !r.nodeEx.(*initiatedSecureExchange).ended() {
-		t.Fatal("the second-oldest exchange ended too; one place was needed")
-	}
+		r.dev.br.bdx.exchanges.Range(count)
+		r.dev.br.resumption.initiated.Range(count)
+		if open != maxExchangesPerSession {
+			t.Fatalf("the session holds %d open exchanges, want %d", open, maxExchangesPerSession)
+		}
+		// The peer's BDX exchange was the least recently active.
+		r.responderEnded(t)
+		if !r.nodeEx.(*initiatedSecureExchange).ended() {
+			t.Fatal("the second-oldest exchange ended too; one place was needed")
+		}
+	})
 }
 
 // TestRespondedExchangeEndsWhenItsMessageIsGivenUp: a reply on an exchange
@@ -288,17 +297,19 @@ func TestSessionExchangesAreBounded(t *testing.T) {
 // responder's Receive returns ErrExchangeClosed — as one on an exchange this
 // node opened does (review II, R2-P6-bound-0307).
 func TestRespondedExchangeEndsWhenItsMessageIsGivenUp(t *testing.T) {
-	r := newExchangeSessionRig(t)
-	now := time.Now()
-	tr := newOutboundReliableTracker(nil, nil)
-	tr.Track(7, r.sid, r.peerXID, []byte{0x00}, r.peer.addr, now)
-	tr.mu.Lock()
-	for _, e := range tr.pending {
-		e.retries = mrp.MaxRetransmissions
-	}
-	tr.mu.Unlock()
-	r.dev.br.tickOutboundReliable(tr, now.Add(time.Hour))
-	r.responderEnded(t)
+	inBubble(t, func(t *testing.T) {
+		r := newExchangeSessionRig(t)
+		now := time.Now()
+		tr := newOutboundReliableTracker(nil, nil)
+		tr.Track(7, r.sid, r.peerXID, []byte{0x00}, r.peer.addr, now)
+		tr.mu.Lock()
+		for _, e := range tr.pending {
+			e.retries = mrp.MaxRetransmissions
+		}
+		tr.mu.Unlock()
+		r.dev.br.tickOutboundReliable(tr, now.Add(time.Hour))
+		r.responderEnded(t)
+	})
 }
 
 // TestGivenUpInitiatedMessageLeavesTheRespondedExchange (review II,
@@ -306,25 +317,27 @@ func TestRespondedExchangeEndsWhenItsMessageIsGivenUp(t *testing.T) {
 // of an exchange this node opened that shares its id with the peer's BDX
 // exchange is given up without ending the peer's exchange.
 func TestGivenUpInitiatedMessageLeavesTheRespondedExchange(t *testing.T) {
-	r := newExchangeSessionRig(t)
-	now := time.Now()
-	tr := newOutboundReliableTracker(nil, nil)
-	_ = tr.trackKickable(7, r.sid, r.peerXID, true, []byte{0x00}, r.peer.addr, now, 0, nil)
-	tr.mu.Lock()
-	for _, e := range tr.pending {
-		e.retries = mrp.MaxRetransmissions
-	}
-	tr.mu.Unlock()
-	r.dev.br.tickOutboundReliable(tr, now.Add(time.Hour))
-	// The peer's next message on its exchange reaches the responder only
-	// while the exchange is open: whichever of the two arrives first is
-	// the verdict, with no wall-clock window.
-	sendBDX(r.peer, r.peerXID, bdx.MessageBlockQuery, []byte{0x00})
-	select {
-	case err := <-r.responder.ended:
-		t.Fatalf("the peer's exchange ended (%v) with a message of this node's exchange of the same id", err)
-	case <-r.responder.got:
-	}
+	inBubble(t, func(t *testing.T) {
+		r := newExchangeSessionRig(t)
+		now := time.Now()
+		tr := newOutboundReliableTracker(nil, nil)
+		_ = tr.trackKickable(7, r.sid, r.peerXID, true, []byte{0x00}, r.peer.addr, now, 0, nil)
+		tr.mu.Lock()
+		for _, e := range tr.pending {
+			e.retries = mrp.MaxRetransmissions
+		}
+		tr.mu.Unlock()
+		r.dev.br.tickOutboundReliable(tr, now.Add(time.Hour))
+		// The peer's next message on its exchange reaches the responder only
+		// while the exchange is open: whichever of the two arrives first is
+		// the verdict, with no wall-clock window.
+		sendBDX(r.peer, r.peerXID, bdx.MessageBlockQuery, []byte{0x00})
+		select {
+		case err := <-r.responder.ended:
+			t.Fatalf("the peer's exchange ended (%v) with a message of this node's exchange of the same id", err)
+		case <-r.responder.got:
+		}
+	})
 }
 
 // TestRespondedExchangeIsNeverStoredUnbound: a peer's first BDX message on a
@@ -370,26 +383,28 @@ func TestRespondedExchangeIsNeverStoredUnbound(t *testing.T) {
 // (review II, R2-P6-sec-0302 round 2, Fable read row 5).
 func TestSendRacingTheSessionCloseLeavesNoEntry(t *testing.T) {
 	t.Parallel()
-	b := newStartedBridge(t)
-	b.AttachAckTracker(mrp.NewAckTracker(time.Hour))
-	sess, err := channel.New(channel.Config{EncryptKey: bytes.Repeat([]byte{0xAA}, 16), DecryptKey: bytes.Repeat([]byte{0xBB}, 16), LocalNodeID: 1, PeerNodeID: 2})
-	if err != nil {
-		t.Fatal(err)
-	}
-	looks := 0
-	b.AttachSessionLookup(sessionLookupFunc(func(uint16) (*channel.Session, bool) {
-		looks++
-		if looks == 1 {
-			return sess, true // Send's check
+	inBubble(t, func(t *testing.T) {
+		b := newStartedBridge(t)
+		b.AttachAckTracker(mrp.NewAckTracker(time.Hour))
+		sess, err := channel.New(channel.Config{EncryptKey: bytes.Repeat([]byte{0xAA}, 16), DecryptKey: bytes.Repeat([]byte{0xBB}, 16), LocalNodeID: 1, PeerNodeID: 2})
+		if err != nil {
+			t.Fatal(err)
 		}
-		return nil, false // closed right after it
-	}))
-	const sid = uint16(0x0505)
-	ex := &initiatedSecureExchange{b: b, sessionID: sid, addr: loopbackSrc(), session: sess, exchangeID: 0x0606, in: make(chan bdx.Message, 1), done: make(chan struct{})}
-	if err := ex.Send(context.Background(), bdx.ProtocolID, uint8(bdx.MessageSendInit), []byte{0x01}); !errors.Is(err, ErrExchangeClosed) {
-		t.Fatalf("Send across its session's close: %v, want ErrExchangeClosed", err)
-	}
-	if n := b.outboundReliable.Pending(); n != 0 {
-		t.Fatalf("%d entries of the closed session left in the retransmit table", n)
-	}
+		looks := 0
+		b.AttachSessionLookup(sessionLookupFunc(func(uint16) (*channel.Session, bool) {
+			looks++
+			if looks == 1 {
+				return sess, true // Send's check
+			}
+			return nil, false // closed right after it
+		}))
+		const sid = uint16(0x0505)
+		ex := &initiatedSecureExchange{b: b, sessionID: sid, addr: loopbackSrc(), session: sess, exchangeID: 0x0606, in: make(chan bdx.Message, 1), done: make(chan struct{})}
+		if err := ex.Send(context.Background(), bdx.ProtocolID, uint8(bdx.MessageSendInit), []byte{0x01}); !errors.Is(err, ErrExchangeClosed) {
+			t.Fatalf("Send across its session's close: %v, want ErrExchangeClosed", err)
+		}
+		if n := b.outboundReliable.Pending(); n != 0 {
+			t.Fatalf("%d entries of the closed session left in the retransmit table", n)
+		}
+	})
 }

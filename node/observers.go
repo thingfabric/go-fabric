@@ -255,6 +255,17 @@ type WindowSnapshot struct {
 	// Timeout is the duration the window was opened for; 0 while no
 	// window is open.
 	Timeout time.Duration
+	// Generation names the window this snapshot describes: it moves on
+	// every open — an administrator's window, the node's own, a restart
+	// of the node's own, the reopen after a basic window — and on nothing
+	// else, so two windows opened at the same instant (OpenedAt equal)
+	// still differ here. While no window is open it names the last one;
+	// it is 0 only before the first. It is the bridge's identity of the
+	// window, read under the same lock as Open, Own, Administrator and
+	// the timing, as matter.js makes a new CommissioningWindow object on
+	// each open (packages/protocol/src/protocol/DeviceCommissioner.ts
+	// :274-299 at db91886c).
+	Generation uint64
 }
 
 // WindowKind names the open commissioning window by who opened it with

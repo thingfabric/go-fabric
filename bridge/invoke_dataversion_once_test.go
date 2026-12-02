@@ -102,29 +102,31 @@ func TestCommandAdvancesTheDataVersionOnce(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			h := newSecureHarnessWith(t, func(*store.Store, uint8) (Snapshotter, []contract.ClusterServer) {
-				return nil, []contract.ClusterServer{tc.srv}
+			inBubble(t, func(t *testing.T) {
+				h := newSecureHarnessWith(t, func(*store.Store, uint8) (Snapshotter, []contract.ClusterServer) {
+					return nil, []contract.ClusterServer{tc.srv}
+				})
+				h.allowAll()
+				h.bridge.AttachSubscriptionManager(subscription.NewManager(subscription.Config{}, (&reachAttrReporterSpy{}).report, nil))
+				root := h.bridge.Topology().FindByID(0)
+				cluster := tc.srv.MatterClusterID()
+				before := root.ClusterDataVersion(cluster)
+				h.invoke(0, cluster, 0, nil)
+				if tc.n() != 1 {
+					t.Fatalf("the command ran %d times, want 1", tc.n())
+				}
+				if after := root.ClusterDataVersion(cluster); after-before != 1 {
+					t.Fatalf("the command advanced the DataVersion by %d (%d → %d), want 1", after-before, before, after)
+				}
+				if tc.outside == nil {
+					return
+				}
+				before = root.ClusterDataVersion(cluster)
+				tc.outside()
+				if after := root.ClusterDataVersion(cluster); after-before != 1 {
+					t.Fatalf("a change outside a command advanced the DataVersion by %d, want 1", after-before)
+				}
 			})
-			h.allowAll()
-			h.bridge.AttachSubscriptionManager(subscription.NewManager(subscription.Config{}, (&reachAttrReporterSpy{}).report, nil))
-			root := h.bridge.Topology().FindByID(0)
-			cluster := tc.srv.MatterClusterID()
-			before := root.ClusterDataVersion(cluster)
-			h.invoke(0, cluster, 0, nil)
-			if tc.n() != 1 {
-				t.Fatalf("the command ran %d times, want 1", tc.n())
-			}
-			if after := root.ClusterDataVersion(cluster); after-before != 1 {
-				t.Fatalf("the command advanced the DataVersion by %d (%d → %d), want 1", after-before, before, after)
-			}
-			if tc.outside == nil {
-				return
-			}
-			before = root.ClusterDataVersion(cluster)
-			tc.outside()
-			if after := root.ClusterDataVersion(cluster); after-before != 1 {
-				t.Fatalf("a change outside a command advanced the DataVersion by %d, want 1", after-before)
-			}
 		})
 	}
 }
@@ -159,34 +161,36 @@ func (s *brokenAfterCommandServer) MatterInvoke(context.Context, uint32, any) (a
 // commit stayed open and held every later report of the cluster.
 func TestCommandWhoseReadPanicsEndsItsCommit(t *testing.T) {
 	t.Parallel()
-	srv := &brokenAfterCommandServer{}
-	h := newSecureHarnessWith(t, func(*store.Store, uint8) (Snapshotter, []contract.ClusterServer) {
-		return nil, []contract.ClusterServer{srv}
+	inBubble(t, func(t *testing.T) {
+		srv := &brokenAfterCommandServer{}
+		h := newSecureHarnessWith(t, func(*store.Store, uint8) (Snapshotter, []contract.ClusterServer) {
+			return nil, []contract.ClusterServer{srv}
+		})
+		h.allowAll()
+		h.bridge.AttachSubscriptionManager(subscription.NewManager(subscription.Config{}, (&reachAttrReporterSpy{}).report, nil))
+		root := h.bridge.Topology().FindByID(0)
+		cluster := srv.MatterClusterID()
+		before := root.ClusterDataVersion(cluster)
+		func() {
+			defer func() { _ = recover() }() // transport/udp's safeDispatch
+			h.invoke(0, cluster, 0, nil)
+		}()
+		h.bridge.invokeCommits.mu.Lock()
+		open := len(h.bridge.invokeCommits.open)
+		h.bridge.invokeCommits.mu.Unlock()
+		if open != 0 {
+			t.Fatalf("%d commit(s) open after the command ended", open)
+		}
+		if after := root.ClusterDataVersion(cluster); after-before != 1 {
+			t.Fatalf("the command's reported change advanced the DataVersion by %d, want 1", after-before)
+		}
+		before = root.ClusterDataVersion(cluster)
+		for range 3 {
+			srv.n.Add(1)
+			srv.fire(contract.OriginHostSet)
+		}
+		if after := root.ClusterDataVersion(cluster); after-before != 3 {
+			t.Fatalf("three changes after the command advanced the DataVersion by %d, want 3", after-before)
+		}
 	})
-	h.allowAll()
-	h.bridge.AttachSubscriptionManager(subscription.NewManager(subscription.Config{}, (&reachAttrReporterSpy{}).report, nil))
-	root := h.bridge.Topology().FindByID(0)
-	cluster := srv.MatterClusterID()
-	before := root.ClusterDataVersion(cluster)
-	func() {
-		defer func() { _ = recover() }() // transport/udp's safeDispatch
-		h.invoke(0, cluster, 0, nil)
-	}()
-	h.bridge.invokeCommits.mu.Lock()
-	open := len(h.bridge.invokeCommits.open)
-	h.bridge.invokeCommits.mu.Unlock()
-	if open != 0 {
-		t.Fatalf("%d commit(s) open after the command ended", open)
-	}
-	if after := root.ClusterDataVersion(cluster); after-before != 1 {
-		t.Fatalf("the command's reported change advanced the DataVersion by %d, want 1", after-before)
-	}
-	before = root.ClusterDataVersion(cluster)
-	for range 3 {
-		srv.n.Add(1)
-		srv.fire(contract.OriginHostSet)
-	}
-	if after := root.ClusterDataVersion(cluster); after-before != 3 {
-		t.Fatalf("three changes after the command advanced the DataVersion by %d, want 3", after-before)
-	}
 }

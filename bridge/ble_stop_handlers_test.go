@@ -61,39 +61,45 @@ func startBLEInvoke(t *testing.T, srv *blockingOnOffServer) *tcpHarness {
 // the node closes or erases its store after Stop, and a handler running on
 // would write into it — unless Stop's own context ends first.
 func TestStopWaitsForBLEHandlers(t *testing.T) {
-	release := make(chan struct{})
-	srv := &blockingOnOffServer{
-		entered: make(chan struct{}),
-		block:   func(context.Context) { <-release },
-	}
-	h := startBLEInvoke(t, srv)
-	defer close(release)
+	t.Parallel()
+	inBubble(t, func(t *testing.T) {
+		release := make(chan struct{})
+		srv := &blockingOnOffServer{
+			entered: make(chan struct{}),
+			block:   func(context.Context) { <-release },
+		}
+		h := startBLEInvoke(t, srv)
+		defer close(release)
 
-	stopCtx, cancel := context.WithTimeout(t.Context(), 300*time.Millisecond)
-	defer cancel()
-	_ = h.bridge.Stop(stopCtx)
-	if !srv.finished.Load() && stopCtx.Err() == nil {
-		t.Fatal("Stop returned while a handler of a BLE message still ran, before its context ended")
-	}
+		stopCtx, cancel := context.WithTimeout(t.Context(), 300*time.Millisecond)
+		defer cancel()
+		_ = h.bridge.Stop(stopCtx)
+		if !srv.finished.Load() && stopCtx.Err() == nil {
+			t.Fatal("Stop returned while a handler of a BLE message still ran, before its context ended")
+		}
+	})
 }
 
 // TestStopReturnsOnceBLEHandlersEnd: a BLE handler that honours the
 // cancelled handler context ends, and Stop returns after it, without
 // waiting for its own deadline.
 func TestStopReturnsOnceBLEHandlersEnd(t *testing.T) {
-	srv := &blockingOnOffServer{
-		entered: make(chan struct{}),
-		block:   func(ctx context.Context) { <-ctx.Done() },
-	}
-	h := startBLEInvoke(t, srv)
+	t.Parallel()
+	inBubble(t, func(t *testing.T) {
+		srv := &blockingOnOffServer{
+			entered: make(chan struct{}),
+			block:   func(ctx context.Context) { <-ctx.Done() },
+		}
+		h := startBLEInvoke(t, srv)
 
-	stopCtx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
-	defer cancel()
-	_ = h.bridge.Stop(stopCtx)
-	if stopCtx.Err() != nil {
-		t.Fatalf("Stop ran into its deadline: %v", stopCtx.Err())
-	}
-	if !srv.finished.Load() {
-		t.Fatal("Stop returned before the BLE handler ended")
-	}
+		stopCtx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+		defer cancel()
+		_ = h.bridge.Stop(stopCtx)
+		if stopCtx.Err() != nil {
+			t.Fatalf("Stop ran into its deadline: %v", stopCtx.Err())
+		}
+		if !srv.finished.Load() {
+			t.Fatal("Stop returned before the BLE handler ended")
+		}
+	})
 }

@@ -58,7 +58,7 @@ func TestServerSubscriptionShutdownFlushRefused(t *testing.T) {
 			r.dev.subs.FlushFabric(ctx, resumeFabricIndex, 0)
 		}()
 		var exch uint16
-		waitFor(t, "the flush report waiting for its StatusResponse", func() bool {
+		settle(t, "the flush report waiting for its StatusResponse", func() bool {
 			found := false
 			r.dev.br.routing.statusResponseWaits.Range(func(k, _ any) bool {
 				if ek, ok := k.(mrp.ExchangeKey); ok && ek.SessionID == r.reportSID && ek.Initiator {
@@ -81,44 +81,50 @@ func TestServerSubscriptionShutdownFlushRefused(t *testing.T) {
 
 	t.Run("terminates when the peer refuses a report sent during a shutdown close", func(t *testing.T) {
 		t.Parallel()
-		r, st, exch, flushed := flushing(t, 0x1801)
-		if !r.dev.br.signalStatusResponseRX(r.reportSID, exch, true, im.StatusInvalidSubscription) {
-			t.Fatal("the refusal found no waiting flush report")
-		}
-		<-flushed
-		if !r.sub.IsClosed() {
-			t.Fatal("the subscription whose flush report was refused lives on")
-		}
-		if slices.Contains(st.ids(), r.sub.ID) {
-			t.Fatalf("the refused subscription's record %d stays persisted (%v)", r.sub.ID, st.ids())
-		}
-		// The shutdown closed the advertiser before the flush in matter.js
-		// (ServerNetworkRuntime.ts:449-459, DeviceAdvertiser.ts:331-332,
-		// :356-357 at b25ed960): a refused flush announces nothing.
-		if reannounced(r) {
-			t.Fatal("a refused flush report re-announced the fabric")
-		}
+		inBubble(t, func(t *testing.T) {
+			r, st, exch, flushed := flushing(t, 0x1801)
+			if !r.dev.br.signalStatusResponseRX(r.reportSID, exch, true, im.StatusInvalidSubscription) {
+				t.Fatal("the refusal found no waiting flush report")
+			}
+			<-flushed
+			if !r.sub.IsClosed() {
+				t.Fatal("the subscription whose flush report was refused lives on")
+			}
+			if slices.Contains(st.ids(), r.sub.ID) {
+				t.Fatalf("the refused subscription's record %d stays persisted (%v)", r.sub.ID, st.ids())
+			}
+			// The shutdown closed the advertiser before the flush in matter.js
+			// (ServerNetworkRuntime.ts:449-459, DeviceAdvertiser.ts:331-332,
+			// :356-357 at b25ed960): a refused flush announces nothing.
+			if reannounced(r) {
+				t.Fatal("a refused flush report re-announced the fabric")
+			}
+		})
 	})
 	t.Run("keeps the subscription whose flush report is unanswered", func(t *testing.T) {
 		t.Parallel()
-		r, st, _, flushed := flushing(t, 0x1803)
-		<-flushed // after flushStatusResponseTimeout on the bridge's clock
-		if r.sub.IsClosed() {
-			t.Fatal("an unanswered flush report ended the subscription")
-		}
-		if !slices.Contains(st.ids(), r.sub.ID) {
-			t.Fatalf("the record of subscription %d went with an unanswered flush report", r.sub.ID)
-		}
+		inBubble(t, func(t *testing.T) {
+			r, st, _, flushed := flushing(t, 0x1803)
+			<-flushed // after flushStatusResponseTimeout on the bridge's clock
+			if r.sub.IsClosed() {
+				t.Fatal("an unanswered flush report ended the subscription")
+			}
+			if !slices.Contains(st.ids(), r.sub.ID) {
+				t.Fatalf("the record of subscription %d went with an unanswered flush report", r.sub.ID)
+			}
+		})
 	})
 	t.Run("keeps the subscription whose flush report is answered with success", func(t *testing.T) {
 		t.Parallel()
-		r, st, exch, flushed := flushing(t, 0x1805)
-		if !r.dev.br.signalStatusResponseRX(r.reportSID, exch, true, im.StatusSuccess) {
-			t.Fatal("the answer found no waiting flush report")
-		}
-		<-flushed
-		if r.sub.IsClosed() || !slices.Contains(st.ids(), r.sub.ID) {
-			t.Fatalf("closed %v, records %v; want open and persisted", r.sub.IsClosed(), st.ids())
-		}
+		inBubble(t, func(t *testing.T) {
+			r, st, exch, flushed := flushing(t, 0x1805)
+			if !r.dev.br.signalStatusResponseRX(r.reportSID, exch, true, im.StatusSuccess) {
+				t.Fatal("the answer found no waiting flush report")
+			}
+			<-flushed
+			if r.sub.IsClosed() || !slices.Contains(st.ids(), r.sub.ID) {
+				t.Fatalf("closed %v, records %v; want open and persisted", r.sub.IsClosed(), st.ids())
+			}
+		})
 	})
 }
