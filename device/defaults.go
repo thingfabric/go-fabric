@@ -589,12 +589,12 @@ type originSetter interface {
 	SetAttributesFrom(origin contract.Origin, values map[uint32]any) error
 }
 
-// SetOnOff implements [levelcontrol.OnOff]. The LevelControl server calls
-// it only from a "with On/Off" command and the transition that command
-// started, so the switch is reported as [contract.OriginCommand]: matter.js
-// commits the coupled write in the command's transaction
-// (LevelControlServer.ts:597-617, BD-Matter-CommandOrigin-PerServerFlag).
-// A server that cannot take an origin is set as the host's Set.
+// SetOnOff implements [levelcontrol.OnOff]. It is called only from a
+// "with On/Off" command and the transition that command started, so the
+// switch is reported as [contract.OriginCommand]: the coupled state write
+// [onOffPort] names is committed in the command's transaction
+// (BD-Matter-CommandOrigin-PerServerFlag, issue #658). A server that
+// cannot take an origin is set as the host's Set.
 func (p onOffPort) SetOnOff(_ context.Context, on bool) error {
 	values := map[uint32]any{onoff.AttrOnOff: on}
 	if setter, ok := p.srv.(originSetter); ok {
