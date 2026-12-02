@@ -138,7 +138,7 @@ func TestWindowSnapshot(t *testing.T) {
 	if err := n.Bridge().CommissioningWindow().RevokeWindow(ctx); err != nil {
 		t.Fatalf("RevokeWindow: %v", err)
 	}
-	if got := n.Window(); got != (node.WindowSnapshot{Administrator: got.Administrator}) || got.Kind.String() != "none" {
+	if got := n.Window(); got != (node.WindowSnapshot{Administrator: got.Administrator, Generation: got.Generation}) || got.Kind.String() != "none" {
 		t.Errorf("after revoke = %+v, want no window", got)
 	}
 }

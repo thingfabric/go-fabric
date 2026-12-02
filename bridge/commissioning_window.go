@@ -15,6 +15,7 @@ import (
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/cluster/wire"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/bridgeseam"
 	"thingfabric.dev/go-fabric/internal/clockvar"
 	"thingfabric.dev/go-fabric/secure/setup"
 )
@@ -405,6 +406,28 @@ func (w *CommissioningWindow) windowGeneration() (generation uint64, open bool) 
 	return w.generation, w.open
 }
 
+// state is the window under one read lock: whether it is open and the
+// node's own, its generation ([CommissioningWindow.windowGeneration]: with
+// none open, the last window's), its AdministratorCommissioning view
+// ([CommissioningWindow.CurrentWindow]) and its timing
+// ([CommissioningWindow.Timing]: zero while none is open). Read apart,
+// those four could straddle a transition and describe two windows; the
+// node facade's WindowSnapshot reads them here (issue #657).
+func (w *CommissioningWindow) state() bridgeseam.WindowState {
+	w.mu.RLock()
+	defer w.mu.RUnlock()
+	st := bridgeseam.WindowState{
+		Open:          w.open,
+		Own:           w.open && w.own,
+		Generation:    w.generation,
+		Administrator: w.currentWindowLocked(),
+	}
+	if w.open {
+		st.OpenedAt, st.Deadline, st.Timeout = w.openedAt, w.expiresAt, w.timeout
+	}
+	return st
+}
+
 // IsOwnWindow reports whether the open window is one the node opened itself
 // ([CommissioningWindow.OpenOwnWindow]). A host's transition hook reads it to
 // tell the node's own window — commissionable with the configured passcode,
@@ -660,7 +683,12 @@ func runClose(hook, restore func()) {
 func (w *CommissioningWindow) CurrentWindow() wire.WindowStatusSnapshot {
 	w.mu.RLock()
 	defer w.mu.RUnlock()
+	return w.currentWindowLocked()
+}
 
+// currentWindowLocked is [CommissioningWindow.CurrentWindow] for a caller
+// that holds w.mu.
+func (w *CommissioningWindow) currentWindowLocked() wire.WindowStatusSnapshot {
 	if !w.open || w.own {
 		// The node's own window is not an administrator's: matter.js keeps
 		// AdministratorCommissioning state.windowStatus for those only.
