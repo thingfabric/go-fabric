@@ -9,8 +9,9 @@
 // hook).
 //
 // Direction of the edge: package bridge installs the hooks below from its
-// init; bridgetest reads them, fabrictest one ([UseListener]) and node two
-// ([SetCaseEstablishmentCompletion], [WindowStateOf]). The seam exists
+// init; bridgetest reads them, fabrictest and node's tests one
+// ([UseListener]) and node two ([SetCaseEstablishmentCompletion],
+// [WindowStateOf]). The seam exists
 // because Go has no visibility level between "exported to every consumer"
 // and "this package only" — and bridgetest and node are necessarily other
 // packages than bridge. Without the seam, every affordance bridgetest
