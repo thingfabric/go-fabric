@@ -19,6 +19,8 @@ pseudo-version of `main`.
 
 ### Changed
 
+- `controller`: `DefaultPairTimeout` is three minutes instead of one, matter.js's discovery default (`CommissioningDiscovery.ts:44-45` at db91886c): a device that comes from a factory reset or moves from BLE onto Wi-Fi or Thread may take two minutes or more before it advertises. **A behavioural change:** a code no device answers ends `Pair` with `ErrNoDevice` after three minutes when ctx has no deadline. A caller that wants the old bound sets `PairOptions.SearchTimeout: time.Minute`.
+
 - CI (`chiptool-on-merge.yml`): every merge to `main` that changes code dispatches `chiptool.yml` on `main`, `long` included, so that a release pull request opened soon after the merge finds the verdicts of its base commit (job "chip-tool verdicts on the base commit") instead of waiting for the nightly run. A merge that changes documentation only (the `docs_only` pattern of `chiptool.yml`) dispatches nothing.
 
 ## [0.32.0] — 2026-12-02

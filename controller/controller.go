@@ -96,8 +96,14 @@ const DefaultVendorID uint16 = 0xFFF1
 // (commissioner.DefaultPASETimeout, commissioner.DefaultCASEConnectionTimeout
 // and the fail-safe), as matter.js's has: its commissionNode sets no
 // overall deadline (CommissioningController.ts:465-511 at db021da0), only
-// the discovery's timeout (CommissioningDiscovery.ts:40-45).
-const DefaultPairTimeout = time.Minute
+// the discovery's timeout, three minutes unless the caller sets one — the
+// specification's minimum commissioning window, as a device that comes
+// from a factory reset or moves from BLE onto Wi-Fi or Thread may take
+// two minutes or more before it advertises
+// (packages/node/src/behavior/system/controller/discovery/
+// CommissioningDiscovery.ts:41-45 at db91886c). [PairOptions].SearchTimeout
+// sets another bound for one pairing.
+const DefaultPairTimeout = 3 * time.Minute
 
 // Config configures a [Controller].
 type Config struct {

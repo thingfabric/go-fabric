@@ -274,7 +274,8 @@ file controls every node paired to it.
 below. Its `OnAttestationFailure` defaults to `attestation.Reject()`, and
 `AutoSubscribe` overrides the registry's default subscription. With a
 context without a deadline the search for the device ends after
-`controller.DefaultPairTimeout` (one minute) with `ErrNoDevice`; the
+`controller.DefaultPairTimeout` (three minutes, matter.js's discovery
+default) with `ErrNoDevice`; the
 commissioning of a device that was found is not bounded by it, only by
 the commissioner's own budgets and the context — and by
 `PairOptions.CommissionTimeout` when set, which bounds the commissioning
