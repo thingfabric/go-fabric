@@ -47,26 +47,63 @@ func OpenDB(path string) (*sql.DB, error) {
 	return db, nil
 }
 
-// ProductionTrust is the trust store of a production controller for
-// [Config].Attestation: the Product Attestation Authorities and
-// Certification Declaration signers of the DCL snapshot embedded in the
-// module (controller/dcl/snapshot, the production set), and nothing else —
-// attestation.Trust(attestation.Production, snapshot, nil). It reaches no
-// network: a controller that also asks the online ledger layers a
-// dcl.CertificateStore over it with attestation.Trust. A snapshot entry
-// that does not load is an error; the store returned beside it holds the
-// entries loaded until then.
-//
-// It mirrors the production trust of matter.js's DclCertificateService
-// (packages/protocol/src/dcl/DclCertificateService.ts:304, :330 at
-// db021da0: the production ledger's set, the test ledger only with
-// fetchTestCertificates), as attestation.Trust documents.
+// ProductionTrust is [Trust] in [attestation.Production]: the trust store
+// of a production controller for [Config].Attestation, the Product
+// Attestation Authorities and Certification Declaration signers of the DCL
+// snapshot embedded in the module (controller/dcl/snapshot, the production
+// set), and nothing else. It reaches no network: a controller that also
+// asks the online ledger layers a dcl.CertificateStore over it with
+// attestation.Trust.
 func ProductionTrust() (attestation.PAAStore, error) {
-	s, err := snapshot.Embedded()
+	return Trust(attestation.Production)
+}
+
+// Trust is the trust store of mode for [Config].Attestation, built on the
+// DCL snapshot embedded in the module (controller/dcl/snapshot, the
+// production set) — attestation.Trust(mode, snapshot, nil):
+//
+//   - [attestation.Production]: the snapshot's Product Attestation
+//     Authorities and Certification Declaration signers, nothing else;
+//   - [attestation.Development]: those and the CSA test PAAs
+//     (attestation.TestStore), so a device in development attests too —
+//     the store's AcceptsTestCertificates is true;
+//   - [attestation.None]: nil and no error, no chain is checked (the
+//     commissioner's DclServiceUnavailable warning); the snapshot is not
+//     read.
+//
+// It reaches no network: a controller that also asks the online ledger
+// layers a dcl.CertificateStore over it with attestation.Trust. A snapshot
+// entry that does not load is an error in either mode (wrapping
+// snapshot.ErrMalformed); the store returned beside it holds the entries
+// loaded until then. A mode attestation.ParseTrustMode does not name is an
+// [ErrConfiguration]. A host with a trust flag reads it with
+// attestation.ParseTrustMode and hands the mode here.
+//
+// It mirrors the trust of matter.js's DclCertificateService
+// (packages/protocol/src/dcl/DclCertificateService.ts at db91886c):
+// #fetchCertificates always loads the production ledger's set and adds the
+// test ledger's on top with fetchTestCertificates (:1095-1104), and
+// acceptsTestCertificates follows that option (:433-434), as
+// attestation.Trust documents.
+func Trust(mode attestation.TrustMode) (attestation.PAAStore, error) {
+	return trustFrom(mode, snapshot.Embedded)
+}
+
+// trustFrom is [Trust] over the snapshot load gives (the test seam for a
+// malformed snapshot).
+func trustFrom(mode attestation.TrustMode, load func() (*snapshot.Snapshot, error)) (attestation.PAAStore, error) {
+	switch mode {
+	case attestation.None:
+		return nil, nil
+	case attestation.Production, attestation.Development:
+	default:
+		return nil, fmt.Errorf("%w: trust mode %v", ErrConfiguration, mode)
+	}
+	s, err := load()
 	if s == nil {
 		return nil, fmt.Errorf("controller: DCL snapshot: %w", err)
 	}
-	trust := attestation.Trust(attestation.Production, s, nil)
+	trust := attestation.Trust(mode, s, nil)
 	if err != nil {
 		return trust, fmt.Errorf("controller: DCL snapshot: %w", err)
 	}

@@ -10,6 +10,10 @@ pseudo-version of `main`.
 
 ## [Unreleased]
 
+### Added
+
+- `controller`: `Trust(mode attestation.TrustMode)` is the one-call trust store of any mode over the embedded DCL snapshot (issue 667). `Development` holds the snapshot and the CSA test PAAs (`AcceptsTestCertificates` true), `Production` the snapshot alone, and `None` is nil without an error. A malformed snapshot is an error wrapping `snapshot.ErrMalformed` in both checking modes, and a mode `ParseTrustMode` does not name is `ErrConfiguration`. `ProductionTrust()` is now `Trust(attestation.Production)`. A host no longer needs `controller/dcl/snapshot` to build the development store.
+
 ### Changed
 
 - CI (`chiptool-on-merge.yml`): every merge to `main` that changes code dispatches `chiptool.yml` on `main`, `long` included, so that a release pull request opened soon after the merge finds the verdicts of its base commit (job "chip-tool verdicts on the base commit") instead of waiting for the nightly run. A merge that changes documentation only (the `docs_only` pattern of `chiptool.yml`) dispatches nothing.
