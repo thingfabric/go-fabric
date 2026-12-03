@@ -277,8 +277,9 @@ const citecheckDriftRatchet = 415
 // citations are gone with the gate; P1-G moves the WebRtcTransportRequestorServer.ts
 // citations of controller/serve.go, controller/camera and node/ from db021da0 to the pin: 3305 (measured after merging P1-G).
 // Issues 664-667: controller.Trust's DclCertificateService citation moves
-// from db021da0 to the pin: 3292.
-const citecheckOffPinRatchet = 3292
+// from db021da0 to the pin: 3292. DefaultPairTimeout's CommissioningDiscovery.ts
+// citation moves to the pin: 3291.
+const citecheckOffPinRatchet = 3291
 
 // offPinRowRE reads the off-pin row of summary.md.
 var offPinRowRE = regexp.MustCompile(`(?m)^\| ` + regexp.QuoteMeta(offPinRow) + ` \| (\d+) \|$`)
