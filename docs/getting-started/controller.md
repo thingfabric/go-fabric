@@ -43,6 +43,9 @@ the first. `Config` takes:
   `attestation.TestStore()` is for development devices;
   `controller.ProductionTrust()` is the production set of the DCL snapshot
   embedded in the module, without the test roots and without a network;
+  `controller.Trust(mode)` builds the store of any `attestation.TrustMode`
+  in one call (`Development` adds the CSA test PAAs to the snapshot), so a
+  host with a trust flag hands `attestation.ParseTrustMode`'s result to it;
   a controller that also asks the online ledger layers a
   `dcl.CertificateStore` over it with `attestation.Trust`.
 - `Listen`, `VendorID` (0 is the test vendor 0xFFF1), `Label`, `Logger`,

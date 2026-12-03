@@ -292,6 +292,17 @@ A host reads what its node serves through the facade, below no seam:
 | `Node.Events(node.EventQuery{Endpoint, Cluster, Event, MinNumber, Limit})` | the node's event log — the records a controller's event read is answered from — oldest first; nil path fields match every one, `MinNumber` is inclusive, a positive `Limit` keeps the newest. The log is bounded and emptied when the node stops. |
 | `Event.JSON()` | the event's payload by name, as `AttributeValue.JSON`. |
 
+A host that exchanges the generated values themselves as JSON, such as a
+request a server received, a response it answers with, or a struct it
+patches, uses `cluster/spec/specjson`. `specjson.Marshal(field, v)` and
+`specjson.Unmarshal(field, data, &v)` produce and read the same form,
+with `field` taken from the definition (`spec.CommandField`,
+`spec.AttributeField`, `spec.EventField`). A `spec.Nullable` that is null
+is `null`. An absent optional member is left out, and on decode a member
+left out stays absent while `null` is null. `MarshalNode` and
+`UnmarshalNode` do the same for a value without a generated type, such as
+a scalar attribute read as a `spec.Node`.
+
 `node.Observers.OnEvent` reports each new event with its record
 (`node.Event{Number, Priority, Endpoint, Cluster, Event, Time, Payload}`)
 after the log recorded it and the subscriptions were told — the node-wide

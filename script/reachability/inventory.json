@@ -1,7 +1,7 @@
 {
   "root_set": "test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)",
-  "entry_points": 11123,
-  "initializers": 375,
+  "entry_points": 11137,
+  "initializers": 376,
   "entry_packages": [
     ".",
     "bdx",
@@ -152,6 +152,7 @@
     "cluster/spec/smokecoalarm",
     "cluster/spec/softwarediagnostics",
     "cluster/spec/soilmeasurement",
+    "cluster/spec/specjson",
     "cluster/spec/spectest",
     "cluster/spec/switchcluster",
     "cluster/spec/targetnavigator",
@@ -299,9 +300,9 @@
     "transport/udp"
   ],
   "summary": {
-    "total_exported": 28843,
-    "reachable": 22404,
-    "whitelisted": 6417,
+    "total_exported": 28855,
+    "reachable": 22414,
+    "whitelisted": 6419,
     "unreachable": 22
   },
   "by_package": [
@@ -22843,14 +22844,14 @@
       "identifier": "PairingPhase",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "controller/controller.go",
-      "line": 1170
+      "line": 1187
     },
     {
       "package": "controller",
       "identifier": "PairingStep",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "controller/controller.go",
-      "line": 1166
+      "line": 1183
     },
     {
       "package": "controller",
@@ -23082,6 +23083,20 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/diagnostics_internal_test.go",
       "line": 73
+    },
+    {
+      "package": "controller",
+      "identifier": "TestTrustModes",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/trust_internal_test.go",
+      "line": 50
+    },
+    {
+      "package": "controller",
+      "identifier": "TestTrustRefusesAMalformedSnapshot",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/trust_internal_test.go",
+      "line": 20
     },
     {
       "package": "controller",
@@ -24796,7 +24811,7 @@
       "identifier": "Encodable",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "controller/client/json.go",
-      "line": 47
+      "line": 45
     },
     {
       "package": "controller/client",
@@ -25979,7 +25994,7 @@
       "identifier": "Value",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "controller/client/json.go",
-      "line": 44
+      "line": 42
     },
     {
       "package": "controller/client",
@@ -38208,7 +38223,7 @@
       "identifier": "Occupancy",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "node/inspect.go",
-      "line": 77
+      "line": 78
     },
     {
       "package": "node",
@@ -38299,14 +38314,14 @@
       "identifier": "SessionDiagnostics",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "node/inspect.go",
-      "line": 69
+      "line": 70
     },
     {
       "package": "node",
       "identifier": "SessionInfo",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "node/inspect.go",
-      "line": 73
+      "line": 74
     },
     {
       "package": "node",
