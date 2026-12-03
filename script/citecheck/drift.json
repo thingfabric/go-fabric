@@ -732,7 +732,7 @@
   },
   {
     "file": "client/handshake/server_test.go",
-    "line": 269,
+    "line": 301,
     "citation": "CaseServer.ts:309",
     "resolved": "packages/protocol/src/session/case/CaseServer.ts",
     "identifier": "InvalidParam",
@@ -741,7 +741,7 @@
   },
   {
     "file": "client/handshake/server_test.go",
-    "line": 440,
+    "line": 472,
     "citation": "SessionManager.ts:205",
     "resolved": "packages/protocol/src/session/SessionManager.ts",
     "at": "db021da0",
