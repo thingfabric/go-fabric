@@ -10,6 +10,10 @@ pseudo-version of `main`.
 
 ## [Unreleased]
 
+## [0.33.0] — 2026-12-03
+
+After v0.32.0: `cluster/spec/specjson`, one JSON form for the values of the generated definitions (issue 664); `Node.WindowCodes` (issue 665); `PairOptions.SearchTimeout` (issue 666) and `controller.Trust` (issue 667), all in #670; `controller.DefaultPairTimeout` is three minutes instead of one, matter.js's discovery default (#671, **a behavioural change for a caller of `Pair` without a ctx deadline**); `Aggregator.Retained` and `Partition.Retained` list the stored endpoint numbers no served endpoint claims, and a released reservation deletes its settings rows (issue 668); the discovery scanner's cached commissionable instance follows a changed TXT record (issue 669), both in #672. `make apidiff` reports one incompatible change against `v0.32.0`, the value of `controller.DefaultPairTimeout` (announced under Changed), and none in the nested modules against their `v0.30.0` tags. The root `go.mod` did not change since `v0.32.0`; the nested modules did not change since their `v0.30.0` tags and are not tagged again.
+
 ### Added
 
 - `cluster/spec/specjson`: one JSON form for a value of the generated definitions (issue 664), driven by the definition's `spec.Field` rather than the Go type. `Marshal(f, v)` and `Unmarshal(f, data, v)` cover requests, responses, structs and event data. `MarshalNode` and `UnmarshalNode` cover a value without a generated type of its own, such as a scalar attribute. Property names are camelCase and a null is `null` (a `spec.Nullable` no longer appears as `{"Null":true,"Value":0}`). An absent optional member is left out, and on decode a member left out stays absent while `null` is null, so an optional nullable member keeps its three states. Bytes are standard base64. It is the form `node.AttributeValue.JSON` and `controller/client`'s `DecodeJSON`/`EncodeJSON` already render: their encode half moved into `internal/valuejson`, which both use, with no change in behaviour.
@@ -7250,7 +7254,8 @@ consumer of an older pseudo-version should read.
   earlier than it was. Both fields are gone; the commit holding the file is
   its provenance.
 
-[Unreleased]: https://github.com/thingfabric/go-fabric/compare/v0.32.0...HEAD
+[Unreleased]: https://github.com/thingfabric/go-fabric/compare/v0.33.0...HEAD
+[0.33.0]: https://github.com/thingfabric/go-fabric/compare/v0.32.0...v0.33.0
 [0.32.0]: https://github.com/thingfabric/go-fabric/compare/v0.31.0...v0.32.0
 [0.31.0]: https://github.com/thingfabric/go-fabric/compare/v0.30.0...v0.31.0
 [0.30.0]: https://github.com/thingfabric/go-fabric/compare/v0.29.0...v0.30.0
