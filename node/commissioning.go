@@ -265,7 +265,10 @@ func (h *commissioningHost) transition(ctx context.Context, window *bridge.Commi
 // it is advertised under and the restore of its PASE acceptor.
 type basicWindow struct {
 	discriminator uint16
-	restore       func()
+	// codes are the window's QR payload and manual code
+	// ([Node.WindowCodes]), encoded from its credentials at the open.
+	codes   pairingCodePair
+	restore func()
 	// opening marks the window until the transition its own
 	// OpenOwnWindow fires has consumed it (guarded by basicMu).
 	opening bool
@@ -301,7 +304,7 @@ func (h *commissioningHost) endBasic(b *basicWindow) {
 
 // openBasic opens the node's own window with vc as its PASE acceptor,
 // advertised CM=1 under discriminator (see [Node.OpenBasicWindow]).
-func (h *commissioningHost) openBasic(ctx context.Context, vc *spake2.VerifierContext, iterations uint32, salt []byte, discriminator uint16, timeout time.Duration) error {
+func (h *commissioningHost) openBasic(ctx context.Context, vc *spake2.VerifierContext, iterations uint32, salt []byte, discriminator uint16, codes pairingCodePair, timeout time.Duration) error {
 	window := h.br.CommissioningWindow()
 	// Checked under the install's lock, in the install, which would
 	// replace the administrator's acceptor: an administrator's window
@@ -323,7 +326,7 @@ func (h *commissioningHost) openBasic(ctx context.Context, vc *spake2.VerifierCo
 	if h.testAfterInstall != nil {
 		h.testAfterInstall()
 	}
-	b := &basicWindow{discriminator: discriminator, restore: restore, opening: true}
+	b := &basicWindow{discriminator: discriminator, codes: codes, restore: restore, opening: true}
 	h.basicMu.Lock()
 	prev := h.basic
 	h.basic = b
@@ -715,7 +718,11 @@ func (n *Node) OpenBasicWindow(ctx context.Context, creds WindowCredentials) err
 	if err != nil {
 		return fmt.Errorf("%w: %w", ErrInvalidWindowCredentials, err)
 	}
-	return stoppedAs(n.window.openBasic(ctx, vc, creds.PBKDFIterations, append([]byte(nil), creds.Salt...), creds.Discriminator, creds.Timeout))
+	var codes pairingCodePair
+	if codes.qr, codes.manual, err = n.PairingCodesFor(creds); err != nil {
+		return fmt.Errorf("%w: %w", ErrInvalidWindowCredentials, err)
+	}
+	return stoppedAs(n.window.openBasic(ctx, vc, creds.PBKDFIterations, append([]byte(nil), creds.Salt...), creds.Discriminator, codes, creds.Timeout))
 }
 
 // stoppedAs is err with the bridge's ErrStopped — its window refused an

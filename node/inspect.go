@@ -38,7 +38,8 @@ type SetupPayload struct {
 // discriminator, vendor and product id, and the QR and manual codes
 // encoded from them. It carries the passcode (see
 // [SetupPayload].Passcode). A window opened with other credentials
-// ([Node.OpenBasicWindow]) has its codes from [Node.PairingCodesFor].
+// ([Node.OpenBasicWindow]) has its codes from [Node.PairingCodesFor];
+// [Node.WindowCodes] answers the codes of whichever window is open.
 //
 // Mirrors matter.js CommissioningServer's state — passcode, discriminator
 // and the pairingCodes property derived from them with BasicInformation's

@@ -3094,6 +3094,17 @@ for it so a host can hand a user a one-time code; the wire is unchanged —
 a commissioner sees a basic window with a different discriminator. Recorded
 because no matter.js path opens a window with credentials of its own.
 
+`Node.WindowCodes` (issue #665) extends it: it returns the QR and manual
+codes of the window that is open, together with that window's
+generation. These are the configured codes for the node's own window and
+for an administrator's basic window, and the credentials'
+`PairingCodesFor` codes for an `OpenBasicWindow` window. An
+administrator's enhanced window has none. matter.js's `pairingCodes` read
+only the node's own passcode (`CommissioningServer.ts:424-457` at
+`db91886c`), and its window holds no passcode
+(`DeviceCommissioner.ts:289-297`). The getter therefore exists only
+because of the extension above.
+
 ### BD-Matter-Node-SupportedFabricsDefault5 — the node facade defaults SupportedFabrics to 5, matter.js to 254
 
 `OperationalCredentialsServer.initialize` sets `supportedFabrics` to 254
