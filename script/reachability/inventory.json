@@ -1,6 +1,6 @@
 {
   "root_set": "test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)",
-  "entry_points": 11137,
+  "entry_points": 11141,
   "initializers": 376,
   "entry_packages": [
     ".",
@@ -300,9 +300,9 @@
     "transport/udp"
   ],
   "summary": {
-    "total_exported": 28855,
-    "reachable": 22414,
-    "whitelisted": 6419,
+    "total_exported": 28860,
+    "reachable": 22417,
+    "whitelisted": 6421,
     "unreachable": 22
   },
   "by_package": [
@@ -10189,6 +10189,20 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/discovery/scanner_ptr_bound_test.go",
       "line": 19
+    },
+    {
+      "package": "client/discovery",
+      "identifier": "TestScanner_CachedInstanceFollowsChangedTXT",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "client/discovery/scanner_txt_update_test.go",
+      "line": 22
+    },
+    {
+      "package": "client/discovery",
+      "identifier": "TestScanner_CachedInstanceKeptOnInvalidTXT",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "client/discovery/scanner_txt_update_test.go",
+      "line": 83
     },
     {
       "package": "client/discovery",

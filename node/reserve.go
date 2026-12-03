@@ -544,7 +544,7 @@ func (a *Aggregator) Retained(ctx context.Context) ([]RetainedEndpoint, error) {
 // 59-64, reached through ServerNodeStore.endpointStores, ServerNodeStore.ts:
 // 82-84, and storeForEndpoint, ServerEndpointStores.ts:191-197; the classes
 // exported from packages/node/src/storage/index.ts:14-16) can walk the
-// preloaded stores with path and number, but nothing there says which are
+// loaded stores with path and number, but nothing there says which are
 // installed, and nothing erases one without an Endpoint that has an owner
 // (ServerEndpointStores.ts:225-230). Listing is ahead of matter.js
 // (notes/parity/by_design.md, Ahead of matter.js register). The listing reads the store, then the set: a key
