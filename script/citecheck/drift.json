@@ -3126,7 +3126,7 @@
   },
   {
     "file": "node/commissioning.go",
-    "line": 701,
+    "line": 704,
     "citation": "packages/protocol/src/protocol/DeviceCommissioner.ts:236-256",
     "resolved": "packages/protocol/src/protocol/DeviceCommissioner.ts",
     "identifier": "commissioningConfig",
