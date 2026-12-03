@@ -52,7 +52,9 @@
 #     nightly run, a manual dispatch and a release pull request run all of
 #     them. `long` — the families whose one case waits for hours by design
 #     (TC-DGGEN-2.1 sits through 3 h 10 min of literal waits for
-#     TotalOperationalHours) — runs on the nightly run and a dispatch; a
+#     TotalOperationalHours) — runs on the nightly run and a dispatch
+#     (chiptool-on-merge.yml dispatches one after every merge to main that
+#     changes code); a
 #     release pull request reads its result on the base commit instead
 #     (long-on-base below), unless the pull request itself changes code.
 #     The groups are cut by measured duration so that no group outlasts the

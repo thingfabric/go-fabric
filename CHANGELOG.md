@@ -10,6 +10,14 @@ pseudo-version of `main`.
 
 ## [Unreleased]
 
+### Changed
+
+- CI (`chiptool-on-merge.yml`): every merge to `main` that changes code dispatches `chiptool.yml` on `main`, `long` included, so that a release pull request opened soon after the merge finds the verdicts of its base commit (job "chip-tool verdicts on the base commit") instead of waiting for the nightly run. A merge that changes documentation only (the `docs_only` pattern of `chiptool.yml`) dispatches nothing.
+
+## [0.32.0] — 2026-12-02
+
+After v0.31.0: `node.WindowSnapshot.Generation` names the commissioning window a snapshot describes, and `Node.Window` and `OnWindowTransition` read a window's state under one lock (issue 657); the OnOff switch a "with On/Off" LevelControl command makes reaches the OnOff server's listeners as `contract.OriginCommand` instead of `contract.OriginHostSet` (issue 658, **a behavioural change for a host that tells its own Sets apart by origin**), with `(*onoff.Server).SetAttributesFrom` as the new setter that carries an origin; both in #659. `make apidiff` reports no incompatible change against `v0.31.0`, and none in the nested modules against their `v0.30.0` tags. The root `go.mod` did not change since `v0.31.0`; the nested modules did not change since their `v0.30.0` tags and are not tagged again.
+
 ### Added
 
 - `node`: `WindowSnapshot.Generation` (issue 657) names the commissioning window a snapshot describes. It moves on every open: an administrator's window, the node's own, a restart of the node's own, the reopen after a basic window. Nothing else moves it, so two windows opened at the same clock instant (`OpenedAt` equal) still differ. While no window is open it names the last one, and it is 0 only before the first. `Node.Window` and `OnWindowTransition` now read `Open`, `Own`, `Administrator`, the timing and `Generation` under one lock of the bridge's window, so a snapshot can no longer straddle a transition and describe two windows.
@@ -7226,7 +7234,8 @@ consumer of an older pseudo-version should read.
   earlier than it was. Both fields are gone; the commit holding the file is
   its provenance.
 
-[Unreleased]: https://github.com/thingfabric/go-fabric/compare/v0.31.0...HEAD
+[Unreleased]: https://github.com/thingfabric/go-fabric/compare/v0.32.0...HEAD
+[0.32.0]: https://github.com/thingfabric/go-fabric/compare/v0.31.0...v0.32.0
 [0.31.0]: https://github.com/thingfabric/go-fabric/compare/v0.30.0...v0.31.0
 [0.30.0]: https://github.com/thingfabric/go-fabric/compare/v0.29.0...v0.30.0
 [0.29.0]: https://github.com/thingfabric/go-fabric/compare/v0.28.0...v0.29.0
