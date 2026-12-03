@@ -866,18 +866,20 @@ func touchesTXT(ch Changes) bool {
 // followTXT rebuilds a cached device whose TXT record changed and, when
 // its parameters moved, replaces the cached device and delivers it to the
 // waiters it now matches; each waiter still gets an instance once
-// ([waiter.notify]). A TXT that no longer yields a commissionable device
-// leaves the cached device as it was.
+// ([waiter.notify]), so a search that already received the instance is
+// not handed the updated device. A TXT that no longer yields a
+// commissionable device leaves the cached device as it was. The addresses
+// and the hostname are re-read at delivery, as before ([Scanner.refresh]).
 //
 // Ahead of matter.js: its scanner returns for a cached instance
 // (CommissionableMdnsScanner.ts:344-346 at db91886c), builds the device
-// only at first sight, and restamps only the addresses and the hostname
+// only until it is first cached (:352, :370), and restamps only the addresses and the hostname
 // (:525-531), so a cached device keeps the D and CM it was first seen
 // with. A node that keeps its instance name across commissioning windows
 // — go-fabric's node through v0.32.0, by design
 // (notes/parity/by_design.md BD-Matter-mDNS-InstanceIDReuse) — must still
 // be found by the discriminator of its new window (go-fabric#669,
-// notes/parity/by_design.md BD-Ahead-ScannerFollowsTXT).
+// notes/parity/by_design.md BD-Matter-ScannerFollowsTXT).
 func (s *Scanner) followTXT(lower string, c *cachedDevice) {
 	if cached, ok := s.cache.get(lower); !ok || cached != c {
 		return
@@ -886,7 +888,6 @@ func (s *Scanner) followTXT(lower string, c *cachedDevice) {
 	if !ok || sameTXT(&c.device, &d) {
 		return
 	}
-	d.Addresses = c.device.Addresses
 	c.device = d
 	if !s.deliverIfResolved(c) {
 		s.solicitAndArmAddresses(c)

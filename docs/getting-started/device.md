@@ -471,9 +471,14 @@ call that frees a number.
 served device claims, each with its number, sorted by key: a removed key,
 the part keys of a removed device, and after a restart every key of an
 earlier run that this run has not added (yet). A host whose topology is a
-declaration uses it on the first declaration of a run: it forgets every
-key `Retained` lists that the declaration does not name, which frees the
-numbers nothing will claim again. The host keys on the key; the number is
+declaration uses it on the first declaration of a run: it applies the
+declaration's `Add`s first, then calls `Retained` and forgets every key it
+lists that the declaration does not name, which frees the numbers nothing
+will claim again. The order matters: a `Forget` of a part key that is
+still under a reservation frees its parent's whole reserved tree, so
+forgetting before the `Add` of a parent declared again with fewer parts
+would cost the parent its number. The host keys on the key, comparing it
+by `Key.String()`; the number is
 informational, and a `Forget` frees it. `Retained` acts on the default
 partition, `Partition(name).Retained` on another; a key another partition
 serves is never listed.

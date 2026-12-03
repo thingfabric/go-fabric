@@ -77,7 +77,9 @@ func TestScanner_CachedInstanceFollowsChangedTXT(t *testing.T) {
 }
 
 // A TXT record that no longer yields a commissionable device leaves the
-// cached device as it was.
+// cached device as it was: after a valid change to D=3841, an invalid
+// record keeps the device at 3841, not at the first-seen 3840 (so the test
+// fails on a scanner that does not follow a valid change).
 func TestScanner_CachedInstanceKeptOnInvalidTXT(t *testing.T) {
 	t.Parallel()
 	n, conn, clk := testNames(t)
@@ -86,6 +88,13 @@ func TestScanner_CachedInstanceKeptOnInvalidTXT(t *testing.T) {
 	answers, extra := announce(cInst, cHost, "3840", "1", "192.0.2.10")
 	inject(t, conn, 0, answers, extra...)
 	waitFor(t, func() bool { return len(s.Discovered(ByLongDiscriminator(3840))) == 1 })
+
+	// A valid change first: the cached device follows it.
+	clk.advance(n, time.Second)
+	inject(t, conn, 0, nil, txtRR(cQ, 4500, true, newWindowTXT("3841")...))
+	waitFor(t, func() bool { return len(s.Discovered(ByLongDiscriminator(3841))) == 1 })
+	clk.advance(n, 2*time.Second)
+	onLoop(t, n, func() {})
 
 	clk.advance(n, time.Second)
 	inject(t, conn, 0, nil, txtRR(cQ, 4500, true, newWindowTXT("0abc")...))
@@ -104,7 +113,7 @@ func TestScanner_CachedInstanceKeptOnInvalidTXT(t *testing.T) {
 	onLoop(t, n, func() {})
 
 	got := s.Discovered(AnyCommissionable())
-	if len(got) != 1 || got[0].D != 3840 || got[0].CM != 1 {
-		t.Fatalf("discovered = %+v, want the cached device unchanged", got)
+	if len(got) != 1 || got[0].D != 3841 || got[0].CM != 1 {
+		t.Fatalf("discovered = %+v, want the cached device at the valid D=3841", got)
 	}
 }

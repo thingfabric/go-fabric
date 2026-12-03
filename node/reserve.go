@@ -101,10 +101,16 @@ func (p persisted) release(ctx context.Context, key string) error {
 	for i, k := range tree {
 		keys[i] = endpointReservedKeyRoot + k
 	}
-	// Deleted, not blanked, in one write over the tree: matter.js's erase
-	// deletes the store's rows (packages/node/src/storage/EndpointStore.ts:
-	// 149-151 clearAll, ServerEndpointStore.ts:93-95 at db91886c), and a
-	// blanked row would stay in the table for every key ever reserved.
+	// Deleted, not blanked, in one write over the tree: matter.js deletes
+	// rather than blanks — erase clears the store
+	// (packages/node/src/storage/EndpointStore.ts:149-151, erase() →
+	// storage.clearAll(), reached through ServerEndpointStore.ts:114-122)
+	// and a store that loses its number deletes the number key
+	// (ServerEndpointStore.ts:92-95), all at db91886c — and a blanked row
+	// would stay in the table for every key ever reserved. release also
+	// runs for a returning key (Batch's opRelease), where matter.js has no
+	// counterpart row: the row is this module's own construct
+	// (notes/parity/by_design.md BD-Matter-EndpointReservation-InSettings).
 	return p.st.DeleteSettings(ctx, keys...)
 }
 
@@ -492,7 +498,11 @@ func (p *Partition) Forget(ctx context.Context, key device.SourceKey) error {
 // that holds a stored endpoint number and no served endpoint.
 type RetainedEndpoint struct {
 	// Key is the stable key the number is stored under, as the endpoint
-	// store holds it. A host keys on it: [Aggregator.Forget] takes it.
+	// store decodes it: a store without a key decoder returns an
+	// [endpoint.StringKey] (endpoint/sqlitestore without its
+	// WithKeyDecoder option), which never equals a host's own key
+	// type as an interface value. Compare it by Key.String(). A host keys
+	// on it: [Aggregator.Forget] takes it.
 	Key device.SourceKey
 	// EndpointID is the number stored for Key. It is informational: an
 	// Add of Key gets it back, a Forget of Key (or of the endpoint whose
@@ -519,13 +529,25 @@ func (a *Aggregator) Retained(ctx context.Context) ([]RetainedEndpoint, error) {
 // parts' keys, in any partition, are not listed.
 //
 // It is the listing a host with a declarative topology needs after a
-// restart, when it knows only this run's keys: forgetting every retained
-// key its declaration does not name ([Aggregator.Forget], [Batch.Forget])
-// frees the numbers nothing will claim again. matter.js keeps its holders
-// private (packages/node/src/storage/server/ServerEndpointStores.ts:26 at
-// db91886c) and erases a store only through a live endpoint (:225-230);
-// listing is ahead of matter.js (notes/parity/by_design.md, Ahead of
-// matter.js register). The listing reads the store, then the set: a key
+// restart, when it knows only this run's keys: apply the declaration's
+// Adds first, then call Retained and forget every key the declaration does
+// not name ([Aggregator.Forget], [Batch.Forget]); that frees the numbers
+// nothing will claim again. The order matters: a Forget of a part key that
+// is still under a reservation frees its parent's whole reserved tree, so
+// a Forget before the Add of a parent re-declared with fewer parts would
+// cost the parent its number, while the Add releases the reservation and
+// leaves the Forget only the part.
+//
+// matter.js has no such listing on its node or endpoint API: its holders
+// map is private (packages/node/src/storage/server/ServerEndpointStores.ts:26
+// at db91886c). Its storage layer's public visit (ServerEndpointStore.ts:
+// 59-64, reached through ServerNodeStore.endpointStores, ServerNodeStore.ts:
+// 82-84, and storeForEndpoint, ServerEndpointStores.ts:191-197; the classes
+// exported from packages/node/src/storage/index.ts:14-16) can walk the
+// preloaded stores with path and number, but nothing there says which are
+// installed, and nothing erases one without an Endpoint that has an owner
+// (ServerEndpointStores.ts:225-230). Listing is ahead of matter.js
+// (notes/parity/by_design.md, Ahead of matter.js register). The listing reads the store, then the set: a key
 // a concurrent Forget erased in between may still be listed, and its
 // Forget is then a no-op.
 func (p *Partition) Retained(ctx context.Context) ([]RetainedEndpoint, error) {

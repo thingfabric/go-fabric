@@ -170,3 +170,84 @@ func TestRetainedListsStoredKeysNoEndpointServes(t *testing.T) {
 		}
 	}
 }
+
+// TestRetainedForgetAfterAddsKeepsParentNumber (#668, review M1): a host
+// that applies its declaration's Adds first and then forgets what Retained
+// lists keeps the number of a parent it re-added with fewer parts. The
+// Add of X releases the reservation of X's whole tree — no
+// endpoint_number_reserved row remains for any of its keys — so the
+// Forget of the dropped part X/p2 erases p2 alone. A part key served by
+// another partition's endpoint is not listed.
+func TestRetainedForgetAfterAddsKeepsParentNumber(t *testing.T) {
+	ctx := t.Context()
+	eps := epmem.New()
+	creds := memstore.New()
+	cfgOf := func() node.Config {
+		cfg := minimalConfig(nil)
+		cfg.Store = node.Store{Credentials: creds, Endpoints: eps}
+		return cfg
+	}
+
+	// Run 1: X with parts p1, p2 and p3 is served, then removed.
+	n1 := newNode(t, cfgOf())
+	agg1 := n1.Aggregator()
+	if err := agg1.Add(ctx, bridgedWithParts(t, "X", "p1", "p2", "p3")); err != nil {
+		t.Fatal(err)
+	}
+	if err := n1.Start(ctx); err != nil {
+		t.Fatal(err)
+	}
+	xID, ok := servedNumberOf(n1, "X")
+	if !ok {
+		t.Fatal("X not served")
+	}
+	if err := agg1.Remove(ctx, endpoint.StringKey("X")); err != nil {
+		t.Fatal(err)
+	}
+	if err := n1.Stop(ctx); err != nil {
+		t.Fatal(err)
+	}
+
+	// Run 2: the declaration names X with p1 alone, and partition other
+	// serves z with part p3. The Adds come first.
+	n2 := newNode(t, cfgOf())
+	agg2 := n2.Aggregator()
+	if err := agg2.Add(ctx, bridgedWithParts(t, "X", "p1")); err != nil {
+		t.Fatal(err)
+	}
+	for _, k := range []string{"X", "p1", "p2", "p3"} {
+		if v, ok, err := creds.GetSetting(ctx, "endpoint_number_reserved."+k); err != nil || ok {
+			t.Fatalf("reservation row of %s after the Add of X: %q, %v, %v; want it deleted", k, v, ok, err)
+		}
+	}
+	if err := agg2.Partition("other").Add(ctx, bridgedWithParts(t, "z", "p3")); err != nil {
+		t.Fatal(err)
+	}
+	if err := n2.Start(ctx); err != nil {
+		t.Fatal(err)
+	}
+	got, err := agg2.Retained(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := map[string]uint16{"p2": storedNumber(t, eps, "p2")}; !reflect.DeepEqual(retainedKeys(t, got), want) {
+		t.Fatalf("Retained after the Adds = %v, want %v", retainedKeys(t, got), want)
+	}
+	if err := agg2.Forget(ctx, endpoint.StringKey("p2")); err != nil {
+		t.Fatal(err)
+	}
+	if id, ok := servedNumberOf(n2, "X"); !ok || id != xID {
+		t.Fatalf("X served at %d (%v) after Forget(p2), want its stored %d", id, ok, xID)
+	}
+	if got := storedNumber(t, eps, "X"); got != xID {
+		t.Fatalf("X's stored number after Forget(p2) = %d, want %d", got, xID)
+	}
+	if hasEndpointRecord(t, eps, "p2") {
+		t.Fatal("p2's record survived its Forget")
+	}
+	for _, k := range []string{"p1", "p3"} {
+		if !hasEndpointRecord(t, eps, k) {
+			t.Errorf("the record of served part %s did not survive Forget(p2)", k)
+		}
+	}
+}
