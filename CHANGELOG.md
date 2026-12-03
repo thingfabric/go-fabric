@@ -13,6 +13,7 @@ pseudo-version of `main`.
 ### Added
 
 - `controller`: `Trust(mode attestation.TrustMode)` is the one-call trust store of any mode over the embedded DCL snapshot (issue 667). `Development` holds the snapshot and the CSA test PAAs (`AcceptsTestCertificates` true), `Production` the snapshot alone, and `None` is nil without an error. A malformed snapshot is an error wrapping `snapshot.ErrMalformed` in both checking modes, and a mode `ParseTrustMode` does not name is `ErrConfiguration`. `ProductionTrust()` is now `Trust(attestation.Production)`. A host no longer needs `controller/dcl/snapshot` to build the development store.
+- `controller`: `PairOptions.SearchTimeout` bounds `Pair`'s search for the device on the controller's clock, whatever deadline ctx carries (issue 666). It is one bound for DNS-SD and the BLE scan, and a code nobody answers within it is `ErrNoDevice`. It does not bound the commissioning of a device that was found, and it composes with `CommissionTimeout`. Zero keeps today's rule: `DefaultPairTimeout` applies only to a ctx without a deadline. This mirrors matter.js's discovery timeout. A host can now pass a caller's discovery timeout without a ctx deadline that would cut a commissioning while its fail-safe is armed.
 
 ### Changed
 

@@ -1149,6 +1149,23 @@ type PairOptions struct {
 	// ctx, the commissioner's own budgets and the fail-safe still apply
 	// (go-fabric#554).
 	CommissionTimeout time.Duration
+	// SearchTimeout, when positive, bounds [Controller.Pair]'s search for
+	// the device — one bound for every transport of the discovery race,
+	// DNS-SD and the BLE scan of [PairOptions].BLE alike — on the
+	// controller's clock, whether or not ctx has a deadline: a code no
+	// device answers within it is [ErrNoDevice]. It does not bound the
+	// commissioning of a device that was found; [PairOptions].
+	// CommissionTimeout bounds that, so the two compose: the search's
+	// bound, then the commissioning's. Zero (or less) keeps the default:
+	// [DefaultPairTimeout] for a ctx without a deadline, none beyond ctx's
+	// otherwise. ctx still bounds the whole pairing. It mirrors matter.js's
+	// discovery timeout, which bounds the scanners of one discovery
+	// together (packages/node/src/behavior/system/controller/discovery/
+	// Discovery.ts:285-301 at db91886c) and no longer stops the device
+	// that won PASE (ParallelPaseDiscovery.ts:167-171, :208-209). Address
+	// and [Controller.PairDiscovered] search nothing, so it has no effect
+	// there (go-fabric#666).
+	SearchTimeout time.Duration
 
 	// onboardingCode is the code Pair was called with, set when
 	// Config.KeepOnboardingCodes is on.
@@ -1186,7 +1203,8 @@ const (
 // device ends after [DefaultPairTimeout], and a code no device answers
 // before it is [ErrNoDevice]; the commissioning of a found device is
 // bounded by ctx and the commissioner's own budgets, not by that
-// timeout — [PairOptions].CommissionTimeout bounds that. With [PairOptions].BLE the device is found over BLE and
+// timeout — [PairOptions].CommissionTimeout bounds that, and
+// [PairOptions].SearchTimeout replaces the search's bound. With [PairOptions].BLE the device is found over BLE and
 // commissioned over BTP; with [PairOptions].Address it is dialled at that
 // address without discovery. Mirrors CommissioningController.commissionNode
 // (CommissioningController.ts:465-511 at db021da0), whose discovery takes
@@ -1232,8 +1250,8 @@ func (c *Controller) Pair(ctx context.Context, code string, opts PairOptions) (*
 				// bounded: a deadline around the whole pairing would cut the
 				// commissioning of a device that was found — over BLE onto
 				// Thread the step-18 reconnect alone may take minutes.
-				var searchTimeout time.Duration
-				if _, ok := ctx.Deadline(); !ok {
+				searchTimeout := opts.SearchTimeout
+				if _, ok := ctx.Deadline(); !ok && searchTimeout <= 0 {
 					searchTimeout = DefaultPairTimeout
 				}
 				return c.pairDiscovered(ctx, st, pc, identity, opts, searchTimeout)
