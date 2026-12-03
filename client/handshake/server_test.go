@@ -265,6 +265,38 @@ func TestCASEServerUnknownFabric(t *testing.T) {
 	}
 }
 
+// TestCASEServerStatusReportThatCannotLeave: a StatusReport the socket
+// refuses ends the server's handshake without it — Serve logs the failed
+// send and returns; the unsecured session closes either way (Serve's
+// doc). The node's retransmitted Sigma1 runs the handshake again,
+// since a Sigma1 that matched no fabric is not remembered, and its
+// StatusReport reaches the node. Before this test the failed send was
+// reached only when a test's cleanup closed the server while it waited
+// for the node's acknowledgement — on a loaded runner not always, which
+// moved the package's coverage below its floor.
+func TestCASEServerStatusReportThatCannotLeave(t *testing.T) {
+	t.Parallel()
+	r := newResponderRig(t)
+	var refused atomic.Bool
+	r.serverRec.setRefuse(func(d []byte) error {
+		if op, _, ok := unsecuredMessage(d); ok && op == mrp.SCOpcodeStatusReport && refused.CompareAndSwap(false, true) {
+			return errors.New("send refused by the socket")
+		}
+		return nil
+	})
+	other := bridgetest.Dial(t, "127.0.0.1:5540", bridgetest.Options{Passcode: testPasscode, FabricID: testFabricID + 1, NodeID: testNodeID, Seed: 13})
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	_, _, err := r.open(ctx, fabricOf(t, other, testNodeID, 1))
+	if !refused.Load() {
+		t.Fatal("no StatusReport was refused: the test did not run the path it names")
+	}
+	var se *exchange.StatusReportError
+	if !errors.As(err, &se) || se.Report.ProtocolCode != mrp.SCStatusProtocolNoSharedTrustRoots {
+		t.Fatalf("CASE to a foreign fabric after a refused StatusReport = %v, want NoSharedTrustRoots", err)
+	}
+}
+
 // TestCASEServerBadSigma3: a Sigma3 whose signature does not verify ends
 // the handshake with InvalidParam (CaseServer.ts:309, :93); no session.
 func TestCASEServerBadSigma3(t *testing.T) {
