@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/endpoint"
@@ -31,7 +32,8 @@ import (
 
 // endpointReservedKeyRoot prefixes the reservation of one stable key; its
 // value is the JSON list of every stable key of the removed endpoint's
-// tree (the endpoint first, then its parts), "" when none is held.
+// tree (the endpoint first, then its parts). A key that holds none has no
+// row; a row an earlier release blanked to "" reads as none too.
 const endpointReservedKeyRoot = "endpoint_number_reserved."
 
 // reservationTree is the stable keys of spec and its parts, depth first;
@@ -95,11 +97,15 @@ func (p persisted) release(ctx context.Context, key string) error {
 	if err != nil || tree == nil {
 		return err
 	}
-	var errs []error
-	for _, k := range tree {
-		errs = append(errs, p.st.SetSetting(ctx, endpointReservedKeyRoot+k, ""))
+	keys := make([]string, len(tree))
+	for i, k := range tree {
+		keys[i] = endpointReservedKeyRoot + k
 	}
-	return errors.Join(errs...)
+	// Deleted, not blanked, in one write over the tree: matter.js's erase
+	// deletes the store's rows (packages/node/src/storage/EndpointStore.ts:
+	// 149-151 clearAll, ServerEndpointStore.ts:93-95 at db91886c), and a
+	// blanked row would stay in the table for every key ever reserved.
+	return p.st.DeleteSettings(ctx, keys...)
 }
 
 // reservationOp is one change a [Batch] makes to the reservations, applied
@@ -465,7 +471,7 @@ func (a *Aggregator) eraseScope(ctx context.Context, scope string) error {
 // so the later Add starts from its declaration. It is the counterpart of
 // [Aggregator.Remove], which keeps them — matter.js's `delete()` beside
 // `close()` (endpoint/Endpoint.ts:961-966, `erase()` :953-956, `close()`
-// :998-1007 at b25ed960; ServerEndpointInitializer.ts:59-65
+// :998-1007 at db91886c; ServerEndpointInitializer.ts:59-65
 // eraseDescendant). A key no partition holds and nothing is stored for is
 // no error; a key another partition holds is [ErrUnknownKey], and so is a
 // part key another endpoint, of any partition, serves: the part is that
@@ -480,6 +486,86 @@ func (a *Aggregator) Forget(ctx context.Context, key device.SourceKey) error {
 // Forget forgets key in the partition; see [Aggregator.Forget].
 func (p *Partition) Forget(ctx context.Context, key device.SourceKey) error {
 	return p.Batch(ctx, func(b *Batch) error { return b.Forget(key) })
+}
+
+// RetainedEndpoint is one key [Partition.Retained] lists: a stable key
+// that holds a stored endpoint number and no served endpoint.
+type RetainedEndpoint struct {
+	// Key is the stable key the number is stored under, as the endpoint
+	// store holds it. A host keys on it: [Aggregator.Forget] takes it.
+	Key device.SourceKey
+	// EndpointID is the number stored for Key. It is informational: an
+	// Add of Key gets it back, a Forget of Key (or of the endpoint whose
+	// part Key was) frees it, and the number then no longer names Key.
+	EndpointID uint16
+}
+
+// Retained returns the keys of the default partition that hold a stored
+// endpoint number and are served by no endpoint of the set, with their
+// numbers; see [Partition.Retained].
+//
+// Retained is not [ErrReservedKey]: that refusal names the one key the
+// Aggregator endpoint itself has ([AggregatorSurfaceKey]); a retained key
+// is a device's key whose number the node keeps for its return.
+func (a *Aggregator) Retained(ctx context.Context) ([]RetainedEndpoint, error) {
+	return a.Partition(Scope).Retained(ctx)
+}
+
+// Retained returns the keys of the partition that hold a stored endpoint
+// number and are served by no endpoint of the set — a key [Partition.Remove]
+// dropped, a part key of such an endpoint, and after a restart every key
+// stored in an earlier run and not added in this one — sorted by
+// Key.String(), each with its number. A served endpoint's key and its
+// parts' keys, in any partition, are not listed.
+//
+// It is the listing a host with a declarative topology needs after a
+// restart, when it knows only this run's keys: forgetting every retained
+// key its declaration does not name ([Aggregator.Forget], [Batch.Forget])
+// frees the numbers nothing will claim again. matter.js keeps its holders
+// private (packages/node/src/storage/server/ServerEndpointStores.ts:26 at
+// db91886c) and erases a store only through a live endpoint (:225-230);
+// listing is ahead of matter.js (notes/parity/by_design.md, Ahead of
+// matter.js register). The listing reads the store, then the set: a key
+// a concurrent Forget erased in between may still be listed, and its
+// Forget is then a no-op.
+func (p *Partition) Retained(ctx context.Context) ([]RetainedEndpoint, error) {
+	store := p.a.n.cfg.Store.Endpoints
+	if store == nil {
+		return nil, nil
+	}
+	recs, err := store.ListEndpoints(ctx, p.scope)
+	if err != nil {
+		return nil, fmt.Errorf("node: retained endpoints of %s: %w", p.scope, err)
+	}
+	served := p.a.servedKeys()
+	var out []RetainedEndpoint
+	for _, rec := range recs {
+		if rec.Key == nil {
+			continue
+		}
+		if _, ok := served[rec.Key.String()]; ok {
+			continue
+		}
+		out = append(out, RetainedEndpoint{Key: rec.Key, EndpointID: rec.EndpointID})
+	}
+	slices.SortFunc(out, func(x, y RetainedEndpoint) int { return strings.Compare(x.Key.String(), y.Key.String()) })
+	return out, nil
+}
+
+// servedKeys are the keys every endpoint of the set serves, itself or as
+// a part, in every partition.
+func (a *Aggregator) servedKeys() map[string]struct{} {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	served := map[string]struct{}{}
+	for _, part := range a.parts {
+		for _, ep := range part.eps {
+			for _, e := range surfaceEntries(ep) {
+				served[e.key] = struct{}{}
+			}
+		}
+	}
+	return served
 }
 
 // Forget removes the endpoint with key from the batch's partition if it

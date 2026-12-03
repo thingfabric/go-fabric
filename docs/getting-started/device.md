@@ -467,6 +467,17 @@ never drops a number because its device is absent, as matter.js keeps
 every stored number until its endpoint is deleted. `Forget` is the one
 call that frees a number.
 
+`Retained(ctx)` lists the keys that hold a stored number and that no
+served device claims, each with its number, sorted by key: a removed key,
+the part keys of a removed device, and after a restart every key of an
+earlier run that this run has not added (yet). A host whose topology is a
+declaration uses it on the first declaration of a run: it forgets every
+key `Retained` lists that the declaration does not name, which frees the
+numbers nothing will claim again. The host keys on the key; the number is
+informational, and a `Forget` frees it. `Retained` acts on the default
+partition, `Partition(name).Retained` on another; a key another partition
+serves is never listed.
+
 Once a device is added, it has a lifecycle of its own:
 `Device.SetReachable(ctx, false)` reports it unreachable (the bridged
 device's Reachable attribute and its ReachableChanged event),

@@ -93,7 +93,7 @@ var ErrNotFound = errors.New("endpoint: no persisted identity for this source")
 // The one case the counter restarts is a factory reset: [Store.EraseEndpoints]
 // drops every record and puts the counter back to the first bridged number,
 // so the node that comes back numbers as a fresh install does. Mirrors
-// matter.js ServerEndpointStores.ts erase (:63-77): storage.clearAll(), a
+// matter.js ServerEndpointStores.ts erase (:63-80): storage.clearAll(), a
 // fresh holder map, #nextNumber = 1, then load. A removal never rewinds it.
 type Store interface {
 	// GetEndpoint returns the record for key, or [ErrNotFound].
