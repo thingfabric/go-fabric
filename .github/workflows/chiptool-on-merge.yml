@@ -1,0 +1,68 @@
+# Starts chiptool.yml on main after every merge that changes code, so that a
+# release pull request finds its base commit's verdicts already there.
+#
+# A release pull request does not run `long` (TC-DGGEN-2.1, 3 h 10 min of
+# literal WaitForMs steps in chip's YAML case, which a fake clock in the
+# daemon cannot shorten: chip-tool waits on its own clock). Its job
+# long-on-base reads the result of a scheduled or dispatched chiptool.yml run
+# on the base commit instead, and the gate is red until one passed. Opened the
+# same day as the last merge, a release pull request waited for the nightly
+# run. This workflow dispatches that run at the merge.
+#
+# A dispatch, not a push trigger on chiptool.yml: every condition there
+# already treats workflow_dispatch as "run everything", and long-on-base
+# already accepts it, so nothing in chiptool.yml changes. Its concurrency
+# group (chiptool-refs/heads/main, cancel-in-progress) lets the newest merge
+# win: a run on a commit main has already moved past is cancelled.
+#
+# A merge that changes documentation only starts nothing: long-on-base walks
+# past documentation-only commits to the last commit that changed code
+# (issue 651). docs_only is chiptool.yml's pattern, and
+# TestChiptoolOnMergeSharesDocsOnly holds the two equal.
+
+name: chip-tool on merge
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: chiptool-on-merge
+  cancel-in-progress: true
+
+jobs:
+  dispatch:
+    name: dispatch chip-tool on main
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.event.after }}
+        run: |
+          set -euo pipefail
+          docs_only='^(docs/|notes/|mkdocs\.yml$|\.github/(dependabot\.yml|FUNDING\.yml|PULL_REQUEST_TEMPLATE\.md|SPONSORING\.md)$)|\.md$'
+          if [ "$BEFORE" = "0000000000000000000000000000000000000000" ] || ! git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
+            changed="<no previous commit to compare with>"
+          else
+            changed=$(git diff --no-renames --name-only "$BEFORE" "$AFTER")
+          fi
+          echo "changed files:"; while IFS= read -r f; do echo "  $f"; done <<<"$changed"
+          if [ -n "$changed" ] && grep -Evq "$docs_only" <<<"$changed"; then
+            gh workflow run chiptool.yml --repo "$REPO" --ref main
+            echo "-> code changed; chiptool.yml dispatched on main ($AFTER)"
+          else
+            echo "-> documentation only; nothing to dispatch"
+          fi

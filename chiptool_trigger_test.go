@@ -178,3 +178,39 @@ func TestChiptoolTriggerFiresOnAFreshPullRequest(t *testing.T) {
 		}
 	}
 }
+
+// TestChiptoolOnMergeSharesDocsOnly holds chiptool-on-merge.yml, which
+// dispatches chiptool.yml on main after a merge that changes code, to the
+// docs_only pattern of chiptool.yml. A narrower copy there would dispatch on
+// a changelog edit; a wider one would leave a code merge without the run a
+// release pull request's long-on-base reads.
+func TestChiptoolOnMergeSharesDocsOnly(t *testing.T) {
+	t.Parallel()
+
+	const onMerge = ".github/workflows/chiptool-on-merge.yml"
+	pattern := func(path string) string {
+		t.Helper()
+		raw, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatalf("read %s: %v", path, err)
+		}
+		m := regexp.MustCompile(`(?m)^ +docs_only='([^']+)'$`).FindSubmatch(raw)
+		if m == nil {
+			t.Fatalf("%s carries no `docs_only='<pattern>'`", path)
+		}
+		return string(m[1])
+	}
+	if got, want := pattern(onMerge), pattern(chiptoolWorkflowPath); got != want {
+		t.Errorf("%s docs_only = %q, %s has %q: the two decide the same question", onMerge, got, chiptoolWorkflowPath, want)
+	}
+
+	raw, err := os.ReadFile(onMerge)
+	if err != nil {
+		t.Fatalf("read %s: %v", onMerge, err)
+	}
+	for _, want := range []string{"branches: [main]", "gh workflow run chiptool.yml", "actions: write"} {
+		if !strings.Contains(string(raw), want) {
+			t.Errorf("%s lost %q: without it no merge dispatches chiptool.yml", onMerge, want)
+		}
+	}
+}

@@ -154,14 +154,15 @@ var notRequired = []decision{
 // so none is decided job by job; the test fails when a listed workflow's
 // events are no longer these.
 var offPullRequest = map[string]string{
-	"ble-virtual.yml":  "schedule,workflow_dispatch",
-	"chip-image.yml":   "workflow_dispatch",
-	"lock.yml":         "schedule,workflow_dispatch",
-	"matterjs-pin.yml": "schedule,workflow_dispatch",
-	"mutate.yml":       "workflow_dispatch",
-	"nightly.yml":      "schedule,workflow_dispatch",
-	"otbr-virtual.yml": "schedule,workflow_dispatch",
-	"release.yml":      "push",
+	"ble-virtual.yml":       "schedule,workflow_dispatch",
+	"chip-image.yml":        "workflow_dispatch",
+	"chiptool-on-merge.yml": "push",
+	"lock.yml":              "schedule,workflow_dispatch",
+	"matterjs-pin.yml":      "schedule,workflow_dispatch",
+	"mutate.yml":            "workflow_dispatch",
+	"nightly.yml":           "schedule,workflow_dispatch",
+	"otbr-virtual.yml":      "schedule,workflow_dispatch",
+	"release.yml":           "push",
 }
 
 // pullRequestEvents are the events under which a job reports on a pull
