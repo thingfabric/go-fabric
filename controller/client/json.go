@@ -8,8 +8,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"strconv"
-	"strings"
 
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -148,148 +146,11 @@ func EncodeJSON(f Field, raw json.RawMessage) (Encodable, error) {
 		}
 		return interaction.Raw(n), nil
 	}
-	dec := json.NewDecoder(bytes.NewReader(trimmed))
-	dec.UseNumber()
-	var v any
-	if err := dec.Decode(&v); err != nil {
-		return nil, errors.Join(ErrJSONValue, err)
-	}
-	b, err := valuejson.Marshal(prepareJSON(f.f.Type, v, f.request))
-	if err != nil {
-		return nil, errors.Join(ErrJSONValue, err)
-	}
-	n, err := spec.EncodeJSON(f.f, b)
+	n, err := valuejson.Encode(f.f, trimmed, f.request)
 	if err != nil {
 		return nil, errors.Join(ErrJSONValue, err)
 	}
 	return interaction.Raw(n), nil
-}
-
-// prepareJSON rewrites a decoded JSON value of the protocol's form into the
-// form spec.EncodeJSON reads: base64 bytes get its "base64:" prefix, a
-// null for an optional member that is not nullable is dropped, and with
-// fill a mandatory member left out takes its fallback ([mandatoryFallback]).
-func prepareJSON(t spec.Type, v any, fill bool) any {
-	switch t.Kind {
-	case spec.KindBytes:
-		if s, ok := v.(string); ok {
-			return "base64:" + s
-		}
-	case spec.KindStruct:
-		m, ok := v.(map[string]any)
-		if !ok || t.Struct == nil {
-			return v
-		}
-		out := make(map[string]any, len(m))
-		for k, val := range m {
-			f := memberByKey(t.Struct, k)
-			if f == nil {
-				out[k] = val
-				continue
-			}
-			if val == nil && !f.Quality.Nullable && f.Conformance.Op != spec.ConfMandatory {
-				continue
-			}
-			out[k] = prepareJSON(f.Type, val, fill)
-		}
-		if fill {
-			for i := range t.Struct.Fields {
-				f := &t.Struct.Fields[i]
-				if f.Conformance.Op != spec.ConfMandatory || hasMember(m, f) {
-					continue
-				}
-				if fb, ok := mandatoryFallback(f); ok {
-					out[strconv.FormatUint(uint64(f.ID), 10)] = fb
-				}
-			}
-		}
-		return out
-	case spec.KindList:
-		arr, ok := v.([]any)
-		if !ok || t.Entry == nil {
-			return v
-		}
-		out := make([]any, len(arr))
-		for i, e := range arr {
-			out[i] = prepareJSON(t.Entry.Type, e, fill)
-		}
-		return out
-	default:
-	}
-	return v
-}
-
-// hasMember reports whether the JSON object m names member f by any key
-// [memberByKey] accepts.
-func hasMember(m map[string]any, f *spec.Field) bool {
-	for k := range m {
-		if strings.EqualFold(k, f.Name) || strconv.FormatUint(uint64(f.ID), 10) == k {
-			return true
-		}
-	}
-	return false
-}
-
-// mandatoryFallback is the value a mandatory member left out of a
-// command's fields takes, in the form spec.EncodeJSON reads — matter.js
-// MandatoryDefaultValue (SelectDefaultValue.ts:79-138 at b25ed960): the
-// stated default when there is one, else null when nullable, 0 for a
-// number or bitmap, false for a boolean, "" for a string, empty bytes, an
-// empty list, a struct of its mandatory members' fallbacks; false for an
-// enum, whose fallback is manufacturer-specific.
-func mandatoryFallback(f *spec.Field) (any, bool) {
-	switch d := f.Default.(type) {
-	case float64, bool, string:
-		return d, true
-	case spec.NullDefault:
-		return nil, true
-	}
-	if f.Quality.Nullable {
-		return nil, true
-	}
-	switch f.Type.Kind {
-	case spec.KindUint, spec.KindInt, spec.KindFloat32, spec.KindFloat64, spec.KindBitmap:
-		return 0, true
-	case spec.KindBool:
-		return false, true
-	case spec.KindString:
-		return "", true
-	case spec.KindBytes:
-		return "hex:", true
-	case spec.KindList:
-		return []any{}, true
-	case spec.KindStruct:
-		if f.Type.Struct == nil {
-			return nil, false
-		}
-		out := map[string]any{}
-		for i := range f.Type.Struct.Fields {
-			m := &f.Type.Struct.Fields[i]
-			if m.Conformance.Op != spec.ConfMandatory {
-				continue
-			}
-			v, ok := mandatoryFallback(m)
-			if !ok {
-				return nil, false
-			}
-			out[strconv.FormatUint(uint64(m.ID), 10)] = v
-		}
-		return out, true
-	case spec.KindEnum, spec.KindAny:
-	}
-	return nil, false
-}
-
-// memberByKey is the struct member a JSON key names: its model name or its
-// camelCase name without regard to case, or its decimal id.
-func memberByKey(s *spec.Struct, key string) *spec.Field {
-	for i := range s.Fields {
-		f := &s.Fields[i]
-		if strings.EqualFold(key, f.Name) || strconv.FormatUint(uint64(f.ID), 10) == key {
-			return f
-		}
-	}
-	return nil
 }
 
 // ValueOf is e as the [Value] tree the role hands out — e's TLV read back —
