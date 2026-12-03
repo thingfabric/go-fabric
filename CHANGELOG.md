@@ -21,6 +21,10 @@ pseudo-version of `main`.
 
 - CI (`chiptool-on-merge.yml`): every merge to `main` that changes code dispatches `chiptool.yml` on `main`, `long` included, so that a release pull request opened soon after the merge finds the verdicts of its base commit (job "chip-tool verdicts on the base commit") instead of waiting for the nightly run. A merge that changes documentation only (the `docs_only` pattern of `chiptool.yml`) dispatches nothing.
 
+### Fixed
+
+- `client/discovery`: a commissionable instance the scanner has cached now follows a changed TXT record (issue 669). When the record's parameters change (`D`, `CM` and the rest), the scanner rebuilds the device, keeps its addresses, and delivers it to the searches that now match it, each search still once per instance. A node that keeps its instance name when it opens a new window under a new discriminator is therefore found by `ByLongDiscriminator` of the new value within the same search. A record that no longer yields a commissionable device leaves the cached device as it was. This is ahead of matter.js, whose scanner builds a cached device only once (`notes/parity/by_design.md` `BD-Matter-ScannerFollowsTXT`).
+
 ## [0.32.0] — 2026-12-02
 
 After v0.31.0: `node.WindowSnapshot.Generation` names the commissioning window a snapshot describes, and `Node.Window` and `OnWindowTransition` read a window's state under one lock (issue 657); the OnOff switch a "with On/Off" LevelControl command makes reaches the OnOff server's listeners as `contract.OriginCommand` instead of `contract.OriginHostSet` (issue 658, **a behavioural change for a host that tells its own Sets apart by origin**), with `(*onoff.Server).SetAttributesFrom` as the new setter that carries an origin; both in #659. `make apidiff` reports no incompatible change against `v0.31.0`, and none in the nested modules against their `v0.30.0` tags. The root `go.mod` did not change since `v0.31.0`; the nested modules did not change since their `v0.30.0` tags and are not tagged again.

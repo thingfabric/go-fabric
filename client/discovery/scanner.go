@@ -6,6 +6,7 @@ package discovery
 import (
 	"context"
 	"log/slog"
+	"reflect"
 	"slices"
 	"strconv"
 	"strings"
@@ -826,6 +827,9 @@ func (s *Scanner) cacheDevice(lower string, d Device, svc *Service, nm *Name) {
 	c := &cachedDevice{device: d, service: svc, name: nm}
 	c.observer = &nameObserver{fn: func(ch Changes) {
 		if ch.Name.isDiscovered() {
+			if touchesTXT(ch) {
+				s.followTXT(lower, c)
+			}
 			return
 		}
 		cached, ok := s.cache.get(lower)
@@ -845,6 +849,54 @@ func (s *Scanner) cacheDevice(lower string, d Device, svc *Service, nm *Name) {
 	if !s.deliverIfResolved(c) {
 		s.solicitAndArmAddresses(c)
 	}
+}
+
+// touchesTXT reports whether a change installed or removed a TXT record.
+func touchesTXT(ch Changes) bool {
+	for _, rs := range [][]*Record{ch.Updated, ch.Deleted} {
+		for _, r := range rs {
+			if r.Type == TypeTXT {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// followTXT rebuilds a cached device whose TXT record changed and, when
+// its parameters moved, replaces the cached device and delivers it to the
+// waiters it now matches; each waiter still gets an instance once
+// ([waiter.notify]). A TXT that no longer yields a commissionable device
+// leaves the cached device as it was.
+//
+// Ahead of matter.js: its scanner returns for a cached instance
+// (CommissionableMdnsScanner.ts:344-346 at db91886c), builds the device
+// only at first sight, and restamps only the addresses and the hostname
+// (:525-531), so a cached device keeps the D and CM it was first seen
+// with. A node that keeps its instance name across commissioning windows
+// — go-fabric's node through v0.32.0, by design
+// (notes/parity/by_design.md BD-Matter-mDNS-InstanceIDReuse) — must still
+// be found by the discriminator of its new window (go-fabric#669,
+// notes/parity/by_design.md BD-Ahead-ScannerFollowsTXT).
+func (s *Scanner) followTXT(lower string, c *cachedDevice) {
+	if cached, ok := s.cache.get(lower); !ok || cached != c {
+		return
+	}
+	d, ok := buildDevice(c.name)
+	if !ok || sameTXT(&c.device, &d) {
+		return
+	}
+	d.Addresses = c.device.Addresses
+	c.device = d
+	if !s.deliverIfResolved(c) {
+		s.solicitAndArmAddresses(c)
+	}
+}
+
+// sameTXT reports whether two devices of one instance carry the same TXT
+// parameters.
+func sameTXT(a, b *Device) bool {
+	return a.D == b.D && a.CM == b.CM && reflect.DeepEqual(a.TXTData, b.TXTData)
 }
 
 // solicitAndArmAddresses asks for the A/AAAA of every SRV target and
