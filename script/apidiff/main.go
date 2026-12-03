@@ -335,6 +335,9 @@ func extract(rev, dir string) error {
 
 func output(name string, args ...string) (string, error) {
 	cmd := exec.CommandContext(context.Background(), name, args...) //nolint:gosec // the guard runs git, go and the apidiff it built, with arguments it builds
+	// The C locale: lastTag reads git's "No names found", which git
+	// translates under a localised LC_MESSAGES ("Keine Namen gefunden").
+	cmd.Env = append(os.Environ(), "LC_ALL=C")
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
 	out, err := cmd.Output()

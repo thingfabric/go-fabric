@@ -150,6 +150,11 @@ func TestUnannouncedNeedsThePackage(t *testing.T) {
 // commit as the root's release, the root's base is still the v* tag, and a
 // nested module finds its own (R2-P6-sup-2801, R2-P6-sup-2803).
 func TestLastTagSkipsNestedTags(t *testing.T) {
+	// Under a localised git a nested module without a tag still reads as
+	// none: lastTag matches git's English message, so output runs git in
+	// the C locale (with de_DE installed, git said "Keine Namen gefunden"
+	// here before it did).
+	t.Setenv("LC_ALL", "de_DE.UTF-8")
 	dir := t.TempDir()
 	t.Chdir(dir)
 	for _, args := range [][]string{
