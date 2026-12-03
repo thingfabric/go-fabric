@@ -240,6 +240,8 @@ unit removes the line with the row.
 | BD-Matter-Controller-CrlDerNodeBudget | `DerCodec.ts:436-440` at `db91886c` (`#decodeRec`, `:429-442`): every element of a constructed node is pushed while bytes remain, no element count (presence) | `packages/general/src/codec/DerCodec.ts` | `"elements.push(this.#decodeRec(elementsReader));"` | this module's own rule (review II, R2-C2-bound-1901) | no |
 | BD-Matter-Controller-OtaVersionsPerCheckBounded | `DclOtaUpdateService.ts:238-240` (the newer versions, highest first) and `:253` at `db91886c`: every newer version is looked up until one applies, no cap in `:235-253` (presence) | `packages/protocol/src/dcl/DclOtaUpdateService.ts` | `"for (const version of newerVersions) {"` | this module's own rule (review II, R2-C2-bound-1902) | no |
 | BD-Matter-Controller-DclCertificatesPerAnswerBounded | `DclCertificateService.ts:1206-1249` at `db91886c`: every certificate of an answer that passes the loop's checks (a `subjectKeyId`, a PEM that converts, the SKID check, `:1207-1232`) is stored through `#storeCertificate` (`:1236-1245`), no cap (presence) | `packages/protocol/src/dcl/DclCertificateService.ts` | `"for (const cert of certs) {"` | this module's own rule (review II, R2-C2-bound-1903) | no |
+| BD-Matter-ScannerFollowsTXT | `CommissionableMdnsScanner.ts:344-346` at `db91886c`: `#onDiscovered` returns for a cached instance, so the device is built only at first sight; `refreshDiscoveredHost` (`:525-531`) restamps only the addresses and the hostname (presence: the early return) | `packages/protocol/src/mdns/CommissionableMdnsScanner.ts` | `"        if (this.#cache.has(lower)) {\n            return;\n        }"` | this module's own (go-fabric#669); connectedhomeip's controller behaviour not read (unverified) | no |
+| BD-Matter-EndpointNumber-Retained | `ServerEndpointStores.ts:26` at `db91886c`: the holders of the stored numbers are a private map, no listing on the node or endpoint API (presence; the storage layer's public `visit`, `ServerEndpointStore.ts:59-64`, walks the loaded stores but says nothing about which are installed); `:225-230`: `eraseStoreForEndpoint(endpoint: Endpoint)` erases only through an endpoint with an owner (presence) | `packages/node/src/storage/server/ServerEndpointStores.ts`<br>`packages/node/src/storage/server/ServerEndpointStores.ts` | `"#holders = new Map<number, ServerEndpointStore>();"`<br>`"async eraseStoreForEndpoint(endpoint: Endpoint) {"` | this module's own rule (issue 668); no behavioural authority in connectedhomeip was read (unverified whether one exists) | no |
 
 ---
 
@@ -1076,6 +1078,10 @@ matter.js orders a peer's discovered addresses by class, health and DNS priority
 ### BD-Matter-OnboardingCodeKept — the controller keeps a node's onboarding code and lists an inventory
 
 matter.js keeps no pairing code: `CommissioningClient.State` persists the discriminator, vendor and product of a peer (`CommissioningClient.ts:959` ff., `:1046` at db021da0) and hands the passcode to the commissioner only (`:290-291`). This module can keep the code the passcode came from — at pairing with `controller.Config.KeepOnboardingCodes`, or attached afterwards with `client.Node.SetOnboardingCode` — under its own store cluster id `0xFFFFFFFC` beside the record (not in `Record`, which diagnostics render), and lists it with `Controller.Inventory()`. A kept QR code yields both forms to show (`OnboardingCode.Codes`, `controller/client/onboarding.go:173-200`): the manual code is the short one, or the 21-digit one with the vendor and product ids when the code's commissioning flow is not Standard, as connectedhomeip generates it (`src/setup_payload/ManualSetupPayloadGenerator.cpp:116` at `6170af84`). An attached code is compared with the node's vendor, product and advertised discriminator and refused on a difference; its passcode stays unproven. A code is kept at pairing, and the advertised discriminator compared, only for a node seen in Basic commissioning mode (`CommissioningMode.ts:7-11`): in an Enhanced Commissioning Window both are the window's, and a node paired by address advertised nothing. Reason: the code is needed after a factory reset and cannot be read from a commissioned device; the controller's input is the only place it exists in software. matterjs-server at 0bd06f2 renders a QR code only for a window it opens (`WebSocketControllerHandler.ts:2324-2325`, `dashboard/src/pages/components/node-details.ts:435-436`); a grep for a stored device code found none there (grep only, not a full read).
+
+### BD-Matter-ScannerFollowsTXT — a cached commissionable instance follows its changed TXT record
+
+matter.js builds a commissionable device once, when its instance name first yields one: `#onDiscovered` returns for a cached instance (`packages/protocol/src/mdns/CommissionableMdnsScanner.ts:344-346` at db91886c), the device is built only at first sight and in the observer that waits for a valid TXT (`:352`, `:370`), the cached entry's observer handles only the name going away (`:380-393`), and `refreshDiscoveredHost` restamps only the addresses and the hostname (`:525-531`); its tests change no D or CM of a cached instance. This module's scanner rebuilds a cached device when a TXT record of its still-discovered name is installed or removed (`client/discovery/scanner.go`, `followTXT`): when the rebuilt parameters differ, it replaces the cached device, keeping its service — its addresses and hostname are re-read at every delivery, as before (`Scanner.refresh`, as matter.js's `refreshDiscoveredHost`, `CommissionableMdnsScanner.ts:525-531`) — and delivers it to the waiters that now match — each waiter still once per instance (`waiter.notify`); a TXT that no longer yields a commissionable device leaves the cached device as it was. Behaviour source: this module's own (go-fabric#669); connectedhomeip's controller behaviour was not read (unverified). Reason: a node that keeps its instance name across commissioning windows — go-fabric's node through v0.32.0, by design (`BD-Matter-mDNS-InstanceIDReuse`) — must be found by the discriminator of its new window, which a `ByLongDiscriminator` search of a scanner that saw the earlier window never did. Register row above; the row closes when matter.js rebuilds a cached device on a changed TXT.
 
 ### BD-Matter-PeerAttemptFailAdvance — a failed connection attempt starts the next discovered address at once
 
@@ -5592,6 +5598,40 @@ Reasoning: the endpoint row is the assembled endpoint and goes with it;
 a reservation outlives the row by design, and a settings row needs no
 schema change for a host that pins the store. Behaviour parity holds
 (`BD-Matter-EndpointNumber-Monotonic`); the place differs.
+
+### BD-Matter-EndpointNumber-Retained — `Partition.Retained` lists the keys that hold a stored endpoint number and no served endpoint
+
+**Listing the keys that hold a stored endpoint number (`Partition.Retained`,
+#668).** matter.js marker: `ServerEndpointStores.ts:26` (`#holders`
+private) and `:225-230` (`eraseStoreForEndpoint(endpoint: Endpoint)` needs
+the endpoint and its owner). At `db91886c` it preloads every stored part
+store (`ServerEndpointStore.ts:128-142`) and keeps the numbers
+(`ServerEndpointStores.ts:52-60`). matter.js has no listing on its node or
+endpoint API; its holders map is private (`ServerEndpointStores.ts:26`).
+The storage layer's public `visit` (`ServerEndpointStore.ts:59-64`,
+reached via `ServerNodeStore.endpointStores`, `ServerNodeStore.ts:82-84`,
+and `storeForEndpoint`, `ServerEndpointStores.ts:191-197`; the classes are
+exported from `packages/node/src/storage/index.ts:14-16`) can walk the
+loaded stores with path and number, but nothing there says which are
+installed, and nothing erases one without an `Endpoint` that has an owner
+(`ServerEndpointStores.ts:225-230`); a stored id that never returns holds its number until a factory
+reset (`:63-80`) or a preset takeover (`:132-145`). go-fabric adds
+`Partition.Retained` and `Aggregator.Retained`, which return the keys of a
+partition whose endpoint record no served endpoint claims, each as a
+`RetainedEndpoint` with its number, and already erases by key (`Forget`),
+so a host with a declarative topology can forget what its document no
+longer names after a restart. Assignment, hand-back and erase semantics
+stay matter.js's; the release now deletes its settings rows instead of
+blanking them, as matter.js deletes rather than blanks: erase clears the
+store (`EndpointStore.ts:149-151`, `erase()` → `storage.clearAll()`,
+reached through `ServerEndpointStore.ts:114-122`), and a store that loses
+its number deletes the number key (`ServerEndpointStore.ts:92-95`). The
+release also runs for a returning key, where matter.js has no counterpart
+row: the row is this module's own construct
+(`BD-Matter-EndpointReservation-InSettings`). No behavioural
+authority in connectedhomeip was read for this (unverified whether one
+exists). At a pin lift: re-read both marker lines. Pinned by
+`node:TestRetainedListsStoredKeysNoEndpointServes`.
 
 ### BD-Matter-ControllerCAKey-Facade — `controller.Config.CAKey` lets a host supply the CA key pair; matter.js keeps it in its storage
 
