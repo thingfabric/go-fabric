@@ -241,6 +241,7 @@ unit removes the line with the row.
 | BD-Matter-Controller-OtaVersionsPerCheckBounded | `DclOtaUpdateService.ts:238-240` (the newer versions, highest first) and `:253` at `db91886c`: every newer version is looked up until one applies, no cap in `:235-253` (presence) | `packages/protocol/src/dcl/DclOtaUpdateService.ts` | `"for (const version of newerVersions) {"` | this module's own rule (review II, R2-C2-bound-1902) | no |
 | BD-Matter-Controller-DclCertificatesPerAnswerBounded | `DclCertificateService.ts:1206-1249` at `db91886c`: every certificate of an answer that passes the loop's checks (a `subjectKeyId`, a PEM that converts, the SKID check, `:1207-1232`) is stored through `#storeCertificate` (`:1236-1245`), no cap (presence) | `packages/protocol/src/dcl/DclCertificateService.ts` | `"for (const cert of certs) {"` | this module's own rule (review II, R2-C2-bound-1903) | no |
 | BD-Matter-ScannerFollowsTXT | `CommissionableMdnsScanner.ts:344-346` at `db91886c`: `#onDiscovered` returns for a cached instance, so the device is built only at first sight; `refreshDiscoveredHost` (`:525-531`) restamps only the addresses and the hostname (presence: the early return) | `packages/protocol/src/mdns/CommissionableMdnsScanner.ts` | `"        if (this.#cache.has(lower)) {\n            return;\n        }"` | this module's own (go-fabric#669); connectedhomeip's controller behaviour not read (unverified) | no |
+| BD-Matter-EndpointNumber-Retained | `ServerEndpointStores.ts:26` at `db91886c`: the holders of the stored numbers are a private map, no listing (presence); `:225-230`: `eraseStoreForEndpoint(endpoint: Endpoint)` erases only through an endpoint with an owner (presence) | `packages/node/src/storage/server/ServerEndpointStores.ts`<br>`packages/node/src/storage/server/ServerEndpointStores.ts` | `"#holders = new Map<number, ServerEndpointStore>();"`<br>`"async eraseStoreForEndpoint(endpoint: Endpoint) {"` | this module's own rule (issue 668); no behavioural authority in connectedhomeip was read (unverified whether one exists) | no |
 
 ---
 
@@ -5597,6 +5598,29 @@ Reasoning: the endpoint row is the assembled endpoint and goes with it;
 a reservation outlives the row by design, and a settings row needs no
 schema change for a host that pins the store. Behaviour parity holds
 (`BD-Matter-EndpointNumber-Monotonic`); the place differs.
+
+### BD-Matter-EndpointNumber-Retained — `Partition.Retained` lists the keys that hold a stored endpoint number and no served endpoint
+
+**Listing the keys that hold a stored endpoint number (`Partition.Retained`,
+#668).** matter.js marker: `ServerEndpointStores.ts:26` (`#holders`
+private) and `:225-230` (`eraseStoreForEndpoint(endpoint: Endpoint)` needs
+the endpoint and its owner). At `db91886c` it preloads every stored part
+store (`ServerEndpointStore.ts:128-142`) and keeps the numbers
+(`ServerEndpointStores.ts:52-60`) but offers no way to list stored ids that
+are not installed, and none to erase one without constructing the
+endpoint; a stored id that never returns holds its number until a factory
+reset (`:63-80`) or a preset takeover (`:132-145`). go-fabric adds
+`Partition.Retained` and `Aggregator.Retained`, which return the keys of a
+partition whose endpoint record no served endpoint claims, each as a
+`RetainedEndpoint` with its number, and already erases by key (`Forget`),
+so a host with a declarative topology can forget what its document no
+longer names after a restart. Assignment, hand-back and erase semantics
+stay matter.js's; the release now deletes its settings rows, as
+matter.js's erase deletes (`EndpointStore.ts:149-151`,
+`ServerEndpointStore.ts:93-95`), instead of blanking them. No behavioural
+authority in connectedhomeip was read for this (unverified whether one
+exists). At a pin lift: re-read both marker lines. Pinned by
+`node:TestRetainedListsStoredKeysNoEndpointServes`.
 
 ### BD-Matter-ControllerCAKey-Facade — `controller.Config.CAKey` lets a host supply the CA key pair; matter.js keeps it in its storage
 
