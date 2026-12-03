@@ -1229,3 +1229,12 @@ defect wording.
 - No duplicate detection for unencrypted (session-0) traffic — closed
   alongside C4 (`receive_unsecured_dup_test.go`: a per-source-node-id `mrp.Window`
   acks a retransmitted Pake1/Pake3 without re-invoking the handshake handler).
+
+## Closed after the 2026-12-03 issue wave (issues 664-667)
+
+### T3-666-1 — `DefaultPairTimeout` is one minute; matter.js's discovery default is three (go-fabric#666, 2026-12-03)
+
+- **Where:** `controller/controller.go` `DefaultPairTimeout = time.Minute`, which cites `CommissioningDiscovery.ts:40-45` as its source.
+- **matter.js at db91886c (as at db021da0):** `CommissioningDiscovery.ts:44-45` sets `timeout: Minutes(3)` when the caller sets none. The comment at `:41-43` says it matches the specification's minimum commissioning window, because a device moving from BLE to Wi-Fi or Thread may take two minutes or more before it advertises. The legacy option's doc says 30 s instead (`CommissioningController.ts:294-295`).
+- **Fix:** raise `DefaultPairTimeout` to three minutes and read the existing timeout tests again (`controller/pair_timeout_test.go`). Alternatively, record the one minute as a divergence. Found while issue 666 added `PairOptions.SearchTimeout`, which lets a caller choose either value. Not changed in that pull request, which is scoped to the issue.
+- **Closed:** `DefaultPairTimeout` is three minutes (`3 * time.Minute`), matter.js's discovery default at db91886c. `pair_timeout_test.go` holds the search to it on the controller's clock.
