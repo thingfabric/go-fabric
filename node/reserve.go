@@ -582,8 +582,9 @@ func (a *Aggregator) servedKeys() map[string]struct{} {
 	served := map[string]struct{}{}
 	for _, part := range a.parts {
 		for _, ep := range part.eps {
-			for _, e := range surfaceEntries(ep) {
-				served[e.key] = struct{}{}
+			entries := surfaceEntries(ep)
+			for i := range entries {
+				served[entries[i].key] = struct{}{}
 			}
 		}
 	}
