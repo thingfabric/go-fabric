@@ -2424,7 +2424,7 @@
   },
   {
     "file": "controller/code.go",
-    "line": 56,
+    "line": 69,
     "citation": "PairingCodeSchema.ts:330-345",
     "resolved": "packages/types/src/schema/PairingCodeSchema.ts",
     "at": "db021da0",

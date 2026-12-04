@@ -308,7 +308,9 @@ step 3: the same attestation policy (`OnAttestationFailure`, the zero value
 rejects), the same progress reports with `Discovery` 2.1 skipped, the same
 diagnostic trace and `pair.failures`. The device names how it is reached,
 so `PairOptions.BLE` and `PairOptions.Address` are `ErrConfiguration`, as
-is a device without an address.
+is a device without an address. An invalid passcode is `ErrConfiguration`
+too; `controller.ValidatePasscode(passcode)` gives the same error up front,
+so a host can refuse the passcode before it searches for the device.
 
 `CommissionOptions` decides the rest:
 
