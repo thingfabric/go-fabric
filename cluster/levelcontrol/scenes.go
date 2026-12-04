@@ -105,8 +105,7 @@ func (s *Server) MatterApplySceneValues(ctx context.Context, values map[uint32]u
 		s.cmd.Lock()
 		defer s.cmd.Unlock()
 	}
-	before := s.levelNow()
-	if before.known && before.level == level {
+	if now, known := s.sourceLevel(); known && now == level {
 		return
 	}
 	if s.engine != nil {
@@ -115,8 +114,7 @@ func (s *Server) MatterApplySceneValues(ctx context.Context, values map[uint32]u
 			tenths := float64(transitionMs) / 100
 			rateFrom = func(current float64) float64 { return (float64(level) - current) / tenths * 10 }
 		}
-		// Each change of CurrentLevel advanced the DataVersion
-		// ([Server.observeLevel]).
+		// Each change of CurrentLevel is reported ([Server.observeLevel]).
 		if err := s.transition(ctx, float64(level), 0, rateFrom, false, OptionExecuteIfOff); err == nil {
 			s.invalidateScenes()
 		}
@@ -135,5 +133,4 @@ func (s *Server) MatterApplySceneValues(ctx context.Context, values map[uint32]u
 	}
 	s.observeLevel(contract.OriginCommand)
 	s.invalidateScenes()
-	s.bumpIfMoved(before)
 }

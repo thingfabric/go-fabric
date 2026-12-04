@@ -22,7 +22,6 @@ package modeselect
 import (
 	"context"
 	"fmt"
-	"sync"
 
 	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -151,23 +150,6 @@ type Server struct {
 	// the ModeSource through [modeSource] and carries the typed server's
 	// command path ([specserver.InvokeHeld], decision 154).
 	held specserver.SelfHeld
-
-	embedded cluster.DataVersionTracker
-	// noteMu guards noted and makes a notification's count, the mode it
-	// read and its advance of the DataVersion one step.
-	noteMu sync.Mutex
-	// noted is the last host notification [Server.OnMatterValueChanged]
-	// advanced the DataVersion for — their count and the mode it read —,
-	// against which a ChangeToMode's change is compared.
-	noted modeReading
-}
-
-// modeReading is CurrentMode as the source reports it and the count of
-// host notifications that had advanced the DataVersion before it was read
-// ([Server.noted]).
-type modeReading struct {
-	mode     uint8
-	notified uint64
 }
 
 // Compile-time assertions.
@@ -238,15 +220,8 @@ var (
 	_ specserver.BeforeWriteSetter = (*Server)(nil)
 )
 
-// tracker returns the server's DataVersion counter.
-func (s *Server) tracker() *cluster.DataVersionTracker {
-	return &s.embedded
-}
-
 // OnMatterValueChanged implements [contract.ChangeNotifier] by
-// forwarding the host port's own notifier, bumping the DataVersion
-// before each fire so the report the bridge ships carries the
-// post-change version. CurrentMode carries quality N
+// forwarding the host port's own notifier. CurrentMode carries quality N
 // (mode-select-cluster.element.ts:42) and is the one attribute this
 // server reports; without this hop a mode the device changed by itself
 // would reach a controller only on its next read. Mirrors the
@@ -259,11 +234,6 @@ func (s *Server) OnMatterValueChanged(cb func()) (unsubscribe func()) {
 		return func() {}
 	}
 	return n.OnMatterValueChanged(func() {
-		mode := s.src.CurrentMode()
-		s.noteMu.Lock()
-		s.noted = modeReading{mode, s.noted.notified + 1}
-		s.tracker().Bump()
-		s.noteMu.Unlock()
 		if cb != nil {
 			cb()
 		}
@@ -397,38 +367,15 @@ func (s *Server) changeToMode(ctx context.Context, fields any) (any, error) {
 			fmt.Sprintf("modeselect: mode %d provided in NewMode is not supported", req.NewMode),
 		}
 	}
-	// The count first, then the mode: a notification between the two is
-	// one the reading may already show, compared below with its value.
-	s.noteMu.Lock()
-	notified := s.noted.notified
-	s.noteMu.Unlock()
-	before := modeReading{s.src.CurrentMode(), notified}
 	if err := s.src.ChangeToMode(ctx, req.NewMode); err != nil {
-		// Deliberately no version bump: the device refused, so nothing
-		// a subscriber caches has changed.
+		// The device refused: nothing a subscriber caches has changed.
 		return nil, fmt.Errorf("modeselect: ChangeToMode: %w", err)
 	}
-	// The version advances only when CurrentMode changed. Mirrors matter.js
-	// packages/node/src/behaviors/mode-select/ModeSelectServer.ts:66-70 at
-	// db021da0 (changeToMode writes state.currentMode) under
-	// packages/node/src/behavior/state/managed/Datasource.ts:1456-1457 and
-	// :1476-1480 (#noteIfChanged returns for an equal value). The command
-	// is one commit, one advance, when CurrentMode now differs from the
-	// mode last served under a version of its own: the mode the last host
-	// notification since before read — that notification advanced the
-	// version for it —, or before's when none fired. A notification that
-	// fired before the port changed the mode, for a change of something
-	// else, leaves the change to this advance.
-	mode := s.src.CurrentMode()
-	s.noteMu.Lock()
-	last := before
-	if s.noted.notified != before.notified {
-		last = s.noted
-	}
-	if mode != last.mode {
-		s.tracker().Bump()
-	}
-	s.noteMu.Unlock()
+	// The server keeps no DataVersion and reports nothing itself: the
+	// host's notifier reports CurrentMode ([Server.OnMatterValueChanged]),
+	// and the bridge compares the cluster before and after the command
+	// and advances the endpoint's DataVersion once when CurrentMode moved
+	// (bridge reportInvokeChanges).
 	return nil, nil
 }
 

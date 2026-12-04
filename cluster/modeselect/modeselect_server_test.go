@@ -185,7 +185,9 @@ func TestChangeToModeReachesThePort(t *testing.T) {
 			t.Parallel()
 			src := coffeeSource()
 			srv := modeselect.NewServer(modeselect.Config{Source: src})
-			before := modeselect.DataVersionOf(srv)
+			if got := currentMode(srv); got != uint8(2) {
+				t.Fatalf("CurrentMode %v before the command, want 2", got)
+			}
 
 			resp, err := srv.MatterInvoke(context.Background(), modeselect.CmdChangeToMode, tc.fields)
 			if err != nil {
@@ -197,8 +199,8 @@ func TestChangeToModeReachesThePort(t *testing.T) {
 			if !reflect.DeepEqual(src.changed, []uint8{1}) {
 				t.Errorf("port saw %v, want [1]", src.changed)
 			}
-			if got := modeselect.DataVersionOf(srv); got == before {
-				t.Errorf("DataVersion stayed %d across a successful ChangeToMode", got)
+			if got := currentMode(srv); got != uint8(1) {
+				t.Errorf("CurrentMode %v after a successful ChangeToMode to 1", got)
 			}
 		})
 	}
@@ -325,30 +327,30 @@ func (n *notifyingSource) OnMatterValueChanged(cb func()) func() {
 	return func() { n.unsub++ }
 }
 
-// TestChangeToModeOfTheCurrentModeLeavesTheDataVersion: a ChangeToMode
-// to the mode the device is in changes no attribute and leaves the
-// DataVersion; one to another mode advances it once. Mirrors matter.js
-// packages/node/src/behaviors/mode-select/ModeSelectServer.ts:66-70 at
-// db021da0 (changeToMode writes state.currentMode) under
-// packages/node/src/behavior/state/managed/Datasource.ts:1456-1457 and
-// :1476-1480 (#noteIfChanged returns for an equal value; the version
-// advances only when the commit changed something).
-func TestChangeToModeOfTheCurrentModeLeavesTheDataVersion(t *testing.T) {
+// TestChangeToModeOfTheCurrentModeChangesNothing: a ChangeToMode to the
+// mode the device is in leaves CurrentMode; one to another mode serves the
+// new mode. The bridge's before/after comparison of the command then
+// advances the endpoint's DataVersion only for the second. Mirrors
+// matter.js packages/node/src/behaviors/mode-select/ModeSelectServer.ts:66-70
+// at db021da0 (changeToMode writes state.currentMode) under
+// packages/node/src/behavior/state/managed/Datasource.ts:1476-1480
+// (#noteIfChanged returns for an equal value).
+func TestChangeToModeOfTheCurrentModeChangesNothing(t *testing.T) {
 	t.Parallel()
 	src := coffeeSource()
 	srv := modeselect.NewServer(modeselect.Config{Source: src})
-	before := modeselect.DataVersionOf(srv)
+	before := currentMode(srv)
 	if _, err := srv.MatterInvoke(t.Context(), modeselect.CmdChangeToMode, modeselect.ChangeToModeRequest{NewMode: src.current}); err != nil {
 		t.Fatal(err)
 	}
-	if got := modeselect.DataVersionOf(srv); got != before {
-		t.Errorf("ChangeToMode to the current mode moved the DataVersion %d -> %d", before, got)
+	if got := currentMode(srv); got != before {
+		t.Errorf("ChangeToMode to the current mode moved CurrentMode %v -> %v", before, got)
 	}
 	if _, err := srv.MatterInvoke(t.Context(), modeselect.CmdChangeToMode, modeselect.ChangeToModeRequest{NewMode: 1}); err != nil {
 		t.Fatal(err)
 	}
-	if got := modeselect.DataVersionOf(srv); got != before+1 {
-		t.Errorf("ChangeToMode to another mode moved the DataVersion %d -> %d, want +1", before, got)
+	if got := currentMode(srv); got != uint8(1) {
+		t.Errorf("ChangeToMode to another mode moved CurrentMode %v -> %v, want 1", before, got)
 	}
 }
 
@@ -366,15 +368,14 @@ func (n notifyingInCommand) ChangeToMode(ctx context.Context, mode uint8) error 
 	return nil
 }
 
-// TestChangeToModeAdvancesTheDataVersionOnceWithTheHostsNotification: a
-// ChangeToMode is one commit, one advance of the DataVersion — whether
-// the host's notifier reports the change while the command runs or not.
-// Mirrors matter.js
+// TestChangeToModeServesTheNewModeWithTheHostsNotification: a ChangeToMode
+// serves the new mode, and the server forwards the host's notification
+// exactly as often as the host fires it — once when it reports the change
+// while the command runs, not at all when it stays silent; the server adds
+// no report of its own. Mirrors matter.js
 // packages/node/src/behaviors/mode-select/ModeSelectServer.ts:66-70 at
-// db021da0 (changeToMode assigns state.currentMode once) under
-// packages/node/src/behavior/state/managed/Datasource.ts:1456-1457 (the
-// commit advances the version once `if (changes)`).
-func TestChangeToModeAdvancesTheDataVersionOnceWithTheHostsNotification(t *testing.T) {
+// db021da0 (changeToMode assigns state.currentMode once).
+func TestChangeToModeServesTheNewModeWithTheHostsNotification(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
 		name      string
@@ -389,12 +390,14 @@ func TestChangeToModeAdvancesTheDataVersionOnceWithTheHostsNotification(t *testi
 			srv := modeselect.NewServer(modeselect.Config{Source: tc.src})
 			fired := 0
 			defer srv.OnMatterValueChanged(func() { fired++ })()
-			before := modeselect.DataVersionOf(srv)
+			if got := currentMode(srv); got != uint8(2) {
+				t.Fatalf("CurrentMode %v before the command, want 2", got)
+			}
 			if _, err := srv.MatterInvoke(t.Context(), modeselect.CmdChangeToMode, modeselect.ChangeToModeRequest{NewMode: 1}); err != nil {
 				t.Fatal(err)
 			}
-			if got := modeselect.DataVersionOf(srv) - before; got != 1 {
-				t.Errorf("ChangeToMode to another mode moved the DataVersion by %d, want 1", got)
+			if got := currentMode(srv); got != uint8(1) {
+				t.Errorf("ChangeToMode to another mode serves CurrentMode %v, want 1", got)
 			}
 			if fired != tc.wantFired {
 				t.Errorf("the subscriber fired %d times, want %d", fired, tc.wantFired)
@@ -414,74 +417,47 @@ func (n earlyNotifying) ChangeToMode(ctx context.Context, mode uint8) error {
 	return n.fakeSource.ChangeToMode(ctx, mode)
 }
 
-// readNotifying is a device that changes its mode by itself to 0, and
-// notifies, while the server reads the mode a command starts from; the
-// command's own change is silent.
-type readNotifying struct {
-	*notifyingSource
-	pending *bool // the device's own change is still to come
-}
-
-func (n readNotifying) CurrentMode() uint8 {
-	if *n.pending && n.cb != nil {
-		*n.pending = false
-		n.current = 0
-		n.cb()
-	}
-	return n.fakeSource.CurrentMode()
-}
-
-// TestChangeToModeServesEveryModeUnderItsOwnDataVersion: no two modes are
-// served under one DataVersion, whenever the host's notifier fires while a
-// ChangeToMode runs — after the change, before it for a change of
-// something else, or for a change of the device's own while the server
-// reads the mode the command starts from. A notification advances the
-// version for the value it saw; the command advances it once more when
-// the mode differs from that value. Mirrors matter.js
-// packages/node/src/behaviors/mode-select/ModeSelectServer.ts:66-70 at
-// db021da0 (changeToMode writes state.currentMode) under
-// packages/node/src/behavior/state/managed/Datasource.ts:1456-1457 (each
-// commit that changed a value advances the version).
-func TestChangeToModeServesEveryModeUnderItsOwnDataVersion(t *testing.T) {
+// TestChangeToModeServesEveryModeOnItsOwn: every mode the device takes on
+// while a ChangeToMode runs is reported through the host's notifier or
+// read on its own, whenever the notifier fires — after the change, or
+// before it for a change of something else — so the bridge, which
+// advances the endpoint's DataVersion for each report and for the
+// command, never serves two modes under one DataVersion.
+func TestChangeToModeServesEveryModeOnItsOwn(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
-		name string
-		src  func(*notifyingSource) modeselect.ModeSource
+		name     string
+		src      func(*notifyingSource) modeselect.ModeSource
+		reported []any // CurrentMode as served at each notification
 	}{
-		{"the notifier reports the change", func(n *notifyingSource) modeselect.ModeSource { return notifyingInCommand{n} }},
-		{"the notifier fires before the change", func(n *notifyingSource) modeselect.ModeSource { return earlyNotifying{n} }},
-		{"the device changes while the command reads its mode", func(n *notifyingSource) modeselect.ModeSource {
-			pending := true
-			return readNotifying{n, &pending}
-		}},
+		{"the notifier reports the change", func(n *notifyingSource) modeselect.ModeSource { return notifyingInCommand{n} }, []any{uint8(1)}},
+		{"the notifier fires before the change", func(n *notifyingSource) modeselect.ModeSource { return earlyNotifying{n} }, []any{uint8(2)}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			srv := modeselect.NewServer(modeselect.Config{Source: tc.src(&notifyingSource{fakeSource: coffeeSource()})})
-			type served struct {
-				version uint32
-				mode    any
+			if got := currentMode(srv); got != uint8(2) {
+				t.Fatalf("CurrentMode %v before the command, want 2", got)
 			}
-			now := func() served {
-				v, _ := srv.MatterRead(modeselect.AttrCurrentMode)
-				return served{modeselect.DataVersionOf(srv), v}
-			}
-			seen := []served{now()}
-			defer srv.OnMatterValueChanged(func() { seen = append(seen, now()) })()
+			var reported []any
+			defer srv.OnMatterValueChanged(func() { reported = append(reported, currentMode(srv)) })()
 			if _, err := srv.MatterInvoke(t.Context(), modeselect.CmdChangeToMode, modeselect.ChangeToModeRequest{NewMode: 1}); err != nil {
 				t.Fatal(err)
 			}
-			final := now()
-			if final.mode != uint8(1) {
-				t.Fatalf("CurrentMode is %v, want 1", final.mode)
+			if got := currentMode(srv); got != uint8(1) {
+				t.Fatalf("CurrentMode is %v, want 1", got)
 			}
-			for _, s := range seen {
-				if s.version == final.version && s.mode != final.mode {
-					t.Errorf("CurrentMode %v and %v were both served under DataVersion %d", s.mode, final.mode, final.version)
-				}
+			if !reflect.DeepEqual(reported, tc.reported) {
+				t.Errorf("the notifications served CurrentMode %v, want %v", reported, tc.reported)
 			}
 		})
 	}
+}
+
+// currentMode is CurrentMode as srv serves it.
+func currentMode(srv *modeselect.Server) any {
+	v, _ := srv.MatterRead(modeselect.AttrCurrentMode)
+	return v
 }
 
 // TestDeviceSideChangeReachesSubscribers pins the change hop: a mode the
@@ -494,7 +470,9 @@ func TestDeviceSideChangeReachesSubscribers(t *testing.T) {
 
 	src := &notifyingSource{fakeSource: coffeeSource()}
 	srv := modeselect.NewServer(modeselect.Config{Source: src})
-	before := modeselect.DataVersionOf(srv)
+	if got := currentMode(srv); got != uint8(2) {
+		t.Fatalf("CurrentMode %v before the change, want 2", got)
+	}
 
 	fired := 0
 	unsub := srv.OnMatterValueChanged(func() { fired++ })
@@ -507,8 +485,8 @@ func TestDeviceSideChangeReachesSubscribers(t *testing.T) {
 	if fired != 1 {
 		t.Errorf("subscriber fired %d times, want 1", fired)
 	}
-	if got := modeselect.DataVersionOf(srv); got == before {
-		t.Errorf("DataVersion stayed %d across a device-side mode change", got)
+	if got := currentMode(srv); got != uint8(1) {
+		t.Errorf("CurrentMode %v after a device-side change to 1", got)
 	}
 	unsub()
 	if src.unsub != 1 {

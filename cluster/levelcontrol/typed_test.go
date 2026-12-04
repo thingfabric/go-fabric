@@ -224,9 +224,10 @@ func TestHeldTypedHandleEmitOnWrite(t *testing.T) {
 		attr uint32
 		v    any
 	}{{lvldef.AttrOnLevel, uint64(60)}, {lvldef.AttrOptions, uint64(0)}} {
-		before := levelcontrol.DataVersionOf(srv)
-		if changed, err := srv.MatterWriteChanged(ctx, w.attr, w.v); err != nil || changed || levelcontrol.DataVersionOf(srv) != before {
-			t.Errorf("held 0x%04X: changed %v err %v version %d → %d", w.attr, changed, err, before, levelcontrol.DataVersionOf(srv))
+		e := serve(t, srv)
+		before := e.version()
+		if changed, err := e.write(ctx, w.attr, w.v); err != nil || changed || e.version() != before {
+			t.Errorf("held 0x%04X: changed %v err %v version %d → %d", w.attr, changed, err, before, e.version())
 		}
 	}
 	if calls != 0 {
@@ -244,14 +245,14 @@ func TestPortServerDoesNotHoldCurrentLevel(t *testing.T) {
 	}
 }
 
-// TestSetAttributesAdvancesTheDataVersionOncePerChange: a host set is one
-// commit — it advances the DataVersion once however many attributes it
-// changed, and not at all when it changed none; an attribute set to the
-// value it holds is not reported. Mirrors matter.js
-// packages/node/src/behavior/state/managed/Datasource.ts:1456-1457 at
-// db021da0 (the version advances once `if (changes)`) and :1476-1481
-// (#noteIfChanged notes nothing for an equal value).
-func TestSetAttributesAdvancesTheDataVersionOncePerChange(t *testing.T) {
+// TestSetAttributesReportsWhatChanged: a host set stores every attribute
+// it names and reports the ones it changed — the attributes other than
+// CurrentLevel in one change report, CurrentLevel in one of its own — and
+// nothing when it changed none; an attribute set to the value it holds is
+// not reported. Mirrors matter.js
+// packages/node/src/behavior/state/managed/Datasource.ts:1476-1481 at
+// db021da0 (#noteIfChanged notes nothing for an equal value).
+func TestSetAttributesReportsWhatChanged(t *testing.T) {
 	t.Parallel()
 	for _, managed := range []bool{false, true} {
 		t.Run(fmt.Sprintf("ManageTransitions=%v", managed), func(t *testing.T) {
@@ -266,15 +267,17 @@ func TestSetAttributesAdvancesTheDataVersionOncePerChange(t *testing.T) {
 			}
 			var mu sync.Mutex
 			var reported []uint32
+			var reports int
 			defer srv.OnAttributeChange(func(c contract.Change) {
 				mu.Lock()
 				reported = append(reported, c.Attributes...)
+				reports++
 				mu.Unlock()
 			})()
 			for _, c := range []struct {
 				name     string
 				set      map[uint32]any
-				want     uint32
+				reports  int // change reports the set makes
 				reported []uint32
 			}{
 				{"CurrentLevel alone", map[uint32]any{levelcontrol.AttrCurrentLevel: uint8(20)}, 1, []uint32{levelcontrol.AttrCurrentLevel}},
@@ -282,7 +285,7 @@ func TestSetAttributesAdvancesTheDataVersionOncePerChange(t *testing.T) {
 				{
 					"CurrentLevel and OnLevel",
 					map[uint32]any{levelcontrol.AttrCurrentLevel: uint8(30), levelcontrol.AttrOnLevel: uint8(60)},
-					1,
+					2,
 					[]uint32{levelcontrol.AttrOnLevel, levelcontrol.AttrCurrentLevel},
 				},
 				{"the same two again", map[uint32]any{levelcontrol.AttrCurrentLevel: uint8(30), levelcontrol.AttrOnLevel: uint8(60)}, 0, nil},
@@ -298,18 +301,22 @@ func TestSetAttributesAdvancesTheDataVersionOncePerChange(t *testing.T) {
 				},
 			} {
 				mu.Lock()
-				reported = nil
+				reported, reports = nil, 0
 				mu.Unlock()
-				before := levelcontrol.DataVersionOf(srv)
 				if err := srv.SetAttributes(c.set); err != nil {
 					t.Fatalf("%s: %v", c.name, err)
 				}
-				if got := levelcontrol.DataVersionOf(srv) - before; got != c.want {
-					t.Errorf("%s moved the DataVersion by %d, want %d", c.name, got, c.want)
+				for id, v := range c.set {
+					if got := servedValue(srv, id); got != v {
+						t.Errorf("%s: 0x%04X serves %v (%T), want %v", c.name, id, got, got, v)
+					}
 				}
 				mu.Lock()
-				got := slices.Clone(reported)
+				got, n := slices.Clone(reported), reports
 				mu.Unlock()
+				if n != c.reports {
+					t.Errorf("%s made %d change reports, want %d", c.name, n, c.reports)
+				}
 				if !slices.Equal(got, c.reported) {
 					t.Errorf("%s reported %v, want %v", c.name, got, c.reported)
 				}
@@ -319,3 +326,19 @@ func TestSetAttributesAdvancesTheDataVersionOncePerChange(t *testing.T) {
 }
 
 func ptr[T any](v T) *T { return &v }
+
+// servedValue is attribute id as srv serves it, a nullable level as a
+// uint8 or nil and Options as its uint8 bits, the form a set names it in.
+func servedValue(srv *levelcontrol.Server, id uint32) any {
+	v, _ := srv.MatterRead(id)
+	switch x := v.(type) {
+	case *uint8:
+		if x == nil {
+			return nil
+		}
+		return *x
+	case lvldef.OptionsBitmap:
+		return uint8(x)
+	}
+	return v
+}

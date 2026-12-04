@@ -507,8 +507,10 @@ reconcile's differences, F-db91886c-5, in
 c26625dfa; connectedhomeip at 6170af84 where an entry names it. Closed
 entries move to `matter_behaviour_findings_closed.md`, same section.
 
-None open: F-db91886c-8 closed 2026-11-28; F-db91886c-9, found and closed in
+F-db91886c-8 closed 2026-11-28; F-db91886c-9, found and closed in
 #654 on 2026-11-29, went to the closed register directly.
+
+- **F-db91886c-10: one host `SetAttributes` of LevelControl advances the DataVersion once per change report, not once per set.** matter.js advances the version once per commit that changed any value: `#computeStoredChanges` notes every changed property and then calls `this.#internals.advanceVersion()` once (`packages/node/src/behavior/state/managed/Datasource.ts:1672-1674`; `advanceVersion` increments by one, `:856-865`). Here a held LevelControl server's `SetAttributes` of CurrentLevel and OnLevel together (`cluster/levelcontrol/typed.go:44`) makes two change reports (pinned by `TestSetAttributesReportsWhatChanged`, `cluster/levelcontrol/typed_test.go:285-289`), and on a bridged endpoint the cluster's DataVersion advances by 2, the throttle's later report adding nothing — measured by `TestLevelControlSetAttributesAdvancesPerReport` (`bridge/levelcontrol_set_attributes_version_test.go`), which pins the 2 as current behaviour, with and without ManageTransitions; either attribute alone advances it by 1. Which bridge path makes each advance (`Bridge.quieterChanged`, `bridge/subscribe.go:2806`, or the plain change listener) is unverified. Go lines at 2d6961dca. Found in the review of #690 (M1).
 
 ## Tier 3 — LOW
 

@@ -30,8 +30,3 @@ func WireOf(req any) any {
 		return req
 	}
 }
-
-// DataVersionOf is the server's internal data version, the cadence the
-// tests pin; no production reader remains since MatterDataVersion went
-// (#682).
-func DataVersionOf(s *Server) uint32 { return s.tracker().Current() }

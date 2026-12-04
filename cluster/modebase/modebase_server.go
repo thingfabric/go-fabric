@@ -442,12 +442,11 @@ func checkDeviceEnergyManagement(modes []ModeOption) error {
 type Server struct {
 	cluster.AttributeChanges
 	specserver.SelfHeld
-	k        kind
-	inst     *specserver.Elements
-	srv      *specserver.Server
-	embedded cluster.DataVersionTracker
-	changer  ModeChanger
-	modes    []ModeOption
+	k       kind
+	inst    *specserver.Elements
+	srv     *specserver.Server
+	changer ModeChanger
+	modes   []ModeOption
 
 	// cmd serialises ChangeToMode: the read of CurrentMode, its checks,
 	// the host's change and the store are one step (R2-P6-conc-1414).
@@ -639,10 +638,6 @@ func sameTagSet(a, b []ModeTag) bool {
 
 func (s *Server) supports(mode uint8) bool {
 	return slices.ContainsFunc(s.modes, func(m ModeOption) bool { return m.Mode == mode })
-}
-
-func (s *Server) tracker() *cluster.DataVersionTracker {
-	return &s.embedded
 }
 
 // Revision returns the cluster revision of the generated definition.
@@ -872,7 +867,6 @@ func (s *Server) setCurrent(origin contract.Origin, mode uint8) {
 	}
 	s.current = mode
 	s.mu.Unlock()
-	s.tracker().Bump()
 	s.NotifyFrom(origin, AttrCurrentMode)
 }
 
