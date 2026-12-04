@@ -10,7 +10,7 @@ import (
 	"testing"
 
 	doorlockcluster "thingfabric.dev/go-fabric/cluster/lock"
-	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/cluster/wire"
 	"thingfabric.dev/go-fabric/im"
 	matterparity "thingfabric.dev/go-fabric/parity"
@@ -269,8 +269,8 @@ func TestParityMatterJS_DoorLock_OperatingModeWritable(t *testing.T) {
 			t.Errorf("write OperatingMode=%d: %v, want ConstraintError", mode, err)
 		}
 	}
-	if err := srv.MatterWrite(ctx, wire.DoorLockAttrLockState, uint8(1)); spec.StatusOf(err) != im.StatusUnsupportedWrite {
-		t.Errorf("LockState write: status %v (%v), want %v", spec.StatusOf(err), err, im.StatusUnsupportedWrite)
+	if err := srv.MatterWrite(ctx, wire.DoorLockAttrLockState, uint8(1)); specserver.StatusOf(err) != im.StatusUnsupportedWrite {
+		t.Errorf("LockState write: status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusUnsupportedWrite)
 	}
 	if err := srv.MatterWrite(ctx, wire.DoorLockAttrOperatingMode, "normal"); err == nil {
 		t.Error("a non-numeric OperatingMode was accepted")

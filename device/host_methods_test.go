@@ -35,7 +35,6 @@ import (
 	"thingfabric.dev/go-fabric/cluster/pump"
 	"thingfabric.dev/go-fabric/cluster/sensing"
 	"thingfabric.dev/go-fabric/cluster/servicearea"
-	"thingfabric.dev/go-fabric/cluster/spec"
 	h_login "thingfabric.dev/go-fabric/cluster/spec/accountlogin"
 	h_acf "thingfabric.dev/go-fabric/cluster/spec/activatedcarbonfiltermonitoring"
 	h_acs "thingfabric.dev/go-fabric/cluster/spec/ambientcontextsensing"
@@ -116,6 +115,7 @@ import (
 	h_wifi "thingfabric.dev/go-fabric/cluster/spec/wifinetworkmanagement"
 	h_wc "thingfabric.dev/go-fabric/cluster/spec/windowcovering"
 	h_zm "thingfabric.dev/go-fabric/cluster/spec/zonemanagement"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	switchserver "thingfabric.dev/go-fabric/cluster/switch"
 	"thingfabric.dev/go-fabric/cluster/thermo"
 	"thingfabric.dev/go-fabric/cluster/threadbr"
@@ -176,8 +176,8 @@ var hostCases = map[uint32]hostCase{
 	}},
 	h_color.ClusterID:  {kit: kitOf[*light.ColorControlServer](), covered: []string{"Color", "Set", "SetColorWriter", "SetScenes", "SetWriter", "SyncColorTemperatureWithLevel"}},
 	h_eco.ClusterID:    {kit: kitOf[*core.EcosystemInformation](), host: hostOf[h_eco.Host](h_eco.Wrap)},
-	h_fixed.ClusterID:  {kit: kitOf[*spec.Server]()},
-	h_user.ClusterID:   {kit: kitOf[*spec.Server]()},
+	h_fixed.ClusterID:  {kit: kitOf[*specserver.Server]()},
+	h_user.ClusterID:   {kit: kitOf[*specserver.Server]()},
 	h_fan.ClusterID:    {kit: kitOf[*fan.Server]()},
 	h_wifi.ClusterID:   {kit: kitOf[*netinfra.WiFiManagementServer](), host: hostOf[h_wifi.Host](h_wifi.Wrap), covered: []string{"HasNetworkCredentials", "SSID"}},
 	h_tdir.ClusterID:   {kit: kitOf[*netinfra.ThreadDirectoryServer](), host: hostOf[h_tdir.Host](h_tdir.Wrap), covered: []string{"SetPreferredExtendedPanID"}},
@@ -321,11 +321,11 @@ var typedLayer = []reflect.Type{
 	reflect.TypeFor[contract.SwitchPositionSink](),
 	reflect.TypeFor[contract.IdentifyHandler](),
 	reflect.TypeFor[contract.EndpointSource](),
-	reflect.TypeFor[spec.AttributeSetter](),
-	reflect.TypeFor[spec.CommandRegistrar](),
-	reflect.TypeFor[spec.EventEmitting](),
-	reflect.TypeFor[spec.BeforeWriteSetter](),
-	reflect.TypeFor[spec.ChangeMarker](),
+	reflect.TypeFor[specserver.AttributeSetter](),
+	reflect.TypeFor[specserver.CommandRegistrar](),
+	reflect.TypeFor[specserver.EventEmitting](),
+	reflect.TypeFor[specserver.BeforeWriteSetter](),
+	reflect.TypeFor[specserver.ChangeMarker](),
 }
 
 // kitMethods are the exported methods of a kit server beyond the typed
@@ -333,7 +333,7 @@ var typedLayer = []reflect.Type{
 // its embedded types bring, and the
 // bridge's SetEndpoint.
 func kitMethods(kit, host reflect.Type) []string {
-	if kit == reflect.TypeFor[*spec.Server]() {
+	if kit == reflect.TypeFor[*specserver.Server]() {
 		return nil // the generated server, whose methods are the typed layer's
 	}
 	// SetEndpoint is the bridge's; EmitEvent the typed layer's

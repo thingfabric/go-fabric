@@ -26,6 +26,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/camera"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	zmdef "thingfabric.dev/go-fabric/cluster/spec/zonemanagement"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/node"
@@ -158,7 +159,7 @@ func TestParityMatterJS_ZoneManagementServerTest(t *testing.T) { //nolint:gocogn
 		// is the server's (ErrNotHeld), so no write can repeat an ID.
 		z, _ := createEndpoint(t, func(c *camera.ZonesConfig) { c.Zones = []camera.Zone{mjMfgZone} })
 		err := z.SetAttributes(map[uint32]any{zmdef.AttrZones: spec.List[camera.Zone]{mjMfgZone, userZone(1, mjPrivacy)}})
-		if !errors.Is(err, spec.ErrNotHeld) {
+		if !errors.Is(err, specserver.ErrNotHeld) {
 			t.Fatalf("SetAttributes(Zones): %v", err)
 		}
 		if !zonesEqual(z.ZoneList(), []camera.Zone{mjMfgZone}) {

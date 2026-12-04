@@ -13,7 +13,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/core"
-	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -89,8 +89,8 @@ func TestDiagLogs_InvokeUnknownCmdReturnsError(t *testing.T) {
 	ctx := context.Background()
 	for _, cmdID := range []uint32{0x01, 0x02, 0xFF} {
 		_, err := d.MatterInvoke(ctx, cmdID, nil)
-		if spec.StatusOf(err) != im.StatusUnsupportedCommand {
-			t.Errorf("MatterInvoke(0x%02X): status %v (%v), want %v", cmdID, spec.StatusOf(err), err, im.StatusUnsupportedCommand)
+		if specserver.StatusOf(err) != im.StatusUnsupportedCommand {
+			t.Errorf("MatterInvoke(0x%02X): status %v (%v), want %v", cmdID, specserver.StatusOf(err), err, im.StatusUnsupportedCommand)
 		}
 	}
 }
@@ -101,8 +101,8 @@ func TestDiagLogs_WriteReturnsError(t *testing.T) {
 	ctx := context.Background()
 	for _, attrID := range []uint32{0x0000, 0xFFFD, 0xBEEF} {
 		err := d.MatterWrite(ctx, attrID, nil)
-		if spec.StatusOf(err) != im.StatusUnsupportedAttribute {
-			t.Errorf("MatterWrite(0x%04X): status %v (%v), want %v", attrID, spec.StatusOf(err), err, im.StatusUnsupportedAttribute)
+		if specserver.StatusOf(err) != im.StatusUnsupportedAttribute {
+			t.Errorf("MatterWrite(0x%04X): status %v (%v), want %v", attrID, specserver.StatusOf(err), err, im.StatusUnsupportedAttribute)
 		}
 	}
 }

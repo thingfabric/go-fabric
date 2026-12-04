@@ -12,6 +12,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/servicearea"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	sa "thingfabric.dev/go-fabric/cluster/spec/servicearea"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -131,10 +132,10 @@ func TestSetAttributesRefusalsChangeNothing(t *testing.T) {
 	before := srv.MatterDataVersion()
 	areasBefore := read[spec.List[servicearea.Area]](t, srv, sa.AttrSupportedAreas)
 
-	if err := srv.SetAttributes(map[uint32]any{0xFFF0: uint32(1)}); !errors.Is(err, spec.ErrNotServed) {
+	if err := srv.SetAttributes(map[uint32]any{0xFFF0: uint32(1)}); !errors.Is(err, specserver.ErrNotServed) {
 		t.Errorf("unknown attribute: %v, want ErrNotServed", err)
 	}
-	if err := srv.SetAttributes(map[uint32]any{sa.AttrCurrentArea: "kitchen"}); !errors.Is(err, spec.ErrInvalidValue) {
+	if err := srv.SetAttributes(map[uint32]any{sa.AttrCurrentArea: "kitchen"}); !errors.Is(err, specserver.ErrInvalidValue) {
 		t.Errorf("CurrentArea of a string: %v, want ErrInvalidValue", err)
 	}
 	// The maps and areas are stored before the selection is refused.
@@ -179,7 +180,7 @@ func TestSetAttributesNeedsTheOptionalAttribute(t *testing.T) {
 	cfg.SupportedMaps = nil
 	cfg.SupportedAreas = []servicearea.Area{area(7, nil, "Kitchen")}
 	srv := newServer(t, cfg)
-	if err := srv.SetAttributes(map[uint32]any{sa.AttrProgress: []servicearea.Progress{{AreaId: 7}}}); !errors.Is(err, spec.ErrNotServed) {
+	if err := srv.SetAttributes(map[uint32]any{sa.AttrProgress: []servicearea.Progress{{AreaId: 7}}}); !errors.Is(err, specserver.ErrNotServed) {
 		t.Errorf("Progress without PROG: %v, want ErrNotServed", err)
 	}
 }
@@ -208,7 +209,7 @@ func TestHandleReplacesSelectAreas(t *testing.T) {
 	if _, err := srv.MatterInvoke(ctx, sa.CmdSelectAreas, sa.SelectAreasRequest{NewAreas: []uint32{7}}); err != nil || len(d.selections) != 1 {
 		t.Errorf("after nil: err %v, selections %v; want the server's own handling", err, d.selections)
 	}
-	if err := srv.Handle(0x42, func(context.Context, any) (any, error) { return nil, nil }); !errors.Is(err, spec.ErrNotAccepted) {
+	if err := srv.Handle(0x42, func(context.Context, any) (any, error) { return nil, nil }); !errors.Is(err, specserver.ErrNotAccepted) {
 		t.Errorf("Handle(0x42) = %v, want ErrNotAccepted", err)
 	}
 	_, err := srv.MatterInvoke(ctx, 0x42, nil)
@@ -222,7 +223,7 @@ func TestEmitRefusesEveryEvent(t *testing.T) {
 	t.Parallel()
 
 	srv := newServer(t, vacuum(&device{}))
-	if err := srv.EmitEvent(0, nil); !errors.Is(err, spec.ErrNotEmitted) {
+	if err := srv.EmitEvent(0, nil); !errors.Is(err, specserver.ErrNotEmitted) {
 		t.Errorf("EmitEvent = %v, want ErrNotEmitted", err)
 	}
 }

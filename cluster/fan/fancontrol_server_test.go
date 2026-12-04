@@ -12,8 +12,8 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/fan"
-	"thingfabric.dev/go-fabric/cluster/spec"
 	fandef "thingfabric.dev/go-fabric/cluster/spec/fancontrol"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	clusterwire "thingfabric.dev/go-fabric/cluster/wire"
 	"thingfabric.dev/go-fabric/im"
 )
@@ -356,7 +356,7 @@ func TestFanModeMustBeOfferedByTheSequence(t *testing.T) {
 			if slices.Contains(modes, m) {
 				want = im.StatusSuccess
 			}
-			if got := spec.StatusOf(err); got != want {
+			if got := specserver.StatusOf(err); got != want {
 				t.Errorf("sequence %d mode %d: status %v (%v), want %v", seq, m, got, err, want)
 			}
 		}

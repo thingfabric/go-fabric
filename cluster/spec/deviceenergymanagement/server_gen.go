@@ -10,6 +10,7 @@ import (
 	"errors"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 )
 
@@ -106,7 +107,7 @@ func StateFrom(values spec.Values) (state State, absent []uint32) {
 	return spec.StateFrom[State](Definition, values)
 }
 
-// AttributeValues implements spec.PatchValuer: the attributes p sets,
+// AttributeValues implements specserver.Patch: the attributes p sets,
 // by id, in their stored form — a list of a structure as its
 // spec.List — and nil for each id in Null.
 func (p Patch) AttributeValues() map[uint32]any {
@@ -142,12 +143,12 @@ func (p Patch) AttributeValues() map[uint32]any {
 }
 
 // Server is the typed DeviceEnergyManagement server over the cluster's server — the
-// generated spec.Server or a self-held one (Underlying) — with a typed
+// generated specserver.Server or a self-held one (Underlying) — with a typed
 // state, typed change reports, a write veto, typed command handlers and
 // typed events. It adds no behavior: each method reaches the server's
 // own. It is not a contract.ClusterServer: mount the underlying server,
 // not this one.
-type Server struct{ spec.Wrapper }
+type Server struct{ specserver.Wrapper }
 
 // Wrap returns srv as the typed server; nil for nil. A typed server is
 // no contract.ClusterServer, so it is never wrapped twice. Its
@@ -157,20 +158,20 @@ func Wrap(srv contract.ClusterServer) *Server { return WrapOn(srv, nil) }
 // WrapOn is Wrap with the queue the typed server's asynchronous
 // callbacks (OnChangedAsync) run on — a device's, which its typed
 // accessors pass; nil for a nil srv.
-func WrapOn(srv contract.ClusterServer, q spec.Queue) *Server {
+func WrapOn(srv contract.ClusterServer, q specserver.Queue) *Server {
 	if srv == nil {
 		return nil
 	}
-	return &Server{spec.NewWrapperOn(srv, q)}
+	return &Server{specserver.NewWrapperOn(srv, q)}
 }
 
 // Set applies p through the server's SetAttributes: every value is
-// checked, and all of them are stored or none; spec.ErrNotSettable for
+// checked, and all of them are stored or none; specserver.ErrNotSettable for
 // a server without one.
-func (s *Server) Set(p Patch) error { return spec.SetPatch(s.Underlying(), p) }
+func (s *Server) Set(p Patch) error { return specserver.SetPatch(s.Underlying(), p) }
 
 // Get returns the state, each attribute as the server reads it.
-func (s *Server) Get() State { return spec.StateOf[State](s.Underlying()) }
+func (s *Server) Get() State { return specserver.StateOf[State](s.Underlying()) }
 
 // OnChanged calls fn with the state and the change — the attributes
 // that changed and its origin (contract.Origin) — after each change the
@@ -178,16 +179,16 @@ func (s *Server) Get() State { return spec.StateOf[State](s.Underlying()) }
 // the write, command or Set that made it returns. It returns the
 // unsubscribe function.
 func (s *Server) OnChanged(fn func(state State, change contract.Change)) (unsubscribe func()) {
-	return spec.OnChangedOf(s.Underlying(), fn)
+	return specserver.OnChanged(s.Underlying(), fn)
 }
 
 // MarkChanged reports attributes the host computes on read (served from
-// a spec.Source, so no Set sees them change): the data version advances
-// and the change is reported (spec.Server.MarkChanged, which refuses an
+// a specserver.Source, so no Set sees them change): the data version advances
+// and the change is reported (specserver.Server.MarkChanged, which refuses an
 // empty list, an attribute not served and a changes-omitted or quieter
-// one); spec.ErrNoMarkChanged for a server that is no spec.ChangeMarker.
+// one); specserver.ErrNoMarkChanged for a server that is no specserver.ChangeMarker.
 func (s *Server) MarkChanged(attrIDs ...uint32) error {
-	return spec.MarkChangedOf(s.Underlying(), attrIDs...)
+	return specserver.MarkChanged(s.Underlying(), attrIDs...)
 }
 
 // OnChangedAsync is OnChanged with fn queued: the state and the change
@@ -197,138 +198,138 @@ func (s *Server) MarkChanged(attrIDs ...uint32) error {
 // device not added delivers nothing. It returns the unsubscribe
 // function.
 func (s *Server) OnChangedAsync(fn func(state State, change contract.Change)) (unsubscribe func()) {
-	return spec.OnChangedAsyncOf(s.Wrapper, fn)
+	return specserver.OnChangedAsync(s.Wrapper, fn)
 }
 
 // OnWrite installs fn as the host's veto of a controller's write
-// (spec.Server.SetBeforeWrite): next is the state with the written
+// (specserver.Server.SetBeforeWrite): next is the state with the written
 // value in place, attrID the attribute written. It runs behind the
 // server's own rules and its comparison with the held value, so a
 // write of the held value never reaches it. An error refuses the
 // write — with the IM status it carries, FAILURE otherwise — and nothing
 // is stored. nil removes the veto, never the server's own rule;
-// spec.ErrNoWriteVeto for a server that takes none. Declare.OnWrite is
+// specserver.ErrNoWriteVeto for a server that takes none. Declare.OnWrite is
 // the veto at construction; this setter changes it at run time.
 func (s *Server) OnWrite(fn func(ctx context.Context, next State, attrID uint32) error) error {
-	return spec.OnWriteOf(s.Underlying(), fn)
+	return specserver.OnWrite(s.Underlying(), fn)
 }
 
-// HandlePowerAdjustRequest registers fn for the PowerAdjustRequest command (spec.CommandRegistrar); nil
+// HandlePowerAdjustRequest registers fn for the PowerAdjustRequest command (specserver.CommandRegistrar); nil
 // hands the command back to the server — the generated server restores
 // the handler it was built with, a self-held one its own logic;
-// spec.ErrNoHandlers for a server that takes none. Declare.HandlePowerAdjustRequest is
+// specserver.ErrNoHandlers for a server that takes none. Declare.HandlePowerAdjustRequest is
 // the handler at construction; this setter changes it at run time.
 func (s *Server) HandlePowerAdjustRequest(fn func(ctx context.Context, req PowerAdjustRequestRequest) (struct{}, error)) error {
-	return spec.HandleOn(s.Underlying(), CmdPowerAdjustRequest, fn)
+	return specserver.Handle(s.Underlying(), CmdPowerAdjustRequest, fn)
 }
 
-// HandleCancelPowerAdjustRequest registers fn for the CancelPowerAdjustRequest command (spec.CommandRegistrar); nil
+// HandleCancelPowerAdjustRequest registers fn for the CancelPowerAdjustRequest command (specserver.CommandRegistrar); nil
 // hands the command back to the server — the generated server restores
 // the handler it was built with, a self-held one its own logic;
-// spec.ErrNoHandlers for a server that takes none. Declare.HandleCancelPowerAdjustRequest is
+// specserver.ErrNoHandlers for a server that takes none. Declare.HandleCancelPowerAdjustRequest is
 // the handler at construction; this setter changes it at run time.
 func (s *Server) HandleCancelPowerAdjustRequest(fn func(ctx context.Context, req CancelPowerAdjustRequestRequest) (struct{}, error)) error {
-	return spec.HandleOn(s.Underlying(), CmdCancelPowerAdjustRequest, fn)
+	return specserver.Handle(s.Underlying(), CmdCancelPowerAdjustRequest, fn)
 }
 
-// HandleStartTimeAdjustRequest registers fn for the StartTimeAdjustRequest command (spec.CommandRegistrar); nil
+// HandleStartTimeAdjustRequest registers fn for the StartTimeAdjustRequest command (specserver.CommandRegistrar); nil
 // hands the command back to the server — the generated server restores
 // the handler it was built with, a self-held one its own logic;
-// spec.ErrNoHandlers for a server that takes none. Declare.HandleStartTimeAdjustRequest is
+// specserver.ErrNoHandlers for a server that takes none. Declare.HandleStartTimeAdjustRequest is
 // the handler at construction; this setter changes it at run time.
 func (s *Server) HandleStartTimeAdjustRequest(fn func(ctx context.Context, req StartTimeAdjustRequestRequest) (struct{}, error)) error {
-	return spec.HandleOn(s.Underlying(), CmdStartTimeAdjustRequest, fn)
+	return specserver.Handle(s.Underlying(), CmdStartTimeAdjustRequest, fn)
 }
 
-// HandlePauseRequest registers fn for the PauseRequest command (spec.CommandRegistrar); nil
+// HandlePauseRequest registers fn for the PauseRequest command (specserver.CommandRegistrar); nil
 // hands the command back to the server — the generated server restores
 // the handler it was built with, a self-held one its own logic;
-// spec.ErrNoHandlers for a server that takes none. Declare.HandlePauseRequest is
+// specserver.ErrNoHandlers for a server that takes none. Declare.HandlePauseRequest is
 // the handler at construction; this setter changes it at run time.
 func (s *Server) HandlePauseRequest(fn func(ctx context.Context, req PauseRequestRequest) (struct{}, error)) error {
-	return spec.HandleOn(s.Underlying(), CmdPauseRequest, fn)
+	return specserver.Handle(s.Underlying(), CmdPauseRequest, fn)
 }
 
-// HandleResumeRequest registers fn for the ResumeRequest command (spec.CommandRegistrar); nil
+// HandleResumeRequest registers fn for the ResumeRequest command (specserver.CommandRegistrar); nil
 // hands the command back to the server — the generated server restores
 // the handler it was built with, a self-held one its own logic;
-// spec.ErrNoHandlers for a server that takes none. Declare.HandleResumeRequest is
+// specserver.ErrNoHandlers for a server that takes none. Declare.HandleResumeRequest is
 // the handler at construction; this setter changes it at run time.
 func (s *Server) HandleResumeRequest(fn func(ctx context.Context, req ResumeRequestRequest) (struct{}, error)) error {
-	return spec.HandleOn(s.Underlying(), CmdResumeRequest, fn)
+	return specserver.Handle(s.Underlying(), CmdResumeRequest, fn)
 }
 
-// HandleModifyForecastRequest registers fn for the ModifyForecastRequest command (spec.CommandRegistrar); nil
+// HandleModifyForecastRequest registers fn for the ModifyForecastRequest command (specserver.CommandRegistrar); nil
 // hands the command back to the server — the generated server restores
 // the handler it was built with, a self-held one its own logic;
-// spec.ErrNoHandlers for a server that takes none. Declare.HandleModifyForecastRequest is
+// specserver.ErrNoHandlers for a server that takes none. Declare.HandleModifyForecastRequest is
 // the handler at construction; this setter changes it at run time.
 func (s *Server) HandleModifyForecastRequest(fn func(ctx context.Context, req ModifyForecastRequestRequest) (struct{}, error)) error {
-	return spec.HandleOn(s.Underlying(), CmdModifyForecastRequest, fn)
+	return specserver.Handle(s.Underlying(), CmdModifyForecastRequest, fn)
 }
 
-// HandleRequestConstraintBasedForecast registers fn for the RequestConstraintBasedForecast command (spec.CommandRegistrar); nil
+// HandleRequestConstraintBasedForecast registers fn for the RequestConstraintBasedForecast command (specserver.CommandRegistrar); nil
 // hands the command back to the server — the generated server restores
 // the handler it was built with, a self-held one its own logic;
-// spec.ErrNoHandlers for a server that takes none. Declare.HandleRequestConstraintBasedForecast is
+// specserver.ErrNoHandlers for a server that takes none. Declare.HandleRequestConstraintBasedForecast is
 // the handler at construction; this setter changes it at run time.
 func (s *Server) HandleRequestConstraintBasedForecast(fn func(ctx context.Context, req RequestConstraintBasedForecastRequest) (struct{}, error)) error {
-	return spec.HandleOn(s.Underlying(), CmdRequestConstraintBasedForecast, fn)
+	return specserver.Handle(s.Underlying(), CmdRequestConstraintBasedForecast, fn)
 }
 
-// HandleCancelRequest registers fn for the CancelRequest command (spec.CommandRegistrar); nil
+// HandleCancelRequest registers fn for the CancelRequest command (specserver.CommandRegistrar); nil
 // hands the command back to the server — the generated server restores
 // the handler it was built with, a self-held one its own logic;
-// spec.ErrNoHandlers for a server that takes none. Declare.HandleCancelRequest is
+// specserver.ErrNoHandlers for a server that takes none. Declare.HandleCancelRequest is
 // the handler at construction; this setter changes it at run time.
 func (s *Server) HandleCancelRequest(fn func(ctx context.Context, req CancelRequestRequest) (struct{}, error)) error {
-	return spec.HandleOn(s.Underlying(), CmdCancelRequest, fn)
+	return specserver.Handle(s.Underlying(), CmdCancelRequest, fn)
 }
 
 // RecordPowerAdjustStart records the PowerAdjustStart event on the endpoint the server is mounted
-// on, through its EmitEvent (spec.EventEmitting):
-// spec.ErrNotMounted before the server knows its endpoint,
-// spec.ErrNoEvents for a server without EmitEvent.
+// on, through its EmitEvent (specserver.EventEmitting):
+// specserver.ErrNotMounted before the server knows its endpoint,
+// specserver.ErrNoEvents for a server without EmitEvent.
 func (s *Server) RecordPowerAdjustStart(data PowerAdjustStartEvent) error {
-	em, ok := s.Underlying().(spec.EventEmitting)
+	em, ok := s.Underlying().(specserver.EventEmitting)
 	if !ok {
-		return spec.ErrNoEvents
+		return specserver.ErrNoEvents
 	}
 	return em.EmitEvent(EventPowerAdjustStart, data)
 }
 
 // RecordPowerAdjustEnd records the PowerAdjustEnd event on the endpoint the server is mounted
-// on, through its EmitEvent (spec.EventEmitting):
-// spec.ErrNotMounted before the server knows its endpoint,
-// spec.ErrNoEvents for a server without EmitEvent.
+// on, through its EmitEvent (specserver.EventEmitting):
+// specserver.ErrNotMounted before the server knows its endpoint,
+// specserver.ErrNoEvents for a server without EmitEvent.
 func (s *Server) RecordPowerAdjustEnd(data PowerAdjustEndEvent) error {
-	em, ok := s.Underlying().(spec.EventEmitting)
+	em, ok := s.Underlying().(specserver.EventEmitting)
 	if !ok {
-		return spec.ErrNoEvents
+		return specserver.ErrNoEvents
 	}
 	return em.EmitEvent(EventPowerAdjustEnd, data)
 }
 
 // RecordPaused records the Paused event on the endpoint the server is mounted
-// on, through its EmitEvent (spec.EventEmitting):
-// spec.ErrNotMounted before the server knows its endpoint,
-// spec.ErrNoEvents for a server without EmitEvent.
+// on, through its EmitEvent (specserver.EventEmitting):
+// specserver.ErrNotMounted before the server knows its endpoint,
+// specserver.ErrNoEvents for a server without EmitEvent.
 func (s *Server) RecordPaused(data PausedEvent) error {
-	em, ok := s.Underlying().(spec.EventEmitting)
+	em, ok := s.Underlying().(specserver.EventEmitting)
 	if !ok {
-		return spec.ErrNoEvents
+		return specserver.ErrNoEvents
 	}
 	return em.EmitEvent(EventPaused, data)
 }
 
 // RecordResumed records the Resumed event on the endpoint the server is mounted
-// on, through its EmitEvent (spec.EventEmitting):
-// spec.ErrNotMounted before the server knows its endpoint,
-// spec.ErrNoEvents for a server without EmitEvent.
+// on, through its EmitEvent (specserver.EventEmitting):
+// specserver.ErrNotMounted before the server knows its endpoint,
+// specserver.ErrNoEvents for a server without EmitEvent.
 func (s *Server) RecordResumed(data ResumedEvent) error {
-	em, ok := s.Underlying().(spec.EventEmitting)
+	em, ok := s.Underlying().(specserver.EventEmitting)
 	if !ok {
-		return spec.ErrNoEvents
+		return specserver.ErrNoEvents
 	}
 	return em.EmitEvent(EventResumed, data)
 }
@@ -434,8 +435,8 @@ func (Declare) ClusterID() uint32 { return ClusterID }
 
 // ClusterDeclaration implements device.Declaration: the declaration in
 // the form the device kit applies it.
-func (d Declare) ClusterDeclaration() spec.ClusterDeclaration {
-	decl := spec.ClusterDeclaration{Cluster: ClusterID, Initial: d.Initial.AttributeValues(), Server: d.HostServer, Ports: d}
+func (d Declare) ClusterDeclaration() specserver.ClusterDeclaration {
+	decl := specserver.ClusterDeclaration{Cluster: ClusterID, Initial: d.Initial.AttributeValues(), Server: d.HostServer, Ports: d}
 	if d.OnWrite != nil {
 		decl.Attach = d.attach
 	}
@@ -488,31 +489,31 @@ func (d Declare) attach(srv contract.ClusterServer) error {
 	s := Wrap(srv)
 	var errs []error
 	if d.OnWrite != nil {
-		errs = append(errs, spec.HookError(Name, "OnWrite", s.OnWrite(d.OnWrite)))
+		errs = append(errs, specserver.HookError(Name, "OnWrite", s.OnWrite(d.OnWrite)))
 	}
 	if d.HandlePowerAdjustRequest != nil {
-		errs = append(errs, spec.HookError(Name, "HandlePowerAdjustRequest", s.HandlePowerAdjustRequest(d.HandlePowerAdjustRequest)))
+		errs = append(errs, specserver.HookError(Name, "HandlePowerAdjustRequest", s.HandlePowerAdjustRequest(d.HandlePowerAdjustRequest)))
 	}
 	if d.HandleCancelPowerAdjustRequest != nil {
-		errs = append(errs, spec.HookError(Name, "HandleCancelPowerAdjustRequest", s.HandleCancelPowerAdjustRequest(d.HandleCancelPowerAdjustRequest)))
+		errs = append(errs, specserver.HookError(Name, "HandleCancelPowerAdjustRequest", s.HandleCancelPowerAdjustRequest(d.HandleCancelPowerAdjustRequest)))
 	}
 	if d.HandleStartTimeAdjustRequest != nil {
-		errs = append(errs, spec.HookError(Name, "HandleStartTimeAdjustRequest", s.HandleStartTimeAdjustRequest(d.HandleStartTimeAdjustRequest)))
+		errs = append(errs, specserver.HookError(Name, "HandleStartTimeAdjustRequest", s.HandleStartTimeAdjustRequest(d.HandleStartTimeAdjustRequest)))
 	}
 	if d.HandlePauseRequest != nil {
-		errs = append(errs, spec.HookError(Name, "HandlePauseRequest", s.HandlePauseRequest(d.HandlePauseRequest)))
+		errs = append(errs, specserver.HookError(Name, "HandlePauseRequest", s.HandlePauseRequest(d.HandlePauseRequest)))
 	}
 	if d.HandleResumeRequest != nil {
-		errs = append(errs, spec.HookError(Name, "HandleResumeRequest", s.HandleResumeRequest(d.HandleResumeRequest)))
+		errs = append(errs, specserver.HookError(Name, "HandleResumeRequest", s.HandleResumeRequest(d.HandleResumeRequest)))
 	}
 	if d.HandleModifyForecastRequest != nil {
-		errs = append(errs, spec.HookError(Name, "HandleModifyForecastRequest", s.HandleModifyForecastRequest(d.HandleModifyForecastRequest)))
+		errs = append(errs, specserver.HookError(Name, "HandleModifyForecastRequest", s.HandleModifyForecastRequest(d.HandleModifyForecastRequest)))
 	}
 	if d.HandleRequestConstraintBasedForecast != nil {
-		errs = append(errs, spec.HookError(Name, "HandleRequestConstraintBasedForecast", s.HandleRequestConstraintBasedForecast(d.HandleRequestConstraintBasedForecast)))
+		errs = append(errs, specserver.HookError(Name, "HandleRequestConstraintBasedForecast", s.HandleRequestConstraintBasedForecast(d.HandleRequestConstraintBasedForecast)))
 	}
 	if d.HandleCancelRequest != nil {
-		errs = append(errs, spec.HookError(Name, "HandleCancelRequest", s.HandleCancelRequest(d.HandleCancelRequest)))
+		errs = append(errs, specserver.HookError(Name, "HandleCancelRequest", s.HandleCancelRequest(d.HandleCancelRequest)))
 	}
 	return errors.Join(errs...)
 }

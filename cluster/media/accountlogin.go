@@ -7,8 +7,8 @@ import (
 	"context"
 	"fmt"
 
-	"thingfabric.dev/go-fabric/cluster/spec"
 	logindef "thingfabric.dev/go-fabric/cluster/spec/accountlogin"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 )
 
 // AccountLogin is the AccountLogin host port (the generated
@@ -33,7 +33,7 @@ type AccountLoginConfig struct {
 // AccountLoginServer is an AccountLogin (0x050E) server; the cluster has no
 // attributes beyond the globals.
 type AccountLoginServer struct {
-	*spec.Server
+	*specserver.Server
 }
 
 // NewAccountLogin builds an AccountLogin server over cfg.Port.
@@ -52,7 +52,7 @@ func NewAccountLogin(cfg AccountLoginConfig) (*AccountLoginServer, error) {
 	handle(h, logindef.CmdLogout, func(ctx context.Context, req logindef.LogoutRequest) (any, error) {
 		return nil, port.Logout(ctx, req)
 	})
-	srv, err := newServer(logindef.Definition, spec.Options{Events: cfg.Events}, spec.ServerConfig{Handlers: h})
+	srv, err := newServer(logindef.Definition, specserver.Selection{Events: cfg.Events}, specserver.Config{Handlers: h})
 	if err != nil {
 		return nil, fmt.Errorf("media: AccountLogin: %w", err)
 	}
@@ -66,5 +66,5 @@ func (s *AccountLoginServer) EmitLoggedOut(ev logindef.LoggedOutEvent) error {
 }
 
 // SetEndpoint implements [contract.EndpointReceiver]: the endpoint the
-// server's events are addressed to, the store's ([spec.Server.EmitEvent]).
+// server's events are addressed to, the store's ([specserver.Server.EmitEvent]).
 func (s *AccountLoginServer) SetEndpoint(endpoint uint16) { s.Server.SetEndpoint(endpoint) }

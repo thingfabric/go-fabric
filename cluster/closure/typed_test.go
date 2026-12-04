@@ -13,6 +13,7 @@ import (
 	closuredef "thingfabric.dev/go-fabric/cluster/spec/closurecontrol"
 	cd "thingfabric.dev/go-fabric/cluster/spec/closuredimension"
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 )
 
@@ -87,7 +88,7 @@ func TestControlTyped(t *testing.T) {
 		t.Errorf("Set of an empty error list: %v", err)
 	}
 	target := closuredef.OverallTargetStateStruct{}
-	if err := typed.Set(closuredef.Patch{OverallTargetState: &target}); !errors.Is(err, spec.ErrNotHeld) {
+	if err := typed.Set(closuredef.Patch{OverallTargetState: &target}); !errors.Is(err, specserver.ErrNotHeld) {
 		t.Errorf("Set of OverallTargetState: %v, want ErrNotHeld", err)
 	}
 	srv.SetEndpoint(1) // Record<Event> emits on the endpoint the server is mounted on
@@ -190,7 +191,7 @@ func TestDimensionTyped(t *testing.T) {
 		t.Error("a LimitRange with Min above Max was set")
 	}
 	res := uint16(5)
-	if err := typed.Set(cd.Patch{Resolution: &res}); !errors.Is(err, spec.ErrNotHeld) {
+	if err := typed.Set(cd.Patch{Resolution: &res}); !errors.Is(err, specserver.ErrNotHeld) {
 		t.Errorf("Set of Resolution: %v, want ErrNotHeld", err)
 	}
 	if err := typed.HandleStep(func(context.Context, cd.StepRequest) (struct{}, error) { return struct{}{}, nil }); err != nil {
@@ -202,7 +203,7 @@ func TestDimensionTyped(t *testing.T) {
 	if err := typed.OnWrite(func(context.Context, cd.State, uint32) error { return nil }); err != nil {
 		t.Errorf("OnWrite: %v", err)
 	}
-	if err := srv.EmitEvent(0, nil); !errors.Is(err, spec.ErrNotEmitted) {
+	if err := srv.EmitEvent(0, nil); !errors.Is(err, specserver.ErrNotEmitted) {
 		t.Errorf("EmitEvent: %v, want ErrNotEmitted", err)
 	}
 }

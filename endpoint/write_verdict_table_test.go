@@ -72,7 +72,7 @@ type verdictCase struct {
 }
 
 // verdictCases are the hand-written writable kit servers (review II,
-// R2-P4-fr-ver-02), and spec.Server, whose verdict every generated server
+// R2-P4-fr-ver-02), and specserver.Server, whose verdict every generated server
 // and every server that delegates to one takes.
 func verdictCases() []verdictCase {
 	must := func(t *testing.T, srv contract.ClusterServer, err error) contract.ClusterServer {
@@ -224,7 +224,7 @@ func verdictCases() []verdictCase {
 			s, err := onoff.New(onoff.Config{Features: onoff.FeatureLT, Bridged: true})
 			return must(t, s, err)
 		}, onoff.AttrOnTime, uint16(7)},
-		{"spec.Server", false, func(t *testing.T) contract.ClusterServer {
+		{"specserver.Server", false, func(t *testing.T) contract.ClusterServer {
 			t.Helper()
 			s, err := mattercore.NewUserLabel(mattercore.UserLabelConfig{})
 			return must(t, s, err)
@@ -289,9 +289,9 @@ func TestKitWriteVerdictParity(t *testing.T) {
 // reason.
 const (
 	// exemptDelegates: the body is `return <recv>.srv.MatterWriteChanged(…)`
-	// — the verdict of the generated spec.Server it wraps, which the table
+	// — the verdict of the generated specserver.Server it wraps, which the table
 	// holds.
-	exemptDelegates = "delegates to its generated spec.Server"
+	exemptDelegates = "delegates to its generated specserver.Server"
 	// exemptRefuses: the body is `return false, <recv>.MatterWrite(…)` —
 	// the server stores no write (its MatterWrite refuses every attribute,
 	// or accepts only the value it holds; review II fr-ver coverage (e)).

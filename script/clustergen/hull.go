@@ -13,12 +13,12 @@ import (
 // beside each definition declares State, Patch and Server, a typed view of
 // any contract.ClusterServer of the cluster (brief BT and its addendum) that
 // adds no behavior, with Record<Event> per event. The runtime half is
-// cluster/spec/typed.go and cluster/spec/wrapper.go.
+// cluster/specserver/typed.go and cluster/specserver/wrapper.go.
 //
 // Server.Set takes a Patch: the fields set, the others left. Mirrors
 // matter.js packages/node/src/endpoint/Endpoint.ts:256-262 (`set`, a
 // patch of the behaviors' state applied in one transaction, an error
-// leaving no change): spec.Server.SetAttributes checks every value before
+// leaving no change): specserver.Server.SetAttributes checks every value before
 // it stores any.
 //
 // Server.OnChanged reports a change with the state and the change (the
@@ -41,7 +41,7 @@ import (
 // packages/general/src/transaction/Participant.ts:16-23
 // (a preCommit failure rolls the transaction back). matter.js fires
 // `$Changing` for every change in the transaction; the hull vetoes the
-// controller's writes, spec.Server.MatterWrite — a host's own Set is the
+// controller's writes, specserver.Server.MatterWrite — a host's own Set is the
 // host's decision.
 //
 // Server.Handle<Command> registers a typed handler for a request command.
@@ -79,7 +79,7 @@ func (g *generator) hullAttributes() ([]hullField, []hullOmitted) {
 		t := g.attrType[a.ID]
 		switch {
 		case v.Access != nil && v.Access.Fabric == "F":
-			omitted = append(omitted, hullOmitted{a, "fabric-scoped: spec.NewServer refuses to serve it"})
+			omitted = append(omitted, hullOmitted{a, "fabric-scoped: specserver.New refuses to serve it"})
 			continue
 		case untyped(t):
 			omitted = append(omitted, hullOmitted{a, "its type is one the generator maps to any"})
@@ -118,7 +118,7 @@ type hullCommand struct {
 // hullCommands are the request commands with their typed request and
 // response types; a command answered by status alone responds struct{}.
 // The response is named as spec.Cluster.responseOf names it
-// (cluster/spec/instance.go).
+// (cluster/specserver/instance.go).
 func (g *generator) hullCommands() []hullCommand {
 	var out []hullCommand
 	for i, cmd := range g.c.Commands {
@@ -174,6 +174,7 @@ func (g *generator) server() ([]byte, error) {
 	w.p("\t\"errors\"")
 	w.p("")
 	w.p("\t\"thingfabric.dev/go-fabric/cluster/spec\"")
+	w.p("\t\"thingfabric.dev/go-fabric/cluster/specserver\"")
 	w.p("\t\"thingfabric.dev/go-fabric/contract\"")
 	for _, imp := range hostImports(c.Name) {
 		w.p("\t%q", imp)
@@ -184,12 +185,12 @@ func (g *generator) server() ([]byte, error) {
 	g.stateTypes(w, fields, omitted, nullable)
 
 	w.p("// Server is the typed %s server over the cluster's server — the", c.Name)
-	w.p("// generated spec.Server or a self-held one (Underlying) — with a typed")
+	w.p("// generated specserver.Server or a self-held one (Underlying) — with a typed")
 	w.p("// state, typed change reports, a write veto, typed command handlers and")
 	w.p("// typed events. It adds no behavior: each method reaches the server's")
 	w.p("// own. It is not a contract.ClusterServer: mount the underlying server,")
 	w.p("// not this one.")
-	w.p("type Server struct{ spec.Wrapper }")
+	w.p("type Server struct{ specserver.Wrapper }")
 	w.p("")
 	w.p("// Wrap returns srv as the typed server; nil for nil. A typed server is")
 	w.p("// no contract.ClusterServer, so it is never wrapped twice. Its")
@@ -199,20 +200,20 @@ func (g *generator) server() ([]byte, error) {
 	w.p("// WrapOn is Wrap with the queue the typed server's asynchronous")
 	w.p("// callbacks (OnChangedAsync) run on — a device's, which its typed")
 	w.p("// accessors pass; nil for a nil srv.")
-	w.p("func WrapOn(srv contract.ClusterServer, q spec.Queue) *Server {")
+	w.p("func WrapOn(srv contract.ClusterServer, q specserver.Queue) *Server {")
 	w.p("\tif srv == nil {")
 	w.p("\t\treturn nil")
 	w.p("\t}")
-	w.p("\treturn &Server{spec.NewWrapperOn(srv, q)}")
+	w.p("\treturn &Server{specserver.NewWrapperOn(srv, q)}")
 	w.p("}")
 	w.p("")
 	w.p("// Set applies p through the server's SetAttributes: every value is")
-	w.p("// checked, and all of them are stored or none; spec.ErrNotSettable for")
+	w.p("// checked, and all of them are stored or none; specserver.ErrNotSettable for")
 	w.p("// a server without one.")
-	w.p("func (s *Server) Set(p Patch) error { return spec.SetPatch(s.Underlying(), p) }")
+	w.p("func (s *Server) Set(p Patch) error { return specserver.SetPatch(s.Underlying(), p) }")
 	w.p("")
 	w.p("// Get returns the state, each attribute as the server reads it.")
-	w.p("func (s *Server) Get() State { return spec.StateOf[State](s.Underlying()) }")
+	w.p("func (s *Server) Get() State { return specserver.StateOf[State](s.Underlying()) }")
 	w.p("")
 	w.p("// OnChanged calls fn with the state and the change — the attributes")
 	w.p("// that changed and its origin (contract.Origin) — after each change the")
@@ -220,16 +221,16 @@ func (g *generator) server() ([]byte, error) {
 	w.p("// the write, command or Set that made it returns. It returns the")
 	w.p("// unsubscribe function.")
 	w.p("func (s *Server) OnChanged(fn func(state State, change contract.Change)) (unsubscribe func()) {")
-	w.p("\treturn spec.OnChangedOf(s.Underlying(), fn)")
+	w.p("\treturn specserver.OnChanged(s.Underlying(), fn)")
 	w.p("}")
 	w.p("")
 	w.p("// MarkChanged reports attributes the host computes on read (served from")
-	w.p("// a spec.Source, so no Set sees them change): the data version advances")
-	w.p("// and the change is reported (spec.Server.MarkChanged, which refuses an")
+	w.p("// a specserver.Source, so no Set sees them change): the data version advances")
+	w.p("// and the change is reported (specserver.Server.MarkChanged, which refuses an")
 	w.p("// empty list, an attribute not served and a changes-omitted or quieter")
-	w.p("// one); spec.ErrNoMarkChanged for a server that is no spec.ChangeMarker.")
+	w.p("// one); specserver.ErrNoMarkChanged for a server that is no specserver.ChangeMarker.")
 	w.p("func (s *Server) MarkChanged(attrIDs ...uint32) error {")
-	w.p("\treturn spec.MarkChangedOf(s.Underlying(), attrIDs...)")
+	w.p("\treturn specserver.MarkChanged(s.Underlying(), attrIDs...)")
 	w.p("}")
 	w.p("")
 	w.p("// OnChangedAsync is OnChanged with fn queued: the state and the change")
@@ -239,43 +240,43 @@ func (g *generator) server() ([]byte, error) {
 	w.p("// device not added delivers nothing. It returns the unsubscribe")
 	w.p("// function.")
 	w.p("func (s *Server) OnChangedAsync(fn func(state State, change contract.Change)) (unsubscribe func()) {")
-	w.p("\treturn spec.OnChangedAsyncOf(s.Wrapper, fn)")
+	w.p("\treturn specserver.OnChangedAsync(s.Wrapper, fn)")
 	w.p("}")
 	w.p("")
 	w.p("// OnWrite installs fn as the host's veto of a controller's write")
-	w.p("// (spec.Server.SetBeforeWrite): next is the state with the written")
+	w.p("// (specserver.Server.SetBeforeWrite): next is the state with the written")
 	w.p("// value in place, attrID the attribute written. It runs behind the")
 	w.p("// server's own rules and its comparison with the held value, so a")
 	w.p("// write of the held value never reaches it. An error refuses the")
 	w.p("// write — with the IM status it carries, FAILURE otherwise — and nothing")
 	w.p("// is stored. nil removes the veto, never the server's own rule;")
-	w.p("// spec.ErrNoWriteVeto for a server that takes none. Declare.OnWrite is")
+	w.p("// specserver.ErrNoWriteVeto for a server that takes none. Declare.OnWrite is")
 	w.p("// the veto at construction; this setter changes it at run time.")
 	w.p("func (s *Server) OnWrite(fn func(ctx context.Context, next State, attrID uint32) error) error {")
-	w.p("\treturn spec.OnWriteOf(s.Underlying(), fn)")
+	w.p("\treturn specserver.OnWrite(s.Underlying(), fn)")
 	w.p("}")
 	for _, hc := range cmds {
 		w.p("")
-		w.p("// %s registers fn for the %s command (spec.CommandRegistrar); nil", hc.method, strings.TrimPrefix(hc.cmdID, "Cmd"))
+		w.p("// %s registers fn for the %s command (specserver.CommandRegistrar); nil", hc.method, strings.TrimPrefix(hc.cmdID, "Cmd"))
 		w.p("// hands the command back to the server — the generated server restores")
 		w.p("// the handler it was built with, a self-held one its own logic;")
-		w.p("// spec.ErrNoHandlers for a server that takes none. Declare.%s is", hc.method)
+		w.p("// specserver.ErrNoHandlers for a server that takes none. Declare.%s is", hc.method)
 		w.p("// the handler at construction; this setter changes it at run time.")
 		w.p("func (s *Server) %s(fn func(ctx context.Context, req %s) (%s, error)) error {", hc.method, hc.request, hc.response)
-		w.p("\treturn spec.HandleOn(s.Underlying(), %s, fn)", hc.cmdID)
+		w.p("\treturn specserver.Handle(s.Underlying(), %s, fn)", hc.cmdID)
 		w.p("}")
 	}
 	for _, he := range events {
 		name := strings.TrimPrefix(he.eventID, "Event")
 		w.p("")
 		w.p("// %s records the %s event on the endpoint the server is mounted", he.record, name)
-		w.p("// on, through its EmitEvent (spec.EventEmitting):")
-		w.p("// spec.ErrNotMounted before the server knows its endpoint,")
-		w.p("// spec.ErrNoEvents for a server without EmitEvent.")
+		w.p("// on, through its EmitEvent (specserver.EventEmitting):")
+		w.p("// specserver.ErrNotMounted before the server knows its endpoint,")
+		w.p("// specserver.ErrNoEvents for a server without EmitEvent.")
 		w.p("func (s *Server) %s(data %s) error {", he.record, he.payload)
-		w.p("\tem, ok := s.Underlying().(spec.EventEmitting)")
+		w.p("\tem, ok := s.Underlying().(specserver.EventEmitting)")
 		w.p("\tif !ok {")
-		w.p("\t\treturn spec.ErrNoEvents")
+		w.p("\t\treturn specserver.ErrNoEvents")
 		w.p("\t}")
 		w.p("\treturn em.EmitEvent(%s, data)", he.eventID)
 		w.p("}")
@@ -310,7 +311,7 @@ func (g *generator) stateTypes(w *writer, fields []hullField, omitted []hullOmit
 		if g.definitionOnly {
 			w.p("// Not in State, and read only untyped:")
 		} else {
-			w.p("// Not in State, and set only untyped (spec.Server.Set):")
+			w.p("// Not in State, and set only untyped (specserver.Server.Set):")
 		}
 		for _, o := range omitted {
 			w.p("//   - %s (0x%04X): %s.", o.a.Name, o.a.ID, o.why)
@@ -417,7 +418,7 @@ func (g *generator) serverTest(w *writer) { //nolint:funlen // one generated tes
 	w.p("\tif Wrap(nil) != nil || WrapOn(nil, nil) != nil {")
 	w.p("\t\tt.Error(\"Wrap(nil) is not nil\")")
 	w.p("\t}")
-	w.p("\tsrv, err := spec.NewServer(&spec.Cluster{ID: ClusterID, Name: Name, Revision: Revision}, spec.Options{}, spec.ServerConfig{})")
+	w.p("\tsrv, err := specserver.New(&spec.Cluster{ID: ClusterID, Name: Name, Revision: Revision}, specserver.Selection{}, specserver.Config{})")
 	w.p("\tif err != nil {")
 	w.p("\t\tt.Fatal(err)")
 	w.p("\t}")
@@ -445,7 +446,7 @@ func (g *generator) serverTest(w *writer) { //nolint:funlen // one generated tes
 	w.p("\t}")
 	for _, hc := range cmds {
 		// Not in the empty definition's AcceptedCommandList: refused
-		// (spec.ErrNotAccepted).
+		// (specserver.ErrNotAccepted).
 		w.p("\tif err := s.%s(func(context.Context, %s) (%s, error) { return %s{}, nil }); err == nil {", hc.method, hc.request, hc.response, hc.response)
 		w.p("\t\tt.Error(\"%s: a command the server does not accept was registered\")", hc.method)
 		w.p("\t}")
@@ -455,7 +456,7 @@ func (g *generator) serverTest(w *writer) { //nolint:funlen // one generated tes
 	}
 	for _, he := range g.hullEvents() {
 		w.p("\t_ = s.%s(%s{}) // not in the empty definition's EventList: refused", he.record, he.payload)
-		w.p("\tif err := bare.%s(%s{}); err != spec.ErrNoEvents {", he.record, he.payload)
+		w.p("\tif err := bare.%s(%s{}); err != specserver.ErrNoEvents {", he.record, he.payload)
 		w.p("\t\tt.Errorf(\"%s on a server without EmitEvent: %%v\", err)", he.record)
 		w.p("\t}")
 	}
@@ -524,7 +525,7 @@ func (g *generator) hullEvents() []hullEvent {
 // stateValues renders State.FromAttributeValues: each field from the
 // value read answers for its attribute, converted to the field's type
 // (spec.Assign) — written per field, as Patch.AttributeValues is, so
-// spec.StateOf walks no struct by reflection.
+// specserver.StateOf walks no struct by reflection.
 func (g *generator) stateValues(w *writer, fields []hullField) {
 	w.p("// FromAttributeValues implements spec.StateReader: each field the value")
 	w.p("// read answers for its attribute, converted to the field's type; an")
@@ -573,7 +574,7 @@ func (g *generator) stateFrom(w *writer) {
 // the attribute writer encodes, set where the entry type is known rather
 // than discovered by reflection where the value is written.
 func (g *generator) patchValues(w *writer, fields []hullField, nullable bool) {
-	w.p("// AttributeValues implements spec.PatchValuer: the attributes p sets,")
+	w.p("// AttributeValues implements specserver.Patch: the attributes p sets,")
 	w.p("// by id, in their stored form — a list of a structure as its")
 	w.p("// spec.List — and nil for each id in Null.")
 	w.p("func (p Patch) AttributeValues() map[uint32]any {")

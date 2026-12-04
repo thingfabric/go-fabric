@@ -9,6 +9,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	channeldef "thingfabric.dev/go-fabric/cluster/spec/channel"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 )
 
 // ChannelState is the Channel attribute state (channel.element.ts:30-41),
@@ -59,7 +60,7 @@ type ChannelsConfig struct {
 
 // ChannelsServer is a Channel (0x0504) server.
 type ChannelsServer struct {
-	*spec.Server
+	*specserver.Server
 	stateful[ChannelState]
 }
 
@@ -95,8 +96,8 @@ func NewChannels(cfg ChannelsConfig) (*ChannelsServer, error) {
 		handleState(h, &s.stateful, channeldef.CmdRecordProgram, statusOnly(recorder.RecordProgram))
 		handleState(h, &s.stateful, channeldef.CmdCancelRecordProgram, statusOnly(recorder.CancelRecordProgram))
 	}
-	srv, err := newServer(channeldef.Definition, spec.Options{Features: uint32(cfg.Features), Attributes: cfg.Attributes},
-		spec.ServerConfig{Handlers: h})
+	srv, err := newServer(channeldef.Definition, specserver.Selection{Features: uint32(cfg.Features), Attributes: cfg.Attributes},
+		specserver.Config{Handlers: h})
 	if err != nil {
 		return nil, fmt.Errorf("media: Channel: %w", err)
 	}
@@ -110,5 +111,5 @@ func NewChannels(cfg ChannelsConfig) (*ChannelsServer, error) {
 	return s, nil
 }
 
-// SetAttributes implements [spec.AttributeSetter] ([stateful.setAttributes]).
+// SetAttributes implements [specserver.AttributeSetter] ([stateful.setAttributes]).
 func (s *ChannelsServer) SetAttributes(values map[uint32]any) error { return s.setAttributes(values) }

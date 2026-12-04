@@ -10,7 +10,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/core"
-	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -75,8 +75,8 @@ func TestBinding_WriteWrongType(t *testing.T) {
 	t.Parallel()
 	b := sourcedBinding()
 	err := b.MatterWrite(context.Background(), 0x0000, "not-a-slice")
-	if spec.StatusOf(err) != im.StatusConstraintError {
-		t.Fatalf("Binding of the wrong type: status %v (%v), want %v", spec.StatusOf(err), err, im.StatusConstraintError)
+	if specserver.StatusOf(err) != im.StatusConstraintError {
+		t.Fatalf("Binding of the wrong type: status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusConstraintError)
 	}
 }
 
@@ -84,8 +84,8 @@ func TestBinding_WriteUnknownAttribute(t *testing.T) {
 	t.Parallel()
 	b := sourcedBinding()
 	err := b.MatterWrite(context.Background(), 0xBEEF, []core.TargetStruct{})
-	if spec.StatusOf(err) != im.StatusUnsupportedAttribute {
-		t.Fatalf("unknown attribute: status %v (%v), want %v", spec.StatusOf(err), err, im.StatusUnsupportedAttribute)
+	if specserver.StatusOf(err) != im.StatusUnsupportedAttribute {
+		t.Fatalf("unknown attribute: status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusUnsupportedAttribute)
 	}
 }
 
@@ -113,8 +113,8 @@ func TestBinding_InvokeReturnsError(t *testing.T) {
 	ctx := context.Background()
 	for _, cmdID := range []uint32{0x00, 0x01} {
 		_, err := b.MatterInvoke(ctx, cmdID, nil)
-		if spec.StatusOf(err) != im.StatusUnsupportedCommand {
-			t.Errorf("MatterInvoke(0x%02X): status %v (%v), want %v", cmdID, spec.StatusOf(err), err, im.StatusUnsupportedCommand)
+		if specserver.StatusOf(err) != im.StatusUnsupportedCommand {
+			t.Errorf("MatterInvoke(0x%02X): status %v (%v), want %v", cmdID, specserver.StatusOf(err), err, im.StatusUnsupportedCommand)
 		}
 	}
 }

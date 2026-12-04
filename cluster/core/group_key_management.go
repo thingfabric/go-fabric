@@ -16,6 +16,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	gkmdef "thingfabric.dev/go-fabric/cluster/spec/groupkeymanagement"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/groups"
 	"thingfabric.dev/go-fabric/im"
@@ -702,10 +703,10 @@ type GroupKeyMapStruct struct {
 
 // The Go fields of a GroupKeyMap write's entries (the bridge decodes the
 // write into GroupKeyMapStruct), so the dispatcher's check of a written
-// value against the definition reads them (spec.MapFields; owner decision
+// value against the definition reads them (specserver.MapFields; owner decision
 // 64).
 func init() {
-	spec.MapFields[GroupKeyMapStruct](gkmdef.GroupKeyMapStructDef, spec.FieldMap{
+	specserver.MapFields[GroupKeyMapStruct](gkmdef.GroupKeyMapStructDef, specserver.FieldMap{
 		"GroupId": "GroupID", "GroupKeySetId": "GroupKeySetID", "FabricIndex": "FabricIndex",
 	})
 }

@@ -39,6 +39,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	carbon "thingfabric.dev/go-fabric/cluster/spec/activatedcarbonfiltermonitoring"
 	hepa "thingfabric.dev/go-fabric/cluster/spec/hepafiltermonitoring"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 )
 
@@ -145,16 +146,16 @@ var (
 // Server implements [contract.ClusterServer] for one ResourceMonitoring
 // derivation. Reads, the controller's LastChangedTime write, the command
 // dispatch, the data version and the change notifications are the
-// generated server's ([spec.Server]); the lists, globals and privileges
-// its embedded [spec.Instance]'s. What stays here are the cluster's rules:
+// generated server's ([specserver.Server]); the lists, globals and privileges
+// its embedded [specserver.Elements]'s. What stays here are the cluster's rules:
 // the values the host sets, and ResetCondition.
 type Server struct {
-	*spec.Instance
+	*specserver.Elements
 	// SelfHeld is the typed server's command handlers, event path and
 	// write veto over srv (typed.go).
-	spec.SelfHeld
+	specserver.SelfHeld
 
-	srv *spec.Server
+	srv *specserver.Server
 	cfg Config
 
 	// matterTime is the node's Matter time LastChangedTime is stamped
@@ -191,7 +192,7 @@ func NewActivatedCarbonFilterMonitoring(cfg Config) (*Server, error) {
 }
 
 func newServer(def *spec.Cluster, cfg Config) (*Server, error) {
-	opts := spec.Options{Features: uint32(cfg.Features)}
+	opts := specserver.Selection{Features: uint32(cfg.Features)}
 	if cfg.Optional&OptionalInPlaceIndicator != 0 {
 		opts.Attributes = append(opts.Attributes, hepa.AttrInPlaceIndicator)
 	}
@@ -204,19 +205,19 @@ func newServer(def *spec.Cluster, cfg Config) (*Server, error) {
 		}
 		opts.Commands = []uint32{hepa.CmdResetCondition}
 	}
-	sc := spec.ServerConfig{}
+	sc := specserver.Config{}
 	if cfg.LastChangedTimeWriter != nil {
 		sc.Sink = lastChangedSink{cfg.LastChangedTimeWriter}
 	}
 	s := &Server{cfg: cfg}
 	if cfg.Optional&OptionalResetCondition != 0 {
-		sc.Handlers = map[uint32]spec.CommandHandler{hepa.CmdResetCondition: s.resetCondition}
+		sc.Handlers = map[uint32]specserver.CommandHandler{hepa.CmdResetCondition: s.resetCondition}
 	}
-	srv, err := spec.NewServer(def, opts, sc)
+	srv, err := specserver.New(def, opts, sc)
 	if err != nil {
 		return nil, fmt.Errorf("filter: %w", err)
 	}
-	s.Instance, s.srv, s.SelfHeld = srv.Instance, srv, spec.NewSelfHeld(srv)
+	s.Elements, s.srv, s.SelfHeld = srv.Elements, srv, specserver.NewSelfHeld(srv)
 	if !s.EnumSupported(hepa.DegradationDirectionEnumDef, uint64(cfg.DegradationDirection)) {
 		return nil, fmt.Errorf("%w: DegradationDirection %d", ErrInvalidValue, cfg.DegradationDirection)
 	}
@@ -243,7 +244,7 @@ func newServer(def *spec.Cluster, cfg Config) (*Server, error) {
 // checkProducts holds ReplacementProductList to its constraints, read from
 // the definition: at most five entries ("max 5"), a known identifier type,
 // an identifier of at most 20 characters ("max 20"). The definition's
-// value check ([spec.Instance.CheckValue]) holds all three, whether REP
+// value check ([specserver.Elements.CheckValue]) holds all three, whether REP
 // serves the list or not.
 func (s *Server) checkProducts() error {
 	if _, err := s.CheckValue(hepa.AttrReplacementProductList, spec.List[ReplacementProduct](s.cfg.ReplacementProducts), nil); err != nil {
@@ -359,7 +360,7 @@ func (s *Server) MatterWriteChanged(ctx context.Context, attrID uint32, value an
 // lastChangedSink hands a controller's LastChangedTime write to the host.
 type lastChangedSink struct{ w LastChangedTimeWriter }
 
-// MatterWriteAttribute implements [spec.Sink]. The value is the stored
+// MatterWriteAttribute implements [specserver.Sink]. The value is the stored
 // form of the nullable epoch-s, a uint32 or nil.
 func (l lastChangedSink) MatterWriteAttribute(ctx context.Context, _ uint32, value any) error {
 	var t *uint32
@@ -375,7 +376,7 @@ func (l lastChangedSink) MatterWriteAttribute(ctx context.Context, _ uint32, val
 // MatterInvoke dispatches an accepted command; the generated server
 // answers any other with UNSUPPORTED_COMMAND.
 func (s *Server) MatterInvoke(ctx context.Context, cmdID uint32, fields any) (any, error) {
-	return spec.InvokeHeld(ctx, &s.SelfHeld, cmdID, fields) // a host's handler first ([spec.SelfHeld.Handle])
+	return specserver.InvokeHeld(ctx, &s.SelfHeld, cmdID, fields) // a host's handler first ([specserver.SelfHeld.Handle])
 }
 
 // resetCondition carries out ResetCondition: the host resets the

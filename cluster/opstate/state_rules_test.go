@@ -8,8 +8,8 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/opstate"
-	"thingfabric.dev/go-fabric/cluster/spec"
 	opdef "thingfabric.dev/go-fabric/cluster/spec/operationalstate"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 )
 
@@ -20,8 +20,8 @@ import (
 func TestALabelForAStandardStateIsRefused(t *testing.T) {
 	t.Parallel()
 	_, err := opstate.NewServer(opstate.Config{States: []opstate.StateEntry{{ID: opstate.StateStopped, Label: "idle"}, {ID: opstate.StateError}}})
-	if !errors.Is(err, spec.ErrInvalidValue) {
-		t.Errorf("a label for Stopped: %v, want spec.ErrInvalidValue", err)
+	if !errors.Is(err, specserver.ErrInvalidValue) {
+		t.Errorf("a label for Stopped: %v, want specserver.ErrInvalidValue", err)
 	}
 	if _, err := opstate.NewServer(opstate.Config{States: []opstate.StateEntry{{ID: 0x80, Label: ""}, {ID: 0x81, Label: "drying"}, {ID: opstate.StateError}}, State: opstate.StateError}); err != nil {
 		t.Errorf("manufacturer states with and without a label: %v", err)
@@ -42,8 +42,8 @@ func TestAnErrorBesideAnotherStateIsRefused(t *testing.T) {
 	srv.SetMatterEventEmitter(rec)
 	failure := opdef.ErrorStateStruct{ErrorStateId: opdef.ErrorStateUnableToStartOrResume}
 	err = srv.SetAttributes(map[uint32]any{opdef.AttrOperationalError: failure, opdef.AttrOperationalState: uint8(opstate.StateStopped)})
-	if !errors.Is(err, spec.ErrInvalidValue) {
-		t.Errorf("error with Stopped: %v, want spec.ErrInvalidValue", err)
+	if !errors.Is(err, specserver.ErrInvalidValue) {
+		t.Errorf("error with Stopped: %v, want specserver.ErrInvalidValue", err)
 	}
 	if rec.n != 0 {
 		t.Errorf("%d events emitted by the refused call", rec.n)

@@ -8,27 +8,27 @@ import (
 	"maps"
 	"slices"
 
-	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 )
 
 // The typed server's optional interfaces: Handle, Emit and SetBeforeWrite
-// come from the embedded [spec.SelfHeld]; SetAttributes holds chip's rules.
+// come from the embedded [specserver.SelfHeld]; SetAttributes holds chip's rules.
 var (
-	_ spec.AttributeSetter   = (*Server)(nil)
-	_ spec.CommandRegistrar  = (*Server)(nil)
-	_ spec.EventEmitting     = (*Server)(nil)
-	_ spec.BeforeWriteSetter = (*Server)(nil)
+	_ specserver.AttributeSetter   = (*Server)(nil)
+	_ specserver.CommandRegistrar  = (*Server)(nil)
+	_ specserver.EventEmitting     = (*Server)(nil)
+	_ specserver.BeforeWriteSetter = (*Server)(nil)
 )
 
-// SetAttributes implements [spec.AttributeSetter]: the host's own change,
+// SetAttributes implements [specserver.AttributeSetter]: the host's own change,
 // all or nothing, checked against each attribute's type first. Mask and
 // State follow [Server.SetMask] and [Server.SetState] — chip's SetMask and
 // SetState (AlarmBaseCluster.cpp:34-82): an alarm outside Supported, or a
 // State outside the Mask, is refused ([ErrNotSupported]), a latched alarm
 // stays active, and a changed State emits Notify. The TemperatureAlarm
 // thresholds are [Server.SetThresholds]'. Supported and Latch are the
-// configuration's: a different value is refused ([spec.ErrNotHeld]). No
+// configuration's: a different value is refused ([specserver.ErrNotHeld]). No
 // Delegate is asked. The call holds the command queue from its first read
 // of Mask and State to its last store, so a command cannot move them
 // between the check and the change, and every value is checked before any
@@ -52,7 +52,7 @@ func (s *Server) SetAttributes(values map[uint32]any) error {
 				fixed = s.latch
 			}
 			if n, _ := v.(uint32); n != fixed {
-				return fmt.Errorf("%w: alarmbase: attribute 0x%04X is fixed at 0x%X", spec.ErrNotHeld, id, fixed)
+				return fmt.Errorf("%w: alarmbase: attribute 0x%04X is fixed at 0x%X", specserver.ErrNotHeld, id, fixed)
 			}
 		case AttrMask:
 			mask, _ = v.(uint32)

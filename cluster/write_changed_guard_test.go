@@ -152,7 +152,7 @@ func TestEveryMatterWriteSaysWhetherItChanged(t *testing.T) {
 		}
 	}
 	if namers == 0 {
-		t.Fatal("found no type declaring MatterWriteCommit under cluster/, expected spec.Server")
+		t.Fatal("found no type declaring MatterWriteCommit under cluster/, expected specserver.Server")
 	}
 	for typ := range writeChangedExempt {
 		if !declared[typ]["MatterWrite"] {

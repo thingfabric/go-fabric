@@ -16,6 +16,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	scenesdef "thingfabric.dev/go-fabric/cluster/spec/scenesmanagement"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
 )
@@ -866,7 +867,7 @@ func (s *ScenesManagement) MatterReadFiltered(ctx context.Context, attrID uint32
 
 // scenesInst is the definition bound to SN (scene names) and the optional
 // CopyScene, as the default ScenesManagementServer serves them.
-var scenesInst = mustInstance(scenesdef.Definition, spec.Options{
+var scenesInst = mustInstance(scenesdef.Definition, specserver.Selection{
 	Features: scenesFeatureSceneNames,
 	Commands: []uint32{scenesCmdCopyScene},
 })

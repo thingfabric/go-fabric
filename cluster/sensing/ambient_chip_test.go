@@ -30,6 +30,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/sensing"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	def "thingfabric.dev/go-fabric/cluster/spec/ambientcontextsensing"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
 )
@@ -184,14 +185,14 @@ func TestAmbientContextTypeSupported(t *testing.T) {
 		Clock:    newFake(),
 	})
 	dup := []sensing.SemanticTag{haFall, haSleeping, oiAdult, oiChild, oiChild}
-	if err := set(c, def.Patch{AmbientContextTypeSupported: &dup}); !errors.Is(err, spec.ErrInvalidValue) {
+	if err := set(c, def.Patch{AmbientContextTypeSupported: &dup}); !errors.Is(err, specserver.ErrInvalidValue) {
 		t.Errorf("a duplicate: %v", err)
 	}
 	if l := read[spec.List[sensing.SemanticTag]](t, c, def.AttrAmbientContextTypeSupported); len(l) != 0 {
 		t.Errorf("stored after a refusal: %v", l)
 	}
 	unsupported := []sensing.SemanticTag{haFall, haSleeping, oiAdult, oiChild, audFall, audSnoring}
-	if err := set(c, def.Patch{AmbientContextTypeSupported: &unsupported}); !errors.Is(err, spec.ErrInvalidValue) {
+	if err := set(c, def.Patch{AmbientContextTypeSupported: &unsupported}); !errors.Is(err, specserver.ErrInvalidValue) {
 		t.Errorf("a namespace without its feature: %v", err)
 	}
 	if l := read[spec.List[sensing.SemanticTag]](t, c, def.AttrAmbientContextTypeSupported); len(l) != 0 {

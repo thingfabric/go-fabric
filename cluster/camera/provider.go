@@ -18,6 +18,7 @@ import (
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	wpdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportprovider"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/specseam"
@@ -165,10 +166,10 @@ type ProviderConfig struct {
 // [Provider.IceCandidates], [Provider.End] — go through the
 // [PeerConnector] the node attaches (provider_peer.go).
 type Provider struct {
-	*spec.Instance
-	spec.SelfHeld
+	*specserver.Elements
+	specserver.SelfHeld
 
-	srv  *spec.Server
+	srv  *specserver.Server
 	port ProviderPort
 	cfg  ProviderConfig
 	view streamView
@@ -222,7 +223,7 @@ var (
 	_ contract.ClusterCommandInvokePrivilege  = (*Provider)(nil)
 	_ contract.AttributeChangeNotifier        = (*Provider)(nil)
 	_ contract.FabricScopedReader             = (*Provider)(nil)
-	_ spec.CommandRegistrar                   = (*Provider)(nil)
+	_ specserver.CommandRegistrar             = (*Provider)(nil)
 	_ wpdef.Host                              = (*Provider)(nil)
 )
 
@@ -242,18 +243,18 @@ func NewProvider(cfg ProviderConfig) (*Provider, error) {
 	if p.evicting() {
 		p.activity, p.spent = map[uint16]time.Time{}, map[uint8]time.Time{}
 	}
-	handlers := map[uint32]spec.CommandHandler{
+	handlers := map[uint32]specserver.CommandHandler{
 		wpdef.CmdSolicitOffer:         serial(&p.op, p.solicitOffer),
 		wpdef.CmdProvideOffer:         serial(&p.op, p.provideOffer),
 		wpdef.CmdProvideAnswer:        serial(&p.op, p.provideAnswer),
 		wpdef.CmdProvideIceCandidates: serial(&p.op, p.provideIceCandidates),
 		wpdef.CmdEndSession:           serial(&p.op, p.endSession),
 	}
-	srv, err := spec.NewServer(wpdef.Definition, spec.Options{}, spec.ServerConfig{Handlers: handlers})
+	srv, err := specserver.New(wpdef.Definition, specserver.Selection{}, specserver.Config{Handlers: handlers})
 	if err != nil {
 		return nil, fmt.Errorf("camera: %w", err)
 	}
-	p.srv, p.Instance, p.SelfHeld = srv, srv.Instance, spec.NewSelfHeld(srv)
+	p.srv, p.Elements, p.SelfHeld = srv, srv.Elements, specserver.NewSelfHeld(srv)
 	if err := srv.SetAttributes(map[uint32]any{wpdef.AttrCurrentSessions: spec.List[ProviderSession]{}}); err != nil {
 		return nil, fmt.Errorf("camera: %w", err)
 	}
@@ -567,7 +568,7 @@ func (p *Provider) checkStreams(r offerRequest) (videos, audios *[]uint16, err e
 }
 
 func providerRequest[T any](fields any, name string) (T, error) {
-	req, ok := spec.RequestOf[T](fields)
+	req, ok := specserver.RequestOf[T](fields)
 	if !ok {
 		return req, spec.Errorf(im.StatusInvalidCommand, "WebRtcTransportProvider: %s payload %T", name, fields)
 	}
@@ -890,7 +891,7 @@ func (p *Provider) MatterWriteChanged(ctx context.Context, attrID uint32, value 
 }
 
 // MatterInvoke dispatches an accepted command; a host's handler runs in
-// its place ([spec.SelfHeld.Handle]).
+// its place ([specserver.SelfHeld.Handle]).
 func (p *Provider) MatterInvoke(ctx context.Context, cmdID uint32, fields any) (any, error) {
-	return spec.InvokeHeld(ctx, &p.SelfHeld, cmdID, fields)
+	return specserver.InvokeHeld(ctx, &p.SelfHeld, cmdID, fields)
 }

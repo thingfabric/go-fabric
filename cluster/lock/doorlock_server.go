@@ -46,6 +46,7 @@ import (
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	lockdef "thingfabric.dev/go-fabric/cluster/spec/doorlock"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/cluster/wire"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
@@ -289,7 +290,7 @@ type DoorLockConfig struct {
 }
 
 // DoorLockServer implements [contract.ClusterServer] for the DoorLock
-// cluster (0x0101) through the generated [spec.Server] it embeds: reads,
+// cluster (0x0101) through the generated [specserver.Server] it embeds: reads,
 // writes and their checks, the element lists, the data version and the
 // change notification. It adds matter.js's DoorLockServer behaviour.
 //
@@ -298,7 +299,7 @@ type DoorLockConfig struct {
 // (DoorLockServer.ts:221-222). mu guards the records and the counters for
 // the accessors; events leave the server with mu released.
 type DoorLockServer struct {
-	*spec.Server
+	*specserver.Server
 
 	src      StateSource
 	hardware LockOperationHandler
@@ -468,13 +469,13 @@ func New(cfg DoorLockConfig) (*DoorLockServer, error) {
 		mode = lockdef.OperatingModeNormal
 	}
 
-	opts := spec.Options{Features: uint32(features), Commands: []uint32{lockdef.CmdUnlockWithTimeout}}
+	opts := specserver.Selection{Features: uint32(features), Commands: []uint32{lockdef.CmdUnlockWithTimeout}}
 	initial := s.initialAttributes(cfg, mode, supported, &opts)
-	srvCfg := spec.ServerConfig{Initial: initial, Sink: s, Handlers: s.handlers()}
+	srvCfg := specserver.Config{Initial: initial, Sink: s, Handlers: s.handlers()}
 	if s.src != nil {
 		srvCfg.Source = sourceAdapter{s.src}
 	}
-	srv, err := spec.NewServer(lockdef.Definition, opts, srvCfg)
+	srv, err := specserver.New(lockdef.Definition, opts, srvCfg)
 	if err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrConfig, err)
 	}
@@ -498,7 +499,7 @@ func New(cfg DoorLockConfig) (*DoorLockServer, error) {
 // initialAttributes are the values the server starts with, and the
 // optional attributes the configuration serves.
 func (s *DoorLockServer) initialAttributes(cfg DoorLockConfig, mode lockdef.OperatingModeEnum,
-	supported lockdef.OperatingModesBitmap, opts *spec.Options,
+	supported lockdef.OperatingModesBitmap, opts *specserver.Selection,
 ) map[uint32]any {
 	initial := map[uint32]any{
 		lockdef.AttrLockType:                uint8(cfg.LockType),
@@ -675,8 +676,8 @@ func (a sourceAdapter) MatterAttribute(attrID uint32) (any, bool) {
 }
 
 // handlers are the command handlers, by request command id.
-func (s *DoorLockServer) handlers() map[uint32]spec.CommandHandler {
-	return map[uint32]spec.CommandHandler{
+func (s *DoorLockServer) handlers() map[uint32]specserver.CommandHandler {
+	return map[uint32]specserver.CommandHandler{
 		lockdef.CmdLockDoor:             s.lockCommand(ActuationLock),
 		lockdef.CmdUnlockDoor:           s.lockCommand(ActuationUnlock),
 		lockdef.CmdUnlockWithTimeout:    s.lockCommand(ActuationUnlock),
@@ -711,7 +712,7 @@ func (s *DoorLockServer) MatterInvoke(ctx context.Context, cmdID uint32, fields 
 	return s.Server.MatterInvoke(ctx, cmdID, fields)
 }
 
-// MatterWriteAttribute implements [spec.Sink]: a write of an
+// MatterWriteAttribute implements [specserver.Sink]: a write of an
 // OperatingMode SupportedOperatingModes does not support is
 // CONSTRAINT_ERROR. Mirrors matter.js DoorLockServer.ts:1197-1201
 // (#assertOperatingModeSupported, the operatingMode$Changing reactor :134).
@@ -839,7 +840,7 @@ func (s *DoorLockServer) ReportAlarm(code lockdef.AlarmCodeEnum) {
 // matter.js DoorLockServer.ts:193-216. The lock moves (#actuate), then a
 // lock stops auto-relock and an unlock or unbolt arms it — with the
 // request's timeout for UnlockWithTimeout.
-func (s *DoorLockServer) lockCommand(actuation Actuation) spec.CommandHandler {
+func (s *DoorLockServer) lockCommand(actuation Actuation) specserver.CommandHandler {
 	return func(ctx context.Context, fields any) (any, error) {
 		pinCode, timeout, err := lockRequest(fields)
 		if err != nil {
@@ -964,7 +965,7 @@ func (s *DoorLockServer) actuate(ctx context.Context, actuation Actuation, pinCo
 		events := s.takeQueueLocked()
 		s.mu.Unlock()
 		s.emit(events)
-		if spec.CarriesStatus(err) { // a host's contract.StatusError or an im.StatusCodeError
+		if specserver.CarriesStatus(err) { // a host's contract.StatusError or an im.StatusCodeError
 			return err
 		}
 		return spec.Errorf(im.StatusFailure, "lock: lock hardware failed to %s: %v", actuation, err)
@@ -1003,7 +1004,7 @@ func (s *DoorLockServer) moveHardware(ctx context.Context, op LockOperation) err
 
 // setActuated records the lock state an operation reached: a server
 // without Source sets LockState (:1040); one with a Source marks LockState
-// changed ([spec.Server.MarkChanged]: the data version advances and the
+// changed ([specserver.Server.MarkChanged]: the data version advances and the
 // change is reported), which the host's lock now answers.
 func (s *DoorLockServer) setActuated(locked bool) error {
 	if s.src != nil {

@@ -463,7 +463,7 @@ func (p *demoPump) reportEvent(event uint32) error {
 		return fmt.Errorf("pump %s is not built yet", p.name)
 	}
 	// Record<Event> emits on the endpoint the pump is mounted on and answers
-	// spec.ErrNotMounted before it is.
+	// specserver.ErrNotMounted before it is.
 	slog.Info("pump.event", slog.String("device", p.name), slog.Int("event", int(event)))
 	srv := dev.PumpConfigurationAndControl()
 	switch event {

@@ -18,6 +18,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	netcommdef "thingfabric.dev/go-fabric/cluster/spec/networkcommissioning"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/store"
@@ -180,7 +181,7 @@ type storedWiFiNetwork struct {
 }
 
 // wifiNetcommInst is the definition bound to the Wi-Fi feature.
-var wifiNetcommInst = mustInstance(netcommdef.Definition, spec.Options{Features: NetworkCommFeatureWiFi})
+var wifiNetcommInst = mustInstance(netcommdef.Definition, specserver.Selection{Features: NetworkCommFeatureWiFi})
 
 // Wi-Fi limits: kMaxWiFiSSIDLength and kMaxWiFiKeyLength
 // (src/include/platform/internal/DeviceNetworkInfo.h:35-36), kMaxNetworkIDLen
@@ -865,7 +866,7 @@ func (w *WiFiNetworkCommissioning) MatterWriteChanged(ctx context.Context, attrI
 	return w.switchInterface(ctx, v)
 }
 
-// SetAttributes implements [spec.AttributeSetter] for InterfaceEnabled,
+// SetAttributes implements [specserver.AttributeSetter] for InterfaceEnabled,
 // as [NetworkCommissioning.SetAttributes]: the node restores a
 // controller's write of it through this after a restart. The value is
 // set as a write's is ([WiFiNetworkCommissioning.switchInterface]): a

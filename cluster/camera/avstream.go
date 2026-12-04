@@ -16,6 +16,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	csdef "thingfabric.dev/go-fabric/cluster/spec/cameraavstreammanagement"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/secure/sessionparams"
@@ -152,10 +153,10 @@ type AvStreamConfig struct {
 // CameraAVStreamManagementCluster.cpp at 6170af84 (matter.js's server is
 // the generated behaviour).
 type AvStream struct {
-	*spec.Instance
-	spec.SelfHeld
+	*specserver.Elements
+	specserver.SelfHeld
 
-	srv      *spec.Server
+	srv      *specserver.Server
 	video    VideoStreamPort
 	audio    AudioStreamPort
 	snapshot SnapshotStreamPort
@@ -192,8 +193,8 @@ var (
 	_ contract.ClusterAttributeWritePrivilege = (*AvStream)(nil)
 	_ contract.ClusterCommandInvokePrivilege  = (*AvStream)(nil)
 	_ contract.AttributeChangeNotifier        = (*AvStream)(nil)
-	_ spec.AttributeSetter                    = (*AvStream)(nil)
-	_ spec.CommandRegistrar                   = (*AvStream)(nil)
+	_ specserver.AttributeSetter              = (*AvStream)(nil)
+	_ specserver.CommandRegistrar             = (*AvStream)(nil)
 )
 
 // NewAvStream builds a CameraAvStreamManagement server. The feature and
@@ -215,7 +216,7 @@ func NewAvStream(cfg AvStreamConfig) (*AvStream, error) {
 	if a.maxImage <= 0 {
 		a.maxImage = DefaultMaxSnapshotSize
 	}
-	handlers := map[uint32]spec.CommandHandler{
+	handlers := map[uint32]specserver.CommandHandler{
 		csdef.CmdVideoStreamAllocate:      serial(&a.op, a.videoStreamAllocate),
 		csdef.CmdVideoStreamModify:        serial(&a.op, a.videoStreamModify),
 		csdef.CmdVideoStreamDeallocate:    serial(&a.op, a.videoStreamDeallocate),
@@ -227,14 +228,14 @@ func NewAvStream(cfg AvStreamConfig) (*AvStream, error) {
 		csdef.CmdSetStreamPriorities:      serial(&a.op, a.setStreamPriorities),
 		csdef.CmdCaptureSnapshot:          serial(&a.op, a.captureSnapshot),
 	}
-	opts := spec.Options{Features: uint32(f), Attributes: slices.Clone(cfg.Attributes)}
-	srv, err := spec.NewServer(csdef.Definition, opts, spec.ServerConfig{
+	opts := specserver.Selection{Features: uint32(f), Attributes: slices.Clone(cfg.Attributes)}
+	srv, err := specserver.New(csdef.Definition, opts, specserver.Config{
 		Handlers: handlers, WriteRule: a.writeRule,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrAvStreamConfig, err)
 	}
-	a.srv, a.Instance, a.SelfHeld = srv, srv.Instance, spec.NewSelfHeld(srv)
+	a.srv, a.Elements, a.SelfHeld = srv, srv.Elements, specserver.NewSelfHeld(srv)
 	if err := srv.SetAttributes(a.served(chipDefaults())); err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrAvStreamConfig, err)
 	}
@@ -322,7 +323,7 @@ func chipDefaults() map[uint32]any {
 func checkAvStreamConfig(cfg AvStreamConfig) error {
 	f := cfg.Features
 	has := func(id uint32) bool { return slices.Contains(cfg.Attributes, id) }
-	mandatory, err := spec.New(csdef.Definition, spec.Options{Features: uint32(f)})
+	mandatory, err := specserver.NewElements(csdef.Definition, specserver.Selection{Features: uint32(f)})
 	if err != nil {
 		return fmt.Errorf("%w: %w", ErrAvStreamConfig, err)
 	}
@@ -582,12 +583,12 @@ func aspectRatio(w, h uint16) float32 {
 	return float32(math.Floor(float64(float32(w)/float32(h)*100))) / 100
 }
 
-// SetAttributes implements [spec.AttributeSetter]: the host's own change —
+// SetAttributes implements [specserver.AttributeSetter]: the host's own change —
 // a capability, a limit, a setting it persisted, the frame rate or the
 // hard privacy switch (chip's setters) — checked against the definition,
 // and a Viewport against chip's rule; StreamUsagePriorities sets the
 // ranked list (chip SetStreamUsagePriorities, :271-279). The allocated
-// streams are the server's ([spec.ErrNotHeld]): the persisted ones arrive
+// streams are the server's ([specserver.ErrNotHeld]): the persisted ones arrive
 // through [AvStreamConfig]. All or nothing.
 func (a *AvStream) SetAttributes(values map[uint32]any) error {
 	ids := slices.Sorted(maps.Keys(values))
@@ -597,13 +598,13 @@ func (a *AvStream) SetAttributes(values map[uint32]any) error {
 	for _, id := range ids {
 		switch id {
 		case csdef.AttrAllocatedVideoStreams, csdef.AttrAllocatedAudioStreams, csdef.AttrAllocatedSnapshotStreams:
-			return fmt.Errorf("%w: camera: attribute 0x%04X is the server's allocated streams", spec.ErrNotHeld, id)
+			return fmt.Errorf("%w: camera: attribute 0x%04X is the server's allocated streams", specserver.ErrNotHeld, id)
 		case csdef.AttrStreamUsagePriorities:
 			if _, err := a.CheckSet(id, values[id], nil); err != nil {
 				return err
 			}
 			if !spec.Assign(&priorities, values[id]) {
-				return fmt.Errorf("%w: camera: StreamUsagePriorities %T", spec.ErrInvalidValue, values[id])
+				return fmt.Errorf("%w: camera: StreamUsagePriorities %T", specserver.ErrInvalidValue, values[id])
 			}
 			setPriorities = true
 		default:
@@ -613,12 +614,12 @@ func (a *AvStream) SetAttributes(values map[uint32]any) error {
 	if v, ok := rest[csdef.AttrViewport]; ok {
 		var vp csdef.ViewportStruct
 		if !spec.Assign(&vp, v) {
-			return fmt.Errorf("%w: camera: Viewport %T", spec.ErrInvalidValue, v)
+			return fmt.Errorf("%w: camera: Viewport %T", specserver.ErrInvalidValue, v)
 		}
 		// The rule reads the sensor and the minimum as they are after
 		// this change.
 		if err := a.checkViewportWith(vp, rest); err != nil {
-			return fmt.Errorf("%w: %w", spec.ErrInvalidValue, err)
+			return fmt.Errorf("%w: %w", specserver.ErrInvalidValue, err)
 		}
 	}
 	if setPriorities {
@@ -850,7 +851,7 @@ func (a *AvStream) optionalFieldsMatch(watermark, osd *bool) bool {
 // intersection of both ranges (UpdateVideoStreamRangeParams, :330-368),
 // and the port told the stream as allocated (OnVideoStreamAllocated).
 func (a *AvStream) videoStreamAllocate(ctx context.Context, fields any) (any, error) {
-	req, ok := spec.RequestOf[csdef.VideoStreamAllocateRequest](fields)
+	req, ok := specserver.RequestOf[csdef.VideoStreamAllocateRequest](fields)
 	if !ok {
 		return nil, spec.Errorf(im.StatusInvalidCommand, "CameraAvStreamManagement: VideoStreamAllocate payload %T", fields)
 	}
@@ -981,7 +982,7 @@ func (a *AvStream) checkVideoStream(id uint16, deallocate bool) error {
 // HandleVideoStreamModify (:2184-2235) and ModifyVideoStream
 // (:1022-1048).
 func (a *AvStream) videoStreamModify(ctx context.Context, fields any) (any, error) {
-	req, ok := spec.RequestOf[csdef.VideoStreamModifyRequest](fields)
+	req, ok := specserver.RequestOf[csdef.VideoStreamModifyRequest](fields)
 	if !ok {
 		return nil, spec.Errorf(im.StatusInvalidCommand, "CameraAvStreamManagement: VideoStreamModify payload %T", fields)
 	}
@@ -1029,7 +1030,7 @@ func cloneBool(b *bool) *bool {
 // videoStreamDeallocate carries out VideoStreamDeallocate. Mirrors chip
 // HandleVideoStreamDeallocate (:2237-2257).
 func (a *AvStream) videoStreamDeallocate(ctx context.Context, fields any) (any, error) {
-	req, ok := spec.RequestOf[csdef.VideoStreamDeallocateRequest](fields)
+	req, ok := specserver.RequestOf[csdef.VideoStreamDeallocateRequest](fields)
 	if !ok {
 		return nil, spec.Errorf(im.StatusInvalidCommand, "CameraAvStreamManagement: VideoStreamDeallocate payload %T", fields)
 	}
@@ -1054,7 +1055,7 @@ func (a *AvStream) videoStreamDeallocate(ctx context.Context, fields any) (any, 
 // HandleAudioStreamAllocate (:2259-2339): a reused id leaves its stream
 // as it is.
 func (a *AvStream) audioStreamAllocate(ctx context.Context, fields any) (any, error) {
-	req, ok := spec.RequestOf[csdef.AudioStreamAllocateRequest](fields)
+	req, ok := specserver.RequestOf[csdef.AudioStreamAllocateRequest](fields)
 	if !ok {
 		return nil, spec.Errorf(im.StatusInvalidCommand, "CameraAvStreamManagement: AudioStreamAllocate payload %T", fields)
 	}
@@ -1103,7 +1104,7 @@ func (a *AvStream) audioStreamAllocate(ctx context.Context, fields any) (any, er
 // audioStreamDeallocate carries out AudioStreamDeallocate. Mirrors chip
 // HandleAudioStreamDeallocate (:2341-2362).
 func (a *AvStream) audioStreamDeallocate(ctx context.Context, fields any) (any, error) {
-	req, ok := spec.RequestOf[csdef.AudioStreamDeallocateRequest](fields)
+	req, ok := specserver.RequestOf[csdef.AudioStreamDeallocateRequest](fields)
 	if !ok {
 		return nil, spec.Errorf(im.StatusInvalidCommand, "CameraAvStreamManagement: AudioStreamDeallocate payload %T", fields)
 	}
@@ -1153,7 +1154,7 @@ func matchingSnapshotCapability(caps []csdef.SnapshotCapabilitiesStruct, codec c
 // stream added or the reused one's resolution range narrowed
 // (UpdateSnapshotStreamRangeParams, :441-474).
 func (a *AvStream) snapshotStreamAllocate(ctx context.Context, fields any) (any, error) {
-	req, ok := spec.RequestOf[csdef.SnapshotStreamAllocateRequest](fields)
+	req, ok := specserver.RequestOf[csdef.SnapshotStreamAllocateRequest](fields)
 	if !ok {
 		return nil, spec.Errorf(im.StatusInvalidCommand, "CameraAvStreamManagement: SnapshotStreamAllocate payload %T", fields)
 	}
@@ -1255,7 +1256,7 @@ func (a *AvStream) checkSnapshotStream(id uint16, deallocate bool) error {
 // HandleSnapshotStreamModify (:2493-2545) and ModifySnapshotStream
 // (:1050-1076).
 func (a *AvStream) snapshotStreamModify(ctx context.Context, fields any) (any, error) {
-	req, ok := spec.RequestOf[csdef.SnapshotStreamModifyRequest](fields)
+	req, ok := specserver.RequestOf[csdef.SnapshotStreamModifyRequest](fields)
 	if !ok {
 		return nil, spec.Errorf(im.StatusInvalidCommand, "CameraAvStreamManagement: SnapshotStreamModify payload %T", fields)
 	}
@@ -1280,7 +1281,7 @@ func (a *AvStream) snapshotStreamModify(ctx context.Context, fields any) (any, e
 // snapshotStreamDeallocate carries out SnapshotStreamDeallocate. Mirrors
 // chip HandleSnapshotStreamDeallocate (:2547-2567).
 func (a *AvStream) snapshotStreamDeallocate(ctx context.Context, fields any) (any, error) {
-	req, ok := spec.RequestOf[csdef.SnapshotStreamDeallocateRequest](fields)
+	req, ok := specserver.RequestOf[csdef.SnapshotStreamDeallocateRequest](fields)
 	if !ok {
 		return nil, spec.Errorf(im.StatusInvalidCommand, "CameraAvStreamManagement: SnapshotStreamDeallocate payload %T", fields)
 	}
@@ -1307,7 +1308,7 @@ func (a *AvStream) snapshotStreamDeallocate(ctx context.Context, fields any) (an
 // SupportedStreamUsages DYNAMIC_CONSTRAINT_ERROR, a repeated one
 // ALREADY_EXISTS.
 func (a *AvStream) setStreamPriorities(_ context.Context, fields any) (any, error) {
-	req, ok := spec.RequestOf[csdef.SetStreamPrioritiesRequest](fields)
+	req, ok := specserver.RequestOf[csdef.SetStreamPrioritiesRequest](fields)
 	if !ok {
 		return nil, spec.Errorf(im.StatusInvalidCommand, "CameraAvStreamManagement: SetStreamPriorities payload %T", fields)
 	}
@@ -1345,7 +1346,7 @@ func (a *AvStream) setStreamPriorities(_ context.Context, fields any) (any, erro
 // (CONSTRAINT_ERROR); neither privacy mode may be on (INVALID_IN_STATE);
 // an image larger than the bound is RESOURCE_EXHAUSTED.
 func (a *AvStream) captureSnapshot(ctx context.Context, fields any) (any, error) {
-	req, ok := spec.RequestOf[csdef.CaptureSnapshotRequest](fields)
+	req, ok := specserver.RequestOf[csdef.CaptureSnapshotRequest](fields)
 	if !ok {
 		return nil, spec.Errorf(im.StatusInvalidCommand, "CameraAvStreamManagement: CaptureSnapshot payload %T", fields)
 	}
@@ -1404,7 +1405,7 @@ func (a *AvStream) MatterWriteChanged(ctx context.Context, attrID uint32, value 
 }
 
 // MatterInvoke dispatches an accepted command; a host's handler runs in
-// its place ([spec.SelfHeld.Handle]).
+// its place ([specserver.SelfHeld.Handle]).
 func (a *AvStream) MatterInvoke(ctx context.Context, cmdID uint32, fields any) (any, error) {
-	return spec.InvokeHeld(ctx, &a.SelfHeld, cmdID, fields)
+	return specserver.InvokeHeld(ctx, &a.SelfHeld, cmdID, fields)
 }

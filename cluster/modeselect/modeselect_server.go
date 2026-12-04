@@ -27,6 +27,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	msdef "thingfabric.dev/go-fabric/cluster/spec/modeselect"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
@@ -74,7 +75,7 @@ const featureMap uint32 = 0
 // refused it would be a programming error, reported at init where it is
 // made rather than as a nil instance at its first use (R2-P6-err-1468), as
 // cluster/measurement's mustInstance does.
-var instance = must(spec.New(msdef.Definition, spec.Options{Features: featureMap}))
+var instance = must(specserver.NewElements(msdef.Definition, specserver.Selection{Features: featureMap}))
 
 // must is a construction over the package's fixed selection: an error is
 // a programming error, reported where it is made.
@@ -148,8 +149,8 @@ type Server struct {
 	src ModeSource
 	// held is the generated store beside the server's own reads: it reads
 	// the ModeSource through [modeSource] and carries the typed server's
-	// command path ([spec.InvokeHeld], decision 154).
-	held spec.SelfHeld
+	// command path ([specserver.InvokeHeld], decision 154).
+	held specserver.SelfHeld
 
 	embedded cluster.DataVersionTracker
 	// noteMu guards noted and makes a notification's count, the mode it
@@ -181,11 +182,11 @@ var (
 func NewServer(cfg Config) *Server {
 	s := &Server{src: cfg.Source}
 	// The selection is the fixed one [instance] was built from.
-	srv := must(spec.NewServer(msdef.Definition, spec.Options{Features: featureMap}, spec.ServerConfig{
+	srv := must(specserver.New(msdef.Definition, specserver.Selection{Features: featureMap}, specserver.Config{
 		Source:   modeSource{s},
-		Handlers: map[uint32]spec.CommandHandler{CmdChangeToMode: s.changeToMode},
+		Handlers: map[uint32]specserver.CommandHandler{CmdChangeToMode: s.changeToMode},
 	}))
-	s.held = spec.NewSelfHeld(srv)
+	s.held = specserver.NewSelfHeld(srv)
 	return s
 }
 
@@ -193,7 +194,7 @@ func NewServer(cfg Config) *Server {
 // the ModeSource, as [Server.MatterRead] does.
 type modeSource struct{ s *Server }
 
-// MatterAttribute implements [spec.Source].
+// MatterAttribute implements [specserver.Source].
 func (m modeSource) MatterAttribute(attrID uint32) (any, bool) {
 	switch attrID {
 	case AttrDescription, AttrStandardNamespace, AttrSupportedModes, AttrCurrentMode:
@@ -202,26 +203,28 @@ func (m modeSource) MatterAttribute(attrID uint32) (any, bool) {
 	return nil, false
 }
 
-// SetAttributes implements [spec.AttributeSetter]: every attribute is the
+// SetAttributes implements [specserver.AttributeSetter]: every attribute is the
 // ModeSource's — the host changes the mode there and tells the bridge
-// through the source's contract.ChangeNotifier ([spec.ErrNotHeld]).
+// through the source's contract.ChangeNotifier ([specserver.ErrNotHeld]).
 func (*Server) SetAttributes(values map[uint32]any) error {
 	for id := range values {
-		return fmt.Errorf("%w: modeselect: attribute 0x%04X is the ModeSource's", spec.ErrNotHeld, id)
+		return fmt.Errorf("%w: modeselect: attribute 0x%04X is the ModeSource's", specserver.ErrNotHeld, id)
 	}
 	return nil
 }
 
-// Handle implements [spec.CommandRegistrar] ([spec.SelfHeld]).
-func (s *Server) Handle(cmdID uint32, fn spec.CommandHandler) error { return s.held.Handle(cmdID, fn) }
+// Handle implements [specserver.CommandRegistrar] ([specserver.SelfHeld]).
+func (s *Server) Handle(cmdID uint32, fn specserver.CommandHandler) error {
+	return s.held.Handle(cmdID, fn)
+}
 
-// EmitEvent implements [spec.EventEmitting]. ModeSelect defines no event, so
-// every event is refused with [spec.ErrNotEmitted].
+// EmitEvent implements [specserver.EventEmitting]. ModeSelect defines no event, so
+// every event is refused with [specserver.ErrNotEmitted].
 func (s *Server) EmitEvent(eventID uint32, data any) error {
 	return s.held.EmitEvent(eventID, data)
 }
 
-// SetBeforeWrite implements [spec.BeforeWriteSetter] ([spec.SelfHeld]);
+// SetBeforeWrite implements [specserver.BeforeWriteSetter] ([specserver.SelfHeld]);
 // the served attributes are read-only, so no write reaches it.
 func (s *Server) SetBeforeWrite(fn func(ctx context.Context, attrID uint32, value any) error) {
 	s.held.SetBeforeWrite(fn)
@@ -229,10 +232,10 @@ func (s *Server) SetBeforeWrite(fn func(ctx context.Context, attrID uint32, valu
 
 // The typed server's optional interfaces.
 var (
-	_ spec.AttributeSetter   = (*Server)(nil)
-	_ spec.CommandRegistrar  = (*Server)(nil)
-	_ spec.EventEmitting     = (*Server)(nil)
-	_ spec.BeforeWriteSetter = (*Server)(nil)
+	_ specserver.AttributeSetter   = (*Server)(nil)
+	_ specserver.CommandRegistrar  = (*Server)(nil)
+	_ specserver.EventEmitting     = (*Server)(nil)
+	_ specserver.BeforeWriteSetter = (*Server)(nil)
 )
 
 // tracker returns the server's DataVersion counter.
@@ -375,9 +378,9 @@ func (s *Server) MatterWriteChanged(ctx context.Context, attrID uint32, value an
 //
 // The request is held to the definition first, then a host's handler
 // ([Server.Handle]) or the server's own runs, its response checked
-// ([spec.InvokeHeld], decision 154).
+// ([specserver.InvokeHeld], decision 154).
 func (s *Server) MatterInvoke(ctx context.Context, cmdID uint32, fields any) (response any, err error) {
-	return spec.InvokeHeld(ctx, &s.held, cmdID, fields)
+	return specserver.InvokeHeld(ctx, &s.held, cmdID, fields)
 }
 
 // changeToMode is the server's own ChangeToMode.

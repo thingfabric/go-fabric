@@ -11,6 +11,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/pump"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	pumpdef "thingfabric.dev/go-fabric/cluster/spec/pumpconfigurationandcontrol"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	clusterwire "thingfabric.dev/go-fabric/cluster/wire"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
@@ -33,7 +34,7 @@ func TestTypedPumpServer(t *testing.T) {
 		t.Errorf("state %+v", st)
 	}
 	mode := pumpdef.OperationModeMaximum
-	if err := s.Set(pumpdef.Patch{OperationMode: &mode}); !errors.Is(err, spec.ErrNotHeld) {
+	if err := s.Set(pumpdef.Patch{OperationMode: &mode}); !errors.Is(err, specserver.ErrNotHeld) {
 		t.Errorf("Set OperationMode: %v, want ErrNotHeld", err)
 	}
 	if err := s.Set(pumpdef.Patch{}); err != nil {
@@ -49,11 +50,11 @@ func TestTypedPumpServer(t *testing.T) {
 		rec.events[0].data != (clusterwire.FieldlessEvent{}) || rec.events[0].priority != contract.EventPriorityCritical {
 		t.Errorf("emitted %+v", rec.events)
 	}
-	if err := s.RecordPumpBlocked(pumpdef.PumpBlockedEvent{}); !errors.Is(err, spec.ErrNotEmitted) || !errors.Is(err, pump.ErrEventUndeclared) {
+	if err := s.RecordPumpBlocked(pumpdef.PumpBlockedEvent{}); !errors.Is(err, specserver.ErrNotEmitted) || !errors.Is(err, pump.ErrEventUndeclared) {
 		t.Errorf("an undeclared event: %v", err)
 	}
 
-	if err := spec.HandleOn(srv, 0x00, func(context.Context, struct{}) (struct{}, error) { return struct{}{}, nil }); !errors.Is(err, spec.ErrNotAccepted) {
+	if err := specserver.Handle(srv, 0x00, func(context.Context, struct{}) (struct{}, error) { return struct{}{}, nil }); !errors.Is(err, specserver.ErrNotAccepted) {
 		t.Errorf("a handler: %v, want ErrNotAccepted", err)
 	}
 

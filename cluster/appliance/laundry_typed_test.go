@@ -9,9 +9,9 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/appliance"
-	"thingfabric.dev/go-fabric/cluster/spec"
 	ldc "thingfabric.dev/go-fabric/cluster/spec/laundrydryercontrols"
 	lwc "thingfabric.dev/go-fabric/cluster/spec/laundrywashercontrols"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 )
 
@@ -43,13 +43,13 @@ func TestTypedLaundryWasherControls(t *testing.T) {
 	if err := s.Set(lwc.Patch{SpinSpeedCurrent: ptrTo(uint8(3))}); err == nil {
 		t.Error("a spin speed outside SpinSpeeds was set")
 	}
-	if err := s.Set(lwc.Patch{SpinSpeeds: &[]string{"1"}}); !errors.Is(err, spec.ErrNotHeld) {
+	if err := s.Set(lwc.Patch{SpinSpeeds: &[]string{"1"}}); !errors.Is(err, specserver.ErrNotHeld) {
 		t.Errorf("SpinSpeeds: %v", err)
 	}
-	if err := srv.Handle(0x00, nil); !errors.Is(err, spec.ErrNotAccepted) {
+	if err := srv.Handle(0x00, nil); !errors.Is(err, specserver.ErrNotAccepted) {
 		t.Errorf("a command the cluster does not have: %v", err)
 	}
-	if err := srv.Emit(1, 0, nil); !errors.Is(err, spec.ErrNotEmitted) {
+	if err := srv.Emit(1, 0, nil); !errors.Is(err, specserver.ErrNotEmitted) {
 		t.Errorf("an event the cluster does not define: %v", err)
 	}
 	refusal := errors.New("not now")
@@ -79,7 +79,7 @@ func TestTypedLaundryDryerControls(t *testing.T) {
 	if err := s.Set(ldc.Patch{SelectedDrynessLevel: ptrTo(ldc.DrynessLevelNormal)}); err == nil {
 		t.Error("an unsupported dryness level was set")
 	}
-	if err := s.Set(ldc.Patch{SupportedDrynessLevels: &[]ldc.DrynessLevelEnum{ldc.DrynessLevelLow}}); !errors.Is(err, spec.ErrNotHeld) {
+	if err := s.Set(ldc.Patch{SupportedDrynessLevels: &[]ldc.DrynessLevelEnum{ldc.DrynessLevelLow}}); !errors.Is(err, specserver.ErrNotHeld) {
 		t.Errorf("SupportedDrynessLevels: %v", err)
 	}
 }

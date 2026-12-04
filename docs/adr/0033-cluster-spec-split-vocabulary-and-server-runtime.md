@@ -106,7 +106,8 @@ was not read for this decision.
    direction is no longer needed.
 4. **The borderline identifiers are vocabulary:** the value forms
    (`Stored`, `Convert`, `Assign`, `DecodeAttribute`), status
-   (`StatusError`, `Errorf`, `StatusOf`, `CarriesStatus`) and feature
+   (`StatusError`, `Errorf`; `StatusOf` and `CarriesStatus` see the
+   correction below) and feature
    judgement (`CheckFeatures`, `Context`, `EnumSupported`). That keeps
    `specjson`, the clients and a host's handler off the runtime and follows
    matter.js's placement (`FeatureSelectionErrors` in `@matter/model`,
@@ -119,6 +120,18 @@ was not read for this decision.
    from `typed.go` `StateReader`, `Convert`, `Assign` (`:92`, `:364`);
    `Stored` (`stored.go:16`); `EmptyListDefault` (`patch.go`, used by 19
    generated definitions).
+
+   **Correction 2026-12-04 (owner decision, at the move, #683):**
+   `StatusOf` and `CarriesStatus` (with their helper `hostStatus`) are
+   runtime and live in `cluster/specserver`. They recognise a host's
+   `contract.StatusError` (`hostStatus`, cluster/spec/write.go:96-104 at
+   45d819500), which would pull `contract` into the vocabulary; the
+   brief's import measurement (`im`, `tlv`, `schema` only) missed it.
+   `StatusError` and `Errorf` stay vocabulary. The non-test callers of the
+   two moved functions are runtime-side only (`cluster/<family>`,
+   `endpoint/dispatcher.go`, `examples/reference-bridge`). The
+   vocabulary's imports from this module are `im`, `tlv`, `schema` and the
+   seam `internal/vocabseam` (decision 6).
 5. **The generated packages stay one per cluster**, importing both halves.
    `definition_gen.go` is vocabulary only and `server_gen.go` runtime, so a
    split per cluster is mechanically possible — and wrong for the host: two
@@ -375,7 +388,7 @@ measures the migration; it decides nothing.
 
 - `cluster/specserver` exists from the move's release and is the runtime's
   path; `cluster/spec` is the model vocabulary alone, its imports `im`,
-  `tlv`, `schema`.
+  `tlv`, `schema` (and the seam `internal/vocabseam`).
 - `script/archcheck/layers.json` lists `cluster/specserver` in
   *model-and-protocol*.
 - A one-way `internal/` seam carries the 13 crossing helpers.

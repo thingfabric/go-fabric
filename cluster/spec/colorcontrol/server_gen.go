@@ -10,6 +10,7 @@ import (
 	"errors"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 )
 
@@ -389,7 +390,7 @@ func StateFrom(values spec.Values) (state State, absent []uint32) {
 	return spec.StateFrom[State](Definition, values)
 }
 
-// AttributeValues implements spec.PatchValuer: the attributes p sets,
+// AttributeValues implements specserver.Patch: the attributes p sets,
 // by id, in their stored form — a list of a structure as its
 // spec.List — and nil for each id in Null.
 func (p Patch) AttributeValues() map[uint32]any {
@@ -557,12 +558,12 @@ func (p Patch) AttributeValues() map[uint32]any {
 }
 
 // Server is the typed ColorControl server over the cluster's server — the
-// generated spec.Server or a self-held one (Underlying) — with a typed
+// generated specserver.Server or a self-held one (Underlying) — with a typed
 // state, typed change reports, a write veto, typed command handlers and
 // typed events. It adds no behavior: each method reaches the server's
 // own. It is not a contract.ClusterServer: mount the underlying server,
 // not this one.
-type Server struct{ spec.Wrapper }
+type Server struct{ specserver.Wrapper }
 
 // Wrap returns srv as the typed server; nil for nil. A typed server is
 // no contract.ClusterServer, so it is never wrapped twice. Its
@@ -572,20 +573,20 @@ func Wrap(srv contract.ClusterServer) *Server { return WrapOn(srv, nil) }
 // WrapOn is Wrap with the queue the typed server's asynchronous
 // callbacks (OnChangedAsync) run on — a device's, which its typed
 // accessors pass; nil for a nil srv.
-func WrapOn(srv contract.ClusterServer, q spec.Queue) *Server {
+func WrapOn(srv contract.ClusterServer, q specserver.Queue) *Server {
 	if srv == nil {
 		return nil
 	}
-	return &Server{spec.NewWrapperOn(srv, q)}
+	return &Server{specserver.NewWrapperOn(srv, q)}
 }
 
 // Set applies p through the server's SetAttributes: every value is
-// checked, and all of them are stored or none; spec.ErrNotSettable for
+// checked, and all of them are stored or none; specserver.ErrNotSettable for
 // a server without one.
-func (s *Server) Set(p Patch) error { return spec.SetPatch(s.Underlying(), p) }
+func (s *Server) Set(p Patch) error { return specserver.SetPatch(s.Underlying(), p) }
 
 // Get returns the state, each attribute as the server reads it.
-func (s *Server) Get() State { return spec.StateOf[State](s.Underlying()) }
+func (s *Server) Get() State { return specserver.StateOf[State](s.Underlying()) }
 
 // OnChanged calls fn with the state and the change — the attributes
 // that changed and its origin (contract.Origin) — after each change the
@@ -593,16 +594,16 @@ func (s *Server) Get() State { return spec.StateOf[State](s.Underlying()) }
 // the write, command or Set that made it returns. It returns the
 // unsubscribe function.
 func (s *Server) OnChanged(fn func(state State, change contract.Change)) (unsubscribe func()) {
-	return spec.OnChangedOf(s.Underlying(), fn)
+	return specserver.OnChanged(s.Underlying(), fn)
 }
 
 // MarkChanged reports attributes the host computes on read (served from
-// a spec.Source, so no Set sees them change): the data version advances
-// and the change is reported (spec.Server.MarkChanged, which refuses an
+// a specserver.Source, so no Set sees them change): the data version advances
+// and the change is reported (specserver.Server.MarkChanged, which refuses an
 // empty list, an attribute not served and a changes-omitted or quieter
-// one); spec.ErrNoMarkChanged for a server that is no spec.ChangeMarker.
+// one); specserver.ErrNoMarkChanged for a server that is no specserver.ChangeMarker.
 func (s *Server) MarkChanged(attrIDs ...uint32) error {
-	return spec.MarkChangedOf(s.Underlying(), attrIDs...)
+	return specserver.MarkChanged(s.Underlying(), attrIDs...)
 }
 
 // OnChangedAsync is OnChanged with fn queued: the state and the change
@@ -612,191 +613,191 @@ func (s *Server) MarkChanged(attrIDs ...uint32) error {
 // device not added delivers nothing. It returns the unsubscribe
 // function.
 func (s *Server) OnChangedAsync(fn func(state State, change contract.Change)) (unsubscribe func()) {
-	return spec.OnChangedAsyncOf(s.Wrapper, fn)
+	return specserver.OnChangedAsync(s.Wrapper, fn)
 }
 
 // OnWrite installs fn as the host's veto of a controller's write
-// (spec.Server.SetBeforeWrite): next is the state with the written
+// (specserver.Server.SetBeforeWrite): next is the state with the written
 // value in place, attrID the attribute written. It runs behind the
 // server's own rules and its comparison with the held value, so a
 // write of the held value never reaches it. An error refuses the
 // write — with the IM status it carries, FAILURE otherwise — and nothing
 // is stored. nil removes the veto, never the server's own rule;
-// spec.ErrNoWriteVeto for a server that takes none. Declare.OnWrite is
+// specserver.ErrNoWriteVeto for a server that takes none. Declare.OnWrite is
 // the veto at construction; this setter changes it at run time.
 func (s *Server) OnWrite(fn func(ctx context.Context, next State, attrID uint32) error) error {
-	return spec.OnWriteOf(s.Underlying(), fn)
+	return specserver.OnWrite(s.Underlying(), fn)
 }
 
-// HandleMoveToHue registers fn for the MoveToHue command (spec.CommandRegistrar); nil
+// HandleMoveToHue registers fn for the MoveToHue command (specserver.CommandRegistrar); nil
 // hands the command back to the server — the generated server restores
 // the handler it was built with, a self-held one its own logic;
-// spec.ErrNoHandlers for a server that takes none. Declare.HandleMoveToHue is
+// specserver.ErrNoHandlers for a server that takes none. Declare.HandleMoveToHue is
 // the handler at construction; this setter changes it at run time.
 func (s *Server) HandleMoveToHue(fn func(ctx context.Context, req MoveToHueRequest) (struct{}, error)) error {
-	return spec.HandleOn(s.Underlying(), CmdMoveToHue, fn)
+	return specserver.Handle(s.Underlying(), CmdMoveToHue, fn)
 }
 
-// HandleMoveHue registers fn for the MoveHue command (spec.CommandRegistrar); nil
+// HandleMoveHue registers fn for the MoveHue command (specserver.CommandRegistrar); nil
 // hands the command back to the server — the generated server restores
 // the handler it was built with, a self-held one its own logic;
-// spec.ErrNoHandlers for a server that takes none. Declare.HandleMoveHue is
+// specserver.ErrNoHandlers for a server that takes none. Declare.HandleMoveHue is
 // the handler at construction; this setter changes it at run time.
 func (s *Server) HandleMoveHue(fn func(ctx context.Context, req MoveHueRequest) (struct{}, error)) error {
-	return spec.HandleOn(s.Underlying(), CmdMoveHue, fn)
+	return specserver.Handle(s.Underlying(), CmdMoveHue, fn)
 }
 
-// HandleStepHue registers fn for the StepHue command (spec.CommandRegistrar); nil
+// HandleStepHue registers fn for the StepHue command (specserver.CommandRegistrar); nil
 // hands the command back to the server — the generated server restores
 // the handler it was built with, a self-held one its own logic;
-// spec.ErrNoHandlers for a server that takes none. Declare.HandleStepHue is
+// specserver.ErrNoHandlers for a server that takes none. Declare.HandleStepHue is
 // the handler at construction; this setter changes it at run time.
 func (s *Server) HandleStepHue(fn func(ctx context.Context, req StepHueRequest) (struct{}, error)) error {
-	return spec.HandleOn(s.Underlying(), CmdStepHue, fn)
+	return specserver.Handle(s.Underlying(), CmdStepHue, fn)
 }
 
-// HandleMoveToSaturation registers fn for the MoveToSaturation command (spec.CommandRegistrar); nil
+// HandleMoveToSaturation registers fn for the MoveToSaturation command (specserver.CommandRegistrar); nil
 // hands the command back to the server — the generated server restores
 // the handler it was built with, a self-held one its own logic;
-// spec.ErrNoHandlers for a server that takes none. Declare.HandleMoveToSaturation is
+// specserver.ErrNoHandlers for a server that takes none. Declare.HandleMoveToSaturation is
 // the handler at construction; this setter changes it at run time.
 func (s *Server) HandleMoveToSaturation(fn func(ctx context.Context, req MoveToSaturationRequest) (struct{}, error)) error {
-	return spec.HandleOn(s.Underlying(), CmdMoveToSaturation, fn)
+	return specserver.Handle(s.Underlying(), CmdMoveToSaturation, fn)
 }
 
-// HandleMoveSaturation registers fn for the MoveSaturation command (spec.CommandRegistrar); nil
+// HandleMoveSaturation registers fn for the MoveSaturation command (specserver.CommandRegistrar); nil
 // hands the command back to the server — the generated server restores
 // the handler it was built with, a self-held one its own logic;
-// spec.ErrNoHandlers for a server that takes none. Declare.HandleMoveSaturation is
+// specserver.ErrNoHandlers for a server that takes none. Declare.HandleMoveSaturation is
 // the handler at construction; this setter changes it at run time.
 func (s *Server) HandleMoveSaturation(fn func(ctx context.Context, req MoveSaturationRequest) (struct{}, error)) error {
-	return spec.HandleOn(s.Underlying(), CmdMoveSaturation, fn)
+	return specserver.Handle(s.Underlying(), CmdMoveSaturation, fn)
 }
 
-// HandleStepSaturation registers fn for the StepSaturation command (spec.CommandRegistrar); nil
+// HandleStepSaturation registers fn for the StepSaturation command (specserver.CommandRegistrar); nil
 // hands the command back to the server — the generated server restores
 // the handler it was built with, a self-held one its own logic;
-// spec.ErrNoHandlers for a server that takes none. Declare.HandleStepSaturation is
+// specserver.ErrNoHandlers for a server that takes none. Declare.HandleStepSaturation is
 // the handler at construction; this setter changes it at run time.
 func (s *Server) HandleStepSaturation(fn func(ctx context.Context, req StepSaturationRequest) (struct{}, error)) error {
-	return spec.HandleOn(s.Underlying(), CmdStepSaturation, fn)
+	return specserver.Handle(s.Underlying(), CmdStepSaturation, fn)
 }
 
-// HandleMoveToHueAndSaturation registers fn for the MoveToHueAndSaturation command (spec.CommandRegistrar); nil
+// HandleMoveToHueAndSaturation registers fn for the MoveToHueAndSaturation command (specserver.CommandRegistrar); nil
 // hands the command back to the server — the generated server restores
 // the handler it was built with, a self-held one its own logic;
-// spec.ErrNoHandlers for a server that takes none. Declare.HandleMoveToHueAndSaturation is
+// specserver.ErrNoHandlers for a server that takes none. Declare.HandleMoveToHueAndSaturation is
 // the handler at construction; this setter changes it at run time.
 func (s *Server) HandleMoveToHueAndSaturation(fn func(ctx context.Context, req MoveToHueAndSaturationRequest) (struct{}, error)) error {
-	return spec.HandleOn(s.Underlying(), CmdMoveToHueAndSaturation, fn)
+	return specserver.Handle(s.Underlying(), CmdMoveToHueAndSaturation, fn)
 }
 
-// HandleMoveToColor registers fn for the MoveToColor command (spec.CommandRegistrar); nil
+// HandleMoveToColor registers fn for the MoveToColor command (specserver.CommandRegistrar); nil
 // hands the command back to the server — the generated server restores
 // the handler it was built with, a self-held one its own logic;
-// spec.ErrNoHandlers for a server that takes none. Declare.HandleMoveToColor is
+// specserver.ErrNoHandlers for a server that takes none. Declare.HandleMoveToColor is
 // the handler at construction; this setter changes it at run time.
 func (s *Server) HandleMoveToColor(fn func(ctx context.Context, req MoveToColorRequest) (struct{}, error)) error {
-	return spec.HandleOn(s.Underlying(), CmdMoveToColor, fn)
+	return specserver.Handle(s.Underlying(), CmdMoveToColor, fn)
 }
 
-// HandleMoveColor registers fn for the MoveColor command (spec.CommandRegistrar); nil
+// HandleMoveColor registers fn for the MoveColor command (specserver.CommandRegistrar); nil
 // hands the command back to the server — the generated server restores
 // the handler it was built with, a self-held one its own logic;
-// spec.ErrNoHandlers for a server that takes none. Declare.HandleMoveColor is
+// specserver.ErrNoHandlers for a server that takes none. Declare.HandleMoveColor is
 // the handler at construction; this setter changes it at run time.
 func (s *Server) HandleMoveColor(fn func(ctx context.Context, req MoveColorRequest) (struct{}, error)) error {
-	return spec.HandleOn(s.Underlying(), CmdMoveColor, fn)
+	return specserver.Handle(s.Underlying(), CmdMoveColor, fn)
 }
 
-// HandleStepColor registers fn for the StepColor command (spec.CommandRegistrar); nil
+// HandleStepColor registers fn for the StepColor command (specserver.CommandRegistrar); nil
 // hands the command back to the server — the generated server restores
 // the handler it was built with, a self-held one its own logic;
-// spec.ErrNoHandlers for a server that takes none. Declare.HandleStepColor is
+// specserver.ErrNoHandlers for a server that takes none. Declare.HandleStepColor is
 // the handler at construction; this setter changes it at run time.
 func (s *Server) HandleStepColor(fn func(ctx context.Context, req StepColorRequest) (struct{}, error)) error {
-	return spec.HandleOn(s.Underlying(), CmdStepColor, fn)
+	return specserver.Handle(s.Underlying(), CmdStepColor, fn)
 }
 
-// HandleMoveToColorTemperature registers fn for the MoveToColorTemperature command (spec.CommandRegistrar); nil
+// HandleMoveToColorTemperature registers fn for the MoveToColorTemperature command (specserver.CommandRegistrar); nil
 // hands the command back to the server — the generated server restores
 // the handler it was built with, a self-held one its own logic;
-// spec.ErrNoHandlers for a server that takes none. Declare.HandleMoveToColorTemperature is
+// specserver.ErrNoHandlers for a server that takes none. Declare.HandleMoveToColorTemperature is
 // the handler at construction; this setter changes it at run time.
 func (s *Server) HandleMoveToColorTemperature(fn func(ctx context.Context, req MoveToColorTemperatureRequest) (struct{}, error)) error {
-	return spec.HandleOn(s.Underlying(), CmdMoveToColorTemperature, fn)
+	return specserver.Handle(s.Underlying(), CmdMoveToColorTemperature, fn)
 }
 
-// HandleEnhancedMoveToHue registers fn for the EnhancedMoveToHue command (spec.CommandRegistrar); nil
+// HandleEnhancedMoveToHue registers fn for the EnhancedMoveToHue command (specserver.CommandRegistrar); nil
 // hands the command back to the server — the generated server restores
 // the handler it was built with, a self-held one its own logic;
-// spec.ErrNoHandlers for a server that takes none. Declare.HandleEnhancedMoveToHue is
+// specserver.ErrNoHandlers for a server that takes none. Declare.HandleEnhancedMoveToHue is
 // the handler at construction; this setter changes it at run time.
 func (s *Server) HandleEnhancedMoveToHue(fn func(ctx context.Context, req EnhancedMoveToHueRequest) (struct{}, error)) error {
-	return spec.HandleOn(s.Underlying(), CmdEnhancedMoveToHue, fn)
+	return specserver.Handle(s.Underlying(), CmdEnhancedMoveToHue, fn)
 }
 
-// HandleEnhancedMoveHue registers fn for the EnhancedMoveHue command (spec.CommandRegistrar); nil
+// HandleEnhancedMoveHue registers fn for the EnhancedMoveHue command (specserver.CommandRegistrar); nil
 // hands the command back to the server — the generated server restores
 // the handler it was built with, a self-held one its own logic;
-// spec.ErrNoHandlers for a server that takes none. Declare.HandleEnhancedMoveHue is
+// specserver.ErrNoHandlers for a server that takes none. Declare.HandleEnhancedMoveHue is
 // the handler at construction; this setter changes it at run time.
 func (s *Server) HandleEnhancedMoveHue(fn func(ctx context.Context, req EnhancedMoveHueRequest) (struct{}, error)) error {
-	return spec.HandleOn(s.Underlying(), CmdEnhancedMoveHue, fn)
+	return specserver.Handle(s.Underlying(), CmdEnhancedMoveHue, fn)
 }
 
-// HandleEnhancedStepHue registers fn for the EnhancedStepHue command (spec.CommandRegistrar); nil
+// HandleEnhancedStepHue registers fn for the EnhancedStepHue command (specserver.CommandRegistrar); nil
 // hands the command back to the server — the generated server restores
 // the handler it was built with, a self-held one its own logic;
-// spec.ErrNoHandlers for a server that takes none. Declare.HandleEnhancedStepHue is
+// specserver.ErrNoHandlers for a server that takes none. Declare.HandleEnhancedStepHue is
 // the handler at construction; this setter changes it at run time.
 func (s *Server) HandleEnhancedStepHue(fn func(ctx context.Context, req EnhancedStepHueRequest) (struct{}, error)) error {
-	return spec.HandleOn(s.Underlying(), CmdEnhancedStepHue, fn)
+	return specserver.Handle(s.Underlying(), CmdEnhancedStepHue, fn)
 }
 
-// HandleEnhancedMoveToHueAndSaturation registers fn for the EnhancedMoveToHueAndSaturation command (spec.CommandRegistrar); nil
+// HandleEnhancedMoveToHueAndSaturation registers fn for the EnhancedMoveToHueAndSaturation command (specserver.CommandRegistrar); nil
 // hands the command back to the server — the generated server restores
 // the handler it was built with, a self-held one its own logic;
-// spec.ErrNoHandlers for a server that takes none. Declare.HandleEnhancedMoveToHueAndSaturation is
+// specserver.ErrNoHandlers for a server that takes none. Declare.HandleEnhancedMoveToHueAndSaturation is
 // the handler at construction; this setter changes it at run time.
 func (s *Server) HandleEnhancedMoveToHueAndSaturation(fn func(ctx context.Context, req EnhancedMoveToHueAndSaturationRequest) (struct{}, error)) error {
-	return spec.HandleOn(s.Underlying(), CmdEnhancedMoveToHueAndSaturation, fn)
+	return specserver.Handle(s.Underlying(), CmdEnhancedMoveToHueAndSaturation, fn)
 }
 
-// HandleColorLoopSet registers fn for the ColorLoopSet command (spec.CommandRegistrar); nil
+// HandleColorLoopSet registers fn for the ColorLoopSet command (specserver.CommandRegistrar); nil
 // hands the command back to the server — the generated server restores
 // the handler it was built with, a self-held one its own logic;
-// spec.ErrNoHandlers for a server that takes none. Declare.HandleColorLoopSet is
+// specserver.ErrNoHandlers for a server that takes none. Declare.HandleColorLoopSet is
 // the handler at construction; this setter changes it at run time.
 func (s *Server) HandleColorLoopSet(fn func(ctx context.Context, req ColorLoopSetRequest) (struct{}, error)) error {
-	return spec.HandleOn(s.Underlying(), CmdColorLoopSet, fn)
+	return specserver.Handle(s.Underlying(), CmdColorLoopSet, fn)
 }
 
-// HandleStopMoveStep registers fn for the StopMoveStep command (spec.CommandRegistrar); nil
+// HandleStopMoveStep registers fn for the StopMoveStep command (specserver.CommandRegistrar); nil
 // hands the command back to the server — the generated server restores
 // the handler it was built with, a self-held one its own logic;
-// spec.ErrNoHandlers for a server that takes none. Declare.HandleStopMoveStep is
+// specserver.ErrNoHandlers for a server that takes none. Declare.HandleStopMoveStep is
 // the handler at construction; this setter changes it at run time.
 func (s *Server) HandleStopMoveStep(fn func(ctx context.Context, req StopMoveStepRequest) (struct{}, error)) error {
-	return spec.HandleOn(s.Underlying(), CmdStopMoveStep, fn)
+	return specserver.Handle(s.Underlying(), CmdStopMoveStep, fn)
 }
 
-// HandleMoveColorTemperature registers fn for the MoveColorTemperature command (spec.CommandRegistrar); nil
+// HandleMoveColorTemperature registers fn for the MoveColorTemperature command (specserver.CommandRegistrar); nil
 // hands the command back to the server — the generated server restores
 // the handler it was built with, a self-held one its own logic;
-// spec.ErrNoHandlers for a server that takes none. Declare.HandleMoveColorTemperature is
+// specserver.ErrNoHandlers for a server that takes none. Declare.HandleMoveColorTemperature is
 // the handler at construction; this setter changes it at run time.
 func (s *Server) HandleMoveColorTemperature(fn func(ctx context.Context, req MoveColorTemperatureRequest) (struct{}, error)) error {
-	return spec.HandleOn(s.Underlying(), CmdMoveColorTemperature, fn)
+	return specserver.Handle(s.Underlying(), CmdMoveColorTemperature, fn)
 }
 
-// HandleStepColorTemperature registers fn for the StepColorTemperature command (spec.CommandRegistrar); nil
+// HandleStepColorTemperature registers fn for the StepColorTemperature command (specserver.CommandRegistrar); nil
 // hands the command back to the server — the generated server restores
 // the handler it was built with, a self-held one its own logic;
-// spec.ErrNoHandlers for a server that takes none. Declare.HandleStepColorTemperature is
+// specserver.ErrNoHandlers for a server that takes none. Declare.HandleStepColorTemperature is
 // the handler at construction; this setter changes it at run time.
 func (s *Server) HandleStepColorTemperature(fn func(ctx context.Context, req StepColorTemperatureRequest) (struct{}, error)) error {
-	return spec.HandleOn(s.Underlying(), CmdStepColorTemperature, fn)
+	return specserver.Handle(s.Underlying(), CmdStepColorTemperature, fn)
 }
 
 // Color is a colour in the attributes' Matter units: Mode says which
@@ -928,8 +929,8 @@ func (Declare) ClusterID() uint32 { return ClusterID }
 
 // ClusterDeclaration implements device.Declaration: the declaration in
 // the form the device kit applies it.
-func (d Declare) ClusterDeclaration() spec.ClusterDeclaration {
-	decl := spec.ClusterDeclaration{Cluster: ClusterID, Initial: d.Initial.AttributeValues(), Server: d.HostServer, Ports: d}
+func (d Declare) ClusterDeclaration() specserver.ClusterDeclaration {
+	decl := specserver.ClusterDeclaration{Cluster: ClusterID, Initial: d.Initial.AttributeValues(), Server: d.HostServer, Ports: d}
 	if d.OnWrite != nil {
 		decl.Attach = d.attach
 	}
@@ -1026,64 +1027,64 @@ func (d Declare) attach(srv contract.ClusterServer) error {
 	s := Wrap(srv)
 	var errs []error
 	if d.OnWrite != nil {
-		errs = append(errs, spec.HookError(Name, "OnWrite", s.OnWrite(d.OnWrite)))
+		errs = append(errs, specserver.HookError(Name, "OnWrite", s.OnWrite(d.OnWrite)))
 	}
 	if d.HandleMoveToHue != nil {
-		errs = append(errs, spec.HookError(Name, "HandleMoveToHue", s.HandleMoveToHue(d.HandleMoveToHue)))
+		errs = append(errs, specserver.HookError(Name, "HandleMoveToHue", s.HandleMoveToHue(d.HandleMoveToHue)))
 	}
 	if d.HandleMoveHue != nil {
-		errs = append(errs, spec.HookError(Name, "HandleMoveHue", s.HandleMoveHue(d.HandleMoveHue)))
+		errs = append(errs, specserver.HookError(Name, "HandleMoveHue", s.HandleMoveHue(d.HandleMoveHue)))
 	}
 	if d.HandleStepHue != nil {
-		errs = append(errs, spec.HookError(Name, "HandleStepHue", s.HandleStepHue(d.HandleStepHue)))
+		errs = append(errs, specserver.HookError(Name, "HandleStepHue", s.HandleStepHue(d.HandleStepHue)))
 	}
 	if d.HandleMoveToSaturation != nil {
-		errs = append(errs, spec.HookError(Name, "HandleMoveToSaturation", s.HandleMoveToSaturation(d.HandleMoveToSaturation)))
+		errs = append(errs, specserver.HookError(Name, "HandleMoveToSaturation", s.HandleMoveToSaturation(d.HandleMoveToSaturation)))
 	}
 	if d.HandleMoveSaturation != nil {
-		errs = append(errs, spec.HookError(Name, "HandleMoveSaturation", s.HandleMoveSaturation(d.HandleMoveSaturation)))
+		errs = append(errs, specserver.HookError(Name, "HandleMoveSaturation", s.HandleMoveSaturation(d.HandleMoveSaturation)))
 	}
 	if d.HandleStepSaturation != nil {
-		errs = append(errs, spec.HookError(Name, "HandleStepSaturation", s.HandleStepSaturation(d.HandleStepSaturation)))
+		errs = append(errs, specserver.HookError(Name, "HandleStepSaturation", s.HandleStepSaturation(d.HandleStepSaturation)))
 	}
 	if d.HandleMoveToHueAndSaturation != nil {
-		errs = append(errs, spec.HookError(Name, "HandleMoveToHueAndSaturation", s.HandleMoveToHueAndSaturation(d.HandleMoveToHueAndSaturation)))
+		errs = append(errs, specserver.HookError(Name, "HandleMoveToHueAndSaturation", s.HandleMoveToHueAndSaturation(d.HandleMoveToHueAndSaturation)))
 	}
 	if d.HandleMoveToColor != nil {
-		errs = append(errs, spec.HookError(Name, "HandleMoveToColor", s.HandleMoveToColor(d.HandleMoveToColor)))
+		errs = append(errs, specserver.HookError(Name, "HandleMoveToColor", s.HandleMoveToColor(d.HandleMoveToColor)))
 	}
 	if d.HandleMoveColor != nil {
-		errs = append(errs, spec.HookError(Name, "HandleMoveColor", s.HandleMoveColor(d.HandleMoveColor)))
+		errs = append(errs, specserver.HookError(Name, "HandleMoveColor", s.HandleMoveColor(d.HandleMoveColor)))
 	}
 	if d.HandleStepColor != nil {
-		errs = append(errs, spec.HookError(Name, "HandleStepColor", s.HandleStepColor(d.HandleStepColor)))
+		errs = append(errs, specserver.HookError(Name, "HandleStepColor", s.HandleStepColor(d.HandleStepColor)))
 	}
 	if d.HandleMoveToColorTemperature != nil {
-		errs = append(errs, spec.HookError(Name, "HandleMoveToColorTemperature", s.HandleMoveToColorTemperature(d.HandleMoveToColorTemperature)))
+		errs = append(errs, specserver.HookError(Name, "HandleMoveToColorTemperature", s.HandleMoveToColorTemperature(d.HandleMoveToColorTemperature)))
 	}
 	if d.HandleEnhancedMoveToHue != nil {
-		errs = append(errs, spec.HookError(Name, "HandleEnhancedMoveToHue", s.HandleEnhancedMoveToHue(d.HandleEnhancedMoveToHue)))
+		errs = append(errs, specserver.HookError(Name, "HandleEnhancedMoveToHue", s.HandleEnhancedMoveToHue(d.HandleEnhancedMoveToHue)))
 	}
 	if d.HandleEnhancedMoveHue != nil {
-		errs = append(errs, spec.HookError(Name, "HandleEnhancedMoveHue", s.HandleEnhancedMoveHue(d.HandleEnhancedMoveHue)))
+		errs = append(errs, specserver.HookError(Name, "HandleEnhancedMoveHue", s.HandleEnhancedMoveHue(d.HandleEnhancedMoveHue)))
 	}
 	if d.HandleEnhancedStepHue != nil {
-		errs = append(errs, spec.HookError(Name, "HandleEnhancedStepHue", s.HandleEnhancedStepHue(d.HandleEnhancedStepHue)))
+		errs = append(errs, specserver.HookError(Name, "HandleEnhancedStepHue", s.HandleEnhancedStepHue(d.HandleEnhancedStepHue)))
 	}
 	if d.HandleEnhancedMoveToHueAndSaturation != nil {
-		errs = append(errs, spec.HookError(Name, "HandleEnhancedMoveToHueAndSaturation", s.HandleEnhancedMoveToHueAndSaturation(d.HandleEnhancedMoveToHueAndSaturation)))
+		errs = append(errs, specserver.HookError(Name, "HandleEnhancedMoveToHueAndSaturation", s.HandleEnhancedMoveToHueAndSaturation(d.HandleEnhancedMoveToHueAndSaturation)))
 	}
 	if d.HandleColorLoopSet != nil {
-		errs = append(errs, spec.HookError(Name, "HandleColorLoopSet", s.HandleColorLoopSet(d.HandleColorLoopSet)))
+		errs = append(errs, specserver.HookError(Name, "HandleColorLoopSet", s.HandleColorLoopSet(d.HandleColorLoopSet)))
 	}
 	if d.HandleStopMoveStep != nil {
-		errs = append(errs, spec.HookError(Name, "HandleStopMoveStep", s.HandleStopMoveStep(d.HandleStopMoveStep)))
+		errs = append(errs, specserver.HookError(Name, "HandleStopMoveStep", s.HandleStopMoveStep(d.HandleStopMoveStep)))
 	}
 	if d.HandleMoveColorTemperature != nil {
-		errs = append(errs, spec.HookError(Name, "HandleMoveColorTemperature", s.HandleMoveColorTemperature(d.HandleMoveColorTemperature)))
+		errs = append(errs, specserver.HookError(Name, "HandleMoveColorTemperature", s.HandleMoveColorTemperature(d.HandleMoveColorTemperature)))
 	}
 	if d.HandleStepColorTemperature != nil {
-		errs = append(errs, spec.HookError(Name, "HandleStepColorTemperature", s.HandleStepColorTemperature(d.HandleStepColorTemperature)))
+		errs = append(errs, specserver.HookError(Name, "HandleStepColorTemperature", s.HandleStepColorTemperature(d.HandleStepColorTemperature)))
 	}
 	return errors.Join(errs...)
 }

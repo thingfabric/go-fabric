@@ -36,7 +36,7 @@ typed server's `Get`. `Host` is nil when the host mounted its own server.
 
 The passphrase is never an attribute, and it never appears in a log line
 or an error. The typed server's `Set` cannot move `Ssid` or
-`PassphraseSurrogate` (`spec.ErrNotHeld`). The credentials live in memory,
+`PassphraseSurrogate` (`specserver.ErrNotHeld`). The credentials live in memory,
 as chip's do, so the host sets them again at every start.
 
 ## ThreadNetworkDirectory: the datasets

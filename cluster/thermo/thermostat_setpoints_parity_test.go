@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/cluster/thermo"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
@@ -256,8 +256,8 @@ func TestParityMatterJS_Thermostat_IgnoredWrites(t *testing.T) {
 	}
 	heatOnly := thermo.DefaultThermostatConfig()
 	heatOnly.Features = thermo.ThermostatFeatureHEAT
-	if err := thermo.NewThermostatServer(heatOnly).MatterWrite(ctx, deadband, int16(5)); spec.StatusOf(err) != im.StatusUnsupportedAttribute {
-		t.Errorf("MinSetpointDeadBand written without AUTO: status %v (%v), want %v", spec.StatusOf(err), err, im.StatusUnsupportedAttribute)
+	if err := thermo.NewThermostatServer(heatOnly).MatterWrite(ctx, deadband, int16(5)); specserver.StatusOf(err) != im.StatusUnsupportedAttribute {
+		t.Errorf("MinSetpointDeadBand written without AUTO: status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusUnsupportedAttribute)
 	}
 	if err := s.MatterWrite(ctx, csoo, "x"); err == nil {
 		t.Error("a non-numeric ControlSequenceOfOperation was accepted")

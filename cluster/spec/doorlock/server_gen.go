@@ -10,6 +10,7 @@ import (
 	"errors"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/store"
 )
@@ -19,7 +20,7 @@ import (
 // slice. [Server.Get] fills it from the stored values; an attribute the
 // server does not serve stays at its zero value.
 //
-// Not in State, and set only untyped (spec.Server.Set):
+// Not in State, and set only untyped (specserver.Server.Set):
 //   - SecurityLevel (0x0034): its type is one the generator maps to any.
 type State struct {
 	LockState                                          *LockStateEnum                 // attribute 0x0000: LockStateEnum, M, R V, X
@@ -379,7 +380,7 @@ func StateFrom(values spec.Values) (state State, absent []uint32) {
 	return spec.StateFrom[State](Definition, values)
 }
 
-// AttributeValues implements spec.PatchValuer: the attributes p sets,
+// AttributeValues implements specserver.Patch: the attributes p sets,
 // by id, in their stored form — a list of a structure as its
 // spec.List — and nil for each id in Null.
 func (p Patch) AttributeValues() map[uint32]any {
@@ -526,12 +527,12 @@ func (p Patch) AttributeValues() map[uint32]any {
 }
 
 // Server is the typed DoorLock server over the cluster's server — the
-// generated spec.Server or a self-held one (Underlying) — with a typed
+// generated specserver.Server or a self-held one (Underlying) — with a typed
 // state, typed change reports, a write veto, typed command handlers and
 // typed events. It adds no behavior: each method reaches the server's
 // own. It is not a contract.ClusterServer: mount the underlying server,
 // not this one.
-type Server struct{ spec.Wrapper }
+type Server struct{ specserver.Wrapper }
 
 // Wrap returns srv as the typed server; nil for nil. A typed server is
 // no contract.ClusterServer, so it is never wrapped twice. Its
@@ -541,20 +542,20 @@ func Wrap(srv contract.ClusterServer) *Server { return WrapOn(srv, nil) }
 // WrapOn is Wrap with the queue the typed server's asynchronous
 // callbacks (OnChangedAsync) run on — a device's, which its typed
 // accessors pass; nil for a nil srv.
-func WrapOn(srv contract.ClusterServer, q spec.Queue) *Server {
+func WrapOn(srv contract.ClusterServer, q specserver.Queue) *Server {
 	if srv == nil {
 		return nil
 	}
-	return &Server{spec.NewWrapperOn(srv, q)}
+	return &Server{specserver.NewWrapperOn(srv, q)}
 }
 
 // Set applies p through the server's SetAttributes: every value is
-// checked, and all of them are stored or none; spec.ErrNotSettable for
+// checked, and all of them are stored or none; specserver.ErrNotSettable for
 // a server without one.
-func (s *Server) Set(p Patch) error { return spec.SetPatch(s.Underlying(), p) }
+func (s *Server) Set(p Patch) error { return specserver.SetPatch(s.Underlying(), p) }
 
 // Get returns the state, each attribute as the server reads it.
-func (s *Server) Get() State { return spec.StateOf[State](s.Underlying()) }
+func (s *Server) Get() State { return specserver.StateOf[State](s.Underlying()) }
 
 // OnChanged calls fn with the state and the change — the attributes
 // that changed and its origin (contract.Origin) — after each change the
@@ -562,16 +563,16 @@ func (s *Server) Get() State { return spec.StateOf[State](s.Underlying()) }
 // the write, command or Set that made it returns. It returns the
 // unsubscribe function.
 func (s *Server) OnChanged(fn func(state State, change contract.Change)) (unsubscribe func()) {
-	return spec.OnChangedOf(s.Underlying(), fn)
+	return specserver.OnChanged(s.Underlying(), fn)
 }
 
 // MarkChanged reports attributes the host computes on read (served from
-// a spec.Source, so no Set sees them change): the data version advances
-// and the change is reported (spec.Server.MarkChanged, which refuses an
+// a specserver.Source, so no Set sees them change): the data version advances
+// and the change is reported (specserver.Server.MarkChanged, which refuses an
 // empty list, an attribute not served and a changes-omitted or quieter
-// one); spec.ErrNoMarkChanged for a server that is no spec.ChangeMarker.
+// one); specserver.ErrNoMarkChanged for a server that is no specserver.ChangeMarker.
 func (s *Server) MarkChanged(attrIDs ...uint32) error {
-	return spec.MarkChangedOf(s.Underlying(), attrIDs...)
+	return specserver.MarkChanged(s.Underlying(), attrIDs...)
 }
 
 // OnChangedAsync is OnChanged with fn queued: the state and the change
@@ -581,276 +582,276 @@ func (s *Server) MarkChanged(attrIDs ...uint32) error {
 // device not added delivers nothing. It returns the unsubscribe
 // function.
 func (s *Server) OnChangedAsync(fn func(state State, change contract.Change)) (unsubscribe func()) {
-	return spec.OnChangedAsyncOf(s.Wrapper, fn)
+	return specserver.OnChangedAsync(s.Wrapper, fn)
 }
 
 // OnWrite installs fn as the host's veto of a controller's write
-// (spec.Server.SetBeforeWrite): next is the state with the written
+// (specserver.Server.SetBeforeWrite): next is the state with the written
 // value in place, attrID the attribute written. It runs behind the
 // server's own rules and its comparison with the held value, so a
 // write of the held value never reaches it. An error refuses the
 // write — with the IM status it carries, FAILURE otherwise — and nothing
 // is stored. nil removes the veto, never the server's own rule;
-// spec.ErrNoWriteVeto for a server that takes none. Declare.OnWrite is
+// specserver.ErrNoWriteVeto for a server that takes none. Declare.OnWrite is
 // the veto at construction; this setter changes it at run time.
 func (s *Server) OnWrite(fn func(ctx context.Context, next State, attrID uint32) error) error {
-	return spec.OnWriteOf(s.Underlying(), fn)
+	return specserver.OnWrite(s.Underlying(), fn)
 }
 
-// HandleLockDoor registers fn for the LockDoor command (spec.CommandRegistrar); nil
+// HandleLockDoor registers fn for the LockDoor command (specserver.CommandRegistrar); nil
 // hands the command back to the server — the generated server restores
 // the handler it was built with, a self-held one its own logic;
-// spec.ErrNoHandlers for a server that takes none. Declare.HandleLockDoor is
+// specserver.ErrNoHandlers for a server that takes none. Declare.HandleLockDoor is
 // the handler at construction; this setter changes it at run time.
 func (s *Server) HandleLockDoor(fn func(ctx context.Context, req LockDoorRequest) (struct{}, error)) error {
-	return spec.HandleOn(s.Underlying(), CmdLockDoor, fn)
+	return specserver.Handle(s.Underlying(), CmdLockDoor, fn)
 }
 
-// HandleUnlockDoor registers fn for the UnlockDoor command (spec.CommandRegistrar); nil
+// HandleUnlockDoor registers fn for the UnlockDoor command (specserver.CommandRegistrar); nil
 // hands the command back to the server — the generated server restores
 // the handler it was built with, a self-held one its own logic;
-// spec.ErrNoHandlers for a server that takes none. Declare.HandleUnlockDoor is
+// specserver.ErrNoHandlers for a server that takes none. Declare.HandleUnlockDoor is
 // the handler at construction; this setter changes it at run time.
 func (s *Server) HandleUnlockDoor(fn func(ctx context.Context, req UnlockDoorRequest) (struct{}, error)) error {
-	return spec.HandleOn(s.Underlying(), CmdUnlockDoor, fn)
+	return specserver.Handle(s.Underlying(), CmdUnlockDoor, fn)
 }
 
-// HandleToggle registers fn for the Toggle command (spec.CommandRegistrar); nil
+// HandleToggle registers fn for the Toggle command (specserver.CommandRegistrar); nil
 // hands the command back to the server — the generated server restores
 // the handler it was built with, a self-held one its own logic;
-// spec.ErrNoHandlers for a server that takes none. Declare.HandleToggle is
+// specserver.ErrNoHandlers for a server that takes none. Declare.HandleToggle is
 // the handler at construction; this setter changes it at run time.
 func (s *Server) HandleToggle(fn func(ctx context.Context, req ToggleRequest) (struct{}, error)) error {
-	return spec.HandleOn(s.Underlying(), CmdToggle, fn)
+	return specserver.Handle(s.Underlying(), CmdToggle, fn)
 }
 
-// HandleUnlockWithTimeout registers fn for the UnlockWithTimeout command (spec.CommandRegistrar); nil
+// HandleUnlockWithTimeout registers fn for the UnlockWithTimeout command (specserver.CommandRegistrar); nil
 // hands the command back to the server — the generated server restores
 // the handler it was built with, a self-held one its own logic;
-// spec.ErrNoHandlers for a server that takes none. Declare.HandleUnlockWithTimeout is
+// specserver.ErrNoHandlers for a server that takes none. Declare.HandleUnlockWithTimeout is
 // the handler at construction; this setter changes it at run time.
 func (s *Server) HandleUnlockWithTimeout(fn func(ctx context.Context, req UnlockWithTimeoutRequest) (struct{}, error)) error {
-	return spec.HandleOn(s.Underlying(), CmdUnlockWithTimeout, fn)
+	return specserver.Handle(s.Underlying(), CmdUnlockWithTimeout, fn)
 }
 
-// HandleSetWeekDaySchedule registers fn for the SetWeekDaySchedule command (spec.CommandRegistrar); nil
+// HandleSetWeekDaySchedule registers fn for the SetWeekDaySchedule command (specserver.CommandRegistrar); nil
 // hands the command back to the server — the generated server restores
 // the handler it was built with, a self-held one its own logic;
-// spec.ErrNoHandlers for a server that takes none. Declare.HandleSetWeekDaySchedule is
+// specserver.ErrNoHandlers for a server that takes none. Declare.HandleSetWeekDaySchedule is
 // the handler at construction; this setter changes it at run time.
 func (s *Server) HandleSetWeekDaySchedule(fn func(ctx context.Context, req SetWeekDayScheduleRequest) (struct{}, error)) error {
-	return spec.HandleOn(s.Underlying(), CmdSetWeekDaySchedule, fn)
+	return specserver.Handle(s.Underlying(), CmdSetWeekDaySchedule, fn)
 }
 
-// HandleGetWeekDaySchedule registers fn for the GetWeekDaySchedule command (spec.CommandRegistrar); nil
+// HandleGetWeekDaySchedule registers fn for the GetWeekDaySchedule command (specserver.CommandRegistrar); nil
 // hands the command back to the server — the generated server restores
 // the handler it was built with, a self-held one its own logic;
-// spec.ErrNoHandlers for a server that takes none. Declare.HandleGetWeekDaySchedule is
+// specserver.ErrNoHandlers for a server that takes none. Declare.HandleGetWeekDaySchedule is
 // the handler at construction; this setter changes it at run time.
 func (s *Server) HandleGetWeekDaySchedule(fn func(ctx context.Context, req GetWeekDayScheduleRequest) (GetWeekDayScheduleResponse, error)) error {
-	return spec.HandleOn(s.Underlying(), CmdGetWeekDaySchedule, fn)
+	return specserver.Handle(s.Underlying(), CmdGetWeekDaySchedule, fn)
 }
 
-// HandleClearWeekDaySchedule registers fn for the ClearWeekDaySchedule command (spec.CommandRegistrar); nil
+// HandleClearWeekDaySchedule registers fn for the ClearWeekDaySchedule command (specserver.CommandRegistrar); nil
 // hands the command back to the server — the generated server restores
 // the handler it was built with, a self-held one its own logic;
-// spec.ErrNoHandlers for a server that takes none. Declare.HandleClearWeekDaySchedule is
+// specserver.ErrNoHandlers for a server that takes none. Declare.HandleClearWeekDaySchedule is
 // the handler at construction; this setter changes it at run time.
 func (s *Server) HandleClearWeekDaySchedule(fn func(ctx context.Context, req ClearWeekDayScheduleRequest) (struct{}, error)) error {
-	return spec.HandleOn(s.Underlying(), CmdClearWeekDaySchedule, fn)
+	return specserver.Handle(s.Underlying(), CmdClearWeekDaySchedule, fn)
 }
 
-// HandleSetYearDaySchedule registers fn for the SetYearDaySchedule command (spec.CommandRegistrar); nil
+// HandleSetYearDaySchedule registers fn for the SetYearDaySchedule command (specserver.CommandRegistrar); nil
 // hands the command back to the server — the generated server restores
 // the handler it was built with, a self-held one its own logic;
-// spec.ErrNoHandlers for a server that takes none. Declare.HandleSetYearDaySchedule is
+// specserver.ErrNoHandlers for a server that takes none. Declare.HandleSetYearDaySchedule is
 // the handler at construction; this setter changes it at run time.
 func (s *Server) HandleSetYearDaySchedule(fn func(ctx context.Context, req SetYearDayScheduleRequest) (struct{}, error)) error {
-	return spec.HandleOn(s.Underlying(), CmdSetYearDaySchedule, fn)
+	return specserver.Handle(s.Underlying(), CmdSetYearDaySchedule, fn)
 }
 
-// HandleGetYearDaySchedule registers fn for the GetYearDaySchedule command (spec.CommandRegistrar); nil
+// HandleGetYearDaySchedule registers fn for the GetYearDaySchedule command (specserver.CommandRegistrar); nil
 // hands the command back to the server — the generated server restores
 // the handler it was built with, a self-held one its own logic;
-// spec.ErrNoHandlers for a server that takes none. Declare.HandleGetYearDaySchedule is
+// specserver.ErrNoHandlers for a server that takes none. Declare.HandleGetYearDaySchedule is
 // the handler at construction; this setter changes it at run time.
 func (s *Server) HandleGetYearDaySchedule(fn func(ctx context.Context, req GetYearDayScheduleRequest) (GetYearDayScheduleResponse, error)) error {
-	return spec.HandleOn(s.Underlying(), CmdGetYearDaySchedule, fn)
+	return specserver.Handle(s.Underlying(), CmdGetYearDaySchedule, fn)
 }
 
-// HandleClearYearDaySchedule registers fn for the ClearYearDaySchedule command (spec.CommandRegistrar); nil
+// HandleClearYearDaySchedule registers fn for the ClearYearDaySchedule command (specserver.CommandRegistrar); nil
 // hands the command back to the server — the generated server restores
 // the handler it was built with, a self-held one its own logic;
-// spec.ErrNoHandlers for a server that takes none. Declare.HandleClearYearDaySchedule is
+// specserver.ErrNoHandlers for a server that takes none. Declare.HandleClearYearDaySchedule is
 // the handler at construction; this setter changes it at run time.
 func (s *Server) HandleClearYearDaySchedule(fn func(ctx context.Context, req ClearYearDayScheduleRequest) (struct{}, error)) error {
-	return spec.HandleOn(s.Underlying(), CmdClearYearDaySchedule, fn)
+	return specserver.Handle(s.Underlying(), CmdClearYearDaySchedule, fn)
 }
 
-// HandleSetHolidaySchedule registers fn for the SetHolidaySchedule command (spec.CommandRegistrar); nil
+// HandleSetHolidaySchedule registers fn for the SetHolidaySchedule command (specserver.CommandRegistrar); nil
 // hands the command back to the server — the generated server restores
 // the handler it was built with, a self-held one its own logic;
-// spec.ErrNoHandlers for a server that takes none. Declare.HandleSetHolidaySchedule is
+// specserver.ErrNoHandlers for a server that takes none. Declare.HandleSetHolidaySchedule is
 // the handler at construction; this setter changes it at run time.
 func (s *Server) HandleSetHolidaySchedule(fn func(ctx context.Context, req SetHolidayScheduleRequest) (struct{}, error)) error {
-	return spec.HandleOn(s.Underlying(), CmdSetHolidaySchedule, fn)
+	return specserver.Handle(s.Underlying(), CmdSetHolidaySchedule, fn)
 }
 
-// HandleGetHolidaySchedule registers fn for the GetHolidaySchedule command (spec.CommandRegistrar); nil
+// HandleGetHolidaySchedule registers fn for the GetHolidaySchedule command (specserver.CommandRegistrar); nil
 // hands the command back to the server — the generated server restores
 // the handler it was built with, a self-held one its own logic;
-// spec.ErrNoHandlers for a server that takes none. Declare.HandleGetHolidaySchedule is
+// specserver.ErrNoHandlers for a server that takes none. Declare.HandleGetHolidaySchedule is
 // the handler at construction; this setter changes it at run time.
 func (s *Server) HandleGetHolidaySchedule(fn func(ctx context.Context, req GetHolidayScheduleRequest) (GetHolidayScheduleResponse, error)) error {
-	return spec.HandleOn(s.Underlying(), CmdGetHolidaySchedule, fn)
+	return specserver.Handle(s.Underlying(), CmdGetHolidaySchedule, fn)
 }
 
-// HandleClearHolidaySchedule registers fn for the ClearHolidaySchedule command (spec.CommandRegistrar); nil
+// HandleClearHolidaySchedule registers fn for the ClearHolidaySchedule command (specserver.CommandRegistrar); nil
 // hands the command back to the server — the generated server restores
 // the handler it was built with, a self-held one its own logic;
-// spec.ErrNoHandlers for a server that takes none. Declare.HandleClearHolidaySchedule is
+// specserver.ErrNoHandlers for a server that takes none. Declare.HandleClearHolidaySchedule is
 // the handler at construction; this setter changes it at run time.
 func (s *Server) HandleClearHolidaySchedule(fn func(ctx context.Context, req ClearHolidayScheduleRequest) (struct{}, error)) error {
-	return spec.HandleOn(s.Underlying(), CmdClearHolidaySchedule, fn)
+	return specserver.Handle(s.Underlying(), CmdClearHolidaySchedule, fn)
 }
 
-// HandleSetUser registers fn for the SetUser command (spec.CommandRegistrar); nil
+// HandleSetUser registers fn for the SetUser command (specserver.CommandRegistrar); nil
 // hands the command back to the server — the generated server restores
 // the handler it was built with, a self-held one its own logic;
-// spec.ErrNoHandlers for a server that takes none. Declare.HandleSetUser is
+// specserver.ErrNoHandlers for a server that takes none. Declare.HandleSetUser is
 // the handler at construction; this setter changes it at run time.
 func (s *Server) HandleSetUser(fn func(ctx context.Context, req SetUserRequest) (struct{}, error)) error {
-	return spec.HandleOn(s.Underlying(), CmdSetUser, fn)
+	return specserver.Handle(s.Underlying(), CmdSetUser, fn)
 }
 
-// HandleGetUser registers fn for the GetUser command (spec.CommandRegistrar); nil
+// HandleGetUser registers fn for the GetUser command (specserver.CommandRegistrar); nil
 // hands the command back to the server — the generated server restores
 // the handler it was built with, a self-held one its own logic;
-// spec.ErrNoHandlers for a server that takes none. Declare.HandleGetUser is
+// specserver.ErrNoHandlers for a server that takes none. Declare.HandleGetUser is
 // the handler at construction; this setter changes it at run time.
 func (s *Server) HandleGetUser(fn func(ctx context.Context, req GetUserRequest) (GetUserResponse, error)) error {
-	return spec.HandleOn(s.Underlying(), CmdGetUser, fn)
+	return specserver.Handle(s.Underlying(), CmdGetUser, fn)
 }
 
-// HandleClearUser registers fn for the ClearUser command (spec.CommandRegistrar); nil
+// HandleClearUser registers fn for the ClearUser command (specserver.CommandRegistrar); nil
 // hands the command back to the server — the generated server restores
 // the handler it was built with, a self-held one its own logic;
-// spec.ErrNoHandlers for a server that takes none. Declare.HandleClearUser is
+// specserver.ErrNoHandlers for a server that takes none. Declare.HandleClearUser is
 // the handler at construction; this setter changes it at run time.
 func (s *Server) HandleClearUser(fn func(ctx context.Context, req ClearUserRequest) (struct{}, error)) error {
-	return spec.HandleOn(s.Underlying(), CmdClearUser, fn)
+	return specserver.Handle(s.Underlying(), CmdClearUser, fn)
 }
 
-// HandleSetCredential registers fn for the SetCredential command (spec.CommandRegistrar); nil
+// HandleSetCredential registers fn for the SetCredential command (specserver.CommandRegistrar); nil
 // hands the command back to the server — the generated server restores
 // the handler it was built with, a self-held one its own logic;
-// spec.ErrNoHandlers for a server that takes none. Declare.HandleSetCredential is
+// specserver.ErrNoHandlers for a server that takes none. Declare.HandleSetCredential is
 // the handler at construction; this setter changes it at run time.
 func (s *Server) HandleSetCredential(fn func(ctx context.Context, req SetCredentialRequest) (SetCredentialResponse, error)) error {
-	return spec.HandleOn(s.Underlying(), CmdSetCredential, fn)
+	return specserver.Handle(s.Underlying(), CmdSetCredential, fn)
 }
 
-// HandleGetCredentialStatus registers fn for the GetCredentialStatus command (spec.CommandRegistrar); nil
+// HandleGetCredentialStatus registers fn for the GetCredentialStatus command (specserver.CommandRegistrar); nil
 // hands the command back to the server — the generated server restores
 // the handler it was built with, a self-held one its own logic;
-// spec.ErrNoHandlers for a server that takes none. Declare.HandleGetCredentialStatus is
+// specserver.ErrNoHandlers for a server that takes none. Declare.HandleGetCredentialStatus is
 // the handler at construction; this setter changes it at run time.
 func (s *Server) HandleGetCredentialStatus(fn func(ctx context.Context, req GetCredentialStatusRequest) (GetCredentialStatusResponse, error)) error {
-	return spec.HandleOn(s.Underlying(), CmdGetCredentialStatus, fn)
+	return specserver.Handle(s.Underlying(), CmdGetCredentialStatus, fn)
 }
 
-// HandleClearCredential registers fn for the ClearCredential command (spec.CommandRegistrar); nil
+// HandleClearCredential registers fn for the ClearCredential command (specserver.CommandRegistrar); nil
 // hands the command back to the server — the generated server restores
 // the handler it was built with, a self-held one its own logic;
-// spec.ErrNoHandlers for a server that takes none. Declare.HandleClearCredential is
+// specserver.ErrNoHandlers for a server that takes none. Declare.HandleClearCredential is
 // the handler at construction; this setter changes it at run time.
 func (s *Server) HandleClearCredential(fn func(ctx context.Context, req ClearCredentialRequest) (struct{}, error)) error {
-	return spec.HandleOn(s.Underlying(), CmdClearCredential, fn)
+	return specserver.Handle(s.Underlying(), CmdClearCredential, fn)
 }
 
-// HandleUnboltDoor registers fn for the UnboltDoor command (spec.CommandRegistrar); nil
+// HandleUnboltDoor registers fn for the UnboltDoor command (specserver.CommandRegistrar); nil
 // hands the command back to the server — the generated server restores
 // the handler it was built with, a self-held one its own logic;
-// spec.ErrNoHandlers for a server that takes none. Declare.HandleUnboltDoor is
+// specserver.ErrNoHandlers for a server that takes none. Declare.HandleUnboltDoor is
 // the handler at construction; this setter changes it at run time.
 func (s *Server) HandleUnboltDoor(fn func(ctx context.Context, req UnboltDoorRequest) (struct{}, error)) error {
-	return spec.HandleOn(s.Underlying(), CmdUnboltDoor, fn)
+	return specserver.Handle(s.Underlying(), CmdUnboltDoor, fn)
 }
 
-// HandleSetAliroReaderConfig registers fn for the SetAliroReaderConfig command (spec.CommandRegistrar); nil
+// HandleSetAliroReaderConfig registers fn for the SetAliroReaderConfig command (specserver.CommandRegistrar); nil
 // hands the command back to the server — the generated server restores
 // the handler it was built with, a self-held one its own logic;
-// spec.ErrNoHandlers for a server that takes none. Declare.HandleSetAliroReaderConfig is
+// specserver.ErrNoHandlers for a server that takes none. Declare.HandleSetAliroReaderConfig is
 // the handler at construction; this setter changes it at run time.
 func (s *Server) HandleSetAliroReaderConfig(fn func(ctx context.Context, req SetAliroReaderConfigRequest) (struct{}, error)) error {
-	return spec.HandleOn(s.Underlying(), CmdSetAliroReaderConfig, fn)
+	return specserver.Handle(s.Underlying(), CmdSetAliroReaderConfig, fn)
 }
 
-// HandleClearAliroReaderConfig registers fn for the ClearAliroReaderConfig command (spec.CommandRegistrar); nil
+// HandleClearAliroReaderConfig registers fn for the ClearAliroReaderConfig command (specserver.CommandRegistrar); nil
 // hands the command back to the server — the generated server restores
 // the handler it was built with, a self-held one its own logic;
-// spec.ErrNoHandlers for a server that takes none. Declare.HandleClearAliroReaderConfig is
+// specserver.ErrNoHandlers for a server that takes none. Declare.HandleClearAliroReaderConfig is
 // the handler at construction; this setter changes it at run time.
 func (s *Server) HandleClearAliroReaderConfig(fn func(ctx context.Context, req ClearAliroReaderConfigRequest) (struct{}, error)) error {
-	return spec.HandleOn(s.Underlying(), CmdClearAliroReaderConfig, fn)
+	return specserver.Handle(s.Underlying(), CmdClearAliroReaderConfig, fn)
 }
 
 // RecordDoorLockAlarm records the DoorLockAlarm event on the endpoint the server is mounted
-// on, through its EmitEvent (spec.EventEmitting):
-// spec.ErrNotMounted before the server knows its endpoint,
-// spec.ErrNoEvents for a server without EmitEvent.
+// on, through its EmitEvent (specserver.EventEmitting):
+// specserver.ErrNotMounted before the server knows its endpoint,
+// specserver.ErrNoEvents for a server without EmitEvent.
 func (s *Server) RecordDoorLockAlarm(data DoorLockAlarmEvent) error {
-	em, ok := s.Underlying().(spec.EventEmitting)
+	em, ok := s.Underlying().(specserver.EventEmitting)
 	if !ok {
-		return spec.ErrNoEvents
+		return specserver.ErrNoEvents
 	}
 	return em.EmitEvent(EventDoorLockAlarm, data)
 }
 
 // RecordDoorStateChange records the DoorStateChange event on the endpoint the server is mounted
-// on, through its EmitEvent (spec.EventEmitting):
-// spec.ErrNotMounted before the server knows its endpoint,
-// spec.ErrNoEvents for a server without EmitEvent.
+// on, through its EmitEvent (specserver.EventEmitting):
+// specserver.ErrNotMounted before the server knows its endpoint,
+// specserver.ErrNoEvents for a server without EmitEvent.
 func (s *Server) RecordDoorStateChange(data DoorStateChangeEvent) error {
-	em, ok := s.Underlying().(spec.EventEmitting)
+	em, ok := s.Underlying().(specserver.EventEmitting)
 	if !ok {
-		return spec.ErrNoEvents
+		return specserver.ErrNoEvents
 	}
 	return em.EmitEvent(EventDoorStateChange, data)
 }
 
 // RecordLockOperation records the LockOperation event on the endpoint the server is mounted
-// on, through its EmitEvent (spec.EventEmitting):
-// spec.ErrNotMounted before the server knows its endpoint,
-// spec.ErrNoEvents for a server without EmitEvent.
+// on, through its EmitEvent (specserver.EventEmitting):
+// specserver.ErrNotMounted before the server knows its endpoint,
+// specserver.ErrNoEvents for a server without EmitEvent.
 func (s *Server) RecordLockOperation(data LockOperationEvent) error {
-	em, ok := s.Underlying().(spec.EventEmitting)
+	em, ok := s.Underlying().(specserver.EventEmitting)
 	if !ok {
-		return spec.ErrNoEvents
+		return specserver.ErrNoEvents
 	}
 	return em.EmitEvent(EventLockOperation, data)
 }
 
 // RecordLockOperationError records the LockOperationError event on the endpoint the server is mounted
-// on, through its EmitEvent (spec.EventEmitting):
-// spec.ErrNotMounted before the server knows its endpoint,
-// spec.ErrNoEvents for a server without EmitEvent.
+// on, through its EmitEvent (specserver.EventEmitting):
+// specserver.ErrNotMounted before the server knows its endpoint,
+// specserver.ErrNoEvents for a server without EmitEvent.
 func (s *Server) RecordLockOperationError(data LockOperationErrorEvent) error {
-	em, ok := s.Underlying().(spec.EventEmitting)
+	em, ok := s.Underlying().(specserver.EventEmitting)
 	if !ok {
-		return spec.ErrNoEvents
+		return specserver.ErrNoEvents
 	}
 	return em.EmitEvent(EventLockOperationError, data)
 }
 
 // RecordLockUserChange records the LockUserChange event on the endpoint the server is mounted
-// on, through its EmitEvent (spec.EventEmitting):
-// spec.ErrNotMounted before the server knows its endpoint,
-// spec.ErrNoEvents for a server without EmitEvent.
+// on, through its EmitEvent (specserver.EventEmitting):
+// specserver.ErrNotMounted before the server knows its endpoint,
+// specserver.ErrNoEvents for a server without EmitEvent.
 func (s *Server) RecordLockUserChange(data LockUserChangeEvent) error {
-	em, ok := s.Underlying().(spec.EventEmitting)
+	em, ok := s.Underlying().(specserver.EventEmitting)
 	if !ok {
-		return spec.ErrNoEvents
+		return specserver.ErrNoEvents
 	}
 	return em.EmitEvent(EventLockUserChange, data)
 }
@@ -1024,8 +1025,8 @@ func (Declare) ClusterID() uint32 { return ClusterID }
 
 // ClusterDeclaration implements device.Declaration: the declaration in
 // the form the device kit applies it.
-func (d Declare) ClusterDeclaration() spec.ClusterDeclaration {
-	decl := spec.ClusterDeclaration{Cluster: ClusterID, Initial: d.Initial.AttributeValues(), Server: d.HostServer, Ports: d}
+func (d Declare) ClusterDeclaration() specserver.ClusterDeclaration {
+	decl := specserver.ClusterDeclaration{Cluster: ClusterID, Initial: d.Initial.AttributeValues(), Server: d.HostServer, Ports: d}
 	if d.OnWrite != nil {
 		decl.Attach = d.attach
 	}
@@ -1134,73 +1135,73 @@ func (d Declare) attach(srv contract.ClusterServer) error {
 	s := Wrap(srv)
 	var errs []error
 	if d.OnWrite != nil {
-		errs = append(errs, spec.HookError(Name, "OnWrite", s.OnWrite(d.OnWrite)))
+		errs = append(errs, specserver.HookError(Name, "OnWrite", s.OnWrite(d.OnWrite)))
 	}
 	if d.HandleLockDoor != nil {
-		errs = append(errs, spec.HookError(Name, "HandleLockDoor", s.HandleLockDoor(d.HandleLockDoor)))
+		errs = append(errs, specserver.HookError(Name, "HandleLockDoor", s.HandleLockDoor(d.HandleLockDoor)))
 	}
 	if d.HandleUnlockDoor != nil {
-		errs = append(errs, spec.HookError(Name, "HandleUnlockDoor", s.HandleUnlockDoor(d.HandleUnlockDoor)))
+		errs = append(errs, specserver.HookError(Name, "HandleUnlockDoor", s.HandleUnlockDoor(d.HandleUnlockDoor)))
 	}
 	if d.HandleToggle != nil {
-		errs = append(errs, spec.HookError(Name, "HandleToggle", s.HandleToggle(d.HandleToggle)))
+		errs = append(errs, specserver.HookError(Name, "HandleToggle", s.HandleToggle(d.HandleToggle)))
 	}
 	if d.HandleUnlockWithTimeout != nil {
-		errs = append(errs, spec.HookError(Name, "HandleUnlockWithTimeout", s.HandleUnlockWithTimeout(d.HandleUnlockWithTimeout)))
+		errs = append(errs, specserver.HookError(Name, "HandleUnlockWithTimeout", s.HandleUnlockWithTimeout(d.HandleUnlockWithTimeout)))
 	}
 	if d.HandleSetWeekDaySchedule != nil {
-		errs = append(errs, spec.HookError(Name, "HandleSetWeekDaySchedule", s.HandleSetWeekDaySchedule(d.HandleSetWeekDaySchedule)))
+		errs = append(errs, specserver.HookError(Name, "HandleSetWeekDaySchedule", s.HandleSetWeekDaySchedule(d.HandleSetWeekDaySchedule)))
 	}
 	if d.HandleGetWeekDaySchedule != nil {
-		errs = append(errs, spec.HookError(Name, "HandleGetWeekDaySchedule", s.HandleGetWeekDaySchedule(d.HandleGetWeekDaySchedule)))
+		errs = append(errs, specserver.HookError(Name, "HandleGetWeekDaySchedule", s.HandleGetWeekDaySchedule(d.HandleGetWeekDaySchedule)))
 	}
 	if d.HandleClearWeekDaySchedule != nil {
-		errs = append(errs, spec.HookError(Name, "HandleClearWeekDaySchedule", s.HandleClearWeekDaySchedule(d.HandleClearWeekDaySchedule)))
+		errs = append(errs, specserver.HookError(Name, "HandleClearWeekDaySchedule", s.HandleClearWeekDaySchedule(d.HandleClearWeekDaySchedule)))
 	}
 	if d.HandleSetYearDaySchedule != nil {
-		errs = append(errs, spec.HookError(Name, "HandleSetYearDaySchedule", s.HandleSetYearDaySchedule(d.HandleSetYearDaySchedule)))
+		errs = append(errs, specserver.HookError(Name, "HandleSetYearDaySchedule", s.HandleSetYearDaySchedule(d.HandleSetYearDaySchedule)))
 	}
 	if d.HandleGetYearDaySchedule != nil {
-		errs = append(errs, spec.HookError(Name, "HandleGetYearDaySchedule", s.HandleGetYearDaySchedule(d.HandleGetYearDaySchedule)))
+		errs = append(errs, specserver.HookError(Name, "HandleGetYearDaySchedule", s.HandleGetYearDaySchedule(d.HandleGetYearDaySchedule)))
 	}
 	if d.HandleClearYearDaySchedule != nil {
-		errs = append(errs, spec.HookError(Name, "HandleClearYearDaySchedule", s.HandleClearYearDaySchedule(d.HandleClearYearDaySchedule)))
+		errs = append(errs, specserver.HookError(Name, "HandleClearYearDaySchedule", s.HandleClearYearDaySchedule(d.HandleClearYearDaySchedule)))
 	}
 	if d.HandleSetHolidaySchedule != nil {
-		errs = append(errs, spec.HookError(Name, "HandleSetHolidaySchedule", s.HandleSetHolidaySchedule(d.HandleSetHolidaySchedule)))
+		errs = append(errs, specserver.HookError(Name, "HandleSetHolidaySchedule", s.HandleSetHolidaySchedule(d.HandleSetHolidaySchedule)))
 	}
 	if d.HandleGetHolidaySchedule != nil {
-		errs = append(errs, spec.HookError(Name, "HandleGetHolidaySchedule", s.HandleGetHolidaySchedule(d.HandleGetHolidaySchedule)))
+		errs = append(errs, specserver.HookError(Name, "HandleGetHolidaySchedule", s.HandleGetHolidaySchedule(d.HandleGetHolidaySchedule)))
 	}
 	if d.HandleClearHolidaySchedule != nil {
-		errs = append(errs, spec.HookError(Name, "HandleClearHolidaySchedule", s.HandleClearHolidaySchedule(d.HandleClearHolidaySchedule)))
+		errs = append(errs, specserver.HookError(Name, "HandleClearHolidaySchedule", s.HandleClearHolidaySchedule(d.HandleClearHolidaySchedule)))
 	}
 	if d.HandleSetUser != nil {
-		errs = append(errs, spec.HookError(Name, "HandleSetUser", s.HandleSetUser(d.HandleSetUser)))
+		errs = append(errs, specserver.HookError(Name, "HandleSetUser", s.HandleSetUser(d.HandleSetUser)))
 	}
 	if d.HandleGetUser != nil {
-		errs = append(errs, spec.HookError(Name, "HandleGetUser", s.HandleGetUser(d.HandleGetUser)))
+		errs = append(errs, specserver.HookError(Name, "HandleGetUser", s.HandleGetUser(d.HandleGetUser)))
 	}
 	if d.HandleClearUser != nil {
-		errs = append(errs, spec.HookError(Name, "HandleClearUser", s.HandleClearUser(d.HandleClearUser)))
+		errs = append(errs, specserver.HookError(Name, "HandleClearUser", s.HandleClearUser(d.HandleClearUser)))
 	}
 	if d.HandleSetCredential != nil {
-		errs = append(errs, spec.HookError(Name, "HandleSetCredential", s.HandleSetCredential(d.HandleSetCredential)))
+		errs = append(errs, specserver.HookError(Name, "HandleSetCredential", s.HandleSetCredential(d.HandleSetCredential)))
 	}
 	if d.HandleGetCredentialStatus != nil {
-		errs = append(errs, spec.HookError(Name, "HandleGetCredentialStatus", s.HandleGetCredentialStatus(d.HandleGetCredentialStatus)))
+		errs = append(errs, specserver.HookError(Name, "HandleGetCredentialStatus", s.HandleGetCredentialStatus(d.HandleGetCredentialStatus)))
 	}
 	if d.HandleClearCredential != nil {
-		errs = append(errs, spec.HookError(Name, "HandleClearCredential", s.HandleClearCredential(d.HandleClearCredential)))
+		errs = append(errs, specserver.HookError(Name, "HandleClearCredential", s.HandleClearCredential(d.HandleClearCredential)))
 	}
 	if d.HandleUnboltDoor != nil {
-		errs = append(errs, spec.HookError(Name, "HandleUnboltDoor", s.HandleUnboltDoor(d.HandleUnboltDoor)))
+		errs = append(errs, specserver.HookError(Name, "HandleUnboltDoor", s.HandleUnboltDoor(d.HandleUnboltDoor)))
 	}
 	if d.HandleSetAliroReaderConfig != nil {
-		errs = append(errs, spec.HookError(Name, "HandleSetAliroReaderConfig", s.HandleSetAliroReaderConfig(d.HandleSetAliroReaderConfig)))
+		errs = append(errs, specserver.HookError(Name, "HandleSetAliroReaderConfig", s.HandleSetAliroReaderConfig(d.HandleSetAliroReaderConfig)))
 	}
 	if d.HandleClearAliroReaderConfig != nil {
-		errs = append(errs, spec.HookError(Name, "HandleClearAliroReaderConfig", s.HandleClearAliroReaderConfig(d.HandleClearAliroReaderConfig)))
+		errs = append(errs, specserver.HookError(Name, "HandleClearAliroReaderConfig", s.HandleClearAliroReaderConfig(d.HandleClearAliroReaderConfig)))
 	}
 	return errors.Join(errs...)
 }

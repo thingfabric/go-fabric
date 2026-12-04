@@ -21,6 +21,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	gendiagdef "thingfabric.dev/go-fabric/cluster/spec/generaldiagnostics"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/netwatch"
@@ -293,14 +294,14 @@ const (
 // DeviceLoadStatus ("Rev >= v3", mandatory at revision 3, which
 // cluster/spec resolves; declared to keep the list explicit). BootReason and the three fault
 // lists stay out — matter.js's bridge sample does not advertise them.
-var gendiagInst = mustInstance(gendiagdef.Definition, spec.Options{
+var gendiagInst = mustInstance(gendiagdef.Definition, specserver.Selection{
 	Features:   gendiagFeatureDataModelTest,
 	Attributes: []uint32{gendiagAttrTotalOperationalHours, gendiagAttrDeviceLoadStatus},
 })
 
 // gendiagInstNoFeatures is the same surface without DMTEST, for a server
 // built with [GeneralDiagnosticsFeatures.DataModelTest] false.
-var gendiagInstNoFeatures = mustInstance(gendiagdef.Definition, spec.Options{
+var gendiagInstNoFeatures = mustInstance(gendiagdef.Definition, specserver.Selection{
 	Attributes: []uint32{gendiagAttrTotalOperationalHours, gendiagAttrDeviceLoadStatus},
 })
 
@@ -321,12 +322,12 @@ var (
 // gendiagInstFaults and gendiagInstFaultsNoFeatures are gendiagInst and
 // gendiagInstNoFeatures with the fault lists and events.
 var (
-	gendiagInstFaults = mustInstance(gendiagdef.Definition, spec.Options{
+	gendiagInstFaults = mustInstance(gendiagdef.Definition, specserver.Selection{
 		Features:   gendiagFeatureDataModelTest,
 		Attributes: append([]uint32{gendiagAttrTotalOperationalHours, gendiagAttrDeviceLoadStatus}, gendiagFaultAttrs...),
 		Events:     gendiagFaultEvents,
 	})
-	gendiagInstFaultsNoFeatures = mustInstance(gendiagdef.Definition, spec.Options{
+	gendiagInstFaultsNoFeatures = mustInstance(gendiagdef.Definition, specserver.Selection{
 		Attributes: append([]uint32{gendiagAttrTotalOperationalHours, gendiagAttrDeviceLoadStatus}, gendiagFaultAttrs...),
 		Events:     gendiagFaultEvents,
 	})
@@ -446,7 +447,7 @@ func (g *GeneralDiagnostics) TotalOperationalTime() time.Duration {
 }
 
 // def is the definition bound to the server's feature selection.
-func (g *GeneralDiagnostics) def() *spec.Instance {
+func (g *GeneralDiagnostics) def() *specserver.Elements {
 	g.mu.RLock()
 	faults := g.faults != nil
 	g.mu.RUnlock()
@@ -616,7 +617,7 @@ func (g *GeneralDiagnostics) MatterRead(attrID uint32) (any, bool) {
 }
 
 // defLocked is def with mu held.
-func (g *GeneralDiagnostics) defLocked() *spec.Instance {
+func (g *GeneralDiagnostics) defLocked() *specserver.Elements {
 	switch {
 	case g.faults != nil && g.noDataModelTest:
 		return gendiagInstFaultsNoFeatures
@@ -845,7 +846,7 @@ func (g *GeneralDiagnostics) testEventTrigger(ctx context.Context, fields any) e
 		return gendiagStatusErr{im.StatusInvalidCommand, fmt.Sprintf("TestEventTrigger: unsupported test event trigger 0x%016X", trigger)}
 	}
 	if err := handler(ctx, trigger); err != nil {
-		if spec.CarriesStatus(err) { // a host's contract.StatusError or an im.StatusCodeError
+		if specserver.CarriesStatus(err) { // a host's contract.StatusError or an im.StatusCodeError
 			return err
 		}
 		return gendiagStatusErr{im.StatusInvalidCommand, fmt.Sprintf("TestEventTrigger 0x%016X: %v", trigger, err)}

@@ -7,18 +7,18 @@ import (
 	"context"
 	"testing"
 
-	"thingfabric.dev/go-fabric/cluster/spec"
 	valvedef "thingfabric.dev/go-fabric/cluster/spec/valveconfigurationandcontrol"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 )
 
-// TestHeldServerReadsTheServersState: the spec.Server a self-held server
+// TestHeldServerReadsTheServersState: the specserver.Server a self-held server
 // routes its commands through answers its attributes — the peers a
 // request's or response's conformance names — from the server's own
 // read, not from defaults of its own (decision 154).
 func TestHeldServerReadsTheServersState(t *testing.T) {
 	t.Parallel()
 	sentinel := struct{ held bool }{true}
-	srv, err := newHeld(valvedef.Definition, spec.Options{}, func(uint32) (any, bool) { return sentinel, true },
+	srv, err := newHeld(valvedef.Definition, specserver.Selection{}, func(uint32) (any, bool) { return sentinel, true },
 		func(context.Context, uint32, any) (any, error) { return nil, nil })
 	if err != nil {
 		t.Fatal(err)

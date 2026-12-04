@@ -16,6 +16,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/sensing"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	def "thingfabric.dev/go-fabric/cluster/spec/ambientcontextsensing"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
 )
@@ -212,10 +213,10 @@ func TestAmbientContextEviction(t *testing.T) {
 		t.Fatal(err)
 	}
 	three := []sensing.SemanticTag{haFall, oiAdult, audFall}
-	if err := c.AddDetection(sensing.Detection{AmbientContextSensed: &three}); !errors.Is(err, spec.ErrInvalidValue) { // :208
+	if err := c.AddDetection(sensing.Detection{AmbientContextSensed: &three}); !errors.Is(err, specserver.ErrInvalidValue) { // :208
 		t.Errorf("three tags: %v", err)
 	}
-	if err := c.AddDetection(sensing.Detection{}); !errors.Is(err, spec.ErrInvalidValue) {
+	if err := c.AddDetection(sensing.Detection{}); !errors.Is(err, specserver.ErrInvalidValue) {
 		t.Errorf("no tags: %v", err)
 	}
 }
@@ -228,7 +229,7 @@ func TestAmbientContextObjectCountRefusals(t *testing.T) {
 		t.Errorf("without OI: %v", err)
 	}
 	c = newACS(t, sensing.AmbientContextConfig{Features: sensing.FeatureObjectCounting | sensing.FeatureObjectIdentification, Clock: newFake()})
-	if err := c.SetObjectCount(0); !errors.Is(err, spec.ErrInvalidValue) {
+	if err := c.SetObjectCount(0); !errors.Is(err, specserver.ErrInvalidValue) {
 		t.Errorf("count 0: %v", err)
 	}
 }
@@ -253,7 +254,7 @@ func TestAmbientContextPredictedActivityRules(t *testing.T) {
 		"crowd count 255":    {win(10, 20, nil, ptr[uint8](255))},
 		"twenty-one windows": make21(),
 	} {
-		if err := set(c, def.Patch{PredictedActivity: &list}); !errors.Is(err, spec.ErrInvalidValue) {
+		if err := set(c, def.Patch{PredictedActivity: &list}); !errors.Is(err, specserver.ErrInvalidValue) {
 			t.Errorf("%s: %v", name, err)
 		}
 	}
@@ -262,7 +263,7 @@ func TestAmbientContextPredictedActivityRules(t *testing.T) {
 		t.Fatal(err)
 	}
 	c = newACS(t, sensing.AmbientContextConfig{Features: sensing.FeatureHumanActivity, Clock: newFake()})
-	if err := set(c, def.Patch{PredictedActivity: &ok}); !errors.Is(err, spec.ErrNotServed) {
+	if err := set(c, def.Patch{PredictedActivity: &ok}); !errors.Is(err, specserver.ErrNotServed) {
 		t.Errorf("without PRED: %v", err)
 	}
 }
@@ -288,7 +289,7 @@ func TestAmbientContextServerHeld(t *testing.T) {
 		"ObjectCount":           {ObjectCount: ptr[uint16](2)},
 		"Threshold reached":     {ObjectCountThresholdReached: ptr(true)},
 	} {
-		if err := set(c, p); !errors.Is(err, spec.ErrNotHeld) {
+		if err := set(c, p); !errors.Is(err, specserver.ErrNotHeld) {
 			t.Errorf("%s: %v", name, err)
 		}
 	}
@@ -318,10 +319,10 @@ func TestAmbientContextServerHeld(t *testing.T) {
 func TestAmbientContextSupportedDuplicates(t *testing.T) {
 	c := newACS(t, sensing.AmbientContextConfig{Features: sensing.FeatureObjectIdentification, Clock: newFake()})
 	dup := []sensing.SemanticTag{tag(sensing.NamespaceIdentifiedObject, 0), tag(sensing.NamespaceIdentifiedObject, 200)}
-	if err := set(c, def.Patch{AmbientContextTypeSupported: &dup}); !errors.Is(err, spec.ErrInvalidValue) {
+	if err := set(c, def.Patch{AmbientContextTypeSupported: &dup}); !errors.Is(err, specserver.ErrInvalidValue) {
 		t.Errorf("an unknown tag beside Unknown: %v", err)
 	}
-	if err := set(c, def.Patch{AmbientContextTypeSupported: &[]sensing.SemanticTag{}}); !errors.Is(err, spec.ErrInvalidValue) {
+	if err := set(c, def.Patch{AmbientContextTypeSupported: &[]sensing.SemanticTag{}}); !errors.Is(err, specserver.ErrInvalidValue) {
 		t.Errorf("an empty list: %v", err)
 	}
 	ok := []sensing.SemanticTag{tag(sensing.NamespaceIdentifiedObject, 0), tag(sensing.NamespaceIdentifiedObject, 12)}

@@ -14,6 +14,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	bdbidef "thingfabric.dev/go-fabric/cluster/spec/bridgeddevicebasicinformation"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
 )
@@ -35,7 +36,7 @@ type BridgedDeviceBasicInformation struct {
 	log *slog.Logger
 	// def is the generated definition bound to the optional attributes
 	// this instance serves (see instanceOptions).
-	def           *spec.Instance
+	def           *specserver.Elements
 	configVersion uint32
 	// mu guards emitter, endpoint, nodeLabel and reachable.
 	mu sync.RWMutex
@@ -286,8 +287,8 @@ func NewBridgedDeviceBasicInformation(cfg BridgedConfig) (*BridgedDeviceBasicInf
 // ManufacturingDate min=8) against every attribute the cluster
 // advertises, even if it would surface as the empty string; matter.js's
 // bridged sample owns an attribute only when the application set it.
-func (b *BridgedDeviceBasicInformation) instanceOptions() spec.Options {
-	opts := spec.Options{Attributes: []uint32{bridgedBasicInfoAttrUniqueID, bridgedBasicInfoAttrConfigurationVersion}}
+func (b *BridgedDeviceBasicInformation) instanceOptions() specserver.Selection {
+	opts := specserver.Selection{Attributes: []uint32{bridgedBasicInfoAttrUniqueID, bridgedBasicInfoAttrConfigurationVersion}}
 	for _, o := range []struct {
 		set  bool
 		attr uint32
@@ -317,7 +318,7 @@ func (b *BridgedDeviceBasicInformation) instanceOptions() spec.Options {
 
 // inst returns the bound definition; an instance not built by
 // NewBridgedDeviceBasicInformation binds it on first use.
-func (b *BridgedDeviceBasicInformation) inst() *spec.Instance {
+func (b *BridgedDeviceBasicInformation) inst() *specserver.Elements {
 	if b.def == nil {
 		return mustInstance(bdbidef.Definition, b.instanceOptions())
 	}

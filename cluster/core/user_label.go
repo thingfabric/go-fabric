@@ -11,6 +11,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	userlabeldef "thingfabric.dev/go-fabric/cluster/spec/userlabel"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -55,7 +56,7 @@ type UserLabelConfig struct {
 // the server as the whole list with the entry appended
 // (endpoint.appendListValue), so the cap holds for it too, the status
 // chip answers an append beyond its capacity with (:87-91).
-func NewUserLabel(cfg UserLabelConfig) (*spec.Server, error) {
+func NewUserLabel(cfg UserLabelConfig) (*specserver.Server, error) {
 	limit := cfg.MaxLabels
 	if limit <= 0 {
 		limit = DefaultUserLabelMaxLabels
@@ -63,7 +64,7 @@ func NewUserLabel(cfg UserLabelConfig) (*spec.Server, error) {
 	if len(cfg.Labels) > limit {
 		return nil, fmt.Errorf("%w: %d labels, at most %d", ErrUserLabelConfig, len(cfg.Labels), limit)
 	}
-	srv, err := spec.NewServer(userlabeldef.Definition, spec.Options{}, spec.ServerConfig{
+	srv, err := specserver.New(userlabeldef.Definition, specserver.Selection{}, specserver.Config{
 		Sink: userLabelSink{limit: limit, onWrite: cfg.OnWrite},
 		Initial: map[uint32]any{
 			userlabeldef.AttrLabelList: spec.List[userlabeldef.LabelStruct](slices.Clone(cfg.Labels)),
@@ -82,7 +83,7 @@ type userLabelSink struct {
 	onWrite func(ctx context.Context, labels []userlabeldef.LabelStruct) error
 }
 
-// MatterWriteAttribute implements [spec.Sink].
+// MatterWriteAttribute implements [specserver.Sink].
 func (s userLabelSink) MatterWriteAttribute(ctx context.Context, _ uint32, value any) error {
 	// The bridge decodes a LabelList write into the generated list type
 	// (bridge/attribute_value_reader.go), the type the server reads back

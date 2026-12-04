@@ -16,6 +16,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	netcommdef "thingfabric.dev/go-fabric/cluster/spec/networkcommissioning"
 	tbrmdef "thingfabric.dev/go-fabric/cluster/spec/threadborderroutermanagement"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/thread"
@@ -108,7 +109,7 @@ type ThreadNetworkCommissioningConfig struct {
 }
 
 // threadNetcommInst is the definition bound to the Thread feature.
-var threadNetcommInst = mustInstance(netcommdef.Definition, spec.Options{Features: NetworkCommFeatureThread})
+var threadNetcommInst = mustInstance(netcommdef.Definition, specserver.Selection{Features: NetworkCommFeatureThread})
 
 // threadCapabilities is SupportedThreadFeatures of a border router: a
 // border-router-capable full Thread device that can route

@@ -22,8 +22,8 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/core"
-	"thingfabric.dev/go-fabric/cluster/spec"
 	lcfgdef "thingfabric.dev/go-fabric/cluster/spec/localizationconfiguration"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -39,7 +39,7 @@ import (
 func TestLocalizationConfigurationServerParityMatterJS(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	build := func(t *testing.T, cfg core.LocalizationConfigurationConfig) *spec.Server {
+	build := func(t *testing.T, cfg core.LocalizationConfigurationConfig) *specserver.Server {
 		t.Helper()
 		srv, err := core.NewLocalizationConfiguration(cfg)
 		if err != nil {
@@ -47,7 +47,7 @@ func TestLocalizationConfigurationServerParityMatterJS(t *testing.T) {
 		}
 		return srv
 	}
-	check := func(t *testing.T, srv *spec.Server, active string, supported []string) {
+	check := func(t *testing.T, srv *specserver.Server, active string, supported []string) {
 		t.Helper()
 		if v, _ := srv.MatterRead(lcfgdef.AttrActiveLocale); v != active {
 			t.Errorf("ActiveLocale %v, want %q", v, active)
@@ -89,8 +89,8 @@ func TestLocalizationConfigurationServerParityMatterJS(t *testing.T) {
 		_, err := core.NewLocalizationConfiguration(core.LocalizationConfigurationConfig{
 			ActiveLocale: "en-US", SupportedLocales: []string{"en-US", strings.Repeat("x", 36)},
 		})
-		if !errors.Is(err, spec.ErrInvalidValue) {
-			t.Fatalf("a 36-character locale: %v, want spec.ErrInvalidValue", err)
+		if !errors.Is(err, specserver.ErrInvalidValue) {
+			t.Fatalf("a 36-character locale: %v, want specserver.ErrInvalidValue", err)
 		}
 	})
 

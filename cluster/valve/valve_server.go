@@ -41,6 +41,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	valvedef "thingfabric.dev/go-fabric/cluster/spec/valveconfigurationandcontrol"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
 )
@@ -201,14 +202,14 @@ type Config struct {
 type Server struct {
 	embedded cluster.DataVersionTracker
 	src      StateSource
-	inst     *spec.Instance // the definition with the selection and Config.Events
-	// held routes MatterInvoke through [spec.InvokeHeld] — the request
+	inst     *specserver.Elements // the definition with the selection and Config.Events
+	// held routes MatterInvoke through [specserver.InvokeHeld] — the request
 	// admitted and the response checked with the server's attributes, a
 	// host handler ([Server.Handle]) ahead of the server's own logic
 	// (decision 154); events and veto are the server's.
-	held   spec.SelfHeld
-	events spec.Events
-	veto   spec.WriteVeto
+	held   specserver.SelfHeld
+	events specserver.Events
+	veto   specserver.WriteVeto
 
 	level     LevelSource            // nil without LVL
 	defaults  DefaultOpenLevelSource // nil without DefaultOpenLevel
@@ -278,11 +279,11 @@ func New(cfg Config) (*Server, error) {
 			return nil, fmt.Errorf("%w: LevelStep %d is outside 1 to 50", ErrSelection, s.levelStep)
 		}
 	}
-	srv, err := newHeld(valvedef.Definition, spec.Options{Features: cfg.Features, Attributes: cfg.Attributes, Events: cfg.Events}, s.MatterRead, s.invoke)
+	srv, err := newHeld(valvedef.Definition, specserver.Selection{Features: cfg.Features, Attributes: cfg.Attributes, Events: cfg.Events}, s.MatterRead, s.invoke)
 	if err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrSelection, err)
 	}
-	s.inst, s.held = srv.Instance, spec.NewSelfHeld(srv)
+	s.inst, s.held = srv.Elements, specserver.NewSelfHeld(srv)
 	return s, nil
 }
 
@@ -457,7 +458,7 @@ func (s *Server) MatterWriteChanged(ctx context.Context, attrID uint32, value an
 		return false, err
 	}
 	// The host's veto hears a change only, after the comparison with the
-	// value in effect ([spec.WriteVeto.Check]).
+	// value in effect ([specserver.WriteVeto.Check]).
 	veto := func() error {
 		return s.veto.Check(ctx, attrID, spec.Stored(valvedef.Definition.Attribute(attrID).Type, v))
 	}
@@ -529,10 +530,10 @@ func (s *Server) compliesWithLevelStep(level uint8) bool {
 // nothing in the port says a refusal came from a valve fault, and
 // claiming one would put a diagnosis on the wire that was never measured.
 func (s *Server) MatterInvoke(ctx context.Context, cmdID uint32, fields any) (any, error) {
-	return spec.InvokeHeld(ctx, &s.held, cmdID, fields)
+	return specserver.InvokeHeld(ctx, &s.held, cmdID, fields)
 }
 
-// invoke is the server's own Open and Close, which [spec.InvokeHeld] runs
+// invoke is the server's own Open and Close, which [specserver.InvokeHeld] runs
 // when the host registered no handler.
 func (s *Server) invoke(ctx context.Context, cmdID uint32, fields any) (any, error) {
 	switch cmdID {
@@ -556,7 +557,7 @@ func (s *Server) invoke(ctx context.Context, cmdID uint32, fields any) (any, err
 		s.setAutoClose(at)
 		s.tracker().Bump()
 		return nil, nil
-	default: // Close, the one other command [spec.InvokeHeld] hands over
+	default: // Close, the one other command [specserver.InvokeHeld] hands over
 		if s.src == nil {
 			return nil, errNoSource("Close")
 		}

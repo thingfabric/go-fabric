@@ -9,7 +9,7 @@ import (
 	"slices"
 	"testing"
 
-	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/cluster/wire"
 	"thingfabric.dev/go-fabric/im"
 )
@@ -218,8 +218,8 @@ func TestAdmComm_Write_ReturnsErrorForEveryAttr(t *testing.T) {
 		t.Run("", func(t *testing.T) {
 			t.Parallel()
 			err := ac.MatterWrite(context.Background(), attrID, uint8(0))
-			if spec.StatusOf(err) != want {
-				t.Errorf("MatterWrite(0x%04X): status %v (%v), want %v", attrID, spec.StatusOf(err), err, want)
+			if specserver.StatusOf(err) != want {
+				t.Errorf("MatterWrite(0x%04X): status %v (%v), want %v", attrID, specserver.StatusOf(err), err, want)
 			}
 		})
 	}
@@ -297,8 +297,8 @@ func TestAdmComm_Invoke_OpenBasicWindow_ReturnsUnsupported(t *testing.T) {
 	t.Parallel()
 	ac := newAdmComm()
 	_, err := ac.MatterInvoke(context.Background(), admCommCmdOpenBasicWindow, nil)
-	if spec.StatusOf(err) != im.StatusUnsupportedCommand {
-		t.Errorf("MatterInvoke(OpenBasicCommissioningWindow) without BC: status %v (%v), want %v", spec.StatusOf(err), err, im.StatusUnsupportedCommand)
+	if specserver.StatusOf(err) != im.StatusUnsupportedCommand {
+		t.Errorf("MatterInvoke(OpenBasicCommissioningWindow) without BC: status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusUnsupportedCommand)
 	}
 }
 
@@ -335,8 +335,8 @@ func TestAdmComm_Invoke_UnknownCommand_ReturnsUnsupported(t *testing.T) {
 	t.Parallel()
 	ac := newAdmComm()
 	_, err := ac.MatterInvoke(context.Background(), 0xFF, nil)
-	if spec.StatusOf(err) != im.StatusUnsupportedCommand {
-		t.Errorf("MatterInvoke(unknown cmdID): status %v (%v), want %v", spec.StatusOf(err), err, im.StatusUnsupportedCommand)
+	if specserver.StatusOf(err) != im.StatusUnsupportedCommand {
+		t.Errorf("MatterInvoke(unknown cmdID): status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusUnsupportedCommand)
 	}
 }
 

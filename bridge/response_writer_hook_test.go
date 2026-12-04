@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/im"
@@ -102,7 +103,7 @@ func dropFirstMandatory(resp *spec.Command) im.CommandFieldsWriter {
 
 // TestHandWrittenResponseIsJudgedAsTheBridgeWritesIt (decision 343): the
 // bridge sets its response writer on the dispatcher, and the response
-// check after the server (spec.CheckResponseAsWritten) judges a
+// check after the server (specserver.CheckResponseAsWritten) judges a
 // cluster/core server's hand-written response as the InvokeResponse
 // carries it: complete, it passes; lacking a field its definition makes
 // mandatory, it is FAILURE (matter.js validates every response in
@@ -143,7 +144,7 @@ func TestHandWrittenResponseIsJudgedAsTheBridgeWritesIt(t *testing.T) {
 					d.SetResponseWriter(write)
 				}
 				path := im.ConcreteCommandPath{Endpoint: 2, HasEndpoint: true, Cluster: c.cluster, Command: req.ID}
-				return d.Invoke(context.Background(), path, spec.HandForm{Generated: generated, Hand: nil}).Status
+				return d.Invoke(context.Background(), path, specserver.HandForm{Generated: generated, Hand: nil}).Status
 			}
 			if st := invoke(defaultCommandFieldsWriter, true); st != im.StatusSuccess {
 				t.Errorf("complete, as the bridge writes it: %v, want Success", st)

@@ -8,10 +8,10 @@ import (
 	"testing"
 
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
-	"thingfabric.dev/go-fabric/cluster/spec"
 	gencommdef "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
 	groupsdef "thingfabric.dev/go-fabric/cluster/spec/groups"
 	opcredsdef "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/store"
 )
@@ -57,14 +57,14 @@ func TestResponseCheckReachesEveryServer(t *testing.T) {
 			d := gateDispatcher(t, store.PrivilegeAdminister, srv)
 			path := im.ConcreteCommandPath{Endpoint: 2, HasEndpoint: true, Cluster: c.cluster, Command: c.cmd}
 			// A request the gate passes on to the server.
-			req := spec.HandForm{Generated: opcredsdef.CertificateChainRequestRequest{CertificateType: 1}, Hand: mattercore.CertificateChainRequest{CertificateType: 1}}
+			req := specserver.HandForm{Generated: opcredsdef.CertificateChainRequestRequest{CertificateType: 1}, Hand: mattercore.CertificateChainRequest{CertificateType: 1}}
 			if res := d.Invoke(caseCtx(false), path, req); res.Status != c.status {
 				t.Errorf("Invoke: %v, want %v", res.Status, c.status)
 			}
 			if res := d.InvokeAuthorized(caseCtx(false), im.ConcreteCommandPath{Cluster: c.cluster, Command: c.cmd}, req, nil); len(res) != 1 || res[0].Status != c.status {
 				t.Errorf("InvokeAuthorized (wildcard, group): %+v, want one %v", res, c.status)
 			}
-			if err := responseHeld(context.Background(), srv, c.cmd, nil, c.resp, nil); spec.StatusOf(err) != c.status {
+			if err := responseHeld(context.Background(), srv, c.cmd, nil, c.resp, nil); specserver.StatusOf(err) != c.status {
 				t.Errorf("responseHeld: %v", err)
 			}
 		})

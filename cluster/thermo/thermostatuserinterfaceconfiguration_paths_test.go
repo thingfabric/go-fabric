@@ -12,14 +12,14 @@ import (
 	"testing"
 	"testing/synctest"
 
-	"thingfabric.dev/go-fabric/cluster/spec"
 	tsuic "thingfabric.dev/go-fabric/cluster/spec/thermostatuserinterfaceconfiguration"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/cluster/thermo"
 	"thingfabric.dev/go-fabric/contract"
 )
 
 // keypadStorePaths is every way a host or a controller stores
-// KeypadLockout on a ThermostatUIServer, by the spec.Server method name it
+// KeypadLockout on a ThermostatUIServer, by the specserver.Server method name it
 // goes through.
 var keypadStorePaths = map[string]func(srv *thermo.ThermostatUIServer, v thermo.KeypadLockout) error{
 	"Set": func(srv *thermo.ThermostatUIServer, v thermo.KeypadLockout) error {
@@ -44,25 +44,25 @@ var keypadStorePaths = map[string]func(srv *thermo.ThermostatUIServer, v thermo.
 	},
 }
 
-// notStoring are the spec.Server methods named like a store that store no
+// notStoring are the specserver.Server methods named like a store that store no
 // attribute value.
 var notStoring = []string{"SetBeforeWrite", "SetEndpoint", "SetMatterEventEmitter"}
 
 // TestThermostatUIEveryStorePathSavesKeypadLockout (R3-store-3202) is the
-// standing guard of the class: every spec.Server method that stores an
+// standing guard of the class: every specserver.Server method that stores an
 // attribute (a Set… or MatterWrite… name) is in keypadStorePaths, and
 // each of them leaves the Settings at the served KeypadLockout. Before the
 // fix the promoted SetAttributesFrom stored without the save.
 func TestThermostatUIEveryStorePathSavesKeypadLockout(t *testing.T) {
 	t.Parallel()
-	typ := reflect.TypeFor[*spec.Server]()
+	typ := reflect.TypeFor[*specserver.Server]()
 	for i := range typ.NumMethod() {
 		name := typ.Method(i).Name
 		if !strings.HasPrefix(name, "Set") && !strings.HasPrefix(name, "MatterWrite") || slices.Contains(notStoring, name) {
 			continue
 		}
 		if _, ok := keypadStorePaths[name]; !ok {
-			t.Errorf("spec.Server.%s stores attributes but is not in keypadStorePaths: does ThermostatUIServer save KeypadLockout through it?", name)
+			t.Errorf("specserver.Server.%s stores attributes but is not in keypadStorePaths: does ThermostatUIServer save KeypadLockout through it?", name)
 		}
 	}
 	for name, store := range keypadStorePaths {

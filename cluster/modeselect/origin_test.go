@@ -9,8 +9,8 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/modeselect"
-	"thingfabric.dev/go-fabric/cluster/spec"
 	msdef "thingfabric.dev/go-fabric/cluster/spec/modeselect"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 )
 
 // TestModeSelectOrigins is the origin audit of the pull ModeSelect
@@ -28,7 +28,7 @@ func TestModeSelectOrigins(t *testing.T) {
 	srv := modeselect.NewServer(modeselect.Config{Source: src})
 
 	mode := uint8(1)
-	if err := msdef.Wrap(srv).Set(msdef.Patch{CurrentMode: &mode}); !errors.Is(err, spec.ErrNotHeld) {
+	if err := msdef.Wrap(srv).Set(msdef.Patch{CurrentMode: &mode}); !errors.Is(err, specserver.ErrNotHeld) {
 		t.Errorf("host set: %v, want ErrNotHeld", err)
 	}
 	if _, err := srv.MatterInvoke(ctx, modeselect.CmdChangeToMode, msdef.ChangeToModeRequest{NewMode: 1}); err != nil || len(src.changed) != 1 {

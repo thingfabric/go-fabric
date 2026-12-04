@@ -15,8 +15,8 @@ import (
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/levelcontrol"
-	"thingfabric.dev/go-fabric/cluster/spec"
 	lvldef "thingfabric.dev/go-fabric/cluster/spec/levelcontrol"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 )
 
@@ -93,10 +93,10 @@ func TestHeldTypedSetGetOnChanged(t *testing.T) {
 		t.Errorf("changes %v", changed)
 	}
 	// MinLevel is fixed by the feature selection; RemainingTime derived.
-	if err := s.Set(lvldef.Patch{MinLevel: ptr(uint8(5))}); !errors.Is(err, spec.ErrNotHeld) {
+	if err := s.Set(lvldef.Patch{MinLevel: ptr(uint8(5))}); !errors.Is(err, specserver.ErrNotHeld) {
 		t.Errorf("MinLevel 5: %v", err)
 	}
-	if err := s.Set(lvldef.Patch{RemainingTime: ptr(uint16(5))}); !errors.Is(err, spec.ErrNotHeld) {
+	if err := s.Set(lvldef.Patch{RemainingTime: ptr(uint16(5))}); !errors.Is(err, specserver.ErrNotHeld) {
 		t.Errorf("RemainingTime: %v", err)
 	}
 	// All or nothing: a refused value leaves the other one unset.
@@ -189,10 +189,10 @@ func TestHeldTypedHandleEmitOnWrite(t *testing.T) {
 	if _, err := srv.MatterInvoke(ctx, lvldef.CmdMoveToLevel, lvldef.MoveToLevelRequest{Level: 77}); err != nil || levelOf(s.Get()) != 77 {
 		t.Errorf("handed back: %v, level %d", err, levelOf(s.Get()))
 	}
-	if err := srv.Handle(0x7F, nil); !errors.Is(err, spec.ErrNotAccepted) {
+	if err := srv.Handle(0x7F, nil); !errors.Is(err, specserver.ErrNotAccepted) {
 		t.Errorf("an unaccepted command: %v", err)
 	}
-	if err := srv.EmitEvent(0, nil); !errors.Is(err, spec.ErrNotEmitted) {
+	if err := srv.EmitEvent(0, nil); !errors.Is(err, specserver.ErrNotEmitted) {
 		t.Errorf("an event LevelControl does not define: %v", err)
 	}
 
@@ -239,7 +239,7 @@ func TestHeldTypedHandleEmitOnWrite(t *testing.T) {
 func TestPortServerDoesNotHoldCurrentLevel(t *testing.T) {
 	t.Parallel()
 	s := lvldef.Wrap(levelcontrol.NewServer(levelcontrol.Config{Source: &fakeHost{}}))
-	if err := s.Set(lvldef.Patch{CurrentLevel: ptr(uint8(3))}); !errors.Is(err, spec.ErrNotHeld) {
+	if err := s.Set(lvldef.Patch{CurrentLevel: ptr(uint8(3))}); !errors.Is(err, specserver.ErrNotHeld) {
 		t.Errorf("CurrentLevel over a port: %v", err)
 	}
 }

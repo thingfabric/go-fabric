@@ -1739,8 +1739,8 @@
       "path": "packages/model/test/aspects/ConstraintTest.ts",
       "status": "partial",
       "go": [
-        "cluster/spec:TestConstraintValuesParityMatterJS",
-        "cluster/spec:TestBoundExpressionParity"
+        "cluster/specserver:TestConstraintValuesParityMatterJS",
+        "cluster/specserver:TestBoundExpressionParity"
       ],
       "missing": [
         "${vt.ok ? \"accepts\" : \"rejects\"} ${label}: the value tests beyond 2^53 (2^62 ± 1, 2^53 ± 1)",
@@ -2006,7 +2006,7 @@
       "path": "packages/model/test/logic/FeatureSelectionErrorsTest.ts",
       "status": "excluded",
       "class": "js-runtime-only",
-      "reason": "Error reporting of matter.js's TypeScript feature selection on behavior classes (with()/for()); a Go server takes its features as a bitmap that spec.New checks against the conformance.",
+      "reason": "Error reporting of matter.js's TypeScript feature selection on behavior classes (with()/for()); a Go server takes its features as a bitmap that specserver.NewElements checks against the conformance.",
       "snapshotSha": "f71a30b12fef70297a3a3f92ceb407c86a6f019f"
     },
     {
@@ -2457,33 +2457,33 @@
       "status": "ported",
       "go": [
         "cluster/spec:TestApplicability",
-        "cluster/spec:TestNewResolvesElements",
-        "cluster/spec:TestNewServer_MandatoryCommandWithoutHandler",
-        "cluster/spec:TestNewServer_UnimplementedStub",
-        "cluster/spec:TestRevisionConditionResolvesAgainstTheDefinition",
-        "cluster/spec:TestValidatedElementsParityMatterJS",
+        "cluster/specserver:TestNewResolvesElements",
+        "cluster/specserver:TestNewServer_MandatoryCommandWithoutHandler",
+        "cluster/specserver:TestNewServer_UnimplementedStub",
+        "cluster/specserver:TestRevisionConditionResolvesAgainstTheDefinition",
+        "cluster/specserver:TestValidatedElementsParityMatterJS",
         "device:TestValidatedElementsHostedParityMatterJS"
       ],
       "left": [
         {
           "it": "warns when disallowed element is implemented",
           "class": "by-design",
-          "reason": "BD-Matter-DeclaredDisallowedElementRefused: spec.New refuses a declared element its conformance disallows (ErrDisallowed) instead of dropping it with a warning"
+          "reason": "BD-Matter-DeclaredDisallowedElementRefused: specserver.NewElements refuses a declared element its conformance disallows (ErrDisallowed) instead of dropping it with a warning"
         },
         {
           "it": "excludes an implemented obsolete element as it does a disallowed one",
           "class": "by-design",
-          "reason": "BD-Matter-DeclaredDisallowedElementRefused: spec.New refuses a declared element its conformance disallows (ErrDisallowed) instead of dropping it with a warning; an obsolete (Z) one alike"
+          "reason": "BD-Matter-DeclaredDisallowedElementRefused: specserver.NewElements refuses a declared element its conformance disallows (ErrDisallowed) instead of dropping it with a warning; an obsolete (Z) one alike"
         },
         {
           "it": "makes an element depending on an implemented obsolete element absent",
           "class": "by-design",
-          "reason": "BD-Matter-DeclaredDisallowedElementRefused: spec.New refuses a declared element its conformance disallows (ErrDisallowed) instead of dropping it with a warning, so the declared obsolete element never becomes a dropped dependency"
+          "reason": "BD-Matter-DeclaredDisallowedElementRefused: specserver.NewElements refuses a declared element its conformance disallows (ErrDisallowed) instead of dropping it with a warning, so the declared obsolete element never becomes a dropped dependency"
         },
         {
           "it": "reports a mandatory command that is not a function once",
           "class": "js-runtime-only",
-          "reason": "a behavior member that is not a function is a TypeScript runtime shape; a Go handler is a typed spec.CommandHandler, nil being absent"
+          "reason": "a behavior member that is not a function is a TypeScript runtime shape; a Go handler is a typed specserver.CommandHandler, nil being absent"
         },
         {
           "it": "refuses an illegal namespace cluster ID next to a legal schema",
@@ -2498,7 +2498,7 @@
         {
           "it": "reports an illegal ID for every behavior that hosts the schema",
           "class": "js-runtime-only",
-          "reason": "several TypeScript behavior classes sharing one validated schema, cached by validatedSchemas; spec.New checks each definition it binds"
+          "reason": "several TypeScript behavior classes sharing one validated schema, cached by validatedSchemas; specserver.NewElements checks each definition it binds"
         },
         {
           "it": "lets a client behavior model a cluster with an illegal ID",
@@ -2506,7 +2506,7 @@
           "reason": "ClientBehavior(namespace) builds a client behavior class; the Go client has no behavior classes and models no cluster by id check"
         }
       ],
-      "reason": "Element presence from the declared elements, every missing mandatory handler named, and the element-ID legality checks of spec.New and the device kit; a declared disallowed element is refused by design (BD-Matter-DeclaredDisallowedElementRefused).",
+      "reason": "Element presence from the declared elements, every missing mandatory handler named, and the element-ID legality checks of specserver.NewElements and the device kit; a declared disallowed element is refused by design (BD-Matter-DeclaredDisallowedElementRefused).",
       "snapshotSha": "bf80da4166b0c5bf2a39dc7848d537de159e9a97"
     },
     {
@@ -2518,7 +2518,7 @@
       "missing": [
         "advances the data version when a computed quieter attribute reports through its throttle"
       ],
-      "reason": "markChanged is spec.Server.MarkChanged (typed route <cluster>def.Server.MarkChanged): the computed attribute is a spec.Source's, the refusals of an empty list, an unserved id, a changes-omitted and a quieter attribute and the peer backing's refusal (MarkChangedOf) port, and a commissioned subscriber sees the report with the advanced version (node/mark_changed_parity_matterjs_test.go on fabrictest); a computed quieter attribute's throttled report has no Go subject, since spec.Server has no throttle and the self-held servers bump the version at the change.",
+      "reason": "markChanged is specserver.Server.MarkChanged (typed route <cluster>def.Server.MarkChanged): the computed attribute is a specserver.Source's, the refusals of an empty list, an unserved id, a changes-omitted and a quieter attribute and the peer backing's refusal (MarkChangedOf) port, and a commissioned subscriber sees the report with the advanced version (node/mark_changed_parity_matterjs_test.go on fabrictest); a computed quieter attribute's throttled report has no Go subject, since specserver.Server has no throttle and the self-held servers bump the version at the change.",
       "snapshotSha": "1fb1c1b8e88dee014ba4d22ce015172f6b81706e"
     },
     {
@@ -2765,21 +2765,21 @@
       "path": "packages/node/test/behavior/state/managed/values/ValuePatcherTest.ts",
       "status": "ported",
       "go": [
-        "cluster/spec:TestValuePatcherParityMatterJS"
+        "cluster/specserver:TestValuePatcherParityMatterJS"
       ],
-      "reason": "The patcher is spec.Instance.PatchDefaults, applied where Initial and the host's Set enter a spec.Server: a left-out struct field receives the stated default only when its conformance is mandatory under the selected features, an empty-list default as a list of its own, a bitmap default as its Go bitmap type, a temperature in encoding units (the generator restates unit defaults, EncodedValue.ts), and a Go field the definition does not declare is refused; the Widgets cluster is a synthetic definition, the preset cases run on the committed Thermostat (cluster/spec/value_patcher_parity_matterjs_test.go).",
+      "reason": "The patcher is specserver.Elements.PatchDefaults, applied where Initial and the host's Set enter a specserver.Server: a left-out struct field receives the stated default only when its conformance is mandatory under the selected features, an empty-list default as a list of its own, a bitmap default as its Go bitmap type, a temperature in encoding units (the generator restates unit defaults, EncodedValue.ts), and a Go field the definition does not declare is refused; the Widgets cluster is a synthetic definition, the preset cases run on the committed Thermostat (cluster/specserver/value_patcher_parity_matterjs_test.go).",
       "snapshotSha": "8d16b9842415d25a12a7a5dbb46d7ab8b3db411b"
     },
     {
       "path": "packages/node/test/behavior/state/validation/ValueValidatorTest.ts",
       "status": "ported",
       "go": [
-        "cluster/spec:TestValidateWrite",
+        "cluster/specserver:TestValidateWrite",
         "cluster/spec:TestRanges",
         "cluster:TestNegativeWriteParity",
         "cluster:TestEnumManufacturerRangeParity",
-        "cluster/spec:TestValueValidatorParityMatterJS",
-        "cluster/spec:TestValueValidatorErrorCollectorParityMatterJS"
+        "cluster/specserver:TestValueValidatorParityMatterJS",
+        "cluster/specserver:TestValueValidatorErrorCollectorParityMatterJS"
       ],
       "left": [
         {
@@ -2955,7 +2955,7 @@
       "path": "packages/node/test/behavior/state/validation/conformanceTest.ts",
       "status": "partial",
       "go": [
-        "cluster/spec:TestConformanceParityMatterJS"
+        "cluster/specserver:TestConformanceParityMatterJS"
       ],
       "missing": [
         "disallows a field its base disallows",
@@ -2964,18 +2964,18 @@
         "treats a field its base declares nullable as nullable",
         "names the conformance it judged"
       ],
-      "reason": "Field conformance is spec.Instance.CheckConformance, a port of the conformance compiler over a struct's fields: the AllTests tree runs as a table over testdata/conformance_matterjs.json (the tree flattened at the pin, 170 cases), and outerResolve (the cluster's attributes through peers), element references and revision port as explicit cases (cluster/spec/conformance_parity_matterjs_test.go); the operational-extension describe has no Go subject, since the generated definitions do not extend one another (ClusterModel.extend).",
+      "reason": "Field conformance is specserver.Elements.CheckConformance, a port of the conformance compiler over a struct's fields: the AllTests tree runs as a table over testdata/conformance_matterjs.json (the tree flattened at the pin, 170 cases), and outerResolve (the cluster's attributes through peers), element references and revision port as explicit cases (cluster/specserver/conformance_parity_matterjs_test.go); the operational-extension describe has no Go subject, since the generated definitions do not extend one another (ClusterModel.extend).",
       "snapshotSha": "6d5d6808f5881ec2dc21fc9ce2a86a816027c9d9"
     },
     {
       "path": "packages/node/test/behavior/state/validation/constraintTest.ts",
       "status": "ported",
       "go": [
-        "cluster/spec:TestValidateWrite",
+        "cluster/specserver:TestValidateWrite",
         "cluster/spec:TestRanges",
-        "cluster/spec:TestConstraintInParityMatterJS",
-        "cluster/spec:TestServerListAndStructConstraints",
-        "cluster/spec:TestConstraintParityMatterJS"
+        "cluster/specserver:TestConstraintInParityMatterJS",
+        "cluster/specserver:TestServerListAndStructConstraints",
+        "cluster/specserver:TestConstraintParityMatterJS"
       ],
       "left": [
         {
@@ -2994,7 +2994,7 @@
           "reason": "matter.js's duration metatype, held as milliseconds (Seconds(30) = 30000); spec.Kind has no duration, a duration attribute is a plain integer in its definition's unit"
         }
       ],
-      "reason": "Reference, expression, dotted, percent and codepoint bounds over spec.Instance.ValidateWrite, and since #4995 (pin lift b25ed960, P2b-A) the string bounds in UTF-8 bytes (cluster/spec:TestConstraintParityMatterJS \"string length\", \"string minimum length\"); the duration metatype and id-keyed record slots have no Go subject.",
+      "reason": "Reference, expression, dotted, percent and codepoint bounds over specserver.Elements.ValidateWrite, and since #4995 (pin lift b25ed960, P2b-A) the string bounds in UTF-8 bytes (cluster/specserver:TestConstraintParityMatterJS \"string length\", \"string minimum length\"); the duration metatype and id-keyed record slots have no Go subject.",
       "snapshotSha": "5eaa02019d5683777044a85181fce454fe5eadae"
     },
     {
@@ -4572,7 +4572,7 @@
         "cluster/thermo:TestParityMatterJS_ThermostatBehaviorTest",
         "cluster/thermo:TestThermostatRequestCheckParityMatterJS"
       ],
-      "reason": "Every case runs on a fabrictest device with matter.js's vectors (cluster/thermo:TestParityMatterJS_ThermostatBehaviorTest): the configured user limits, deadband and presets are ThermostatConfig fields, a local write of a setpoint or a user limit is MatterWrite inside Device.Act and of an absolute limit SetAbsoluteSetpointLimit, the errors carry matter.js's texts. Pin lift b25ed960: the Heat case through the interaction layer (#5012) is ported (cluster/thermo:TestThermostatRequestCheckParityMatterJS); the SetpointRaiseLower case that refuses an undefined mode runs through the request gate spec.AdmitRequest (cluster/thermo:TestThermostatRequestCheckParityMatterJS; P2-H, decision 339). The six ControlSequenceOfOperation cases (#5000) are left by design (BD-Matter-Thermostat-ControlSequenceFromFeatures, coordinator decision C-3). Pin lift db91886c (P1-F, #5057): the two ThermostatRunningMode cases are ported (cluster/thermo:TestParityMatterJS_ThermostatBehaviorTest, subtest ThermostatRunningMode); the reheat cases' new thermostatRunningMode Off stays with their by-design entries.",
+      "reason": "Every case runs on a fabrictest device with matter.js's vectors (cluster/thermo:TestParityMatterJS_ThermostatBehaviorTest): the configured user limits, deadband and presets are ThermostatConfig fields, a local write of a setpoint or a user limit is MatterWrite inside Device.Act and of an absolute limit SetAbsoluteSetpointLimit, the errors carry matter.js's texts. Pin lift b25ed960: the Heat case through the interaction layer (#5012) is ported (cluster/thermo:TestThermostatRequestCheckParityMatterJS); the SetpointRaiseLower case that refuses an undefined mode runs through the request gate specserver.CheckRequest (cluster/thermo:TestThermostatRequestCheckParityMatterJS; P2-H, decision 339). The six ControlSequenceOfOperation cases (#5000) are left by design (BD-Matter-Thermostat-ControlSequenceFromFeatures, coordinator decision C-3). Pin lift db91886c (P1-F, #5057): the two ThermostatRunningMode cases are ported (cluster/thermo:TestParityMatterJS_ThermostatBehaviorTest, subtest ThermostatRunningMode); the reheat cases' new thermostatRunningMode Off stays with their by-design entries.",
       "snapshotSha": "e9bb7fbed934e893515c05ae804cce38dfc59392",
       "left": [
         {
@@ -5053,7 +5053,7 @@
         "shares one state reference between local reads without a transaction",
         "requires a transaction to read cluster state for a remote subject"
       ],
-      "reason": "The protocol service ports over the wire from commissioned fabrictest pairs, a second fabric commissioned by a second controller: fabric-filtered ACL and NOCs, the fabric reports and the Leave event of a subscription, the command lists of a server with one implemented command, the FeatureMap, invoke, no EventList in any AttributeList, a wildcard read of every attribute, and the TestCluster's response held to the request's qualified conformance (FAILURE, spec.CheckResponse in the endpoint dispatcher since P2-H), and its request held to the bound its decoder states as clustergen emits it (CONSTRAINT_ERROR before the handler runs) (node/protocol_service_parity_matterjs_test.go); the transaction model has no Go subject. Pin lift b25ed960: describe(\"invoke\") is ported — an undefined enum value refused with CONSTRAINT_ERROR before the handler, also behind a warning-only error, a member-less enum, and the clusters' own handling of invalid requests (the device's OperationalCredentials, GeneralCommissioning and Identify servers); the generic cases run on host handlers behind the gate (node/protocol_service_parity_matterjs_test.go). Pin lift b25ed960, P2-H: the gate runs in endpoint.TopologyDispatcher for every server a wire command reaches (ProtocolService.ts:347-350, :671-705; decision 339); a hand-read request is judged in its generated form (spec.HandForm); the table on the real servers is endpoint:TestRequestGateReachesEveryServer.",
+      "reason": "The protocol service ports over the wire from commissioned fabrictest pairs, a second fabric commissioned by a second controller: fabric-filtered ACL and NOCs, the fabric reports and the Leave event of a subscription, the command lists of a server with one implemented command, the FeatureMap, invoke, no EventList in any AttributeList, a wildcard read of every attribute, and the TestCluster's response held to the request's qualified conformance (FAILURE, specserver.CheckResponse in the endpoint dispatcher since P2-H), and its request held to the bound its decoder states as clustergen emits it (CONSTRAINT_ERROR before the handler runs) (node/protocol_service_parity_matterjs_test.go); the transaction model has no Go subject. Pin lift b25ed960: describe(\"invoke\") is ported — an undefined enum value refused with CONSTRAINT_ERROR before the handler, also behind a warning-only error, a member-less enum, and the clusters' own handling of invalid requests (the device's OperationalCredentials, GeneralCommissioning and Identify servers); the generic cases run on host handlers behind the gate (node/protocol_service_parity_matterjs_test.go). Pin lift b25ed960, P2-H: the gate runs in endpoint.TopologyDispatcher for every server a wire command reaches (ProtocolService.ts:347-350, :671-705; decision 339); a hand-read request is judged in its generated form (specserver.HandForm); the table on the real servers is endpoint:TestRequestGateReachesEveryServer.",
       "snapshotSha": "a1874e4c26cfc2f639a2d3af4dc3442decfc4199"
     },
     {
@@ -11324,7 +11324,7 @@
         "tlv:TestCodecParity_NullableString_Decode_NonNull",
         "tlv:TestCodecParity_NullableString_Decode_Null",
         "tlv:TestCodecParity_NullableNullIs0x14",
-        "cluster/spec:TestTlvNullableParityMatterJS"
+        "cluster/specserver:TestTlvNullableParityMatterJS"
       ],
       "left": [
         {
@@ -11668,7 +11668,7 @@
       "status": "partial",
       "go": [
         "cluster/spec:TestTlvOfModelParityMatterJS",
-        "cluster/spec:TestTlvNullableParityMatterJS"
+        "cluster/specserver:TestTlvNullableParityMatterJS"
       ],
       "missing": [
         "refuses a value beyond the computed bound",

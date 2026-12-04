@@ -15,6 +15,7 @@ import (
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	wdef "thingfabric.dev/go-fabric/cluster/spec/wifinetworkmanagement"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/caseauth"
@@ -50,12 +51,12 @@ type WiFiManagementConfig struct {
 // is never an attribute, never logged and never part of an error: only
 // NetworkPassphraseRequest over a CASE session returns it (:129-138).
 type WiFiManagementServer struct {
-	*spec.Instance
+	*specserver.Elements
 	// SelfHeld is the typed server's command handlers, write veto and
 	// SetAttributes over srv.
-	spec.SelfHeld
+	specserver.SelfHeld
 
-	srv   *spec.Server
+	srv   *specserver.Server
 	clock clock.Clock
 
 	// change serialises SetNetworkCredentials and ClearNetworkCredentials:
@@ -92,14 +93,14 @@ func NewWiFiManagement(cfg WiFiManagementConfig) (*WiFiManagementServer, error) 
 	if s.clock == nil {
 		s.clock = clock.System{}
 	}
-	srv, err := spec.NewServer(wdef.Definition, spec.Options{}, spec.ServerConfig{
+	srv, err := specserver.New(wdef.Definition, specserver.Selection{}, specserver.Config{
 		Initial:  map[uint32]any{wdef.AttrSsid: nil, wdef.AttrPassphraseSurrogate: nil},
-		Handlers: map[uint32]spec.CommandHandler{wdef.CmdNetworkPassphraseRequest: s.networkPassphraseRequest},
+		Handlers: map[uint32]specserver.CommandHandler{wdef.CmdNetworkPassphraseRequest: s.networkPassphraseRequest},
 	})
 	if err != nil {
 		return nil, fmt.Errorf("netinfra: %w", err)
 	}
-	s.Instance, s.SelfHeld, s.srv = srv.Instance, spec.NewSelfHeld(srv), srv
+	s.Elements, s.SelfHeld, s.srv = srv.Elements, specserver.NewSelfHeld(srv), srv
 	return s, nil
 }
 
@@ -235,15 +236,15 @@ func (s *WiFiManagementServer) networkPassphraseRequest(ctx context.Context, _ a
 // module's one rule ([caseauth.IsCASE]).
 func isCASE(ctx context.Context) bool { return caseauth.IsCASE(ctx) }
 
-// SetAttributes implements [spec.AttributeSetter]: Ssid and
-// PassphraseSurrogate are the credentials' ([spec.ErrNotHeld] for a value
+// SetAttributes implements [specserver.AttributeSetter]: Ssid and
+// PassphraseSurrogate are the credentials' ([specserver.ErrNotHeld] for a value
 // other than the one served), set through
 // [WiFiManagementServer.SetNetworkCredentials].
 func (s *WiFiManagementServer) SetAttributes(values map[uint32]any) error {
 	for _, id := range slices.Sorted(maps.Keys(values)) {
 		cur, _ := s.srv.Value(id)
 		if !sameValue(cur, values[id]) {
-			return fmt.Errorf("%w: netinfra: WiFiNetworkManagement attribute 0x%04X follows the credentials (SetNetworkCredentials)", spec.ErrNotHeld, id)
+			return fmt.Errorf("%w: netinfra: WiFiNetworkManagement attribute 0x%04X follows the credentials (SetNetworkCredentials)", specserver.ErrNotHeld, id)
 		}
 	}
 	return nil
@@ -288,9 +289,9 @@ func (s *WiFiManagementServer) MatterWriteChanged(ctx context.Context, attrID ui
 }
 
 // MatterInvoke implements [contract.ClusterServer]: a host's handler
-// first ([spec.SelfHeld.Handle]), then the server's own.
+// first ([specserver.SelfHeld.Handle]), then the server's own.
 func (s *WiFiManagementServer) MatterInvoke(ctx context.Context, cmdID uint32, fields any) (any, error) {
-	return spec.InvokeHeld(ctx, &s.SelfHeld, cmdID, fields)
+	return specserver.InvokeHeld(ctx, &s.SelfHeld, cmdID, fields)
 }
 
 // MatterAcceptedCommands implements [contract.ClusterCommandLister].

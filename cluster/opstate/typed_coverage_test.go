@@ -10,8 +10,8 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/opstate"
-	"thingfabric.dev/go-fabric/cluster/spec"
 	opdef "thingfabric.dev/go-fabric/cluster/spec/operationalstate"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -46,21 +46,21 @@ func TestSetAttributesRefusesWhatTheDefinitionOrTheRulesRefuse(t *testing.T) {
 		values map[uint32]any
 		want   error
 	}{
-		{"an attribute the server does not serve", map[uint32]any{0xFFF0: uint8(1)}, spec.ErrNotServed},
-		{"a state of the wrong type", map[uint32]any{opdef.AttrOperationalState: "running"}, spec.ErrInvalidValue},
+		{"an attribute the server does not serve", map[uint32]any{0xFFF0: uint8(1)}, specserver.ErrNotServed},
+		{"a state of the wrong type", map[uint32]any{opdef.AttrOperationalState: "running"}, specserver.ErrInvalidValue},
 		{"a state outside the list", map[uint32]any{opdef.AttrOperationalState: uint8(0x81)}, opstate.ErrStateNotListed},
-		{"an error state without an ID", map[uint32]any{opdef.AttrOperationalError: nilID}, spec.ErrInvalidValue},
-		{"an error state with an unlisted ID", map[uint32]any{opdef.AttrOperationalError: opdef.ErrorStateStruct{ErrorStateId: 0x7F}}, spec.ErrInvalidValue},
+		{"an error state without an ID", map[uint32]any{opdef.AttrOperationalError: nilID}, specserver.ErrInvalidValue},
+		{"an error state with an unlisted ID", map[uint32]any{opdef.AttrOperationalError: opdef.ErrorStateStruct{ErrorStateId: 0x7F}}, specserver.ErrInvalidValue},
 		{"an error state with an invalid label", map[uint32]any{opdef.AttrOperationalError: opdef.ErrorStateStruct{
 			ErrorStateId: opdef.ErrorStateUnableToStartOrResume, ErrorStateDetails: &badUTF8,
 		}}, opstate.ErrTooLong},
-		{"a phase list as an array", map[uint32]any{opdef.AttrPhaseList: [1]string{"wash"}}, spec.ErrInvalidValue},
+		{"a phase list as an array", map[uint32]any{opdef.AttrPhaseList: [1]string{"wash"}}, specserver.ErrInvalidValue},
 		{"a phase list a phase beyond the current one", map[uint32]any{
 			opdef.AttrPhaseList: []string{"a"}, opdef.AttrCurrentPhase: uint8(3),
 		}, opstate.ErrCurrentPhase},
 		{"a phase outside the list", map[uint32]any{opdef.AttrCurrentPhase: uint8(9)}, opstate.ErrCurrentPhase},
 		{"a countdown beyond the maximum", map[uint32]any{opdef.AttrCountdownTime: opstate.CountdownTimeMax + 1}, nil},
-		{"the configured list", map[uint32]any{opdef.AttrOperationalStateList: []opdef.OperationalStateStruct{{}}}, spec.ErrNotHeld},
+		{"the configured list", map[uint32]any{opdef.AttrOperationalStateList: []opdef.OperationalStateStruct{{}}}, specserver.ErrNotHeld},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -129,14 +129,14 @@ func TestEmitRefusesWhatTheEventListDoesNot(t *testing.T) {
 	t.Parallel()
 
 	plain := newWasher(t, &device{}, nil)
-	if err := plain.EmitEvent(opdef.EventOperationCompletion, nil); !errors.Is(err, spec.ErrNotEmitted) {
+	if err := plain.EmitEvent(opdef.EventOperationCompletion, nil); !errors.Is(err, specserver.ErrNotEmitted) {
 		t.Errorf("Emit(OperationCompletion) on a server without it = %v, want ErrNotEmitted", err)
 	}
 
 	srv, rec := phasedWasher(t)
 	srv.SetMatterEventEmitter(nil)
 	// Without an emitter the server is not in the topology.
-	if err := srv.EmitEvent(opdef.EventOperationCompletion, nil); !errors.Is(err, spec.ErrNotMounted) {
+	if err := srv.EmitEvent(opdef.EventOperationCompletion, nil); !errors.Is(err, specserver.ErrNotMounted) {
 		t.Errorf("EmitEvent without an emitter = %v, want ErrNotMounted", err)
 	}
 	srv.SetMatterEventEmitter(rec)

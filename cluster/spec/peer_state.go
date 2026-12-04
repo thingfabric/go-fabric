@@ -85,7 +85,7 @@ func globalType(attrID uint32) (Type, bool) {
 // StateFrom returns the generated State S of a peer's values of the
 // cluster def defines: each attribute the values hold decoded by def
 // ([DecodeAttribute]) and converted to its field's type as a stored value
-// is for [StateOf] — the one generated path ([StateReader]) a device's
+// is for specserver.StateOf — the one generated path ([StateReader]) a device's
 // Get and a controller's read share. absent lists, in State's field
 // order, the attributes of S the values do not hold, or hold in a form
 // that does not decode; their fields stay at the zero value. A value

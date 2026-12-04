@@ -16,8 +16,8 @@ import (
 	"context"
 	"testing"
 
-	"thingfabric.dev/go-fabric/cluster/spec"
 	tdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/cluster/thermo"
 	"thingfabric.dev/go-fabric/im"
 )
@@ -40,11 +40,11 @@ func TestThermostatRequestCheckParityMatterJS(t *testing.T) {
 		ctx, req := context.Background(), tdef.SetpointRaiseLowerRequest{Mode: mode, Amount: 5}
 		fm, _ := srv.MatterRead(0xFFFC)
 		features, _ := fm.(uint32)
-		if err := spec.AdmitRequest(ctx, tdef.Definition, features, tdef.CmdSetpointRaiseLower, req, srv.MatterRead); err != nil {
-			return spec.StatusOf(err)
+		if err := specserver.CheckRequest(ctx, tdef.Definition, features, tdef.CmdSetpointRaiseLower, req, srv.MatterRead); err != nil {
+			return specserver.StatusOf(err)
 		}
 		_, err := srv.MatterInvoke(ctx, tdef.CmdSetpointRaiseLower, req)
-		return spec.StatusOf(err)
+		return specserver.StatusOf(err)
 	}
 	t.Run("SetpointRaiseLower through the interaction layer", func(t *testing.T) {
 		t.Parallel()

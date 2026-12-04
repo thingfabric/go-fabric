@@ -9,9 +9,9 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/modebase"
-	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/cluster/spec/rvcrunmode"
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 )
 
@@ -63,7 +63,7 @@ func TestTypedServer(t *testing.T) {
 		{Label: "x", ModeTags: []rvcrunmode.ModeTagStruct{{Value: rvcrunmode.ModeTagIdle}}},
 		{Label: "y", Mode: 1, ModeTags: []rvcrunmode.ModeTagStruct{{Value: rvcrunmode.ModeTagCleaning}}},
 	}
-	if err := typed.Set(rvcrunmode.Patch{SupportedModes: &modes}); !errors.Is(err, spec.ErrNotHeld) {
+	if err := typed.Set(rvcrunmode.Patch{SupportedModes: &modes}); !errors.Is(err, specserver.ErrNotHeld) {
 		t.Errorf("Set of SupportedModes: %v, want ErrNotHeld", err)
 	}
 	if err := typed.Set(rvcrunmode.Patch{}); err != nil {
@@ -83,7 +83,7 @@ func TestTypedServer(t *testing.T) {
 	if err := typed.OnWrite(func(context.Context, rvcrunmode.State, uint32) error { return nil }); err != nil {
 		t.Errorf("OnWrite: %v", err)
 	}
-	if err := srv.Emit(1, 0, nil); !errors.Is(err, spec.ErrNotEmitted) {
+	if err := srv.Emit(1, 0, nil); !errors.Is(err, specserver.ErrNotEmitted) {
 		t.Errorf("Emit of an event ModeBase does not define: %v, want ErrNotEmitted", err)
 	}
 }

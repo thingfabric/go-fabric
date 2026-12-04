@@ -12,8 +12,8 @@ import (
 
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/cluster/onoff"
-	"thingfabric.dev/go-fabric/cluster/spec"
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
 )
@@ -503,7 +503,7 @@ func TestSinkStatusPassesThrough(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := srv.MatterInvoke(context.Background(), onoff.CmdOn, nil); spec.StatusOf(err) != im.StatusBusy {
+	if _, err := srv.MatterInvoke(context.Background(), onoff.CmdOn, nil); specserver.StatusOf(err) != im.StatusBusy {
 		t.Errorf("On refused with a host status answered %v, want BUSY", err)
 	}
 }

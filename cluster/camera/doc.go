@@ -51,7 +51,7 @@
 //     node attaches.
 //
 // Each server is built on its generated definition (cluster/spec/…, ADR
-// 0013) and the generated server ([spec.Server]); its port is the
+// 0013) and the generated server ([specserver.Server]); its port is the
 // generated one (<cluster>def.Declare), aliased here. The module holds the
 // state and the rules and no media stack: the host plays the sound, moves
 // the camera and runs the WebRTC peer connection (concept v10 §D).

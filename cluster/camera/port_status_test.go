@@ -10,6 +10,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/camera"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	wpdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportprovider"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
 )
@@ -35,13 +36,13 @@ func TestProviderPortStatusError(t *testing.T) {
 			p, m := newProvider(t, cameraStreams())
 			m.err = tc.err
 			_, err := p.MatterInvoke(ctx, wpdef.CmdSolicitOffer, solicit(wpdef.StreamUsageLiveView))
-			if got := spec.StatusOf(err); got != tc.status {
+			if got := specserver.StatusOf(err); got != tc.status {
 				t.Fatalf("SolicitOffer: %v, status %s, want %s", err, got, tc.status)
 			}
 			u, ep := wpdef.StreamUsageLiveView, uint16(1)
 			offer := wpdef.ProvideOfferRequest{WebRtcSessionId: spec.NullOf[uint16](), Sdp: "v=0", StreamUsage: &u, OriginatingEndpointId: &ep, VideoStreamId: nnull()}
 			_, err = p.MatterInvoke(ctx, wpdef.CmdProvideOffer, offer)
-			if got := spec.StatusOf(err); got != tc.status {
+			if got := specserver.StatusOf(err); got != tc.status {
 				t.Fatalf("ProvideOffer: %v, status %s, want %s", err, got, tc.status)
 			}
 			if n := len(p.Sessions()); n != 0 {

@@ -11,6 +11,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 )
 
@@ -91,7 +92,7 @@ func TestTypedServer(t *testing.T) {
 	if Wrap(nil) != nil || WrapOn(nil, nil) != nil {
 		t.Error("Wrap(nil) is not nil")
 	}
-	srv, err := spec.NewServer(&spec.Cluster{ID: ClusterID, Name: Name, Revision: Revision}, spec.Options{}, spec.ServerConfig{})
+	srv, err := specserver.New(&spec.Cluster{ID: ClusterID, Name: Name, Revision: Revision}, specserver.Selection{}, specserver.Config{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -186,19 +187,19 @@ func TestTypedServer(t *testing.T) {
 	}
 	bare := Wrap(struct{ contract.ClusterServer }{srv})   // no EmitEvent
 	_ = s.RecordPowerAdjustStart(PowerAdjustStartEvent{}) // not in the empty definition's EventList: refused
-	if err := bare.RecordPowerAdjustStart(PowerAdjustStartEvent{}); err != spec.ErrNoEvents {
+	if err := bare.RecordPowerAdjustStart(PowerAdjustStartEvent{}); err != specserver.ErrNoEvents {
 		t.Errorf("RecordPowerAdjustStart on a server without EmitEvent: %v", err)
 	}
 	_ = s.RecordPowerAdjustEnd(PowerAdjustEndEvent{}) // not in the empty definition's EventList: refused
-	if err := bare.RecordPowerAdjustEnd(PowerAdjustEndEvent{}); err != spec.ErrNoEvents {
+	if err := bare.RecordPowerAdjustEnd(PowerAdjustEndEvent{}); err != specserver.ErrNoEvents {
 		t.Errorf("RecordPowerAdjustEnd on a server without EmitEvent: %v", err)
 	}
 	_ = s.RecordPaused(PausedEvent{}) // not in the empty definition's EventList: refused
-	if err := bare.RecordPaused(PausedEvent{}); err != spec.ErrNoEvents {
+	if err := bare.RecordPaused(PausedEvent{}); err != specserver.ErrNoEvents {
 		t.Errorf("RecordPaused on a server without EmitEvent: %v", err)
 	}
 	_ = s.RecordResumed(ResumedEvent{}) // not in the empty definition's EventList: refused
-	if err := bare.RecordResumed(ResumedEvent{}); err != spec.ErrNoEvents {
+	if err := bare.RecordResumed(ResumedEvent{}); err != specserver.ErrNoEvents {
 		t.Errorf("RecordResumed on a server without EmitEvent: %v", err)
 	}
 	if decl := (Declare{NoFeatures: true}).ClusterDeclaration(); !decl.HasFeatures || decl.Features != 0 {

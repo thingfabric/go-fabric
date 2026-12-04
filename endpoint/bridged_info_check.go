@@ -8,14 +8,14 @@ import (
 	"maps"
 	"slices"
 
-	"thingfabric.dev/go-fabric/cluster/spec"
 	bdbidef "thingfabric.dev/go-fabric/cluster/spec/bridgeddevicebasicinformation"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 )
 
 // checkBridgedInfo holds what a [Spec] that serves BridgedDeviceBasicInformation
 // states of its bridged device — the stated Patch and its own VendorName —
 // to the generated definition's constraint, the check a controller's write
-// of the attribute meets (spec.CheckWritten: a string's length in UTF-8
+// of the attribute meets (specserver.CheckWrite: a string's length in UTF-8
 // bytes, spec.StringLength, as matter.js's constraint.ts:203-206 at
 // db91886c, and its codepoints against cpMax). A value
 // beyond it refuses the assembly, naming the endpoint and the attribute:
@@ -40,7 +40,7 @@ func checkBridgedInfo(s *Spec, part bool) error {
 		values[bdbidef.AttrVendorName] = s.VendorName
 	}
 	for _, id := range slices.Sorted(maps.Keys(values)) {
-		if err := spec.CheckWritten(bdbidef.Definition, 0, id, values[id], nil); err != nil {
+		if err := specserver.CheckWrite(bdbidef.Definition, 0, id, values[id], nil); err != nil {
 			return fmt.Errorf("endpoint: %s: BridgedDeviceBasicInformation %s (0x%04X): %w",
 				key, bdbidef.Definition.Attribute(id).Name, id, err)
 		}
@@ -56,7 +56,7 @@ func checkBridgeVendorName(name string) error {
 	if name == "" {
 		return nil
 	}
-	if err := spec.CheckWritten(bdbidef.Definition, 0, bdbidef.AttrVendorName, name, nil); err != nil {
+	if err := specserver.CheckWrite(bdbidef.Definition, 0, bdbidef.AttrVendorName, name, nil); err != nil {
 		return fmt.Errorf("endpoint: Config.VendorName (BridgedDeviceBasicInformation VendorName, constraint %q): %w",
 			bdbidef.Definition.Attribute(bdbidef.AttrVendorName).Constraint.Text, err)
 	}

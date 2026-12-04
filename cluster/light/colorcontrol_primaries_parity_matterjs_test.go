@@ -9,8 +9,8 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/light"
-	"thingfabric.dev/go-fabric/cluster/spec"
 	ccdef "thingfabric.dev/go-fabric/cluster/spec/colorcontrol"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 )
 
 // TestParityMatterJS_ColorControlPrimaries ports matter.js's "accepts a
@@ -93,7 +93,7 @@ func TestColorControlPrimaries(t *testing.T) {
 	if err := srv.SetAttributes(map[uint32]any{ccdef.AttrPrimary1X: uint16(45000)}); err != nil {
 		t.Errorf("setting Primary1X to its value: %v", err)
 	}
-	if err := srv.SetAttributes(map[uint32]any{ccdef.AttrPrimary1X: uint16(1)}); !errors.Is(err, spec.ErrNotHeld) {
+	if err := srv.SetAttributes(map[uint32]any{ccdef.AttrPrimary1X: uint16(1)}); !errors.Is(err, specserver.ErrNotHeld) {
 		t.Errorf("setting Primary1X to another value: %v, want ErrNotHeld", err)
 	}
 

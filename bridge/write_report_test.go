@@ -14,6 +14,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	hepadef "thingfabric.dev/go-fabric/cluster/spec/hepafiltermonitoring"
 	userlabeldef "thingfabric.dev/go-fabric/cluster/spec/userlabel"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	endpointpkg "thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/endpoint/endpointtest"
@@ -311,7 +312,7 @@ func TestWriteReportsTheAttributesItsCommitNames(t *testing.T) {
 // LastChangedTime is written, reporting it with the host's origin from
 // inside the controller's write.
 type conditionSink struct {
-	srv *spec.Server
+	srv *specserver.Server
 	// after, when set, runs once the Sink moved Condition, still inside
 	// the write.
 	after func()
@@ -341,10 +342,10 @@ func TestHostChangeInsideAWriteAdvancesOnce(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		sink := &conditionSink{}
-		srv, err := spec.NewServer(hepadef.Definition, spec.Options{
+		srv, err := specserver.New(hepadef.Definition, specserver.Selection{
 			Features:   uint32(hepadef.FeatureCondition),
 			Attributes: []uint32{hepadef.AttrLastChangedTime},
-		}, spec.ServerConfig{Sink: sink, Initial: map[uint32]any{hepadef.AttrCondition: uint8(40)}})
+		}, specserver.Config{Sink: sink, Initial: map[uint32]any{hepadef.AttrCondition: uint8(40)}})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -474,10 +475,10 @@ func TestHostChangeInsideARootWriteAdvancesOnce(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		sink := &conditionSink{}
-		srv, err := spec.NewServer(hepadef.Definition, spec.Options{
+		srv, err := specserver.New(hepadef.Definition, specserver.Selection{
 			Features:   uint32(hepadef.FeatureCondition),
 			Attributes: []uint32{hepadef.AttrLastChangedTime},
-		}, spec.ServerConfig{Sink: sink, Initial: map[uint32]any{hepadef.AttrCondition: uint8(40)}})
+		}, specserver.Config{Sink: sink, Initial: map[uint32]any{hepadef.AttrCondition: uint8(40)}})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -548,10 +549,10 @@ func TestHostChangeInsideARootWriteAdvancesOnce(t *testing.T) {
 func TestWrittenAttributeIsNotReportedBeforeTheWriteAdvances(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
-		srv, err := spec.NewServer(hepadef.Definition, spec.Options{
+		srv, err := specserver.New(hepadef.Definition, specserver.Selection{
 			Features:   uint32(hepadef.FeatureCondition),
 			Attributes: []uint32{hepadef.AttrLastChangedTime},
-		}, spec.ServerConfig{Initial: map[uint32]any{hepadef.AttrCondition: uint8(40)}})
+		}, specserver.Config{Initial: map[uint32]any{hepadef.AttrCondition: uint8(40)}})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -588,7 +589,7 @@ func TestWrittenAttributeIsNotReportedBeforeTheWriteAdvances(t *testing.T) {
 // ([contract.AttributeReportNotifier]): its changes, a write's own
 // included, reach the bridge through OnAttributeChange alone.
 type noReportViewServer struct {
-	*spec.Server
+	*specserver.Server
 }
 
 // OnAttributeReport shadows the embedded server's with a method of another
@@ -605,10 +606,10 @@ func (noReportViewServer) OnAttributeReport() {}
 func TestWrittenAttributeOfAServerWithoutReportViewWaitsForTheAdvance(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
-		inner, err := spec.NewServer(hepadef.Definition, spec.Options{
+		inner, err := specserver.New(hepadef.Definition, specserver.Selection{
 			Features:   uint32(hepadef.FeatureCondition),
 			Attributes: []uint32{hepadef.AttrLastChangedTime},
-		}, spec.ServerConfig{Initial: map[uint32]any{hepadef.AttrCondition: uint8(40)}})
+		}, specserver.Config{Initial: map[uint32]any{hepadef.AttrCondition: uint8(40)}})
 		if err != nil {
 			t.Fatal(err)
 		}

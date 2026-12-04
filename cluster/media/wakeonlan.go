@@ -6,8 +6,8 @@ package media
 import (
 	"fmt"
 
-	"thingfabric.dev/go-fabric/cluster/spec"
 	woldef "thingfabric.dev/go-fabric/cluster/spec/wakeonlan"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 )
 
 // WakeOnLanState is the WakeOnLan attribute state (wake-on-lan.element.ts:
@@ -36,14 +36,14 @@ type WakeOnLanConfig struct {
 
 // WakeOnLanServer is a WakeOnLan (0x0503) server.
 type WakeOnLanServer struct {
-	*spec.Server
+	*specserver.Server
 	stateful[WakeOnLanState]
 }
 
 // NewWakeOnLan builds a WakeOnLan server.
 func NewWakeOnLan(cfg WakeOnLanConfig) (*WakeOnLanServer, error) {
-	srv, err := spec.NewServer(woldef.Definition, spec.Options{Attributes: cfg.Attributes},
-		spec.ServerConfig{})
+	srv, err := specserver.New(woldef.Definition, specserver.Selection{Attributes: cfg.Attributes},
+		specserver.Config{})
 	if err != nil {
 		return nil, fmt.Errorf("media: WakeOnLan: %w", err)
 	}
@@ -54,5 +54,5 @@ func NewWakeOnLan(cfg WakeOnLanConfig) (*WakeOnLanServer, error) {
 	return s, nil
 }
 
-// SetAttributes implements [spec.AttributeSetter] ([stateful.setAttributes]).
+// SetAttributes implements [specserver.AttributeSetter] ([stateful.setAttributes]).
 func (s *WakeOnLanServer) SetAttributes(values map[uint32]any) error { return s.setAttributes(values) }

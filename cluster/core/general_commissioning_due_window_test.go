@@ -11,7 +11,7 @@ import (
 
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/cluster/core"
-	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/store/memstore"
 )
@@ -62,8 +62,8 @@ func TestGencomm_ArmOverADueWindowArmsNothingForAnEndedSession(t *testing.T) {
 
 			clk.StepWall(61 * time.Second)
 			err := c.arm(ctx, r, idx)
-			if c.wantErr && spec.StatusOf(err) != im.StatusFailure {
-				t.Fatalf("the arm: status %v (%v), want %v", spec.StatusOf(err), err, im.StatusFailure)
+			if c.wantErr && specserver.StatusOf(err) != im.StatusFailure {
+				t.Fatalf("the arm: status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusFailure)
 			}
 			if fabrics, _ := st.ListFabrics(ctx); len(fabrics) != 0 {
 				t.Fatalf("%d fabric(s) survived an arm over the due window: its rollback never ran", len(fabrics))

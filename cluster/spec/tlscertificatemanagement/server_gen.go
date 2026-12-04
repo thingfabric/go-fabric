@@ -10,6 +10,7 @@ import (
 	"errors"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 )
 
@@ -90,7 +91,7 @@ func StateFrom(values spec.Values) (state State, absent []uint32) {
 	return spec.StateFrom[State](Definition, values)
 }
 
-// AttributeValues implements spec.PatchValuer: the attributes p sets,
+// AttributeValues implements specserver.Patch: the attributes p sets,
 // by id, in their stored form — a list of a structure as its
 // spec.List — and nil for each id in Null.
 func (p Patch) AttributeValues() map[uint32]any {
@@ -111,12 +112,12 @@ func (p Patch) AttributeValues() map[uint32]any {
 }
 
 // Server is the typed TlsCertificateManagement server over the cluster's server — the
-// generated spec.Server or a self-held one (Underlying) — with a typed
+// generated specserver.Server or a self-held one (Underlying) — with a typed
 // state, typed change reports, a write veto, typed command handlers and
 // typed events. It adds no behavior: each method reaches the server's
 // own. It is not a contract.ClusterServer: mount the underlying server,
 // not this one.
-type Server struct{ spec.Wrapper }
+type Server struct{ specserver.Wrapper }
 
 // Wrap returns srv as the typed server; nil for nil. A typed server is
 // no contract.ClusterServer, so it is never wrapped twice. Its
@@ -126,20 +127,20 @@ func Wrap(srv contract.ClusterServer) *Server { return WrapOn(srv, nil) }
 // WrapOn is Wrap with the queue the typed server's asynchronous
 // callbacks (OnChangedAsync) run on — a device's, which its typed
 // accessors pass; nil for a nil srv.
-func WrapOn(srv contract.ClusterServer, q spec.Queue) *Server {
+func WrapOn(srv contract.ClusterServer, q specserver.Queue) *Server {
 	if srv == nil {
 		return nil
 	}
-	return &Server{spec.NewWrapperOn(srv, q)}
+	return &Server{specserver.NewWrapperOn(srv, q)}
 }
 
 // Set applies p through the server's SetAttributes: every value is
-// checked, and all of them are stored or none; spec.ErrNotSettable for
+// checked, and all of them are stored or none; specserver.ErrNotSettable for
 // a server without one.
-func (s *Server) Set(p Patch) error { return spec.SetPatch(s.Underlying(), p) }
+func (s *Server) Set(p Patch) error { return specserver.SetPatch(s.Underlying(), p) }
 
 // Get returns the state, each attribute as the server reads it.
-func (s *Server) Get() State { return spec.StateOf[State](s.Underlying()) }
+func (s *Server) Get() State { return specserver.StateOf[State](s.Underlying()) }
 
 // OnChanged calls fn with the state and the change — the attributes
 // that changed and its origin (contract.Origin) — after each change the
@@ -147,16 +148,16 @@ func (s *Server) Get() State { return spec.StateOf[State](s.Underlying()) }
 // the write, command or Set that made it returns. It returns the
 // unsubscribe function.
 func (s *Server) OnChanged(fn func(state State, change contract.Change)) (unsubscribe func()) {
-	return spec.OnChangedOf(s.Underlying(), fn)
+	return specserver.OnChanged(s.Underlying(), fn)
 }
 
 // MarkChanged reports attributes the host computes on read (served from
-// a spec.Source, so no Set sees them change): the data version advances
-// and the change is reported (spec.Server.MarkChanged, which refuses an
+// a specserver.Source, so no Set sees them change): the data version advances
+// and the change is reported (specserver.Server.MarkChanged, which refuses an
 // empty list, an attribute not served and a changes-omitted or quieter
-// one); spec.ErrNoMarkChanged for a server that is no spec.ChangeMarker.
+// one); specserver.ErrNoMarkChanged for a server that is no specserver.ChangeMarker.
 func (s *Server) MarkChanged(attrIDs ...uint32) error {
-	return spec.MarkChangedOf(s.Underlying(), attrIDs...)
+	return specserver.MarkChanged(s.Underlying(), attrIDs...)
 }
 
 // OnChangedAsync is OnChanged with fn queued: the state and the change
@@ -166,101 +167,101 @@ func (s *Server) MarkChanged(attrIDs ...uint32) error {
 // device not added delivers nothing. It returns the unsubscribe
 // function.
 func (s *Server) OnChangedAsync(fn func(state State, change contract.Change)) (unsubscribe func()) {
-	return spec.OnChangedAsyncOf(s.Wrapper, fn)
+	return specserver.OnChangedAsync(s.Wrapper, fn)
 }
 
 // OnWrite installs fn as the host's veto of a controller's write
-// (spec.Server.SetBeforeWrite): next is the state with the written
+// (specserver.Server.SetBeforeWrite): next is the state with the written
 // value in place, attrID the attribute written. It runs behind the
 // server's own rules and its comparison with the held value, so a
 // write of the held value never reaches it. An error refuses the
 // write — with the IM status it carries, FAILURE otherwise — and nothing
 // is stored. nil removes the veto, never the server's own rule;
-// spec.ErrNoWriteVeto for a server that takes none. Declare.OnWrite is
+// specserver.ErrNoWriteVeto for a server that takes none. Declare.OnWrite is
 // the veto at construction; this setter changes it at run time.
 func (s *Server) OnWrite(fn func(ctx context.Context, next State, attrID uint32) error) error {
-	return spec.OnWriteOf(s.Underlying(), fn)
+	return specserver.OnWrite(s.Underlying(), fn)
 }
 
-// HandleProvisionRootCertificate registers fn for the ProvisionRootCertificate command (spec.CommandRegistrar); nil
+// HandleProvisionRootCertificate registers fn for the ProvisionRootCertificate command (specserver.CommandRegistrar); nil
 // hands the command back to the server — the generated server restores
 // the handler it was built with, a self-held one its own logic;
-// spec.ErrNoHandlers for a server that takes none. Declare.HandleProvisionRootCertificate is
+// specserver.ErrNoHandlers for a server that takes none. Declare.HandleProvisionRootCertificate is
 // the handler at construction; this setter changes it at run time.
 func (s *Server) HandleProvisionRootCertificate(fn func(ctx context.Context, req ProvisionRootCertificateRequest) (ProvisionRootCertificateResponse, error)) error {
-	return spec.HandleOn(s.Underlying(), CmdProvisionRootCertificate, fn)
+	return specserver.Handle(s.Underlying(), CmdProvisionRootCertificate, fn)
 }
 
-// HandleFindRootCertificate registers fn for the FindRootCertificate command (spec.CommandRegistrar); nil
+// HandleFindRootCertificate registers fn for the FindRootCertificate command (specserver.CommandRegistrar); nil
 // hands the command back to the server — the generated server restores
 // the handler it was built with, a self-held one its own logic;
-// spec.ErrNoHandlers for a server that takes none. Declare.HandleFindRootCertificate is
+// specserver.ErrNoHandlers for a server that takes none. Declare.HandleFindRootCertificate is
 // the handler at construction; this setter changes it at run time.
 func (s *Server) HandleFindRootCertificate(fn func(ctx context.Context, req FindRootCertificateRequest) (FindRootCertificateResponse, error)) error {
-	return spec.HandleOn(s.Underlying(), CmdFindRootCertificate, fn)
+	return specserver.Handle(s.Underlying(), CmdFindRootCertificate, fn)
 }
 
-// HandleLookupRootCertificate registers fn for the LookupRootCertificate command (spec.CommandRegistrar); nil
+// HandleLookupRootCertificate registers fn for the LookupRootCertificate command (specserver.CommandRegistrar); nil
 // hands the command back to the server — the generated server restores
 // the handler it was built with, a self-held one its own logic;
-// spec.ErrNoHandlers for a server that takes none. Declare.HandleLookupRootCertificate is
+// specserver.ErrNoHandlers for a server that takes none. Declare.HandleLookupRootCertificate is
 // the handler at construction; this setter changes it at run time.
 func (s *Server) HandleLookupRootCertificate(fn func(ctx context.Context, req LookupRootCertificateRequest) (LookupRootCertificateResponse, error)) error {
-	return spec.HandleOn(s.Underlying(), CmdLookupRootCertificate, fn)
+	return specserver.Handle(s.Underlying(), CmdLookupRootCertificate, fn)
 }
 
-// HandleRemoveRootCertificate registers fn for the RemoveRootCertificate command (spec.CommandRegistrar); nil
+// HandleRemoveRootCertificate registers fn for the RemoveRootCertificate command (specserver.CommandRegistrar); nil
 // hands the command back to the server — the generated server restores
 // the handler it was built with, a self-held one its own logic;
-// spec.ErrNoHandlers for a server that takes none. Declare.HandleRemoveRootCertificate is
+// specserver.ErrNoHandlers for a server that takes none. Declare.HandleRemoveRootCertificate is
 // the handler at construction; this setter changes it at run time.
 func (s *Server) HandleRemoveRootCertificate(fn func(ctx context.Context, req RemoveRootCertificateRequest) (struct{}, error)) error {
-	return spec.HandleOn(s.Underlying(), CmdRemoveRootCertificate, fn)
+	return specserver.Handle(s.Underlying(), CmdRemoveRootCertificate, fn)
 }
 
-// HandleClientCsr registers fn for the ClientCsr command (spec.CommandRegistrar); nil
+// HandleClientCsr registers fn for the ClientCsr command (specserver.CommandRegistrar); nil
 // hands the command back to the server — the generated server restores
 // the handler it was built with, a self-held one its own logic;
-// spec.ErrNoHandlers for a server that takes none. Declare.HandleClientCsr is
+// specserver.ErrNoHandlers for a server that takes none. Declare.HandleClientCsr is
 // the handler at construction; this setter changes it at run time.
 func (s *Server) HandleClientCsr(fn func(ctx context.Context, req ClientCsrRequest) (ClientCsrResponse, error)) error {
-	return spec.HandleOn(s.Underlying(), CmdClientCsr, fn)
+	return specserver.Handle(s.Underlying(), CmdClientCsr, fn)
 }
 
-// HandleProvisionClientCertificate registers fn for the ProvisionClientCertificate command (spec.CommandRegistrar); nil
+// HandleProvisionClientCertificate registers fn for the ProvisionClientCertificate command (specserver.CommandRegistrar); nil
 // hands the command back to the server — the generated server restores
 // the handler it was built with, a self-held one its own logic;
-// spec.ErrNoHandlers for a server that takes none. Declare.HandleProvisionClientCertificate is
+// specserver.ErrNoHandlers for a server that takes none. Declare.HandleProvisionClientCertificate is
 // the handler at construction; this setter changes it at run time.
 func (s *Server) HandleProvisionClientCertificate(fn func(ctx context.Context, req ProvisionClientCertificateRequest) (struct{}, error)) error {
-	return spec.HandleOn(s.Underlying(), CmdProvisionClientCertificate, fn)
+	return specserver.Handle(s.Underlying(), CmdProvisionClientCertificate, fn)
 }
 
-// HandleFindClientCertificate registers fn for the FindClientCertificate command (spec.CommandRegistrar); nil
+// HandleFindClientCertificate registers fn for the FindClientCertificate command (specserver.CommandRegistrar); nil
 // hands the command back to the server — the generated server restores
 // the handler it was built with, a self-held one its own logic;
-// spec.ErrNoHandlers for a server that takes none. Declare.HandleFindClientCertificate is
+// specserver.ErrNoHandlers for a server that takes none. Declare.HandleFindClientCertificate is
 // the handler at construction; this setter changes it at run time.
 func (s *Server) HandleFindClientCertificate(fn func(ctx context.Context, req FindClientCertificateRequest) (FindClientCertificateResponse, error)) error {
-	return spec.HandleOn(s.Underlying(), CmdFindClientCertificate, fn)
+	return specserver.Handle(s.Underlying(), CmdFindClientCertificate, fn)
 }
 
-// HandleLookupClientCertificate registers fn for the LookupClientCertificate command (spec.CommandRegistrar); nil
+// HandleLookupClientCertificate registers fn for the LookupClientCertificate command (specserver.CommandRegistrar); nil
 // hands the command back to the server — the generated server restores
 // the handler it was built with, a self-held one its own logic;
-// spec.ErrNoHandlers for a server that takes none. Declare.HandleLookupClientCertificate is
+// specserver.ErrNoHandlers for a server that takes none. Declare.HandleLookupClientCertificate is
 // the handler at construction; this setter changes it at run time.
 func (s *Server) HandleLookupClientCertificate(fn func(ctx context.Context, req LookupClientCertificateRequest) (LookupClientCertificateResponse, error)) error {
-	return spec.HandleOn(s.Underlying(), CmdLookupClientCertificate, fn)
+	return specserver.Handle(s.Underlying(), CmdLookupClientCertificate, fn)
 }
 
-// HandleRemoveClientCertificate registers fn for the RemoveClientCertificate command (spec.CommandRegistrar); nil
+// HandleRemoveClientCertificate registers fn for the RemoveClientCertificate command (specserver.CommandRegistrar); nil
 // hands the command back to the server — the generated server restores
 // the handler it was built with, a self-held one its own logic;
-// spec.ErrNoHandlers for a server that takes none. Declare.HandleRemoveClientCertificate is
+// specserver.ErrNoHandlers for a server that takes none. Declare.HandleRemoveClientCertificate is
 // the handler at construction; this setter changes it at run time.
 func (s *Server) HandleRemoveClientCertificate(fn func(ctx context.Context, req RemoveClientCertificateRequest) (struct{}, error)) error {
-	return spec.HandleOn(s.Underlying(), CmdRemoveClientCertificate, fn)
+	return specserver.Handle(s.Underlying(), CmdRemoveClientCertificate, fn)
 }
 
 // DependencyChecker answers whether a certificate is still named by
@@ -385,8 +386,8 @@ func (Declare) ClusterID() uint32 { return ClusterID }
 
 // ClusterDeclaration implements device.Declaration: the declaration in
 // the form the device kit applies it.
-func (d Declare) ClusterDeclaration() spec.ClusterDeclaration {
-	decl := spec.ClusterDeclaration{Cluster: ClusterID, Initial: d.Initial.AttributeValues(), Server: d.HostServer, Ports: d}
+func (d Declare) ClusterDeclaration() specserver.ClusterDeclaration {
+	decl := specserver.ClusterDeclaration{Cluster: ClusterID, Initial: d.Initial.AttributeValues(), Server: d.HostServer, Ports: d}
 	if d.OnWrite != nil {
 		decl.Attach = d.attach
 	}
@@ -436,34 +437,34 @@ func (d Declare) attach(srv contract.ClusterServer) error {
 	s := Wrap(srv)
 	var errs []error
 	if d.OnWrite != nil {
-		errs = append(errs, spec.HookError(Name, "OnWrite", s.OnWrite(d.OnWrite)))
+		errs = append(errs, specserver.HookError(Name, "OnWrite", s.OnWrite(d.OnWrite)))
 	}
 	if d.HandleProvisionRootCertificate != nil {
-		errs = append(errs, spec.HookError(Name, "HandleProvisionRootCertificate", s.HandleProvisionRootCertificate(d.HandleProvisionRootCertificate)))
+		errs = append(errs, specserver.HookError(Name, "HandleProvisionRootCertificate", s.HandleProvisionRootCertificate(d.HandleProvisionRootCertificate)))
 	}
 	if d.HandleFindRootCertificate != nil {
-		errs = append(errs, spec.HookError(Name, "HandleFindRootCertificate", s.HandleFindRootCertificate(d.HandleFindRootCertificate)))
+		errs = append(errs, specserver.HookError(Name, "HandleFindRootCertificate", s.HandleFindRootCertificate(d.HandleFindRootCertificate)))
 	}
 	if d.HandleLookupRootCertificate != nil {
-		errs = append(errs, spec.HookError(Name, "HandleLookupRootCertificate", s.HandleLookupRootCertificate(d.HandleLookupRootCertificate)))
+		errs = append(errs, specserver.HookError(Name, "HandleLookupRootCertificate", s.HandleLookupRootCertificate(d.HandleLookupRootCertificate)))
 	}
 	if d.HandleRemoveRootCertificate != nil {
-		errs = append(errs, spec.HookError(Name, "HandleRemoveRootCertificate", s.HandleRemoveRootCertificate(d.HandleRemoveRootCertificate)))
+		errs = append(errs, specserver.HookError(Name, "HandleRemoveRootCertificate", s.HandleRemoveRootCertificate(d.HandleRemoveRootCertificate)))
 	}
 	if d.HandleClientCsr != nil {
-		errs = append(errs, spec.HookError(Name, "HandleClientCsr", s.HandleClientCsr(d.HandleClientCsr)))
+		errs = append(errs, specserver.HookError(Name, "HandleClientCsr", s.HandleClientCsr(d.HandleClientCsr)))
 	}
 	if d.HandleProvisionClientCertificate != nil {
-		errs = append(errs, spec.HookError(Name, "HandleProvisionClientCertificate", s.HandleProvisionClientCertificate(d.HandleProvisionClientCertificate)))
+		errs = append(errs, specserver.HookError(Name, "HandleProvisionClientCertificate", s.HandleProvisionClientCertificate(d.HandleProvisionClientCertificate)))
 	}
 	if d.HandleFindClientCertificate != nil {
-		errs = append(errs, spec.HookError(Name, "HandleFindClientCertificate", s.HandleFindClientCertificate(d.HandleFindClientCertificate)))
+		errs = append(errs, specserver.HookError(Name, "HandleFindClientCertificate", s.HandleFindClientCertificate(d.HandleFindClientCertificate)))
 	}
 	if d.HandleLookupClientCertificate != nil {
-		errs = append(errs, spec.HookError(Name, "HandleLookupClientCertificate", s.HandleLookupClientCertificate(d.HandleLookupClientCertificate)))
+		errs = append(errs, specserver.HookError(Name, "HandleLookupClientCertificate", s.HandleLookupClientCertificate(d.HandleLookupClientCertificate)))
 	}
 	if d.HandleRemoveClientCertificate != nil {
-		errs = append(errs, spec.HookError(Name, "HandleRemoveClientCertificate", s.HandleRemoveClientCertificate(d.HandleRemoveClientCertificate)))
+		errs = append(errs, specserver.HookError(Name, "HandleRemoveClientCertificate", s.HandleRemoveClientCertificate(d.HandleRemoveClientCertificate)))
 	}
 	return errors.Join(errs...)
 }

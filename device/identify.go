@@ -7,8 +7,8 @@ import (
 	"context"
 	"fmt"
 
-	"thingfabric.dev/go-fabric/cluster/spec"
 	identifydef "thingfabric.dev/go-fabric/cluster/spec/identify"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 )
 
@@ -27,7 +27,7 @@ var _ contract.IdentifyHandler = (*Device)(nil)
 
 // declareIdentify takes an identifydef.Declare: its command handlers, and
 // nothing the assembler's server could not honour.
-func (s *settings) declareIdentify(d Declaration, decl spec.ClusterDeclaration) error {
+func (s *settings) declareIdentify(d Declaration, decl specserver.ClusterDeclaration) error {
 	var onWrite bool
 	switch o := d.(type) {
 	case identifydef.Declare:
@@ -53,8 +53,8 @@ func (s *settings) declareIdentify(d Declaration, decl spec.ClusterDeclaration) 
 // newIdentifyHandlers builds the holder of the device's Identify handlers:
 // a generated Identify server that is never mounted, whose commands are
 // unimplemented until a handler is installed.
-func newIdentifyHandlers(s *settings) (*spec.Server, error) {
-	srv, err := spec.NewServer(identifydef.Definition, spec.Options{Commands: []uint32{identifydef.CmdTriggerEffect}}, spec.ServerConfig{Unimplemented: true})
+func newIdentifyHandlers(s *settings) (*specserver.Server, error) {
+	srv, err := specserver.New(identifydef.Definition, specserver.Selection{Commands: []uint32{identifydef.CmdTriggerEffect}}, specserver.Config{Unimplemented: true})
 	if err != nil {
 		return nil, err
 	}

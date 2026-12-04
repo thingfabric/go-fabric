@@ -13,6 +13,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	mpdef "thingfabric.dev/go-fabric/cluster/spec/mediaplayback"
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -334,7 +335,7 @@ func TestPlaybackSetStateAndEvent(t *testing.T) {
 		t.Errorf("reported %v", *got)
 	}
 	st.CurrentState = 9 // no PlaybackStateEnum value
-	if err := srv.SetState(st); !errors.Is(err, spec.ErrInvalidValue) {
+	if err := srv.SetState(st); !errors.Is(err, specserver.ErrInvalidValue) {
 		t.Errorf("SetState out of range: %v", err)
 	}
 	if v := read(t, srv, mpdef.AttrCurrentState); v != uint8(mpdef.PlaybackStateBuffering) {

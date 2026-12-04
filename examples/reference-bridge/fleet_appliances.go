@@ -20,6 +20,7 @@ import (
 	rvcopdef "thingfabric.dev/go-fabric/cluster/spec/rvcoperationalstate"
 	rvcrdef "thingfabric.dev/go-fabric/cluster/spec/rvcrunmode"
 	tcdef "thingfabric.dev/go-fabric/cluster/spec/temperaturecontrol"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/device"
 )
 
@@ -39,11 +40,11 @@ import (
 // errNotBuilt reports an appliance whose device is not built yet.
 var errNotBuilt = errors.New("the device is not built yet")
 
-// mountedOnly drops spec.ErrNotMounted: an appliance whose device is not
+// mountedOnly drops specserver.ErrNotMounted: an appliance whose device is not
 // mounted (yet, or any more) has no event log to record its completion
 // in, and its cycle runs on without it.
 func mountedOnly(err error) error {
-	if errors.Is(err, spec.ErrNotMounted) {
+	if errors.Is(err, specserver.ErrNotMounted) {
 		return nil
 	}
 	return err

@@ -10,6 +10,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	tfldef "thingfabric.dev/go-fabric/cluster/spec/timeformatlocalization"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -77,13 +78,13 @@ type TimeFormatLocalizationConfig struct {
 // (packages/node/src/behavior/state/validation/constraint.ts:157-168 at
 // db91886c) — and
 // by the generated runtime before the sink sees the value
-// (spec.Instance.ValidateWrite) — and
+// (specserver.Elements.ValidateWrite) — and
 // by connectedhomeip (src/app/clusters/time-format-localization-server/
 // TimeFormatLocalizationCluster.cpp WriteImpl :133-141,
 // IsSupportedCalendarType :30-52, at the harness pin
 // 6170af8461b10b1766044122ac83332c6d00ab20). HourFormat takes any value
 // of its enum (:127-131).
-func NewTimeFormatLocalization(cfg TimeFormatLocalizationConfig) (*spec.Server, error) {
+func NewTimeFormatLocalization(cfg TimeFormatLocalizationConfig) (*specserver.Server, error) {
 	if cfg.HourFormat == nil {
 		return nil, fmt.Errorf("%w: TimeFormatLocalization: no HourFormat", ErrLocalizationConfig)
 	}
@@ -113,7 +114,7 @@ func NewTimeFormatLocalization(cfg TimeFormatLocalizationConfig) (*spec.Server, 
 		initial[tfldef.AttrActiveCalendarType] = active
 		initial[tfldef.AttrSupportedCalendarTypes] = enumList[tfldef.CalendarTypeEnum](supported)
 	}
-	srv, err := spec.NewServer(tfldef.Definition, spec.Options{Features: features}, spec.ServerConfig{
+	srv, err := specserver.New(tfldef.Definition, specserver.Selection{Features: features}, specserver.Config{
 		Sink:    calendarSink{onWrite: cfg.OnWrite},
 		Initial: initial,
 	})
@@ -130,7 +131,7 @@ type calendarSink struct {
 	onWrite func(ctx context.Context, attrID uint32, value uint8) error
 }
 
-// MatterWriteAttribute implements [spec.Sink]: value is the stored form,
+// MatterWriteAttribute implements [specserver.Sink]: value is the stored form,
 // a uint8 for both writable enums.
 func (s calendarSink) MatterWriteAttribute(ctx context.Context, attrID uint32, value any) error {
 	v, _ := value.(uint8)

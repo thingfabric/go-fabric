@@ -14,6 +14,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	tcmdef "thingfabric.dev/go-fabric/cluster/spec/tlscertificatemanagement"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
 )
@@ -86,10 +87,10 @@ type CertificateManagementConfig struct {
 // without large payloads (TLSCertificateManagementCluster.cpp:136-166);
 // that is not mirrored.
 type CertificateManagement struct {
-	*spec.Instance
-	spec.SelfHeld
+	*specserver.Elements
+	specserver.SelfHeld
 
-	srv   *spec.Server
+	srv   *specserver.Server
 	port  CertificatePort
 	store Store
 	key   string
@@ -142,7 +143,7 @@ var (
 	_ contract.ClusterCommandInvokePrivilege  = (*CertificateManagement)(nil)
 	_ contract.AttributeChangeNotifier        = (*CertificateManagement)(nil)
 	_ contract.FabricScopedReader             = (*CertificateManagement)(nil)
-	_ spec.CommandRegistrar                   = (*CertificateManagement)(nil)
+	_ specserver.CommandRegistrar             = (*CertificateManagement)(nil)
 	_ tcmdef.Host                             = (*CertificateManagement)(nil)
 	_ contract.FabricScopedState              = (*CertificateManagement)(nil)
 )
@@ -169,7 +170,7 @@ func NewCertificateManagement(ctx context.Context, cfg CertificateManagementConf
 		return nil, err
 	}
 	c.roots.next, c.clients.next = c.rec.NextRoot, c.rec.NextClient
-	handlers := map[uint32]spec.CommandHandler{
+	handlers := map[uint32]specserver.CommandHandler{
 		tcmdef.CmdProvisionRootCertificate:   c.provisionRoot,
 		tcmdef.CmdFindRootCertificate:        c.findRoot,
 		tcmdef.CmdLookupRootCertificate:      c.lookupRoot,
@@ -180,11 +181,11 @@ func NewCertificateManagement(ctx context.Context, cfg CertificateManagementConf
 		tcmdef.CmdLookupClientCertificate:    c.lookupClient,
 		tcmdef.CmdRemoveClientCertificate:    c.removeClient,
 	}
-	srv, err := spec.NewServer(tcmdef.Definition, spec.Options{}, spec.ServerConfig{Handlers: handlers})
+	srv, err := specserver.New(tcmdef.Definition, specserver.Selection{}, specserver.Config{Handlers: handlers})
 	if err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrCertificateConfig, err)
 	}
-	c.srv, c.Instance, c.SelfHeld = srv, srv.Instance, spec.NewSelfHeld(srv)
+	c.srv, c.Elements, c.SelfHeld = srv, srv.Elements, specserver.NewSelfHeld(srv)
 	values := c.listValues()
 	values[tcmdef.AttrMaxRootCertificates] = cfg.MaxRootCertificates
 	values[tcmdef.AttrMaxClientCertificates] = cfg.MaxClientCertificates
@@ -302,7 +303,7 @@ func accessingFabric(ctx context.Context) uint8 {
 }
 
 func requestOf[T any](fields any, clusterName, name string) (T, error) {
-	req, ok := spec.RequestOf[T](fields)
+	req, ok := specserver.RequestOf[T](fields)
 	if !ok {
 		return req, spec.Errorf(im.StatusInvalidCommand, "%s: %s payload %T", clusterName, name, fields)
 	}
@@ -923,16 +924,16 @@ func (c *CertificateManagement) MatterWriteChanged(ctx context.Context, attrID u
 }
 
 // MatterInvoke dispatches an accepted command; a host's handler runs in
-// its place ([spec.SelfHeld.Handle]).
+// its place ([specserver.SelfHeld.Handle]).
 func (c *CertificateManagement) MatterInvoke(ctx context.Context, cmdID uint32, fields any) (any, error) {
-	return spec.InvokeHeld(ctx, &c.SelfHeld, cmdID, fields)
+	return specserver.InvokeHeld(ctx, &c.SelfHeld, cmdID, fields)
 }
 
 // portError is a port's refusal: its status when it names one by type
-// ([spec.CarriesStatus] — a host's contract.StatusError or an
+// ([specserver.CarriesStatus] — a host's contract.StatusError or an
 // im.StatusCodeError), FAILURE otherwise.
 func portError(what string, err error) error {
-	if spec.CarriesStatus(err) {
+	if specserver.CarriesStatus(err) {
 		return err
 	}
 	return spec.Errorf(im.StatusFailure, "tls: %s refused: %v", what, err)

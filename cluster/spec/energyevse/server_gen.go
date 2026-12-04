@@ -10,6 +10,7 @@ import (
 	"errors"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 )
 
@@ -272,7 +273,7 @@ func StateFrom(values spec.Values) (state State, absent []uint32) {
 	return spec.StateFrom[State](Definition, values)
 }
 
-// AttributeValues implements spec.PatchValuer: the attributes p sets,
+// AttributeValues implements specserver.Patch: the attributes p sets,
 // by id, in their stored form — a list of a structure as its
 // spec.List — and nil for each id in Null.
 func (p Patch) AttributeValues() map[uint32]any {
@@ -353,12 +354,12 @@ func (p Patch) AttributeValues() map[uint32]any {
 }
 
 // Server is the typed EnergyEvse server over the cluster's server — the
-// generated spec.Server or a self-held one (Underlying) — with a typed
+// generated specserver.Server or a self-held one (Underlying) — with a typed
 // state, typed change reports, a write veto, typed command handlers and
 // typed events. It adds no behavior: each method reaches the server's
 // own. It is not a contract.ClusterServer: mount the underlying server,
 // not this one.
-type Server struct{ spec.Wrapper }
+type Server struct{ specserver.Wrapper }
 
 // Wrap returns srv as the typed server; nil for nil. A typed server is
 // no contract.ClusterServer, so it is never wrapped twice. Its
@@ -368,20 +369,20 @@ func Wrap(srv contract.ClusterServer) *Server { return WrapOn(srv, nil) }
 // WrapOn is Wrap with the queue the typed server's asynchronous
 // callbacks (OnChangedAsync) run on — a device's, which its typed
 // accessors pass; nil for a nil srv.
-func WrapOn(srv contract.ClusterServer, q spec.Queue) *Server {
+func WrapOn(srv contract.ClusterServer, q specserver.Queue) *Server {
 	if srv == nil {
 		return nil
 	}
-	return &Server{spec.NewWrapperOn(srv, q)}
+	return &Server{specserver.NewWrapperOn(srv, q)}
 }
 
 // Set applies p through the server's SetAttributes: every value is
-// checked, and all of them are stored or none; spec.ErrNotSettable for
+// checked, and all of them are stored or none; specserver.ErrNotSettable for
 // a server without one.
-func (s *Server) Set(p Patch) error { return spec.SetPatch(s.Underlying(), p) }
+func (s *Server) Set(p Patch) error { return specserver.SetPatch(s.Underlying(), p) }
 
 // Get returns the state, each attribute as the server reads it.
-func (s *Server) Get() State { return spec.StateOf[State](s.Underlying()) }
+func (s *Server) Get() State { return specserver.StateOf[State](s.Underlying()) }
 
 // OnChanged calls fn with the state and the change — the attributes
 // that changed and its origin (contract.Origin) — after each change the
@@ -389,16 +390,16 @@ func (s *Server) Get() State { return spec.StateOf[State](s.Underlying()) }
 // the write, command or Set that made it returns. It returns the
 // unsubscribe function.
 func (s *Server) OnChanged(fn func(state State, change contract.Change)) (unsubscribe func()) {
-	return spec.OnChangedOf(s.Underlying(), fn)
+	return specserver.OnChanged(s.Underlying(), fn)
 }
 
 // MarkChanged reports attributes the host computes on read (served from
-// a spec.Source, so no Set sees them change): the data version advances
-// and the change is reported (spec.Server.MarkChanged, which refuses an
+// a specserver.Source, so no Set sees them change): the data version advances
+// and the change is reported (specserver.Server.MarkChanged, which refuses an
 // empty list, an attribute not served and a changes-omitted or quieter
-// one); spec.ErrNoMarkChanged for a server that is no spec.ChangeMarker.
+// one); specserver.ErrNoMarkChanged for a server that is no specserver.ChangeMarker.
 func (s *Server) MarkChanged(attrIDs ...uint32) error {
-	return spec.MarkChangedOf(s.Underlying(), attrIDs...)
+	return specserver.MarkChanged(s.Underlying(), attrIDs...)
 }
 
 // OnChangedAsync is OnChanged with fn queued: the state and the change
@@ -408,153 +409,153 @@ func (s *Server) MarkChanged(attrIDs ...uint32) error {
 // device not added delivers nothing. It returns the unsubscribe
 // function.
 func (s *Server) OnChangedAsync(fn func(state State, change contract.Change)) (unsubscribe func()) {
-	return spec.OnChangedAsyncOf(s.Wrapper, fn)
+	return specserver.OnChangedAsync(s.Wrapper, fn)
 }
 
 // OnWrite installs fn as the host's veto of a controller's write
-// (spec.Server.SetBeforeWrite): next is the state with the written
+// (specserver.Server.SetBeforeWrite): next is the state with the written
 // value in place, attrID the attribute written. It runs behind the
 // server's own rules and its comparison with the held value, so a
 // write of the held value never reaches it. An error refuses the
 // write — with the IM status it carries, FAILURE otherwise — and nothing
 // is stored. nil removes the veto, never the server's own rule;
-// spec.ErrNoWriteVeto for a server that takes none. Declare.OnWrite is
+// specserver.ErrNoWriteVeto for a server that takes none. Declare.OnWrite is
 // the veto at construction; this setter changes it at run time.
 func (s *Server) OnWrite(fn func(ctx context.Context, next State, attrID uint32) error) error {
-	return spec.OnWriteOf(s.Underlying(), fn)
+	return specserver.OnWrite(s.Underlying(), fn)
 }
 
-// HandleDisable registers fn for the Disable command (spec.CommandRegistrar); nil
+// HandleDisable registers fn for the Disable command (specserver.CommandRegistrar); nil
 // hands the command back to the server — the generated server restores
 // the handler it was built with, a self-held one its own logic;
-// spec.ErrNoHandlers for a server that takes none. Declare.HandleDisable is
+// specserver.ErrNoHandlers for a server that takes none. Declare.HandleDisable is
 // the handler at construction; this setter changes it at run time.
 func (s *Server) HandleDisable(fn func(ctx context.Context, req DisableRequest) (struct{}, error)) error {
-	return spec.HandleOn(s.Underlying(), CmdDisable, fn)
+	return specserver.Handle(s.Underlying(), CmdDisable, fn)
 }
 
-// HandleEnableCharging registers fn for the EnableCharging command (spec.CommandRegistrar); nil
+// HandleEnableCharging registers fn for the EnableCharging command (specserver.CommandRegistrar); nil
 // hands the command back to the server — the generated server restores
 // the handler it was built with, a self-held one its own logic;
-// spec.ErrNoHandlers for a server that takes none. Declare.HandleEnableCharging is
+// specserver.ErrNoHandlers for a server that takes none. Declare.HandleEnableCharging is
 // the handler at construction; this setter changes it at run time.
 func (s *Server) HandleEnableCharging(fn func(ctx context.Context, req EnableChargingRequest) (struct{}, error)) error {
-	return spec.HandleOn(s.Underlying(), CmdEnableCharging, fn)
+	return specserver.Handle(s.Underlying(), CmdEnableCharging, fn)
 }
 
-// HandleEnableDischarging registers fn for the EnableDischarging command (spec.CommandRegistrar); nil
+// HandleEnableDischarging registers fn for the EnableDischarging command (specserver.CommandRegistrar); nil
 // hands the command back to the server — the generated server restores
 // the handler it was built with, a self-held one its own logic;
-// spec.ErrNoHandlers for a server that takes none. Declare.HandleEnableDischarging is
+// specserver.ErrNoHandlers for a server that takes none. Declare.HandleEnableDischarging is
 // the handler at construction; this setter changes it at run time.
 func (s *Server) HandleEnableDischarging(fn func(ctx context.Context, req EnableDischargingRequest) (struct{}, error)) error {
-	return spec.HandleOn(s.Underlying(), CmdEnableDischarging, fn)
+	return specserver.Handle(s.Underlying(), CmdEnableDischarging, fn)
 }
 
-// HandleStartDiagnostics registers fn for the StartDiagnostics command (spec.CommandRegistrar); nil
+// HandleStartDiagnostics registers fn for the StartDiagnostics command (specserver.CommandRegistrar); nil
 // hands the command back to the server — the generated server restores
 // the handler it was built with, a self-held one its own logic;
-// spec.ErrNoHandlers for a server that takes none. Declare.HandleStartDiagnostics is
+// specserver.ErrNoHandlers for a server that takes none. Declare.HandleStartDiagnostics is
 // the handler at construction; this setter changes it at run time.
 func (s *Server) HandleStartDiagnostics(fn func(ctx context.Context, req StartDiagnosticsRequest) (struct{}, error)) error {
-	return spec.HandleOn(s.Underlying(), CmdStartDiagnostics, fn)
+	return specserver.Handle(s.Underlying(), CmdStartDiagnostics, fn)
 }
 
-// HandleSetTargets registers fn for the SetTargets command (spec.CommandRegistrar); nil
+// HandleSetTargets registers fn for the SetTargets command (specserver.CommandRegistrar); nil
 // hands the command back to the server — the generated server restores
 // the handler it was built with, a self-held one its own logic;
-// spec.ErrNoHandlers for a server that takes none. Declare.HandleSetTargets is
+// specserver.ErrNoHandlers for a server that takes none. Declare.HandleSetTargets is
 // the handler at construction; this setter changes it at run time.
 func (s *Server) HandleSetTargets(fn func(ctx context.Context, req SetTargetsRequest) (struct{}, error)) error {
-	return spec.HandleOn(s.Underlying(), CmdSetTargets, fn)
+	return specserver.Handle(s.Underlying(), CmdSetTargets, fn)
 }
 
-// HandleGetTargets registers fn for the GetTargets command (spec.CommandRegistrar); nil
+// HandleGetTargets registers fn for the GetTargets command (specserver.CommandRegistrar); nil
 // hands the command back to the server — the generated server restores
 // the handler it was built with, a self-held one its own logic;
-// spec.ErrNoHandlers for a server that takes none. Declare.HandleGetTargets is
+// specserver.ErrNoHandlers for a server that takes none. Declare.HandleGetTargets is
 // the handler at construction; this setter changes it at run time.
 func (s *Server) HandleGetTargets(fn func(ctx context.Context, req GetTargetsRequest) (GetTargetsResponse, error)) error {
-	return spec.HandleOn(s.Underlying(), CmdGetTargets, fn)
+	return specserver.Handle(s.Underlying(), CmdGetTargets, fn)
 }
 
-// HandleClearTargets registers fn for the ClearTargets command (spec.CommandRegistrar); nil
+// HandleClearTargets registers fn for the ClearTargets command (specserver.CommandRegistrar); nil
 // hands the command back to the server — the generated server restores
 // the handler it was built with, a self-held one its own logic;
-// spec.ErrNoHandlers for a server that takes none. Declare.HandleClearTargets is
+// specserver.ErrNoHandlers for a server that takes none. Declare.HandleClearTargets is
 // the handler at construction; this setter changes it at run time.
 func (s *Server) HandleClearTargets(fn func(ctx context.Context, req ClearTargetsRequest) (struct{}, error)) error {
-	return spec.HandleOn(s.Underlying(), CmdClearTargets, fn)
+	return specserver.Handle(s.Underlying(), CmdClearTargets, fn)
 }
 
 // RecordEvConnected records the EvConnected event on the endpoint the server is mounted
-// on, through its EmitEvent (spec.EventEmitting):
-// spec.ErrNotMounted before the server knows its endpoint,
-// spec.ErrNoEvents for a server without EmitEvent.
+// on, through its EmitEvent (specserver.EventEmitting):
+// specserver.ErrNotMounted before the server knows its endpoint,
+// specserver.ErrNoEvents for a server without EmitEvent.
 func (s *Server) RecordEvConnected(data EvConnectedEvent) error {
-	em, ok := s.Underlying().(spec.EventEmitting)
+	em, ok := s.Underlying().(specserver.EventEmitting)
 	if !ok {
-		return spec.ErrNoEvents
+		return specserver.ErrNoEvents
 	}
 	return em.EmitEvent(EventEvConnected, data)
 }
 
 // RecordEvNotDetected records the EvNotDetected event on the endpoint the server is mounted
-// on, through its EmitEvent (spec.EventEmitting):
-// spec.ErrNotMounted before the server knows its endpoint,
-// spec.ErrNoEvents for a server without EmitEvent.
+// on, through its EmitEvent (specserver.EventEmitting):
+// specserver.ErrNotMounted before the server knows its endpoint,
+// specserver.ErrNoEvents for a server without EmitEvent.
 func (s *Server) RecordEvNotDetected(data EvNotDetectedEvent) error {
-	em, ok := s.Underlying().(spec.EventEmitting)
+	em, ok := s.Underlying().(specserver.EventEmitting)
 	if !ok {
-		return spec.ErrNoEvents
+		return specserver.ErrNoEvents
 	}
 	return em.EmitEvent(EventEvNotDetected, data)
 }
 
 // RecordEnergyTransferStarted records the EnergyTransferStarted event on the endpoint the server is mounted
-// on, through its EmitEvent (spec.EventEmitting):
-// spec.ErrNotMounted before the server knows its endpoint,
-// spec.ErrNoEvents for a server without EmitEvent.
+// on, through its EmitEvent (specserver.EventEmitting):
+// specserver.ErrNotMounted before the server knows its endpoint,
+// specserver.ErrNoEvents for a server without EmitEvent.
 func (s *Server) RecordEnergyTransferStarted(data EnergyTransferStartedEvent) error {
-	em, ok := s.Underlying().(spec.EventEmitting)
+	em, ok := s.Underlying().(specserver.EventEmitting)
 	if !ok {
-		return spec.ErrNoEvents
+		return specserver.ErrNoEvents
 	}
 	return em.EmitEvent(EventEnergyTransferStarted, data)
 }
 
 // RecordEnergyTransferStopped records the EnergyTransferStopped event on the endpoint the server is mounted
-// on, through its EmitEvent (spec.EventEmitting):
-// spec.ErrNotMounted before the server knows its endpoint,
-// spec.ErrNoEvents for a server without EmitEvent.
+// on, through its EmitEvent (specserver.EventEmitting):
+// specserver.ErrNotMounted before the server knows its endpoint,
+// specserver.ErrNoEvents for a server without EmitEvent.
 func (s *Server) RecordEnergyTransferStopped(data EnergyTransferStoppedEvent) error {
-	em, ok := s.Underlying().(spec.EventEmitting)
+	em, ok := s.Underlying().(specserver.EventEmitting)
 	if !ok {
-		return spec.ErrNoEvents
+		return specserver.ErrNoEvents
 	}
 	return em.EmitEvent(EventEnergyTransferStopped, data)
 }
 
 // RecordFault records the Fault event on the endpoint the server is mounted
-// on, through its EmitEvent (spec.EventEmitting):
-// spec.ErrNotMounted before the server knows its endpoint,
-// spec.ErrNoEvents for a server without EmitEvent.
+// on, through its EmitEvent (specserver.EventEmitting):
+// specserver.ErrNotMounted before the server knows its endpoint,
+// specserver.ErrNoEvents for a server without EmitEvent.
 func (s *Server) RecordFault(data FaultEvent) error {
-	em, ok := s.Underlying().(spec.EventEmitting)
+	em, ok := s.Underlying().(specserver.EventEmitting)
 	if !ok {
-		return spec.ErrNoEvents
+		return specserver.ErrNoEvents
 	}
 	return em.EmitEvent(EventFault, data)
 }
 
 // RecordRfid records the Rfid event on the endpoint the server is mounted
-// on, through its EmitEvent (spec.EventEmitting):
-// spec.ErrNotMounted before the server knows its endpoint,
-// spec.ErrNoEvents for a server without EmitEvent.
+// on, through its EmitEvent (specserver.EventEmitting):
+// specserver.ErrNotMounted before the server knows its endpoint,
+// specserver.ErrNoEvents for a server without EmitEvent.
 func (s *Server) RecordRfid(data RfidEvent) error {
-	em, ok := s.Underlying().(spec.EventEmitting)
+	em, ok := s.Underlying().(specserver.EventEmitting)
 	if !ok {
-		return spec.ErrNoEvents
+		return specserver.ErrNoEvents
 	}
 	return em.EmitEvent(EventRfid, data)
 }
@@ -680,8 +681,8 @@ func (Declare) ClusterID() uint32 { return ClusterID }
 
 // ClusterDeclaration implements device.Declaration: the declaration in
 // the form the device kit applies it.
-func (d Declare) ClusterDeclaration() spec.ClusterDeclaration {
-	decl := spec.ClusterDeclaration{Cluster: ClusterID, Initial: d.Initial.AttributeValues(), Server: d.HostServer, Ports: d}
+func (d Declare) ClusterDeclaration() specserver.ClusterDeclaration {
+	decl := specserver.ClusterDeclaration{Cluster: ClusterID, Initial: d.Initial.AttributeValues(), Server: d.HostServer, Ports: d}
 	if d.OnWrite != nil {
 		decl.Attach = d.attach
 	}
@@ -730,28 +731,28 @@ func (d Declare) attach(srv contract.ClusterServer) error {
 	s := Wrap(srv)
 	var errs []error
 	if d.OnWrite != nil {
-		errs = append(errs, spec.HookError(Name, "OnWrite", s.OnWrite(d.OnWrite)))
+		errs = append(errs, specserver.HookError(Name, "OnWrite", s.OnWrite(d.OnWrite)))
 	}
 	if d.HandleDisable != nil {
-		errs = append(errs, spec.HookError(Name, "HandleDisable", s.HandleDisable(d.HandleDisable)))
+		errs = append(errs, specserver.HookError(Name, "HandleDisable", s.HandleDisable(d.HandleDisable)))
 	}
 	if d.HandleEnableCharging != nil {
-		errs = append(errs, spec.HookError(Name, "HandleEnableCharging", s.HandleEnableCharging(d.HandleEnableCharging)))
+		errs = append(errs, specserver.HookError(Name, "HandleEnableCharging", s.HandleEnableCharging(d.HandleEnableCharging)))
 	}
 	if d.HandleEnableDischarging != nil {
-		errs = append(errs, spec.HookError(Name, "HandleEnableDischarging", s.HandleEnableDischarging(d.HandleEnableDischarging)))
+		errs = append(errs, specserver.HookError(Name, "HandleEnableDischarging", s.HandleEnableDischarging(d.HandleEnableDischarging)))
 	}
 	if d.HandleStartDiagnostics != nil {
-		errs = append(errs, spec.HookError(Name, "HandleStartDiagnostics", s.HandleStartDiagnostics(d.HandleStartDiagnostics)))
+		errs = append(errs, specserver.HookError(Name, "HandleStartDiagnostics", s.HandleStartDiagnostics(d.HandleStartDiagnostics)))
 	}
 	if d.HandleSetTargets != nil {
-		errs = append(errs, spec.HookError(Name, "HandleSetTargets", s.HandleSetTargets(d.HandleSetTargets)))
+		errs = append(errs, specserver.HookError(Name, "HandleSetTargets", s.HandleSetTargets(d.HandleSetTargets)))
 	}
 	if d.HandleGetTargets != nil {
-		errs = append(errs, spec.HookError(Name, "HandleGetTargets", s.HandleGetTargets(d.HandleGetTargets)))
+		errs = append(errs, specserver.HookError(Name, "HandleGetTargets", s.HandleGetTargets(d.HandleGetTargets)))
 	}
 	if d.HandleClearTargets != nil {
-		errs = append(errs, spec.HookError(Name, "HandleClearTargets", s.HandleClearTargets(d.HandleClearTargets)))
+		errs = append(errs, specserver.HookError(Name, "HandleClearTargets", s.HandleClearTargets(d.HandleClearTargets)))
 	}
 	return errors.Join(errs...)
 }

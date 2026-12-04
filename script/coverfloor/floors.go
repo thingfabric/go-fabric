@@ -273,7 +273,8 @@ var floors = []packageFloor{
 		why:          "declaration-only seam: an interface and function variables store and controller/client/sqlstore install from their init, so the package holds no statement a test could execute",
 	},
 	{pkg: "thingfabric.dev/go-fabric/internal/sessionseam", min: 0, unmeasurable: true, why: "function variables only: secure/operational installs them, node and the module's test fixtures call them (review II, decisions 159, 160)"},
-	{pkg: "thingfabric.dev/go-fabric/internal/specseam", min: 0, unmeasurable: true, why: "declaration-only seam: a function variable cluster/spec installs from its init, the camera servers call it (PR 1 review M1, decision 682)"},
+	{pkg: "thingfabric.dev/go-fabric/internal/specseam", min: 0, unmeasurable: true, why: "declaration-only seam: a function variable cluster/specserver installs from its init, the camera servers call it (PR 1 review M1, decision 682)"},
+	{pkg: "thingfabric.dev/go-fabric/internal/vocabseam", min: 0, unmeasurable: true, why: "declaration-only seam: function variables cluster/spec installs from its init, cluster/specserver reads at its initialisation (ADR 0033 decision 6)"},
 	{
 		pkg:          "thingfabric.dev/go-fabric/internal/surfaceseam",
 		min:          0,
@@ -302,7 +303,7 @@ var floors = []packageFloor{
 	{pkg: "thingfabric.dev/go-fabric/schema", min: 100},
 	{pkg: "thingfabric.dev/go-fabric/script/aheadcheck", min: 93, why: "the parser, the check and run against a fixture git repository built in the test; main (flags, the exit) is exercised by make ahead-check"},
 	{pkg: "thingfabric.dev/go-fabric/script/archcheck", min: 0, unmeasurable: true, why: "doc and test only, no statements to cover"},
-	{pkg: "thingfabric.dev/go-fabric/script/apidiff", min: 51, why: "review II C3: 51.8 with the method-break announcement forms tested (R2-C2-sup-2801); review II 6b wave 3: measured 45.8 with the base, heading and nested-module checks tested; the report parsing and the CHANGELOG match are tested; run, which drives the version control and the apidiff tool, is exercised by make apidiff-check; org move step 4 (v0.25.0): 48.7 with the module-move split and modulePath tested"},
+	{pkg: "thingfabric.dev/go-fabric/script/apidiff", min: 58, why: "ADR 0033 move (#683): 58.9 with the package-move split tested; review II C3: 51.8 with the method-break announcement forms tested (R2-C2-sup-2801); review II 6b wave 3: measured 45.8 with the base, heading and nested-module checks tested; the report parsing and the CHANGELOG match are tested; run, which drives the version control and the apidiff tool, is exercised by make apidiff-check; org move step 4 (v0.25.0): 48.7 with the module-move split and modulePath tested"},
 	// BX4's forward generator; main() only writes the files its test compares.
 	{
 		pkg: "thingfabric.dev/go-fabric/script/citecheck",
@@ -406,16 +407,19 @@ var floors = []packageFloor{
 	// and holds the definition against the snapshot, which covers it fully.
 	{pkg: "thingfabric.dev/go-fabric/cluster/filter", min: 100},
 	// The two unreachable error returns of boolcfg.New (a definition
-	// spec.NewServer refuses, an initial value SetAttributes refuses).
+	// specserver.New refuses, an initial value SetAttributes refuses).
 	{pkg: "thingfabric.dev/go-fabric/cluster/boolcfg", min: 98},
 	// The unreachable construction errors of the two netinfra servers (a
-	// definition spec.NewServer refuses, a store-held value Set refuses).
+	// definition specserver.New refuses, a store-held value Set refuses).
 	{pkg: "thingfabric.dev/go-fabric/cluster/netinfra", min: 97},
 	// The unreachable construction errors of the two threadbr servers (a
-	// definition spec.NewServer refuses) and a value the definition
+	// definition specserver.New refuses) and a value the definition
 	// refuses at a refresh.
 	{pkg: "thingfabric.dev/go-fabric/cluster/threadbr", min: 97},
 	{pkg: "thingfabric.dev/go-fabric/cluster/spec", min: 97},
+	// ADR 0033: the server runtime moved out of cluster/spec with its tests;
+	// measured 96.9 at the move.
+	{pkg: "thingfabric.dev/go-fabric/cluster/specserver", min: 96},
 	{pkg: "thingfabric.dev/go-fabric/cluster/spec/activatedcarbonfiltermonitoring", min: 100},
 	{pkg: "thingfabric.dev/go-fabric/cluster/spec/closurecontrol", min: 100},
 	{pkg: "thingfabric.dev/go-fabric/cluster/spec/colorcontrol", min: 100},

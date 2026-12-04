@@ -16,6 +16,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	identifydef "thingfabric.dev/go-fabric/cluster/spec/identify"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/clockvar"
@@ -151,7 +152,7 @@ const (
 // identifyInst is the definition bound to what the server serves: no
 // feature, both attributes, and the optional TriggerEffect, accepted as a
 // no-op.
-var identifyInst = mustInstance(identifydef.Definition, spec.Options{Commands: []uint32{identifyCmdTriggerEffect}})
+var identifyInst = mustInstance(identifydef.Definition, specserver.Selection{Commands: []uint32{identifyCmdTriggerEffect}})
 
 // NewIdentify constructs a fresh Identify cluster instance with
 // IdentifyTime = 0 and IdentifyType = None.

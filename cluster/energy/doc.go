@@ -8,7 +8,7 @@
 //
 // Both are built on a generated cluster definition (ADR 0013;
 // cluster/spec/waterheatermanagement, cluster/spec/energypreference) and
-// the generated server ([spec.Server]): ids, enums, structs and their
+// the generated server ([specserver.Server]): ids, enums, structs and their
 // codecs, the feature-dependent element lists, FeatureMap,
 // ClusterRevision, the privileges and the write checks come from the
 // definition. For both, matter.js writes no logic of its own — its

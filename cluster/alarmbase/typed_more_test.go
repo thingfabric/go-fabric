@@ -9,9 +9,9 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/alarmbase"
-	"thingfabric.dev/go-fabric/cluster/spec"
 	dwa "thingfabric.dev/go-fabric/cluster/spec/dishwasheralarm"
 	tma "thingfabric.dev/go-fabric/cluster/spec/temperaturealarm"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 )
 
 // TestTypedSetRefusals: an attribute the server does not serve, a Latch
@@ -23,11 +23,11 @@ func TestTypedSetRefusals(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := srv.SetAttributes(map[uint32]any{0x7F: uint32(1)}); !errors.Is(err, spec.ErrNotServed) {
+	if err := srv.SetAttributes(map[uint32]any{0x7F: uint32(1)}); !errors.Is(err, specserver.ErrNotServed) {
 		t.Errorf("an unserved attribute: %v", err)
 	}
 	s := dwa.Wrap(srv)
-	if err := s.Set(dwa.Patch{Latch: alarm(dwa.AlarmBitmap(0x2))}); !errors.Is(err, spec.ErrNotHeld) {
+	if err := s.Set(dwa.Patch{Latch: alarm(dwa.AlarmBitmap(0x2))}); !errors.Is(err, specserver.ErrNotHeld) {
 		t.Errorf("Latch 0x2: %v", err)
 	}
 	if err := s.Set(dwa.Patch{Mask: alarm(dwa.AlarmBitmap(0x4))}); !errors.Is(err, alarmbase.ErrNotSupported) {

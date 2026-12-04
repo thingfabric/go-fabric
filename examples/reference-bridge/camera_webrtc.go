@@ -20,8 +20,8 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/cluster/camera"
-	"thingfabric.dev/go-fabric/cluster/spec"
 	wrdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportrequestor"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
 )
@@ -266,7 +266,7 @@ func (c *demoCamera) answerOffer(ctx context.Context, id uint16, offer string) {
 				c.logger.Debug("camerasim.answer.sent", session, slog.Int("attempt", attempt))
 				return
 			}
-			if spec.StatusOf(err) != im.StatusNotFound || attempt >= camAnswerAttempts {
+			if specserver.StatusOf(err) != im.StatusNotFound || attempt >= camAnswerAttempts {
 				c.logger.Info("camerasim.answer", session, slog.Int("attempt", attempt), slog.Any("err", err))
 				return
 			}

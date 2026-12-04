@@ -6,8 +6,8 @@ package energy
 import (
 	"fmt"
 
-	"thingfabric.dev/go-fabric/cluster/spec"
 	mtrid "thingfabric.dev/go-fabric/cluster/spec/meteridentification"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 )
 
 // ClusterIDMeterIdentification is the MeterIdentification cluster id.
@@ -37,9 +37,9 @@ type MeterConfig struct {
 // matter.js's MeterIdentificationServer adds nothing to the generated
 // behavior (packages/node/src/behaviors/meter-identification/
 // MeterIdentificationServer.ts:14). A later change of the identification
-// is the server's [spec.Server.Set].
-func NewMeterIdentification(cfg MeterConfig) (*spec.Server, error) {
-	opts := spec.Options{}
+// is the server's [specserver.Server.Set].
+func NewMeterIdentification(cfg MeterConfig) (*specserver.Server, error) {
+	opts := specserver.Selection{}
 	initial := map[uint32]any{
 		mtrid.AttrMeterType:         nil,
 		mtrid.AttrPointOfDelivery:   nil,
@@ -58,7 +58,7 @@ func NewMeterIdentification(cfg MeterConfig) (*spec.Server, error) {
 		opts.Attributes = []uint32{mtrid.AttrProtocolVersion}
 		initial[mtrid.AttrProtocolVersion] = *cfg.ProtocolVersion
 	}
-	srv, err := spec.NewServer(mtrid.Definition, opts, spec.ServerConfig{Initial: initial})
+	srv, err := specserver.New(mtrid.Definition, opts, specserver.Config{Initial: initial})
 	if err != nil {
 		return nil, fmt.Errorf("energy: %w", err)
 	}

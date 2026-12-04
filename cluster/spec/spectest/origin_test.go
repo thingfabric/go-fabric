@@ -10,6 +10,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	opdef "thingfabric.dev/go-fabric/cluster/spec/operationalstate"
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 )
 
@@ -21,11 +22,11 @@ type notifying struct {
 
 func newNotifying(tb testing.TB) contract.ClusterServer {
 	tb.Helper()
-	inst, err := spec.New(serverDef, spec.Options{Features: 1})
+	inst, err := specserver.NewElements(serverDef, specserver.Selection{Features: 1})
 	if err != nil {
 		tb.Fatal(err)
 	}
-	return &notifying{fake: &fake{Instance: inst}}
+	return &notifying{fake: &fake{Elements: inst}}
 }
 
 // notify returns an Act that reports a change of attribute 0 from origin.
@@ -67,11 +68,11 @@ func TestCheckOriginsReportsWhatDiffers(t *testing.T) {
 	wantReport(t, "no notifier", run(t, func(tb *recorder) {
 		spectest.CheckOrigins(tb, func(tb testing.TB) contract.ClusterServer {
 			tb.Helper()
-			inst, err := spec.New(serverDef, spec.Options{Features: 1})
+			inst, err := specserver.NewElements(serverDef, specserver.Selection{Features: 1})
 			if err != nil {
 				tb.Fatal(err)
 			}
-			return &fake{Instance: inst}
+			return &fake{Elements: inst}
 		}, spectest.OriginCase{Name: "x", Act: notify()})
 	}), "reports no attribute change")
 

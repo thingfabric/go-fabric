@@ -18,6 +18,7 @@ import (
 	egc "thingfabric.dev/go-fabric/cluster/spec/electricalgridconditions"
 	epmdef "thingfabric.dev/go-fabric/cluster/spec/electricalpowermeasurement"
 	ptdef "thingfabric.dev/go-fabric/cluster/spec/powertopology"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/device"
 )
 
@@ -877,8 +878,8 @@ func (r *fakeReadings) snapshot(now uint32) {
 		return
 	}
 	// Before the meter is mounted the event has no log to go to
-	// (spec.ErrNotMounted); a reading is not worth a warning then.
-	if err := r.target.energy.RecordCumulativeEnergyMeasured(eemdef.CumulativeEnergyMeasuredEvent{EnergyImported: &imported}); err != nil && !errors.Is(err, spec.ErrNotMounted) {
+	// (specserver.ErrNotMounted); a reading is not worth a warning then.
+	if err := r.target.energy.RecordCumulativeEnergyMeasured(eemdef.CumulativeEnergyMeasuredEvent{EnergyImported: &imported}); err != nil && !errors.Is(err, specserver.ErrNotMounted) {
 		slog.Warn("meter.fakereadings", slog.String("event", "CumulativeEnergyMeasured"), slog.Any("err", err))
 	}
 }

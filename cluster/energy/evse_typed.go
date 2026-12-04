@@ -6,19 +6,19 @@ package energy
 import (
 	"fmt"
 
-	"thingfabric.dev/go-fabric/cluster/spec"
 	evse "thingfabric.dev/go-fabric/cluster/spec/energyevse"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 )
 
 // The typed server's optional interfaces of the self-held EnergyEvse
 // server: Handle, Emit and SetBeforeWrite come from the embedded
-// [spec.SelfHeld]; SetAttributes keeps the state machine's rules.
+// [specserver.SelfHeld]; SetAttributes keeps the state machine's rules.
 var (
-	_ spec.AttributeSetter   = (*EvseServer)(nil)
-	_ spec.CommandRegistrar  = (*EvseServer)(nil)
-	_ spec.EventEmitting     = (*EvseServer)(nil)
-	_ spec.BeforeWriteSetter = (*EvseServer)(nil)
+	_ specserver.AttributeSetter   = (*EvseServer)(nil)
+	_ specserver.CommandRegistrar  = (*EvseServer)(nil)
+	_ specserver.EventEmitting     = (*EvseServer)(nil)
+	_ specserver.BeforeWriteSetter = (*EvseServer)(nil)
 )
 
 // evseDerived are the attributes the state machine computes — State,
@@ -33,7 +33,7 @@ var evseDerived = map[uint32]bool{
 	evse.AttrSessionId: true, evse.AttrSessionDuration: true, evse.AttrSessionEnergyCharged: true, evse.AttrSessionEnergyDischarged: true,
 }
 
-// SetAttributes implements [spec.AttributeSetter]: the host's own change,
+// SetAttributes implements [specserver.AttributeSetter]: the host's own change,
 // all or nothing — every value is checked against the definition and its
 // setter's rule before any is applied — and the host port is not called.
 // CircuitCapacity and UserMaximumChargeCurrent recompute the charge limit
@@ -42,10 +42,10 @@ var evseDerived = map[uint32]bool{
 // StateOfCharge, BatteryCapacity, the NextCharge attributes,
 // RandomizationDelayWindow and ApproximateEvEfficiency are stored as they
 // are. The attributes the state machine computes are refused
-// ([spec.ErrNotHeld]): its inputs are [EvseServer.SetHardwareState],
+// ([specserver.ErrNotHeld]): its inputs are [EvseServer.SetHardwareState],
 // [EvseServer.SetFault] and the commands.
 func (s *EvseServer) SetAttributes(values map[uint32]any) error {
-	ids, checked, err := checkedSet(s.Instance, values)
+	ids, checked, err := checkedSet(s.Elements, values)
 	if err != nil {
 		return err
 	}
@@ -53,7 +53,7 @@ func (s *EvseServer) SetAttributes(values map[uint32]any) error {
 		v := checked[id]
 		switch {
 		case evseDerived[id]:
-			return fmt.Errorf("%w: energy: EnergyEvse attribute 0x%04X is the state machine's", spec.ErrNotHeld, id)
+			return fmt.Errorf("%w: energy: EnergyEvse attribute 0x%04X is the state machine's", specserver.ErrNotHeld, id)
 		case id == evse.AttrCircuitCapacity:
 			if mA, _ := v.(int64); mA < evseMinimumChargeCurrentLimit {
 				return demConstraint("circuit capacity %d mA", mA)

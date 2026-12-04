@@ -11,7 +11,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/core"
-	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
 	mstore "thingfabric.dev/go-fabric/store"
@@ -998,7 +998,7 @@ func TestAccessControl_MatterWrite_WrongType(t *testing.T) {
 		{"SubjectsPerAccessControlEntry", 0x0002, im.StatusUnsupportedWrite},
 	} {
 		err := ac.MatterWrite(context.Background(), tc.attr, "not a slice")
-		if got := spec.StatusOf(err); got != tc.want {
+		if got := specserver.StatusOf(err); got != tc.want {
 			t.Errorf("MatterWrite(%s, wrong type): status %v (%v), want %v", tc.name, got, err, tc.want)
 		}
 	}
@@ -1111,8 +1111,8 @@ func TestAccessControl_MatterWrite_UnknownAttr(t *testing.T) {
 		t.Fatalf("NewAccessControl: %v", err)
 	}
 	err = ac.MatterWrite(context.Background(), 0xDEAD, "any")
-	if spec.StatusOf(err) != im.StatusUnsupportedWrite {
-		t.Fatalf("MatterWrite(unknown attr): status %v (%v), want %v", spec.StatusOf(err), err, im.StatusUnsupportedWrite)
+	if specserver.StatusOf(err) != im.StatusUnsupportedWrite {
+		t.Fatalf("MatterWrite(unknown attr): status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusUnsupportedWrite)
 	}
 }
 

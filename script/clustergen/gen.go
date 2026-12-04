@@ -1638,7 +1638,7 @@ func constraintLiteral(c *constraint, typeName, metatype string) string {
 // :252-258 → EncodedValue at db021da0, applied at
 // packages/node/src/behavior/state/validation/constraint.ts:82) — and any
 // other expression as its JSON tree, which the runtime computes
-// (cluster/spec/bound_expr.go). A unit the type does not scale stays an
+// (cluster/specserver/bound_expr.go). A unit the type does not scale stays an
 // expression and admits every value, as matter.js's unscaled bound does
 // (EncodedConstraint.ts:56-61).
 //
@@ -1676,7 +1676,7 @@ func boundLiteral(raw json.RawMessage, typeName, metatype string) string {
 }
 
 // The node types of a bound expression the runtime computes
-// (cluster/spec/bound_expr.go parseBoundNode and evalBound), beside a
+// (cluster/specserver/bound_expr.go parseBoundNode and evalBound), beside a
 // number and a reference. TestBoundNodeTypesAreComputed holds the two
 // lists together: a type added here that the runtime does not compute
 // fails there.
@@ -2084,6 +2084,7 @@ func (g *generator) test() ([]byte, error) {
 	w.p("\t\"thingfabric.dev/go-fabric/cluster/spec\"")
 	w.p("\t\"thingfabric.dev/go-fabric/cluster/spec/spectest\"")
 	if !g.definitionOnly {
+		w.p("\t\"thingfabric.dev/go-fabric/cluster/specserver\"")
 		w.p("\t\"thingfabric.dev/go-fabric/contract\"")
 	}
 	w.p(")")

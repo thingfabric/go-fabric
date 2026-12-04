@@ -26,6 +26,7 @@ import (
 	thermostatdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
 	tnddef "thingfabric.dev/go-fabric/cluster/spec/threadnetworkdirectory"
 	userlabeldef "thingfabric.dev/go-fabric/cluster/spec/userlabel"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/im"
@@ -76,7 +77,7 @@ type attributeHolder interface {
 // attribute is stored, whatever made it: a controller's write before the
 // server takes it ([endpoint.WritePersister]), a command, a companion the
 // server moves or the host's Set after the server committed it, from the
-// server's own change notification (spec.ChangesOf), as the value the
+// server's own change notification (specserver.Changes), as the value the
 // server then holds. The stored value is restored before the bridge
 // serves the endpoint, over the declaration's Initial, once per server.
 // matter.js persists every nonvolatile attribute and every writable or
@@ -164,7 +165,7 @@ func (v *nonVolatile) key(ep *endpoint.Endpoint, srv contract.ClusterServer, att
 		return "", false
 	}
 	// Nothing could restore a value the server takes no setter for.
-	if _, ok := srv.(spec.AttributeSetter); !ok {
+	if _, ok := srv.(specserver.AttributeSetter); !ok {
 		return "", false
 	}
 	switch {
@@ -557,7 +558,7 @@ func (v *nonVolatile) restore(ctx context.Context, ep *endpoint.Endpoint, srv co
 	// moves is stored as well — once every value is set: a value set on
 	// the way, a companion moved before its own stored value is restored,
 	// is never stored over that value (R2-P2-rr-ctl-04).
-	unsubscribe := spec.ChangesOf(srv, func(c contract.Change) { v.changed(ctx, keys, c) })
+	unsubscribe := specserver.Changes(srv, func(c contract.Change) { v.changed(ctx, keys, c) })
 	v.mu.Lock()
 	stopped := v.stopped
 	if !stopped {
@@ -574,7 +575,7 @@ func (v *nonVolatile) restore(ctx context.Context, ep *endpoint.Endpoint, srv co
 
 // setRestored sets each of restored on srv, in attribute id order.
 func (v *nonVolatile) setRestored(srv contract.ClusterServer, keys map[uint32]nvAttr, restored map[uint32]any) {
-	setter, ok := srv.(spec.AttributeSetter)
+	setter, ok := srv.(specserver.AttributeSetter)
 	if !ok {
 		return
 	}

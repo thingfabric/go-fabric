@@ -11,13 +11,14 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/im"
 )
 
 // TestBoundNodeTypesAreComputed holds the generator's list of bound
 // expression nodes (boundOperators, boundFunctions, a reference, a dotted
 // reference, a number) against the runtime that computes them
-// (cluster/spec/bound_expr.go): for each node type the generator accepts,
+// (cluster/specserver/bound_expr.go): for each node type the generator accepts,
 // a "max" bound stated with it refuses the value above what it computes.
 // A node type the runtime does not know has no number and admits every
 // value — the degradation checkBoundExpr refuses at generation
@@ -75,11 +76,11 @@ func TestBoundNodeTypesAreComputed(t *testing.T) {
 	admits := func(t *testing.T, expr string, value uint64) bool {
 		t.Helper()
 		uint8Type := spec.Type{Kind: spec.KindUint, Bits: 8}
-		inst, err := spec.New(&spec.Cluster{ID: 0xFFF1_FC03, Name: "Bound", Revision: 1, Attributes: []spec.Attribute{
+		inst, err := specserver.NewElements(&spec.Cluster{ID: 0xFFF1_FC03, Name: "Bound", Revision: 1, Attributes: []spec.Attribute{
 			attr(0, "Test", uint8Type, spec.Constraint{Text: "max …", Max: &spec.Bound{Expr: expr}}),
 			attr(1, "Peer", uint8Type, spec.Constraint{}),
 			attr(2, "Limits", uint8Type, spec.Constraint{}),
-		}}, spec.Options{})
+		}}, specserver.Selection{})
 		if err != nil {
 			t.Fatal(err)
 		}

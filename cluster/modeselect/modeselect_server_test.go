@@ -12,6 +12,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/modeselect"
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
@@ -558,8 +559,8 @@ func TestNilSourceReadsNullAndRefusesCommands(t *testing.T) {
 		}
 	}
 	if _, err := srv.MatterInvoke(context.Background(), modeselect.CmdChangeToMode,
-		modeselect.ChangeToModeRequest{NewMode: 1}); spec.StatusOf(err) != im.StatusFailure {
-		t.Errorf("ChangeToMode without a host port: status %v (%v), want %v", spec.StatusOf(err), err, im.StatusFailure)
+		modeselect.ChangeToModeRequest{NewMode: 1}); specserver.StatusOf(err) != im.StatusFailure {
+		t.Errorf("ChangeToMode without a host port: status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusFailure)
 	}
 }
 

@@ -12,6 +12,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	levelcontroldef "thingfabric.dev/go-fabric/cluster/spec/levelcontrol"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
@@ -23,10 +24,10 @@ func ptr[T any](v T) *T { return &v }
 // MoveToLevel left to the typed handler.
 func typedServer(t *testing.T) *levelcontroldef.Server {
 	t.Helper()
-	srv, err := spec.NewServer(levelcontroldef.Definition, spec.Options{
+	srv, err := specserver.New(levelcontroldef.Definition, specserver.Selection{
 		Features:   uint32(levelcontroldef.FeatureOnOff),
 		Attributes: []uint32{levelcontroldef.AttrMinLevel, levelcontroldef.AttrMaxLevel},
-	}, spec.ServerConfig{
+	}, specserver.Config{
 		Initial:       map[uint32]any{levelcontroldef.AttrMinLevel: uint8(10), levelcontroldef.AttrMaxLevel: uint8(200)},
 		Unimplemented: true,
 	})
@@ -63,7 +64,7 @@ func TestTypedSetGetOnChanged(t *testing.T) {
 	}
 
 	// OnLevel outside "minLevel to maxLevel": neither value is stored.
-	if err := s.Set(levelcontroldef.Patch{CurrentLevel: ptr(uint8(50)), OnLevel: ptr(uint8(250))}); !errors.Is(err, spec.ErrInvalidValue) {
+	if err := s.Set(levelcontroldef.Patch{CurrentLevel: ptr(uint8(50)), OnLevel: ptr(uint8(250))}); !errors.Is(err, specserver.ErrInvalidValue) {
 		t.Errorf("a patch outside the constraint: %v", err)
 	}
 	if got := s.Get(); *got.CurrentLevel != 128 || *got.OnLevel != 100 || len(changes) != 1 {
@@ -82,7 +83,7 @@ func TestTypedHandleMoveToLevel(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	s := typedServer(t)
-	if s.Underlying().(*spec.Server).Accepts(levelcontroldef.CmdMoveToLevel) {
+	if s.Underlying().(*specserver.Server).Accepts(levelcontroldef.CmdMoveToLevel) {
 		t.Fatal("MoveToLevel accepted before its handler")
 	}
 	refusal := spec.Errorf(im.StatusConstraintError, "no")
@@ -96,7 +97,7 @@ func TestTypedHandleMoveToLevel(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if !s.Underlying().(*spec.Server).Accepts(levelcontroldef.CmdMoveToLevel) {
+	if !s.Underlying().(*specserver.Server).Accepts(levelcontroldef.CmdMoveToLevel) {
 		t.Fatal("MoveToLevel not accepted with its handler")
 	}
 
@@ -129,7 +130,7 @@ func TestTypedHandleMoveToLevel(t *testing.T) {
 	if err := s.HandleMoveToLevel(nil); err != nil {
 		t.Fatal(err)
 	}
-	if s.Underlying().(*spec.Server).Accepts(levelcontroldef.CmdMoveToLevel) {
+	if s.Underlying().(*specserver.Server).Accepts(levelcontroldef.CmdMoveToLevel) {
 		t.Error("MoveToLevel accepted after its handler was removed")
 	}
 }
@@ -187,13 +188,13 @@ func TestTypedOverTheSelfHeldServer(t *testing.T) {
 	if got := s.Get(); got.MinLevel != 10 || got.MaxLevel != 200 {
 		t.Errorf("Get through MatterRead: %+v", got)
 	}
-	if err := s.Set(levelcontroldef.Patch{OnLevel: ptr(uint8(20))}); !errors.Is(err, spec.ErrNotSettable) {
+	if err := s.Set(levelcontroldef.Patch{OnLevel: ptr(uint8(20))}); !errors.Is(err, specserver.ErrNotSettable) {
 		t.Errorf("Set: %v", err)
 	}
-	if err := s.HandleMoveToLevel(nil); !errors.Is(err, spec.ErrNoHandlers) {
+	if err := s.HandleMoveToLevel(nil); !errors.Is(err, specserver.ErrNoHandlers) {
 		t.Errorf("HandleMoveToLevel: %v", err)
 	}
-	if err := s.OnWrite(nil); !errors.Is(err, spec.ErrNoWriteVeto) {
+	if err := s.OnWrite(nil); !errors.Is(err, specserver.ErrNoWriteVeto) {
 		t.Errorf("OnWrite: %v", err)
 	}
 }

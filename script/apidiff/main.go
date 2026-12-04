@@ -258,15 +258,20 @@ func compare(t target, base, head, tmp, tool string, check bool, changelog strin
 	if err := runIn(t.Dir, tool, "-m", "-w", newExport, t.Path); err != nil {
 		return false, fmt.Errorf("export the working tree: %w", err)
 	}
-	out, err := output(tool, "-m", "-incompatible", oldExport, newExport)
+	full, err := output(tool, "-m", oldExport, newExport)
 	if err != nil {
 		return false, fmt.Errorf("compare: %w", err)
+	}
+	incompatible, compatible := sections(full)
+	var out strings.Builder
+	for _, l := range incompatible {
+		out.WriteString("- " + l + "\n")
 	}
 	oldRoot, err := modulePath(old)
 	if err != nil {
 		return false, fmt.Errorf("tag %s: %w", base, err)
 	}
-	changes, moves := splitMoves(parse(out, t), oldRoot, module)
+	changes, moves := splitMoves(parse(out.String(), t), oldRoot, module)
 	if len(moves) > 0 {
 		fmt.Printf("apidiff: %s: %d change(s) against %s only move the module path %s → %s\n", t.Path, len(moves), base, oldRoot, module)
 		if check {
@@ -278,6 +283,12 @@ func compare(t target, base, head, tmp, tool string, check bool, changelog strin
 				fmt.Printf("apidiff: %s: the move to %s is not named under [Unreleased] or a release newer than %s (### Changed, ### Removed or ### Deprecated) in CHANGELOG.md\n", t.Path, module, base)
 				return false, nil
 			}
+		}
+	}
+	if t.Dir == "." {
+		var ok bool
+		if changes, ok, err = packageMovesAnnounced(t, base, changes, compatible, check, changelog); err != nil || !ok {
+			return false, err
 		}
 	}
 	if len(changes) == 0 {
@@ -378,4 +389,30 @@ func runIn(dir, name string, args ...string) error {
 		return fmt.Errorf("%w: %s", err, strings.TrimSpace(stderr.String()))
 	}
 	return nil
+}
+
+// packageMovesAnnounced takes the changes that only follow a package move
+// (splitPackageMoves) out of changes and, with check, holds each move's
+// new package to a backticked mention under [Unreleased]; ok is false
+// when one is not named.
+func packageMovesAnnounced(t target, base string, changes []change, compatible []string, check bool, changelog string) (rest []change, ok bool, err error) {
+	rest, moves, to, err := splitPackageMoves(changes, compatible, module, ".")
+	if err != nil || len(moves) == 0 {
+		return rest, err == nil, err
+	}
+	fmt.Printf("apidiff: %s: %d change(s) against %s only follow the move to %s\n", t.Path, len(moves), base, strings.Join(to, ", "))
+	if !check {
+		return rest, true, nil
+	}
+	text, err := unreleased(changelog, base)
+	if err != nil {
+		return nil, false, err
+	}
+	for _, p := range to {
+		if !strings.Contains(text, "`"+p+"`") {
+			fmt.Printf("apidiff: %s: the move to %s is not named under [Unreleased] or a release newer than %s (### Changed, ### Removed or ### Deprecated) in CHANGELOG.md\n", t.Path, p, base)
+			return rest, false, nil
+		}
+	}
+	return rest, true, nil
 }

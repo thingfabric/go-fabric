@@ -13,6 +13,7 @@ import (
 	"thingfabric.dev/go-fabric/client/jcm"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	jfadef "thingfabric.dev/go-fabric/cluster/spec/jointfabricadministrator"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/cluster/wire"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
@@ -117,10 +118,10 @@ type AdministratorConfig struct {
 // JointFabricAdministratorServer is the generated behaviour
 // (JointFabricAdministratorServer.ts:14 at db91886c).
 type Administrator struct {
-	*spec.Instance
-	spec.SelfHeld
+	*specserver.Elements
+	specserver.SelfHeld
 
-	srv          *spec.Server
+	srv          *specserver.Server
 	port         AdministratorPort
 	reach        CommissionerReach
 	trustAnchors jcm.TrustAnchorLookup
@@ -160,14 +161,14 @@ var (
 	_ contract.ClusterCommandLister          = (*Administrator)(nil)
 	_ contract.ClusterCommandInvokePrivilege = (*Administrator)(nil)
 	_ contract.AttributeChangeNotifier       = (*Administrator)(nil)
-	_ spec.AttributeSetter                   = (*Administrator)(nil)
-	_ spec.CommandRegistrar                  = (*Administrator)(nil)
+	_ specserver.AttributeSetter             = (*Administrator)(nil)
+	_ specserver.CommandRegistrar            = (*Administrator)(nil)
 )
 
 // NewAdministrator builds a JointFabricAdministrator server.
 func NewAdministrator(cfg AdministratorConfig) (*Administrator, error) {
 	a := &Administrator{port: cfg.Port, reach: cfg.Reach, trustAnchors: cfg.TrustAnchors, datastore: cfg.Datastore, peerEndpoint: jcm.InvalidEndpointID}
-	handlers := map[uint32]spec.CommandHandler{
+	handlers := map[uint32]specserver.CommandHandler{
 		jfadef.CmdOpenJointCommissioningWindow:     a.openJointCommissioningWindow,
 		jfadef.CmdAnnounceJointFabricAdministrator: a.announceJointFabricAdministrator,
 		jfadef.CmdIcaccsrRequest:                   a.icacCSRRequest,
@@ -175,11 +176,11 @@ func NewAdministrator(cfg AdministratorConfig) (*Administrator, error) {
 		jfadef.CmdTransferAnchorRequest:            a.transferAnchorRequest,
 		jfadef.CmdTransferAnchorComplete:           a.transferAnchorComplete,
 	}
-	srv, err := spec.NewServer(jfadef.Definition, spec.Options{}, spec.ServerConfig{Handlers: handlers})
+	srv, err := specserver.New(jfadef.Definition, specserver.Selection{}, specserver.Config{Handlers: handlers})
 	if err != nil {
 		return nil, fmt.Errorf("jointfabric: %w", err)
 	}
-	a.srv, a.Instance, a.SelfHeld = srv, srv.Instance, spec.NewSelfHeld(srv)
+	a.srv, a.Elements, a.SelfHeld = srv, srv.Elements, specserver.NewSelfHeld(srv)
 	return a, nil
 }
 
@@ -439,7 +440,7 @@ func windowOpen(w wire.WindowController) bool {
 // (INVALID_COMMAND). Mirrors HandleOJCW (:173-237) and
 // CommissioningWindowManager::OpenJointCommissioningWindow (:413-419).
 func (a *Administrator) openJointCommissioningWindow(ctx context.Context, fields any) (any, error) {
-	req, ok := spec.RequestOf[jfadef.OpenJointCommissioningWindowRequest](fields)
+	req, ok := specserver.RequestOf[jfadef.OpenJointCommissioningWindowRequest](fields)
 	if !ok {
 		return nil, statusErr(im.StatusInvalidCommand, "OpenJointCommissioningWindow payload %T", fields)
 	}
@@ -489,7 +490,7 @@ func (a *Administrator) openJointCommissioningWindow(ctx context.Context, fields
 // HandleAnnounceJointFabricAdministrator (:239-290) and CleanupAnnounceJFA
 // (:292-296).
 func (a *Administrator) announceJointFabricAdministrator(ctx context.Context, fields any) (any, error) {
-	req, ok := spec.RequestOf[jfadef.AnnounceJointFabricAdministratorRequest](fields)
+	req, ok := specserver.RequestOf[jfadef.AnnounceJointFabricAdministratorRequest](fields)
 	if !ok {
 		return nil, statusErr(im.StatusInvalidCommand, "AnnounceJointFabricAdministrator payload %T", fields)
 	}
@@ -565,7 +566,7 @@ func (a *Administrator) icacCSRRequest(ctx context.Context, _ any) (any, error) 
 		// The status a host's contract.StatusError or an
 		// im.StatusCodeError names, FAILURE for any other error
 		// (docs/guides/ports.md).
-		if spec.CarriesStatus(err) {
+		if specserver.CarriesStatus(err) {
 			return nil, err
 		}
 		return nil, statusErr(im.StatusFailure, "IcacCsr: %v", err)
@@ -589,7 +590,7 @@ func (a *Administrator) icacCSRRequest(ctx context.Context, _ any) (any, error) 
 // b25ed960; decision 340, notes/parity/by_design.md). connectedhomeip keeps nothing of the ICAC; neither does the
 // server — the host's application installs it.
 func (a *Administrator) addICAC(ctx context.Context, fields any) (any, error) {
-	req, ok := spec.RequestOf[jfadef.AddIcacRequest](fields)
+	req, ok := specserver.RequestOf[jfadef.AddIcacRequest](fields)
 	if !ok {
 		return nil, statusErr(im.StatusInvalidCommand, "AddICAC payload %T", fields)
 	}
@@ -650,7 +651,7 @@ func (a *Administrator) transferAnchorRequest(context.Context, any) (any, error)
 // body that adds no status; the SUCCESS is this module's.
 func (a *Administrator) transferAnchorComplete(context.Context, any) (any, error) { return nil, nil }
 
-// SetAttributes implements [spec.AttributeSetter]: the host's
+// SetAttributes implements [specserver.AttributeSetter]: the host's
 // AdministratorFabricIndex.
 func (a *Administrator) SetAttributes(values map[uint32]any) error {
 	return a.srv.SetAttributes(values)
@@ -679,7 +680,7 @@ func (a *Administrator) MatterWriteChanged(ctx context.Context, attrID uint32, v
 }
 
 // MatterInvoke dispatches the commands; a host's handler runs in its
-// place ([spec.SelfHeld.Handle]).
+// place ([specserver.SelfHeld.Handle]).
 func (a *Administrator) MatterInvoke(ctx context.Context, cmdID uint32, fields any) (any, error) {
-	return spec.InvokeHeld(ctx, &a.SelfHeld, cmdID, fields)
+	return specserver.InvokeHeld(ctx, &a.SelfHeld, cmdID, fields)
 }

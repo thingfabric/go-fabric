@@ -10,6 +10,7 @@ import (
 	"errors"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 )
 
@@ -208,7 +209,7 @@ func StateFrom(values spec.Values) (state State, absent []uint32) {
 	return spec.StateFrom[State](Definition, values)
 }
 
-// AttributeValues implements spec.PatchValuer: the attributes p sets,
+// AttributeValues implements specserver.Patch: the attributes p sets,
 // by id, in their stored form — a list of a structure as its
 // spec.List — and nil for each id in Null.
 func (p Patch) AttributeValues() map[uint32]any {
@@ -259,12 +260,12 @@ func (p Patch) AttributeValues() map[uint32]any {
 }
 
 // Server is the typed JointFabricDatastore server over the cluster's server — the
-// generated spec.Server or a self-held one (Underlying) — with a typed
+// generated specserver.Server or a self-held one (Underlying) — with a typed
 // state, typed change reports, a write veto, typed command handlers and
 // typed events. It adds no behavior: each method reaches the server's
 // own. It is not a contract.ClusterServer: mount the underlying server,
 // not this one.
-type Server struct{ spec.Wrapper }
+type Server struct{ specserver.Wrapper }
 
 // Wrap returns srv as the typed server; nil for nil. A typed server is
 // no contract.ClusterServer, so it is never wrapped twice. Its
@@ -274,20 +275,20 @@ func Wrap(srv contract.ClusterServer) *Server { return WrapOn(srv, nil) }
 // WrapOn is Wrap with the queue the typed server's asynchronous
 // callbacks (OnChangedAsync) run on — a device's, which its typed
 // accessors pass; nil for a nil srv.
-func WrapOn(srv contract.ClusterServer, q spec.Queue) *Server {
+func WrapOn(srv contract.ClusterServer, q specserver.Queue) *Server {
 	if srv == nil {
 		return nil
 	}
-	return &Server{spec.NewWrapperOn(srv, q)}
+	return &Server{specserver.NewWrapperOn(srv, q)}
 }
 
 // Set applies p through the server's SetAttributes: every value is
-// checked, and all of them are stored or none; spec.ErrNotSettable for
+// checked, and all of them are stored or none; specserver.ErrNotSettable for
 // a server without one.
-func (s *Server) Set(p Patch) error { return spec.SetPatch(s.Underlying(), p) }
+func (s *Server) Set(p Patch) error { return specserver.SetPatch(s.Underlying(), p) }
 
 // Get returns the state, each attribute as the server reads it.
-func (s *Server) Get() State { return spec.StateOf[State](s.Underlying()) }
+func (s *Server) Get() State { return specserver.StateOf[State](s.Underlying()) }
 
 // OnChanged calls fn with the state and the change — the attributes
 // that changed and its origin (contract.Origin) — after each change the
@@ -295,16 +296,16 @@ func (s *Server) Get() State { return spec.StateOf[State](s.Underlying()) }
 // the write, command or Set that made it returns. It returns the
 // unsubscribe function.
 func (s *Server) OnChanged(fn func(state State, change contract.Change)) (unsubscribe func()) {
-	return spec.OnChangedOf(s.Underlying(), fn)
+	return specserver.OnChanged(s.Underlying(), fn)
 }
 
 // MarkChanged reports attributes the host computes on read (served from
-// a spec.Source, so no Set sees them change): the data version advances
-// and the change is reported (spec.Server.MarkChanged, which refuses an
+// a specserver.Source, so no Set sees them change): the data version advances
+// and the change is reported (specserver.Server.MarkChanged, which refuses an
 // empty list, an attribute not served and a changes-omitted or quieter
-// one); spec.ErrNoMarkChanged for a server that is no spec.ChangeMarker.
+// one); specserver.ErrNoMarkChanged for a server that is no specserver.ChangeMarker.
 func (s *Server) MarkChanged(attrIDs ...uint32) error {
-	return spec.MarkChangedOf(s.Underlying(), attrIDs...)
+	return specserver.MarkChanged(s.Underlying(), attrIDs...)
 }
 
 // OnChangedAsync is OnChanged with fn queued: the state and the change
@@ -314,200 +315,200 @@ func (s *Server) MarkChanged(attrIDs ...uint32) error {
 // device not added delivers nothing. It returns the unsubscribe
 // function.
 func (s *Server) OnChangedAsync(fn func(state State, change contract.Change)) (unsubscribe func()) {
-	return spec.OnChangedAsyncOf(s.Wrapper, fn)
+	return specserver.OnChangedAsync(s.Wrapper, fn)
 }
 
 // OnWrite installs fn as the host's veto of a controller's write
-// (spec.Server.SetBeforeWrite): next is the state with the written
+// (specserver.Server.SetBeforeWrite): next is the state with the written
 // value in place, attrID the attribute written. It runs behind the
 // server's own rules and its comparison with the held value, so a
 // write of the held value never reaches it. An error refuses the
 // write — with the IM status it carries, FAILURE otherwise — and nothing
 // is stored. nil removes the veto, never the server's own rule;
-// spec.ErrNoWriteVeto for a server that takes none. Declare.OnWrite is
+// specserver.ErrNoWriteVeto for a server that takes none. Declare.OnWrite is
 // the veto at construction; this setter changes it at run time.
 func (s *Server) OnWrite(fn func(ctx context.Context, next State, attrID uint32) error) error {
-	return spec.OnWriteOf(s.Underlying(), fn)
+	return specserver.OnWrite(s.Underlying(), fn)
 }
 
-// HandleAddKeySet registers fn for the AddKeySet command (spec.CommandRegistrar); nil
+// HandleAddKeySet registers fn for the AddKeySet command (specserver.CommandRegistrar); nil
 // hands the command back to the server — the generated server restores
 // the handler it was built with, a self-held one its own logic;
-// spec.ErrNoHandlers for a server that takes none. Declare.HandleAddKeySet is
+// specserver.ErrNoHandlers for a server that takes none. Declare.HandleAddKeySet is
 // the handler at construction; this setter changes it at run time.
 func (s *Server) HandleAddKeySet(fn func(ctx context.Context, req AddKeySetRequest) (struct{}, error)) error {
-	return spec.HandleOn(s.Underlying(), CmdAddKeySet, fn)
+	return specserver.Handle(s.Underlying(), CmdAddKeySet, fn)
 }
 
-// HandleUpdateKeySet registers fn for the UpdateKeySet command (spec.CommandRegistrar); nil
+// HandleUpdateKeySet registers fn for the UpdateKeySet command (specserver.CommandRegistrar); nil
 // hands the command back to the server — the generated server restores
 // the handler it was built with, a self-held one its own logic;
-// spec.ErrNoHandlers for a server that takes none. Declare.HandleUpdateKeySet is
+// specserver.ErrNoHandlers for a server that takes none. Declare.HandleUpdateKeySet is
 // the handler at construction; this setter changes it at run time.
 func (s *Server) HandleUpdateKeySet(fn func(ctx context.Context, req UpdateKeySetRequest) (struct{}, error)) error {
-	return spec.HandleOn(s.Underlying(), CmdUpdateKeySet, fn)
+	return specserver.Handle(s.Underlying(), CmdUpdateKeySet, fn)
 }
 
-// HandleRemoveKeySet registers fn for the RemoveKeySet command (spec.CommandRegistrar); nil
+// HandleRemoveKeySet registers fn for the RemoveKeySet command (specserver.CommandRegistrar); nil
 // hands the command back to the server — the generated server restores
 // the handler it was built with, a self-held one its own logic;
-// spec.ErrNoHandlers for a server that takes none. Declare.HandleRemoveKeySet is
+// specserver.ErrNoHandlers for a server that takes none. Declare.HandleRemoveKeySet is
 // the handler at construction; this setter changes it at run time.
 func (s *Server) HandleRemoveKeySet(fn func(ctx context.Context, req RemoveKeySetRequest) (struct{}, error)) error {
-	return spec.HandleOn(s.Underlying(), CmdRemoveKeySet, fn)
+	return specserver.Handle(s.Underlying(), CmdRemoveKeySet, fn)
 }
 
-// HandleAddGroup registers fn for the AddGroup command (spec.CommandRegistrar); nil
+// HandleAddGroup registers fn for the AddGroup command (specserver.CommandRegistrar); nil
 // hands the command back to the server — the generated server restores
 // the handler it was built with, a self-held one its own logic;
-// spec.ErrNoHandlers for a server that takes none. Declare.HandleAddGroup is
+// specserver.ErrNoHandlers for a server that takes none. Declare.HandleAddGroup is
 // the handler at construction; this setter changes it at run time.
 func (s *Server) HandleAddGroup(fn func(ctx context.Context, req AddGroupRequest) (struct{}, error)) error {
-	return spec.HandleOn(s.Underlying(), CmdAddGroup, fn)
+	return specserver.Handle(s.Underlying(), CmdAddGroup, fn)
 }
 
-// HandleUpdateGroup registers fn for the UpdateGroup command (spec.CommandRegistrar); nil
+// HandleUpdateGroup registers fn for the UpdateGroup command (specserver.CommandRegistrar); nil
 // hands the command back to the server — the generated server restores
 // the handler it was built with, a self-held one its own logic;
-// spec.ErrNoHandlers for a server that takes none. Declare.HandleUpdateGroup is
+// specserver.ErrNoHandlers for a server that takes none. Declare.HandleUpdateGroup is
 // the handler at construction; this setter changes it at run time.
 func (s *Server) HandleUpdateGroup(fn func(ctx context.Context, req UpdateGroupRequest) (struct{}, error)) error {
-	return spec.HandleOn(s.Underlying(), CmdUpdateGroup, fn)
+	return specserver.Handle(s.Underlying(), CmdUpdateGroup, fn)
 }
 
-// HandleRemoveGroup registers fn for the RemoveGroup command (spec.CommandRegistrar); nil
+// HandleRemoveGroup registers fn for the RemoveGroup command (specserver.CommandRegistrar); nil
 // hands the command back to the server — the generated server restores
 // the handler it was built with, a self-held one its own logic;
-// spec.ErrNoHandlers for a server that takes none. Declare.HandleRemoveGroup is
+// specserver.ErrNoHandlers for a server that takes none. Declare.HandleRemoveGroup is
 // the handler at construction; this setter changes it at run time.
 func (s *Server) HandleRemoveGroup(fn func(ctx context.Context, req RemoveGroupRequest) (struct{}, error)) error {
-	return spec.HandleOn(s.Underlying(), CmdRemoveGroup, fn)
+	return specserver.Handle(s.Underlying(), CmdRemoveGroup, fn)
 }
 
-// HandleAddAdmin registers fn for the AddAdmin command (spec.CommandRegistrar); nil
+// HandleAddAdmin registers fn for the AddAdmin command (specserver.CommandRegistrar); nil
 // hands the command back to the server — the generated server restores
 // the handler it was built with, a self-held one its own logic;
-// spec.ErrNoHandlers for a server that takes none. Declare.HandleAddAdmin is
+// specserver.ErrNoHandlers for a server that takes none. Declare.HandleAddAdmin is
 // the handler at construction; this setter changes it at run time.
 func (s *Server) HandleAddAdmin(fn func(ctx context.Context, req AddAdminRequest) (struct{}, error)) error {
-	return spec.HandleOn(s.Underlying(), CmdAddAdmin, fn)
+	return specserver.Handle(s.Underlying(), CmdAddAdmin, fn)
 }
 
-// HandleUpdateAdmin registers fn for the UpdateAdmin command (spec.CommandRegistrar); nil
+// HandleUpdateAdmin registers fn for the UpdateAdmin command (specserver.CommandRegistrar); nil
 // hands the command back to the server — the generated server restores
 // the handler it was built with, a self-held one its own logic;
-// spec.ErrNoHandlers for a server that takes none. Declare.HandleUpdateAdmin is
+// specserver.ErrNoHandlers for a server that takes none. Declare.HandleUpdateAdmin is
 // the handler at construction; this setter changes it at run time.
 func (s *Server) HandleUpdateAdmin(fn func(ctx context.Context, req UpdateAdminRequest) (struct{}, error)) error {
-	return spec.HandleOn(s.Underlying(), CmdUpdateAdmin, fn)
+	return specserver.Handle(s.Underlying(), CmdUpdateAdmin, fn)
 }
 
-// HandleRemoveAdmin registers fn for the RemoveAdmin command (spec.CommandRegistrar); nil
+// HandleRemoveAdmin registers fn for the RemoveAdmin command (specserver.CommandRegistrar); nil
 // hands the command back to the server — the generated server restores
 // the handler it was built with, a self-held one its own logic;
-// spec.ErrNoHandlers for a server that takes none. Declare.HandleRemoveAdmin is
+// specserver.ErrNoHandlers for a server that takes none. Declare.HandleRemoveAdmin is
 // the handler at construction; this setter changes it at run time.
 func (s *Server) HandleRemoveAdmin(fn func(ctx context.Context, req RemoveAdminRequest) (struct{}, error)) error {
-	return spec.HandleOn(s.Underlying(), CmdRemoveAdmin, fn)
+	return specserver.Handle(s.Underlying(), CmdRemoveAdmin, fn)
 }
 
-// HandleAddPendingNode registers fn for the AddPendingNode command (spec.CommandRegistrar); nil
+// HandleAddPendingNode registers fn for the AddPendingNode command (specserver.CommandRegistrar); nil
 // hands the command back to the server — the generated server restores
 // the handler it was built with, a self-held one its own logic;
-// spec.ErrNoHandlers for a server that takes none. Declare.HandleAddPendingNode is
+// specserver.ErrNoHandlers for a server that takes none. Declare.HandleAddPendingNode is
 // the handler at construction; this setter changes it at run time.
 func (s *Server) HandleAddPendingNode(fn func(ctx context.Context, req AddPendingNodeRequest) (struct{}, error)) error {
-	return spec.HandleOn(s.Underlying(), CmdAddPendingNode, fn)
+	return specserver.Handle(s.Underlying(), CmdAddPendingNode, fn)
 }
 
-// HandleRefreshNode registers fn for the RefreshNode command (spec.CommandRegistrar); nil
+// HandleRefreshNode registers fn for the RefreshNode command (specserver.CommandRegistrar); nil
 // hands the command back to the server — the generated server restores
 // the handler it was built with, a self-held one its own logic;
-// spec.ErrNoHandlers for a server that takes none. Declare.HandleRefreshNode is
+// specserver.ErrNoHandlers for a server that takes none. Declare.HandleRefreshNode is
 // the handler at construction; this setter changes it at run time.
 func (s *Server) HandleRefreshNode(fn func(ctx context.Context, req RefreshNodeRequest) (struct{}, error)) error {
-	return spec.HandleOn(s.Underlying(), CmdRefreshNode, fn)
+	return specserver.Handle(s.Underlying(), CmdRefreshNode, fn)
 }
 
-// HandleUpdateNode registers fn for the UpdateNode command (spec.CommandRegistrar); nil
+// HandleUpdateNode registers fn for the UpdateNode command (specserver.CommandRegistrar); nil
 // hands the command back to the server — the generated server restores
 // the handler it was built with, a self-held one its own logic;
-// spec.ErrNoHandlers for a server that takes none. Declare.HandleUpdateNode is
+// specserver.ErrNoHandlers for a server that takes none. Declare.HandleUpdateNode is
 // the handler at construction; this setter changes it at run time.
 func (s *Server) HandleUpdateNode(fn func(ctx context.Context, req UpdateNodeRequest) (struct{}, error)) error {
-	return spec.HandleOn(s.Underlying(), CmdUpdateNode, fn)
+	return specserver.Handle(s.Underlying(), CmdUpdateNode, fn)
 }
 
-// HandleRemoveNode registers fn for the RemoveNode command (spec.CommandRegistrar); nil
+// HandleRemoveNode registers fn for the RemoveNode command (specserver.CommandRegistrar); nil
 // hands the command back to the server — the generated server restores
 // the handler it was built with, a self-held one its own logic;
-// spec.ErrNoHandlers for a server that takes none. Declare.HandleRemoveNode is
+// specserver.ErrNoHandlers for a server that takes none. Declare.HandleRemoveNode is
 // the handler at construction; this setter changes it at run time.
 func (s *Server) HandleRemoveNode(fn func(ctx context.Context, req RemoveNodeRequest) (struct{}, error)) error {
-	return spec.HandleOn(s.Underlying(), CmdRemoveNode, fn)
+	return specserver.Handle(s.Underlying(), CmdRemoveNode, fn)
 }
 
-// HandleUpdateEndpointForNode registers fn for the UpdateEndpointForNode command (spec.CommandRegistrar); nil
+// HandleUpdateEndpointForNode registers fn for the UpdateEndpointForNode command (specserver.CommandRegistrar); nil
 // hands the command back to the server — the generated server restores
 // the handler it was built with, a self-held one its own logic;
-// spec.ErrNoHandlers for a server that takes none. Declare.HandleUpdateEndpointForNode is
+// specserver.ErrNoHandlers for a server that takes none. Declare.HandleUpdateEndpointForNode is
 // the handler at construction; this setter changes it at run time.
 func (s *Server) HandleUpdateEndpointForNode(fn func(ctx context.Context, req UpdateEndpointForNodeRequest) (struct{}, error)) error {
-	return spec.HandleOn(s.Underlying(), CmdUpdateEndpointForNode, fn)
+	return specserver.Handle(s.Underlying(), CmdUpdateEndpointForNode, fn)
 }
 
-// HandleAddGroupIdToEndpointForNode registers fn for the AddGroupIdToEndpointForNode command (spec.CommandRegistrar); nil
+// HandleAddGroupIdToEndpointForNode registers fn for the AddGroupIdToEndpointForNode command (specserver.CommandRegistrar); nil
 // hands the command back to the server — the generated server restores
 // the handler it was built with, a self-held one its own logic;
-// spec.ErrNoHandlers for a server that takes none. Declare.HandleAddGroupIdToEndpointForNode is
+// specserver.ErrNoHandlers for a server that takes none. Declare.HandleAddGroupIdToEndpointForNode is
 // the handler at construction; this setter changes it at run time.
 func (s *Server) HandleAddGroupIdToEndpointForNode(fn func(ctx context.Context, req AddGroupIdToEndpointForNodeRequest) (struct{}, error)) error {
-	return spec.HandleOn(s.Underlying(), CmdAddGroupIdToEndpointForNode, fn)
+	return specserver.Handle(s.Underlying(), CmdAddGroupIdToEndpointForNode, fn)
 }
 
-// HandleRemoveGroupIdFromEndpointForNode registers fn for the RemoveGroupIdFromEndpointForNode command (spec.CommandRegistrar); nil
+// HandleRemoveGroupIdFromEndpointForNode registers fn for the RemoveGroupIdFromEndpointForNode command (specserver.CommandRegistrar); nil
 // hands the command back to the server — the generated server restores
 // the handler it was built with, a self-held one its own logic;
-// spec.ErrNoHandlers for a server that takes none. Declare.HandleRemoveGroupIdFromEndpointForNode is
+// specserver.ErrNoHandlers for a server that takes none. Declare.HandleRemoveGroupIdFromEndpointForNode is
 // the handler at construction; this setter changes it at run time.
 func (s *Server) HandleRemoveGroupIdFromEndpointForNode(fn func(ctx context.Context, req RemoveGroupIdFromEndpointForNodeRequest) (struct{}, error)) error {
-	return spec.HandleOn(s.Underlying(), CmdRemoveGroupIdFromEndpointForNode, fn)
+	return specserver.Handle(s.Underlying(), CmdRemoveGroupIdFromEndpointForNode, fn)
 }
 
-// HandleAddBindingToEndpointForNode registers fn for the AddBindingToEndpointForNode command (spec.CommandRegistrar); nil
+// HandleAddBindingToEndpointForNode registers fn for the AddBindingToEndpointForNode command (specserver.CommandRegistrar); nil
 // hands the command back to the server — the generated server restores
 // the handler it was built with, a self-held one its own logic;
-// spec.ErrNoHandlers for a server that takes none. Declare.HandleAddBindingToEndpointForNode is
+// specserver.ErrNoHandlers for a server that takes none. Declare.HandleAddBindingToEndpointForNode is
 // the handler at construction; this setter changes it at run time.
 func (s *Server) HandleAddBindingToEndpointForNode(fn func(ctx context.Context, req AddBindingToEndpointForNodeRequest) (struct{}, error)) error {
-	return spec.HandleOn(s.Underlying(), CmdAddBindingToEndpointForNode, fn)
+	return specserver.Handle(s.Underlying(), CmdAddBindingToEndpointForNode, fn)
 }
 
-// HandleRemoveBindingFromEndpointForNode registers fn for the RemoveBindingFromEndpointForNode command (spec.CommandRegistrar); nil
+// HandleRemoveBindingFromEndpointForNode registers fn for the RemoveBindingFromEndpointForNode command (specserver.CommandRegistrar); nil
 // hands the command back to the server — the generated server restores
 // the handler it was built with, a self-held one its own logic;
-// spec.ErrNoHandlers for a server that takes none. Declare.HandleRemoveBindingFromEndpointForNode is
+// specserver.ErrNoHandlers for a server that takes none. Declare.HandleRemoveBindingFromEndpointForNode is
 // the handler at construction; this setter changes it at run time.
 func (s *Server) HandleRemoveBindingFromEndpointForNode(fn func(ctx context.Context, req RemoveBindingFromEndpointForNodeRequest) (struct{}, error)) error {
-	return spec.HandleOn(s.Underlying(), CmdRemoveBindingFromEndpointForNode, fn)
+	return specserver.Handle(s.Underlying(), CmdRemoveBindingFromEndpointForNode, fn)
 }
 
-// HandleAddAclToNode registers fn for the AddAclToNode command (spec.CommandRegistrar); nil
+// HandleAddAclToNode registers fn for the AddAclToNode command (specserver.CommandRegistrar); nil
 // hands the command back to the server — the generated server restores
 // the handler it was built with, a self-held one its own logic;
-// spec.ErrNoHandlers for a server that takes none. Declare.HandleAddAclToNode is
+// specserver.ErrNoHandlers for a server that takes none. Declare.HandleAddAclToNode is
 // the handler at construction; this setter changes it at run time.
 func (s *Server) HandleAddAclToNode(fn func(ctx context.Context, req AddAclToNodeRequest) (struct{}, error)) error {
-	return spec.HandleOn(s.Underlying(), CmdAddAclToNode, fn)
+	return specserver.Handle(s.Underlying(), CmdAddAclToNode, fn)
 }
 
-// HandleRemoveAclFromNode registers fn for the RemoveAclFromNode command (spec.CommandRegistrar); nil
+// HandleRemoveAclFromNode registers fn for the RemoveAclFromNode command (specserver.CommandRegistrar); nil
 // hands the command back to the server — the generated server restores
 // the handler it was built with, a self-held one its own logic;
-// spec.ErrNoHandlers for a server that takes none. Declare.HandleRemoveAclFromNode is
+// specserver.ErrNoHandlers for a server that takes none. Declare.HandleRemoveAclFromNode is
 // the handler at construction; this setter changes it at run time.
 func (s *Server) HandleRemoveAclFromNode(fn func(ctx context.Context, req RemoveAclFromNodeRequest) (struct{}, error)) error {
-	return spec.HandleOn(s.Underlying(), CmdRemoveAclFromNode, fn)
+	return specserver.Handle(s.Underlying(), CmdRemoveAclFromNode, fn)
 }
 
 // Host is the JointFabricDatastore kit server's host methods: the ones Set, Get and
@@ -716,8 +717,8 @@ func (Declare) ClusterID() uint32 { return ClusterID }
 
 // ClusterDeclaration implements device.Declaration: the declaration in
 // the form the device kit applies it.
-func (d Declare) ClusterDeclaration() spec.ClusterDeclaration {
-	decl := spec.ClusterDeclaration{Cluster: ClusterID, Initial: d.Initial.AttributeValues(), Server: d.HostServer, Ports: d}
+func (d Declare) ClusterDeclaration() specserver.ClusterDeclaration {
+	decl := specserver.ClusterDeclaration{Cluster: ClusterID, Initial: d.Initial.AttributeValues(), Server: d.HostServer, Ports: d}
 	if d.OnWrite != nil {
 		decl.Attach = d.attach
 	}
@@ -811,67 +812,67 @@ func (d Declare) attach(srv contract.ClusterServer) error {
 	s := Wrap(srv)
 	var errs []error
 	if d.OnWrite != nil {
-		errs = append(errs, spec.HookError(Name, "OnWrite", s.OnWrite(d.OnWrite)))
+		errs = append(errs, specserver.HookError(Name, "OnWrite", s.OnWrite(d.OnWrite)))
 	}
 	if d.HandleAddKeySet != nil {
-		errs = append(errs, spec.HookError(Name, "HandleAddKeySet", s.HandleAddKeySet(d.HandleAddKeySet)))
+		errs = append(errs, specserver.HookError(Name, "HandleAddKeySet", s.HandleAddKeySet(d.HandleAddKeySet)))
 	}
 	if d.HandleUpdateKeySet != nil {
-		errs = append(errs, spec.HookError(Name, "HandleUpdateKeySet", s.HandleUpdateKeySet(d.HandleUpdateKeySet)))
+		errs = append(errs, specserver.HookError(Name, "HandleUpdateKeySet", s.HandleUpdateKeySet(d.HandleUpdateKeySet)))
 	}
 	if d.HandleRemoveKeySet != nil {
-		errs = append(errs, spec.HookError(Name, "HandleRemoveKeySet", s.HandleRemoveKeySet(d.HandleRemoveKeySet)))
+		errs = append(errs, specserver.HookError(Name, "HandleRemoveKeySet", s.HandleRemoveKeySet(d.HandleRemoveKeySet)))
 	}
 	if d.HandleAddGroup != nil {
-		errs = append(errs, spec.HookError(Name, "HandleAddGroup", s.HandleAddGroup(d.HandleAddGroup)))
+		errs = append(errs, specserver.HookError(Name, "HandleAddGroup", s.HandleAddGroup(d.HandleAddGroup)))
 	}
 	if d.HandleUpdateGroup != nil {
-		errs = append(errs, spec.HookError(Name, "HandleUpdateGroup", s.HandleUpdateGroup(d.HandleUpdateGroup)))
+		errs = append(errs, specserver.HookError(Name, "HandleUpdateGroup", s.HandleUpdateGroup(d.HandleUpdateGroup)))
 	}
 	if d.HandleRemoveGroup != nil {
-		errs = append(errs, spec.HookError(Name, "HandleRemoveGroup", s.HandleRemoveGroup(d.HandleRemoveGroup)))
+		errs = append(errs, specserver.HookError(Name, "HandleRemoveGroup", s.HandleRemoveGroup(d.HandleRemoveGroup)))
 	}
 	if d.HandleAddAdmin != nil {
-		errs = append(errs, spec.HookError(Name, "HandleAddAdmin", s.HandleAddAdmin(d.HandleAddAdmin)))
+		errs = append(errs, specserver.HookError(Name, "HandleAddAdmin", s.HandleAddAdmin(d.HandleAddAdmin)))
 	}
 	if d.HandleUpdateAdmin != nil {
-		errs = append(errs, spec.HookError(Name, "HandleUpdateAdmin", s.HandleUpdateAdmin(d.HandleUpdateAdmin)))
+		errs = append(errs, specserver.HookError(Name, "HandleUpdateAdmin", s.HandleUpdateAdmin(d.HandleUpdateAdmin)))
 	}
 	if d.HandleRemoveAdmin != nil {
-		errs = append(errs, spec.HookError(Name, "HandleRemoveAdmin", s.HandleRemoveAdmin(d.HandleRemoveAdmin)))
+		errs = append(errs, specserver.HookError(Name, "HandleRemoveAdmin", s.HandleRemoveAdmin(d.HandleRemoveAdmin)))
 	}
 	if d.HandleAddPendingNode != nil {
-		errs = append(errs, spec.HookError(Name, "HandleAddPendingNode", s.HandleAddPendingNode(d.HandleAddPendingNode)))
+		errs = append(errs, specserver.HookError(Name, "HandleAddPendingNode", s.HandleAddPendingNode(d.HandleAddPendingNode)))
 	}
 	if d.HandleRefreshNode != nil {
-		errs = append(errs, spec.HookError(Name, "HandleRefreshNode", s.HandleRefreshNode(d.HandleRefreshNode)))
+		errs = append(errs, specserver.HookError(Name, "HandleRefreshNode", s.HandleRefreshNode(d.HandleRefreshNode)))
 	}
 	if d.HandleUpdateNode != nil {
-		errs = append(errs, spec.HookError(Name, "HandleUpdateNode", s.HandleUpdateNode(d.HandleUpdateNode)))
+		errs = append(errs, specserver.HookError(Name, "HandleUpdateNode", s.HandleUpdateNode(d.HandleUpdateNode)))
 	}
 	if d.HandleRemoveNode != nil {
-		errs = append(errs, spec.HookError(Name, "HandleRemoveNode", s.HandleRemoveNode(d.HandleRemoveNode)))
+		errs = append(errs, specserver.HookError(Name, "HandleRemoveNode", s.HandleRemoveNode(d.HandleRemoveNode)))
 	}
 	if d.HandleUpdateEndpointForNode != nil {
-		errs = append(errs, spec.HookError(Name, "HandleUpdateEndpointForNode", s.HandleUpdateEndpointForNode(d.HandleUpdateEndpointForNode)))
+		errs = append(errs, specserver.HookError(Name, "HandleUpdateEndpointForNode", s.HandleUpdateEndpointForNode(d.HandleUpdateEndpointForNode)))
 	}
 	if d.HandleAddGroupIdToEndpointForNode != nil {
-		errs = append(errs, spec.HookError(Name, "HandleAddGroupIdToEndpointForNode", s.HandleAddGroupIdToEndpointForNode(d.HandleAddGroupIdToEndpointForNode)))
+		errs = append(errs, specserver.HookError(Name, "HandleAddGroupIdToEndpointForNode", s.HandleAddGroupIdToEndpointForNode(d.HandleAddGroupIdToEndpointForNode)))
 	}
 	if d.HandleRemoveGroupIdFromEndpointForNode != nil {
-		errs = append(errs, spec.HookError(Name, "HandleRemoveGroupIdFromEndpointForNode", s.HandleRemoveGroupIdFromEndpointForNode(d.HandleRemoveGroupIdFromEndpointForNode)))
+		errs = append(errs, specserver.HookError(Name, "HandleRemoveGroupIdFromEndpointForNode", s.HandleRemoveGroupIdFromEndpointForNode(d.HandleRemoveGroupIdFromEndpointForNode)))
 	}
 	if d.HandleAddBindingToEndpointForNode != nil {
-		errs = append(errs, spec.HookError(Name, "HandleAddBindingToEndpointForNode", s.HandleAddBindingToEndpointForNode(d.HandleAddBindingToEndpointForNode)))
+		errs = append(errs, specserver.HookError(Name, "HandleAddBindingToEndpointForNode", s.HandleAddBindingToEndpointForNode(d.HandleAddBindingToEndpointForNode)))
 	}
 	if d.HandleRemoveBindingFromEndpointForNode != nil {
-		errs = append(errs, spec.HookError(Name, "HandleRemoveBindingFromEndpointForNode", s.HandleRemoveBindingFromEndpointForNode(d.HandleRemoveBindingFromEndpointForNode)))
+		errs = append(errs, specserver.HookError(Name, "HandleRemoveBindingFromEndpointForNode", s.HandleRemoveBindingFromEndpointForNode(d.HandleRemoveBindingFromEndpointForNode)))
 	}
 	if d.HandleAddAclToNode != nil {
-		errs = append(errs, spec.HookError(Name, "HandleAddAclToNode", s.HandleAddAclToNode(d.HandleAddAclToNode)))
+		errs = append(errs, specserver.HookError(Name, "HandleAddAclToNode", s.HandleAddAclToNode(d.HandleAddAclToNode)))
 	}
 	if d.HandleRemoveAclFromNode != nil {
-		errs = append(errs, spec.HookError(Name, "HandleRemoveAclFromNode", s.HandleRemoveAclFromNode(d.HandleRemoveAclFromNode)))
+		errs = append(errs, specserver.HookError(Name, "HandleRemoveAclFromNode", s.HandleRemoveAclFromNode(d.HandleRemoveAclFromNode)))
 	}
 	return errors.Join(errs...)
 }

@@ -10,10 +10,10 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/alarmbase"
-	"thingfabric.dev/go-fabric/cluster/spec"
 	dwa "thingfabric.dev/go-fabric/cluster/spec/dishwasheralarm"
 	rfa "thingfabric.dev/go-fabric/cluster/spec/refrigeratoralarm"
 	tma "thingfabric.dev/go-fabric/cluster/spec/temperaturealarm"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
 )
@@ -381,10 +381,10 @@ func TestDelegateStatusPassesThrough(t *testing.T) {
 		Supported: inflow | drain, Latch: drain, Mask: inflow | drain, State: inflow | drain,
 	})
 	ctx := context.Background()
-	if _, err := srv.MatterInvoke(ctx, alarmbase.CmdReset, dwa.ResetRequest{Alarms: dwa.AlarmBitmap(drain)}); spec.StatusOf(err) != im.StatusBusy {
+	if _, err := srv.MatterInvoke(ctx, alarmbase.CmdReset, dwa.ResetRequest{Alarms: dwa.AlarmBitmap(drain)}); specserver.StatusOf(err) != im.StatusBusy {
 		t.Errorf("Reset refused with a host status answered %v, want BUSY", err)
 	}
-	if _, err := srv.MatterInvoke(ctx, alarmbase.CmdModifyEnabledAlarms, dwa.ModifyEnabledAlarmsRequest{Mask: dwa.AlarmBitmap(inflow)}); spec.StatusOf(err) != im.StatusBusy {
+	if _, err := srv.MatterInvoke(ctx, alarmbase.CmdModifyEnabledAlarms, dwa.ModifyEnabledAlarmsRequest{Mask: dwa.AlarmBitmap(inflow)}); specserver.StatusOf(err) != im.StatusBusy {
 		t.Errorf("ModifyEnabledAlarms refused with a host status answered %v, want BUSY", err)
 	}
 	if srv.Mask() != inflow|drain || srv.State() != inflow|drain {

@@ -12,6 +12,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	bindingdef "thingfabric.dev/go-fabric/cluster/spec/binding"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -50,7 +51,7 @@ func TestTypedBindingServer(t *testing.T) {
 	// The generated form is checked against the definition: a group 0 is
 	// refused and nothing changes.
 	bad := []bindingdef.TargetStruct{{Group: ptrU16(0), FabricIndex: 1}}
-	if err := b.SetAttributes(map[uint32]any{bindingdef.AttrBinding: bad}); !errors.Is(err, spec.ErrInvalidValue) {
+	if err := b.SetAttributes(map[uint32]any{bindingdef.AttrBinding: bad}); !errors.Is(err, specserver.ErrInvalidValue) {
 		t.Errorf("an invalid list: %v", err)
 	}
 	if got := coreEntries(b); len(got) != 2 {
@@ -59,14 +60,14 @@ func TestTypedBindingServer(t *testing.T) {
 	if err := s.Set(bindingdef.Patch{}); err != nil {
 		t.Errorf("an empty patch: %v", err)
 	}
-	if err := b.SetAttributes(map[uint32]any{0xFFFC: uint32(0)}); !errors.Is(err, spec.ErrNotServed) {
+	if err := b.SetAttributes(map[uint32]any{0xFFFC: uint32(0)}); !errors.Is(err, specserver.ErrNotServed) {
 		t.Errorf("FeatureMap: %v, want ErrNotServed", err)
 	}
 
-	if err := b.Handle(0x00, nil); !errors.Is(err, spec.ErrNotAccepted) {
+	if err := b.Handle(0x00, nil); !errors.Is(err, specserver.ErrNotAccepted) {
 		t.Errorf("Handle: %v, want ErrNotAccepted", err)
 	}
-	if err := b.EmitEvent(0, nil); !errors.Is(err, spec.ErrNotEmitted) {
+	if err := b.EmitEvent(0, nil); !errors.Is(err, specserver.ErrNotEmitted) {
 		t.Errorf("EmitEvent: %v, want ErrNotEmitted", err)
 	}
 

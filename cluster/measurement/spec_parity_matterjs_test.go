@@ -33,6 +33,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
 	tmpdef "thingfabric.dev/go-fabric/cluster/spec/temperaturemeasurement"
 	tvocdef "thingfabric.dev/go-fabric/cluster/spec/totalvolatileorganiccompoundsconcentrationmeasurement"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 )
 
@@ -127,7 +128,7 @@ func writeChangesNothing(t *testing.T, srv contract.ClusterServer) {
 	for _, id := range append(lister.MatterAttributes(), 0x7FF0) {
 		changed, err := w.MatterWriteChanged(ctx, id, uint64(0))
 		werr := srv.MatterWrite(ctx, id, uint64(0))
-		if changed || err == nil || werr == nil || err.Error() != werr.Error() || spec.StatusOf(err) != spec.StatusOf(werr) {
+		if changed || err == nil || werr == nil || err.Error() != werr.Error() || specserver.StatusOf(err) != specserver.StatusOf(werr) {
 			t.Errorf("attribute 0x%04X: MatterWriteChanged = %v, %v; want unchanged and MatterWrite's refusal %v", id, changed, err, werr)
 		}
 	}

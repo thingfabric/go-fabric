@@ -14,7 +14,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/core"
-	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/im"
 	mstore "thingfabric.dev/go-fabric/store"
 )
@@ -83,8 +83,8 @@ func TestOpcredsCommandsRefuseTheWrongRequestType(t *testing.T) {
 	for _, cmd := range []uint32{0x00, 0x02, 0x04, 0x06, 0x07, 0x09, 0x0A, 0x0B} {
 		oc := newOpcreds(t)
 		_, err := oc.MatterInvoke(sessionChallengeCtx(im.WithFabricFilter(context.Background(), true, 1)), cmd, "wrong")
-		if spec.StatusOf(err) != im.StatusInvalidCommand || !strings.Contains(err.Error(), "got string") {
-			t.Errorf("command 0x%02X with a string: %v (status %v), want INVALID_COMMAND naming the type", cmd, err, spec.StatusOf(err))
+		if specserver.StatusOf(err) != im.StatusInvalidCommand || !strings.Contains(err.Error(), "got string") {
+			t.Errorf("command 0x%02X with a string: %v (status %v), want INVALID_COMMAND naming the type", cmd, err, specserver.StatusOf(err))
 		}
 	}
 }
@@ -126,8 +126,8 @@ func TestOpcredsAttestationMaterialEdges(t *testing.T) {
 		"no CD":      {DACPrivateKey: dacKey, DAC: full.DAC, PAI: full.PAI},
 	} {
 		// resolveAttestation's plain error: the IM layer's FAILURE.
-		if _, err := with(m, nil).MatterInvoke(ctx, 0x00, attest); spec.StatusOf(err) != im.StatusFailure {
-			t.Errorf("%s: AttestationRequest over incomplete material: %v (status %v), want FAILURE", name, err, spec.StatusOf(err))
+		if _, err := with(m, nil).MatterInvoke(ctx, 0x00, attest); specserver.StatusOf(err) != im.StatusFailure {
+			t.Errorf("%s: AttestationRequest over incomplete material: %v (status %v), want FAILURE", name, err, specserver.StatusOf(err))
 		}
 	}
 	if _, err := with(full, nil).MatterInvoke(ctx, 0x00, attest); err != nil {
@@ -141,7 +141,7 @@ func TestOpcredsCSRForUpdateNeedsAFabric(t *testing.T) {
 	t.Parallel()
 	oc := newOpcreds(t)
 	_, err := oc.MatterInvoke(sessionChallengeCtx(context.Background()), 0x04, core.CSRRequest{CSRNonce: make([]byte, 32), IsForUpdateNOC: true})
-	if spec.StatusOf(err) != im.StatusInvalidCommand {
+	if specserver.StatusOf(err) != im.StatusInvalidCommand {
 		t.Fatalf("CSRRequest(IsForUpdateNOC) without a fabric: %v, want INVALID_COMMAND", err)
 	}
 }
@@ -200,7 +200,7 @@ func TestOpcredsUpdateNOCEdges(t *testing.T) {
 		issueCSRPendingPubKey(im.WithFabricFilter(ctx, true, 1), t, oc, true)
 		oc.SetFailSafe(armedFailSafe(0))
 		_, err := oc.MatterInvoke(ctx, 0x07, core.UpdateNOCRequest{NOCValue: []byte{1}})
-		if spec.StatusOf(err) != im.StatusUnsupportedAccess {
+		if specserver.StatusOf(err) != im.StatusUnsupportedAccess {
 			t.Fatalf("%v, want UNSUPPORTED_ACCESS", err)
 		}
 	})

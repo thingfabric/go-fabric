@@ -11,33 +11,33 @@ import (
 	"slices"
 	"strings"
 
-	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 )
 
-// The typed server's optional interfaces ([spec.AttributeSetter],
-// [spec.CommandRegistrar], [spec.EventEmitting], [spec.BeforeWriteSetter]):
+// The typed server's optional interfaces ([specserver.AttributeSetter],
+// [specserver.CommandRegistrar], [specserver.EventEmitting], [specserver.BeforeWriteSetter]):
 // the typed server of each of the three clusters (operationalstatedef,
 // rvcoperationalstatedef, ovencavityoperationalstatedef) reaches the
 // server's own setters through them.
 var (
-	_ spec.AttributeSetter   = (*Server)(nil)
-	_ spec.CommandRegistrar  = (*Server)(nil)
-	_ spec.EventEmitting     = (*Server)(nil)
-	_ spec.BeforeWriteSetter = (*Server)(nil)
+	_ specserver.AttributeSetter   = (*Server)(nil)
+	_ specserver.CommandRegistrar  = (*Server)(nil)
+	_ specserver.EventEmitting     = (*Server)(nil)
+	_ specserver.BeforeWriteSetter = (*Server)(nil)
 )
 
-// SetAttributes implements [spec.AttributeSetter]: the host's own change,
+// SetAttributes implements [specserver.AttributeSetter]: the host's own change,
 // all or nothing — every value is checked against the definition and the
 // rules of its setter before any is applied. OperationalError follows
 // [Server.SetOperationalError] (a value other than NoError moves the state
 // to Error and emits the OperationalError event), OperationalState
 // [Server.SetOperationalState] (applied after OperationalError, so leaving
 // Error clears it; an OperationalError other than NoError beside an
-// OperationalState other than Error is refused with [spec.ErrInvalidValue],
+// OperationalState other than Error is refused with [specserver.ErrInvalidValue],
 // since the state would clear the error the event just announced —
 // R2-P6-fsm-1568), PhaseList and CurrentPhase [Server.SetPhaseList] and
 // [Server.SetCurrentPhase], CountdownTime [Server.SetCountdownTime].
-// OperationalStateList is the configuration's ([spec.ErrNotHeld]).
+// OperationalStateList is the configuration's ([specserver.ErrNotHeld]).
 func (s *Server) SetAttributes(values map[uint32]any) error {
 	var (
 		st                                  State
@@ -60,13 +60,13 @@ func (s *Server) SetAttributes(values map[uint32]any) error {
 		case AttrOperationalError:
 			e, ok := errorStateOf(v)
 			if !ok {
-				return fmt.Errorf("%w: opstate: OperationalError %T", spec.ErrInvalidValue, v)
+				return fmt.Errorf("%w: opstate: OperationalError %T", specserver.ErrInvalidValue, v)
 			}
 			es, setErr = e, true
 		case AttrPhaseList:
 			p, ok := stringsOf(v)
 			if !ok {
-				return fmt.Errorf("%w: opstate: PhaseList %T", spec.ErrInvalidValue, v)
+				return fmt.Errorf("%w: opstate: PhaseList %T", specserver.ErrInvalidValue, v)
 			}
 			phases, setPhases = p, true
 		case AttrCurrentPhase:
@@ -82,7 +82,7 @@ func (s *Server) SetAttributes(values map[uint32]any) error {
 			}
 			setCount = true
 		default:
-			return fmt.Errorf("%w: opstate: attribute 0x%04X is the configuration's", spec.ErrNotHeld, id)
+			return fmt.Errorf("%w: opstate: attribute 0x%04X is the configuration's", specserver.ErrNotHeld, id)
 		}
 	}
 	if err := s.checkSet(st, setState, es, setErr, phases, setPhases, cur, setCur, count, setCount); err != nil {
@@ -130,7 +130,7 @@ func (s *Server) checkSet(st State, setState bool, es ErrorState, setErr bool, p
 		}
 	}
 	if setErr && setState && es.ID != ErrorNoError && st != StateError {
-		return fmt.Errorf("%w: opstate: OperationalError 0x%02X with OperationalState 0x%02X: an error holds the state at Error", spec.ErrInvalidValue, uint8(es.ID), uint8(st))
+		return fmt.Errorf("%w: opstate: OperationalError 0x%02X with OperationalState 0x%02X: an error holds the state at Error", specserver.ErrInvalidValue, uint8(es.ID), uint8(st))
 	}
 	switch {
 	case setPhases:
@@ -173,21 +173,21 @@ func (s *Server) phase() *uint8 {
 	return &c
 }
 
-// Handle implements [spec.CommandRegistrar] ([spec.HostHandlers]).
-func (s *Server) Handle(cmdID uint32, fn spec.CommandHandler) error {
+// Handle implements [specserver.CommandRegistrar] ([specserver.HostHandlers]).
+func (s *Server) Handle(cmdID uint32, fn specserver.CommandHandler) error {
 	return s.hooks.Register(s.inst, cmdID, fn)
 }
 
 // emit is [Server.EmitEvent]'s emission: the host's own event of the
 // cluster, on endpoint at the priority the definition gives it. An event
-// outside the EventList is [spec.ErrNotEmitted]; an OperationCompletion's
+// outside the EventList is [specserver.ErrNotEmitted]; an OperationCompletion's
 // CompletionErrorCode must be one of the cluster's error states. Without
 // an emitter the event is dropped. OperationalError is emitted by
 // [Server.SetOperationalError] on its own; emitted here it changes no
 // attribute.
 func (s *Server) emit(endpoint uint16, eventID uint32, data any) error {
 	if !s.inst.Emits(eventID) {
-		return fmt.Errorf("%w: %s event 0x%02X", spec.ErrNotEmitted, s.v.def.Name, eventID)
+		return fmt.Errorf("%w: %s event 0x%02X", specserver.ErrNotEmitted, s.v.def.Name, eventID)
 	}
 	if eventID == EventOperationCompletion {
 		if code, ok := uintOf(fieldOf(data, "CompletionErrorCode")); ok && !s.v.validError(ErrorID(code)) { //nolint:gosec // the generated field is a uint8 enum
@@ -203,7 +203,7 @@ func (s *Server) emit(endpoint uint16, eventID uint32, data any) error {
 	return nil
 }
 
-// SetBeforeWrite implements [spec.BeforeWriteSetter]. Every attribute of
+// SetBeforeWrite implements [specserver.BeforeWriteSetter]. Every attribute of
 // the cluster is read-only, so no controller write reaches a veto; it is
 // kept for the typed server's one shape.
 func (s *Server) SetBeforeWrite(fn func(ctx context.Context, attrID uint32, value any) error) {

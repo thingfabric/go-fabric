@@ -10,7 +10,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/core"
-	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/im"
 	mstore "thingfabric.dev/go-fabric/store"
 )
@@ -80,7 +80,7 @@ func TestUpdateFabricLabelStoreFailureIsFailure(t *testing.T) {
 		flag.Store(true)
 		resp, err := oc.MatterInvoke(fabricCtx(1), 0x09, core.UpdateFabricLabelRequest{Label: "kitchen"})
 		flag.Store(false)
-		if got := spec.StatusOf(err); got != im.StatusFailure {
+		if got := specserver.StatusOf(err); got != im.StatusFailure {
 			t.Errorf("UpdateFabricLabel with %s failing = %#v, %v (status %v), want FAILURE", name, resp, err, got)
 		}
 		if l := label(); l != "" {
@@ -122,7 +122,7 @@ func TestUpdateNOCStoreFailureIsFailure(t *testing.T) {
 			flag.Store(true)
 			resp, err := oc.MatterInvoke(fabCtx, 0x07, core.UpdateNOCRequest{NOCValue: nocRaw})
 			flag.Store(false)
-			if got := spec.StatusOf(err); got != im.StatusFailure {
+			if got := specserver.StatusOf(err); got != im.StatusFailure {
 				t.Errorf("UpdateNOC with %s failing = %#v, %v (status %v), want FAILURE", which, resp, err, got)
 			}
 			after, err := st.fakeStore.GetFabric(ctx, fabricIndex)
@@ -153,11 +153,11 @@ func TestSignVIDVerificationRequestStoreFailureIsFailure(t *testing.T) {
 	st.failGetFabric.Store(true)
 	resp, err := oc.MatterInvoke(sctx, 0x0D, core.SignVidVerificationRequest{FabricIndex: fabricIndex, ClientChallenge: challenge})
 	st.failGetFabric.Store(false)
-	if got := spec.StatusOf(err); got != im.StatusFailure {
+	if got := specserver.StatusOf(err); got != im.StatusFailure {
 		t.Errorf("SignVIDVerificationRequest with GetFabric failing = %#v, %v (status %v), want FAILURE", resp, err, got)
 	}
 	resp, err = oc.MatterInvoke(sctx, 0x0D, core.SignVidVerificationRequest{FabricIndex: fabricIndex + 1, ClientChallenge: challenge})
-	if got := spec.StatusOf(err); got != im.StatusConstraintError {
+	if got := specserver.StatusOf(err); got != im.StatusConstraintError {
 		t.Errorf("SignVIDVerificationRequest of an unknown fabric = %#v, %v (status %v), want CONSTRAINT_ERROR", resp, err, got)
 	}
 }

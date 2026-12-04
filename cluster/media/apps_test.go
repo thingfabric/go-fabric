@@ -17,6 +17,7 @@ import (
 	launchdef "thingfabric.dev/go-fabric/cluster/spec/contentlauncher"
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
 	woldef "thingfabric.dev/go-fabric/cluster/spec/wakeonlan"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -168,7 +169,7 @@ func TestApplicationBasic(t *testing.T) {
 	}
 	if _, err := media.NewAppBasic(media.AppBasicConfig{Initial: media.AppBasicState{
 		Application: &basicdef.ApplicationStruct{}, AllowedVendorList: []uint16{}, VendorName: "a name longer than thirty-two bytes",
-	}, Attributes: []uint32{basicdef.AttrVendorName}}); !errors.Is(err, spec.ErrInvalidValue) {
+	}, Attributes: []uint32{basicdef.AttrVendorName}}); !errors.Is(err, specserver.ErrInvalidValue) {
 		t.Errorf("VendorName over max 32: %v", err)
 	}
 }

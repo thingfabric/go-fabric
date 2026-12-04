@@ -8,8 +8,8 @@ import (
 	"errors"
 	"testing"
 
-	"thingfabric.dev/go-fabric/cluster/spec"
 	hepa "thingfabric.dev/go-fabric/cluster/spec/hepafiltermonitoring"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 )
 
@@ -37,7 +37,7 @@ func TestTypedFilterServer(t *testing.T) {
 	if len(changed) != 1 {
 		t.Errorf("changes %v", changed)
 	}
-	if err := s.Set(hepa.Patch{DegradationDirection: ptrOf(hepa.DegradationDirectionUp)}); !errors.Is(err, spec.ErrNotHeld) {
+	if err := s.Set(hepa.Patch{DegradationDirection: ptrOf(hepa.DegradationDirectionUp)}); !errors.Is(err, specserver.ErrNotHeld) {
 		t.Errorf("DegradationDirection: %v", err)
 	}
 
@@ -51,7 +51,7 @@ func TestTypedFilterServer(t *testing.T) {
 	if _, err := srv.MatterInvoke(context.Background(), hepa.CmdResetCondition, nil); err != nil || host != 1 || h.resets != 0 {
 		t.Errorf("host ResetCondition: %v, host %d, resetter %d", err, host, h.resets)
 	}
-	if err := srv.Emit(1, 0, nil); !errors.Is(err, spec.ErrNotEmitted) {
+	if err := srv.Emit(1, 0, nil); !errors.Is(err, specserver.ErrNotEmitted) {
 		t.Errorf("an event the cluster does not define: %v", err)
 	}
 

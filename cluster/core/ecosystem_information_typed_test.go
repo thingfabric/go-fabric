@@ -9,8 +9,8 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/core"
-	"thingfabric.dev/go-fabric/cluster/spec"
 	ecodef "thingfabric.dev/go-fabric/cluster/spec/ecosysteminformation"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 )
 
@@ -35,7 +35,7 @@ func TestTypedEcosystemInformationServer(t *testing.T) {
 	e := core.NewEcosystemInformation(typedEcoDir{})
 	s := ecodef.Wrap(e)
 
-	if err := e.SetAttributes(map[uint32]any{ecodef.AttrDeviceDirectory: []ecodef.EcosystemDeviceStruct{}}); !errors.Is(err, spec.ErrNotHeld) {
+	if err := e.SetAttributes(map[uint32]any{ecodef.AttrDeviceDirectory: []ecodef.EcosystemDeviceStruct{}}); !errors.Is(err, specserver.ErrNotHeld) {
 		t.Errorf("Set DeviceDirectory: %v, want ErrNotHeld", err)
 	}
 	if err := s.Set(ecodef.Patch{}); err != nil {
@@ -48,10 +48,10 @@ func TestTypedEcosystemInformationServer(t *testing.T) {
 	if len(changed) != 1 || len(changed[0]) != 2 {
 		t.Errorf("OnChanged %v", changed)
 	}
-	if err := e.Handle(0x00, nil); !errors.Is(err, spec.ErrNotAccepted) {
+	if err := e.Handle(0x00, nil); !errors.Is(err, specserver.ErrNotAccepted) {
 		t.Errorf("Handle: %v, want ErrNotAccepted", err)
 	}
-	if err := e.EmitEvent(0, nil); !errors.Is(err, spec.ErrNotEmitted) {
+	if err := e.EmitEvent(0, nil); !errors.Is(err, specserver.ErrNotEmitted) {
 		t.Errorf("EmitEvent: %v, want ErrNotEmitted", err)
 	}
 	if err := s.OnWrite(func(context.Context, ecodef.State, uint32) error { return nil }); err != nil {

@@ -9,6 +9,7 @@ import (
 	fandef "thingfabric.dev/go-fabric/cluster/spec/fancontrol"
 	occdef "thingfabric.dev/go-fabric/cluster/spec/occupancysensing"
 	smokedef "thingfabric.dev/go-fabric/cluster/spec/smokecoalarm"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 )
 
@@ -92,7 +93,7 @@ func setUnset(initial map[uint32]any, id uint32, v any) {
 // it). An enum, a string, bytes and a struct get none.
 func fillSelectDefaults(def *spec.Cluster, srv contract.ClusterServer) {
 	l, ok := srv.(contract.ClusterAttributeLister)
-	setter, settable := srv.(spec.AttributeSetter)
+	setter, settable := srv.(specserver.AttributeSetter)
 	if !ok || !settable {
 		return
 	}

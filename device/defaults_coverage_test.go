@@ -13,7 +13,6 @@ import (
 	"thingfabric.dev/go-fabric/cluster/filter"
 	"thingfabric.dev/go-fabric/cluster/light"
 	"thingfabric.dev/go-fabric/cluster/lock"
-	"thingfabric.dev/go-fabric/cluster/spec"
 	acfdef "thingfabric.dev/go-fabric/cluster/spec/activatedcarbonfiltermonitoring"
 	bscdef "thingfabric.dev/go-fabric/cluster/spec/booleanstateconfiguration"
 	ccdef "thingfabric.dev/go-fabric/cluster/spec/colorcontrol"
@@ -26,6 +25,7 @@ import (
 	thermostatdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
 	tuidef "thingfabric.dev/go-fabric/cluster/spec/thermostatuserinterfaceconfiguration"
 	wcdef "thingfabric.dev/go-fabric/cluster/spec/windowcovering"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/cluster/thermo"
 	"thingfabric.dev/go-fabric/store"
 )
@@ -78,7 +78,7 @@ func TestColorControlDefaultTakesTheDeclaration(t *testing.T) {
 	t.Parallel()
 
 	b := defaultBuild{
-		def: ccdef.Definition, opts: spec.Options{Features: uint32(ccdef.FeatureColorTemperature | ccdef.FeatureXy)},
+		def: ccdef.Definition, opts: specserver.Selection{Features: uint32(ccdef.FeatureColorTemperature | ccdef.FeatureXy)},
 		sibling: noSiblings, initial: map[uint32]any{},
 		ports: ccdef.Declare{ColorTemperatureWriter: portColorTemperature{}, ColorWriter: portColor{}},
 	}
@@ -153,7 +153,7 @@ func TestWindowCoveringDefaultTakesTheDeclaration(t *testing.T) {
 
 	b := defaultBuild{
 		def: wcdef.Definition, sibling: noSiblings,
-		opts:  spec.Options{Features: uint32(wcdef.FeatureLift | wcdef.FeatureTilt | wcdef.FeaturePositionAwareLift | wcdef.FeaturePositionAwareTilt)},
+		opts:  specserver.Selection{Features: uint32(wcdef.FeatureLift | wcdef.FeatureTilt | wcdef.FeaturePositionAwareLift | wcdef.FeaturePositionAwareTilt)},
 		ports: wcdef.Declare{Mover: portMover{}},
 		initial: map[uint32]any{
 			wcdef.AttrType: uint8(wcdef.TypeTiltBlindLift), wcdef.AttrEndProductType: uint8(wcdef.EndProductTypeInteriorBlind),
@@ -183,7 +183,7 @@ func TestWindowCoveringDefaultTakesTheDeclaration(t *testing.T) {
 	moving := defaultBuild{
 		def: wcdef.Definition, sibling: noSiblings, transitions: true,
 		initial: map[uint32]any{wcdef.AttrType: uint8(wcdef.TypeTiltBlindLift), wcdef.AttrEndProductType: uint8(wcdef.EndProductTypeInteriorBlind)},
-		opts:    spec.Options{Features: uint32(wcdef.FeatureLift | wcdef.FeatureTilt | wcdef.FeaturePositionAwareLift | wcdef.FeaturePositionAwareTilt)},
+		opts:    specserver.Selection{Features: uint32(wcdef.FeatureLift | wcdef.FeatureTilt | wcdef.FeaturePositionAwareLift | wcdef.FeaturePositionAwareTilt)},
 	}
 	if _, err := selfHeldDefaults[wcdef.ClusterID](moving); err != nil {
 		t.Fatalf("with transitions: %v", err)
@@ -207,7 +207,7 @@ func TestThermostatDefaultTakesTheDeclaration(t *testing.T) {
 
 	b := defaultBuild{
 		def: thermostatdef.Definition, sibling: noSiblings,
-		opts: spec.Options{Features: thermo.ThermostatFeatureHEAT | thermo.ThermostatFeatureCOOL | thermo.ThermostatFeatureOCC},
+		opts: specserver.Selection{Features: thermo.ThermostatFeatureHEAT | thermo.ThermostatFeatureCOOL | thermo.ThermostatFeatureOCC},
 		ports: thermostatdef.Declare{
 			Sink: portSink{}, PresetStore: portPresets{},
 		},
@@ -243,7 +243,7 @@ func TestDoorLockDefaultTakesTheDeclaration(t *testing.T) {
 
 	b := defaultBuild{
 		def: doorlockdef.Definition, sibling: noSiblings, key: "test:lock", initial: map[uint32]any{},
-		opts:  spec.Options{Features: 0},
+		opts:  specserver.Selection{Features: 0},
 		ports: doorlockdef.Declare{StateSource: portLockState{}, AuthStore: portAuth{portSettings{}}},
 	}
 	srv, err := selfHeldDefaults[doorlockdef.ClusterID](b)
@@ -288,7 +288,7 @@ func TestTemperatureAlarmWithoutItsThresholds(t *testing.T) {
 
 	_, err := selfHeldDefaults[tadef.ClusterID](defaultBuild{
 		def: tadef.Definition, sibling: noSiblings, initial: map[uint32]any{},
-		opts:  spec.Options{Features: uint32(tadef.FeatureOverTemperature)},
+		opts:  specserver.Selection{Features: uint32(tadef.FeatureOverTemperature)},
 		ports: tadef.Declare{Delegate: portTempDelegate{}},
 	})
 	if !errors.Is(err, ErrSelectionNotServed) {
@@ -303,7 +303,7 @@ func TestBooleanStateConfigurationDefault(t *testing.T) {
 
 	b := defaultBuild{
 		def: bscdef.Definition, sibling: noSiblings, initial: map[uint32]any{},
-		opts:  spec.Options{Features: uint32(bscdef.FeatureVisual)},
+		opts:  specserver.Selection{Features: uint32(bscdef.FeatureVisual)},
 		ports: bscdef.Declare{Delegate: portBoolDelegate{}},
 	}
 	if _, err := selfHeldDefaults[bscdef.ClusterID](b); err != nil {
@@ -344,7 +344,7 @@ func TestFilterDefaultResetsAndReplacementProducts(t *testing.T) {
 	products := []hepadef.ReplacementProductStruct{{ProductIdentifierType: hepadef.ProductIdentifierTypeUpc, ProductIdentifierValue: "12345"}}
 	b := defaultBuild{
 		def: hepadef.Definition, sibling: noSiblings,
-		opts: spec.Options{
+		opts: specserver.Selection{
 			Features:   uint32(hepadef.FeatureCondition | hepadef.FeatureReplacementProductList),
 			Commands:   []uint32{hepadef.CmdResetCondition},
 			Attributes: []uint32{hepadef.AttrLastChangedTime},
@@ -374,7 +374,7 @@ func TestLaundryWasherControlsWithoutItsRinses(t *testing.T) {
 
 	_, err := selfHeldDefaults[washerdef.ClusterID](defaultBuild{
 		def: washerdef.Definition, sibling: noSiblings, initial: map[uint32]any{},
-		opts: spec.Options{Features: uint32(washerdef.FeatureRinse)},
+		opts: specserver.Selection{Features: uint32(washerdef.FeatureRinse)},
 	})
 	if !errors.Is(err, ErrSelectionNotServed) {
 		t.Errorf("RINSE without rinses: %v, want ErrSelectionNotServed", err)
@@ -405,7 +405,7 @@ func TestWindowCoveringDefaultUnknownPosition(t *testing.T) {
 	t.Parallel()
 	b := defaultBuild{
 		def: wcdef.Definition, sibling: noSiblings,
-		opts:    spec.Options{Features: uint32(wcdef.FeatureLift | wcdef.FeatureTilt | wcdef.FeaturePositionAwareLift | wcdef.FeaturePositionAwareTilt)},
+		opts:    specserver.Selection{Features: uint32(wcdef.FeatureLift | wcdef.FeatureTilt | wcdef.FeaturePositionAwareLift | wcdef.FeaturePositionAwareTilt)},
 		initial: map[uint32]any{wcdef.AttrType: uint8(wcdef.TypeTiltBlindLift), wcdef.AttrEndProductType: uint8(wcdef.EndProductTypeInteriorBlind)},
 	}
 	srv, err := selfHeldDefaults[wcdef.ClusterID](b)

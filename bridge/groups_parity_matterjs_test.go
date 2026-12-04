@@ -24,6 +24,7 @@ import (
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	gkmdef "thingfabric.dev/go-fabric/cluster/spec/groupkeymanagement"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -122,7 +123,7 @@ func decodeCommandFields(t *testing.T, cluster, command uint32, raw string) any 
 	if err != nil {
 		t.Fatalf("commandFieldsReader: %v", err)
 	}
-	_, served := spec.SplitHandForm(got) // the server's form
+	_, served := specserver.SplitHandForm(got) // the server's form
 	return served
 }
 

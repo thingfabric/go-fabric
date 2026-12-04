@@ -18,6 +18,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/parity"
 	"thingfabric.dev/go-fabric/schema"
 
@@ -386,7 +387,7 @@ func TestCheckFindsAPathWithoutARowOrAWalkCase(t *testing.T) {
 	}
 }
 
-// TestGeneratedDefinitionsDeclareTheTablesScope: the scope spec.Instance
+// TestGeneratedDefinitionsDeclareTheTablesScope: the scope specserver.Elements
 // declares from a generated definition (contract.FabricScopeDeclarer) is
 // the generated table's for every attribute of every cluster the table
 // holds, so a vendor definition built the same way is scoped by the same
@@ -408,10 +409,10 @@ func TestGeneratedDefinitionsDeclareTheTablesScope(t *testing.T) {
 			return ok
 		})
 		// The declaration reads the definition alone; a feature selection
-		// that spec.New accepts is all it needs.
-		inst, err := spec.New(def, spec.Options{})
+		// that specserver.New accepts is all it needs.
+		inst, err := specserver.NewElements(def, specserver.Selection{})
 		if err != nil {
-			inst, err = spec.New(def, spec.Options{Features: def.FeatureMask()})
+			inst, err = specserver.NewElements(def, specserver.Selection{Features: def.FeatureMask()})
 		}
 		if err != nil {
 			if scoped {

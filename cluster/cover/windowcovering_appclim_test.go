@@ -12,8 +12,8 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/cluster/cover"
-	"thingfabric.dev/go-fabric/cluster/spec"
 	wcdef "thingfabric.dev/go-fabric/cluster/spec/windowcovering"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 )
 
@@ -96,8 +96,8 @@ func TestNewRefusesAnInitialPositionAboveTheRange(t *testing.T) {
 		{FeatureMap: 0b101, InitialPositionPercent100ths: 12000},
 		{Type: 7, EndProductType: 9, FeatureMap: 0b10010, InitialTiltPositionPercent100ths: 10001}, // tilt only
 	} {
-		if _, err := cover.New(cfg); !errors.Is(err, spec.ErrInvalidValue) {
-			t.Errorf("New(%+v) = %v, want spec.ErrInvalidValue", cfg, err)
+		if _, err := cover.New(cfg); !errors.Is(err, specserver.ErrInvalidValue) {
+			t.Errorf("New(%+v) = %v, want specserver.ErrInvalidValue", cfg, err)
 		}
 	}
 	// Without the position-aware feature, or with an unknown position, the

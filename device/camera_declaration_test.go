@@ -8,10 +8,10 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/camera"
-	"thingfabric.dev/go-fabric/cluster/spec"
 	avdef "thingfabric.dev/go-fabric/cluster/spec/cameraavsettingsuserlevelmanagement"
 	chimedef "thingfabric.dev/go-fabric/cluster/spec/chime"
 	wrdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportrequestor"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/device"
 )
 
@@ -92,7 +92,7 @@ func TestChimeServesTheKitChimeWithItsPort(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, ok := plain.Chime().Underlying().(*spec.Server); !ok {
+	if _, ok := plain.Chime().Underlying().(*specserver.Server); !ok {
 		t.Fatalf("Chime without a port is %T", plain.Chime().Underlying())
 	}
 }

@@ -6,28 +6,28 @@ package energy
 import (
 	"fmt"
 
-	"thingfabric.dev/go-fabric/cluster/spec"
 	ct "thingfabric.dev/go-fabric/cluster/spec/commoditytariff"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 )
 
 // The typed server's optional interfaces: Handle, Emit and SetBeforeWrite
-// come from the embedded [spec.SelfHeld]; SetAttributes is a tariff
+// come from the embedded [specserver.SelfHeld]; SetAttributes is a tariff
 // update's.
 var (
-	_ spec.AttributeSetter     = (*CommodityTariffServer)(nil)
-	_ spec.CommandRegistrar    = (*CommodityTariffServer)(nil)
-	_ spec.EventEmitting       = (*CommodityTariffServer)(nil)
-	_ spec.BeforeWriteSetter   = (*CommodityTariffServer)(nil)
-	_ contract.ClusterQuiescer = (*CommodityTariffServer)(nil)
+	_ specserver.AttributeSetter   = (*CommodityTariffServer)(nil)
+	_ specserver.CommandRegistrar  = (*CommodityTariffServer)(nil)
+	_ specserver.EventEmitting     = (*CommodityTariffServer)(nil)
+	_ specserver.BeforeWriteSetter = (*CommodityTariffServer)(nil)
+	_ contract.ClusterQuiescer     = (*CommodityTariffServer)(nil)
 )
 
-// SetAttributes implements [spec.AttributeSetter]: the host's tariff, as
+// SetAttributes implements [specserver.AttributeSetter]: the host's tariff, as
 // one [CommodityTariffServer.UpdateTariff] of the eleven tariff
 // attributes the values carry — validated as a whole, refused as a whole.
 // Every one of them null is [CommodityTariffServer.ClearTariff]. The
 // current and next day, day entry and tariff components are derived from
-// the tariff and the clock ([spec.ErrNotHeld]).
+// the tariff and the clock ([specserver.ErrNotHeld]).
 func (s *CommodityTariffServer) SetAttributes(values map[uint32]any) error {
 	var t Tariff
 	null := 0
@@ -91,7 +91,7 @@ func (t *Tariff) set(id uint32, v any) error {
 	case ct.AttrCalendarPeriods:
 		t.CalendarPeriods, _ = listOf[TariffCalendarPeriod](v)
 	default:
-		return fmt.Errorf("%w: energy: CommodityTariff attribute 0x%04X is derived from the tariff", spec.ErrNotHeld, id)
+		return fmt.Errorf("%w: energy: CommodityTariff attribute 0x%04X is derived from the tariff", specserver.ErrNotHeld, id)
 	}
 	return nil
 }

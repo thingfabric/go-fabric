@@ -7,8 +7,8 @@ import (
 	"context"
 	"fmt"
 
-	"thingfabric.dev/go-fabric/cluster/spec"
 	keypaddef "thingfabric.dev/go-fabric/cluster/spec/keypadinput"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 )
 
 // Keypad is the KeypadInput host port (the generated [keypaddef.Keypad],
@@ -31,7 +31,7 @@ type KeypadConfig struct {
 // KeypadServer is a KeypadInput (0x0509) server; the cluster has no
 // attributes beyond the globals.
 type KeypadServer struct {
-	*spec.Server
+	*specserver.Server
 }
 
 // NewKeypad builds a KeypadInput server over cfg.Port.
@@ -44,8 +44,8 @@ func NewKeypad(cfg KeypadConfig) (*KeypadServer, error) {
 	handle(h, keypaddef.CmdSendKey, func(ctx context.Context, req keypaddef.SendKeyRequest) (any, error) {
 		return port.SendKey(ctx, req)
 	})
-	srv, err := newServer(keypaddef.Definition, spec.Options{Features: uint32(cfg.Features)},
-		spec.ServerConfig{Handlers: h})
+	srv, err := newServer(keypaddef.Definition, specserver.Selection{Features: uint32(cfg.Features)},
+		specserver.Config{Handlers: h})
 	if err != nil {
 		return nil, fmt.Errorf("media: KeypadInput: %w", err)
 	}

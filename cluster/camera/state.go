@@ -7,7 +7,7 @@ import (
 	"context"
 	"sync"
 
-	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 )
 
 // serial runs a command handler under op: a server's commands, and the
@@ -17,7 +17,7 @@ import (
 // pass a bound or a state check that only one of them may (review II,
 // R2-P6-conc-1609). The host's methods never take op: a port may call
 // them while a command waits on it.
-func serial(op sync.Locker, fn spec.CommandHandler) spec.CommandHandler {
+func serial(op sync.Locker, fn specserver.CommandHandler) specserver.CommandHandler {
 	return func(ctx context.Context, fields any) (any, error) {
 		op.Lock()
 		defer op.Unlock()

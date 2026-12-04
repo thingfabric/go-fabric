@@ -9,28 +9,28 @@ import (
 	"maps"
 	"slices"
 
-	"thingfabric.dev/go-fabric/cluster/spec"
 	tc "thingfabric.dev/go-fabric/cluster/spec/temperaturecontrol"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 )
 
-// The typed server's optional interfaces: Handle ([spec.SelfHeld]), Emit
-// ([spec.Events]) and SetBeforeWrite ([spec.WriteVeto]); SetAttributes is
+// The typed server's optional interfaces: Handle ([specserver.SelfHeld]), Emit
+// ([specserver.Events]) and SetBeforeWrite ([specserver.WriteVeto]); SetAttributes is
 // the setters'.
 var (
-	_ spec.AttributeSetter   = (*TemperatureControlServer)(nil)
-	_ spec.CommandRegistrar  = (*TemperatureControlServer)(nil)
-	_ spec.EventEmitting     = (*TemperatureControlServer)(nil)
-	_ spec.BeforeWriteSetter = (*TemperatureControlServer)(nil)
+	_ specserver.AttributeSetter   = (*TemperatureControlServer)(nil)
+	_ specserver.CommandRegistrar  = (*TemperatureControlServer)(nil)
+	_ specserver.EventEmitting     = (*TemperatureControlServer)(nil)
+	_ specserver.BeforeWriteSetter = (*TemperatureControlServer)(nil)
 )
 
-// SetAttributes implements [spec.AttributeSetter]: the device's own
+// SetAttributes implements [specserver.AttributeSetter]: the device's own
 // change, all or nothing — TemperatureSetpoint
 // ([TemperatureControlServer.SetTemperatureSetpoint], TN) and
 // SelectedTemperatureLevel
 // ([TemperatureControlServer.SetSelectedTemperatureLevel], TL), each
 // checked against the cluster's rules before either is applied. The
 // limits, Step and SupportedTemperatureLevels are the configuration's
-// ([spec.ErrNotHeld]).
+// ([specserver.ErrNotHeld]).
 func (s *TemperatureControlServer) SetAttributes(values map[uint32]any) error {
 	var apply []func() error
 	for _, id := range slices.Sorted(maps.Keys(values)) {
@@ -52,7 +52,7 @@ func (s *TemperatureControlServer) SetAttributes(values map[uint32]any) error {
 			}
 			apply = append(apply, func() error { return s.SetSelectedTemperatureLevel(l) })
 		default:
-			return fmt.Errorf("%w: thermo: TemperatureControl attribute 0x%04X is the configuration's", spec.ErrNotHeld, id)
+			return fmt.Errorf("%w: thermo: TemperatureControl attribute 0x%04X is the configuration's", specserver.ErrNotHeld, id)
 		}
 	}
 	for _, fn := range apply {
@@ -63,18 +63,18 @@ func (s *TemperatureControlServer) SetAttributes(values map[uint32]any) error {
 	return nil
 }
 
-// Handle implements [spec.CommandRegistrar] ([spec.SelfHeld.Handle]).
-func (s *TemperatureControlServer) Handle(cmdID uint32, fn spec.CommandHandler) error {
+// Handle implements [specserver.CommandRegistrar] ([specserver.SelfHeld.Handle]).
+func (s *TemperatureControlServer) Handle(cmdID uint32, fn specserver.CommandHandler) error {
 	return s.held.Handle(cmdID, fn)
 }
 
-// EmitEvent implements [spec.EventEmitting]. TemperatureControl defines no event, so
-// every event is refused with [spec.ErrNotEmitted].
+// EmitEvent implements [specserver.EventEmitting]. TemperatureControl defines no event, so
+// every event is refused with [specserver.ErrNotEmitted].
 func (s *TemperatureControlServer) EmitEvent(eventID uint32, data any) error {
-	return s.events.EmitEvent(s.Instance, eventID, data)
+	return s.events.EmitEvent(s.Elements, eventID, data)
 }
 
-// SetBeforeWrite implements [spec.BeforeWriteSetter] ([spec.WriteVeto]).
+// SetBeforeWrite implements [specserver.BeforeWriteSetter] ([specserver.WriteVeto]).
 func (s *TemperatureControlServer) SetBeforeWrite(fn func(ctx context.Context, attrID uint32, value any) error) {
 	s.veto.Set(fn)
 }

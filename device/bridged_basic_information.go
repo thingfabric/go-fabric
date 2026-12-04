@@ -10,8 +10,8 @@ import (
 	"slices"
 	"strings"
 
-	"thingfabric.dev/go-fabric/cluster/spec"
 	bdbidef "thingfabric.dev/go-fabric/cluster/spec/bridgeddevicebasicinformation"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 )
 
 // bridgedInfoAssembler are the BridgedDeviceBasicInformation attributes a
@@ -31,7 +31,7 @@ var bridgedInfoAssembler = []uint32{
 // everything else a declaration carries — Features, HostServer, OnWrite,
 // a handler, extra elements — is refused, as is an attribute the assembler
 // or [Device.SetReachable] owns (review II, R2-P5-apidev-02, decision 143).
-func (s *settings) declareBridgedBasicInformation(d Declaration, decl spec.ClusterDeclaration) error {
+func (s *settings) declareBridgedBasicInformation(d Declaration, decl specserver.ClusterDeclaration) error {
 	var o bdbidef.Declare
 	switch v := d.(type) {
 	case bdbidef.Declare:
@@ -59,13 +59,13 @@ func (s *settings) declareBridgedBasicInformation(d Declaration, decl spec.Clust
 
 // checkBridgedInfoValue holds a stated BridgedDeviceBasicInformation value
 // to the generated definition's type and constraint — the check a
-// controller's write of the attribute meets (spec.CheckWritten) — and
+// controller's write of the attribute meets (specserver.CheckWrite) — and
 // refuses one beyond it with ErrConfiguration, naming the attribute: the
 // assembler serves a stated value as stated, so one the device could
 // not serve within its constraint is refused here rather than served
 // over-long or cut (R2-P6-wire-2502, decision 201).
 func checkBridgedInfoValue(id uint32, v any) error {
-	if err := spec.CheckWritten(bdbidef.Definition, 0, id, v, nil); err != nil {
+	if err := specserver.CheckWrite(bdbidef.Definition, 0, id, v, nil); err != nil {
 		name := bdbidef.Definition.Attribute(id).Name
 		return fmt.Errorf("%w: BridgedDeviceBasicInformation %s (0x%04X): %w", ErrConfiguration, name, id, err)
 	}
@@ -78,7 +78,7 @@ func checkBridgedInfoValue(id uint32, v any) error {
 // serves as its VendorName ([checkBridgedInfoValue]).
 func checkBridgedInfoOptions(opts Options, p *bdbidef.Patch) error {
 	if opts.Vendor != "" {
-		if err := spec.CheckWritten(bdbidef.Definition, 0, bdbidef.AttrVendorName, opts.Vendor, nil); err != nil {
+		if err := specserver.CheckWrite(bdbidef.Definition, 0, bdbidef.AttrVendorName, opts.Vendor, nil); err != nil {
 			return fmt.Errorf("%w: Options.Vendor, served as BridgedDeviceBasicInformation VendorName: %w", ErrConfiguration, err)
 		}
 	}

@@ -13,6 +13,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	avdef "thingfabric.dev/go-fabric/cluster/spec/cameraavsettingsuserlevelmanagement"
 	wpdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportprovider"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -26,7 +27,7 @@ func TestAvSettingsPresetsHeldToMaxPresets(t *testing.T) {
 	a := newAvSettings(t, func(c *camera.AvSettingsConfig) { c.MaxPresets = 2 })
 	at := camera.MPTZ{Pan: ptr(int16(0)), Tilt: ptr(int16(0)), Zoom: ptr(uint8(1))}
 	three := []camera.MPTZPreset{{PresetId: 1, Name: "a", Settings: at}, {PresetId: 2, Name: "b", Settings: at}, {PresetId: 3, Name: "c", Settings: at}}
-	if err := a.SetAttributes(map[uint32]any{avdef.AttrMptzPresets: three}); !errors.Is(err, spec.ErrInvalidValue) {
+	if err := a.SetAttributes(map[uint32]any{avdef.AttrMptzPresets: three}); !errors.Is(err, specserver.ErrInvalidValue) {
 		t.Errorf("3 presets with MaxPresets 2: %v, want ErrInvalidValue", err)
 	}
 	if n := len(a.Presets()); n != 0 {

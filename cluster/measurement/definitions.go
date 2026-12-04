@@ -17,6 +17,7 @@ import (
 	prsdef "thingfabric.dev/go-fabric/cluster/spec/pressuremeasurement"
 	rhdef "thingfabric.dev/go-fabric/cluster/spec/relativehumiditymeasurement"
 	tmpdef "thingfabric.dev/go-fabric/cluster/spec/temperaturemeasurement"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -29,49 +30,49 @@ import (
 // the servers.
 var (
 	// Tolerance (0x3, "O") is served as 0 by every single-value cluster.
-	tempInst        = mustInstance(tmpdef.Definition, spec.Options{Attributes: []uint32{tmpdef.AttrTolerance}})
-	humidityInst    = mustInstance(rhdef.Definition, spec.Options{Attributes: []uint32{rhdef.AttrTolerance}})
-	illuminanceInst = mustInstance(illdef.Definition, spec.Options{Attributes: []uint32{illdef.AttrTolerance}})
-	pressureInst    = mustInstance(prsdef.Definition, spec.Options{Attributes: []uint32{prsdef.AttrTolerance}})
-	flowInst        = mustInstance(flowdef.Definition, spec.Options{Attributes: []uint32{flowdef.AttrTolerance}})
+	tempInst        = mustInstance(tmpdef.Definition, specserver.Selection{Attributes: []uint32{tmpdef.AttrTolerance}})
+	humidityInst    = mustInstance(rhdef.Definition, specserver.Selection{Attributes: []uint32{rhdef.AttrTolerance}})
+	illuminanceInst = mustInstance(illdef.Definition, specserver.Selection{Attributes: []uint32{illdef.AttrTolerance}})
+	pressureInst    = mustInstance(prsdef.Definition, specserver.Selection{Attributes: []uint32{prsdef.AttrTolerance}})
+	flowInst        = mustInstance(flowdef.Definition, specserver.Selection{Attributes: []uint32{flowdef.AttrTolerance}})
 
 	// CHGEVENT: the StateChange event is emitted on every StateValue
 	// change, the feature matter.js BooleanStateServer enables by
 	// default; it makes the event mandatory.
-	booleanStateInst = mustInstance(booldef.Definition, spec.Options{Features: uint32(booldef.FeatureChangeEvent)})
+	booleanStateInst = mustInstance(booldef.Definition, specserver.Selection{Features: uint32(booldef.FeatureChangeEvent)})
 
 	// BAT; BatPercentRemaining ("[BAT]") only with a percentage source.
-	powerSourceInst      = mustInstance(psdef.Definition, spec.Options{Features: pwrFeatureBAT})
-	powerSourceFloatInst = mustInstance(psdef.Definition, spec.Options{Features: pwrFeatureBAT, Attributes: []uint32{psdef.AttrBatPercentRemaining}})
+	powerSourceInst      = mustInstance(psdef.Definition, specserver.Selection{Features: pwrFeatureBAT})
+	powerSourceFloatInst = mustInstance(psdef.Definition, specserver.Selection{Features: pwrFeatureBAT, Attributes: []uint32{psdef.AttrBatPercentRemaining}})
 	// WIRED: a mains-powered device's source (contract.PowerSourceSelection).
-	powerSourceWiredInst = mustInstance(psdef.Definition, spec.Options{Features: uint32(psdef.FeatureWired)})
+	powerSourceWiredInst = mustInstance(psdef.Definition, specserver.Selection{Features: uint32(psdef.FeatureWired)})
 
 	// NODE: the cluster's whole surface is its globals.
-	powerTopologyInst = mustInstance(ptdef.Definition, spec.Options{Features: powerTopologyFeatureNode})
+	powerTopologyInst = mustInstance(ptdef.Definition, specserver.Selection{Features: powerTopologyFeatureNode})
 
 	// ALTC with the optional Voltage and ActiveCurrent and the "[ALTC]"
 	// Frequency, which read as null without a readings surface.
-	electricalPowerInst = mustInstance(epmdef.Definition, spec.Options{
+	electricalPowerInst = mustInstance(epmdef.Definition, specserver.Selection{
 		Features:   elPwrFeatureAltC,
 		Attributes: []uint32{epmdef.AttrVoltage, epmdef.AttrActiveCurrent, epmdef.AttrFrequency},
 	})
 
 	// DIRC, a direct-current meter's (contract.ElectricalCurrentSource):
 	// Voltage and ActiveCurrent; Frequency is "[ALTC]".
-	electricalPowerInstDC = mustInstance(epmdef.Definition, spec.Options{
+	electricalPowerInstDC = mustInstance(epmdef.Definition, specserver.Selection{
 		Features:   elPwrFeatureDirC,
 		Attributes: []uint32{epmdef.AttrVoltage, epmdef.AttrActiveCurrent},
 	})
 
 	// IMPE | CUME: Accuracy and CumulativeEnergyImported.
-	electricalEnergyInst = mustInstance(eemdef.Definition, spec.Options{Features: elEnFeatureIMPE | elEnFeatureCUME})
+	electricalEnergyInst = mustInstance(eemdef.Definition, specserver.Selection{Features: elEnFeatureIMPE | elEnFeatureCUME})
 )
 
 // mustInstance binds a definition to a server's fixed selection. The
 // selections are constants of this package, so an error is a programming
 // error the package's tests catch at init.
-func mustInstance(def *spec.Cluster, opts spec.Options) *spec.Instance {
-	inst, err := spec.New(def, opts)
+func mustInstance(def *spec.Cluster, opts specserver.Selection) *specserver.Elements {
+	inst, err := specserver.NewElements(def, opts)
 	if err != nil {
 		panic(fmt.Sprintf("measurement: %v", err))
 	}
@@ -90,7 +91,7 @@ func (e writeRefusal) Unwrap() []error { return []error{e.err, errReadOnly} }
 // refuseWrite answers a write to a measurement cluster. Every attribute
 // these servers serve carries access "R V", so the definition refuses
 // every write.
-func refuseWrite(inst *spec.Instance, attrID uint32, value any) error {
+func refuseWrite(inst *specserver.Elements, attrID uint32, value any) error {
 	if _, err := inst.ValidateWrite(attrID, value, nil); err != nil {
 		return writeRefusal{err}
 	}

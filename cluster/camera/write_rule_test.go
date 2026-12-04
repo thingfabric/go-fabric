@@ -12,7 +12,7 @@ import (
 )
 
 // TestAvStreamViewportRuleSurvivesHostVeto: the server's own Viewport rule
-// (spec.ServerConfig.WriteRule) refuses a 4:3 viewport on a 16:9 sensor
+// (specserver.Config.WriteRule) refuses a 4:3 viewport on a 16:9 sensor
 // before a host installs a veto, with a host veto that lets everything
 // through, and after the host removes its veto — the host's OnWrite
 // replaces only the host's veto (R2-P5-apispec-01).

@@ -8,25 +8,25 @@ import (
 	"maps"
 	"slices"
 
-	"thingfabric.dev/go-fabric/cluster/spec"
 	swdef "thingfabric.dev/go-fabric/cluster/spec/switchcluster"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 )
 
 // The typed server's optional interfaces: Handle, Emit and SetBeforeWrite
 // are the embedded store's; SetAttributes runs the press logic.
 var (
-	_ spec.AttributeSetter   = (*Server)(nil)
-	_ spec.CommandRegistrar  = (*Server)(nil)
-	_ spec.EventEmitting     = (*Server)(nil)
-	_ spec.BeforeWriteSetter = (*Server)(nil)
+	_ specserver.AttributeSetter   = (*Server)(nil)
+	_ specserver.CommandRegistrar  = (*Server)(nil)
+	_ specserver.EventEmitting     = (*Server)(nil)
+	_ specserver.BeforeWriteSetter = (*Server)(nil)
 )
 
-// SetAttributes implements [spec.AttributeSetter]: CurrentPosition is the
+// SetAttributes implements [specserver.AttributeSetter]: CurrentPosition is the
 // host's write of the position it debounced itself
 // ([Server.SetCurrentPosition] — matter.js's write of
 // state.currentPosition, which the press logic and its events follow,
 // SwitchServer.ts:177-190); NumberOfPositions and MultiPressMax are the
-// configuration's ([spec.ErrNotHeld]).
+// configuration's ([specserver.ErrNotHeld]).
 func (s *Server) SetAttributes(values map[uint32]any) error {
 	var position uint8
 	set := false
@@ -36,7 +36,7 @@ func (s *Server) SetAttributes(values map[uint32]any) error {
 			return err
 		}
 		if id != swdef.AttrCurrentPosition {
-			return fmt.Errorf("%w: switch: attribute 0x%04X is the configuration's", spec.ErrNotHeld, id)
+			return fmt.Errorf("%w: switch: attribute 0x%04X is the configuration's", specserver.ErrNotHeld, id)
 		}
 		position, _ = v.(uint8)
 		set = true

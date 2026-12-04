@@ -17,6 +17,7 @@ import (
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	commctrldef "thingfabric.dev/go-fabric/cluster/spec/commissionercontrol"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/secure/setup"
 	"thingfabric.dev/go-fabric/secure/spake2"
@@ -176,7 +177,7 @@ const (
 //     the ReverseCommissioner (CCC:217-226), the state reset after it
 //     (CCD:200-201).
 type CommissionerControl struct {
-	*spec.Server
+	*specserver.Server
 
 	cfg  CommissionerControlConfig
 	log  *slog.Logger
@@ -216,13 +217,13 @@ func NewCommissionerControl(cfg CommissionerControlConfig) (*CommissionerControl
 		c.rand = rand.Reader
 	}
 	c.ctx, c.cancel = context.WithCancel(context.Background())
-	handlers := map[uint32]spec.CommandHandler{
+	handlers := map[uint32]specserver.CommandHandler{
 		commctrldef.CmdRequestCommissioningApproval: c.requestCommissioningApproval,
 		commctrldef.CmdCommissionNode:               c.commissionNode,
 	}
-	srv, err := spec.NewServer(commctrldef.Definition, spec.Options{
+	srv, err := specserver.New(commctrldef.Definition, specserver.Selection{
 		Commands: []uint32{commctrldef.CmdRequestCommissioningApproval, commctrldef.CmdCommissionNode},
-	}, spec.ServerConfig{
+	}, specserver.Config{
 		Handlers: handlers,
 		Initial:  map[uint32]any{commctrldef.AttrSupportedDeviceCategories: cfg.SupportedDeviceCategories},
 	})
@@ -354,7 +355,7 @@ func (c *CommissionerControl) approve(request CommissioningApprovalRequest) {
 	c.log.Info("matter.commissioner_control.approval_result", slog.Uint64("request_id", request.RequestID), slog.Int("status", int(status)))
 	if err := c.EmitEvent(commctrldef.EventCommissioningRequestResult, commctrldef.CommissioningRequestResultEvent{
 		RequestId: request.RequestID, ClientNodeId: request.ClientNodeID, StatusCode: status, FabricIndex: request.FabricIndex,
-	}); err != nil && !errors.Is(err, spec.ErrNotMounted) { // not in the topology: no event log
+	}); err != nil && !errors.Is(err, specserver.ErrNotMounted) { // not in the topology: no event log
 		c.log.Warn("matter.commissioner_control.event_failed", slog.Any("err", err))
 	}
 }

@@ -11,8 +11,8 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/boolcfg"
-	"thingfabric.dev/go-fabric/cluster/spec"
 	def "thingfabric.dev/go-fabric/cluster/spec/booleanstateconfiguration"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
 )
@@ -468,7 +468,7 @@ func TestNotificationsAndVersion(t *testing.T) {
 	if !slices.Equal(seen, []uint32{def.AttrAlarmsActive}) || srv.MatterDataVersion() == before {
 		t.Errorf("notified %v, version %d → %d", seen, before, srv.MatterDataVersion())
 	}
-	if _, err := spec.New(def.Definition, spec.Options{}); err != nil {
+	if _, err := specserver.NewElements(def.Definition, specserver.Selection{}); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -486,13 +486,13 @@ func TestDelegateStatusPassesThrough(t *testing.T) {
 		t.Fatal(err)
 	}
 	d.err = contract.StatusError{Status: uint8(im.StatusBusy), Message: "calibrating"}
-	if err := srv.MatterWrite(ctx, def.AttrCurrentSensitivityLevel, uint64(2)); spec.StatusOf(err) != im.StatusBusy {
+	if err := srv.MatterWrite(ctx, def.AttrCurrentSensitivityLevel, uint64(2)); specserver.StatusOf(err) != im.StatusBusy {
 		t.Errorf("CurrentSensitivityLevel write refused with a host status answered %v, want BUSY", err)
 	}
-	if _, err := srv.MatterInvoke(ctx, def.CmdSuppressAlarm, def.SuppressAlarmRequest{AlarmsToSuppress: boolcfg.AlarmVisual}); spec.StatusOf(err) != im.StatusBusy {
+	if _, err := srv.MatterInvoke(ctx, def.CmdSuppressAlarm, def.SuppressAlarmRequest{AlarmsToSuppress: boolcfg.AlarmVisual}); specserver.StatusOf(err) != im.StatusBusy {
 		t.Errorf("SuppressAlarm refused with a host status answered %v, want BUSY", err)
 	}
-	if _, err := srv.MatterInvoke(ctx, def.CmdEnableDisableAlarm, def.EnableDisableAlarmRequest{AlarmsToEnableDisable: boolcfg.AlarmAudible}); spec.StatusOf(err) != im.StatusBusy {
+	if _, err := srv.MatterInvoke(ctx, def.CmdEnableDisableAlarm, def.EnableDisableAlarmRequest{AlarmsToEnableDisable: boolcfg.AlarmAudible}); specserver.StatusOf(err) != im.StatusBusy {
 		t.Errorf("EnableDisableAlarm refused with a host status answered %v, want BUSY", err)
 	}
 }

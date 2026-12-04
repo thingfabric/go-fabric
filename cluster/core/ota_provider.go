@@ -18,8 +18,8 @@ import (
 
 	"thingfabric.dev/go-fabric/bdx"
 	"thingfabric.dev/go-fabric/clock"
-	"thingfabric.dev/go-fabric/cluster/spec"
 	provdef "thingfabric.dev/go-fabric/cluster/spec/otasoftwareupdateprovider"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/caseauth"
@@ -42,7 +42,7 @@ import (
 // peer's BasicInformation validation of SoftwareUpdateManager.updateExistsFor
 // are the image source's to do, or not.
 type OTAProvider struct {
-	*spec.Server
+	*specserver.Server
 
 	cfg     OTAProviderConfig
 	mgr     OTAUpdateManager
@@ -279,7 +279,7 @@ var errOTAManagerHooks = errors.New("core: OTA provider with a Manager takes no 
 
 // otaProviderInst is the definition the provider serves: no attribute but
 // the globals, the three commands and their responses.
-var otaProviderInst = mustInstance(provdef.Definition, spec.Options{})
+var otaProviderInst = mustInstance(provdef.Definition, specserver.Selection{})
 
 // NewOTAProvider builds the provider.
 func NewOTAProvider(cfg OTAProviderConfig) (*OTAProvider, error) {
@@ -308,7 +308,7 @@ func NewOTAProvider(cfg OTAProviderConfig) (*OTAProvider, error) {
 		})
 	}
 	p := &OTAProvider{cfg: cfg, mgr: mgr, logger: logger, storage: &otaImageStorage{source: cfg.ImageSource}}
-	srv, err := spec.NewServer(provdef.Definition, spec.Options{}, spec.ServerConfig{Handlers: map[uint32]spec.CommandHandler{
+	srv, err := specserver.New(provdef.Definition, specserver.Selection{}, specserver.Config{Handlers: map[uint32]specserver.CommandHandler{
 		provdef.CmdQueryImage: func(ctx context.Context, fields any) (any, error) {
 			req, err := fieldsAs[provdef.QueryImageRequest](fields)
 			if err != nil {

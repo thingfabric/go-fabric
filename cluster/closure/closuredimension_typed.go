@@ -8,28 +8,28 @@ import (
 	"maps"
 	"slices"
 
-	"thingfabric.dev/go-fabric/cluster/spec"
 	cd "thingfabric.dev/go-fabric/cluster/spec/closuredimension"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 )
 
-// The typed server's optional interfaces: Handle ([spec.SelfHeld]), Emit
-// ([spec.Events]) and SetBeforeWrite ([spec.WriteVeto]); SetAttributes is
+// The typed server's optional interfaces: Handle ([specserver.SelfHeld]), Emit
+// ([specserver.Events]) and SetBeforeWrite ([specserver.WriteVeto]); SetAttributes is
 // the setters'.
 var (
-	_ spec.AttributeSetter   = (*DimensionServer)(nil)
-	_ spec.CommandRegistrar  = (*DimensionServer)(nil)
-	_ spec.EventEmitting     = (*DimensionServer)(nil)
-	_ spec.BeforeWriteSetter = (*DimensionServer)(nil)
+	_ specserver.AttributeSetter   = (*DimensionServer)(nil)
+	_ specserver.CommandRegistrar  = (*DimensionServer)(nil)
+	_ specserver.EventEmitting     = (*DimensionServer)(nil)
+	_ specserver.BeforeWriteSetter = (*DimensionServer)(nil)
 )
 
-// SetAttributes implements [spec.AttributeSetter]: the device's own
+// SetAttributes implements [specserver.AttributeSetter]: the device's own
 // report, all or nothing — every value is checked against the definition
 // and the rules of its setter before any is applied: CurrentState
 // ([DimensionServer.SetCurrentState], with its quiet reporting),
 // TargetState ([DimensionServer.SetTargetState]), UnitRange
 // ([DimensionServer.SetUnitRange]) and LimitRange
 // ([DimensionServer.SetLimitRange]). The other attributes are the
-// configuration's ([spec.ErrNotHeld]).
+// configuration's ([specserver.ErrNotHeld]).
 func (s *DimensionServer) SetAttributes(values map[uint32]any) error {
 	var apply []func() error
 	for _, id := range slices.Sorted(maps.Keys(values)) {
@@ -41,7 +41,7 @@ func (s *DimensionServer) SetAttributes(values map[uint32]any) error {
 		case cd.AttrCurrentState, cd.AttrTargetState:
 			st, ok := optionalStruct[DimensionState](v)
 			if !ok {
-				return fmt.Errorf("%w: closure: attribute 0x%04X %T", spec.ErrInvalidValue, id, v)
+				return fmt.Errorf("%w: closure: attribute 0x%04X %T", specserver.ErrInvalidValue, id, v)
 			}
 			if st != nil {
 				if err := s.checkState(*st, id == cd.AttrTargetState); err != nil {
@@ -56,7 +56,7 @@ func (s *DimensionServer) SetAttributes(values map[uint32]any) error {
 		case cd.AttrUnitRange:
 			r, ok := optionalStruct[UnitRange](v)
 			if !ok {
-				return fmt.Errorf("%w: closure: UnitRange %T", spec.ErrInvalidValue, v)
+				return fmt.Errorf("%w: closure: UnitRange %T", specserver.ErrInvalidValue, v)
 			}
 			if err := s.checkUnitRange(r); err != nil {
 				return err
@@ -65,14 +65,14 @@ func (s *DimensionServer) SetAttributes(values map[uint32]any) error {
 		case cd.AttrLimitRange:
 			r, ok := structValue[LimitRange](v)
 			if !ok {
-				return fmt.Errorf("%w: closure: LimitRange %T", spec.ErrInvalidValue, v)
+				return fmt.Errorf("%w: closure: LimitRange %T", specserver.ErrInvalidValue, v)
 			}
 			if err := s.checkLimitRange(r); err != nil {
 				return err
 			}
 			apply = append(apply, func() error { return s.SetLimitRange(r) })
 		default:
-			return fmt.Errorf("%w: closure: attribute 0x%04X is the configuration's", spec.ErrNotHeld, id)
+			return fmt.Errorf("%w: closure: attribute 0x%04X is the configuration's", specserver.ErrNotHeld, id)
 		}
 	}
 	for _, fn := range apply {

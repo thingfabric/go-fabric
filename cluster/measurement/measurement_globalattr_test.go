@@ -12,8 +12,8 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/measurement"
-	"thingfabric.dev/go-fabric/cluster/spec"
 	epmdef "thingfabric.dev/go-fabric/cluster/spec/electricalpowermeasurement"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
 )
@@ -334,8 +334,8 @@ func TestOccupancySensingServer_MatterInvoke_Rejected(t *testing.T) {
 	t.Parallel()
 	s := measurement.NewOccupancySensingServer(fakeBool{class: contract.MeasurementOccupancy, val: true, obs: true})
 	_, err := s.MatterInvoke(context.Background(), 0x00, nil)
-	if spec.StatusOf(err) != im.StatusUnsupportedCommand {
-		t.Errorf("MatterInvoke: status %v (%v), want %v", spec.StatusOf(err), err, im.StatusUnsupportedCommand)
+	if specserver.StatusOf(err) != im.StatusUnsupportedCommand {
+		t.Errorf("MatterInvoke: status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusUnsupportedCommand)
 	}
 }
 

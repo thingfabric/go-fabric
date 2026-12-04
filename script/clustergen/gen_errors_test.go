@@ -167,11 +167,11 @@ func TestGenerateShapes(t *testing.T) {
 		"Level *uint8 // attribute 0x0005", "Anon []AnonEntry // attribute 0x0000", "Rec Pair // attribute 0x0002",
 		"Anon *[]AnonEntry // attribute 0x0000", "Null []uint32", "spec.Assign(&st.Level, v)",
 		"// - Untyped (0x0003): its type is one the generator maps to any.",
-		"// - Scoped (0x0006): fabric-scoped: spec.NewServer refuses to serve it.",
+		"// - Scoped (0x0006): fabric-scoped: specserver.New refuses to serve it.",
 		"func (s *Server) HandlePing(fn func(ctx context.Context, req PingRequest) (struct{}, error)) error",
 		"func (s *Server) HandleAsk(fn func(ctx context.Context, req AskRequest) (PairResponseCommand, error)) error",
 		"func (s *Server) RecordEv(data EvEvent) error {", "return em.EmitEvent(EventEv, data)",
-		"type Server struct{ spec.Wrapper }", "func Wrap(srv contract.ClusterServer) *Server",
+		"type Server struct{ specserver.Wrapper }", "func Wrap(srv contract.ClusterServer) *Server",
 	} {
 		if !strings.Contains(hull, want) {
 			t.Errorf("server lacks %q", want)

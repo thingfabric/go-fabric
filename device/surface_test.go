@@ -15,6 +15,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/endpoint/endpointtest"
 	"thingfabric.dev/go-fabric/groups"
@@ -138,7 +139,7 @@ func TestSurfaceEqualsTheWire(t *testing.T) {
 	base, bit := optionalFeature(t, r)
 	cid, attr := optionalAttribute(t)
 	declared, err := New(OnOffLightType(), testOptions("declared"),
-		withFeatures(onOffID, base|bit), withElements(cid, spec.Options{Attributes: []uint32{attr}}))
+		withFeatures(onOffID, base|bit), withElements(cid, specserver.Selection{Attributes: []uint32{attr}}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -320,7 +321,7 @@ func TestSurfaceMandatoryFeatureKept(t *testing.T) {
 
 func TestSurfaceRemoveElementAndCluster(t *testing.T) {
 	cid, attr := optionalAttribute(t)
-	decl := withElements(cid, spec.Options{Attributes: []uint32{attr}})
+	decl := withElements(cid, specserver.Selection{Attributes: []uint32{attr}})
 	plain, err := New(OnOffLightType(), testOptions("light"), decl)
 	if err != nil {
 		t.Fatal(err)
@@ -510,7 +511,7 @@ func TestSurfaceTypeMandatedElementDeclared(t *testing.T) {
 				if e.Presence != PresenceMandatory || e.Element != schema.RequirementAttribute {
 					continue
 				}
-				d, err := New(typ, testOptions("dup"), withElements(r.ID, spec.Options{Attributes: []uint32{e.ID}}))
+				d, err := New(typ, testOptions("dup"), withElements(r.ID, specserver.Selection{Attributes: []uint32{e.ID}}))
 				if err != nil {
 					continue
 				}

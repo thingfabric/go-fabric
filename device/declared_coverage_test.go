@@ -34,6 +34,7 @@ import (
 	sadef "thingfabric.dev/go-fabric/cluster/spec/servicearea"
 	targetdef "thingfabric.dev/go-fabric/cluster/spec/targetnavigator"
 	valvedef "thingfabric.dev/go-fabric/cluster/spec/valveconfigurationandcontrol"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/internal/deviceseam"
 )
@@ -65,16 +66,16 @@ func TestDeclaredServersRefuseASelectionOrAPortTheyLack(t *testing.T) {
 		build   defaultBuild
 	}{
 		{"Valve with Level on a StateSource without LevelSource", valvedef.ClusterID, defaultBuild{
-			opts: spec.Options{Features: uint32(valvedef.FeatureLevel)}, ports: valvedef.Declare{StateSource: fakeValve{}},
+			opts: specserver.Selection{Features: uint32(valvedef.FeatureLevel)}, ports: valvedef.Declare{StateSource: fakeValve{}},
 		}},
 		{"ServiceArea without a Selector", sadef.ClusterID, defaultBuild{def: sadef.Definition}},
 		{"ClosureControl with an unknown feature", ccldef.ClusterID, defaultBuild{
-			opts: spec.Options{Features: 1 << 20}, ports: ccldef.Declare{Mover: fakeMover{}},
+			opts: specserver.Selection{Features: 1 << 20}, ports: ccldef.Declare{Mover: fakeMover{}},
 		}},
 		{"LaundryDryerControls without levels", ldcdef.ClusterID, defaultBuild{initial: map[uint32]any{}}},
-		{"CommodityTariff with an unknown feature", ctdef.ClusterID, defaultBuild{opts: spec.Options{Features: 1 << 20}}},
+		{"CommodityTariff with an unknown feature", ctdef.ClusterID, defaultBuild{opts: specserver.Selection{Features: 1 << 20}}},
 		{"EnergyPreference without its lists", epdef.ClusterID, defaultBuild{
-			def: epdef.Definition, opts: spec.Options{Features: uint32(epdef.FeatureEnergyBalance)}, initial: map[uint32]any{},
+			def: epdef.Definition, opts: specserver.Selection{Features: uint32(epdef.FeatureEnergyBalance)}, initial: map[uint32]any{},
 		}},
 		{"OvenCavityOperationalState without a handler", ovendef.ClusterID, defaultBuild{def: ovendef.Definition}},
 		{"ApplicationLauncher without its port", launcherdef.ClusterID, defaultBuild{def: launcherdef.Definition}},
@@ -110,7 +111,7 @@ func TestServiceAreaStartsInTheDeclaredArea(t *testing.T) {
 	for _, current := range []any{uint32(7), "kitchen"} {
 		srv, err := selfHeldDefaults[sadef.ClusterID](defaultBuild{
 			def: sadef.Definition, sibling: noSiblings,
-			opts:  spec.Options{Attributes: []uint32{sadef.AttrCurrentArea}},
+			opts:  specserver.Selection{Attributes: []uint32{sadef.AttrCurrentArea}},
 			ports: sadef.Declare{Selector: fakeArea{}},
 			initial: map[uint32]any{
 				sadef.AttrSupportedAreas: []servicearea.Area{kitchen}, sadef.AttrCurrentArea: current,
@@ -175,7 +176,7 @@ func TestCommodityTariffRunsOnTheDeclaredTimeSource(t *testing.T) {
 	src := &tariffTime{now: time.Unix(1_700_000_000, 0)}
 	var bound []func() func()
 	srv, err := selfHeldDefaults[ctdef.ClusterID](defaultBuild{
-		sibling: noSiblings, clock: &deviceClock{}, opts: spec.Options{Features: uint32(ctdef.FeaturePricing)},
+		sibling: noSiblings, clock: &deviceClock{}, opts: specserver.Selection{Features: uint32(ctdef.FeaturePricing)},
 		ports: ctdef.Declare{TimeSource: src},
 		bind:  func(subscribe func() func()) { bound = append(bound, subscribe) },
 	})
@@ -333,7 +334,7 @@ func TestLevelControlPortCouplesTheColorTemperature(t *testing.T) {
 		t.Fatal(err)
 	}
 	srv, err := newLevelControlPortServer(defaultBuild{
-		opts: spec.Options{Features: levelcontrol.FeatureOnOff | levelcontrol.FeatureLighting},
+		opts: specserver.Selection{Features: levelcontrol.FeatureOnOff | levelcontrol.FeatureLighting},
 		sibling: func(id uint32) contract.ClusterServer {
 			if id == ccdef.ClusterID {
 				return cc
@@ -390,8 +391,8 @@ type badDeclaration struct{ id, declares uint32 }
 
 func (b badDeclaration) ClusterID() uint32 { return b.id }
 
-func (b badDeclaration) ClusterDeclaration() spec.ClusterDeclaration {
-	return spec.ClusterDeclaration{Cluster: b.declares}
+func (b badDeclaration) ClusterDeclaration() specserver.ClusterDeclaration {
+	return specserver.ClusterDeclaration{Cluster: b.declares}
 }
 
 // TestADeclarationMustStateItsOwnCluster: a declaration whose cluster id
@@ -413,7 +414,7 @@ func TestAHookForAClusterThatIsNotMounted(t *testing.T) {
 	t.Parallel()
 
 	attach := func(contract.ClusterServer) error { return nil }
-	_, err := NewOnOffLight(testOptions("hooked"), clusterOption{decl: spec.ClusterDeclaration{Cluster: ccdef.ClusterID, Attach: attach}})
+	_, err := NewOnOffLight(testOptions("hooked"), clusterOption{decl: specserver.ClusterDeclaration{Cluster: ccdef.ClusterID, Attach: attach}})
 	if !errors.Is(err, ErrConfiguration) {
 		t.Errorf("a hook for an unmounted cluster: %v, want ErrConfiguration", err)
 	}

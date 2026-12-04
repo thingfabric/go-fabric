@@ -64,9 +64,9 @@ import (
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/onoff"
-	"thingfabric.dev/go-fabric/cluster/spec"
 	ccdef "thingfabric.dev/go-fabric/cluster/spec/colorcontrol"
 	gddef "thingfabric.dev/go-fabric/cluster/spec/generaldiagnostics"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/cluster/transition"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
@@ -225,7 +225,7 @@ var primaryAttrs = [maxPrimaries][3]uint32{
 // cfg supplies onto their attributes, a null intensity onto nil.
 func colorPoints(cfg ColorControlServerConfig) (map[uint32]any, error) {
 	if len(cfg.Primaries) > maxPrimaries {
-		return nil, fmt.Errorf("%w: colorcontrol: %d primaries, at most %d", spec.ErrInvalidValue, len(cfg.Primaries), maxPrimaries)
+		return nil, fmt.Errorf("%w: colorcontrol: %d primaries, at most %d", specserver.ErrInvalidValue, len(cfg.Primaries), maxPrimaries)
 	}
 	points := map[uint32]any{}
 	add := func(ids [3]uint32, c Chromaticity) {
@@ -346,7 +346,7 @@ func (st colorState) color() Color {
 // chip-tool conformance / test path that needs no live device.
 type ColorControlServer struct {
 	cfg    ColorControlServerConfig
-	inst   *spec.Instance
+	inst   *specserver.Elements
 	engine *transition.Engine
 	// points are the primaries, white point and colour points the
 	// configuration supplies, by attribute; fixed after construction.
@@ -357,9 +357,9 @@ type ColorControlServer struct {
 	scenes atomic.Pointer[scenesRef]
 	// host, events and veto are the typed server's command handlers,
 	// event path and write veto (colorcontrol_typed.go).
-	host   spec.HostHandlers
-	events spec.Events
-	veto   spec.WriteVeto
+	host   specserver.HostHandlers
+	events specserver.Events
+	veto   specserver.WriteVeto
 	// cmd serialises the commands.
 	cmd sync.Mutex
 	// endsScene is set by a command, under cmd, that ends the current
@@ -451,7 +451,7 @@ func NewColorControl(cfg ColorControlServerConfig) (*ColorControlServer, error) 
 	if err != nil {
 		return nil, err
 	}
-	inst, err := spec.New(ccdef.Definition, spec.Options{
+	inst, err := specserver.NewElements(ccdef.Definition, specserver.Selection{
 		Features: uint32(cfg.Features),
 		// RemainingTime is "O"; ColorTemperatureLight and
 		// ExtendedColorLight make it mandatory, and the server keeps it
@@ -692,7 +692,7 @@ func (s *ColorControlServer) MatterRead(attrID uint32) (any, bool) {
 		return st.loopStored, true
 	case ccdef.AttrColorCapabilities:
 		// matter.js initialize: `this.state.colorCapabilities = this.features`.
-		return uint16(s.cfg.Features), true //nolint:gosec // five feature bits, checked by spec.New
+		return uint16(s.cfg.Features), true //nolint:gosec // five feature bits, checked by specserver.New
 	case ccdef.AttrColorTempPhysicalMinMireds:
 		return s.cfg.MinMireds, true
 	case ccdef.AttrColorTempPhysicalMaxMireds:
@@ -784,7 +784,7 @@ func (s *ColorControlServer) MatterWriteChanged(ctx context.Context, attrID uint
 	}
 	// A write of the held value calls no veto and changes nothing; the
 	// host's veto is consulted behind the comparison, for a change only
-	// ([spec.WriteVeto.Check]).
+	// ([specserver.WriteVeto.Check]).
 	s.mu.Lock()
 	held := holds()
 	s.mu.Unlock()

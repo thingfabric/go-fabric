@@ -14,6 +14,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	userlabeldef "thingfabric.dev/go-fabric/cluster/spec/userlabel"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/endpoint"
 )
@@ -140,14 +141,14 @@ func (n *Node) userLabel(ctx context.Context, key string, srv contract.ClusterSe
 		var labels []userlabeldef.LabelStruct
 		if uerr := json.Unmarshal([]byte(v), &labels); uerr != nil {
 			p.logger.Warn("label.restore", slog.String("key", key), slog.Any("err", uerr))
-		} else if setter, isSetter := srv.(spec.AttributeSetter); isSetter {
+		} else if setter, isSetter := srv.(specserver.AttributeSetter); isSetter {
 			labels = shortenStoredLabels(p.logger, key, labels)
 			if err := setter.SetAttributes(map[uint32]any{userlabeldef.AttrLabelList: spec.List[userlabeldef.LabelStruct](labels)}); err != nil {
 				p.logger.Warn("label.restore", slog.String("key", key), slog.Any("err", err))
 			}
 		}
 	}
-	return spec.ChangesOf(srv, func(c contract.Change) {
+	return specserver.Changes(srv, func(c contract.Change) {
 		if slices.Contains(c.Attributes, userlabeldef.AttrLabelList) {
 			n.nonVolatile.labelChanged(ctx, key, srv)
 		}

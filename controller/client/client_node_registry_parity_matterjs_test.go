@@ -14,9 +14,9 @@ import (
 	"thingfabric.dev/go-fabric/client/discovery"
 	"thingfabric.dev/go-fabric/client/handshake"
 	"thingfabric.dev/go-fabric/client/interaction"
-	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/cluster/spec/generaldiagnostics"
 	powersourcedef "thingfabric.dev/go-fabric/cluster/spec/powersource"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/controller/client"
 	"thingfabric.dev/go-fabric/controller/commissioner"
@@ -221,7 +221,7 @@ func TestClientNodeRegistryParity(t *testing.T) {
 
 	t.Run("omits version filters only for clusters in which the peer has a changes-omitted attribute", func(t *testing.T) {
 		t.Parallel()
-		battery, err := spec.NewServer(powersourcedef.Definition, spec.Options{Features: uint32(powersourcedef.FeatureBattery)}, spec.ServerConfig{
+		battery, err := specserver.New(powersourcedef.Definition, specserver.Selection{Features: uint32(powersourcedef.FeatureBattery)}, specserver.Config{
 			Initial: powersourcedef.Patch{
 				Status: new(powersourcedef.PowerSourceStatusActive), Order: new(uint8(0)), Description: new("Battery"),
 				BatChargeLevel: new(powersourcedef.BatChargeLevelOk), BatReplacementNeeded: new(false),

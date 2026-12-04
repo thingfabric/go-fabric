@@ -12,8 +12,8 @@ import (
 )
 
 // TestMediaServersStayEndpointReceivers: the servers that embed a
-// *spec.Server beside the package's events declare SetEndpoint, so they
-// stay contract.EndpointReceivers now that spec.Server has a SetEndpoint
+// *specserver.Server beside the package's events declare SetEndpoint, so they
+// stay contract.EndpointReceivers now that specserver.Server has a SetEndpoint
 // of its own (an ambiguous promotion would drop it), and the store learns
 // the endpoint too.
 func TestMediaServersStayEndpointReceivers(t *testing.T) {

@@ -108,7 +108,7 @@ var vetoServers = []struct {
 
 // TestEverySelfHeldVetoHearsTheStoredForm (R2-P6-api-1505): a self-held
 // server hands its host's veto the value in its stored form, as
-// [spec.WriteVeto.Check] promises — the Go type its MatterRead answers
+// [specserver.WriteVeto.Check] promises — the Go type its MatterRead answers
 // after the write. Each server lists a write for every writable scalar
 // attribute it serves, so an attribute added to one of them is a failure
 // here until it has a case.

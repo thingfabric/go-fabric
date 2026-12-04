@@ -26,6 +26,7 @@ import (
 	switchdef "thingfabric.dev/go-fabric/cluster/spec/switchcluster"
 	tstatdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
 	wcdef "thingfabric.dev/go-fabric/cluster/spec/windowcovering"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 )
 
 // refusedDefaults are the device types whose constructor refuses its
@@ -176,7 +177,7 @@ func meteredSensor(t *testing.T, features uint32) []Declaration {
 	return []Declaration{
 		nodeTopo,
 		withFeatures(0x0090, features),
-		withElements(0x0090, spec.Options{Attributes: []uint32{epmdef.AttrVoltage, epmdef.AttrActiveCurrent}}),
+		withElements(0x0090, specserver.Selection{Attributes: []uint32{epmdef.AttrVoltage, epmdef.AttrActiveCurrent}}),
 		feat(0x0091, eemdef.FeatureImportedEnergy|eemdef.FeatureExportedEnergy|eemdef.FeatureCumulativeEnergy),
 	}
 }
@@ -194,7 +195,7 @@ var fixtures = map[string]fixture{
 			part(t, d, "ElectricalSensor", nil, meteredSensor(t, uint32(epmdef.FeatureDirectCurrent))...)
 			part(t, d, "PowerSource", nil, wired)
 			part(t, d, "PowerSource", nil, feat(0x002F, psdef.FeatureBattery|psdef.FeatureRechargeable),
-				withElements(0x002F, spec.Options{Attributes: []uint32{
+				withElements(0x002F, specserver.Selection{Attributes: []uint32{
 					psdef.AttrBatVoltage, psdef.AttrBatPercentRemaining, psdef.AttrBatTimeRemaining, psdef.AttrActiveBatFaults,
 					psdef.AttrBatCapacity, psdef.AttrBatTimeToFullCharge, psdef.AttrBatChargingCurrent, psdef.AttrActiveBatChargeFaults,
 				}}),

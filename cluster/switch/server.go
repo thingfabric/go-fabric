@@ -46,8 +46,8 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/clock"
-	"thingfabric.dev/go-fabric/cluster/spec"
 	swdef "thingfabric.dev/go-fabric/cluster/spec/switchcluster"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
 )
@@ -126,7 +126,7 @@ type Config struct {
 }
 
 // Server is the Switch server. It implements [contract.ClusterServer]
-// through the generated [spec.Server] it embeds (reads, the read-only
+// through the generated [specserver.Server] it embeds (reads, the read-only
 // write answers, the lists, the data version and the change
 // notification), [contract.EventReceiver], [contract.SwitchEventEmitter]
 // and [contract.SwitchPositionSink].
@@ -141,7 +141,7 @@ type Config struct {
 // for (:95, :104-105) — is the [Server.hold] seam: while it is held,
 // queued results wait and [Server.ResetState] waits.
 type Server struct {
-	*spec.Server
+	*specserver.Server
 
 	clock clock.Clock
 	ls    bool
@@ -284,8 +284,8 @@ func New(cfg Config) (*Server, error) {
 	if msm {
 		initial[swdef.AttrMultiPressMax] = mpm
 	}
-	srv, err := spec.NewServer(swdef.Definition, spec.Options{Features: uint32(cfg.Features)},
-		spec.ServerConfig{Initial: initial})
+	srv, err := specserver.New(swdef.Definition, specserver.Selection{Features: uint32(cfg.Features)},
+		specserver.Config{Initial: initial})
 	if err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrConfig, err)
 	}

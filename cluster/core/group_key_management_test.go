@@ -15,7 +15,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/core"
-	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/im"
 	mstore "thingfabric.dev/go-fabric/store"
 )
@@ -149,7 +149,7 @@ func TestGKM_NoAccessingFabricScopesNoCommand(t *testing.T) {
 	gkm := newGKM(t)
 	for _, ctx := range []context.Context{context.Background(), fabricCtx(0)} {
 		_, err := gkm.MatterInvoke(ctx, 0x04 /*KeySetReadAllIndices*/, nil)
-		if spec.StatusOf(err) != im.StatusUnsupportedAccess {
+		if specserver.StatusOf(err) != im.StatusUnsupportedAccess {
 			t.Errorf("KeySetReadAllIndices without an accessing fabric: %v, want UnsupportedAccess", err)
 		}
 	}
@@ -160,8 +160,8 @@ func TestGKM_InvokeWithoutFabric_Fails(t *testing.T) {
 	gkm := newGKM(t)
 	// fabric == 0 (initial) → error.
 	_, err := gkm.MatterInvoke(context.Background(), 0x04, nil)
-	if spec.StatusOf(err) != im.StatusUnsupportedAccess {
-		t.Fatalf("invoke without active fabric: status %v (%v), want %v", spec.StatusOf(err), err, im.StatusFailure)
+	if specserver.StatusOf(err) != im.StatusUnsupportedAccess {
+		t.Fatalf("invoke without active fabric: status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusFailure)
 	}
 }
 
@@ -386,8 +386,8 @@ func TestGKM_Write_ReadOnly(t *testing.T) {
 	t.Parallel()
 	gkm := newGKM(t)
 	err := gkm.MatterWrite(context.Background(), 0x0001 /*GroupTable — read-only*/, nil)
-	if spec.StatusOf(err) != im.StatusUnsupportedWrite {
-		t.Fatalf("write to read-only GroupTable: status %v (%v), want %v", spec.StatusOf(err), err, im.StatusUnsupportedWrite)
+	if specserver.StatusOf(err) != im.StatusUnsupportedWrite {
+		t.Fatalf("write to read-only GroupTable: status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusUnsupportedWrite)
 	}
 }
 
@@ -578,8 +578,8 @@ func TestGKM_KeySetWriteValidation(t *testing.T) {
 				core.KeySetWriteRequest{GroupKeySet: tc.gks},
 			)
 			if tc.wantError {
-				if spec.StatusOf(err) != im.StatusInvalidCommand {
-					t.Fatalf("KeySetWrite: status %v (%v), want %v", spec.StatusOf(err), err, im.StatusInvalidCommand)
+				if specserver.StatusOf(err) != im.StatusInvalidCommand {
+					t.Fatalf("KeySetWrite: status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusInvalidCommand)
 				}
 				if tc.wantSubstring != "" && !containsStr(err.Error(), tc.wantSubstring) {
 					t.Fatalf("error %q does not contain %q", err.Error(), tc.wantSubstring)

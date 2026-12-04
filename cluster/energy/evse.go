@@ -15,6 +15,7 @@ import (
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	evse "thingfabric.dev/go-fabric/cluster/spec/energyevse"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
 )
@@ -174,15 +175,15 @@ type evseSession struct {
 
 // EvseServer implements [contract.ClusterServer] for EnergyEvse.
 type EvseServer struct {
-	*spec.Instance
+	*specserver.Elements
 	// nodeTime is the node's Matter time the server's epoch-s times
 	// are read from (mattertime.go).
 	nodeTime
 	// SelfHeld is the typed server's command handlers, event path and
 	// write veto over srv (evse_typed.go).
-	spec.SelfHeld
+	specserver.SelfHeld
 
-	srv   *spec.Server
+	srv   *specserver.Server
 	host  EvseHost
 	now   func() time.Time
 	clock clock.Clock // the enable timer's clock
@@ -226,7 +227,7 @@ var (
 	_ contract.ClusterCommandInvokePrivilege  = (*EvseServer)(nil)
 	_ contract.AttributeChangeNotifier        = (*EvseServer)(nil)
 	_ contract.EventReceiver                  = (*EvseServer)(nil)
-	_ spec.Sink                               = (*EvseServer)(nil)
+	_ specserver.Sink                         = (*EvseServer)(nil)
 )
 
 // NewEnergyEvse builds an EnergyEvse server. The attributes start as
@@ -234,7 +235,7 @@ var (
 // Disabled, NoError, MinimumChargeCurrent 6000 mA, RandomizationDelayWindow
 // 600 s, every other number 0 and every nullable null.
 func NewEnergyEvse(cfg EvseConfig) (*EvseServer, error) {
-	opts := spec.Options{Features: uint32(cfg.Features)}
+	opts := specserver.Selection{Features: uint32(cfg.Features)}
 	if cfg.UserMaximumChargeCurrent {
 		opts.Attributes = append(opts.Attributes, evse.AttrUserMaximumChargeCurrent)
 	}
@@ -252,7 +253,7 @@ func NewEnergyEvse(cfg EvseConfig) (*EvseServer, error) {
 	}
 	s := &EvseServer{host: cfg.Host, clock: clock.Or(cfg.Clock), nominalVoltage: evseDefaultMainsVoltage}
 	s.now = s.clock.Now
-	handlers := map[uint32]spec.CommandHandler{
+	handlers := map[uint32]specserver.CommandHandler{
 		evse.CmdDisable:           s.disable,
 		evse.CmdEnableCharging:    s.enableCharging,
 		evse.CmdEnableDischarging: s.enableDischarging,
@@ -261,11 +262,11 @@ func NewEnergyEvse(cfg EvseConfig) (*EvseServer, error) {
 		evse.CmdGetTargets:        s.getTargets,
 		evse.CmdClearTargets:      s.clearTargets,
 	}
-	srv, err := spec.NewServer(evse.Definition, opts, spec.ServerConfig{Handlers: handlers, Sink: s})
+	srv, err := specserver.New(evse.Definition, opts, specserver.Config{Handlers: handlers, Sink: s})
 	if err != nil {
 		return nil, fmt.Errorf("energy: %w", err)
 	}
-	s.srv, s.Instance, s.SelfHeld = srv, srv.Instance, spec.NewSelfHeld(srv)
+	s.srv, s.Elements, s.SelfHeld = srv, srv.Elements, specserver.NewSelfHeld(srv)
 	values := map[uint32]any{
 		evse.AttrState:                EvseNotPluggedIn,
 		evse.AttrSupplyState:          SupplyDisabled,
@@ -395,11 +396,11 @@ func (s *EvseServer) forceLocked(attrID uint32, v any) {
 
 // markUnchanged reports attrID although its value did not change, as the
 // replacements of the removed direct notification do: a quieter ("Q")
-// attribute through its throttle ([spec.Server.MarkQuietChanged]), any
-// other at once ([spec.Server.MarkChanged]); each advances the data
+// attribute through its throttle ([specserver.Server.MarkQuietChanged]), any
+// other at once ([specserver.Server.MarkChanged]); each advances the data
 // version.
 func (s *EvseServer) markUnchanged(attrID uint32) {
-	if err := s.srv.MarkQuietChanged(attrID); errors.Is(err, spec.ErrNotReportable) {
+	if err := s.srv.MarkQuietChanged(attrID); errors.Is(err, specserver.ErrNotReportable) {
 		_ = s.srv.MarkChanged(attrID)
 	}
 }
@@ -1008,9 +1009,9 @@ func (s *EvseServer) emitFaultLocked(fault EvseFault) {
 }
 
 func (s *EvseServer) emitLocked(eventID uint32, data any) error {
-	// A server not in the topology (spec.ErrNotMounted) has no event log
+	// A server not in the topology (specserver.ErrNotMounted) has no event log
 	// to record in: the state change stands, the event is dropped.
-	if err := s.srv.EmitEvent(eventID, data); err != nil && !errors.Is(err, spec.ErrNotMounted) {
+	if err := s.srv.EmitEvent(eventID, data); err != nil && !errors.Is(err, specserver.ErrNotMounted) {
 		return fmt.Errorf("energy: %w", err)
 	}
 	return nil
@@ -1370,7 +1371,7 @@ func (s *EvseServer) clearTargets(_ context.Context, _ any) (any, error) {
 	return nil, nil
 }
 
-// MatterWriteAttribute implements [spec.Sink]: the cluster's writes
+// MatterWriteAttribute implements [specserver.Sink]: the cluster's writes
 // (EvseCluster.cpp:351-377). An unchanged value is a success that does
 // nothing (:359, :365, :371); UserMaximumChargeCurrent must not be
 // negative (:138) and recomputes the charge limit (EvseDelegate.cpp:
@@ -1436,7 +1437,7 @@ func (s *EvseServer) Close() {
 // EnableDischarging arms the timer again, and so does the
 // [EvseServer.SetEndpoint] of a reassembly that puts the server back. The
 // store's quieter attributes drop a held report as well
-// ([spec.Server.MatterQuiesce]).
+// ([specserver.Server.MatterQuiesce]).
 func (s *EvseServer) MatterQuiesce() {
 	s.Close()
 	s.srv.MatterQuiesce()
@@ -1478,9 +1479,9 @@ func (s *EvseServer) MatterWriteChanged(ctx context.Context, attrID uint32, valu
 }
 
 // MatterInvoke dispatches the commands — to the host's handler when one
-// is registered ([spec.SelfHeld.Handle]).
+// is registered ([specserver.SelfHeld.Handle]).
 func (s *EvseServer) MatterInvoke(ctx context.Context, cmdID uint32, fields any) (any, error) {
-	return spec.InvokeHeld(ctx, &s.SelfHeld, cmdID, fields)
+	return specserver.InvokeHeld(ctx, &s.SelfHeld, cmdID, fields)
 }
 
 // The host methods the typed server's Host returns (brief CK-2).

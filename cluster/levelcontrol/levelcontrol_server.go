@@ -105,6 +105,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	lvldef "thingfabric.dev/go-fabric/cluster/spec/levelcontrol"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/cluster/transition"
 	"thingfabric.dev/go-fabric/cluster/wire"
 	"thingfabric.dev/go-fabric/contract"
@@ -364,16 +365,16 @@ type Server struct {
 	lighting bool
 	// featureBits is the advertised FeatureMap: OO, and LT with lighting.
 	featureBits uint32
-	inst        *spec.Instance
+	inst        *specserver.Elements
 
 	// held is the server's own state when [New] built it; nil over a
 	// host's [LevelSource].
 	held *heldLevel
 	// host, events and veto are the typed server's command handlers,
 	// event path and write veto (typed.go).
-	host   spec.HostHandlers
-	events spec.Events
-	veto   spec.WriteVeto
+	host   specserver.HostHandlers
+	events specserver.Events
+	veto   specserver.WriteVeto
 
 	embedded cluster.DataVersionTracker
 
@@ -493,7 +494,7 @@ func NewServer(cfg Config) *Server {
 // the revision advertised.
 func newServer(src source, features uint32) *Server {
 	s := &Server{src: src, lighting: features&FeatureLighting != 0, featureBits: features}
-	s.inst, _ = spec.New(lvldef.Definition, spec.Options{
+	s.inst, _ = specserver.NewElements(lvldef.Definition, specserver.Selection{
 		Features:   features,
 		Attributes: []uint32{AttrMinLevel, AttrMaxLevel},
 	})
@@ -730,7 +731,7 @@ func (s *Server) MatterWriteChanged(ctx context.Context, attrID uint32, value an
 	}
 	// The host's veto ([Server.SetBeforeWrite]) is consulted behind the
 	// server's own rules and its comparison with the held value, for a
-	// write that changes it only ([spec.WriteVeto.Check]).
+	// write that changes it only ([specserver.WriteVeto.Check]).
 	switch attrID {
 	case AttrOptions:
 		n, _ := v.(uint64)                   // a map8 per ValidateWrite
@@ -870,7 +871,7 @@ func (s *Server) MinWritePrivilege(attrID uint32) uint8 { return s.inst.MinWrite
 // CurrentLevel ([Server.finish]).
 //
 // A command the host replaced through [Server.Handle] is the host's
-// handler alone ([spec.CommandRegistrar]): the server runs no gate, no
+// handler alone ([specserver.CommandRegistrar]): the server runs no gate, no
 // transition and no scene invalidation for it.
 func (s *Server) MatterInvoke(ctx context.Context, cmdID uint32, fields any) (any, error) {
 	if resp, handled, err := s.host.Invoke(ctx, cmdID, fields); handled {
@@ -1170,7 +1171,7 @@ func moveToLevelRequestFrom(name string, fields any) (wire.MoveToLevelRequest, e
 		if err != nil {
 			// A field of the wrong type or out of range carries its
 			// status (INVALID_ACTION / CONSTRAINT_ERROR, W3-clucore-08).
-			if spec.CarriesStatus(err) {
+			if specserver.CarriesStatus(err) {
 				return req, err
 			}
 			return req, invalidCommandErr{fmt.Sprintf("levelcontrol: %s: %v", name, err)}
@@ -1258,7 +1259,7 @@ func moveRequestFrom(name string, fields any) (wire.MoveRequest, error) {
 		if err != nil {
 			// A field of the wrong type or out of range carries its
 			// status (INVALID_ACTION / CONSTRAINT_ERROR, W3-clucore-08).
-			if spec.CarriesStatus(err) {
+			if specserver.CarriesStatus(err) {
 				return req, err
 			}
 			return req, invalidCommandErr{fmt.Sprintf("levelcontrol: %s: %v", name, err)}
@@ -1318,7 +1319,7 @@ func stepRequestFrom(name string, fields any) (wire.StepRequest, error) {
 		if err != nil {
 			// A field of the wrong type or out of range carries its
 			// status, as MoveToLevel's and Move's (R2-P6-wire-1416).
-			if spec.CarriesStatus(err) {
+			if specserver.CarriesStatus(err) {
 				return req, err
 			}
 			return req, invalidCommandErr{fmt.Sprintf("levelcontrol: %s: %v", name, err)}
@@ -1375,7 +1376,7 @@ func stopRequestFrom(name string, fields any) (wire.StopRequest, error) {
 		if err != nil {
 			// A field of the wrong type or out of range carries its
 			// status, as MoveToLevel's and Move's (R2-P6-wire-1416).
-			if spec.CarriesStatus(err) {
+			if specserver.CarriesStatus(err) {
 				return req, err
 			}
 			return req, invalidCommandErr{fmt.Sprintf("levelcontrol: %s: %v", name, err)}

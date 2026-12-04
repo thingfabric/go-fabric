@@ -11,6 +11,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 )
 
@@ -71,7 +72,7 @@ func TestTypedServer(t *testing.T) {
 	if Wrap(nil) != nil || WrapOn(nil, nil) != nil {
 		t.Error("Wrap(nil) is not nil")
 	}
-	srv, err := spec.NewServer(&spec.Cluster{ID: ClusterID, Name: Name, Revision: Revision}, spec.Options{}, spec.ServerConfig{})
+	srv, err := specserver.New(&spec.Cluster{ID: ClusterID, Name: Name, Revision: Revision}, specserver.Selection{}, specserver.Config{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -130,15 +131,15 @@ func TestTypedServer(t *testing.T) {
 	}
 	bare := Wrap(struct{ contract.ClusterServer }{srv}) // no EmitEvent
 	_ = s.RecordMessageQueued(MessageQueuedEvent{})     // not in the empty definition's EventList: refused
-	if err := bare.RecordMessageQueued(MessageQueuedEvent{}); err != spec.ErrNoEvents {
+	if err := bare.RecordMessageQueued(MessageQueuedEvent{}); err != specserver.ErrNoEvents {
 		t.Errorf("RecordMessageQueued on a server without EmitEvent: %v", err)
 	}
 	_ = s.RecordMessagePresented(MessagePresentedEvent{}) // not in the empty definition's EventList: refused
-	if err := bare.RecordMessagePresented(MessagePresentedEvent{}); err != spec.ErrNoEvents {
+	if err := bare.RecordMessagePresented(MessagePresentedEvent{}); err != specserver.ErrNoEvents {
 		t.Errorf("RecordMessagePresented on a server without EmitEvent: %v", err)
 	}
 	_ = s.RecordMessageComplete(MessageCompleteEvent{}) // not in the empty definition's EventList: refused
-	if err := bare.RecordMessageComplete(MessageCompleteEvent{}); err != spec.ErrNoEvents {
+	if err := bare.RecordMessageComplete(MessageCompleteEvent{}); err != specserver.ErrNoEvents {
 		t.Errorf("RecordMessageComplete on a server without EmitEvent: %v", err)
 	}
 	if decl := (Declare{NoFeatures: true}).ClusterDeclaration(); !decl.HasFeatures || decl.Features != 0 {

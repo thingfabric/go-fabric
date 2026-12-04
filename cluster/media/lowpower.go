@@ -7,8 +7,8 @@ import (
 	"context"
 	"fmt"
 
-	"thingfabric.dev/go-fabric/cluster/spec"
 	lowpowerdef "thingfabric.dev/go-fabric/cluster/spec/lowpower"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 )
 
 // LowPower is the LowPower host port (the generated [lowpowerdef.LowPower],
@@ -30,7 +30,7 @@ type LowPowerConfig struct {
 // enters the mode, and answers SUCCESS. Here the port is that hook; an
 // error it returns is the command's status.
 type LowPowerServer struct {
-	*spec.Server
+	*specserver.Server
 }
 
 // NewLowPower builds a LowPower server over cfg.Port.
@@ -43,7 +43,7 @@ func NewLowPower(cfg LowPowerConfig) (*LowPowerServer, error) {
 	handle(h, lowpowerdef.CmdSleep, func(ctx context.Context, _ lowpowerdef.SleepRequest) (any, error) {
 		return nil, port.Sleep(ctx)
 	})
-	srv, err := newServer(lowpowerdef.Definition, spec.Options{}, spec.ServerConfig{Handlers: h})
+	srv, err := newServer(lowpowerdef.Definition, specserver.Selection{}, specserver.Config{Handlers: h})
 	if err != nil {
 		return nil, fmt.Errorf("media: LowPower: %w", err)
 	}

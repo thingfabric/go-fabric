@@ -9,10 +9,10 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/core"
-	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
 	tsuic "thingfabric.dev/go-fabric/cluster/spec/thermostatuserinterfaceconfiguration"
 	unitdef "thingfabric.dev/go-fabric/cluster/spec/unitlocalization"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/cluster/thermo"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/paritytest"
@@ -110,7 +110,7 @@ func TestThermostatUIInitialValues(t *testing.T) {
 // ThermostatUserInterfaceConfigurationServer.ts:16-28.
 func TestThermostatUIDisplayModeFromUnitLocalization(t *testing.T) {
 	t.Parallel()
-	unit := func(u unitdef.TempUnitEnum) *spec.Server {
+	unit := func(u unitdef.TempUnitEnum) *specserver.Server {
 		t.Helper()
 		srv, err := core.NewUnitLocalization(core.UnitLocalizationConfig{
 			TemperatureUnit:           &u,
@@ -187,7 +187,7 @@ func TestThermostatUIWrites(t *testing.T) {
 func TestThermostatUIRefusesAnUndefinedInitialValue(t *testing.T) {
 	t.Parallel()
 	bad := thermo.TemperatureDisplayMode(7)
-	if _, err := thermo.NewThermostatUserInterfaceConfiguration(thermo.ThermostatUIConfig{TemperatureDisplayMode: &bad}); !errors.Is(err, spec.ErrInvalidValue) {
+	if _, err := thermo.NewThermostatUserInterfaceConfiguration(thermo.ThermostatUIConfig{TemperatureDisplayMode: &bad}); !errors.Is(err, specserver.ErrInvalidValue) {
 		t.Errorf("TemperatureDisplayMode 7: %v, want ErrInvalidValue", err)
 	}
 }

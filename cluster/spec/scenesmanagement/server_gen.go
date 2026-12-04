@@ -10,6 +10,7 @@ import (
 	"errors"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 )
 
@@ -18,9 +19,9 @@ import (
 // slice. [Server.Get] fills it from the stored values; an attribute the
 // server does not serve stays at its zero value.
 //
-// Not in State, and set only untyped (spec.Server.Set):
+// Not in State, and set only untyped (specserver.Server.Set):
 //   - DoNotUse (0x0000): its type is one the generator maps to any.
-//   - FabricSceneInfo (0x0002): fabric-scoped: spec.NewServer refuses to serve it.
+//   - FabricSceneInfo (0x0002): fabric-scoped: specserver.New refuses to serve it.
 type State struct {
 	SceneTableSize uint16 // attribute 0x0001: uint16, M, R V, F
 }
@@ -59,7 +60,7 @@ func StateFrom(values spec.Values) (state State, absent []uint32) {
 	return spec.StateFrom[State](Definition, values)
 }
 
-// AttributeValues implements spec.PatchValuer: the attributes p sets,
+// AttributeValues implements specserver.Patch: the attributes p sets,
 // by id, in their stored form — a list of a structure as its
 // spec.List — and nil for each id in Null.
 func (p Patch) AttributeValues() map[uint32]any {
@@ -71,12 +72,12 @@ func (p Patch) AttributeValues() map[uint32]any {
 }
 
 // Server is the typed ScenesManagement server over the cluster's server — the
-// generated spec.Server or a self-held one (Underlying) — with a typed
+// generated specserver.Server or a self-held one (Underlying) — with a typed
 // state, typed change reports, a write veto, typed command handlers and
 // typed events. It adds no behavior: each method reaches the server's
 // own. It is not a contract.ClusterServer: mount the underlying server,
 // not this one.
-type Server struct{ spec.Wrapper }
+type Server struct{ specserver.Wrapper }
 
 // Wrap returns srv as the typed server; nil for nil. A typed server is
 // no contract.ClusterServer, so it is never wrapped twice. Its
@@ -86,20 +87,20 @@ func Wrap(srv contract.ClusterServer) *Server { return WrapOn(srv, nil) }
 // WrapOn is Wrap with the queue the typed server's asynchronous
 // callbacks (OnChangedAsync) run on — a device's, which its typed
 // accessors pass; nil for a nil srv.
-func WrapOn(srv contract.ClusterServer, q spec.Queue) *Server {
+func WrapOn(srv contract.ClusterServer, q specserver.Queue) *Server {
 	if srv == nil {
 		return nil
 	}
-	return &Server{spec.NewWrapperOn(srv, q)}
+	return &Server{specserver.NewWrapperOn(srv, q)}
 }
 
 // Set applies p through the server's SetAttributes: every value is
-// checked, and all of them are stored or none; spec.ErrNotSettable for
+// checked, and all of them are stored or none; specserver.ErrNotSettable for
 // a server without one.
-func (s *Server) Set(p Patch) error { return spec.SetPatch(s.Underlying(), p) }
+func (s *Server) Set(p Patch) error { return specserver.SetPatch(s.Underlying(), p) }
 
 // Get returns the state, each attribute as the server reads it.
-func (s *Server) Get() State { return spec.StateOf[State](s.Underlying()) }
+func (s *Server) Get() State { return specserver.StateOf[State](s.Underlying()) }
 
 // OnChanged calls fn with the state and the change — the attributes
 // that changed and its origin (contract.Origin) — after each change the
@@ -107,16 +108,16 @@ func (s *Server) Get() State { return spec.StateOf[State](s.Underlying()) }
 // the write, command or Set that made it returns. It returns the
 // unsubscribe function.
 func (s *Server) OnChanged(fn func(state State, change contract.Change)) (unsubscribe func()) {
-	return spec.OnChangedOf(s.Underlying(), fn)
+	return specserver.OnChanged(s.Underlying(), fn)
 }
 
 // MarkChanged reports attributes the host computes on read (served from
-// a spec.Source, so no Set sees them change): the data version advances
-// and the change is reported (spec.Server.MarkChanged, which refuses an
+// a specserver.Source, so no Set sees them change): the data version advances
+// and the change is reported (specserver.Server.MarkChanged, which refuses an
 // empty list, an attribute not served and a changes-omitted or quieter
-// one); spec.ErrNoMarkChanged for a server that is no spec.ChangeMarker.
+// one); specserver.ErrNoMarkChanged for a server that is no specserver.ChangeMarker.
 func (s *Server) MarkChanged(attrIDs ...uint32) error {
-	return spec.MarkChangedOf(s.Underlying(), attrIDs...)
+	return specserver.MarkChanged(s.Underlying(), attrIDs...)
 }
 
 // OnChangedAsync is OnChanged with fn queued: the state and the change
@@ -126,92 +127,92 @@ func (s *Server) MarkChanged(attrIDs ...uint32) error {
 // device not added delivers nothing. It returns the unsubscribe
 // function.
 func (s *Server) OnChangedAsync(fn func(state State, change contract.Change)) (unsubscribe func()) {
-	return spec.OnChangedAsyncOf(s.Wrapper, fn)
+	return specserver.OnChangedAsync(s.Wrapper, fn)
 }
 
 // OnWrite installs fn as the host's veto of a controller's write
-// (spec.Server.SetBeforeWrite): next is the state with the written
+// (specserver.Server.SetBeforeWrite): next is the state with the written
 // value in place, attrID the attribute written. It runs behind the
 // server's own rules and its comparison with the held value, so a
 // write of the held value never reaches it. An error refuses the
 // write — with the IM status it carries, FAILURE otherwise — and nothing
 // is stored. nil removes the veto, never the server's own rule;
-// spec.ErrNoWriteVeto for a server that takes none. Declare.OnWrite is
+// specserver.ErrNoWriteVeto for a server that takes none. Declare.OnWrite is
 // the veto at construction; this setter changes it at run time.
 func (s *Server) OnWrite(fn func(ctx context.Context, next State, attrID uint32) error) error {
-	return spec.OnWriteOf(s.Underlying(), fn)
+	return specserver.OnWrite(s.Underlying(), fn)
 }
 
-// HandleAddScene registers fn for the AddScene command (spec.CommandRegistrar); nil
+// HandleAddScene registers fn for the AddScene command (specserver.CommandRegistrar); nil
 // hands the command back to the server — the generated server restores
 // the handler it was built with, a self-held one its own logic;
-// spec.ErrNoHandlers for a server that takes none. Declare.HandleAddScene is
+// specserver.ErrNoHandlers for a server that takes none. Declare.HandleAddScene is
 // the handler at construction; this setter changes it at run time.
 func (s *Server) HandleAddScene(fn func(ctx context.Context, req AddSceneRequest) (AddSceneResponse, error)) error {
-	return spec.HandleOn(s.Underlying(), CmdAddScene, fn)
+	return specserver.Handle(s.Underlying(), CmdAddScene, fn)
 }
 
-// HandleViewScene registers fn for the ViewScene command (spec.CommandRegistrar); nil
+// HandleViewScene registers fn for the ViewScene command (specserver.CommandRegistrar); nil
 // hands the command back to the server — the generated server restores
 // the handler it was built with, a self-held one its own logic;
-// spec.ErrNoHandlers for a server that takes none. Declare.HandleViewScene is
+// specserver.ErrNoHandlers for a server that takes none. Declare.HandleViewScene is
 // the handler at construction; this setter changes it at run time.
 func (s *Server) HandleViewScene(fn func(ctx context.Context, req ViewSceneRequest) (ViewSceneResponse, error)) error {
-	return spec.HandleOn(s.Underlying(), CmdViewScene, fn)
+	return specserver.Handle(s.Underlying(), CmdViewScene, fn)
 }
 
-// HandleRemoveScene registers fn for the RemoveScene command (spec.CommandRegistrar); nil
+// HandleRemoveScene registers fn for the RemoveScene command (specserver.CommandRegistrar); nil
 // hands the command back to the server — the generated server restores
 // the handler it was built with, a self-held one its own logic;
-// spec.ErrNoHandlers for a server that takes none. Declare.HandleRemoveScene is
+// specserver.ErrNoHandlers for a server that takes none. Declare.HandleRemoveScene is
 // the handler at construction; this setter changes it at run time.
 func (s *Server) HandleRemoveScene(fn func(ctx context.Context, req RemoveSceneRequest) (RemoveSceneResponse, error)) error {
-	return spec.HandleOn(s.Underlying(), CmdRemoveScene, fn)
+	return specserver.Handle(s.Underlying(), CmdRemoveScene, fn)
 }
 
-// HandleRemoveAllScenes registers fn for the RemoveAllScenes command (spec.CommandRegistrar); nil
+// HandleRemoveAllScenes registers fn for the RemoveAllScenes command (specserver.CommandRegistrar); nil
 // hands the command back to the server — the generated server restores
 // the handler it was built with, a self-held one its own logic;
-// spec.ErrNoHandlers for a server that takes none. Declare.HandleRemoveAllScenes is
+// specserver.ErrNoHandlers for a server that takes none. Declare.HandleRemoveAllScenes is
 // the handler at construction; this setter changes it at run time.
 func (s *Server) HandleRemoveAllScenes(fn func(ctx context.Context, req RemoveAllScenesRequest) (RemoveAllScenesResponse, error)) error {
-	return spec.HandleOn(s.Underlying(), CmdRemoveAllScenes, fn)
+	return specserver.Handle(s.Underlying(), CmdRemoveAllScenes, fn)
 }
 
-// HandleStoreScene registers fn for the StoreScene command (spec.CommandRegistrar); nil
+// HandleStoreScene registers fn for the StoreScene command (specserver.CommandRegistrar); nil
 // hands the command back to the server — the generated server restores
 // the handler it was built with, a self-held one its own logic;
-// spec.ErrNoHandlers for a server that takes none. Declare.HandleStoreScene is
+// specserver.ErrNoHandlers for a server that takes none. Declare.HandleStoreScene is
 // the handler at construction; this setter changes it at run time.
 func (s *Server) HandleStoreScene(fn func(ctx context.Context, req StoreSceneRequest) (StoreSceneResponse, error)) error {
-	return spec.HandleOn(s.Underlying(), CmdStoreScene, fn)
+	return specserver.Handle(s.Underlying(), CmdStoreScene, fn)
 }
 
-// HandleRecallScene registers fn for the RecallScene command (spec.CommandRegistrar); nil
+// HandleRecallScene registers fn for the RecallScene command (specserver.CommandRegistrar); nil
 // hands the command back to the server — the generated server restores
 // the handler it was built with, a self-held one its own logic;
-// spec.ErrNoHandlers for a server that takes none. Declare.HandleRecallScene is
+// specserver.ErrNoHandlers for a server that takes none. Declare.HandleRecallScene is
 // the handler at construction; this setter changes it at run time.
 func (s *Server) HandleRecallScene(fn func(ctx context.Context, req RecallSceneRequest) (struct{}, error)) error {
-	return spec.HandleOn(s.Underlying(), CmdRecallScene, fn)
+	return specserver.Handle(s.Underlying(), CmdRecallScene, fn)
 }
 
-// HandleGetSceneMembership registers fn for the GetSceneMembership command (spec.CommandRegistrar); nil
+// HandleGetSceneMembership registers fn for the GetSceneMembership command (specserver.CommandRegistrar); nil
 // hands the command back to the server — the generated server restores
 // the handler it was built with, a self-held one its own logic;
-// spec.ErrNoHandlers for a server that takes none. Declare.HandleGetSceneMembership is
+// specserver.ErrNoHandlers for a server that takes none. Declare.HandleGetSceneMembership is
 // the handler at construction; this setter changes it at run time.
 func (s *Server) HandleGetSceneMembership(fn func(ctx context.Context, req GetSceneMembershipRequest) (GetSceneMembershipResponse, error)) error {
-	return spec.HandleOn(s.Underlying(), CmdGetSceneMembership, fn)
+	return specserver.Handle(s.Underlying(), CmdGetSceneMembership, fn)
 }
 
-// HandleCopyScene registers fn for the CopyScene command (spec.CommandRegistrar); nil
+// HandleCopyScene registers fn for the CopyScene command (specserver.CommandRegistrar); nil
 // hands the command back to the server — the generated server restores
 // the handler it was built with, a self-held one its own logic;
-// spec.ErrNoHandlers for a server that takes none. Declare.HandleCopyScene is
+// specserver.ErrNoHandlers for a server that takes none. Declare.HandleCopyScene is
 // the handler at construction; this setter changes it at run time.
 func (s *Server) HandleCopyScene(fn func(ctx context.Context, req CopySceneRequest) (CopySceneResponse, error)) error {
-	return spec.HandleOn(s.Underlying(), CmdCopyScene, fn)
+	return specserver.Handle(s.Underlying(), CmdCopyScene, fn)
 }
 
 // Declare is the declaration of the ScenesManagement cluster on a device:
@@ -276,8 +277,8 @@ func (Declare) ClusterID() uint32 { return ClusterID }
 
 // ClusterDeclaration implements device.Declaration: the declaration in
 // the form the device kit applies it.
-func (d Declare) ClusterDeclaration() spec.ClusterDeclaration {
-	decl := spec.ClusterDeclaration{Cluster: ClusterID, Initial: d.Initial.AttributeValues(), Server: d.HostServer, Ports: d}
+func (d Declare) ClusterDeclaration() specserver.ClusterDeclaration {
+	decl := specserver.ClusterDeclaration{Cluster: ClusterID, Initial: d.Initial.AttributeValues(), Server: d.HostServer, Ports: d}
 	if d.OnWrite != nil {
 		decl.Attach = d.attach
 	}
@@ -329,31 +330,31 @@ func (d Declare) attach(srv contract.ClusterServer) error {
 	s := Wrap(srv)
 	var errs []error
 	if d.OnWrite != nil {
-		errs = append(errs, spec.HookError(Name, "OnWrite", s.OnWrite(d.OnWrite)))
+		errs = append(errs, specserver.HookError(Name, "OnWrite", s.OnWrite(d.OnWrite)))
 	}
 	if d.HandleAddScene != nil {
-		errs = append(errs, spec.HookError(Name, "HandleAddScene", s.HandleAddScene(d.HandleAddScene)))
+		errs = append(errs, specserver.HookError(Name, "HandleAddScene", s.HandleAddScene(d.HandleAddScene)))
 	}
 	if d.HandleViewScene != nil {
-		errs = append(errs, spec.HookError(Name, "HandleViewScene", s.HandleViewScene(d.HandleViewScene)))
+		errs = append(errs, specserver.HookError(Name, "HandleViewScene", s.HandleViewScene(d.HandleViewScene)))
 	}
 	if d.HandleRemoveScene != nil {
-		errs = append(errs, spec.HookError(Name, "HandleRemoveScene", s.HandleRemoveScene(d.HandleRemoveScene)))
+		errs = append(errs, specserver.HookError(Name, "HandleRemoveScene", s.HandleRemoveScene(d.HandleRemoveScene)))
 	}
 	if d.HandleRemoveAllScenes != nil {
-		errs = append(errs, spec.HookError(Name, "HandleRemoveAllScenes", s.HandleRemoveAllScenes(d.HandleRemoveAllScenes)))
+		errs = append(errs, specserver.HookError(Name, "HandleRemoveAllScenes", s.HandleRemoveAllScenes(d.HandleRemoveAllScenes)))
 	}
 	if d.HandleStoreScene != nil {
-		errs = append(errs, spec.HookError(Name, "HandleStoreScene", s.HandleStoreScene(d.HandleStoreScene)))
+		errs = append(errs, specserver.HookError(Name, "HandleStoreScene", s.HandleStoreScene(d.HandleStoreScene)))
 	}
 	if d.HandleRecallScene != nil {
-		errs = append(errs, spec.HookError(Name, "HandleRecallScene", s.HandleRecallScene(d.HandleRecallScene)))
+		errs = append(errs, specserver.HookError(Name, "HandleRecallScene", s.HandleRecallScene(d.HandleRecallScene)))
 	}
 	if d.HandleGetSceneMembership != nil {
-		errs = append(errs, spec.HookError(Name, "HandleGetSceneMembership", s.HandleGetSceneMembership(d.HandleGetSceneMembership)))
+		errs = append(errs, specserver.HookError(Name, "HandleGetSceneMembership", s.HandleGetSceneMembership(d.HandleGetSceneMembership)))
 	}
 	if d.HandleCopyScene != nil {
-		errs = append(errs, spec.HookError(Name, "HandleCopyScene", s.HandleCopyScene(d.HandleCopyScene)))
+		errs = append(errs, specserver.HookError(Name, "HandleCopyScene", s.HandleCopyScene(d.HandleCopyScene)))
 	}
 	return errors.Join(errs...)
 }

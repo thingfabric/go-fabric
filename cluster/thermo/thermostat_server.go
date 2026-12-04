@@ -63,6 +63,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	tdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
 )
@@ -408,7 +409,7 @@ type ThermostatServer struct {
 	// matterTime is the Matter time TSUGGEST reads
 	// ([ThermostatServer.AttachMatterTime]); nil without one.
 	matterTime atomic.Pointer[clock.MatterTime]
-	inst       *spec.Instance
+	inst       *specserver.Elements
 	sink       Sink
 
 	localTemp      *int16 // nullable per Matter §4.3.6.1
@@ -488,9 +489,9 @@ type ThermostatServer struct {
 
 	// host, events and veto are the typed server's command handlers,
 	// event path and write veto (thermostat_typed.go).
-	host   spec.HostHandlers
-	events spec.Events
-	veto   spec.WriteVeto
+	host   specserver.HostHandlers
+	events specserver.Events
+	veto   specserver.WriteVeto
 }
 
 // resolveFeatures is the served selection of a requested FeatureMap: AUTO
@@ -536,7 +537,7 @@ func New(cfg ThermostatConfig) (*ThermostatServer, error) {
 	if err != nil {
 		return nil, err
 	}
-	inst, err := spec.New(tdef.Definition, spec.Options{Features: features, Attributes: servedOptionalFor(cfg, features), Events: servedEvents(features)})
+	inst, err := specserver.NewElements(tdef.Definition, specserver.Selection{Features: features, Attributes: servedOptionalFor(cfg, features), Events: servedEvents(features)})
 	if err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrFeatures, err)
 	}
@@ -953,10 +954,10 @@ func (s *ThermostatServer) setInboundSetpoint(heat bool, v int16) {
 }
 
 // sinkError maps a Sink refusal onto the answer: an error naming its
-// status by type ([spec.CarriesStatus] — a host's contract.StatusError or
+// status by type ([specserver.CarriesStatus] — a host's contract.StatusError or
 // an im.StatusCodeError) passes through as is, any other answers FAILURE.
 func sinkError(what string, err error) error {
-	if spec.CarriesStatus(err) {
+	if specserver.CarriesStatus(err) {
 		return err
 	}
 	return spec.Errorf(im.StatusFailure, "thermo: %s refused: %v", what, err)
@@ -1147,7 +1148,7 @@ func (s *ThermostatServer) MatterWriteChanged(ctx context.Context, attrID uint32
 		return false, err
 	}
 	// The host's veto hears a change only: a write of the value the server
-	// answers reaches no veto ([spec.WriteVeto.Check]); the write goes on
+	// answers reaches no veto ([specserver.WriteVeto.Check]); the write goes on
 	// as before and changes nothing.
 	if stored := spec.Stored(tdef.Definition.Attribute(attrID).Type, v); !s.answers(attrID, stored) {
 		if err := s.veto.Check(ctx, attrID, stored); err != nil {
@@ -1924,7 +1925,7 @@ const (
 // Both fields are conformance M (element :322-323), so a payload without
 // Mode is refused rather than acknowledged as a no-op.
 func setpointRaiseLowerRequest(fields any) (tdef.SetpointRaiseLowerRequest, error) {
-	if req, ok := spec.RequestOf[tdef.SetpointRaiseLowerRequest](fields); ok {
+	if req, ok := specserver.RequestOf[tdef.SetpointRaiseLowerRequest](fields); ok {
 		return req, nil
 	}
 	switch v := fields.(type) {

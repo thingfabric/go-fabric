@@ -12,6 +12,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	gencommdef "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/store"
 )
 
@@ -84,7 +85,7 @@ const gencommFeatureTC = uint32(gencommdef.FeatureTermsAndConditions)
 
 // gencommInstTC is the definition bound to the TC feature: the five TC
 // attributes and SetTCAcknowledgements with its response.
-var gencommInstTC = mustInstance(gencommdef.Definition, spec.Options{Features: gencommFeatureTC})
+var gencommInstTC = mustInstance(gencommdef.Definition, specserver.Selection{Features: gencommFeatureTC})
 
 // gencommTCAttrs are the attributes the feature gates, the ones a change
 // of the acceptance or the requirement reports.

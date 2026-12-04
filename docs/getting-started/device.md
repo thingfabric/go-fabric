@@ -279,7 +279,7 @@ BooleanStateConfiguration, ThermostatUserInterfaceConfiguration and energy
 servers, and Switch, DoorLock, WindowCovering, Thermostat, the filter
 monitors and LaundryWasherControls for a feature selection their server
 serves (`device/defaults.go` lists them) — otherwise the generated
-`spec.Server`, whose commands are unimplemented until you handle them. A `NewDimmableLight` therefore dims:
+`specserver.Server`, whose commands are unimplemented until you handle them. A `NewDimmableLight` therefore dims:
 a controller's MoveToLevel moves its level, and the "with On/Off" commands
 switch its OnOff.
 A generated server starts where matter.js's state starts: every attribute

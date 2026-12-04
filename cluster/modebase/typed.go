@@ -8,23 +8,23 @@ import (
 	"maps"
 	"slices"
 
-	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 )
 
 // The typed server's optional interfaces: Handle, Emit and SetBeforeWrite
-// come from the embedded [spec.SelfHeld]; SetAttributes is
+// come from the embedded [specserver.SelfHeld]; SetAttributes is
 // [Server.SetCurrentMode]'s.
 var (
-	_ spec.AttributeSetter   = (*Server)(nil)
-	_ spec.CommandRegistrar  = (*Server)(nil)
-	_ spec.EventEmitting     = (*Server)(nil)
-	_ spec.BeforeWriteSetter = (*Server)(nil)
+	_ specserver.AttributeSetter   = (*Server)(nil)
+	_ specserver.CommandRegistrar  = (*Server)(nil)
+	_ specserver.EventEmitting     = (*Server)(nil)
+	_ specserver.BeforeWriteSetter = (*Server)(nil)
 )
 
-// SetAttributes implements [spec.AttributeSetter]: the host's own change,
+// SetAttributes implements [specserver.AttributeSetter]: the host's own change,
 // all or nothing. CurrentMode follows [Server.SetCurrentMode] (a supported
 // mode, [ErrUnsupportedMode] otherwise); SupportedModes is the
-// configuration's ([spec.ErrNotHeld]).
+// configuration's ([specserver.ErrNotHeld]).
 func (s *Server) SetAttributes(values map[uint32]any) error {
 	var mode uint8
 	set := false
@@ -34,7 +34,7 @@ func (s *Server) SetAttributes(values map[uint32]any) error {
 			return err
 		}
 		if id != AttrCurrentMode {
-			return fmt.Errorf("%w: modebase: attribute 0x%04X is the configuration's", spec.ErrNotHeld, id)
+			return fmt.Errorf("%w: modebase: attribute 0x%04X is the configuration's", specserver.ErrNotHeld, id)
 		}
 		mode, _ = v.(uint8)
 		set = true

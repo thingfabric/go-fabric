@@ -10,6 +10,7 @@ import (
 	"errors"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 )
 
@@ -70,7 +71,7 @@ func StateFrom(values spec.Values) (state State, absent []uint32) {
 	return spec.StateFrom[State](Definition, values)
 }
 
-// AttributeValues implements spec.PatchValuer: the attributes p sets,
+// AttributeValues implements specserver.Patch: the attributes p sets,
 // by id, in their stored form — a list of a structure as its
 // spec.List — and nil for each id in Null.
 func (p Patch) AttributeValues() map[uint32]any {
@@ -85,12 +86,12 @@ func (p Patch) AttributeValues() map[uint32]any {
 }
 
 // Server is the typed TlsClientManagement server over the cluster's server — the
-// generated spec.Server or a self-held one (Underlying) — with a typed
+// generated specserver.Server or a self-held one (Underlying) — with a typed
 // state, typed change reports, a write veto, typed command handlers and
 // typed events. It adds no behavior: each method reaches the server's
 // own. It is not a contract.ClusterServer: mount the underlying server,
 // not this one.
-type Server struct{ spec.Wrapper }
+type Server struct{ specserver.Wrapper }
 
 // Wrap returns srv as the typed server; nil for nil. A typed server is
 // no contract.ClusterServer, so it is never wrapped twice. Its
@@ -100,20 +101,20 @@ func Wrap(srv contract.ClusterServer) *Server { return WrapOn(srv, nil) }
 // WrapOn is Wrap with the queue the typed server's asynchronous
 // callbacks (OnChangedAsync) run on — a device's, which its typed
 // accessors pass; nil for a nil srv.
-func WrapOn(srv contract.ClusterServer, q spec.Queue) *Server {
+func WrapOn(srv contract.ClusterServer, q specserver.Queue) *Server {
 	if srv == nil {
 		return nil
 	}
-	return &Server{spec.NewWrapperOn(srv, q)}
+	return &Server{specserver.NewWrapperOn(srv, q)}
 }
 
 // Set applies p through the server's SetAttributes: every value is
-// checked, and all of them are stored or none; spec.ErrNotSettable for
+// checked, and all of them are stored or none; specserver.ErrNotSettable for
 // a server without one.
-func (s *Server) Set(p Patch) error { return spec.SetPatch(s.Underlying(), p) }
+func (s *Server) Set(p Patch) error { return specserver.SetPatch(s.Underlying(), p) }
 
 // Get returns the state, each attribute as the server reads it.
-func (s *Server) Get() State { return spec.StateOf[State](s.Underlying()) }
+func (s *Server) Get() State { return specserver.StateOf[State](s.Underlying()) }
 
 // OnChanged calls fn with the state and the change — the attributes
 // that changed and its origin (contract.Origin) — after each change the
@@ -121,16 +122,16 @@ func (s *Server) Get() State { return spec.StateOf[State](s.Underlying()) }
 // the write, command or Set that made it returns. It returns the
 // unsubscribe function.
 func (s *Server) OnChanged(fn func(state State, change contract.Change)) (unsubscribe func()) {
-	return spec.OnChangedOf(s.Underlying(), fn)
+	return specserver.OnChanged(s.Underlying(), fn)
 }
 
 // MarkChanged reports attributes the host computes on read (served from
-// a spec.Source, so no Set sees them change): the data version advances
-// and the change is reported (spec.Server.MarkChanged, which refuses an
+// a specserver.Source, so no Set sees them change): the data version advances
+// and the change is reported (specserver.Server.MarkChanged, which refuses an
 // empty list, an attribute not served and a changes-omitted or quieter
-// one); spec.ErrNoMarkChanged for a server that is no spec.ChangeMarker.
+// one); specserver.ErrNoMarkChanged for a server that is no specserver.ChangeMarker.
 func (s *Server) MarkChanged(attrIDs ...uint32) error {
-	return spec.MarkChangedOf(s.Underlying(), attrIDs...)
+	return specserver.MarkChanged(s.Underlying(), attrIDs...)
 }
 
 // OnChangedAsync is OnChanged with fn queued: the state and the change
@@ -140,47 +141,47 @@ func (s *Server) MarkChanged(attrIDs ...uint32) error {
 // device not added delivers nothing. It returns the unsubscribe
 // function.
 func (s *Server) OnChangedAsync(fn func(state State, change contract.Change)) (unsubscribe func()) {
-	return spec.OnChangedAsyncOf(s.Wrapper, fn)
+	return specserver.OnChangedAsync(s.Wrapper, fn)
 }
 
 // OnWrite installs fn as the host's veto of a controller's write
-// (spec.Server.SetBeforeWrite): next is the state with the written
+// (specserver.Server.SetBeforeWrite): next is the state with the written
 // value in place, attrID the attribute written. It runs behind the
 // server's own rules and its comparison with the held value, so a
 // write of the held value never reaches it. An error refuses the
 // write — with the IM status it carries, FAILURE otherwise — and nothing
 // is stored. nil removes the veto, never the server's own rule;
-// spec.ErrNoWriteVeto for a server that takes none. Declare.OnWrite is
+// specserver.ErrNoWriteVeto for a server that takes none. Declare.OnWrite is
 // the veto at construction; this setter changes it at run time.
 func (s *Server) OnWrite(fn func(ctx context.Context, next State, attrID uint32) error) error {
-	return spec.OnWriteOf(s.Underlying(), fn)
+	return specserver.OnWrite(s.Underlying(), fn)
 }
 
-// HandleProvisionEndpoint registers fn for the ProvisionEndpoint command (spec.CommandRegistrar); nil
+// HandleProvisionEndpoint registers fn for the ProvisionEndpoint command (specserver.CommandRegistrar); nil
 // hands the command back to the server — the generated server restores
 // the handler it was built with, a self-held one its own logic;
-// spec.ErrNoHandlers for a server that takes none. Declare.HandleProvisionEndpoint is
+// specserver.ErrNoHandlers for a server that takes none. Declare.HandleProvisionEndpoint is
 // the handler at construction; this setter changes it at run time.
 func (s *Server) HandleProvisionEndpoint(fn func(ctx context.Context, req ProvisionEndpointRequest) (ProvisionEndpointResponse, error)) error {
-	return spec.HandleOn(s.Underlying(), CmdProvisionEndpoint, fn)
+	return specserver.Handle(s.Underlying(), CmdProvisionEndpoint, fn)
 }
 
-// HandleFindEndpoint registers fn for the FindEndpoint command (spec.CommandRegistrar); nil
+// HandleFindEndpoint registers fn for the FindEndpoint command (specserver.CommandRegistrar); nil
 // hands the command back to the server — the generated server restores
 // the handler it was built with, a self-held one its own logic;
-// spec.ErrNoHandlers for a server that takes none. Declare.HandleFindEndpoint is
+// specserver.ErrNoHandlers for a server that takes none. Declare.HandleFindEndpoint is
 // the handler at construction; this setter changes it at run time.
 func (s *Server) HandleFindEndpoint(fn func(ctx context.Context, req FindEndpointRequest) (FindEndpointResponse, error)) error {
-	return spec.HandleOn(s.Underlying(), CmdFindEndpoint, fn)
+	return specserver.Handle(s.Underlying(), CmdFindEndpoint, fn)
 }
 
-// HandleRemoveEndpoint registers fn for the RemoveEndpoint command (spec.CommandRegistrar); nil
+// HandleRemoveEndpoint registers fn for the RemoveEndpoint command (specserver.CommandRegistrar); nil
 // hands the command back to the server — the generated server restores
 // the handler it was built with, a self-held one its own logic;
-// spec.ErrNoHandlers for a server that takes none. Declare.HandleRemoveEndpoint is
+// specserver.ErrNoHandlers for a server that takes none. Declare.HandleRemoveEndpoint is
 // the handler at construction; this setter changes it at run time.
 func (s *Server) HandleRemoveEndpoint(fn func(ctx context.Context, req RemoveEndpointRequest) (struct{}, error)) error {
-	return spec.HandleOn(s.Underlying(), CmdRemoveEndpoint, fn)
+	return specserver.Handle(s.Underlying(), CmdRemoveEndpoint, fn)
 }
 
 // Host is the TlsClientManagement kit server's host methods: the ones Set, Get and
@@ -259,8 +260,8 @@ func (Declare) ClusterID() uint32 { return ClusterID }
 
 // ClusterDeclaration implements device.Declaration: the declaration in
 // the form the device kit applies it.
-func (d Declare) ClusterDeclaration() spec.ClusterDeclaration {
-	decl := spec.ClusterDeclaration{Cluster: ClusterID, Initial: d.Initial.AttributeValues(), Server: d.HostServer, Ports: d}
+func (d Declare) ClusterDeclaration() specserver.ClusterDeclaration {
+	decl := specserver.ClusterDeclaration{Cluster: ClusterID, Initial: d.Initial.AttributeValues(), Server: d.HostServer, Ports: d}
 	if d.OnWrite != nil {
 		decl.Attach = d.attach
 	}
@@ -286,16 +287,16 @@ func (d Declare) attach(srv contract.ClusterServer) error {
 	s := Wrap(srv)
 	var errs []error
 	if d.OnWrite != nil {
-		errs = append(errs, spec.HookError(Name, "OnWrite", s.OnWrite(d.OnWrite)))
+		errs = append(errs, specserver.HookError(Name, "OnWrite", s.OnWrite(d.OnWrite)))
 	}
 	if d.HandleProvisionEndpoint != nil {
-		errs = append(errs, spec.HookError(Name, "HandleProvisionEndpoint", s.HandleProvisionEndpoint(d.HandleProvisionEndpoint)))
+		errs = append(errs, specserver.HookError(Name, "HandleProvisionEndpoint", s.HandleProvisionEndpoint(d.HandleProvisionEndpoint)))
 	}
 	if d.HandleFindEndpoint != nil {
-		errs = append(errs, spec.HookError(Name, "HandleFindEndpoint", s.HandleFindEndpoint(d.HandleFindEndpoint)))
+		errs = append(errs, specserver.HookError(Name, "HandleFindEndpoint", s.HandleFindEndpoint(d.HandleFindEndpoint)))
 	}
 	if d.HandleRemoveEndpoint != nil {
-		errs = append(errs, spec.HookError(Name, "HandleRemoveEndpoint", s.HandleRemoveEndpoint(d.HandleRemoveEndpoint)))
+		errs = append(errs, specserver.HookError(Name, "HandleRemoveEndpoint", s.HandleRemoveEndpoint(d.HandleRemoveEndpoint)))
 	}
 	return errors.Join(errs...)
 }

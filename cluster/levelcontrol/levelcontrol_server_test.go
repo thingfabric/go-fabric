@@ -12,8 +12,8 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/levelcontrol"
-	"thingfabric.dev/go-fabric/cluster/spec"
 	lvldef "thingfabric.dev/go-fabric/cluster/spec/levelcontrol"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/cluster/wire"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/schema"
@@ -497,8 +497,8 @@ func TestHostRefusalIsNotSuccess(t *testing.T) {
 			before := levelcontrol.DataVersionOf(srv)
 
 			_, err := srv.MatterInvoke(context.Background(), tc.cmdID, tc.fields)
-			if spec.StatusOf(err) != im.StatusFailure {
-				t.Fatalf("%s although the host refused: status %v (%v), want %v", tc.name, spec.StatusOf(err), err, im.StatusFailure)
+			if specserver.StatusOf(err) != im.StatusFailure {
+				t.Fatalf("%s although the host refused: status %v (%v), want %v", tc.name, specserver.StatusOf(err), err, im.StatusFailure)
 			}
 			if !errors.Is(err, refusal) {
 				t.Errorf("error %v does not wrap the host's refusal", err)
@@ -518,11 +518,11 @@ func TestNoHostPortIsNotSuccess(t *testing.T) {
 	srv := levelcontrol.NewServer(levelcontrol.Config{})
 	if _, err := srv.MatterInvoke(
 		context.Background(), levelcontrol.CmdMoveToLevel, wire.MoveToLevelRequest{Level: 1},
-	); spec.StatusOf(err) != im.StatusFailure {
-		t.Errorf("MoveToLevel with no host port: status %v (%v), want %v", spec.StatusOf(err), err, im.StatusFailure)
+	); specserver.StatusOf(err) != im.StatusFailure {
+		t.Errorf("MoveToLevel with no host port: status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusFailure)
 	}
-	if err := srv.MatterWrite(context.Background(), levelcontrol.AttrOnLevel, uint64(10)); spec.StatusOf(err) != im.StatusFailure {
-		t.Errorf("OnLevel write with no host port: status %v (%v), want %v", spec.StatusOf(err), err, im.StatusFailure)
+	if err := srv.MatterWrite(context.Background(), levelcontrol.AttrOnLevel, uint64(10)); specserver.StatusOf(err) != im.StatusFailure {
+		t.Errorf("OnLevel write with no host port: status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusFailure)
 	}
 }
 
@@ -905,8 +905,8 @@ func TestUnknownCommandIsUnsupported(t *testing.T) {
 	srv := levelcontrol.NewServer(levelcontrol.Config{Source: observedHost()})
 	// 0x8 is MoveToClosestFrequency, which carries conformance "FQ".
 	_, err := srv.MatterInvoke(context.Background(), 0x08, nil)
-	if spec.StatusOf(err) != im.StatusUnsupportedCommand {
-		t.Fatalf("MoveToClosestFrequency without FQ: status %v (%v), want %v", spec.StatusOf(err), err, im.StatusUnsupportedCommand)
+	if specserver.StatusOf(err) != im.StatusUnsupportedCommand {
+		t.Fatalf("MoveToClosestFrequency without FQ: status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusUnsupportedCommand)
 	}
 }
 

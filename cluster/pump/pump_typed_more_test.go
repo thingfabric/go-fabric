@@ -8,8 +8,8 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/pump"
-	"thingfabric.dev/go-fabric/cluster/spec"
 	pumpdef "thingfabric.dev/go-fabric/cluster/spec/pumpconfigurationandcontrol"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 )
 
 // TestPumpSetChecksBeforeRefusing: SetAttributes checks every value
@@ -19,13 +19,13 @@ import (
 func TestPumpSetChecksBeforeRefusing(t *testing.T) {
 	t.Parallel()
 	srv := newFull(t, &device{st: pump.State{OperationMode: pump.OperationNormal}})
-	if err := srv.SetAttributes(map[uint32]any{pumpdef.AttrOperationMode: "normal"}); !errors.Is(err, spec.ErrInvalidValue) || errors.Is(err, spec.ErrNotHeld) {
+	if err := srv.SetAttributes(map[uint32]any{pumpdef.AttrOperationMode: "normal"}); !errors.Is(err, specserver.ErrInvalidValue) || errors.Is(err, specserver.ErrNotHeld) {
 		t.Errorf("a string OperationMode: %v, want ErrInvalidValue", err)
 	}
-	if err := srv.SetAttributes(map[uint32]any{0x7FFF: uint8(1)}); !errors.Is(err, spec.ErrNotServed) {
+	if err := srv.SetAttributes(map[uint32]any{0x7FFF: uint8(1)}); !errors.Is(err, specserver.ErrNotServed) {
 		t.Errorf("an unserved attribute: %v, want ErrNotServed", err)
 	}
-	if err := srv.SetAttributes(map[uint32]any{pumpdef.AttrOperationMode: uint8(pump.OperationMaximum)}); !errors.Is(err, spec.ErrNotHeld) {
+	if err := srv.SetAttributes(map[uint32]any{pumpdef.AttrOperationMode: uint8(pump.OperationMaximum)}); !errors.Is(err, specserver.ErrNotHeld) {
 		t.Errorf("a valid OperationMode: %v, want ErrNotHeld", err)
 	}
 }

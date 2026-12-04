@@ -206,7 +206,7 @@ func overlongBeforeIS1(path im.ConcreteAttributePath, el tlv.Element) (im.Attrib
 // longer than its "max 16", a struct missing a mandatory field. It is
 // neither a list nor a struct with the attribute's fields, so the
 // definition's check answers it CONSTRAINT_ERROR on its path
-// (spec.CheckWritten, spec.Instance.ValidateWrite), and the rest of the
+// (specserver.CheckWrite, specserver.Elements.ValidateWrite), and the rest of the
 // write request goes on. A value of another type than the attribute's is
 // an [im.UndecodableValue] instead ([refusedValue], owner decision 161):
 // matter.js AttributeWriteResponse.ts:429, :452-459 and

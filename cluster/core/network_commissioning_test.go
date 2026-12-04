@@ -12,7 +12,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/core"
-	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
 )
@@ -272,8 +272,8 @@ func TestNetcomm_WriteInterfaceEnabled_WrongType(t *testing.T) {
 	t.Parallel()
 	nc := defaultNetcomm()
 	err := nc.MatterWrite(context.Background(), 0x0004, "yes")
-	if spec.StatusOf(err) != im.StatusFailure {
-		t.Fatalf("InterfaceEnabled of the wrong type: status %v (%v), want %v", spec.StatusOf(err), err, im.StatusFailure)
+	if specserver.StatusOf(err) != im.StatusFailure {
+		t.Fatalf("InterfaceEnabled of the wrong type: status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusFailure)
 	}
 }
 
@@ -282,8 +282,8 @@ func TestNetcomm_WriteReadOnlyAttr(t *testing.T) {
 	nc := defaultNetcomm()
 	// MaxNetworks (0x0000) is read-only.
 	err := nc.MatterWrite(context.Background(), 0x0000, uint8(2))
-	if spec.StatusOf(err) != im.StatusUnsupportedWrite {
-		t.Fatalf("write to read-only MaxNetworks: status %v (%v), want %v", spec.StatusOf(err), err, im.StatusUnsupportedWrite)
+	if specserver.StatusOf(err) != im.StatusUnsupportedWrite {
+		t.Fatalf("write to read-only MaxNetworks: status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusUnsupportedWrite)
 	}
 }
 
@@ -295,8 +295,8 @@ func TestNetcomm_Invoke_AllRejected(t *testing.T) {
 	ctx := context.Background()
 	for _, cmdID := range []uint32{0x00, 0x02, 0x03, 0x04, 0x06, 0x08} {
 		_, err := nc.MatterInvoke(ctx, cmdID, nil)
-		if spec.StatusOf(err) != im.StatusUnsupportedCommand {
-			t.Errorf("MatterInvoke(0x%02X): status %v (%v), want %v", cmdID, spec.StatusOf(err), err, im.StatusUnsupportedCommand)
+		if specserver.StatusOf(err) != im.StatusUnsupportedCommand {
+			t.Errorf("MatterInvoke(0x%02X): status %v (%v), want %v", cmdID, specserver.StatusOf(err), err, im.StatusUnsupportedCommand)
 		}
 	}
 }

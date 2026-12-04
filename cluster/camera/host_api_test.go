@@ -14,6 +14,7 @@ import (
 	avdef "thingfabric.dev/go-fabric/cluster/spec/cameraavsettingsuserlevelmanagement"
 	chimedef "thingfabric.dev/go-fabric/cluster/spec/chime"
 	wrdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportrequestor"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
 )
@@ -43,10 +44,10 @@ func TestAvSettingsHostAPI(t *testing.T) { //nolint:funlen // one subtest per ho
 		if a.MatterDataVersion() == v {
 			t.Fatal("the data version did not move")
 		}
-		if err := a.SetPanMin(1); !errors.Is(err, spec.ErrInvalidValue) {
+		if err := a.SetPanMin(1); !errors.Is(err, specserver.ErrInvalidValue) {
 			t.Fatalf("PanMin 1: %v", err)
 		}
-		if err := a.SetZoomMax(1); !errors.Is(err, spec.ErrInvalidValue) {
+		if err := a.SetZoomMax(1); !errors.Is(err, specserver.ErrInvalidValue) {
 			t.Fatalf("ZoomMax 1: %v", err)
 		}
 		far := int16(91)
@@ -56,7 +57,7 @@ func TestAvSettingsHostAPI(t *testing.T) { //nolint:funlen // one subtest per ho
 	})
 	t.Run("a limit without its feature", func(t *testing.T) {
 		a := newAvSettings(t, func(cfg *camera.AvSettingsConfig) { cfg.Features = camera.FeatureDigitalPTZ })
-		if err := a.SetTiltMax(10); !errors.Is(err, spec.ErrNotServed) {
+		if err := a.SetTiltMax(10); !errors.Is(err, specserver.ErrNotServed) {
 			t.Fatalf("TiltMax without MTILT: %v", err)
 		}
 	})
@@ -98,7 +99,7 @@ func TestAvSettingsHostAPI(t *testing.T) { //nolint:funlen // one subtest per ho
 			t.Fatalf("next preset id %d, %d changes", a.NextPresetID(), changes)
 		}
 		nine := uint8(9)
-		if err := w.Set(avdef.Patch{MaxPresets: &nine}); !errors.Is(err, spec.ErrNotHeld) {
+		if err := w.Set(avdef.Patch{MaxPresets: &nine}); !errors.Is(err, specserver.ErrNotHeld) {
 			t.Fatalf("MaxPresets: %v", err)
 		}
 		if err := a.MatterWrite(context.Background(), avdef.AttrPanMax, int16(10)); statusOf(err) == im.StatusSuccess {
@@ -122,11 +123,11 @@ func TestChimeHostAPI(t *testing.T) {
 		t.Fatalf("SelectedChime %d, Enabled %v", c.SelectedChime(), c.Enabled())
 	}
 	nine := uint8(9)
-	if err := w.Set(chimedef.Patch{SelectedChime: &nine}); !errors.Is(err, spec.ErrInvalidValue) {
+	if err := w.Set(chimedef.Patch{SelectedChime: &nine}); !errors.Is(err, specserver.ErrInvalidValue) {
 		t.Fatalf("SelectedChime 9: %v", err)
 	}
 	sounds := []chimedef.ChimeSoundStruct{}
-	if err := w.Set(chimedef.Patch{InstalledChimeSounds: &sounds}); !errors.Is(err, spec.ErrNotHeld) {
+	if err := w.Set(chimedef.Patch{InstalledChimeSounds: &sounds}); !errors.Is(err, specserver.ErrNotHeld) {
 		t.Fatalf("InstalledChimeSounds: %v", err)
 	}
 	v = c.MatterDataVersion()

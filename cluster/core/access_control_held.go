@@ -4,24 +4,24 @@
 package core
 
 import (
-	"thingfabric.dev/go-fabric/cluster/spec"
 	acldef "thingfabric.dev/go-fabric/cluster/spec/accesscontrol"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 )
 
 // The Go fields of the AccessControl write forms (the bridge decodes ACL
 // and Extension writes into these types), so the dispatcher's check of a
-// written value against the definition reads them (spec.MapFields; owner
-// decision 64). spec.VerifyFieldMaps holds every mapping to its
+// written value against the definition reads them (specserver.MapFields; owner
+// decision 64). specserver.VerifyFieldMaps holds every mapping to its
 // definition struct.
 func init() {
-	spec.MapFields[AccessControlEntryStruct](acldef.AccessControlEntryStructDef, spec.FieldMap{
+	specserver.MapFields[AccessControlEntryStruct](acldef.AccessControlEntryStructDef, specserver.FieldMap{
 		"Privilege": "Privilege", "AuthMode": "AuthMode", "Subjects": "Subjects", "Targets": "Targets",
 		"AuxiliaryType": "AuxiliaryType", "FabricIndex": "FabricIndex",
 	})
-	spec.MapFields[ACLTargetStruct](acldef.AccessControlTargetStructDef, spec.FieldMap{
+	specserver.MapFields[ACLTargetStruct](acldef.AccessControlTargetStructDef, specserver.FieldMap{
 		"Cluster": "Cluster", "Endpoint": "Endpoint", "DeviceType": "DeviceType",
 	})
-	spec.MapFields[AccessControlExtensionEntry](acldef.AccessControlExtensionStructDef, spec.FieldMap{
+	specserver.MapFields[AccessControlExtensionEntry](acldef.AccessControlExtensionStructDef, specserver.FieldMap{
 		"Data": "Data", "FabricIndex": "FabricIndex",
 	})
 }

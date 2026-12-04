@@ -8,7 +8,7 @@ import (
 	"slices"
 	"testing"
 
-	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 
 	modeselectdef "thingfabric.dev/go-fabric/cluster/spec/modeselect"
 )
@@ -26,7 +26,7 @@ func TestDefaultServerCommandsUnimplementedUntilHandled(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	ms, ok := d.ModeSelect().Underlying().(*spec.Server)
+	ms, ok := d.ModeSelect().Underlying().(*specserver.Server)
 	if !ok {
 		t.Fatalf("ModeSelect's default is %T, want the generated server", d.ModeSelect().Underlying())
 	}

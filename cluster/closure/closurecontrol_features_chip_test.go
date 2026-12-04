@@ -14,6 +14,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/closure"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	closuredef "thingfabric.dev/go-fabric/cluster/spec/closurecontrol"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	clusterwire "thingfabric.dev/go-fabric/cluster/wire"
 	"thingfabric.dev/go-fabric/im"
 )
@@ -363,7 +364,7 @@ func TestClosureControlSetAttributesLatchSpeedChip(t *testing.T) {
 		{Latch: &spec.Nullable[bool]{Value: true}},
 		{Speed: ptr(closuredef.ThreeLevelAutoLow)},
 	} {
-		if err := ps.SetAttributes(map[uint32]any{clusterwire.ClosureControlAttrOverallCurrentState: st}); !errors.Is(err, spec.ErrInvalidValue) {
+		if err := ps.SetAttributes(map[uint32]any{clusterwire.ClosureControlAttrOverallCurrentState: st}); !errors.Is(err, specserver.ErrInvalidValue) {
 			t.Errorf("PS-only report %+v: %v, want ErrInvalidValue", st, err)
 		}
 	}

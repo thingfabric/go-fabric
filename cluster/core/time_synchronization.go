@@ -13,8 +13,8 @@ import (
 
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/cluster"
-	"thingfabric.dev/go-fabric/cluster/spec"
 	timesyncdef "thingfabric.dev/go-fabric/cluster/spec/timesynchronization"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/clockvar"
@@ -41,13 +41,13 @@ type TimeSynchronization struct {
 	client timeSyncClient
 	// inst is the definition bound to the selection; cfg the features'
 	// configuration.
-	inst *spec.Instance
+	inst *specserver.Elements
 	cfg  TimeSynchronizationConfig
 	// mu guards state.
 	mu      sync.Mutex
 	state   timeSyncState
 	changes cluster.AttributeChanges
-	events  spec.Events
+	events  specserver.Events
 }
 
 // SetClock sets the clock the node's UTC runs on; nil is [clock.System].
@@ -67,7 +67,7 @@ const (
 // time-synchronization.element.ts) — UTCTime, Granularity, the optional
 // TimeSource the server serves, and SetUTCTime; a server's own instance is
 // bound to its selection (t.inst).
-var timeSyncInst = mustInstance(timesyncdef.Definition, spec.Options{Attributes: timeSyncOptionalAttrs})
+var timeSyncInst = mustInstance(timesyncdef.Definition, specserver.Selection{Attributes: timeSyncOptionalAttrs})
 
 // timeSyncOptionalAttrs are the optional attributes every server serves:
 // TimeSource, the source of the node's UTC.
@@ -174,7 +174,7 @@ func (t *TimeSynchronization) OnAttributeChange(cb func(change contract.Change))
 
 // instance is the server's bound definition; the zero server's is
 // timeSyncInst.
-func (t *TimeSynchronization) instance() *spec.Instance {
+func (t *TimeSynchronization) instance() *specserver.Elements {
 	if t.inst == nil {
 		return timeSyncInst
 	}

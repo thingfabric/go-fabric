@@ -13,8 +13,8 @@ import (
 
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/cluster"
-	"thingfabric.dev/go-fabric/cluster/spec"
 	gencommdef "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/store"
@@ -120,7 +120,7 @@ type GeneralCommissioning struct {
 
 	// inst is the definition bound to the served features: gencommInst, or
 	// gencommInstTC with the terms-and-conditions feature.
-	inst *spec.Instance
+	inst *specserver.Elements
 	// The TermsAndConditions feature (general_commissioning_tc.go): the
 	// requirement, the store the committed acceptance lives in, the
 	// committed and the tentative acceptance, and whether the armed
@@ -251,7 +251,7 @@ const (
 // gencommInst is the definition bound to what the server serves: no
 // feature (TC, the terms-and-conditions flow, is not advertised, so
 // SetTCAcknowledgements and the TC attributes stay out).
-var gencommInst = mustInstance(gencommdef.Definition, spec.Options{})
+var gencommInst = mustInstance(gencommdef.Definition, specserver.Selection{})
 
 // errGencommInvalidArg is returned for a payload of the wrong Go type,
 // which answers INVALID_COMMAND — the one status of that class on the

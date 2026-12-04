@@ -10,7 +10,7 @@ package device_test
 // Moderate, VeryPoor and ExtremelyPoor with ConstraintError when their
 // feature is off, accepts Unknown, Good and Poor always, and leaves the
 // value as it was on a refusal. The kit's server holds the same check in
-// its definition (the enum members' conformance, spec.Instance
+// its definition (the enum members' conformance, specserver.Elements
 // EnumSupported); a refused value is never served.
 
 import (

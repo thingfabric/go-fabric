@@ -12,6 +12,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/lock"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	lockdef "thingfabric.dev/go-fabric/cluster/spec/doorlock"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -28,7 +29,7 @@ func wantUndefinedEnum(t *testing.T, err error, value, enum string) {
 		t.Fatalf("%v, want %q", err, want)
 	}
 	var se *spec.StatusError
-	if !errors.As(err, &se) || se.Status != im.StatusConstraintError || !errors.Is(err, spec.ErrUnknownEnumValue) {
+	if !errors.As(err, &se) || se.Status != im.StatusConstraintError || !errors.Is(err, specserver.ErrUnknownEnumValue) {
 		t.Errorf("%v, want CONSTRAINT_ERROR wrapping ErrUnknownEnumValue", err)
 	}
 }
@@ -146,7 +147,7 @@ func wantDisallowedEnum(t *testing.T, err error, member string) {
 		t.Fatalf("%v, want %q", err, want)
 	}
 	var se *spec.StatusError
-	if !errors.As(err, &se) || se.Status != im.StatusConstraintError || !errors.Is(err, spec.ErrEnumValueConformance) {
+	if !errors.As(err, &se) || se.Status != im.StatusConstraintError || !errors.Is(err, specserver.ErrEnumValueConformance) {
 		t.Errorf("%v, want CONSTRAINT_ERROR wrapping ErrEnumValueConformance", err)
 	}
 }

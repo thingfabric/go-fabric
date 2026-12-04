@@ -20,6 +20,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	tdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/cluster/thermo"
 	"thingfabric.dev/go-fabric/im"
 )
@@ -318,7 +319,7 @@ func TestSuggestionConfiguration(t *testing.T) {
 		if id == tdef.AttrMaxThermostatSuggestions {
 			v = uint8(7)
 		}
-		if err := srv.SetAttributes(map[uint32]any{id: v}); !errors.Is(err, spec.ErrNotHeld) {
+		if err := srv.SetAttributes(map[uint32]any{id: v}); !errors.Is(err, specserver.ErrNotHeld) {
 			t.Errorf("SetAttributes 0x%04X: %v, want ErrNotHeld", id, err)
 		}
 	}
@@ -518,11 +519,11 @@ func TestSuggestionsSetAttributes(t *testing.T) {
 	for id := range uint8(6) {
 		six = append(six, entry(id, handleB))
 	}
-	if err := srv.SetAttributes(map[uint32]any{tdef.AttrThermostatSuggestions: six}); !errors.Is(err, spec.ErrInvalidValue) {
+	if err := srv.SetAttributes(map[uint32]any{tdef.AttrThermostatSuggestions: six}); !errors.Is(err, specserver.ErrInvalidValue) {
 		t.Errorf("six entries over MaxThermostatSuggestions 5: %v, want ErrInvalidValue", err)
 	}
 	long := spec.List[thermo.Suggestion]{entry(1, make([]byte, 17))}
-	if err := srv.SetAttributes(map[uint32]any{tdef.AttrThermostatSuggestions: long}); !errors.Is(err, spec.ErrInvalidValue) {
+	if err := srv.SetAttributes(map[uint32]any{tdef.AttrThermostatSuggestions: long}); !errors.Is(err, specserver.ErrInvalidValue) {
 		t.Errorf("a PresetHandle of 17 bytes: %v, want ErrInvalidValue", err)
 	}
 	if got := srv.Suggestions(); len(got) != 0 {

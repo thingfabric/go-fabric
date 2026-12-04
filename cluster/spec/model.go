@@ -314,7 +314,7 @@ type Attribute struct {
 	// QuietInterval is the minimum time between two reports of a quieter
 	// ("Q") attribute — written by script/clustergen from its table, one
 	// second unless the cluster's server sets another; zero for an
-	// attribute without the quality. [Server] throttles the attribute's
+	// attribute without the quality. specserver.Server throttles the attribute's
 	// reports with it ([cluster.Quieter]), and a self-held server reads the
 	// same number.
 	QuietInterval time.Duration

@@ -7,8 +7,8 @@ import (
 	"context"
 	"fmt"
 
-	"thingfabric.dev/go-fabric/cluster/spec"
 	ccdef "thingfabric.dev/go-fabric/cluster/spec/contentcontrol"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 )
 
 // ContentControlState is the ContentControl attribute state
@@ -79,7 +79,7 @@ type ContentControlConfig struct {
 // (RemainingScreenTimeExpired with ST, EnteringBlockContentTimeWindow with
 // BTW; :75-76) are the host's to raise.
 type ContentControlServer struct {
-	*spec.Server
+	*specserver.Server
 	stateful[ContentControlState]
 }
 
@@ -157,8 +157,8 @@ func NewContentControl(cfg ContentControlConfig) (*ContentControlServer, error) 
 		handleState(h, &s.stateful, ccdef.CmdSetBlockContentTimeWindow, statusOnly(windows.SetBlockContentTimeWindow))
 		handleState(h, &s.stateful, ccdef.CmdRemoveBlockContentTimeWindow, statusOnly(windows.RemoveBlockContentTimeWindow))
 	}
-	srv, err := newServer(ccdef.Definition, spec.Options{Features: uint32(cfg.Features)},
-		spec.ServerConfig{Handlers: h})
+	srv, err := newServer(ccdef.Definition, specserver.Selection{Features: uint32(cfg.Features)},
+		specserver.Config{Handlers: h})
 	if err != nil {
 		return nil, fmt.Errorf("media: ContentControl: %w", err)
 	}
@@ -175,7 +175,7 @@ func NewContentControl(cfg ContentControlConfig) (*ContentControlServer, error) 
 	return s, nil
 }
 
-// SetAttributes implements [spec.AttributeSetter] ([stateful.setAttributes]).
+// SetAttributes implements [specserver.AttributeSetter] ([stateful.setAttributes]).
 func (s *ContentControlServer) SetAttributes(values map[uint32]any) error {
 	return s.setAttributes(values)
 }
@@ -193,5 +193,5 @@ func (s *ContentControlServer) EmitEnteringBlockContentTimeWindow() error {
 }
 
 // SetEndpoint implements [contract.EndpointReceiver]: the endpoint the
-// server's events are addressed to, the store's ([spec.Server.EmitEvent]).
+// server's events are addressed to, the store's ([specserver.Server.EmitEvent]).
 func (s *ContentControlServer) SetEndpoint(endpoint uint16) { s.Server.SetEndpoint(endpoint) }

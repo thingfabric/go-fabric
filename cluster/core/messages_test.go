@@ -15,6 +15,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	messagesdef "thingfabric.dev/go-fabric/cluster/spec/messages"
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
@@ -110,8 +111,8 @@ func TestParityMatterJS_MessagesDefinition(t *testing.T) {
 	}
 	// The generated server refuses the fabric-scoped list, which is why
 	// this server is core-held.
-	if _, err := spec.NewServer(messagesdef.Definition, spec.Options{}, spec.ServerConfig{}); !errors.Is(err, spec.ErrFabricScoped) {
-		t.Errorf("spec.NewServer: %v, want ErrFabricScoped", err)
+	if _, err := specserver.New(messagesdef.Definition, specserver.Selection{}, specserver.Config{}); !errors.Is(err, specserver.ErrFabricScoped) {
+		t.Errorf("specserver.New: %v, want ErrFabricScoped", err)
 	}
 }
 
@@ -259,11 +260,11 @@ func TestMessagesRefusals(t *testing.T) {
 	// contract.StatusError — answers it (docs/guides/ports.md; review II
 	// R2-P0-err-D01).
 	d.err = contract.StatusError{Status: uint8(im.StatusBusy), Message: "display busy"}
-	if err := decodeAndInvoke(t, m, ctx, messagesdef.CmdPresentMessagesRequest, presentRequest(messageID(1), "x")); spec.StatusOf(err) != im.StatusBusy {
+	if err := decodeAndInvoke(t, m, ctx, messagesdef.CmdPresentMessagesRequest, presentRequest(messageID(1), "x")); specserver.StatusOf(err) != im.StatusBusy {
 		t.Errorf("PresentMessages refused with a host status answered %v, want BUSY", err)
 	}
 	if err := decodeAndInvoke(t, m, ctx, messagesdef.CmdCancelMessagesRequest,
-		messagesdef.CancelMessagesRequestRequest{MessageIds: [][]byte{messageID(1)}}); spec.StatusOf(err) != im.StatusBusy {
+		messagesdef.CancelMessagesRequestRequest{MessageIds: [][]byte{messageID(1)}}); specserver.StatusOf(err) != im.StatusBusy {
 		t.Errorf("CancelMessages refused with a host status answered %v, want BUSY", err)
 	}
 	d.err = errors.New("display off")

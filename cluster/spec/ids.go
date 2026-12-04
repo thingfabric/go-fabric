@@ -10,7 +10,7 @@ import (
 
 // ErrIllegalID is a cluster, attribute, command or event id outside the
 // ranges the specification reserves for it (Core § 7.10, § 7.19.2.31-34).
-// [New] refuses a definition with one, naming each.
+// specserver.NewElements refuses a definition with one, naming each.
 var ErrIllegalID = errors.New("spec: illegal element id")
 
 // fromMei splits a Manufacturer Extensible Identifier into its vendor

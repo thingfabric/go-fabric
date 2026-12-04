@@ -8,8 +8,8 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/light"
-	"thingfabric.dev/go-fabric/cluster/spec"
 	ccdef "thingfabric.dev/go-fabric/cluster/spec/colorcontrol"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 )
 
@@ -100,7 +100,7 @@ func TestColorControlSetRefusesAModeWithoutItsFeature(t *testing.T) {
 	s := typedColorControl(t) // HS and CT only
 	before := s.Get()
 	err := s.Underlying().(*light.ColorControlServer).SetAttributes(map[uint32]any{ccdef.AttrColorMode: uint8(light.ColorModeXY)})
-	if !errors.Is(err, spec.ErrInvalidValue) {
+	if !errors.Is(err, specserver.ErrInvalidValue) {
 		t.Errorf("ColorMode XY without XY: %v, want ErrInvalidValue", err)
 	}
 	if after := s.Get(); after.ColorMode != before.ColorMode {

@@ -16,6 +16,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	dsdef "thingfabric.dev/go-fabric/cluster/spec/jointfabricdatastore"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/cluster/wire"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
@@ -226,10 +227,10 @@ const settingPrefix = "jointfabric.datastore:"
 // asynchronously, and commits the entry when it returns. The host methods
 // of the same name push before they return.
 type Datastore struct {
-	*spec.Instance
-	spec.SelfHeld
+	*specserver.Elements
+	specserver.SelfHeld
 
-	srv   *spec.Server
+	srv   *specserver.Server
 	sync  DatastoreSync
 	store DatastoreStore
 	key   string
@@ -344,7 +345,7 @@ var (
 	_ contract.AttributeChangeNotifier       = (*Datastore)(nil)
 	_ contract.FabricScopedState             = (*Datastore)(nil)
 	_ contract.FabricScopedReader            = (*Datastore)(nil)
-	_ spec.CommandRegistrar                  = (*Datastore)(nil)
+	_ specserver.CommandRegistrar            = (*Datastore)(nil)
 )
 
 // NewDatastore builds a JointFabricDatastore server; with a Store the
@@ -366,17 +367,17 @@ func NewDatastore(ctx context.Context, cfg DatastoreConfig) (*Datastore, error) 
 		}
 		d.restore = d.saved
 	}
-	handlers := map[uint32]spec.CommandHandler{}
+	handlers := map[uint32]specserver.CommandHandler{}
 	for id, h := range d.commands() {
 		handlers[id] = h
 	}
-	srv, err := spec.NewServer(dsdef.Definition, spec.Options{}, spec.ServerConfig{
+	srv, err := specserver.New(dsdef.Definition, specserver.Selection{}, specserver.Config{
 		Handlers: handlers, Source: datastoreAttrs{d},
 	})
 	if err != nil {
 		return nil, fmt.Errorf("jointfabric: %w", err)
 	}
-	d.srv, d.Instance, d.SelfHeld = srv, srv.Instance, spec.NewSelfHeld(srv)
+	d.srv, d.Elements, d.SelfHeld = srv, srv.Elements, specserver.NewSelfHeld(srv)
 	return d, nil
 }
 
@@ -589,7 +590,7 @@ func friendlyName(name string) string {
 // (joint-fabric-datastore-server.cpp:74-285).
 type datastoreAttrs struct{ d *Datastore }
 
-// MatterAttribute implements [spec.Source].
+// MatterAttribute implements [specserver.Source].
 func (a datastoreAttrs) MatterAttribute(attrID uint32) (any, bool) {
 	d := a.d
 	d.mu.Lock()
@@ -1121,7 +1122,7 @@ func (d *Datastore) MatterWriteChanged(ctx context.Context, attrID uint32, value
 }
 
 // MatterInvoke dispatches the commands; a host's handler runs in its
-// place ([spec.SelfHeld.Handle]).
+// place ([specserver.SelfHeld.Handle]).
 func (d *Datastore) MatterInvoke(ctx context.Context, cmdID uint32, fields any) (any, error) {
-	return spec.InvokeHeld(ctx, &d.SelfHeld, cmdID, fields)
+	return specserver.InvokeHeld(ctx, &d.SelfHeld, cmdID, fields)
 }

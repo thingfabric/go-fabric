@@ -7,8 +7,8 @@ import (
 	"context"
 	"fmt"
 
-	"thingfabric.dev/go-fabric/cluster/spec"
 	launcherdef "thingfabric.dev/go-fabric/cluster/spec/applicationlauncher"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 )
 
 // AppLauncherState is the ApplicationLauncher attribute state
@@ -48,7 +48,7 @@ type AppLauncherConfig struct {
 
 // AppLauncherServer is an ApplicationLauncher (0x050C) server.
 type AppLauncherServer struct {
-	*spec.Server
+	*specserver.Server
 	stateful[AppLauncherState]
 }
 
@@ -69,8 +69,8 @@ func NewAppLauncher(cfg AppLauncherConfig) (*AppLauncherServer, error) {
 	handleState(h, &s.stateful, launcherdef.CmdHideApp, func(ctx context.Context, st *AppLauncherState, req launcherdef.HideAppRequest) (any, error) {
 		return port.HideApp(ctx, st, req)
 	})
-	srv, err := newServer(launcherdef.Definition, spec.Options{Features: uint32(cfg.Features), Attributes: cfg.Attributes},
-		spec.ServerConfig{Handlers: h})
+	srv, err := newServer(launcherdef.Definition, specserver.Selection{Features: uint32(cfg.Features), Attributes: cfg.Attributes},
+		specserver.Config{Handlers: h})
 	if err != nil {
 		return nil, fmt.Errorf("media: ApplicationLauncher: %w", err)
 	}
@@ -84,7 +84,7 @@ func NewAppLauncher(cfg AppLauncherConfig) (*AppLauncherServer, error) {
 	return s, nil
 }
 
-// SetAttributes implements [spec.AttributeSetter] ([stateful.setAttributes]).
+// SetAttributes implements [specserver.AttributeSetter] ([stateful.setAttributes]).
 func (s *AppLauncherServer) SetAttributes(values map[uint32]any) error {
 	return s.setAttributes(values)
 }

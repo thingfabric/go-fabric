@@ -8,7 +8,7 @@ import (
 	"maps"
 	"testing"
 
-	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/endpoint/endpointtest"
@@ -103,7 +103,7 @@ func violationsOf(topo *endpoint.Topology) []endpoint.DeviceTypeViolation {
 
 // withFeatures states the FeatureMap selection of a cluster.
 func withFeatures(clusterID, features uint32) Declaration {
-	return clusterOption{decl: spec.ClusterDeclaration{Cluster: clusterID, Features: features, HasFeatures: true}, mount: true}
+	return clusterOption{decl: specserver.ClusterDeclaration{Cluster: clusterID, Features: features, HasFeatures: true}, mount: true}
 }
 
 // withInitial states initial attribute values of a cluster.
@@ -112,20 +112,20 @@ func withInitial(clusterID uint32, values map[uint32]any) Declaration {
 	if initial == nil {
 		initial = map[uint32]any{}
 	}
-	return clusterOption{decl: spec.ClusterDeclaration{Cluster: clusterID, Initial: initial}}
+	return clusterOption{decl: specserver.ClusterDeclaration{Cluster: clusterID, Initial: initial}}
 }
 
 // withElements states optional elements of a cluster.
-func withElements(clusterID uint32, opts spec.Options) Declaration {
-	return clusterOption{decl: spec.ClusterDeclaration{Cluster: clusterID, Elements: opts}, mount: true}
+func withElements(clusterID uint32, opts specserver.Selection) Declaration {
+	return clusterOption{decl: specserver.ClusterDeclaration{Cluster: clusterID, Elements: opts}, mount: true}
 }
 
 // withOptional mounts an optional cluster with its default server.
 func withOptional(clusterID uint32) Declaration {
-	return clusterOption{decl: spec.ClusterDeclaration{Cluster: clusterID}, mount: true}
+	return clusterOption{decl: specserver.ClusterDeclaration{Cluster: clusterID}, mount: true}
 }
 
 // withServer states the host's own server of a cluster.
 func withServer(srv contract.ClusterServer) Declaration {
-	return clusterOption{decl: spec.ClusterDeclaration{Cluster: srv.MatterClusterID(), Server: srv}}
+	return clusterOption{decl: specserver.ClusterDeclaration{Cluster: srv.MatterClusterID(), Server: srv}}
 }

@@ -13,6 +13,7 @@ import (
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
 )
@@ -141,7 +142,7 @@ var ErrInvalidConfig = errors.New("onoff: configuration outside the cluster's mo
 // Server is the default OnOff server: matter.js OnOffBaseServer
 // (packages/node/src/behaviors/on-off/OnOffServer.ts, HEAD 0ceb202d). The
 // lists, globals, privileges, codecs and write checks come from the
-// generated definition through [spec.Server]; the command logic, the
+// generated definition through [specserver.Server]; the command logic, the
 // StartUpOnOff at construction and the two countdown timers (timed on,
 // delayed off) are matter.js's, cited by line.
 //
@@ -165,10 +166,10 @@ var ErrInvalidConfig = errors.New("onoff: configuration outside the cluster's mo
 // that called it (issue #63). The cover server's Mover follows the same
 // rule (cluster/cover windowcovering_server.go invokeMover).
 type Server struct {
-	*spec.Instance
+	*specserver.Elements
 
-	srv        *spec.Server
-	host       spec.HostHandlers
+	srv        *specserver.Server
+	host       specserver.HostHandlers
 	sink       Sink
 	clock      timerClock
 	lighting   bool
@@ -216,10 +217,10 @@ var (
 	_ contract.AttributeChangeNotifier        = (*Server)(nil)
 	_ contract.ClusterQuiescer                = (*Server)(nil)
 	_ contract.EventReceiver                  = (*Server)(nil)
-	_ spec.AttributeSetter                    = (*Server)(nil)
-	_ spec.CommandRegistrar                   = (*Server)(nil)
-	_ spec.EventEmitting                      = (*Server)(nil)
-	_ spec.BeforeWriteSetter                  = (*Server)(nil)
+	_ specserver.AttributeSetter              = (*Server)(nil)
+	_ specserver.CommandRegistrar             = (*Server)(nil)
+	_ specserver.EventEmitting                = (*Server)(nil)
+	_ specserver.BeforeWriteSetter            = (*Server)(nil)
 )
 
 // New builds an OnOff server. With LT, StartUpOnOff is applied to OnOff
@@ -227,7 +228,7 @@ var (
 // Bridged (OnOffServer.ts:34-50).
 func New(cfg Config) (*Server, error) {
 	s := &Server{sink: cfg.Sink, clock: portClock{clock.Or(cfg.TimeSource)}, scenes: cfg.Scenes}
-	handlers := map[uint32]spec.CommandHandler{
+	handlers := map[uint32]specserver.CommandHandler{
 		CmdOff:                     s.command(func(ctx context.Context, st *state, _ any) error { return s.off(ctx, st) }),
 		CmdOn:                      s.command(func(ctx context.Context, st *state, _ any) error { return s.on(ctx, st) }),
 		CmdToggle:                  s.command(s.toggle),
@@ -235,11 +236,11 @@ func New(cfg Config) (*Server, error) {
 		CmdOnWithRecallGlobalScene: s.command(s.onWithRecallGlobalScene),
 		CmdOnWithTimedOff:          s.command(s.onWithTimedOff),
 	}
-	srv, err := spec.NewServer(onoffdef.Definition, spec.Options{Features: uint32(cfg.Features)}, spec.ServerConfig{Handlers: handlers})
+	srv, err := specserver.New(onoffdef.Definition, specserver.Selection{Features: uint32(cfg.Features)}, specserver.Config{Handlers: handlers})
 	if err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrInvalidConfig, err)
 	}
-	s.Instance, s.srv, s.lighting = srv.Instance, srv, srv.HasFeature("LT")
+	s.Elements, s.srv, s.lighting = srv.Elements, srv, srv.HasFeature("LT")
 	initial := map[uint32]any{AttrOnOff: false}
 	if s.lighting {
 		initial[AttrGlobalSceneControl] = false
@@ -347,7 +348,7 @@ func (s *Server) store(st state) {
 // command wraps one command's logic in the queue and the
 // commit-on-success the handlers share. Only op is held while fn runs, so
 // the Sink fn calls runs outside s.mu.
-func (s *Server) command(fn func(ctx context.Context, st *state, fields any) error) spec.CommandHandler {
+func (s *Server) command(fn func(ctx context.Context, st *state, fields any) error) specserver.CommandHandler {
 	return func(ctx context.Context, fields any) (any, error) {
 		s.op.Lock()
 		defer s.op.Unlock()
@@ -375,7 +376,7 @@ func (s *Server) setOnOff(ctx context.Context, st *state, on bool) error {
 		return nil
 	}
 	if err := s.sink.SetOnOff(ctx, on); err != nil {
-		if spec.CarriesStatus(err) { // a host's contract.StatusError or an im.StatusCodeError
+		if specserver.CarriesStatus(err) { // a host's contract.StatusError or an im.StatusCodeError
 			return err
 		}
 		return spec.Errorf(im.StatusFailure, "OnOff: change to %t refused: %v", on, err)
@@ -632,7 +633,7 @@ func (s *Server) MatterInvalidatesScenes() bool {
 
 // onWithTimedOff is OnOffServer.ts:198-225.
 func (s *Server) onWithTimedOff(ctx context.Context, st *state, fields any) error {
-	req, ok := spec.RequestOf[onoffdef.OnWithTimedOffRequest](fields)
+	req, ok := specserver.RequestOf[onoffdef.OnWithTimedOffRequest](fields)
 	if !ok {
 		return spec.Errorf(im.StatusInvalidCommand, "OnWithTimedOff payload %T", fields)
 	}
@@ -759,17 +760,17 @@ func (s *Server) MatterInvoke(ctx context.Context, cmdID uint32, fields any) (an
 	return s.srv.MatterInvoke(ctx, cmdID, fields)
 }
 
-// Handle implements [spec.CommandRegistrar]; fn runs outside the server's
+// Handle implements [specserver.CommandRegistrar]; fn runs outside the server's
 // queue. A command the selection does not accept (On and Toggle with
 // OFFONLY, the LT commands without LT) is refused with
-// [spec.ErrNotAccepted]. A scene recall reaches the server's own on and
+// [specserver.ErrNotAccepted]. A scene recall reaches the server's own on and
 // off, never fn ([Server.MatterApplySceneValues]).
-func (s *Server) Handle(cmdID uint32, fn spec.CommandHandler) error {
-	return s.host.Register(s.Instance, cmdID, fn)
+func (s *Server) Handle(cmdID uint32, fn specserver.CommandHandler) error {
+	return s.host.Register(s.Elements, cmdID, fn)
 }
 
-// EmitEvent implements [spec.EventEmitting]. OnOff defines no event, so
-// every event is refused with [spec.ErrNotEmitted].
+// EmitEvent implements [specserver.EventEmitting]. OnOff defines no event, so
+// every event is refused with [specserver.ErrNotEmitted].
 func (s *Server) EmitEvent(eventID uint32, data any) error {
 	return s.srv.EmitEvent(eventID, data)
 }
@@ -779,7 +780,7 @@ func (s *Server) SetMatterEventEmitter(emitter contract.EventEmitter) {
 	s.srv.SetMatterEventEmitter(emitter)
 }
 
-// SetBeforeWrite implements [spec.BeforeWriteSetter]: fn vetoes a
+// SetBeforeWrite implements [specserver.BeforeWriteSetter]: fn vetoes a
 // controller's write of OnTime, OffWaitTime or StartUpOnOff after the
 // definition's checks and before it is stored.
 func (s *Server) SetBeforeWrite(fn func(ctx context.Context, attrID uint32, value any) error) {
@@ -819,7 +820,7 @@ func (s *Server) Set(on bool) {
 	_ = s.SetAttributes(map[uint32]any{AttrOnOff: on})
 }
 
-// SetAttributes implements [spec.AttributeSetter]: the host's own change
+// SetAttributes implements [specserver.AttributeSetter]: the host's own change
 // of any served attribute, checked against its type and constraint and
 // stored and reported all or nothing — [Server.Set] for several
 // attributes. A change of OnOff drops a pending scene apply (:62,

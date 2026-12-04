@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
-	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -107,9 +107,9 @@ func TestScenesHandFormCarriesTheRequestW2B2a(t *testing.T) {
 			if err != nil {
 				t.Fatalf("refused: %v", err)
 			}
-			hf, ok := fields.(spec.HandForm)
+			hf, ok := fields.(specserver.HandForm)
 			if !ok {
-				t.Fatalf("decoded to %T, want a spec.HandForm", fields)
+				t.Fatalf("decoded to %T, want a specserver.HandForm", fields)
 			}
 			if !reflect.DeepEqual(hf.Hand, tc.want) {
 				t.Fatalf("hand form %#v, want %#v", hf.Hand, tc.want)

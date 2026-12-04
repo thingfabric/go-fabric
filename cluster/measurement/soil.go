@@ -10,8 +10,8 @@ import (
 	"sync"
 
 	"thingfabric.dev/go-fabric/cluster"
-	"thingfabric.dev/go-fabric/cluster/spec"
 	soildef "thingfabric.dev/go-fabric/cluster/spec/soilmeasurement"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 )
 
@@ -23,7 +23,7 @@ const ClusterSoilMeasurement = soildef.ClusterID
 
 // soilInst serves the definition's two mandatory attributes; the cluster
 // has no features, no optional attributes, commands or events.
-var soilInst = mustInstance(soildef.Definition, spec.Options{})
+var soilInst = mustInstance(soildef.Definition, specserver.Selection{})
 
 // SoilMoistureSource is the read surface of a soil moisture sensor: the
 // reading in percent ([contract.FloatMeasurementSource], class

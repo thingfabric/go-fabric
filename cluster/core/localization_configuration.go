@@ -9,8 +9,8 @@ import (
 	"fmt"
 	"slices"
 
-	"thingfabric.dev/go-fabric/cluster/spec"
 	lcfgdef "thingfabric.dev/go-fabric/cluster/spec/localizationconfiguration"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 )
 
 // ErrLocalizationConfig rejects a localization configuration (of
@@ -65,12 +65,12 @@ type LocalizationConfigurationConfig struct {
 // (packages/node/src/behavior/state/validation/constraint.ts:157-168 at
 // db91886c, packages/model/src/aspects/Constraint.ts test :164-170) and the
 // generated runtime evaluates before the sink sees the value
-// (spec.Instance.ValidateWrite); connectedhomeip answers the same
+// (specserver.Elements.ValidateWrite); connectedhomeip answers the same
 // (src/app/clusters/localization-configuration-server/
 // LocalizationConfigurationCluster.cpp SetActiveLocale :123-128,
 // IsSupportedLocale :172-187, at the harness pin
 // 6170af8461b10b1766044122ac83332c6d00ab20).
-func NewLocalizationConfiguration(cfg LocalizationConfigurationConfig) (*spec.Server, error) {
+func NewLocalizationConfiguration(cfg LocalizationConfigurationConfig) (*specserver.Server, error) {
 	active := cfg.ActiveLocale
 	supported := slices.Clone(cfg.SupportedLocales)
 	switch {
@@ -83,7 +83,7 @@ func NewLocalizationConfiguration(cfg LocalizationConfigurationConfig) (*spec.Se
 	case !slices.Contains(supported, active):
 		return nil, fmt.Errorf("%w: LocalizationConfiguration: ActiveLocale %q not in SupportedLocales %q", ErrLocalizationConfig, active, supported)
 	}
-	srv, err := spec.NewServer(lcfgdef.Definition, spec.Options{}, spec.ServerConfig{
+	srv, err := specserver.New(lcfgdef.Definition, specserver.Selection{}, specserver.Config{
 		Sink: localeSink{onWrite: cfg.OnWrite},
 		Initial: map[uint32]any{
 			lcfgdef.AttrActiveLocale:     active,
@@ -103,7 +103,7 @@ type localeSink struct {
 	onWrite func(ctx context.Context, activeLocale string) error
 }
 
-// MatterWriteAttribute implements [spec.Sink]; ActiveLocale is the only
+// MatterWriteAttribute implements [specserver.Sink]; ActiveLocale is the only
 // writable attribute.
 func (s localeSink) MatterWriteAttribute(ctx context.Context, _ uint32, value any) error {
 	locale, _ := value.(string)

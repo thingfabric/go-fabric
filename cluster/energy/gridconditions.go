@@ -11,6 +11,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	egc "thingfabric.dev/go-fabric/cluster/spec/electricalgridconditions"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
 )
@@ -47,12 +48,12 @@ type GridConditionsConfig struct {
 // CurrentConditions checks and the CurrentConditionsChanged event are
 // chip's.
 type GridConditionsServer struct {
-	*spec.Instance
+	*specserver.Elements
 	// SelfHeld is the typed server's command handlers, event path and
 	// write veto over srv (typed.go).
-	spec.SelfHeld
+	specserver.SelfHeld
 
-	srv *spec.Server
+	srv *specserver.Server
 
 	// mu guards endpoint.
 	mu       sync.Mutex
@@ -84,13 +85,13 @@ func NewElectricalGridConditions(cfg GridConditionsConfig) (*GridConditionsServe
 	if cfg.Features&egc.FeatureForecasting != 0 {
 		initial[egc.AttrForecastConditions] = []GridConditions{}
 	}
-	srv, err := spec.NewServer(egc.Definition,
-		spec.Options{Features: uint32(cfg.Features), Events: []uint32{egc.EventCurrentConditionsChanged}},
-		spec.ServerConfig{Initial: initial})
+	srv, err := specserver.New(egc.Definition,
+		specserver.Selection{Features: uint32(cfg.Features), Events: []uint32{egc.EventCurrentConditionsChanged}},
+		specserver.Config{Initial: initial})
 	if err != nil {
 		return nil, fmt.Errorf("energy: %w", err)
 	}
-	return &GridConditionsServer{Instance: srv.Instance, SelfHeld: spec.NewSelfHeld(srv), srv: srv}, nil
+	return &GridConditionsServer{Elements: srv.Elements, SelfHeld: specserver.NewSelfHeld(srv), srv: srv}, nil
 }
 
 // SetLocalGenerationAvailable records LocalGenerationAvailable; nil is
@@ -134,9 +135,9 @@ func (s *GridConditionsServer) SetCurrentConditions(c *GridConditions) error {
 	if err := s.srv.Set(egc.AttrCurrentConditions, stored); err != nil {
 		return err
 	}
-	// A server not in the topology (spec.ErrNotMounted) has no event log
+	// A server not in the topology (specserver.ErrNotMounted) has no event log
 	// to record in: the state change stands, the event is dropped.
-	if err := s.srv.EmitEvent(egc.EventCurrentConditionsChanged, event); !errors.Is(err, spec.ErrNotMounted) {
+	if err := s.srv.EmitEvent(egc.EventCurrentConditionsChanged, event); !errors.Is(err, specserver.ErrNotMounted) {
 		return err
 	}
 	return nil
@@ -201,5 +202,5 @@ func (s *GridConditionsServer) MatterWriteChanged(ctx context.Context, attrID ui
 
 // MatterInvoke answers every command: the cluster has none.
 func (s *GridConditionsServer) MatterInvoke(ctx context.Context, cmdID uint32, fields any) (any, error) {
-	return spec.InvokeHeld(ctx, &s.SelfHeld, cmdID, fields) // a host's handler first ([spec.SelfHeld.Handle])
+	return specserver.InvokeHeld(ctx, &s.SelfHeld, cmdID, fields) // a host's handler first ([specserver.SelfHeld.Handle])
 }

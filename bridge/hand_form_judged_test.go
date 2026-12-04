@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -35,7 +36,7 @@ var handReadForms = []string{
 
 // TestEveryHandReadRequestIsJudgedInItsGeneratedForm (A3 of the P2-H
 // post-read, decision 339): every request a hand reader decodes reaches
-// the dispatcher as a spec.HandForm whose Generated is the definition's own
+// the dispatcher as a specserver.HandForm whose Generated is the definition's own
 // decoding of the same bytes — the type its decoder returns — so the model
 // gate judges it by construction, whatever the hand form's Go field names.
 // A payload is synthesised from each command's definition (every mandatory
@@ -71,7 +72,7 @@ func TestEveryHandReadRequestIsJudgedInItsGeneratedForm(t *testing.T) {
 				t.Errorf("%s: the synthesised payload is refused: %v", name, err)
 				continue
 			}
-			hf, ok := fields.(spec.HandForm)
+			hf, ok := fields.(specserver.HandForm)
 			if !ok {
 				continue // decoded by definition, or the generated form is the hand form
 			}

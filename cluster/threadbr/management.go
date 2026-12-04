@@ -15,6 +15,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	tbrm "thingfabric.dev/go-fabric/cluster/spec/threadborderroutermanagement"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/caseauth"
@@ -110,12 +111,12 @@ type activation struct {
 // [ManagementServer.OnCommissioningComplete]), chip's
 // FailSafeContext, BreadCrumbTracker and platform events (:117-136).
 type ManagementServer struct {
-	*spec.Instance
+	*specserver.Elements
 	// SelfHeld is the typed server's command handlers, write veto and
 	// SetAttributes over srv.
-	spec.SelfHeld
+	specserver.SelfHeld
 
-	srv       *spec.Server
+	srv       *specserver.Server
 	br        BorderRouter
 	panChange bool
 	logger    *slog.Logger
@@ -166,7 +167,7 @@ func NewManagement(ctx context.Context, cfg ManagementConfig) (*ManagementServer
 	if err != nil {
 		return nil, err
 	}
-	handlers := map[uint32]spec.CommandHandler{
+	handlers := map[uint32]specserver.CommandHandler{
 		tbrm.CmdGetActiveDatasetRequest:  s.getDataset(false),
 		tbrm.CmdGetPendingDatasetRequest: s.getDataset(true),
 		tbrm.CmdSetActiveDatasetRequest:  s.setActiveDataset,
@@ -174,14 +175,14 @@ func NewManagement(ctx context.Context, cfg ManagementConfig) (*ManagementServer
 	if s.panChange {
 		handlers[tbrm.CmdSetPendingDatasetRequest] = s.setPendingDataset
 	}
-	srv, err := spec.NewServer(tbrm.Definition, spec.Options{Features: uint32(cfg.Features)}, spec.ServerConfig{
+	srv, err := specserver.New(tbrm.Definition, specserver.Selection{Features: uint32(cfg.Features)}, specserver.Config{
 		Initial:  initial,
 		Handlers: handlers,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("threadbr: %w", err)
 	}
-	s.Instance, s.SelfHeld, s.srv = srv.Instance, spec.NewSelfHeld(srv), srv
+	s.Elements, s.SelfHeld, s.srv = srv.Elements, specserver.NewSelfHeld(srv), srv
 	return s, nil
 }
 
@@ -304,8 +305,8 @@ func (s *ManagementServer) failSafeArmedFor(ctx context.Context) bool {
 
 // statusOf is chip's StatusIB(error).mStatus for a port's error: Success
 // for nil, the IM status an error carries (a host's contract.StatusError
-// or an im.StatusCodeError, [spec.StatusOf]), FAILURE otherwise.
-func statusOf(err error) im.StatusCode { return spec.StatusOf(err) }
+// or an im.StatusCodeError, [specserver.StatusOf]), FAILURE otherwise.
+func statusOf(err error) im.StatusCode { return specserver.StatusOf(err) }
 
 // answer is a command's error for status, nil for Success.
 func answer(status im.StatusCode, format string, args ...any) error {
@@ -319,7 +320,7 @@ func answer(status im.StatusCode, format string, args ...any) error {
 // (:158-207): a session that is not CASE is UNSUPPORTED_ACCESS (:151-154);
 // the border router's dataset, the empty one when it has none
 // (CHIP_ERROR_NOT_FOUND, :164-169), its error otherwise (:170-173).
-func (s *ManagementServer) getDataset(pending bool) spec.CommandHandler {
+func (s *ManagementServer) getDataset(pending bool) specserver.CommandHandler {
 	return func(ctx context.Context, _ any) (any, error) {
 		if !isCASE(ctx) {
 			return nil, spec.Errorf(im.StatusUnsupportedAccess, "threadbr: the dataset needs a CASE session")
@@ -349,7 +350,7 @@ func (s *ManagementServer) setActiveDataset(ctx context.Context, fields any) (an
 	if !isCASE(ctx) {
 		return nil, spec.Errorf(im.StatusUnsupportedAccess, "threadbr: SetActiveDatasetRequest needs a CASE session")
 	}
-	req, ok := spec.RequestOf[tbrm.SetActiveDatasetRequestRequest](fields)
+	req, ok := specserver.RequestOf[tbrm.SetActiveDatasetRequestRequest](fields)
 	if !ok {
 		return nil, spec.Errorf(im.StatusInvalidCommand, "threadbr: SetActiveDatasetRequest payload")
 	}
@@ -477,7 +478,7 @@ func (s *ManagementServer) setPendingDataset(ctx context.Context, fields any) (a
 	if !s.panChange {
 		return nil, spec.Errorf(im.StatusUnsupportedCommand, "threadbr: SetPendingDatasetRequest needs PanChange")
 	}
-	req, ok := spec.RequestOf[tbrm.SetPendingDatasetRequestRequest](fields)
+	req, ok := specserver.RequestOf[tbrm.SetPendingDatasetRequestRequest](fields)
 	if !ok {
 		return nil, spec.Errorf(im.StatusInvalidCommand, "threadbr: SetPendingDatasetRequest payload")
 	}
@@ -494,14 +495,14 @@ func (s *ManagementServer) setPendingDataset(ctx context.Context, fields any) (a
 // module's one rule ([caseauth.IsCASE]).
 func isCASE(ctx context.Context) bool { return caseauth.IsCASE(ctx) }
 
-// SetAttributes implements [spec.AttributeSetter]: every attribute is the
-// border router's ([spec.ErrNotHeld] for a value other than the one
+// SetAttributes implements [specserver.AttributeSetter]: every attribute is the
+// border router's ([specserver.ErrNotHeld] for a value other than the one
 // served); [ManagementServer.Refresh] reads them again.
 func (s *ManagementServer) SetAttributes(values map[uint32]any) error {
 	for _, id := range slices.Sorted(maps.Keys(values)) {
 		cur, _ := s.srv.Value(id)
 		if !sameValue(cur, values[id]) {
-			return fmt.Errorf("%w: threadbr: attribute 0x%04X follows the border router (Refresh)", spec.ErrNotHeld, id)
+			return fmt.Errorf("%w: threadbr: attribute 0x%04X follows the border router (Refresh)", specserver.ErrNotHeld, id)
 		}
 	}
 	return nil
@@ -546,9 +547,9 @@ func (s *ManagementServer) MatterWriteChanged(ctx context.Context, attrID uint32
 }
 
 // MatterInvoke implements [contract.ClusterServer]: a host's handler
-// first ([spec.SelfHeld.Handle]), then the server's own.
+// first ([specserver.SelfHeld.Handle]), then the server's own.
 func (s *ManagementServer) MatterInvoke(ctx context.Context, cmdID uint32, fields any) (any, error) {
-	return spec.InvokeHeld(ctx, &s.SelfHeld, cmdID, fields)
+	return specserver.InvokeHeld(ctx, &s.SelfHeld, cmdID, fields)
 }
 
 // MatterAcceptedCommands implements [contract.ClusterCommandLister]: the

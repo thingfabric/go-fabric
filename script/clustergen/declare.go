@@ -14,7 +14,7 @@ import (
 // typed command handlers, and the host ports the kit's own server for the
 // cluster runs on. device.New<Type> and device.FromSpec take it as a
 // device.Declaration; the kit reads it through ClusterDeclaration
-// (cluster/spec/declaration.go).
+// (cluster/specserver/declaration.go).
 //
 // The elements a declaration serves follow matter.js's rule: an optional
 // attribute with a value is supported, an optional command with an
@@ -548,8 +548,8 @@ func (g *generator) declaration(w *writer, cmds []hullCommand) {
 	w.p("")
 	w.p("// ClusterDeclaration implements device.Declaration: the declaration in")
 	w.p("// the form the device kit applies it.")
-	w.p("func (d Declare) ClusterDeclaration() spec.ClusterDeclaration {")
-	w.p("\tdecl := spec.ClusterDeclaration{Cluster: ClusterID, Initial: d.Initial.AttributeValues(), Server: d.HostServer, Ports: d}")
+	w.p("func (d Declare) ClusterDeclaration() specserver.ClusterDeclaration {")
+	w.p("\tdecl := specserver.ClusterDeclaration{Cluster: ClusterID, Initial: d.Initial.AttributeValues(), Server: d.HostServer, Ports: d}")
 	w.p("\tif d.OnWrite != nil {")
 	w.p("\t\tdecl.Attach = d.attach")
 	w.p("\t}")
@@ -587,11 +587,11 @@ func (g *generator) declaration(w *writer, cmds []hullCommand) {
 	w.p("\ts := Wrap(srv)")
 	w.p("\tvar errs []error")
 	w.p("\tif d.OnWrite != nil {")
-	w.p("\t\terrs = append(errs, spec.HookError(Name, \"OnWrite\", s.OnWrite(d.OnWrite)))")
+	w.p("\t\terrs = append(errs, specserver.HookError(Name, \"OnWrite\", s.OnWrite(d.OnWrite)))")
 	w.p("\t}")
 	for _, hc := range cmds {
 		w.p("\tif d.%s != nil {", hc.method)
-		w.p("\t\terrs = append(errs, spec.HookError(Name, %q, s.%s(d.%s)))", hc.method, hc.method, hc.method)
+		w.p("\t\terrs = append(errs, specserver.HookError(Name, %q, s.%s(d.%s)))", hc.method, hc.method, hc.method)
 		w.p("\t}")
 	}
 	w.p("\treturn errors.Join(errs...)")

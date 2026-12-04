@@ -15,6 +15,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	avdef "thingfabric.dev/go-fabric/cluster/spec/cameraavsettingsuserlevelmanagement"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
 )
@@ -136,10 +137,10 @@ type AvSettingsConfig struct {
 // CameraAvSettingsUserLevelManagementLogic.cpp at 6170af84 (matter.js's
 // server is the generated behaviour).
 type AvSettings struct {
-	*spec.Instance
-	spec.SelfHeld
+	*specserver.Elements
+	specserver.SelfHeld
 
-	srv     *spec.Server
+	srv     *specserver.Server
 	mech    MechanicalPTZ
 	presets MechanicalPresets
 	digital DigitalPTZ
@@ -174,8 +175,8 @@ var (
 	_ contract.ClusterAttributeWritePrivilege = (*AvSettings)(nil)
 	_ contract.ClusterCommandInvokePrivilege  = (*AvSettings)(nil)
 	_ contract.AttributeChangeNotifier        = (*AvSettings)(nil)
-	_ spec.AttributeSetter                    = (*AvSettings)(nil)
-	_ spec.CommandRegistrar                   = (*AvSettings)(nil)
+	_ specserver.AttributeSetter              = (*AvSettings)(nil)
+	_ specserver.CommandRegistrar             = (*AvSettings)(nil)
 )
 
 const mechanicalFeatures = FeatureMechanicalPan | FeatureMechanicalTilt | FeatureMechanicalZoom
@@ -220,11 +221,11 @@ func NewAvSettings(cfg AvSettingsConfig) (*AvSettings, error) {
 	setIf(&a.tiltMax, cfg.TiltMax)
 	setIf(&a.zoomMax, cfg.ZoomMax)
 
-	opts := spec.Options{Features: uint32(cfg.Features)}
+	opts := specserver.Selection{Features: uint32(cfg.Features)}
 	if cfg.Features&FeatureDigitalPTZ != 0 {
 		opts.Commands = append(opts.Commands, avdef.CmdDptzRelativeMove) // :99-103
 	}
-	handlers := map[uint32]spec.CommandHandler{
+	handlers := map[uint32]specserver.CommandHandler{
 		avdef.CmdMptzSetPosition:  serial(&a.op, a.mptzSetPosition),
 		avdef.CmdMptzRelativeMove: serial(&a.op, a.mptzRelativeMove),
 		avdef.CmdMptzMoveToPreset: serial(&a.op, a.mptzMoveToPreset),
@@ -233,11 +234,11 @@ func NewAvSettings(cfg AvSettingsConfig) (*AvSettings, error) {
 		avdef.CmdDptzSetViewport:  serial(&a.op, a.dptzSetViewport),
 		avdef.CmdDptzRelativeMove: serial(&a.op, a.dptzRelativeMove),
 	}
-	srv, err := spec.NewServer(avdef.Definition, opts, spec.ServerConfig{Handlers: handlers})
+	srv, err := specserver.New(avdef.Definition, opts, specserver.Config{Handlers: handlers})
 	if err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrAvSettingsConfig, err)
 	}
-	a.srv, a.Instance, a.SelfHeld = srv, srv.Instance, spec.NewSelfHeld(srv)
+	a.srv, a.Elements, a.SelfHeld = srv, srv.Elements, specserver.NewSelfHeld(srv)
 
 	// The persisted position, or the defaults (:668-687).
 	if cfg.MptzPosition != nil {
@@ -440,8 +441,8 @@ func (a *AvSettings) NextPresetID() uint8 {
 
 // The limit setters, chip's SetTiltMin … SetZoomMax
 // (CameraAvSettingsUserLevelManagementLogic.cpp:334-407): the attribute
-// needs its feature ([spec.ErrNotServed]) and a value within its
-// constraint ([spec.ErrInvalidValue]); an unchanged value is no change.
+// needs its feature ([specserver.ErrNotServed]) and a value within its
+// constraint ([specserver.ErrInvalidValue]); an unchanged value is no change.
 
 // SetPanMin sets PanMin (MPAN, -180 to 0).
 func (a *AvSettings) SetPanMin(v int16) error { return a.setLimit(avdef.AttrPanMin, v) }
@@ -617,7 +618,7 @@ func avStatus(status im.StatusCode, format string, args ...any) error {
 // (CameraAvSettingsUserLevelManagementLogic.cpp:721-814); chip's
 // CanChangeMPTZ (:793-795, BUSY) is the port's own refusal here.
 func (a *AvSettings) mptzSetPosition(ctx context.Context, fields any) (any, error) {
-	req, ok := spec.RequestOf[avdef.MptzSetPositionRequest](fields)
+	req, ok := specserver.RequestOf[avdef.MptzSetPositionRequest](fields)
 	if !ok {
 		return nil, avStatus(im.StatusInvalidCommand, "MPTZSetPosition payload %T", fields)
 	}
@@ -668,7 +669,7 @@ func (a *AvSettings) mptzSetPosition(ctx context.Context, fields any) (any, erro
 // HandleMPTZRelativeMove (CameraAvSettingsUserLevelManagementLogic.cpp:
 // 816-965).
 func (a *AvSettings) mptzRelativeMove(ctx context.Context, fields any) (any, error) {
-	req, ok := spec.RequestOf[avdef.MptzRelativeMoveRequest](fields)
+	req, ok := specserver.RequestOf[avdef.MptzRelativeMoveRequest](fields)
 	if !ok {
 		return nil, avStatus(im.StatusInvalidCommand, "MPTZRelativeMove payload %T", fields)
 	}
@@ -742,7 +743,7 @@ func (a *AvSettings) checkPresetID(id uint8) error {
 // Mirrors chip HandleMPTZMoveToPreset
 // (CameraAvSettingsUserLevelManagementLogic.cpp:967-1028).
 func (a *AvSettings) mptzMoveToPreset(ctx context.Context, fields any) (any, error) {
-	req, ok := spec.RequestOf[avdef.MptzMoveToPresetRequest](fields)
+	req, ok := specserver.RequestOf[avdef.MptzMoveToPresetRequest](fields)
 	if !ok {
 		return nil, avStatus(im.StatusInvalidCommand, "MPTZMoveToPreset payload %T", fields)
 	}
@@ -776,7 +777,7 @@ func (a *AvSettings) mptzMoveToPreset(ctx context.Context, fields any) (any, err
 // Mirrors chip HandleMPTZSavePreset
 // (CameraAvSettingsUserLevelManagementLogic.cpp:1030-1141).
 func (a *AvSettings) mptzSavePreset(ctx context.Context, fields any) (any, error) {
-	req, ok := spec.RequestOf[avdef.MptzSavePresetRequest](fields)
+	req, ok := specserver.RequestOf[avdef.MptzSavePresetRequest](fields)
 	if !ok {
 		return nil, avStatus(im.StatusInvalidCommand, "MPTZSavePreset payload %T", fields)
 	}
@@ -820,7 +821,7 @@ func (a *AvSettings) mptzSavePreset(ctx context.Context, fields any) (any, error
 // HandleMPTZRemovePreset (CameraAvSettingsUserLevelManagementLogic.cpp:
 // 1143-1195).
 func (a *AvSettings) mptzRemovePreset(ctx context.Context, fields any) (any, error) {
-	req, ok := spec.RequestOf[avdef.MptzRemovePresetRequest](fields)
+	req, ok := specserver.RequestOf[avdef.MptzRemovePresetRequest](fields)
 	if !ok {
 		return nil, avStatus(im.StatusInvalidCommand, "MPTZRemovePreset payload %T", fields)
 	}
@@ -847,7 +848,7 @@ func (a *AvSettings) mptzRemovePreset(ctx context.Context, fields any) (any, err
 // stream then reports. Mirrors chip HandleDPTZSetViewport
 // (CameraAvSettingsUserLevelManagementLogic.cpp:1197-1222).
 func (a *AvSettings) dptzSetViewport(ctx context.Context, fields any) (any, error) {
-	req, ok := spec.RequestOf[avdef.DptzSetViewportRequest](fields)
+	req, ok := specserver.RequestOf[avdef.DptzSetViewportRequest](fields)
 	if !ok {
 		return nil, avStatus(im.StatusInvalidCommand, "DPTZSetViewport payload %T", fields)
 	}
@@ -870,7 +871,7 @@ func (a *AvSettings) dptzSetViewport(ctx context.Context, fields any) (any, erro
 // HandleDPTZRelativeMove (CameraAvSettingsUserLevelManagementLogic.cpp:
 // 1224-1261).
 func (a *AvSettings) dptzRelativeMove(ctx context.Context, fields any) (any, error) {
-	req, ok := spec.RequestOf[avdef.DptzRelativeMoveRequest](fields)
+	req, ok := specserver.RequestOf[avdef.DptzRelativeMoveRequest](fields)
 	if !ok {
 		return nil, avStatus(im.StatusInvalidCommand, "DPTZRelativeMove payload %T", fields)
 	}
@@ -890,11 +891,11 @@ func (a *AvSettings) dptzRelativeMove(ctx context.Context, fields any) (any, err
 	return nil, nil
 }
 
-// SetAttributes implements [spec.AttributeSetter]: the host's own change.
+// SetAttributes implements [specserver.AttributeSetter]: the host's own change.
 // The limits follow their setters, MPTZPosition [AvSettings.SetPosition],
 // MPTZPresets and DPTZStreams replace the lists; MaxPresets is fixed and
-// MovementState follows the movement ([spec.ErrNotHeld]). MPTZPresets
-// holds at most MaxPresets presets ([spec.ErrInvalidValue]). All or
+// MovementState follows the movement ([specserver.ErrNotHeld]). MPTZPresets
+// holds at most MaxPresets presets ([specserver.ErrInvalidValue]). All or
 // nothing: a value the store refuses leaves every attribute and the
 // server's state as they were.
 func (a *AvSettings) SetAttributes(values map[uint32]any) error {
@@ -902,7 +903,7 @@ func (a *AvSettings) SetAttributes(values map[uint32]any) error {
 	checked := make(map[uint32]any, len(ids))
 	for _, id := range ids {
 		if id == avdef.AttrMaxPresets || id == avdef.AttrMovementState {
-			return fmt.Errorf("%w: camera: CameraAvSettingsUserLevelManagement attribute 0x%04X", spec.ErrNotHeld, id)
+			return fmt.Errorf("%w: camera: CameraAvSettingsUserLevelManagement attribute 0x%04X", specserver.ErrNotHeld, id)
 		}
 		v, err := a.CheckSet(id, values[id], nil)
 		if err != nil {
@@ -910,7 +911,7 @@ func (a *AvSettings) SetAttributes(values map[uint32]any) error {
 		}
 		if id == avdef.AttrMptzPresets {
 			if n := len(listOf[MPTZPreset](v)); n > int(a.maxPresets) { // "max maxPresets", which CheckSet does not resolve without peers
-				return fmt.Errorf("%w: camera: %d MPTZPresets, MaxPresets %d", spec.ErrInvalidValue, n, a.maxPresets)
+				return fmt.Errorf("%w: camera: %d MPTZPresets, MaxPresets %d", specserver.ErrInvalidValue, n, a.maxPresets)
 			}
 		}
 		checked[id] = v
@@ -983,7 +984,7 @@ func (a *AvSettings) MatterWriteChanged(ctx context.Context, attrID uint32, valu
 }
 
 // MatterInvoke dispatches an accepted command; a host's handler runs in
-// its place ([spec.SelfHeld.Handle]).
+// its place ([specserver.SelfHeld.Handle]).
 func (a *AvSettings) MatterInvoke(ctx context.Context, cmdID uint32, fields any) (any, error) {
-	return spec.InvokeHeld(ctx, &a.SelfHeld, cmdID, fields)
+	return specserver.InvokeHeld(ctx, &a.SelfHeld, cmdID, fields)
 }

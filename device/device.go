@@ -17,6 +17,7 @@ import (
 	booleanstatedef "thingfabric.dev/go-fabric/cluster/spec/booleanstate"
 	bdbidef "thingfabric.dev/go-fabric/cluster/spec/bridgeddevicebasicinformation"
 	powersourcedef "thingfabric.dev/go-fabric/cluster/spec/powersource"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/internal/deviceseam"
@@ -109,7 +110,7 @@ type Device struct {
 
 	// identify holds the host's Identify and TriggerEffect handlers
 	// ([Device.Identify]); never mounted.
-	identify *spec.Server
+	identify *specserver.Server
 
 	// report is the surface report compose and New computed (Surface).
 	report surface.Report
@@ -291,7 +292,7 @@ func buildDevice(t *Type, opts Options, s *settings) (*Device, error) {
 
 // withMandatedElements adds the attributes, commands and events the
 // device type's requirement mandates to opts.
-func withMandatedElements(r *ClusterRequirement, opts spec.Options) spec.Options {
+func withMandatedElements(r *ClusterRequirement, opts specserver.Selection) specserver.Selection {
 	for _, e := range r.Elements {
 		if e.Presence != PresenceMandatory {
 			continue
@@ -441,8 +442,8 @@ func defaultServer(t *Type, r *ClusterRequirement, s *settings, sibling func(uin
 		// mounted by default; the application must choose its features.
 		return nil, fmt.Errorf("%w: %s %s needs a feature selection (the declaration's Features): %w", ErrConfiguration, t.Name, r.Name, err)
 	}
-	opts := spec.Options{Features: features}
-	for _, extra := range []spec.Options{s.elements[r.ID], s.implied[r.ID]} {
+	opts := specserver.Selection{Features: features}
+	for _, extra := range []specserver.Selection{s.elements[r.ID], s.implied[r.ID]} {
 		opts.Attributes = append(opts.Attributes, extra.Attributes...)
 		opts.Commands = append(opts.Commands, extra.Commands...)
 		opts.Events = append(opts.Events, extra.Events...)
@@ -450,7 +451,7 @@ func defaultServer(t *Type, r *ClusterRequirement, s *settings, sibling func(uin
 	opts = withMandatedElements(r, opts)
 	// Without the elements the surface policies removed (compose).
 	opts = s.cut.trim(r.ID, opts)
-	inst, err := spec.New(def, opts)
+	inst, err := specserver.NewElements(def, opts)
 	if err != nil {
 		return nil, fmt.Errorf("%w: %s %s: %w", ErrConfiguration, t.Name, r.Name, err)
 	}
@@ -508,9 +509,9 @@ func defaultServer(t *Type, r *ClusterRequirement, s *settings, sibling func(uin
 	// starts where matter.js's does: the default server's initialize
 	// values, then SelectDefaultValue for what is still unset
 	// (defaults_fallback.go).
-	srv, err := spec.NewServer(def, opts, generatedConfig(r.ID, features, initial, s.self))
+	srv, err := specserver.New(def, opts, generatedConfig(r.ID, features, initial, s.self))
 	switch {
-	case errors.Is(err, spec.ErrFabricScoped):
+	case errors.Is(err, specserver.ErrFabricScoped):
 		return nil, fmt.Errorf("%w: %s %s: %w: supply its server as the declaration's HostServer", ErrNoDefaultServer, t.Name, r.Name, err)
 	case err != nil:
 		return nil, fmt.Errorf("%w: %s %s: %w", ErrConfiguration, t.Name, r.Name, err)
@@ -527,12 +528,12 @@ func defaultServer(t *Type, r *ClusterRequirement, s *settings, sibling func(uin
 // declarations' hooks are attached (attachHooks): the generated server is
 // the generated behavior, which leaves a command without a handler out of
 // AcceptedCommandList, so the declaration would have no effect and nothing
-// would say so. It is the rule spec.NewServer applies outside the
-// generated behavior ([spec.ErrMissingHandler]). A kit server carries its
+// would say so. It is the rule specserver.New applies outside the
+// generated behavior ([specserver.ErrMissingHandler]). A kit server carries its
 // declared commands out through its port, and a host's own server
 // (HostServer) is the host's to keep: neither is checked. A command the
 // conformance makes mandatory is the generated behavior's unimplemented
-// one ([spec.Server.UnimplementedMandatoryCommands]), reported by the
+// one ([specserver.Server.UnimplementedMandatoryCommands]), reported by the
 // device-type validator, not here.
 func (d *Device) checkDeclaredCommands(s *settings) error {
 	var missing []error
@@ -547,7 +548,7 @@ func (d *Device) checkDeclaredCommands(s *settings) error {
 		declared := append(slices.Clone(s.implied[id].Commands), s.elements[id].Commands...)
 		slices.Sort(declared)
 		for _, cmd := range slices.Compact(declared) {
-			if !srv.Instance.Accepts(cmd) || srv.Handles(cmd) || slices.Contains(stubs, cmd) {
+			if !srv.Elements.Accepts(cmd) || srv.Handles(cmd) || slices.Contains(stubs, cmd) {
 				continue
 			}
 			name := fmt.Sprintf("0x%02X", cmd)
@@ -581,11 +582,11 @@ func selection(t *Type, r *ClusterRequirement, s *settings) (uint32, error) {
 // id: its Initial with the default server's initialize values
 // ([initializeDefaults]), unimplemented commands until the host handles
 // them, and a PowerSource's own additions ([powerSource]).
-func generatedConfig(id, features uint32, initial map[uint32]any, self func() (uint16, bool)) spec.ServerConfig {
+func generatedConfig(id, features uint32, initial map[uint32]any, self func() (uint16, bool)) specserver.Config {
 	if init, ok := initializeDefaults[id]; ok {
 		init(features, initial)
 	}
-	cfg := spec.ServerConfig{Initial: initial, Unimplemented: true}
+	cfg := specserver.Config{Initial: initial, Unimplemented: true}
 	if id == powersourcedef.ClusterID {
 		powerSource(&cfg, features, self)
 	}
@@ -596,7 +597,7 @@ func generatedConfig(id, features uint32, initial map[uint32]any, self func() (u
 // definition: matter.js's initialize defaults ([powerSourceDefaults]) and,
 // unless the declaration names its endpoints, the device's own endpoint as
 // EndpointList ([ownEndpointList]).
-func powerSource(cfg *spec.ServerConfig, features uint32, self func() (uint16, bool)) {
+func powerSource(cfg *specserver.Config, features uint32, self func() (uint16, bool)) {
 	powerSourceDefaults(features, cfg.Initial)
 	if _, declared := cfg.Initial[powersourcedef.AttrEndpointList]; !declared && self != nil {
 		cfg.Source = ownEndpointList{self}
@@ -643,7 +644,7 @@ func powerSourceDefaults(features uint32, initial map[uint32]any) {
 // (cluster/measurement SetEndpoint).
 type ownEndpointList struct{ self func() (uint16, bool) }
 
-// MatterAttribute implements [spec.Source].
+// MatterAttribute implements [specserver.Source].
 func (o ownEndpointList) MatterAttribute(attrID uint32) (any, bool) {
 	if attrID != powersourcedef.AttrEndpointList {
 		return nil, false

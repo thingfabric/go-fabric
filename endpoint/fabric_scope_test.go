@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
 )
@@ -95,7 +96,7 @@ func TestReadOneAttachesTheScopeOnARequest(t *testing.T) {
 	}
 }
 
-// TestSpecInstanceDeclaresItsDefinitionsScope: spec.Instance declares the
+// TestSpecInstanceDeclaresItsDefinitionsScope: specserver.Elements declares the
 // scope its definition states — an "S" list Sensitive, an "F" list with
 // the entry's fabric-sensitive fields — and nothing for any other
 // attribute. For a generated definition it is the generated table's
@@ -113,7 +114,7 @@ func TestSpecInstanceDeclaresItsDefinitionsScope(t *testing.T) {
 		{ID: 0x0001, Name: "Sensitive", Type: list, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Access: spec.Access{RW: "R", Read: spec.PrivilegeView, Fabric: "S"}},
 		{ID: 0x0002, Name: "Plain", Type: list, Conformance: spec.Conformance{Text: "M", Op: spec.ConfMandatory}, Access: spec.Access{RW: "R", Read: spec.PrivilegeView}},
 	}}
-	inst, err := spec.New(def, spec.Options{})
+	inst, err := specserver.NewElements(def, specserver.Selection{})
 	if err != nil {
 		t.Fatal(err)
 	}

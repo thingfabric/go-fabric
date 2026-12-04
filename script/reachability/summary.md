@@ -1,15 +1,15 @@
 # Exported-API reachability summary
 
 Root set: test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)
-Entry points: 11027 across 295 test packages, and 374 package initializers.
+Entry points: 11034 across 296 test packages, and 376 package initializers.
 
 ## Overview
 
 | Metric | Count |
 |---|---|
-| Total exported | 28411 |
-| Reached by a test | 21994 |
-| Whitelisted | 6397 |
+| Total exported | 28427 |
+| Reached by a test | 22006 |
+| Whitelisted | 6401 |
 | **Unreached** | **20** |
 
 ## Top-20 packages by unreached exported identifiers
@@ -37,10 +37,10 @@ Entry points: 11027 across 295 test packages, and 374 package initializers.
 | bridge | Bridge.ControllerRTT | bridge/bridge.go | 3362 |
 | client/exchange | Manager.LocalFixedMrpBackoff | client/exchange/manager.go | 254 |
 | cluster/core | OperationalCredentials.RolledBackUpdates | cluster/core/operational_credentials.go | 768 |
-| cluster/jointfabric | Datastore.ForceAddNodeKeySetEntry | cluster/jointfabric/datastore_ops.go | 1041 |
-| cluster/jointfabric | Datastore.FriendlyName | cluster/jointfabric/datastore.go | 672 |
-| cluster/jointfabric | Datastore.SetAnchorVendorID | cluster/jointfabric/datastore.go | 773 |
-| cluster/jointfabric | Datastore.Status | cluster/jointfabric/datastore.go | 679 |
+| cluster/jointfabric | Datastore.ForceAddNodeKeySetEntry | cluster/jointfabric/datastore_ops.go | 1042 |
+| cluster/jointfabric | Datastore.FriendlyName | cluster/jointfabric/datastore.go | 673 |
+| cluster/jointfabric | Datastore.SetAnchorVendorID | cluster/jointfabric/datastore.go | 774 |
+| cluster/jointfabric | Datastore.Status | cluster/jointfabric/datastore.go | 680 |
 | cluster/measurement | HeldBooleanState.Set | cluster/measurement/booleanstate_held.go | 60 |
 | controller/client | ICDClient.OnAvailableChanged | controller/client/icd.go | 405 |
 | controller/client | ICDClient.OnRegistered | controller/client/icd.go | 391 |

@@ -10,7 +10,7 @@
 //
 // A device type's constructor ([NewDimmableLight], …) mounts every server
 // cluster the type mandates, each with its default server: the module's
-// own where it has one, else the generated [spec.Server] with the features
+// own where it has one, else the generated [specserver.Server] with the features
 // the type mandates and the defaults it states. The host states the rest
 // in one declaration per cluster, the Declare of the cluster's typed
 // package (onoffdef.Declare, …): the initial state, the feature selection,

@@ -12,7 +12,7 @@
 // cluster/spec/laundrydryercontrols; ADR 0013): ids, enums, the
 // feature-dependent attribute and command lists, FeatureMap,
 // ClusterRevision, the privileges and the write checks come from it, and
-// the generated server ([spec.Server]) stores the values, answers reads
+// the generated server ([specserver.Server]) stores the values, answers reads
 // and writes and reports changes. matter.js adds no logic to the generated
 // behaviors — MicrowaveOvenControlServer, LaundryWasherControlsServer and
 // LaundryDryerControlsServer (packages/node/src/behaviors/<name>/
@@ -31,6 +31,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	mwo "thingfabric.dev/go-fabric/cluster/spec/microwaveovencontrol"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
@@ -101,10 +102,10 @@ var (
 // MicrowaveServer implements [contract.ClusterServer] for
 // MicrowaveOvenControl.
 type MicrowaveServer struct {
-	*spec.Instance
-	spec.SelfHeld
+	*specserver.Elements
+	specserver.SelfHeld
 
-	srv  *spec.Server
+	srv  *specserver.Server
 	oven Oven
 	// op serialises a command's checks and its CookTime update.
 	op sync.Mutex
@@ -125,7 +126,7 @@ func NewMicrowaveOvenControl(cfg MicrowaveConfig) (*MicrowaveServer, error) {
 	if cfg.Oven == nil {
 		return nil, ErrNoOven
 	}
-	opts := spec.Options{Features: cfg.Features}
+	opts := specserver.Selection{Features: cfg.Features}
 	if cfg.AddMoreTime {
 		opts.Commands = []uint32{mwo.CmdAddMoreTime}
 	}
@@ -139,15 +140,15 @@ func NewMicrowaveOvenControl(cfg MicrowaveConfig) (*MicrowaveServer, error) {
 		opts.Attributes = append(opts.Attributes, mwo.AttrSupportedWatts, mwo.AttrSelectedWattIndex)
 	}
 	s := &MicrowaveServer{oven: cfg.Oven}
-	handlers := map[uint32]spec.CommandHandler{
+	handlers := map[uint32]specserver.CommandHandler{
 		mwo.CmdSetCookingParameters: s.setCookingParameters,
 		mwo.CmdAddMoreTime:          s.addMoreTime,
 	}
-	srv, err := spec.NewServer(mwo.Definition, opts, spec.ServerConfig{Handlers: handlers})
+	srv, err := specserver.New(mwo.Definition, opts, specserver.Config{Handlers: handlers})
 	if err != nil {
 		return nil, fmt.Errorf("appliance: %w", err)
 	}
-	s.Instance, s.srv, s.SelfHeld = srv.Instance, srv, spec.NewSelfHeld(srv)
+	s.Elements, s.srv, s.SelfHeld = srv.Elements, srv, specserver.NewSelfHeld(srv)
 	cookTime := cfg.CookTime
 	if cookTime == 0 {
 		// mCookTimeSec(kDefaultCookTimeSec) (MicrowaveOvenControlCluster.cpp:58).
@@ -218,9 +219,9 @@ func (s *MicrowaveServer) MatterWriteChanged(ctx context.Context, attrID uint32,
 }
 
 // MatterInvoke dispatches an accepted command: the host's handler where
-// it registered one ([spec.SelfHeld]), the server's own otherwise.
+// it registered one ([specserver.SelfHeld]), the server's own otherwise.
 func (s *MicrowaveServer) MatterInvoke(ctx context.Context, cmdID uint32, fields any) (any, error) {
-	return spec.InvokeHeld(ctx, &s.SelfHeld, cmdID, fields)
+	return specserver.InvokeHeld(ctx, &s.SelfHeld, cmdID, fields)
 }
 
 // CookTime returns the current CookTime.
@@ -305,7 +306,7 @@ func (s *MicrowaveServer) maxWattIndex() uint8 {
 // setCookingParameters is chip's HandleSetCookingParameters
 // (MicrowaveOvenControlCluster.cpp:195-318).
 func (s *MicrowaveServer) setCookingParameters(ctx context.Context, fields any) (any, error) {
-	req, ok := spec.RequestOf[mwo.SetCookingParametersRequest](fields)
+	req, ok := specserver.RequestOf[mwo.SetCookingParametersRequest](fields)
 	if !ok {
 		return nil, spec.Errorf(im.StatusInvalidCommand, "appliance: SetCookingParameters fields %T", fields)
 	}
@@ -385,7 +386,7 @@ func (s *MicrowaveServer) setCookingParameters(ctx context.Context, fields any) 
 // addMoreTime is chip's HandleAddMoreTime
 // (MicrowaveOvenControlCluster.cpp:320-339).
 func (s *MicrowaveServer) addMoreTime(ctx context.Context, fields any) (any, error) {
-	req, ok := spec.RequestOf[mwo.AddMoreTimeRequest](fields)
+	req, ok := specserver.RequestOf[mwo.AddMoreTimeRequest](fields)
 	if !ok {
 		return nil, spec.Errorf(im.StatusInvalidCommand, "appliance: AddMoreTime fields %T", fields)
 	}
@@ -411,7 +412,7 @@ func (s *MicrowaveServer) addMoreTime(ctx context.Context, fields any) (any, err
 // host's contract.StatusError or an im.StatusCodeError names, FAILURE for
 // any other error (docs/guides/ports.md).
 func hostError(cmd string, err error) error {
-	if spec.CarriesStatus(err) {
+	if specserver.CarriesStatus(err) {
 		return err
 	}
 	return spec.Errorf(im.StatusFailure, "appliance: %s: %v", cmd, err)

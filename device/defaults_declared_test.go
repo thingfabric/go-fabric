@@ -16,7 +16,6 @@ import (
 	"thingfabric.dev/go-fabric/cluster/modeselect"
 	"thingfabric.dev/go-fabric/cluster/pump"
 	"thingfabric.dev/go-fabric/cluster/servicearea"
-	"thingfabric.dev/go-fabric/cluster/spec"
 	bsdef "thingfabric.dev/go-fabric/cluster/spec/booleanstate"
 	ccldef "thingfabric.dev/go-fabric/cluster/spec/closurecontrol"
 	cddef "thingfabric.dev/go-fabric/cluster/spec/closuredimension"
@@ -34,6 +33,7 @@ import (
 	tcdef "thingfabric.dev/go-fabric/cluster/spec/temperaturecontrol"
 	valvedef "thingfabric.dev/go-fabric/cluster/spec/valveconfigurationandcontrol"
 	whmgdef "thingfabric.dev/go-fabric/cluster/spec/waterheatermanagement"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/cluster/thermo"
 	"thingfabric.dev/go-fabric/cluster/valve"
 )
@@ -210,4 +210,4 @@ func declaredCases() []struct {
 	}
 }
 
-var _ = spec.ErrNotHeld
+var _ = specserver.ErrNotHeld

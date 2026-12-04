@@ -10,6 +10,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	basicdef "thingfabric.dev/go-fabric/cluster/spec/applicationbasic"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 )
 
 // AppBasicState is the ApplicationBasic attribute state
@@ -67,14 +68,14 @@ type AppBasicConfig struct {
 
 // AppBasicServer is an ApplicationBasic (0x050D) server.
 type AppBasicServer struct {
-	*spec.Server
+	*specserver.Server
 	stateful[AppBasicState]
 }
 
 // NewAppBasic builds an ApplicationBasic server.
 func NewAppBasic(cfg AppBasicConfig) (*AppBasicServer, error) {
-	srv, err := spec.NewServer(basicdef.Definition, spec.Options{Attributes: cfg.Attributes},
-		spec.ServerConfig{})
+	srv, err := specserver.New(basicdef.Definition, specserver.Selection{Attributes: cfg.Attributes},
+		specserver.Config{})
 	if err != nil {
 		return nil, fmt.Errorf("media: ApplicationBasic: %w", err)
 	}
@@ -91,11 +92,11 @@ func NewAppBasic(cfg AppBasicConfig) (*AppBasicServer, error) {
 // readAppBasic is the AppBasicState the store holds: its generated State
 // converted field by field ([spec.Convert]; VendorID is VendorId, the
 // Application the struct it points to).
-func readAppBasic(srv *spec.Server) AppBasicState {
-	c, _ := spec.Convert(spec.StateOf[basicdef.State](srv), reflect.TypeFor[AppBasicState]())
+func readAppBasic(srv *specserver.Server) AppBasicState {
+	c, _ := spec.Convert(specserver.StateOf[basicdef.State](srv), reflect.TypeFor[AppBasicState]())
 	st, _ := c.Interface().(AppBasicState)
 	return st
 }
 
-// SetAttributes implements [spec.AttributeSetter] ([stateful.setAttributes]).
+// SetAttributes implements [specserver.AttributeSetter] ([stateful.setAttributes]).
 func (s *AppBasicServer) SetAttributes(values map[uint32]any) error { return s.setAttributes(values) }

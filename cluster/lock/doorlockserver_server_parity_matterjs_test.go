@@ -19,6 +19,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/lock"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	lockdef "thingfabric.dev/go-fabric/cluster/spec/doorlock"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -285,7 +286,7 @@ func TestDoorLockServerParity(t *testing.T) {
 			t.Fatalf("local SetCredential: %v, want \"does not define the enum value 99\"", err)
 		}
 		var se *spec.StatusError
-		if !errors.As(err, &se) || se.Status != im.StatusConstraintError || !errors.Is(err, spec.ErrUnknownEnumValue) {
+		if !errors.As(err, &se) || se.Status != im.StatusConstraintError || !errors.Is(err, specserver.ErrUnknownEnumValue) {
 			t.Errorf("local SetCredential: %v, want CONSTRAINT_ERROR wrapping ErrUnknownEnumValue", err)
 		}
 		// Nothing is stored: neither the user nor the credential added

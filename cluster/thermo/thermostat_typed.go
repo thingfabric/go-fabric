@@ -13,24 +13,25 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	tdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
 )
 
-// The typed server's optional interfaces ([spec.AttributeSetter],
-// [spec.CommandRegistrar], [spec.EventEmitting], [spec.BeforeWriteSetter]);
-// [ThermostatUIServer] takes them from its embedded [spec.Server].
+// The typed server's optional interfaces ([specserver.AttributeSetter],
+// [specserver.CommandRegistrar], [specserver.EventEmitting], [specserver.BeforeWriteSetter]);
+// [ThermostatUIServer] takes them from its embedded [specserver.Server].
 var (
-	_ spec.AttributeSetter   = (*ThermostatServer)(nil)
-	_ spec.CommandRegistrar  = (*ThermostatServer)(nil)
-	_ spec.EventEmitting     = (*ThermostatServer)(nil)
-	_ spec.BeforeWriteSetter = (*ThermostatServer)(nil)
-	_ contract.EventReceiver = (*ThermostatServer)(nil)
+	_ specserver.AttributeSetter   = (*ThermostatServer)(nil)
+	_ specserver.CommandRegistrar  = (*ThermostatServer)(nil)
+	_ specserver.EventEmitting     = (*ThermostatServer)(nil)
+	_ specserver.BeforeWriteSetter = (*ThermostatServer)(nil)
+	_ contract.EventReceiver       = (*ThermostatServer)(nil)
 
-	_ spec.AttributeSetter   = (*ThermostatUIServer)(nil)
-	_ spec.CommandRegistrar  = (*ThermostatUIServer)(nil)
-	_ spec.EventEmitting     = (*ThermostatUIServer)(nil)
-	_ spec.BeforeWriteSetter = (*ThermostatUIServer)(nil)
+	_ specserver.AttributeSetter   = (*ThermostatUIServer)(nil)
+	_ specserver.CommandRegistrar  = (*ThermostatUIServer)(nil)
+	_ specserver.EventEmitting     = (*ThermostatUIServer)(nil)
+	_ specserver.BeforeWriteSetter = (*ThermostatUIServer)(nil)
 )
 
 // setpointKeys names each setpoint and user limit as the reconcile's
@@ -49,7 +50,7 @@ var setpointKeys = map[uint32]struct {
 	thermoAttrMaxCoolSetpointLimit:      {spMaxCoolLimit, false, true, false},
 }
 
-// SetAttributes implements [spec.AttributeSetter]: the host's own change,
+// SetAttributes implements [specserver.AttributeSetter]: the host's own change,
 // all or nothing, each value checked against its attribute's type,
 // constraint and the selection's enum values, stored without the [Sink]
 // and reported — no write veto. LocalTemperature (null included),
@@ -79,7 +80,7 @@ var setpointKeys = map[uint32]struct {
 // attributes after it unset.
 // ControlSequenceOfOperation is derived from the features, and
 // MinSetpointDeadBand, PresetTypes, NumberOfPresets, ScheduleTypes and the
-// three schedule counts are the configuration's: [spec.ErrNotHeld] for a
+// three schedule counts are the configuration's: [specserver.ErrNotHeld] for a
 // value other than the one they read (any value for the lists and counts).
 //
 // With TSUGGEST, ThermostatSuggestionNotFollowingReason is the device's
@@ -98,7 +99,7 @@ var setpointKeys = map[uint32]struct {
 // checks nothing; the schema's constraint, thermostat-cluster.element.ts:
 // 271-272 and the struct's :674-679, is the datasource's).
 // MaxThermostatSuggestions is the configuration's, CurrentThermostatSuggestion
-// the server's own state: [spec.ErrNotHeld].
+// the server's own state: [specserver.ErrNotHeld].
 func (s *ThermostatServer) SetAttributes(values map[uint32]any) error {
 	checked, presets, err := s.checkSet(values)
 	if err != nil {
@@ -447,7 +448,7 @@ func (s *ThermostatServer) checkSet(values map[uint32]any) (map[uint32]any, pres
 			continue
 		case tdef.AttrPresetTypes, tdef.AttrNumberOfPresets, tdef.AttrScheduleTypes, tdef.AttrNumberOfSchedules,
 			tdef.AttrNumberOfScheduleTransitions, tdef.AttrNumberOfScheduleTransitionPerDay, tdef.AttrMaxThermostatSuggestions:
-			return nil, presets, fmt.Errorf("%w: thermostat: attribute 0x%04X is the configuration's", spec.ErrNotHeld, id)
+			return nil, presets, fmt.Errorf("%w: thermostat: attribute 0x%04X is the configuration's", specserver.ErrNotHeld, id)
 		case tdef.AttrThermostatSuggestions:
 			list, err := suggestionsValue(v)
 			if err != nil {
@@ -456,10 +457,10 @@ func (s *ThermostatServer) checkSet(values map[uint32]any) (map[uint32]any, pres
 			presets.suggestions, presets.hasSuggestions = list, true
 			continue
 		case tdef.AttrCurrentThermostatSuggestion:
-			return nil, presets, fmt.Errorf("%w: thermostat: attribute 0x%04X is the suggestions' own state", spec.ErrNotHeld, id)
+			return nil, presets, fmt.Errorf("%w: thermostat: attribute 0x%04X is the suggestions' own state", specserver.ErrNotHeld, id)
 		case thermoAttrControlSequenceOfOperation, thermoAttrMinSetpointDeadBand:
 			if cur, _ := s.MatterRead(id); v != cur {
-				return nil, presets, fmt.Errorf("%w: thermostat: attribute 0x%04X is fixed at %v", spec.ErrNotHeld, id, cur)
+				return nil, presets, fmt.Errorf("%w: thermostat: attribute 0x%04X is fixed at %v", specserver.ErrNotHeld, id, cur)
 			}
 			continue
 		}
@@ -502,7 +503,7 @@ func (st *setpointState) applySet(checked map[uint32]any) (setpoints bool, err e
 				assert = st.assertLimitWithinAbs(k.heat, int(n))
 			}
 			if assert != nil {
-				return false, fmt.Errorf("%w: %w", spec.ErrInvalidValue, assert)
+				return false, fmt.Errorf("%w: %w", specserver.ErrInvalidValue, assert)
 			}
 			st.assign(id, int(n))
 			if err := st.reconcile(k.key); err != nil {
@@ -540,15 +541,15 @@ func equalTemperature(a, b *int16) bool {
 	return *a == *b
 }
 
-// Handle implements [spec.CommandRegistrar]; fn runs outside the server's
+// Handle implements [specserver.CommandRegistrar]; fn runs outside the server's
 // queue. A command the selection does not accept (SetActivePresetRequest
-// and AtomicRequest without PRES) is refused with [spec.ErrNotAccepted].
-func (s *ThermostatServer) Handle(cmdID uint32, fn spec.CommandHandler) error {
+// and AtomicRequest without PRES) is refused with [specserver.ErrNotAccepted].
+func (s *ThermostatServer) Handle(cmdID uint32, fn specserver.CommandHandler) error {
 	return s.host.Register(s.inst, cmdID, fn)
 }
 
 // EmitEvent emits eventID on the endpoint the server is mounted on
-// ([spec.Events.EmitEvent]) — the call the typed Record<Event> makes.
+// ([specserver.Events.EmitEvent]) — the call the typed Record<Event> makes.
 func (s *ThermostatServer) EmitEvent(eventID uint32, data any) error {
 	return s.events.EmitEvent(s.inst, eventID, data)
 }
@@ -558,7 +559,7 @@ func (s *ThermostatServer) SetMatterEventEmitter(emitter contract.EventEmitter) 
 	s.events.SetEmitter(emitter)
 }
 
-// SetBeforeWrite implements [spec.BeforeWriteSetter]: fn vetoes a
+// SetBeforeWrite implements [specserver.BeforeWriteSetter]: fn vetoes a
 // controller's write after the definition's checks and before the
 // server's rules, the [Sink] and the store, with the value in its stored
 // form (an int16 temperature, an int8 calibration or deadband, a uint8

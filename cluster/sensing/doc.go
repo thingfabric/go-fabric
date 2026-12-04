@@ -8,7 +8,7 @@
 //
 // [AmbientContext] is built on the generated definition
 // (cluster/spec/ambientcontextsensing, ADR 0013) and the generated server
-// ([spec.Server]): ids, the feature-dependent element lists, FeatureMap,
+// ([specserver.Server]): ids, the feature-dependent element lists, FeatureMap,
 // ClusterRevision, privileges, the codecs and the write checks come from
 // there. matter.js serves the cluster with the generated behaviour only
 // (packages/node/src/behaviors/ambient-context-sensing/

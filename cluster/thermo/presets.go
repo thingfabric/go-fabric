@@ -18,6 +18,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	tdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
@@ -88,11 +89,11 @@ func DecodePresets(b []byte) ([]Preset, error) {
 	return []Preset(list), nil
 }
 
-// asStatus is the IM status an error carries, if any ([spec.CarriesStatus]:
+// asStatus is the IM status an error carries, if any ([specserver.CarriesStatus]:
 // a host's contract.StatusError or an im.StatusCodeError).
 func asStatus(err error) (im.StatusCode, bool) {
-	if spec.CarriesStatus(err) {
-		return spec.StatusOf(err), true
+	if specserver.CarriesStatus(err) {
+		return specserver.StatusOf(err), true
 	}
 	return 0, false
 }

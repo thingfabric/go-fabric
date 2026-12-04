@@ -10,8 +10,8 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/cover"
-	"thingfabric.dev/go-fabric/cluster/spec"
 	wcdef "thingfabric.dev/go-fabric/cluster/spec/windowcovering"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 )
 
@@ -72,7 +72,7 @@ func TestWindowCoveringTypedSetGetOnChanged(t *testing.T) {
 		"Percentage (derived)":   {CurrentPositionLiftPercentage: ptrOf(uint8(10))},
 		"another Type":           {Type: ptrOf(wcdef.TypeShutter)},
 	} {
-		if err := s.Set(p); !errors.Is(err, spec.ErrNotHeld) && !errors.Is(err, spec.ErrInvalidValue) {
+		if err := s.Set(p); !errors.Is(err, specserver.ErrNotHeld) && !errors.Is(err, specserver.ErrInvalidValue) {
 			t.Errorf("%s: %v", name, err)
 		}
 	}
@@ -110,7 +110,7 @@ func TestWindowCoveringTypedHandleReplacesTheCommand(t *testing.T) {
 	}
 	if err := s.HandleGoToTiltPercentage(func(context.Context, wcdef.GoToTiltPercentageRequest) (struct{}, error) {
 		return struct{}{}, nil
-	}); !errors.Is(err, spec.ErrNotAccepted) {
+	}); !errors.Is(err, specserver.ErrNotAccepted) {
 		t.Errorf("a tilt command on a lift: %v", err)
 	}
 }
@@ -119,7 +119,7 @@ func TestWindowCoveringTypedEmitAndOnWrite(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	s := typedCovering(t)
-	if err := s.Underlying().(spec.EventEmitting).EmitEvent(0, nil); !errors.Is(err, spec.ErrNotEmitted) {
+	if err := s.Underlying().(specserver.EventEmitting).EmitEvent(0, nil); !errors.Is(err, specserver.ErrNotEmitted) {
 		t.Errorf("an event of a cluster without events: %v", err)
 	}
 	refusal := errors.New("the installer locked the mode")

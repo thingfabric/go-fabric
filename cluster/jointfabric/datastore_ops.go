@@ -10,6 +10,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	dsdef "thingfabric.dev/go-fabric/cluster/spec/jointfabricdatastore"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -1064,7 +1065,7 @@ func commandError(err error) error {
 	if err == nil {
 		return nil
 	}
-	if spec.CarriesStatus(err) { // a host's contract.StatusError or an im.StatusCodeError
+	if specserver.CarriesStatus(err) { // a host's contract.StatusError or an im.StatusCodeError
 		return err
 	}
 	return spec.Errorf(im.StatusFailure, "JointFabricDatastore: %v", err)

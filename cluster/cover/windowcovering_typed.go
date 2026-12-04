@@ -9,22 +9,22 @@ import (
 	"maps"
 	"slices"
 
-	"thingfabric.dev/go-fabric/cluster/spec"
 	wcdef "thingfabric.dev/go-fabric/cluster/spec/windowcovering"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 )
 
-// The typed server's optional interfaces ([spec.AttributeSetter],
-// [spec.CommandRegistrar], [spec.EventEmitting], [spec.BeforeWriteSetter]).
+// The typed server's optional interfaces ([specserver.AttributeSetter],
+// [specserver.CommandRegistrar], [specserver.EventEmitting], [specserver.BeforeWriteSetter]).
 var (
-	_ spec.AttributeSetter   = (*WindowCoveringServer)(nil)
-	_ spec.CommandRegistrar  = (*WindowCoveringServer)(nil)
-	_ spec.EventEmitting     = (*WindowCoveringServer)(nil)
-	_ spec.BeforeWriteSetter = (*WindowCoveringServer)(nil)
-	_ contract.EventReceiver = (*WindowCoveringServer)(nil)
+	_ specserver.AttributeSetter   = (*WindowCoveringServer)(nil)
+	_ specserver.CommandRegistrar  = (*WindowCoveringServer)(nil)
+	_ specserver.EventEmitting     = (*WindowCoveringServer)(nil)
+	_ specserver.BeforeWriteSetter = (*WindowCoveringServer)(nil)
+	_ contract.EventReceiver       = (*WindowCoveringServer)(nil)
 )
 
-// SetAttributes implements [spec.AttributeSetter]: the host's own change,
+// SetAttributes implements [specserver.AttributeSetter]: the host's own change,
 // all or nothing, each value checked against its attribute's type and
 // constraint, stored without the [Mover] and reported as
 // [WindowCoveringServer.SetCurrentPosition],
@@ -42,7 +42,7 @@ var (
 //
 // ConfigStatus and the deprecated CurrentPosition…Percentage are derived,
 // and Type, EndProductType and SafetyStatus are the configuration's: a
-// value other than the one they read is refused with [spec.ErrNotHeld].
+// value other than the one they read is refused with [specserver.ErrNotHeld].
 func (s *WindowCoveringServer) SetAttributes(values map[uint32]any) error {
 	checked := make(map[uint32]any, len(values))
 	for _, id := range slices.Sorted(maps.Keys(values)) {
@@ -52,10 +52,10 @@ func (s *WindowCoveringServer) SetAttributes(values map[uint32]any) error {
 		}
 		switch id {
 		case wcdef.AttrConfigStatus, wcdef.AttrCurrentPositionLiftPercentage, wcdef.AttrCurrentPositionTiltPercentage:
-			return fmt.Errorf("%w: windowcovering: attribute 0x%04X is derived", spec.ErrNotHeld, id)
+			return fmt.Errorf("%w: windowcovering: attribute 0x%04X is derived", specserver.ErrNotHeld, id)
 		case wcdef.AttrType, wcdef.AttrEndProductType, wcdef.AttrSafetyStatus:
 			if cur, _ := s.MatterRead(id); v != cur {
-				return fmt.Errorf("%w: windowcovering: attribute 0x%04X is the configuration's (%v)", spec.ErrNotHeld, id, cur)
+				return fmt.Errorf("%w: windowcovering: attribute 0x%04X is the configuration's (%v)", specserver.ErrNotHeld, id, cur)
 			}
 			continue
 		}
@@ -97,14 +97,14 @@ func (s *WindowCoveringServer) SetAttributes(values map[uint32]any) error {
 	return nil
 }
 
-// Handle implements [spec.CommandRegistrar]; fn runs outside the server's
+// Handle implements [specserver.CommandRegistrar]; fn runs outside the server's
 // command queue.
-func (s *WindowCoveringServer) Handle(cmdID uint32, fn spec.CommandHandler) error {
+func (s *WindowCoveringServer) Handle(cmdID uint32, fn specserver.CommandHandler) error {
 	return s.host.Register(s.inst, cmdID, fn)
 }
 
-// EmitEvent implements [spec.EventEmitting]. WindowCovering defines no event, so
-// every event is refused with [spec.ErrNotEmitted].
+// EmitEvent implements [specserver.EventEmitting]. WindowCovering defines no event, so
+// every event is refused with [specserver.ErrNotEmitted].
 func (s *WindowCoveringServer) EmitEvent(eventID uint32, data any) error {
 	return s.events.EmitEvent(s.inst, eventID, data)
 }
@@ -114,7 +114,7 @@ func (s *WindowCoveringServer) SetMatterEventEmitter(emitter contract.EventEmitt
 	s.events.SetEmitter(emitter)
 }
 
-// SetBeforeWrite implements [spec.BeforeWriteSetter]: fn vetoes a
+// SetBeforeWrite implements [specserver.BeforeWriteSetter]: fn vetoes a
 // controller's write of Mode after the definition's and the server's
 // checks and before it is stored, with the value written as a uint8.
 func (s *WindowCoveringServer) SetBeforeWrite(fn func(ctx context.Context, attrID uint32, value any) error) {

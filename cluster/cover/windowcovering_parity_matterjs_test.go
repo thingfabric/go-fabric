@@ -14,7 +14,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/cover"
-	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
 	matterparity "thingfabric.dev/go-fabric/parity"
@@ -298,8 +298,8 @@ func TestWindowCoveringServer_UnknownCommandReturnsError(t *testing.T) {
 
 	srv := cover.NewWindowCoveringServer(cover.Config{})
 	_, err := srv.MatterInvoke(context.Background(), 0xFF, nil)
-	if spec.StatusOf(err) != im.StatusUnsupportedCommand {
-		t.Errorf("unknown command: status %v (%v), want %v", spec.StatusOf(err), err, im.StatusUnsupportedCommand)
+	if specserver.StatusOf(err) != im.StatusUnsupportedCommand {
+		t.Errorf("unknown command: status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusUnsupportedCommand)
 	}
 }
 
@@ -311,8 +311,8 @@ func TestWindowCoveringServer_WriteReturnsError(t *testing.T) {
 	srv := cover.NewWindowCoveringServer(cover.Config{})
 	// Type (0x0000) is read-only; writes must be rejected.
 	err := srv.MatterWrite(context.Background(), wcdef.AttrType, uint8(0))
-	if spec.StatusOf(err) != im.StatusUnsupportedWrite {
-		t.Errorf("MatterWrite on read-only attribute Type: status %v (%v), want %v", spec.StatusOf(err), err, im.StatusUnsupportedWrite)
+	if specserver.StatusOf(err) != im.StatusUnsupportedWrite {
+		t.Errorf("MatterWrite on read-only attribute Type: status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusUnsupportedWrite)
 	}
 }
 

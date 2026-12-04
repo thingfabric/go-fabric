@@ -25,6 +25,7 @@ import (
 	opcredsdef "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
 	tstatdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
 	wcdef "thingfabric.dev/go-fabric/cluster/spec/windowcovering"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/cluster/thermo"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
@@ -54,12 +55,12 @@ func (fanState) ApplyFanSettings(context.Context, fandef.Patch) error { return n
 // sits in the dispatcher in front of every server a wire command reaches
 // ([requestHeld], matter.js ProtocolService.ts:347-350, :671-705 at
 // b25ed960), so the servers that ran no gate of their own before — the
-// spec.HostHandlers-based self-held servers and the hand-written
+// specserver.HostHandlers-based self-held servers and the hand-written
 // cluster/core servers — refuse a value an enum does not define with
 // CONSTRAINT_ERROR, and log a misfit that only gets a warning, before
 // their handler runs. judged states whether the gate judges the payload
 // (refuses it or logs a warning): a request a cluster/core hand-written
-// reader decoded arrives as a spec.HandForm, whose generated form — the
+// reader decoded arrives as a specserver.HandForm, whose generated form — the
 // definition's decoding of the same bytes — the gate judges; a bare hand
 // form is not judged, whatever its Go field names (A3 of the P2-H
 // post-read: no judgement by matching names).
@@ -114,16 +115,16 @@ func TestRequestGateReachesEveryServer(t *testing.T) {
 		{"Identify TriggerEffect, undefined EffectIdentifier (relaxed)", identify, identifydef.CmdTriggerEffect, identifydef.TriggerEffectRequest{EffectIdentifier: 0x42}, false, im.StatusSuccess},
 		// A request without fields is judged as {}: IdentifyTime is missing.
 		{"Identify Identify, without fields", identify, identifydef.CmdIdentify, nil, true, im.StatusSuccess},
-		// A hand-read request arrives as a spec.HandForm: the gate judges the
+		// A hand-read request arrives as a specserver.HandForm: the gate judges the
 		// generated form the definition decoded from the same bytes.
 		{
 			"GeneralCommissioning SetRegulatoryConfig, hand-read", hand(gencommdef.ClusterID), gencommdef.CmdSetRegulatoryConfig,
-			spec.HandForm{Generated: gencommdef.SetRegulatoryConfigRequest{NewRegulatoryConfig: 9}, Hand: mattercore.SetRegulatoryConfigRequest{NewRegulatoryConfig: 9}},
+			specserver.HandForm{Generated: gencommdef.SetRegulatoryConfigRequest{NewRegulatoryConfig: 9}, Hand: mattercore.SetRegulatoryConfigRequest{NewRegulatoryConfig: 9}},
 			true, im.StatusSuccess,
 		},
 		{
 			"OperationalCredentials CertificateChainRequest, hand-read", hand(opcredsdef.ClusterID), opcredsdef.CmdCertificateChainRequest,
-			spec.HandForm{Generated: opcredsdef.CertificateChainRequestRequest{CertificateType: 9}, Hand: mattercore.CertificateChainRequest{CertificateType: 9}},
+			specserver.HandForm{Generated: opcredsdef.CertificateChainRequestRequest{CertificateType: 9}, Hand: mattercore.CertificateChainRequest{CertificateType: 9}},
 			true, im.StatusInvalidCommand,
 		},
 		// A hand form alone is not judged, whatever its Go field names: the
@@ -141,9 +142,9 @@ func TestRequestGateReachesEveryServer(t *testing.T) {
 			defer slog.SetDefault(prev)
 
 			srv := c.srv()
-			judged, _ := spec.SplitHandForm(c.fields)
+			judged, _ := specserver.SplitHandForm(c.fields)
 			err := requestHeld(context.Background(), srv, c.cmd, judged)
-			if got := spec.StatusOf(err); got != c.status {
+			if got := specserver.StatusOf(err); got != c.status {
 				t.Errorf("gate: %v (%v), want %v", got, err, c.status)
 			}
 			warned := strings.Contains(logged.String(), "request validation error")

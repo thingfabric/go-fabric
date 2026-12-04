@@ -1188,7 +1188,7 @@
   },
   {
     "file": "cluster/camera/requestor.go",
-    "line": 415,
+    "line": 416,
     "citation": "packages/node/src/behavior/state/managed/values/ListManager.ts:461-478",
     "resolved": "packages/node/src/behavior/state/managed/values/ListManager.ts",
     "identifier": "createProxy",
@@ -1224,7 +1224,7 @@
   },
   {
     "file": "cluster/core/binding.go",
-    "line": 118,
+    "line": 119,
     "citation": "packages/node/src/behaviors/binding/BindingManager.ts:714-718",
     "resolved": "packages/node/src/behaviors/binding/BindingManager.ts",
     "identifier": "entryKey",
@@ -1242,7 +1242,7 @@
   },
   {
     "file": "cluster/core/descriptor_test.go",
-    "line": 263,
+    "line": 264,
     "citation": "DescriptorServer.ts:241-250",
     "resolved": "packages/node/src/behaviors/descriptor/DescriptorServer.ts",
     "identifier": "#serverList",
@@ -1251,7 +1251,7 @@
   },
   {
     "file": "cluster/core/group_key_management.go",
-    "line": 1081,
+    "line": 1082,
     "citation": "GroupKeyManagementServer.ts:96",
     "resolved": "packages/node/src/behaviors/group-key-management/GroupKeyManagementServer.ts",
     "at": "db021da0",
@@ -1363,7 +1363,7 @@
   },
   {
     "file": "cluster/core/scenes_management.go",
-    "line": 681,
+    "line": 682,
     "citation": "ScenesManagementServer.ts:77-80",
     "resolved": "packages/node/src/behaviors/scenes-management/ScenesManagementServer.ts",
     "identifier": "OnOff",
@@ -1419,7 +1419,7 @@
   },
   {
     "file": "cluster/cover/windowcovering_server.go",
-    "line": 295,
+    "line": 296,
     "citation": "window-covering-cluster.element.ts:130-131",
     "resolved": "packages/model/src/standard/elements/window-covering-cluster.element.ts",
     "identifier": "OperationalStatus",
@@ -1428,7 +1428,7 @@
   },
   {
     "file": "cluster/cover/windowcovering_server.go",
-    "line": 935,
+    "line": 936,
     "citation": "window-covering-cluster.element.ts:128-131",
     "resolved": "packages/model/src/standard/elements/window-covering-cluster.element.ts",
     "at": "db91886c",
@@ -1511,7 +1511,7 @@
   },
   {
     "file": "cluster/matter_negative_write_parity_test.go",
-    "line": 310,
+    "line": 311,
     "citation": "packages/node/src/behaviors/thermostat/ThermostatServer.ts:890",
     "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
     "identifier": "#assertSetpointWithinLimits",
@@ -1520,7 +1520,7 @@
   },
   {
     "file": "cluster/matter_negative_write_parity_test.go",
-    "line": 323,
+    "line": 324,
     "citation": "packages/node/src/behaviors/thermostat/ThermostatServer.ts:890",
     "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
     "identifier": "#assertSetpointWithinLimits",
@@ -1529,7 +1529,7 @@
   },
   {
     "file": "cluster/matter_negative_write_parity_test.go",
-    "line": 336,
+    "line": 337,
     "citation": "packages/node/src/behaviors/thermostat/ThermostatServer.ts:610-629",
     "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
     "identifier": "#assertSystemModeChanging",
@@ -1538,7 +1538,7 @@
   },
   {
     "file": "cluster/matter_negative_write_parity_test.go",
-    "line": 349,
+    "line": 350,
     "citation": "packages/node/src/behaviors/thermostat/ThermostatServer.ts:594-601",
     "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
     "at": "0ceb202d",
@@ -1548,7 +1548,7 @@
   },
   {
     "file": "cluster/matter_negative_write_parity_test.go",
-    "line": 363,
+    "line": 364,
     "citation": "packages/node/src/behaviors/thermostat/ThermostatServer.ts:614",
     "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
     "at": "0ceb202d",
@@ -1558,7 +1558,7 @@
   },
   {
     "file": "cluster/matter_negative_write_parity_test.go",
-    "line": 678,
+    "line": 679,
     "citation": "packages/node/src/behaviors/thermostat/ThermostatServer.ts:189-193",
     "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
     "identifier": "setpointRaiseLower",
@@ -1567,7 +1567,7 @@
   },
   {
     "file": "cluster/matter_negative_write_parity_test.go",
-    "line": 681,
+    "line": 682,
     "citation": "thermostat-cluster.element.ts:511",
     "resolved": "packages/model/src/standard/elements/thermostat-cluster.element.ts",
     "identifier": "SetpointRaiseLowerModeEnum",
@@ -1585,7 +1585,7 @@
   },
   {
     "file": "cluster/measurement/measurement.go",
-    "line": 1911,
+    "line": 1912,
     "citation": "packages/model/src/standard/elements/power-source-cluster.element.ts:135",
     "resolved": "packages/model/src/standard/elements/power-source-cluster.element.ts",
     "at": "db021da0",
@@ -1622,8 +1622,8 @@
     "occurrences": 4
   },
   {
-    "file": "cluster/spec/instance.go",
-    "line": 498,
+    "file": "cluster/spec/features.go",
+    "line": 230,
     "citation": "conformance-compiler.ts:857-858",
     "resolved": "packages/node/src/behavior/state/validation/conformance-compiler.ts",
     "identifier": "addEnumMemberValidation",
@@ -1631,8 +1631,8 @@
     "occurrences": 2
   },
   {
-    "file": "cluster/spec/value_validator_parity_matterjs_test.go",
-    "line": 27,
+    "file": "cluster/specserver/value_validator_parity_matterjs_test.go",
+    "line": 28,
     "citation": "state/validation/ValueValidatorTest.ts:136-162",
     "resolved": "packages/node/test/behavior/state/validation/ValueValidatorTest.ts",
     "identifier": "bitmapCluster",
@@ -1640,8 +1640,8 @@
     "occurrences": 16
   },
   {
-    "file": "cluster/spec/value_validator_parity_matterjs_test.go",
-    "line": 55,
+    "file": "cluster/specserver/value_validator_parity_matterjs_test.go",
+    "line": 56,
     "citation": "state/validation/ValueValidatorTest.ts:47-52",
     "resolved": "packages/node/test/behavior/state/validation/ValueValidatorTest.ts",
     "identifier": "multiA",
@@ -1659,7 +1659,7 @@
   },
   {
     "file": "cluster/thermo/presets.go",
-    "line": 48,
+    "line": 49,
     "citation": "ThermostatServer.ts:1526",
     "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
     "identifier": "randomBytes",
@@ -1668,7 +1668,7 @@
   },
   {
     "file": "cluster/thermo/presets.go",
-    "line": 52,
+    "line": 53,
     "citation": "ThermostatServer.ts:64-74",
     "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
     "identifier": "ActivePresetHandle",
@@ -1677,7 +1677,7 @@
   },
   {
     "file": "cluster/thermo/presets.go",
-    "line": 221,
+    "line": 222,
     "citation": "ThermostatServer.ts:1919-1932",
     "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
     "at": "b25ed960",
@@ -1687,7 +1687,7 @@
   },
   {
     "file": "cluster/thermo/presets.go",
-    "line": 274,
+    "line": 275,
     "citation": "ThermostatServer.ts:1516-1537",
     "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
     "identifier": "#validatePresetCommit",
@@ -1696,7 +1696,7 @@
   },
   {
     "file": "cluster/thermo/presets.go",
-    "line": 388,
+    "line": 389,
     "citation": "ThermostatServer.ts:1508-1510",
     "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
     "identifier": "#handlePersistedPresetsChanged",
@@ -1705,7 +1705,7 @@
   },
   {
     "file": "cluster/thermo/presets.go",
-    "line": 395,
+    "line": 396,
     "citation": "ThermostatServer.ts:1289-1291",
     "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
     "identifier": "AtomicChanging",
@@ -1714,7 +1714,7 @@
   },
   {
     "file": "cluster/thermo/presets.go",
-    "line": 406,
+    "line": 407,
     "citation": "ThermostatServer.ts:1687-1690",
     "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
     "identifier": "hasLocalActor",
@@ -1723,7 +1723,7 @@
   },
   {
     "file": "cluster/thermo/thermostat_hold_parity_matterjs_test.go",
-    "line": 81,
+    "line": 82,
     "citation": "ThermostatServer.ts:365-369",
     "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
     "identifier": "temperatureSetpointHoldDuration",
@@ -1732,7 +1732,7 @@
   },
   {
     "file": "cluster/thermo/thermostat_hold_parity_matterjs_test.go",
-    "line": 238,
+    "line": 239,
     "citation": "ThermostatServer.ts:381-386",
     "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
     "identifier": "#handleTemperatureSetpointHoldChange",
@@ -1795,7 +1795,7 @@
   },
   {
     "file": "cluster/thermo/thermostat_server.go",
-    "line": 286,
+    "line": 287,
     "citation": "packages/node/src/behaviors/thermostat/ThermostatServer.ts:594-603",
     "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
     "at": "db021da0",
@@ -1805,7 +1805,7 @@
   },
   {
     "file": "cluster/thermo/thermostat_server.go",
-    "line": 338,
+    "line": 339,
     "citation": "ThermostatServer.ts:448-449",
     "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
     "at": "b25ed960",
@@ -1815,7 +1815,7 @@
   },
   {
     "file": "cluster/thermo/thermostat_server.go",
-    "line": 1272,
+    "line": 1273,
     "citation": "ThermostatServer.ts:1104",
     "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
     "at": "b25ed960",
@@ -1825,7 +1825,7 @@
   },
   {
     "file": "cluster/thermo/thermostat_server.go",
-    "line": 1556,
+    "line": 1557,
     "citation": "thermostat-cluster.element.ts:510-514",
     "resolved": "packages/model/src/standard/elements/thermostat-cluster.element.ts",
     "identifier": "SetpointRaiseLowerModeEnum",
@@ -1834,7 +1834,7 @@
   },
   {
     "file": "cluster/thermo/thermostat_server.go",
-    "line": 1698,
+    "line": 1699,
     "citation": "ThermostatServer.ts:219-220",
     "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
     "at": "db021da0",
@@ -1844,7 +1844,7 @@
   },
   {
     "file": "cluster/thermo/thermostat_server.go",
-    "line": 1907,
+    "line": 1908,
     "citation": "thermostat-cluster.element.ts:322-323",
     "resolved": "packages/model/src/standard/elements/thermostat-cluster.element.ts",
     "identifier": "SetpointRaiseLower",
@@ -1853,7 +1853,7 @@
   },
   {
     "file": "cluster/thermo/thermostat_typed.go",
-    "line": 348,
+    "line": 349,
     "citation": "ThermostatServer.ts:2296-2307",
     "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
     "at": "b25ed960",
@@ -2660,7 +2660,7 @@
   },
   {
     "file": "device/device.go",
-    "line": 762,
+    "line": 763,
     "citation": "packages/node/src/endpoints/bridged-node.ts:39-73",
     "resolved": "packages/node/src/endpoints/bridged-node.ts",
     "at": "db91886c",
@@ -2697,7 +2697,7 @@
   },
   {
     "file": "endpoint/dispatcher.go",
-    "line": 621,
+    "line": 622,
     "citation": "packages/protocol/src/action/server/AttributeWriteResponse.ts:243-251",
     "resolved": "packages/protocol/src/action/server/AttributeWriteResponse.ts",
     "at": "db021da0",
@@ -2707,7 +2707,7 @@
   },
   {
     "file": "endpoint/dispatcher.go",
-    "line": 1182,
+    "line": 1183,
     "citation": "packages/protocol/src/interaction/InteractionMessenger.ts:425-459",
     "resolved": "packages/protocol/src/interaction/InteractionMessenger.ts",
     "at": "db021da0",
@@ -2727,7 +2727,7 @@
   },
   {
     "file": "examples/reference-bridge/unit_testing.go",
-    "line": 40,
+    "line": 41,
     "citation": "unit-testing-cluster.ts:66-70",
     "resolved": "support/chip-testing/src/cert/unit-testing-cluster.ts",
     "at": "db91886c",

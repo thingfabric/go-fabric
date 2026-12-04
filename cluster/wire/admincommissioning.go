@@ -10,6 +10,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	admdef "thingfabric.dev/go-fabric/cluster/spec/administratorcommissioning"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
 )
@@ -82,8 +83,8 @@ var (
 	admCommInstBasic = mustAdmCommInstance(uint32(admdef.FeatureBasic))
 )
 
-func mustAdmCommInstance(features uint32) *spec.Instance {
-	inst, err := spec.New(admdef.Definition, spec.Options{Features: features})
+func mustAdmCommInstance(features uint32) *specserver.Elements {
+	inst, err := specserver.NewElements(admdef.Definition, specserver.Selection{Features: features})
 	if err != nil {
 		panic(fmt.Sprintf("wire: AdministratorCommissioning: %v", err))
 	}
@@ -282,7 +283,7 @@ func NewAdministratorCommissioningWith(cfg AdministratorCommissioningConfig) *Ad
 func (a *AdministratorCommissioning) BasicCommissioning() bool { return a.basic }
 
 // instance is the definition instance of the served feature set.
-func (a *AdministratorCommissioning) instance() *spec.Instance {
+func (a *AdministratorCommissioning) instance() *specserver.Elements {
 	if a.basic {
 		return admCommInstBasic
 	}

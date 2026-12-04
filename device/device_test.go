@@ -16,6 +16,7 @@ import (
 	levelcontroldef "thingfabric.dev/go-fabric/cluster/spec/levelcontrol"
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
 	ptdef "thingfabric.dev/go-fabric/cluster/spec/powertopology"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/schema"
@@ -240,7 +241,7 @@ func TestElementAlterationsApply(t *testing.T) {
 	ty.Servers[0].Elements = append(ty.Servers[0].Elements,
 		ElementRequirement{Element: schema.RequirementCommand, Name: "X", ID: 0x7F, Presence: PresenceMandatory},
 		ElementRequirement{Element: schema.RequirementEvent, Name: "Y", ID: 0x7F, Presence: PresenceMandatory})
-	if _, err := New(ty, testOptions("s")); !errors.Is(err, spec.ErrUnknownElement) {
+	if _, err := New(ty, testOptions("s")); !errors.Is(err, specserver.ErrUnknownElement) {
 		t.Errorf("unknown mandated command: %v", err)
 	}
 }
@@ -517,18 +518,18 @@ func TestDefaultSelectionKeepsTheClusterMandatedFeatures(t *testing.T) {
 // cluster, are refused.
 func TestWithElements(t *testing.T) {
 	t.Parallel()
-	el := withElements(epmdef.ClusterID, spec.Options{Attributes: []uint32{epmdef.AttrVoltage}})
+	el := withElements(epmdef.ClusterID, specserver.Selection{Attributes: []uint32{epmdef.AttrVoltage}})
 	d, err := NewElectricalSensor(testOptions("s"), req("ElectricalSensor", feat(0x009C, ptdef.FeatureNodeTopology), acPower, el,
-		withElements(epmdef.ClusterID, spec.Options{Attributes: []uint32{epmdef.AttrActiveCurrent}}))...)
+		withElements(epmdef.ClusterID, specserver.Selection{Attributes: []uint32{epmdef.AttrActiveCurrent}}))...)
 	if err != nil {
 		t.Fatal(err)
 	}
 	epm := d.ElectricalPowerMeasurement()
-	if s := epm.Underlying().(*spec.Server); !s.Serves(epmdef.AttrVoltage) || !s.Serves(epmdef.AttrActiveCurrent) {
+	if s := epm.Underlying().(*specserver.Server); !s.Serves(epmdef.AttrVoltage) || !s.Serves(epmdef.AttrActiveCurrent) {
 		t.Error("the elements opted in are not served")
 	}
 	if _, err := NewElectricalSensor(testOptions("s"), req("ElectricalSensor", feat(0x009C, ptdef.FeatureNodeTopology),
-		withElements(epmdef.ClusterID, spec.Options{Features: 2}))...); !errors.Is(err, ErrConfiguration) {
+		withElements(epmdef.ClusterID, specserver.Selection{Features: 2}))...); !errors.Is(err, ErrConfiguration) {
 		t.Errorf("features through WithElements: %v", err)
 	}
 	if _, err := NewElectricalSensor(testOptions("s"), req("ElectricalSensor", feat(0x009C, ptdef.FeatureNodeTopology),

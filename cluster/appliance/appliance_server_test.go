@@ -15,6 +15,7 @@ import (
 	lwc "thingfabric.dev/go-fabric/cluster/spec/laundrywashercontrols"
 	mwo "thingfabric.dev/go-fabric/cluster/spec/microwaveovencontrol"
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
@@ -478,16 +479,16 @@ func TestMicrowaveHostStatusPassesThrough(t *testing.T) {
 	busy := contract.StatusError{Status: uint8(im.StatusBusy), Message: "door open"}
 	for name, refusal := range map[string]error{"value": busy, "pointer": &busy} {
 		srv := newMicrowave(t, &oven{refuse: refusal}, appliance.MicrowaveFeaturePowerAsNumber)
-		if _, err := srv.MatterInvoke(ctx, mwo.CmdSetCookingParameters, mwo.SetCookingParametersRequest{}); spec.StatusOf(err) != im.StatusBusy {
+		if _, err := srv.MatterInvoke(ctx, mwo.CmdSetCookingParameters, mwo.SetCookingParametersRequest{}); specserver.StatusOf(err) != im.StatusBusy {
 			t.Errorf("%s: SetCookingParameters refused with a host status answered %v, want BUSY", name, err)
 		}
-		if _, err := srv.MatterInvoke(ctx, mwo.CmdAddMoreTime, mwo.AddMoreTimeRequest{TimeToAdd: 10}); spec.StatusOf(err) != im.StatusBusy {
+		if _, err := srv.MatterInvoke(ctx, mwo.CmdAddMoreTime, mwo.AddMoreTimeRequest{TimeToAdd: 10}); specserver.StatusOf(err) != im.StatusBusy {
 			t.Errorf("%s: AddMoreTime refused with a host status answered %v, want BUSY", name, err)
 		}
 	}
 	// Any other host error stays FAILURE.
 	srv := newMicrowave(t, &oven{refuse: errors.New("door open")}, appliance.MicrowaveFeaturePowerAsNumber)
-	if _, err := srv.MatterInvoke(ctx, mwo.CmdAddMoreTime, mwo.AddMoreTimeRequest{TimeToAdd: 10}); spec.StatusOf(err) != im.StatusFailure {
+	if _, err := srv.MatterInvoke(ctx, mwo.CmdAddMoreTime, mwo.AddMoreTimeRequest{TimeToAdd: 10}); specserver.StatusOf(err) != im.StatusFailure {
 		t.Errorf("AddMoreTime refused without a status answered %v, want FAILURE", err)
 	}
 }

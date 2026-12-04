@@ -22,6 +22,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	provdef "thingfabric.dev/go-fabric/cluster/spec/otasoftwareupdateprovider"
 	otadef "thingfabric.dev/go-fabric/cluster/spec/otasoftwareupdaterequestor"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/schema"
@@ -50,14 +51,14 @@ import (
 //   - An HTTPS download (#handleHttpsDownload, :1008-1062) goes through
 //     the host's [OtaHTTPClient] and is bounded in size and time, which
 //     matter.js's fetch is not (BD-Matter-OTARequestor-HTTPS).
-//   - DefaultOTAProviders is fabric-scoped, which spec.Server refuses
-//     (spec.ErrFabricScoped), so the server is built on [spec.Instance] as
+//   - DefaultOTAProviders is fabric-scoped, which specserver.Server refuses
+//     (specserver.ErrFabricScoped), so the server is built on [specserver.Elements] as
 //     EcosystemInformation is.
 //   - The OtaRequestor device type that initialize adds to the endpoint
 //     (:181) is the host's to list in the root Descriptor:
 //     [OtaRequestorDeviceType].
 type OTASoftwareUpdateRequestor struct {
-	*spec.Instance
+	*specserver.Elements
 	cluster.AttributeChanges
 
 	cfg    OTARequestorConfig
@@ -373,7 +374,7 @@ const (
 
 // otaRequestorInst is the definition bound with AnnounceOtaProvider, which
 // matter.js's server implements (:376).
-var otaRequestorInst = mustInstance(otadef.Definition, spec.Options{Commands: []uint32{otadef.CmdAnnounceOtaProvider}})
+var otaRequestorInst = mustInstance(otadef.Definition, specserver.Selection{Commands: []uint32{otadef.CmdAnnounceOtaProvider}})
 
 // Compile-time assertions.
 var (
@@ -443,7 +444,7 @@ func NewOTASoftwareUpdateRequestor(cfg OTARequestorConfig) (*OTASoftwareUpdateRe
 		cfg.HTTPSIdleTimeout = defaultOtaHTTPSIdleTimeout
 	}
 	r := &OTASoftwareUpdateRequestor{
-		Instance:       otaRequestorInst,
+		Elements:       otaRequestorInst,
 		persistSem:     make(chan struct{}, 1),
 		cfg:            cfg,
 		rnd:            cfg.Rand,

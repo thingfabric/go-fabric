@@ -11,6 +11,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 )
 
@@ -65,7 +66,7 @@ func TestTypedServer(t *testing.T) {
 	if Wrap(nil) != nil || WrapOn(nil, nil) != nil {
 		t.Error("Wrap(nil) is not nil")
 	}
-	srv, err := spec.NewServer(&spec.Cluster{ID: ClusterID, Name: Name, Revision: Revision}, spec.Options{}, spec.ServerConfig{})
+	srv, err := specserver.New(&spec.Cluster{ID: ClusterID, Name: Name, Revision: Revision}, specserver.Selection{}, specserver.Config{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -164,19 +165,19 @@ func TestTypedServer(t *testing.T) {
 	}
 	bare := Wrap(struct{ contract.ClusterServer }{srv}) // no EmitEvent
 	_ = s.RecordStartUp(StartUpEvent{})                 // not in the empty definition's EventList: refused
-	if err := bare.RecordStartUp(StartUpEvent{}); err != spec.ErrNoEvents {
+	if err := bare.RecordStartUp(StartUpEvent{}); err != specserver.ErrNoEvents {
 		t.Errorf("RecordStartUp on a server without EmitEvent: %v", err)
 	}
 	_ = s.RecordShutDown(ShutDownEvent{}) // not in the empty definition's EventList: refused
-	if err := bare.RecordShutDown(ShutDownEvent{}); err != spec.ErrNoEvents {
+	if err := bare.RecordShutDown(ShutDownEvent{}); err != specserver.ErrNoEvents {
 		t.Errorf("RecordShutDown on a server without EmitEvent: %v", err)
 	}
 	_ = s.RecordLeave(LeaveEvent{}) // not in the empty definition's EventList: refused
-	if err := bare.RecordLeave(LeaveEvent{}); err != spec.ErrNoEvents {
+	if err := bare.RecordLeave(LeaveEvent{}); err != specserver.ErrNoEvents {
 		t.Errorf("RecordLeave on a server without EmitEvent: %v", err)
 	}
 	_ = s.RecordReachableChanged(ReachableChangedEvent{}) // not in the empty definition's EventList: refused
-	if err := bare.RecordReachableChanged(ReachableChangedEvent{}); err != spec.ErrNoEvents {
+	if err := bare.RecordReachableChanged(ReachableChangedEvent{}); err != specserver.ErrNoEvents {
 		t.Errorf("RecordReachableChanged on a server without EmitEvent: %v", err)
 	}
 	// The declaration: its cluster, its kit form, its veto installed.

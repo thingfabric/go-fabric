@@ -11,27 +11,28 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	cp "thingfabric.dev/go-fabric/cluster/spec/commodityprice"
 	egc "thingfabric.dev/go-fabric/cluster/spec/electricalgridconditions"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/im"
 )
 
 // The typed server's optional interfaces of the self-held CommodityPrice
 // and ElectricalGridConditions servers: Handle, Emit and SetBeforeWrite
-// come from the embedded [spec.SelfHeld]; SetAttributes is their setters'.
+// come from the embedded [specserver.SelfHeld]; SetAttributes is their setters'.
 var (
-	_ spec.AttributeSetter   = (*CommodityPriceServer)(nil)
-	_ spec.CommandRegistrar  = (*CommodityPriceServer)(nil)
-	_ spec.EventEmitting     = (*CommodityPriceServer)(nil)
-	_ spec.BeforeWriteSetter = (*CommodityPriceServer)(nil)
-	_ spec.AttributeSetter   = (*GridConditionsServer)(nil)
-	_ spec.CommandRegistrar  = (*GridConditionsServer)(nil)
-	_ spec.EventEmitting     = (*GridConditionsServer)(nil)
-	_ spec.BeforeWriteSetter = (*GridConditionsServer)(nil)
+	_ specserver.AttributeSetter   = (*CommodityPriceServer)(nil)
+	_ specserver.CommandRegistrar  = (*CommodityPriceServer)(nil)
+	_ specserver.EventEmitting     = (*CommodityPriceServer)(nil)
+	_ specserver.BeforeWriteSetter = (*CommodityPriceServer)(nil)
+	_ specserver.AttributeSetter   = (*GridConditionsServer)(nil)
+	_ specserver.CommandRegistrar  = (*GridConditionsServer)(nil)
+	_ specserver.EventEmitting     = (*GridConditionsServer)(nil)
+	_ specserver.BeforeWriteSetter = (*GridConditionsServer)(nil)
 )
 
 // checkedSet checks every value against its attribute's type and
-// constraint ([spec.Instance.CheckSet]) and returns them in their stored
+// constraint ([specserver.Elements.CheckSet]) and returns them in their stored
 // form, in id order.
-func checkedSet(inst *spec.Instance, values map[uint32]any) (ids []uint32, checked map[uint32]any, err error) {
+func checkedSet(inst *specserver.Elements, values map[uint32]any) (ids []uint32, checked map[uint32]any, err error) {
 	ids = slices.Sorted(maps.Keys(values))
 	checked = make(map[uint32]any, len(ids))
 	for _, id := range ids {
@@ -70,7 +71,7 @@ func listOf[T spec.Encodable](v any) ([]T, bool) {
 	return nil, false
 }
 
-// SetAttributes implements [spec.AttributeSetter]: the host's own change.
+// SetAttributes implements [specserver.AttributeSetter]: the host's own change.
 // Every value is checked against the definition and the rules of its
 // setter before any is applied, so a value either check refuses changes
 // nothing; the setters then run in attribute-id order, and a value the
@@ -80,7 +81,7 @@ func listOf[T spec.Encodable](v any) ([]T, bool) {
 // [CommodityPriceServer.SetCurrentPrice] (which emits PriceChange) and
 // [CommodityPriceServer.SetForecast].
 func (s *CommodityPriceServer) SetAttributes(values map[uint32]any) error {
-	ids, checked, err := checkedSet(s.Instance, values)
+	ids, checked, err := checkedSet(s.Elements, values)
 	if err != nil {
 		return err
 	}
@@ -97,7 +98,7 @@ func (s *CommodityPriceServer) SetAttributes(values map[uint32]any) error {
 		case cp.AttrCurrency:
 			c, ok := structOf[PriceCurrency](v)
 			if !ok {
-				return fmt.Errorf("%w: CommodityPrice Currency %T", spec.ErrInvalidValue, v)
+				return fmt.Errorf("%w: CommodityPrice Currency %T", specserver.ErrInvalidValue, v)
 			}
 			if c != nil && c.Currency > commodityPriceMaxCurrencyValue {
 				return statusError{im.StatusConstraintError, "energy: CommodityPrice: Currency above 999"}
@@ -106,7 +107,7 @@ func (s *CommodityPriceServer) SetAttributes(values map[uint32]any) error {
 		case cp.AttrCurrentPrice:
 			p, ok := structOf[CommodityPrice](v)
 			if !ok {
-				return fmt.Errorf("%w: CommodityPrice CurrentPrice %T", spec.ErrInvalidValue, v)
+				return fmt.Errorf("%w: CommodityPrice CurrentPrice %T", specserver.ErrInvalidValue, v)
 			}
 			if p != nil {
 				if err := validatePrice(*p); err != nil {
@@ -117,7 +118,7 @@ func (s *CommodityPriceServer) SetAttributes(values map[uint32]any) error {
 		case cp.AttrPriceForecast:
 			f, ok := listOf[CommodityPrice](v)
 			if !ok {
-				return fmt.Errorf("%w: CommodityPrice PriceForecast %T", spec.ErrInvalidValue, v)
+				return fmt.Errorf("%w: CommodityPrice PriceForecast %T", specserver.ErrInvalidValue, v)
 			}
 			if len(f) > commodityPriceMaxForecastEntries {
 				return statusError{im.StatusConstraintError, "energy: CommodityPrice: more than 56 forecast entries"}
@@ -138,7 +139,7 @@ func (s *CommodityPriceServer) SetAttributes(values map[uint32]any) error {
 	return nil
 }
 
-// SetAttributes implements [spec.AttributeSetter]: the host's own change.
+// SetAttributes implements [specserver.AttributeSetter]: the host's own change.
 // Every value is checked against the definition and its setter's rules
 // before any is applied; the setters then run in attribute-id order, and a
 // value the store still refuses stops there with the earlier ones applied
@@ -147,7 +148,7 @@ func (s *CommodityPriceServer) SetAttributes(values map[uint32]any) error {
 // [GridConditionsServer.SetCurrentConditions] (which emits
 // CurrentConditionsChanged) and [GridConditionsServer.SetForecastConditions].
 func (s *GridConditionsServer) SetAttributes(values map[uint32]any) error {
-	ids, checked, err := checkedSet(s.Instance, values)
+	ids, checked, err := checkedSet(s.Elements, values)
 	if err != nil {
 		return err
 	}
@@ -164,7 +165,7 @@ func (s *GridConditionsServer) SetAttributes(values map[uint32]any) error {
 		case egc.AttrCurrentConditions:
 			c, ok := structOf[GridConditions](v)
 			if !ok {
-				return fmt.Errorf("%w: ElectricalGridConditions CurrentConditions %T", spec.ErrInvalidValue, v)
+				return fmt.Errorf("%w: ElectricalGridConditions CurrentConditions %T", specserver.ErrInvalidValue, v)
 			}
 			if c != nil {
 				if err := validGridConditions(*c); err != nil {
@@ -175,7 +176,7 @@ func (s *GridConditionsServer) SetAttributes(values map[uint32]any) error {
 		case egc.AttrForecastConditions:
 			f, ok := listOf[GridConditions](v)
 			if !ok {
-				return fmt.Errorf("%w: ElectricalGridConditions ForecastConditions %T", spec.ErrInvalidValue, v)
+				return fmt.Errorf("%w: ElectricalGridConditions ForecastConditions %T", specserver.ErrInvalidValue, v)
 			}
 			apply = append(apply, func() error { return s.SetForecastConditions(f) })
 		}
