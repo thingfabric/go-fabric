@@ -174,7 +174,7 @@ type CommissionOptions struct {
 	// that is context.DeadlineExceeded; once CommissioningComplete was
 	// sent it no longer ends the commissioning (matter.js's commit
 	// cut-off), and unlike a ctx deadline it does not cut the node's start
-	// that follows, which runs under ctx alone, as matter.js calls
+	// that follows, which runs under ctx alone. matter.js calls
 	// node.start() without the abort signal (CommissioningClient.ts:375 at
 	// db91886c). Zero (or less) sets none, as matter.js's commissionNode
 	// sets no overall deadline

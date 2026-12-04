@@ -98,8 +98,13 @@ func lookup(cluster uint32) (*spec.Cluster, error) {
 // AttributeField is the field of an attribute's value. A global
 // attribute (ClusterRevision, FeatureMap, the id lists) resolves first,
 // for any cluster, a registered one or not, to its cluster-independent
-// type — the order spec.DecodeAttribute takes, as matter.js does
-// (packages/protocol/src/action/client/InputChunk.ts:109 at db91886c).
+// type — the order spec.DecodeAttribute takes. matter.js resolves a
+// global by its cluster-independent schema on an unknown cluster
+// (packages/protocol/src/action/client/InputChunk.ts:106-109 at db91886c)
+// and seeds a known cluster's attributes with the same schemas (:99)
+// except FeatureMap, which it resolves per cluster with that cluster's bit
+// names (:76-79); here FeatureMap takes the cluster-independent bitmap
+// type on every cluster.
 // Any other attribute is the registered definition's
 // (spec.AttributeField). A miss is an [*UnknownError] of [KindCluster] or
 // [KindAttribute].

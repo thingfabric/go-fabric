@@ -85,8 +85,9 @@ func EventField(cluster, event uint32) (*spec.Field, error)
 - **Globals** as `valuejson.AttributeField` does today (`valuejson.go:27-29`):
   a global attribute id resolves first, for any cluster including an
   unregistered one, to `&spec.Field{ID, Type}` from `spec.GlobalAttributeType`
-  (`json.go:684`). Same order as `spec.DecodeAttribute` (`peer_state.go:50`)
-  and matter.js (`InputChunk.ts:109`).
+  (`json.go:684`). Same order as `spec.DecodeAttribute` (`peer_state.go:50`);
+  matter.js does so on an unknown cluster (`InputChunk.ts:106-109`) and seeds a
+  known one (`:99`) without FeatureMap (`:76-79`).
 - **Typed error, not `bool`** (recommended): three misses differ — cluster not
   registered, element unknown, response named but not defined — and the host
   words two of them today (`kit.go:102`, `:275`). "Not registered" also means
