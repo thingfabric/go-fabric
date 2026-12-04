@@ -1741,7 +1741,7 @@ func TestNewVerifier_NilClockUsesSystemTime(t *testing.T) {
 // TestVerifyAndExtractPubKey_OffCurvePubKeyInNOC verifies that
 // VerifyAndExtractPubKey returns an error when the NOC has a 65-byte pubkey
 // with 0x04 prefix but off-curve coordinates. This exercises the TBSToDER
-// error path inside verifySignature.
+// error path inside VerifySignature.
 func TestVerifyAndExtractPubKey_OffCurvePubKeyInNOC(t *testing.T) {
 	t.Parallel()
 	rootPriv, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
@@ -1811,7 +1811,7 @@ func TestVerifyAndExtractPubKey_OffCurvePubKeyInNOC(t *testing.T) {
 	}
 
 	// VerifyAndExtractPubKey must return a non-nil error because TBSToDER fails
-	// on the off-curve key inside verifySignature.
+	// on the off-curve key inside VerifySignature.
 	_, err = v.VerifyAndExtractPubKey(nocRaw, nil)
 	if err == nil {
 		t.Fatal("expected error for off-curve pubkey NOC, got nil")
@@ -2104,11 +2104,11 @@ func TestAssignField_SerialNumberNotOctetString(t *testing.T) {
 	}
 }
 
-// TestBuildTBS_ZeroSerial verifies the `serial.Sign() == 0` branch in
-// buildTBS. We decode a valid cert, replace SerialNumber with []byte{0x00}
-// (which new(big.Int).SetBytes → Sign()==0), then call TBSToDER. The
-// branch re-assigns serial to big.NewInt(0) — same value — so TBSToDER
-// must still succeed.
+// TestBuildTBS_ZeroSerial: buildTBS copies the TLV serial verbatim
+// (BD-Matter-CertSerialIsDERIntegerContent), so a zero serial 00 is the
+// INTEGER 02 01 00, and an empty serial — which Decode refuses, but a
+// hand-built Certificate can carry — is refused instead of written as an
+// INTEGER without content.
 func TestBuildTBS_ZeroSerial(t *testing.T) {
 	t.Parallel()
 	priv, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
@@ -2118,15 +2118,19 @@ func TestBuildTBS_ZeroSerial(t *testing.T) {
 		t.Fatalf("Decode: %v", err)
 	}
 
-	// A single zero byte → big.Int.SetBytes → Sign() == 0.
 	cert.SerialNumber = []byte{0x00}
-
 	tbs, err := mattercert.TBSToDER(cert)
 	if err != nil {
 		t.Fatalf("TBSToDER with zero serial: %v", err)
 	}
-	if len(tbs) == 0 {
-		t.Error("TBSToDER returned empty bytes")
+	// SEQUENCE, [0] { INTEGER 2 }, then the serial.
+	if !bytes.Contains(tbs, []byte{0xa0, 0x03, 0x02, 0x01, 0x02, 0x02, 0x01, 0x00}) {
+		t.Errorf("TBS does not carry the serial INTEGER 02 01 00: %x", tbs)
+	}
+
+	cert.SerialNumber = nil
+	if _, err := mattercert.TBSToDER(cert); !errors.Is(err, mattercert.ErrMalformed) {
+		t.Fatalf("TBSToDER with empty serial = %v, want ErrMalformed", err)
 	}
 }
 

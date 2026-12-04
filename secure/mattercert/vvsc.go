@@ -101,5 +101,5 @@ func VerifyVVSCIssuedBy(c *Certificate, issuerPublicKey []byte) error {
 	if err != nil {
 		return fmt.Errorf("%w: issuer key: %w", ErrInvalidVVSC, err)
 	}
-	return verifySignature(c, key)
+	return VerifySignature(c, key)
 }

@@ -114,16 +114,16 @@ type certFields struct {
 	authority []byte // the signer's key identifier
 }
 
-// serialBytes is the certificate id as matter.js writes it:
-// Bytes.fromHex(toHex(id)) (CertificateAuthority.ts:228, :258, :299), the
-// big-endian bytes without leading zeros, one byte at least
-// (general/src/util/Number.ts:46-49 pads to an even hex length).
+// serialBytes is the certificate id as the TLV serial: the DER INTEGER
+// content of the id (mattercert.SerialNumberContent), one 00 in front when
+// the first byte has bit 7 set — 128 is 00 80, as connectedhomeip's CA
+// writes it (ASN1Writer.cpp:73-93) and its converter copies it
+// (CHIPCertToX509.cpp:503-506). matter.js writes the bare magnitude,
+// Bytes.fromHex(toHex(id)) (CertificateAuthority.ts:228, :258, :299):
+// 80 for 128, which a CHIP-SDK node rejects (issue 693).
+// BD-Matter-CertSerialIsDERIntegerContent.
 func serialBytes(id uint64) []byte {
-	b := new(big.Int).SetUint64(id).Bytes()
-	if len(b) == 0 {
-		return []byte{0}
-	}
-	return b
+	return mattercert.SerialNumberContent(new(big.Int).SetUint64(id))
 }
 
 // encodeCert writes the certificate TLV with sig as its signature. The
@@ -177,7 +177,10 @@ func encodeCert(f *certFields, sig []byte) ([]byte, error) {
 
 // signCert encodes f and signs it with key: the signature covers the
 // X.509 DER form of the TBS certificate (secure/mattercert TBSToDER, the
-// bytes matter.js Certificate.sign hashes), ECDSA P-256 over SHA-256
+// bytes a CHIP-SDK node hashes; with the canonical serial serialBytes
+// writes, also the bytes matter.js Certificate.sign hashes — the two
+// differ only for a serial that is not canonical,
+// BD-Matter-CertSerialIsDERIntegerContent), ECDSA P-256 over SHA-256
 // through key.Sign (for an *ecdsa.PrivateKey that is ecdsa.SignASN1),
 // carried as the 64-byte r‖s. The signature is verified under the key's
 // Public() — for a host's signer the key [New] checked against the issuing

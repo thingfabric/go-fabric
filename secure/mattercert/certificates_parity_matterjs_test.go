@@ -129,7 +129,7 @@ func TestCertificatesVerifiesCertificates(t *testing.T) {
 				if !icac.IsICA() {
 					t.Fatal("ICAC does not decode as an ICAC")
 				}
-				if err := verifySignature(icac, rootKey); err != nil {
+				if err := VerifySignature(icac, rootKey); err != nil {
 					t.Fatalf("ICAC signature against the root: %v", err)
 				}
 			})
@@ -149,7 +149,7 @@ func TestCertificatesVerifiesCertificates(t *testing.T) {
 						t.Fatalf("ICAC key: %v", err)
 					}
 				}
-				if err := verifySignature(noc, issuer); err != nil {
+				if err := VerifySignature(noc, issuer); err != nil {
 					t.Fatalf("NOC signature: %v", err)
 				}
 			}

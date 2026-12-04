@@ -139,11 +139,12 @@ func derVersion(field asn1.RawValue) error {
 
 // EncodeDER is c as a signed X.509 DER certificate — asSignedDer
 // (Certificate.ts:174-182 at db91886c): the TBSCertificate rebuilt from
-// the fields ([TBSToDER] without a kept TBSDER), the ecdsa-with-SHA256
+// the fields ([TBSToDER] without a kept TBSDER, the TLV serial verbatim,
+// BD-Matter-CertSerialIsDERIntegerContent), the ecdsa-with-SHA256
 // algorithm and the signature as a DER ECDSA-Sig-Value; refused over 600
 // bytes.
 func EncodeDER(c *Certificate) ([]byte, error) {
-	tbs, err := buildTBS(c)
+	tbs, err := buildTBS(c, c.SerialNumber)
 	if err != nil {
 		return nil, err
 	}

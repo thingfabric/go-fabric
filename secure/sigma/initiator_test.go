@@ -181,6 +181,9 @@ func TestPeerInitiator_FullHandshakeAgainstResponder(t *testing.T) {
 	if len(res.PeerCATs) != 1 || res.PeerCATs[0] != 0x00010001 {
 		t.Fatalf("peer CATs = %v, want the controller NOC's CATs", res.PeerCATs)
 	}
+	if !bytes.Equal(res.PeerNOC, f.controller.NOC) {
+		t.Fatal("PeerNOC is not the responder's NOC")
+	}
 	if !bytes.Equal(res.SharedSecret, responder.ECDHSharedSecret()) || !bytes.Equal(res.ResumptionID, responder.ResumptionID()) {
 		t.Fatal("resumption material differs between initiator and responder")
 	}

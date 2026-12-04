@@ -25,7 +25,6 @@ import (
 	"encoding/binary"
 	"encoding/hex"
 	"fmt"
-	"math/big"
 	"strings"
 	"time"
 )
@@ -52,7 +51,7 @@ func matterEpochToTime(matterSecs uint64) time.Time {
 	// is fail-closed downstream: a value near 2^63 lands on a year
 	// encoding/asn1 refuses to encode, so asn1.Marshal in [TBSToDER]
 	// returns an error, and a value that wraps onto a representable date
-	// only changes the DER bytes verifySignature hashes, which makes the
+	// only changes the DER bytes VerifySignature hashes, which makes the
 	// issuer signature fail to verify. Validity is never decided here —
 	// checkValidity (verify.go) compares the raw uint64 fields.
 	//nolint:gosec // G115: see above; the overflow is reachable but cannot widen acceptance.
@@ -94,16 +93,26 @@ var (
 	oidEKUOCSPSigning     = asn1.ObjectIdentifier{1, 3, 6, 1, 5, 5, 7, 3, 9}
 )
 
-// TBSToDER reconstructs the X.509 TBSCertificate bytes for c. The
-// result is the byte form matter.js's Certificate.verifyChain hashes
-// with SHA-256; ECDSA verification of c.Signature against the issuer
-// public key over SHA-256(TBSToDER(c)) reproduces the
-// chip-spec-compliant chain check.
+// TBSToDER reconstructs the X.509 TBSCertificate bytes for c: the bytes
+// a CHIP-SDK node hashes to check c's signature. The TLV serial is copied
+// verbatim into the INTEGER, as connectedhomeip converts it
+// (CHIPCertToX509.cpp:503-506); matter.js instead re-encodes it as an
+// unsigned value (DerCodec.ts:385-398), which differs only for a serial
+// that is not canonical ([SerialNumberIsCanonical]) and which the
+// signature check also accepts, once ([VerifySignature]). For canonical
+// serials — every certificate a conformant issuer writes — both are the
+// same bytes. BD-Matter-CertSerialIsDERIntegerContent.
 func TBSToDER(c *Certificate) ([]byte, error) {
 	if len(c.TBSDER) > 0 {
 		return append([]byte(nil), c.TBSDER...), nil
 	}
-	tbs, err := buildTBS(c)
+	return tbsDERWithSerial(c, c.SerialNumber)
+}
+
+// tbsDERWithSerial is the TBS of c rebuilt with serial as the content of
+// its serialNumber INTEGER.
+func tbsDERWithSerial(c *Certificate, serial []byte) ([]byte, error) {
+	tbs, err := buildTBS(c, serial)
 	if err != nil {
 		return nil, err
 	}
@@ -311,8 +320,8 @@ type subjectPublicKeyInfo struct {
 // tbsCertificate is the X.509 TBSCertificate SEQUENCE we hash for
 // signature verification.
 type tbsCertificate struct {
-	Version            int `asn1:"explicit,tag:0,default:0"`
-	SerialNumber       *big.Int
+	Version            int           `asn1:"explicit,tag:0,default:0"`
+	SerialNumber       asn1.RawValue // INTEGER, the TLV serial's octets verbatim
 	SignatureAlgorithm algorithmIdentifier
 	Issuer             asn1.RawValue
 	Validity           validityWindow
@@ -322,19 +331,17 @@ type tbsCertificate struct {
 }
 
 // buildTBS turns the decoded Matter [Certificate] into the
-// [tbsCertificate] structure ready for asn1.Marshal.
-func buildTBS(c *Certificate) (tbsCertificate, error) {
+// [tbsCertificate] structure ready for asn1.Marshal, serial as the
+// content of the serialNumber INTEGER — copied, not re-encoded, as
+// connectedhomeip's ASN1Writer::PutValue does (CHIPCertToX509.cpp:503-506).
+func buildTBS(c *Certificate, serial []byte) (tbsCertificate, error) {
 	var tbs tbsCertificate
 	tbs.Version = 2 // X.509 v3
 
-	serial := new(big.Int).SetBytes(c.SerialNumber)
-	if serial.Sign() == 0 {
-		// Avoid the asn1 package emitting an empty INTEGER for a
-		// zero-valued serial — Matter mandates 1..20 octets, but a
-		// zero would still wire-encode.
-		serial = big.NewInt(0)
+	if len(serial) == 0 {
+		return tbs, fmt.Errorf("%w: empty serial number", ErrMalformed)
 	}
-	tbs.SerialNumber = serial
+	tbs.SerialNumber = asn1.RawValue{Class: asn1.ClassUniversal, Tag: asn1.TagInteger, Bytes: serial}
 
 	tbs.SignatureAlgorithm = algorithmIdentifier{
 		Algorithm:  oidEcdsaWithSHA256,

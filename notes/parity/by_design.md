@@ -3415,7 +3415,57 @@ error fails the issue. Report AH.
 
 By design. A serial that repeats is an X.509 defect the spec's
 certificate rules do not forgive, and the save is one small record per
-commissioning.
+commissioning. Together with the NOC rotation at every start
+(`controller/controller.go:518`, `fabricauthority.go:149-151`) the counter
+passes 127 after about 127 starts, which is how issue 693 surfaced; the
+serial's encoding is `BD-Matter-CertSerialIsDERIntegerContent`.
+
+---
+
+### BD-Matter-CertSerialIsDERIntegerContent — a certificate serial is the DER INTEGER content, sign byte included
+
+matter.js at `db91886c` writes a CA-issued serial as the bare magnitude,
+`Bytes.fromHex(toHex(id))` (`packages/protocol/src/certificate/CertificateAuthority.ts:228, :258, :299`;
+`toHex` pads only to an even hex length, `packages/general/src/util/Number.ts:46-49`):
+id 128 is the TLV serial `80`. Its TBS re-encodes the TLV bytes as an
+unsigned value (`packages/general/src/codec/DerCodec.ts:385-398`
+`#encodeInteger`, reached from `packages/general/src/crypto/X509.ts:61`):
+`80` becomes the INTEGER `02 02 00 80`, `00 01` becomes `02 01 01`, `ff`
+becomes `02 02 00 ff`; sign and verify both hash that form. In
+connectedhomeip at `6170af84` the TLV serial **is** the DER INTEGER content
+(`src/credentials/CHIPCert.h:75`, "in BER integer encoding"), copied
+verbatim in both directions (`CHIPCertToX509.cpp:503-506` through
+`ASN1Writer::PutValue`, `src/lib/asn1/ASN1Writer.cpp:322-331`;
+`CHIPCertFromX509.cpp:457-458`), and its CA writes the minimal two's
+complement (`ASN1Writer.cpp:73-93`), so 128 is `00 80`. A CHIP-SDK node
+therefore hashes `02 01 80` for a matter.js-form serial `80` and rejects
+the signature (Sigma3 fails with `INVALID_PARAMETER`,
+`CASESession.cpp:2155-2157`). This module follows connectedhomeip:
+`controller/ca` writes `mattercert.SerialNumberContent` (`00 80` for 128),
+`mattercert.TBSToDER` copies the TLV serial verbatim, and
+`mattercert.VerifySignature` checks that TBS first and — only for a
+serial that is not canonical positive DER (`SerialNumberIsCanonical`),
+and only without a kept DER TBS — once more with the serial in matter.js's
+form, so certificates matter.js's CA (or this module's before v0.34.0)
+issued keep verifying here. A controller's own stored NOC with such a
+serial is replaced at the next `DefaultFabric` (rotation, or a re-issue
+for the same key when it is not rotated); a peer's is warned
+(`matter.controller.case.peer_noc_serial_not_canonical`) and left to the
+host's `UpdateOperationalCertificate`. Pinned by
+`controller/ca/serial_test.go` `TestSerialIsDERIntegerContent` (with a
+`crypto/x509` oracle),
+`TestCertificateAuthorityDivergence_SerialIsDERIntegerContent`,
+`secure/mattercert/tbs_der_parity_matterjs_test.go`
+`TestTBSToDER_SerialVerbatim` / `TestVerifySignature_SerialForms`, and
+`controller/commissioner/noc_serial_migration_test.go`. Issue 693; the
+measured values are in `notes/briefs/693-fact-note.md` §2.
+
+By design. Acceptance is connectedhomeip's ∪ matter.js's, and a
+certificate this module issues verifies on both, since for a canonical
+serial the two TBS forms are the same bytes. Retire when matter.js writes
+the sign byte (re-read the three `CertificateAuthority.ts` lines and
+`DerCodec.ts:385-398` at each pin lift); the matter.js-form attempt stays
+as long as certificates it issued are in the field.
 
 ### BD-Matter-Attestation-RevocationsOptional — a trust store without a revocation check revokes nothing
 

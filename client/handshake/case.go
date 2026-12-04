@@ -5,6 +5,7 @@ package handshake
 
 import (
 	"context"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -298,6 +299,7 @@ func (c *caseClient) full(ctx context.Context, init *sigma.Initiator, sessionID 
 	// The keys are final once Sigma2 is processed
 	// (secure/sigma/initiator.go processSigma2 ends in the finished state).
 	res, _ := init.Result()
+	c.warnNonCanonicalSerial(res.PeerNOC)
 	// The peer's CATs from its NOC are the session's (CaseClient.ts:285,
 	// :355 at db021da0); a configured set is not applied (:396-404).
 	cats := res.PeerCATs
@@ -360,3 +362,26 @@ func (c *caseClient) full(ctx context.Context, init *sigma.Initiator, sessionID 
 }
 
 func ptr[T any](v T) *T { return &v }
+
+// warnNonCanonicalSerial warns when the peer's NOC — verified under our
+// fabric's root — has a serial that is not canonical DER
+// (mattercert.SerialNumberIsCanonical): a NOC issued by go-fabric's CA
+// before v0.34.0 with a certificate id of 128–255, … (issue 693). The
+// peer accepts it, and so does this module, but a CHIP-SDK node of the
+// same fabric rejects it. The NOC is not replaced here: updating a node's
+// NOC arms its fail-safe, so the host decides when
+// (commissioner.Commissioner.UpdateOperationalCertificate).
+// BD-Matter-CertSerialIsDERIntegerContent.
+func (c *caseClient) warnNonCanonicalSerial(noc []byte) {
+	if len(noc) == 0 {
+		return
+	}
+	cert, err := mattercert.Decode(noc)
+	if err != nil || mattercert.SerialNumberIsCanonical(cert.SerialNumber) {
+		return
+	}
+	c.log.Warn("matter.controller.case.peer_noc_serial_not_canonical",
+		slog.String("peer_node_id", fmt.Sprintf("0x%016X", c.peer)),
+		slog.String("serial", hex.EncodeToString(cert.SerialNumber)),
+		slog.String("action", "re-issue the node's NOC (UpdateOperationalCertificate); CHIP-SDK nodes reject this one"))
+}

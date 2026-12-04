@@ -357,7 +357,7 @@ func TestValidateRCAC_SelfSigFail(t *testing.T) {
 // separate nowEpoch() reads inside the old buildRCACFull.
 //
 // ValidateRCAC recomputes the TBS-DER from the certificate it was
-// actually handed (mattercert.TBSToDER, called from verifySignature),
+// actually handed (mattercert.TBSToDER, called from VerifySignature),
 // so a NotBefore mismatch between the signed bytes and the returned
 // cert must always surface as a signature failure — never an
 // intermittent pass.

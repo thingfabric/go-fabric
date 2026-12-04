@@ -213,7 +213,7 @@ func ValidateRCAC(c *Certificate) error {
 	if err != nil {
 		return fmt.Errorf("%w: cannot decode RCAC public key: %w", ErrInvalidRCAC, err)
 	}
-	if err := verifySignature(c, selfKey); err != nil {
+	if err := VerifySignature(c, selfKey); err != nil {
 		return fmt.Errorf("%w: RCAC self-signature invalid: %w", ErrInvalidRCAC, err)
 	}
 	return nil
@@ -426,7 +426,7 @@ func (v *Verifier) VerifyAndExtractPubKey(noc, icac []byte) (*ecdsa.PublicKey, e
 			return nil, fmt.Errorf("%w: ICAC authorityKeyIdentifier does not name the root", ErrChainBroken)
 		}
 		// ICAC must be signed by the root.
-		if err := verifySignature(icacCert, v.root); err != nil {
+		if err := VerifySignature(icacCert, v.root); err != nil {
 			return nil, fmt.Errorf("icac: %w", err)
 		}
 		// NOC must be signed by ICAC.
@@ -472,7 +472,7 @@ func (v *Verifier) VerifyAndExtractPubKey(noc, icac []byte) (*ecdsa.PublicKey, e
 		issuerKey = v.root
 	}
 
-	if err := verifySignature(nocCert, issuerKey); err != nil {
+	if err := VerifySignature(nocCert, issuerKey); err != nil {
 		return nil, fmt.Errorf("noc: %w", err)
 	}
 	return nocCert.PublicKeyECDSA()
@@ -690,14 +690,23 @@ func (v *Verifier) checkValidity(c *Certificate) error {
 	return nil
 }
 
-// verifySignature ECDSA-verifies the certificate's Signature field
+// VerifySignature ECDSA-verifies the certificate's Signature field
 // against issuerKey. Per Matter Core §6.5 / matter.js
 // Certificate.verifyChain the signature covers the certificate's
 // **X.509 DER form** with the signatureAlgorithm + signature
 // stripped — i.e. the TBSCertificate. Hashing the raw Matter TLV
 // (our previous approach) only validates self-issued test certs and
 // rejects every real-world commissioner's NOC, including Apple Home.
-func verifySignature(c *Certificate, issuerKey *ecdsa.PublicKey) error {
+//
+// The TBS is [TBSToDER]'s, the TLV serial copied verbatim as
+// connectedhomeip does. Only when c carries no kept TBS and its serial is
+// not canonical ([SerialNumberIsCanonical]) is a second TBS tried, once:
+// the serial re-encoded as matter.js's DerCodec does (DerCodec.ts:385-398),
+// so a certificate matter.js's CA or go-fabric's before v0.34.0 signed
+// keeps verifying. Both forms name the same serial value, and either
+// needs the issuer's signature over it. A canonical serial gets exactly
+// one check. BD-Matter-CertSerialIsDERIntegerContent.
+func VerifySignature(c *Certificate, issuerKey *ecdsa.PublicKey) error {
 	if len(c.Signature) != 64 {
 		return fmt.Errorf("%w: signature length=%d", ErrMalformed, len(c.Signature))
 	}
@@ -709,6 +718,17 @@ func verifySignature(c *Certificate, issuerKey *ecdsa.PublicKey) error {
 		return fmt.Errorf("rebuild tbs der: %w", err)
 	}
 	hash := sha256.Sum256(tbs)
+	if ecdsa.Verify(issuerKey, hash[:], r, s) {
+		return nil
+	}
+	if len(c.TBSDER) > 0 || SerialNumberIsCanonical(c.SerialNumber) {
+		return ErrSignatureInvalid
+	}
+	alt, err := tbsDERWithSerial(c, normalisedSerial(c.SerialNumber))
+	if err != nil {
+		return fmt.Errorf("rebuild tbs der: %w", err)
+	}
+	hash = sha256.Sum256(alt)
 	if !ecdsa.Verify(issuerKey, hash[:], r, s) {
 		return ErrSignatureInvalid
 	}

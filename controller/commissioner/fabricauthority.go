@@ -7,6 +7,7 @@ import (
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -126,7 +127,13 @@ func (a *FabricAuthority) CreateFabric(cfg FabricConfig) (*Fabric, error) {
 // (packages/matter.js/src/MatterController.ts:402-415).
 //
 // A fabric whose key a FabricConfig.OperationalSigner keeps is not
-// rotated: the key is the signer's, not the authority's to replace.
+// rotated: the key is the signer's, not the authority's to replace. A
+// fabric that is not rotated — a signer's, or any with rotateNOC false —
+// whose stored NOC has a serial that is not canonical DER (a NOC issued
+// before v0.34.0 with a certificate id of 128–255, …) gets a new NOC for
+// the same key instead, so it verifies on CHIP-SDK nodes (issue 693,
+// BD-Matter-CertSerialIsDERIntegerContent); a rotated one gets a
+// canonical NOC by the rotation.
 func (a *FabricAuthority) DefaultFabric(cfg FabricConfig, rotateNOC bool) (*Fabric, error) {
 	if cfg.Store == nil {
 		return a.CreateFabric(cfg)
@@ -150,6 +157,8 @@ func (a *FabricAuthority) DefaultFabric(cfg FabricConfig, rotateNOC bool) (*Fabr
 		if f, err = a.rotate(f, cfg); err != nil {
 			return nil, err
 		}
+	} else if f, err = a.reissueNonCanonicalNOC(f, cfg); err != nil {
+		return nil, err
 	}
 	if label != "" && f.CurrentLabel() != label {
 		if err := f.SetLabel(label); err != nil {
@@ -157,6 +166,45 @@ func (a *FabricAuthority) DefaultFabric(cfg FabricConfig, rotateNOC bool) (*Fabr
 		}
 	}
 	return f, nil
+}
+
+// reissueNonCanonicalNOC returns f unchanged when its NOC's serial is
+// canonical DER (mattercert.SerialNumberIsCanonical), and otherwise f with
+// a new NOC from the CA for the same key, fabric id, node id and CASE
+// Authenticated Tags, saved over the old record. The old NOC verifies
+// here (mattercert.VerifySignature's matter.js-form attempt) but not on a
+// CHIP-SDK node (issue 693).
+func (a *FabricAuthority) reissueNonCanonicalNOC(f *Fabric, cfg FabricConfig) (*Fabric, error) {
+	noc, err := mattercert.Decode(f.Identity.NOC)
+	if err != nil {
+		return nil, fmt.Errorf("commissioner: reissue NOC: %w", err)
+	}
+	if mattercert.SerialNumberIsCanonical(noc.SerialNumber) {
+		return f, nil
+	}
+	subject := noc.Subject
+	newNOC, err := a.ca.GenerateNOC(noc.PublicKey, subject.MatterFabricID, subject.MatterNodeID, slices.Clone(subject.CASEAuthTags))
+	if err != nil {
+		return nil, fmt.Errorf("commissioner: reissue NOC: %w", err)
+	}
+	bcfg := FabricConfig{
+		FabricID: f.FabricID, RootNodeID: f.RootNodeID, VendorID: f.RootVendorID,
+		Label: f.CurrentLabel(), FabricIndex: f.FabricIndex, OperationalSigner: cfg.OperationalSigner,
+	}
+	reissued, err := buildFabric(a.ca, bcfg, f.IPK, f.Identity.PrivateKey, newNOC)
+	if err != nil {
+		return nil, err
+	}
+	reissued.store = f.store
+	if f.store != nil {
+		if err := f.store.SaveFabric(fabricRecord(reissued, a.ca)); err != nil {
+			return nil, fmt.Errorf("commissioner: save fabric: %w", err)
+		}
+	}
+	a.log.Warn("matter.controller.fabric.noc_reissued",
+		slog.Int("fabric_index", int(f.FabricIndex)), slog.String("old_serial", hex.EncodeToString(noc.SerialNumber)),
+		slog.String("reason", "the NOC's serial is not canonical DER and does not verify on CHIP-SDK nodes"))
+	return reissued, nil
 }
 
 // errFabricExists is CreateFabric on a store that holds a fabric.

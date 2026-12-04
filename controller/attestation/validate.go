@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/clock"
+	"thingfabric.dev/go-fabric/secure/mattercert"
 )
 
 // respMax is RESP_MAX, the maximum length in bytes of AttestationElements
@@ -520,11 +521,5 @@ func idList(ids []uint16) string {
 }
 
 // serialBytes is the certificate's serialNumber as matter.js keeps it: the
-// DER INTEGER content (Certificate.ts:650).
-func serialBytes(n *big.Int) []byte {
-	b := n.Bytes()
-	if len(b) == 0 || b[0]&0x80 != 0 {
-		b = append([]byte{0}, b...)
-	}
-	return b
-}
+// DER INTEGER content (Certificate.ts:650), mattercert.SerialNumberContent.
+func serialBytes(n *big.Int) []byte { return mattercert.SerialNumberContent(n) }

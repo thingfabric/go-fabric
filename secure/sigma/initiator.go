@@ -68,6 +68,7 @@ type Initiator struct {
 	peerSessionID     uint16
 	peerSessionParams *SessionParameters
 	peerCATs          []uint32
+	peerNOC           []byte
 	shared            []byte
 	resumptionID      []byte
 	resumed           bool
@@ -412,6 +413,7 @@ func (i *Initiator) processSigma2(sigma2 Sigma2, sigma2Bytes []byte) ([]byte, er
 		i.peerSessionParams = &sp
 	}
 	i.peerCATs = peerCATs
+	i.peerNOC = append([]byte(nil), tbe2.ResponderNOC...)
 	i.shared = shared
 	i.resumptionID = append([]byte(nil), tbe2.ResumptionID...)
 	i.resumed = false
@@ -474,6 +476,7 @@ func (i *Initiator) ProcessSigma2Resume(raw []byte) error {
 		i.peerSessionParams = &sp
 	}
 	i.peerCATs = append([]uint32(nil), rec.PeerCATs...)
+	i.peerNOC = nil
 	i.shared = append([]byte(nil), rec.SharedSecret...)
 	i.resumptionID = append([]byte(nil), s2r.ResumptionID...)
 	i.resumed = true
@@ -505,6 +508,9 @@ type InitiatorResult struct {
 	// PeerCATs are the responder's CASE Authenticated Tags: lifted from
 	// its NOC on a full handshake, taken from the record on resumption.
 	PeerCATs []uint32
+	// PeerNOC is the responder's NOC (Matter TLV) on a full handshake,
+	// verified under the fabric's root; nil on resumption.
+	PeerNOC []byte
 	// PeerSessionParams are the responder's session parameters, when sent.
 	PeerSessionParams *SessionParameters
 	// Resumed reports that the session came from Sigma2_Resume.
@@ -529,6 +535,7 @@ func (i *Initiator) Result() (InitiatorResult, bool) {
 		PeerSessionID: i.peerSessionID,
 		PeerNodeID:    i.peerNodeID,
 		PeerCATs:      append([]uint32(nil), i.peerCATs...),
+		PeerNOC:       append([]byte(nil), i.peerNOC...),
 		Resumed:       i.resumed,
 		SharedSecret:  append([]byte(nil), i.shared...),
 		ResumptionID:  append([]byte(nil), i.resumptionID...),

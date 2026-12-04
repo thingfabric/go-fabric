@@ -57,7 +57,7 @@ func TestDumpAppleNOC(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Apple RCAC public key: %v", err)
 	}
-	if err := verifySignature(c, rcac); err != nil {
+	if err := VerifySignature(c, rcac); err != nil {
 		t.Fatalf("the Apple NOC does not verify against its RCAC: %v", err)
 	}
 }

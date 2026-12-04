@@ -5,7 +5,14 @@ package mattercert
 
 import (
 	"bytes"
+	"crypto/ecdsa"
+	"crypto/elliptic"
+	"crypto/rand"
+	"crypto/sha256"
+	"encoding/asn1"
 	"encoding/hex"
+	"errors"
+	"math/big"
 	"testing"
 	"time"
 )
@@ -160,4 +167,161 @@ func TestVerifier_MatterJSCommissionerChains(t *testing.T) {
 			}
 		})
 	}
+}
+
+// serialINTEGER is the serialNumber INTEGER of a DER TBSCertificate: the
+// element after the [0] version inside the SEQUENCE.
+func serialINTEGER(t *testing.T, tbs []byte) []byte {
+	t.Helper()
+	var seq, version, integer asn1.RawValue
+	if _, err := asn1.Unmarshal(tbs, &seq); err != nil {
+		t.Fatal(err)
+	}
+	rest, err := asn1.Unmarshal(seq.Bytes, &version)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := asn1.Unmarshal(rest, &integer); err != nil {
+		t.Fatal(err)
+	}
+	return integer.FullBytes
+}
+
+// TestTBSToDER_SerialVerbatim: the TLV serial is the INTEGER's content
+// byte for byte, as connectedhomeip's CHIPCertToX509.cpp:503-506 copies
+// it (ASN1Writer::PutValue) — a sign byte is kept, a missing one is not
+// added, a non-minimal or negative form is not normalised.
+// BD-Matter-CertSerialIsDERIntegerContent.
+func TestTBSToDER_SerialVerbatim(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct{ serial, integer string }{
+		{"0080", "02020080"},
+		{"80", "020180"},
+		{"ff", "0201ff"},
+		{"0001", "02020001"},
+		{"00", "020100"},
+	} {
+		t.Run(tc.serial, func(t *testing.T) {
+			t.Parallel()
+			c, err := Decode(mustHex(t, matterJSCommissionerFixtures[0].nocTLV))
+			if err != nil {
+				t.Fatal(err)
+			}
+			c.SerialNumber = mustHex(t, tc.serial)
+			tbs, err := TBSToDER(c)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := hex.EncodeToString(serialINTEGER(t, tbs)); got != tc.integer {
+				t.Fatalf("INTEGER %s, want %s", got, tc.integer)
+			}
+		})
+	}
+}
+
+// TestSerialNumberContentAndCanonical: the helper the CA writes with and
+// the predicate the verifier and the migration read.
+func TestSerialNumberContentAndCanonical(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		n    int64
+		want string
+	}{{0, "00"}, {1, "01"}, {127, "7f"}, {128, "0080"}, {255, "00ff"}, {256, "0100"}, {-1, "ff"}, {-128, "80"}, {-129, "ff7f"}, {-256, "ff00"}} {
+		got := SerialNumberContent(big.NewInt(tc.n))
+		if hex.EncodeToString(got) != tc.want {
+			t.Errorf("SerialNumberContent(%d) = %x, want %s", tc.n, got, tc.want)
+		}
+		if der, _ := asn1.Marshal(big.NewInt(tc.n)); !bytes.Equal(der[2:], got) {
+			t.Errorf("SerialNumberContent(%d) = %x, encoding/asn1 %x", tc.n, got, der[2:])
+		}
+	}
+	if got := SerialNumberContent(nil); !bytes.Equal(got, []byte{0}) {
+		t.Errorf("SerialNumberContent(nil) = %x", got)
+	}
+	for _, tc := range []struct {
+		serial string
+		want   bool
+	}{{"00", true}, {"01", true}, {"7f", true}, {"0080", true}, {"00ff", true}, {"0100", true}, {"", false}, {"80", false}, {"ff", false}, {"0001", false}, {"0000", false}, {"000080", false}} {
+		b, _ := hex.DecodeString(tc.serial)
+		if got := SerialNumberIsCanonical(b); got != tc.want {
+			t.Errorf("SerialNumberIsCanonical(%s) = %v, want %v", tc.serial, got, tc.want)
+		}
+	}
+}
+
+// signedWithSerial is the Amazon NOC fixture with serial as its TLV
+// serial, signed by a fresh key over the TBS whose INTEGER content is
+// signedSerial.
+func signedWithSerial(t *testing.T, serial, signedSerial []byte) (*Certificate, *ecdsa.PrivateKey) {
+	t.Helper()
+	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c, err := Decode(mustHex(t, matterJSCommissionerFixtures[0].nocTLV))
+	if err != nil {
+		t.Fatal(err)
+	}
+	c.SerialNumber = serial
+	tbs, err := tbsDERWithSerial(c, signedSerial)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sum := sha256.Sum256(tbs)
+	r, s, err := ecdsa.Sign(rand.Reader, key, sum[:])
+	if err != nil {
+		t.Fatal(err)
+	}
+	c.Signature = append(r.FillBytes(make([]byte, 32)), s.FillBytes(make([]byte, 32))...)
+	return c, key
+}
+
+// TestVerifySignature_SerialForms: a certificate verifies over the
+// verbatim TBS (connectedhomeip's form, also for a negative or
+// non-minimal serial) and, for a serial that is not canonical, over the
+// TBS matter.js builds (DerCodec.ts:385-398: TLV 80 → INTEGER 02 02 00 80,
+// ff → 02 02 00 ff, 00 01 → 02 01 01, the values of the 693 fact note §2).
+// A canonical serial gets no second form, and a signature over neither
+// form fails. BD-Matter-CertSerialIsDERIntegerContent.
+func TestVerifySignature_SerialForms(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name           string
+		serial, signed string
+		ok             bool
+	}{
+		{"chip form, padded", "0080", "0080", true},
+		{"chip form, negative", "ff", "ff", true},
+		{"chip form, non-minimal", "0001", "0001", true},
+		{"chip form, unpadded", "80", "80", true},
+		{"matter.js form, unpadded", "80", "0080", true},
+		{"matter.js form, ff", "ff", "00ff", true},
+		{"matter.js form, non-minimal", "0001", "01", true},
+		{"canonical serial, other value signed", "0080", "80", false},
+		{"non-canonical serial, other value signed", "80", "0081", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			c, key := signedWithSerial(t, mustHex(t, tc.serial), mustHex(t, tc.signed))
+			err := VerifySignature(c, &key.PublicKey)
+			if tc.ok && err != nil {
+				t.Fatalf("VerifySignature: %v", err)
+			}
+			if !tc.ok && !errors.Is(err, ErrSignatureInvalid) {
+				t.Fatalf("VerifySignature = %v, want ErrSignatureInvalid", err)
+			}
+		})
+	}
+	t.Run("a kept TBSDER gets no second form", func(t *testing.T) {
+		t.Parallel()
+		c, key := signedWithSerial(t, []byte{0x80}, []byte{0x00, 0x80})
+		tbs, err := TBSToDER(c)
+		if err != nil {
+			t.Fatal(err)
+		}
+		c.TBSDER = tbs // the verbatim form, which the issuer did not sign
+		if err := VerifySignature(c, &key.PublicKey); !errors.Is(err, ErrSignatureInvalid) {
+			t.Fatalf("VerifySignature = %v, want ErrSignatureInvalid", err)
+		}
+	})
 }
