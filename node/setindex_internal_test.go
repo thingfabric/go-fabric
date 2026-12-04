@@ -82,7 +82,7 @@ func TestSetIndexKeepsStepWithTheSet(t *testing.T) {
 	a := n.Aggregator()
 	owner := indexBridged(t, "owner", "owner/a")
 	err := a.Batch(ctx, func(b *Batch) error {
-		var errs []error
+		errs := make([]error, 0, 8)
 		for _, k := range []string{"l0", "l1", "l2", "l3", "l4", "l5"} {
 			errs = append(errs, b.Add(indexLight(t, k)))
 		}
