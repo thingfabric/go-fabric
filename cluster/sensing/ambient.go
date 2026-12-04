@@ -814,20 +814,23 @@ func (c *AmbientContext) SetAttributes(values map[uint32]any) error {
 			return fmt.Errorf("%w: sensing: AmbientContextSensing 0x%04X is the server's", specserver.ErrNotHeld, id)
 		}
 	}
-	return c.mutate(func(st *acState, _ *[]event) error {
-		for _, id := range []uint32{
-			def.AttrHoldTimeLimits, def.AttrHoldTime, def.AttrAmbientContextTypeSupported,
-			def.AttrObjectCountConfig, def.AttrSimultaneousDetectionLimit, def.AttrPredictedActivity,
-		} {
-			v, ok := values[id]
-			if !ok {
-				continue
+	// One set, one commit (F-db91886c-10).
+	return c.srv.Commit(func() error {
+		return c.mutate(func(st *acState, _ *[]event) error {
+			for _, id := range []uint32{
+				def.AttrHoldTimeLimits, def.AttrHoldTime, def.AttrAmbientContextTypeSupported,
+				def.AttrObjectCountConfig, def.AttrSimultaneousDetectionLimit, def.AttrPredictedActivity,
+			} {
+				v, ok := values[id]
+				if !ok {
+					continue
+				}
+				if err := c.set(st, id, v); err != nil {
+					return err
+				}
 			}
-			if err := c.set(st, id, v); err != nil {
-				return err
-			}
-		}
-		return nil
+			return nil
+		})
 	})
 }
 

@@ -80,13 +80,16 @@ func (s *ColorControlServer) SetAttributes(values map[uint32]any) error {
 		s.setGen++
 	}
 	s.mu.Unlock()
-	if next != prev {
-		s.report(contract.OriginHostSet, prev, next)
-	}
-	if len(plain) > 0 {
-		s.changes.NotifyFrom(contract.OriginHostSet, plain...)
-	}
-	return nil
+	// One set, one commit (F-db91886c-10).
+	return s.changes.Commit(func() error {
+		if next != prev {
+			s.report(contract.OriginHostSet, prev, next)
+		}
+		if len(plain) > 0 {
+			s.changes.NotifyFrom(contract.OriginHostSet, plain...)
+		}
+		return nil
+	})
 }
 
 // checkSet checks every value of a [ColorControlServer.SetAttributes] and

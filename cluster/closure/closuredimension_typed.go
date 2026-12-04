@@ -75,12 +75,15 @@ func (s *DimensionServer) SetAttributes(values map[uint32]any) error {
 			return fmt.Errorf("%w: closure: attribute 0x%04X is the configuration's", specserver.ErrNotHeld, id)
 		}
 	}
-	for _, fn := range apply {
-		if err := fn(); err != nil {
-			return err
+	// One set, one commit (F-db91886c-10).
+	return s.AttributeChanges.Commit(func() error {
+		for _, fn := range apply {
+			if err := fn(); err != nil {
+				return err
+			}
 		}
-	}
-	return nil
+		return nil
+	})
 }
 
 // optionalStruct is a checked nullable struct value: nil for null.

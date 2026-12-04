@@ -194,6 +194,12 @@ type Server struct {
 	holder *writeCommit
 	free   chan struct{}
 
+	// hostDepth, guarded by mu, is the nesting of the open
+	// [Server.Commit]s, and hostBump whether a store inside them changed
+	// a value: the outermost one's close advances the version once.
+	hostDepth int
+	hostBump  bool
+
 	// storedForTests and leftForTests, nil in production, let this
 	// package's tests stop a Set between its store and its notification
 	// and a write between leaving its window and advancing the version.
@@ -944,10 +950,53 @@ func (s *Server) storeWith(origin contract.Origin, values map[uint32]any, earlie
 	if all == nil {
 		all = []uint32{}
 	}
-	if len(all) > 0 && open == nil {
+	if len(all) > 0 && open == nil && !s.deferBump() {
 		s.tracker().Bump()
 	}
 	return all, notify, false
+}
+
+// Commit runs fn — the host's composite change, several Sets or a Set and
+// a [Server.MarkChanged] — as one commit and returns fn's error: the
+// changes fn makes advance the data version once, when fn returns, and
+// reach the listeners as one [contract.Change] after it
+// ([cluster.AttributeChanges.Commit]), as matter.js advances a
+// datasource's version once per commit that changed a value. A Commit
+// inside an open one joins it, and a Set another goroutine makes while it
+// is open joins it too (notes/parity/by_design.md). A Set inside a
+// controller write's commit window joins the write's commit, as it does
+// outside a Commit ([writeCommit]).
+func (s *Server) Commit(fn func() error) error {
+	s.mu.Lock()
+	s.hostDepth++
+	s.mu.Unlock()
+	return s.changes.Commit(func() error {
+		defer func() {
+			s.mu.Lock()
+			s.hostDepth--
+			bump := s.hostDepth == 0 && s.hostBump
+			if s.hostDepth == 0 {
+				s.hostBump = false
+			}
+			s.mu.Unlock()
+			if bump {
+				s.tracker().Bump()
+			}
+		}()
+		return fn()
+	})
+}
+
+// deferBump reports whether a [Server.Commit] is open, and then notes
+// that its close advances the version.
+func (s *Server) deferBump() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.hostDepth == 0 {
+		return false
+	}
+	s.hostBump = true
+	return true
 }
 
 // Handle implements [CommandRegistrar]: fn handles the request command

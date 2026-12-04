@@ -45,14 +45,23 @@ func TestSetAttributesStopsAtASetterThatRefuses(t *testing.T) {
 	t.Run("the error state", func(t *testing.T) {
 		t.Parallel()
 		srv := opServer(t)
-		// The phase list is applied first; its report is where the
-		// cluster's error states go away.
-		srv.OnAttributeChange(func(contract.Change) { srv.v.errors = &spec.Enum{} })
+		// One set, one commit (F-db91886c-10): a listener is told once the
+		// whole set is applied, so one that removes the cluster's error
+		// states on the phase list's report no longer runs between the
+		// phase list and the error, and the set is applied whole.
+		var told [][]uint32
+		srv.OnAttributeChange(func(c contract.Change) {
+			told = append(told, c.Attributes)
+			srv.v.errors = &spec.Enum{}
+		})
 		err := srv.SetAttributes(map[uint32]any{
 			opdef.AttrPhaseList: []string{"rinse"}, opdef.AttrCurrentPhase: uint8(0), opdef.AttrOperationalError: failure,
 		})
-		if !errors.Is(err, ErrUnknownError) {
-			t.Errorf("SetAttributes = %v, want ErrUnknownError", err)
+		if err != nil {
+			t.Errorf("SetAttributes = %v, want the whole set applied", err)
+		}
+		if len(told) != 1 || !slices.Contains(told[0], opdef.AttrOperationalError) {
+			t.Errorf("listener told %v, want one change naming OperationalError", told)
 		}
 	})
 

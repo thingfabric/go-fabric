@@ -108,80 +108,83 @@ func (s *ThermostatServer) SetAttributes(values map[uint32]any) error {
 	if err := s.checkCandidate(checked); err != nil {
 		return err
 	}
-	if err := s.setPresetAttributes(presets); err != nil {
-		return err
-	}
-	if len(checked) == 0 {
-		s.setSuggestionsAlone(presets)
-		return nil
-	}
-	s.mu.Lock()
-	before := s.eventStateLocked()
-	st := s.setpointState()
-	direct := directSetpointWrites(st, checked)
-	setpoints, err := st.applySet(checked)
-	if err != nil {
+	// One set, one commit (F-db91886c-10).
+	return s.changes.Commit(func() error {
+		if err := s.setPresetAttributes(presets); err != nil {
+			return err
+		}
+		if len(checked) == 0 {
+			s.setSuggestionsAlone(presets)
+			return nil
+		}
+		s.mu.Lock()
+		before := s.eventStateLocked()
+		st := s.setpointState()
+		direct := directSetpointWrites(st, checked)
+		setpoints, err := st.applySet(checked)
+		if err != nil {
+			s.mu.Unlock()
+			return err
+		}
+
+		var changed []uint32
+		note := func(id uint32, moved bool) {
+			if moved {
+				changed = append(changed, id)
+			}
+		}
+		s.storeAbsLimitsLocked(st, note)
+		moved := s.commitSetpoints(st)
+		changed = append(changed, moved...)
+		if v, ok := checked[thermoAttrLocalTemperature]; ok {
+			var t *int16
+			if n, isInt := v.(int16); isInt {
+				t = &n
+			}
+			note(thermoAttrLocalTemperature, s.features&ThermostatFeatureLTNE == 0 && !equalTemperature(s.localTemp, t))
+			s.localTemp = t
+		}
+		if n, ok := checked[thermoAttrLocalTemperatureCalibration].(int8); ok {
+			note(thermoAttrLocalTemperatureCalibration, s.localTempCalib != int16(n))
+			s.localTempCalib = int16(n)
+		}
+		if n, ok := checked[thermoAttrSystemMode].(uint8); ok {
+			moved := s.systemMode != n
+			note(thermoAttrSystemMode, moved)
+			s.systemMode = n
+			if moved {
+				note(tdef.AttrThermostatRunningMode, s.followSystemModeLocked(n))
+			}
+		}
+		if n, ok := checked[thermoAttrOccupancy].(uint8); ok {
+			occupied := n&1 != 0
+			note(thermoAttrOccupancy, s.occupied != occupied)
+			s.occupied = occupied
+		}
+		s.setOptionalLocked(checked, note)
+		listChanged := presets.hasSuggestions && s.setSuggestionsLocked(presets.suggestions, note)
+		reevaluate := s.setSuggestionReasonLocked(checked) || slices.Contains(changed, thermoAttrTemperatureSetpointHold) || listChanged
+		if reevaluate && s.features&ThermostatFeatureTSUGGEST != 0 && s.currentOccupancyWrittenLocked(direct) {
+			// The re-evaluation this change schedules belongs to the same
+			// change as the setpoint written here (suggest.setpointWritten).
+			s.suggest.setpointWritten = true
+		}
+		after := s.eventStateLocked()
 		s.mu.Unlock()
-		return err
-	}
+		s.emitChanges(context.Background(), before, after)
+		if reevaluate {
+			s.scheduleSuggestionReevaluation()
+		}
 
-	var changed []uint32
-	note := func(id uint32, moved bool) {
-		if moved {
-			changed = append(changed, id)
+		if len(changed) > 0 {
+			slices.Sort(changed)
+			s.changes.NotifyFrom(contract.OriginHostSet, changed...)
 		}
-	}
-	s.storeAbsLimitsLocked(st, note)
-	moved := s.commitSetpoints(st)
-	changed = append(changed, moved...)
-	if v, ok := checked[thermoAttrLocalTemperature]; ok {
-		var t *int16
-		if n, isInt := v.(int16); isInt {
-			t = &n
+		if setpoints {
+			s.clearActivePresetAfterSet(direct)
 		}
-		note(thermoAttrLocalTemperature, s.features&ThermostatFeatureLTNE == 0 && !equalTemperature(s.localTemp, t))
-		s.localTemp = t
-	}
-	if n, ok := checked[thermoAttrLocalTemperatureCalibration].(int8); ok {
-		note(thermoAttrLocalTemperatureCalibration, s.localTempCalib != int16(n))
-		s.localTempCalib = int16(n)
-	}
-	if n, ok := checked[thermoAttrSystemMode].(uint8); ok {
-		moved := s.systemMode != n
-		note(thermoAttrSystemMode, moved)
-		s.systemMode = n
-		if moved {
-			note(tdef.AttrThermostatRunningMode, s.followSystemModeLocked(n))
-		}
-	}
-	if n, ok := checked[thermoAttrOccupancy].(uint8); ok {
-		occupied := n&1 != 0
-		note(thermoAttrOccupancy, s.occupied != occupied)
-		s.occupied = occupied
-	}
-	s.setOptionalLocked(checked, note)
-	listChanged := presets.hasSuggestions && s.setSuggestionsLocked(presets.suggestions, note)
-	reevaluate := s.setSuggestionReasonLocked(checked) || slices.Contains(changed, thermoAttrTemperatureSetpointHold) || listChanged
-	if reevaluate && s.features&ThermostatFeatureTSUGGEST != 0 && s.currentOccupancyWrittenLocked(direct) {
-		// The re-evaluation this change schedules belongs to the same
-		// change as the setpoint written here (suggest.setpointWritten).
-		s.suggest.setpointWritten = true
-	}
-	after := s.eventStateLocked()
-	s.mu.Unlock()
-	s.emitChanges(context.Background(), before, after)
-	if reevaluate {
-		s.scheduleSuggestionReevaluation()
-	}
-
-	if len(changed) > 0 {
-		slices.Sort(changed)
-		s.changes.NotifyFrom(contract.OriginHostSet, changed...)
-	}
-	if setpoints {
-		s.clearActivePresetAfterSet(direct)
-	}
-	return nil
+		return nil
+	})
 }
 
 // storeAbsLimitsLocked stores the absolute limits of st, noting each

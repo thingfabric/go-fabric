@@ -82,7 +82,9 @@ func (s *Server) MarkChanged(attrIDs ...uint32) error {
 		return nil
 	}
 	s.mu.Unlock()
-	s.tracker().Bump()
+	if !s.deferBump() {
+		s.tracker().Bump()
+	}
 	notify()
 	return nil
 }

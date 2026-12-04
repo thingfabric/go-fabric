@@ -88,32 +88,35 @@ func (s *Server) SetAttributes(values map[uint32]any) error {
 	if err := s.checkSet(st, setState, es, setErr, phases, setPhases, cur, setCur, count, setCount); err != nil {
 		return err
 	}
-	if setPhases {
-		if !setCur {
-			cur = s.phase()
+	// One set, one commit (F-db91886c-10).
+	return s.AttributeChanges.Commit(func() error {
+		if setPhases {
+			if !setCur {
+				cur = s.phase()
+			}
+			if err := s.SetPhaseList(phases, cur); err != nil {
+				return err
+			}
+		} else if setCur {
+			if err := s.SetCurrentPhase(cur); err != nil {
+				return err
+			}
 		}
-		if err := s.SetPhaseList(phases, cur); err != nil {
-			return err
+		if setErr {
+			if err := s.SetOperationalError(es); err != nil {
+				return err
+			}
 		}
-	} else if setCur {
-		if err := s.SetCurrentPhase(cur); err != nil {
-			return err
+		if setState {
+			if err := s.SetOperationalState(st); err != nil {
+				return err
+			}
 		}
-	}
-	if setErr {
-		if err := s.SetOperationalError(es); err != nil {
-			return err
+		if setCount {
+			return s.SetCountdownTime(count)
 		}
-	}
-	if setState {
-		if err := s.SetOperationalState(st); err != nil {
-			return err
-		}
-	}
-	if setCount {
-		return s.SetCountdownTime(count)
-	}
-	return nil
+		return nil
+	})
 }
 
 // checkSet is SetAttributes' check of every value before any is applied:

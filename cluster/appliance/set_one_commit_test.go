@@ -1,0 +1,41 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (C) 2026 SukramJ.
+
+package appliance_test
+
+import (
+	"testing"
+
+	"thingfabric.dev/go-fabric/cluster/appliance"
+	lwc "thingfabric.dev/go-fabric/cluster/spec/laundrywashercontrols"
+	mwo "thingfabric.dev/go-fabric/cluster/spec/microwaveovencontrol"
+	"thingfabric.dev/go-fabric/internal/paritytest"
+)
+
+// TestSetAttributesIsOneCommit: one host set of two attributes is one
+// commit (F-db91886c-10). The dryer has one settable attribute
+// (SelectedDrynessLevel), so it has no two-attribute set to measure.
+func TestSetAttributesIsOneCommit(t *testing.T) {
+	t.Parallel()
+	washer, err := appliance.NewLaundryWasherControls(appliance.WasherConfig{
+		Features:   uint32(lwc.FeatureSpin | lwc.FeatureRinse),
+		SpinSpeeds: []string{"400", "800"}, SupportedRinses: []appliance.NumberOfRinses{lwc.NumberOfRinsesNormal, lwc.NumberOfRinsesExtra},
+		NumberOfRinses: lwc.NumberOfRinsesNormal,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	paritytest.SetIsOneCommit(t, "*appliance.WasherServer", washer, map[uint32]any{
+		lwc.AttrSpinSpeedCurrent: uint8(1), lwc.AttrNumberOfRinses: uint8(lwc.NumberOfRinsesExtra),
+	})
+	microwave, err := appliance.NewMicrowaveOvenControl(appliance.MicrowaveConfig{
+		Features: appliance.MicrowaveFeaturePowerAsNumber, Oven: &oven{}, MaxCookTime: 600,
+		PowerSetting: 80, MinPower: 20, MaxPower: 80, PowerStep: 20,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	paritytest.SetIsOneCommit(t, "*appliance.MicrowaveServer", microwave, map[uint32]any{
+		mwo.AttrCookTime: uint32(120), mwo.AttrPowerSetting: uint8(40),
+	})
+}

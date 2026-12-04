@@ -25,12 +25,83 @@ import (
 // with a quieter ("Q") attribute tells the change listeners of its every
 // change with [AttributeChanges.ChangedFrom] and the report listeners
 // when its [Quieter] emits, with [AttributeChanges.ReportFrom].
+//
+// A server whose one host set notifies more than once — a plain attribute
+// and a quieter one, or a stored and a derived one — runs the set's
+// notifications inside [AttributeChanges.Commit], so the set reaches the
+// listeners as one [contract.Change] and the bridge advances the
+// cluster's DataVersion once for it.
 type AttributeChanges struct {
-	// mu guards next, listeners and reporters.
+	// mu guards next, listeners, reporters and window.
 	mu        sync.Mutex
 	next      int
 	listeners map[int]func(contract.Change)
 	reporters map[int]func(contract.Change)
+	// window is the open commit window, nil when none is open.
+	window *commitWindow
+}
+
+// commitWindow is an open [AttributeChanges.Commit]: its nesting depth and
+// what the notifications inside it collected, one group per origin in the
+// order the origins first came.
+type commitWindow struct {
+	depth  int
+	groups []commitGroup
+}
+
+// commitGroup is what a commit window collected of one origin: the ids
+// for the change listeners and those for the report listeners.
+type commitGroup struct {
+	origin            contract.Origin
+	changed, reported []uint32
+}
+
+// Commit runs fn inside a commit window and returns its error: the
+// notifications made while it is open — [AttributeChanges.NotifyFrom],
+// [AttributeChanges.ChangedFrom], [AttributeChanges.ReportFrom] — are
+// collected rather than told, and when fn returns (or panics) the window
+// closes and tells them as one commit, whatever fn returned (a change fn
+// stored before it failed stays stored):
+// the change listeners one [contract.Change] of every id collected for
+// them, ascending and each once, then the report listeners one of theirs.
+// Notifications of another origin form a commit of their own, told after
+// the first origin's changes in the same order. A Commit inside an open
+// window joins it; the outermost one tells. An empty window tells nobody.
+//
+// The window is the server's, not the goroutine's: a notification another
+// goroutine makes while it is open joins the commit
+// (notes/parity/by_design.md), as a Set made meanwhile joins a
+// controller write's commit in specserver.
+func (c *AttributeChanges) Commit(fn func() error) error {
+	c.mu.Lock()
+	if c.window == nil {
+		c.window = &commitWindow{}
+	}
+	c.window.depth++
+	c.mu.Unlock()
+	defer c.closeWindow()
+	return fn()
+}
+
+// closeWindow leaves the open commit window and, when it was the
+// outermost, tells what it collected: every group's change listeners,
+// then every group's report listeners.
+func (c *AttributeChanges) closeWindow() {
+	c.mu.Lock()
+	w := c.window
+	w.depth--
+	if w.depth > 0 {
+		c.mu.Unlock()
+		return
+	}
+	c.window = nil
+	c.mu.Unlock()
+	for _, g := range w.groups {
+		c.dispatch(g.origin, slices.Compact(slices.Sorted(slices.Values(g.changed))), true, false)
+	}
+	for _, g := range w.groups {
+		c.dispatch(g.origin, slices.Compact(slices.Sorted(slices.Values(g.reported))), false, true)
+	}
 }
 
 // OnAttributeChange implements [contract.AttributeChangeNotifier]: cb
@@ -104,8 +175,36 @@ func (c *AttributeChanges) ReportFrom(origin contract.Origin, attrIDs ...uint32)
 }
 
 // notify calls the change listeners when changes and the report listeners
-// when reports, outside the lock, in registration order.
+// when reports, outside the lock, in registration order — or, while a
+// commit window is open ([AttributeChanges.Commit]), adds attrIDs to what
+// it tells when it closes.
 func (c *AttributeChanges) notify(origin contract.Origin, attrIDs []uint32, changes, reports bool) {
+	if len(attrIDs) == 0 {
+		return
+	}
+	c.mu.Lock()
+	if w := c.window; w != nil {
+		i := slices.IndexFunc(w.groups, func(g commitGroup) bool { return g.origin == origin })
+		if i < 0 {
+			w.groups = append(w.groups, commitGroup{origin: origin})
+			i = len(w.groups) - 1
+		}
+		if changes {
+			w.groups[i].changed = append(w.groups[i].changed, attrIDs...)
+		}
+		if reports {
+			w.groups[i].reported = append(w.groups[i].reported, attrIDs...)
+		}
+		c.mu.Unlock()
+		return
+	}
+	c.mu.Unlock()
+	c.dispatch(origin, attrIDs, changes, reports)
+}
+
+// dispatch calls the change listeners when changes and the report
+// listeners when reports, outside the lock, in registration order.
+func (c *AttributeChanges) dispatch(origin contract.Origin, attrIDs []uint32, changes, reports bool) {
 	if len(attrIDs) == 0 {
 		return
 	}

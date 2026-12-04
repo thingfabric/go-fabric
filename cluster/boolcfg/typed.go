@@ -107,14 +107,17 @@ func (s *Server) SetAttributes(values map[uint32]any) error {
 			delete(stored, id)
 		}
 	}
-	s.publish(contract.OriginHostSet, stored)
-	if alarmsMoved && s.hasAlarms() {
-		s.alarmsStateChanged()
-	}
-	if fault != nil {
-		s.SetSensorFault(*fault)
-	}
-	return nil
+	// One set, one commit (F-db91886c-10).
+	return s.srv.Commit(func() error {
+		s.publish(contract.OriginHostSet, stored)
+		if alarmsMoved && s.hasAlarms() {
+			s.alarmsStateChanged()
+		}
+		if fault != nil {
+			s.SetSensorFault(*fault)
+		}
+		return nil
+	})
 }
 
 // checkAlarms applies the AlarmsEnabled rule to the alarm values of a

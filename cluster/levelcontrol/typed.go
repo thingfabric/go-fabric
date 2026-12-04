@@ -94,14 +94,19 @@ func (s *Server) SetAttributes(values map[uint32]any) error {
 			}
 		}
 	}
-	if len(changed) > 0 {
-		s.changes.NotifyFrom(contract.OriginHostSet, changed...)
-	}
-	if level {
-		// the one place CurrentLevel is reported
-		s.observeLevel(contract.OriginHostSet)
-	}
-	return nil
+	// One set, one commit: the plain attributes and CurrentLevel reach the
+	// listeners as one change, so the bridge advances the DataVersion once
+	// (F-db91886c-10). CurrentLevel's report still waits for its throttle.
+	return s.changes.Commit(func() error {
+		if len(changed) > 0 {
+			s.changes.NotifyFrom(contract.OriginHostSet, changed...)
+		}
+		if level {
+			// the one place CurrentLevel is reported
+			s.observeLevel(contract.OriginHostSet)
+		}
+		return nil
+	})
 }
 
 // attrSet is one checked attribute of a [Server.SetAttributes] set.

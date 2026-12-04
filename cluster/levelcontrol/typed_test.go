@@ -246,8 +246,8 @@ func TestPortServerDoesNotHoldCurrentLevel(t *testing.T) {
 }
 
 // TestSetAttributesReportsWhatChanged: a host set stores every attribute
-// it names and reports the ones it changed — the attributes other than
-// CurrentLevel in one change report, CurrentLevel in one of its own — and
+// it names and reports the ones it changed — in one change report, its
+// attributes ascending, CurrentLevel included (F-db91886c-10) — and
 // nothing when it changed none; an attribute set to the value it holds is
 // not reported. Mirrors matter.js
 // packages/node/src/behavior/state/managed/Datasource.ts:1476-1481 at
@@ -283,10 +283,12 @@ func TestSetAttributesReportsWhatChanged(t *testing.T) {
 				{"CurrentLevel alone", map[uint32]any{levelcontrol.AttrCurrentLevel: uint8(20)}, 1, []uint32{levelcontrol.AttrCurrentLevel}},
 				{"OnLevel alone", map[uint32]any{levelcontrol.AttrOnLevel: uint8(50)}, 1, []uint32{levelcontrol.AttrOnLevel}},
 				{
+					// One set, one commit (F-db91886c-10): one change,
+					// its attributes ascending.
 					"CurrentLevel and OnLevel",
 					map[uint32]any{levelcontrol.AttrCurrentLevel: uint8(30), levelcontrol.AttrOnLevel: uint8(60)},
-					2,
-					[]uint32{levelcontrol.AttrOnLevel, levelcontrol.AttrCurrentLevel},
+					1,
+					[]uint32{levelcontrol.AttrCurrentLevel, levelcontrol.AttrOnLevel},
 				},
 				{"the same two again", map[uint32]any{levelcontrol.AttrCurrentLevel: uint8(30), levelcontrol.AttrOnLevel: uint8(60)}, 0, nil},
 				{"OnLevel unchanged", map[uint32]any{levelcontrol.AttrOnLevel: uint8(60)}, 0, nil},

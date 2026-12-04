@@ -67,16 +67,19 @@ func (s *Server) SetAttributes(values map[uint32]any) error {
 		}
 		set[id] = true
 	}
-	if err := s.setState(set, areas, mapList, selected, current, progress); err != nil {
-		return err
-	}
-	switch {
-	case set[sa.AttrEstimatedEndTime]:
-		return s.SetEstimatedEndTime(end)
-	case set[sa.AttrCurrentArea] && current == nil && s.Serves(sa.AttrEstimatedEndTime):
-		return s.SetEstimatedEndTime(nil)
-	}
-	return nil
+	// One set, one commit (F-db91886c-10).
+	return s.AttributeChanges.Commit(func() error {
+		if err := s.setState(set, areas, mapList, selected, current, progress); err != nil {
+			return err
+		}
+		switch {
+		case set[sa.AttrEstimatedEndTime]:
+			return s.SetEstimatedEndTime(end)
+		case set[sa.AttrCurrentArea] && current == nil && s.Serves(sa.AttrEstimatedEndTime):
+			return s.SetEstimatedEndTime(nil)
+		}
+		return nil
+	})
 }
 
 // setState checks and stores the list and CurrentArea values of a Set

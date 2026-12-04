@@ -1303,12 +1303,15 @@ func (s *DeviceEnergyManagementServer) SetAttributes(values map[uint32]any) erro
 			return fmt.Errorf("%w: energy: DeviceEnergyManagement attribute 0x%04X is the configuration's", specserver.ErrNotHeld, id)
 		}
 	}
-	for _, fn := range apply {
-		if err := fn(); err != nil {
-			return err
+	// One set, one commit (F-db91886c-10).
+	return s.srv.Commit(func() error {
+		for _, fn := range apply {
+			if err := fn(); err != nil {
+				return err
+			}
 		}
-	}
-	return nil
+		return nil
+	})
 }
 
 // The host methods the typed server's Host returns (brief CK-2).

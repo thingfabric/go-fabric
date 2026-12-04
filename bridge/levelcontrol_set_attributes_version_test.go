@@ -4,7 +4,9 @@
 package bridge
 
 import (
+	"context"
 	"fmt"
+	"slices"
 	"testing"
 	"time"
 
@@ -13,21 +15,22 @@ import (
 	"thingfabric.dev/go-fabric/cluster/levelcontrol"
 	lvldef "thingfabric.dev/go-fabric/cluster/spec/levelcontrol"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
 )
 
-// TestLevelControlSetAttributesAdvancesPerReport pins the current
-// behaviour of one host SetAttributes that changes CurrentLevel and
-// OnLevel of a held LevelControl server on a bridged endpoint: the
-// server reports the set as two changes (cluster/levelcontrol
-// TestSetAttributesReportsWhatChanged) and the endpoint's DataVersion
-// advances twice, the throttle's later report adding nothing. matter.js
-// advances the version once per commit that changed a value
-// (packages/node/src/behavior/state/managed/Datasource.ts:1672-1674 at
-// db91886c), so the measured two is an open gap, not the target:
-// notes/parity/matter_behaviour_findings.md F-db91886c-10. When it
-// closes, this test pins one advance.
-func TestLevelControlSetAttributesAdvancesPerReport(t *testing.T) {
+// TestLevelControlSetAttributesAdvancesOnce: one host SetAttributes that
+// changes CurrentLevel and OnLevel of a held LevelControl server on a
+// bridged endpoint is one commit — the server tells it as one change
+// (cluster/levelcontrol TestSetAttributesReportsWhatChanged) and the
+// endpoint's DataVersion advances once, the throttle's later report adding
+// nothing —, as matter.js advances the version once per commit that
+// changed a value
+// (packages/node/src/behavior/state/managed/Datasource.ts:1672-1673 at
+// db91886c; notes/parity/matter_behaviour_findings.md F-db91886c-10,
+// closed). Two separate sets are two commits, a set that changes nothing
+// advances nothing, and a subscriber still gets both attributes reported.
+func TestLevelControlSetAttributesAdvancesOnce(t *testing.T) {
 	t.Parallel()
 	for _, managed := range []bool{false, true} {
 		t.Run(fmt.Sprintf("ManageTransitions=%v", managed), func(t *testing.T) {
@@ -43,8 +46,23 @@ func TestLevelControlSetAttributesAdvancesPerReport(t *testing.T) {
 					t.Fatal(err)
 				}
 				h := newAppHarness(t, appDevice{deviceType: 0x0101, servers: []contract.ClusterServer{srv}})
-				h.bridge.AttachSubscriptionManager(subscription.NewManager(subscription.Config{}, nil))
+				spy := &reachAttrReporterSpy{}
+				mgr := newSpiedManager(subscription.Config{}, spy.report, nil)
+				attachSpied(h.bridge, mgr)
 				ep := h.bridge.Topology().FindByID(h.endpoints[0x0101])
+				path := func(attr uint32) im.ConcreteAttributePath {
+					return im.ConcreteAttributePath{
+						Endpoint: ep.ID, Cluster: lvldef.ClusterID, Attribute: attr,
+						HasEndpoint: true, HasCluster: true, HasAttribute: true,
+					}
+				}
+				current, onLevel := path(levelcontrol.AttrCurrentLevel), path(levelcontrol.AttrOnLevel)
+				if _, err := mgr.Subscribe(subscription.SubscribeArgs{
+					PeerNodeID: 1, SessionID: 1, MaxIntervalCeiling: 60,
+					AttributePaths: []im.ConcreteAttributePath{current, onLevel},
+				}); err != nil {
+					t.Fatal(err)
+				}
 				v0 := ep.ClusterDataVersion(lvldef.ClusterID)
 				step := func(when string, advance uint32) {
 					t.Helper()
@@ -52,16 +70,35 @@ func TestLevelControlSetAttributesAdvancesPerReport(t *testing.T) {
 						t.Fatalf("%s: DataVersion advanced %d, want %d", when, got-v0, advance)
 					}
 				}
-				if err := srv.SetAttributes(map[uint32]any{
-					levelcontrol.AttrCurrentLevel: uint8(30), levelcontrol.AttrOnLevel: uint8(60),
-				}); err != nil {
-					t.Fatal(err)
+				set := func(values map[uint32]any) {
+					t.Helper()
+					if err := srv.SetAttributes(values); err != nil {
+						t.Fatal(err)
+					}
 				}
-				// Current behaviour, F-db91886c-10: one advance per change
-				// report; matter.js advances once for the commit.
-				step("one SetAttributes of CurrentLevel and OnLevel", 2)
+				set(map[uint32]any{levelcontrol.AttrCurrentLevel: uint8(30), levelcontrol.AttrOnLevel: uint8(60)})
+				step("one SetAttributes of CurrentLevel and OnLevel", 1)
 				clk.Advance(cluster.QuietMinimumInterval)
-				step("the throttle's report after it", 2)
+				step("the throttle's report after it", 1)
+
+				mgr.Tick(context.Background(), time.Now().Add(2*time.Second))
+				spy.mu.Lock()
+				var reported []im.ConcreteAttributePath
+				for _, call := range spy.calls {
+					reported = append(reported, call...)
+				}
+				spy.calls = nil
+				spy.mu.Unlock()
+				if !slices.Contains(reported, current) || !slices.Contains(reported, onLevel) {
+					t.Errorf("the subscriber was reported %v, want CurrentLevel and OnLevel", reported)
+				}
+
+				set(map[uint32]any{levelcontrol.AttrOnLevel: uint8(70)})
+				set(map[uint32]any{levelcontrol.AttrCurrentLevel: uint8(40)})
+				step("two separate sets", 3)
+				clk.Advance(cluster.QuietMinimumInterval)
+				set(map[uint32]any{levelcontrol.AttrCurrentLevel: uint8(40), levelcontrol.AttrOnLevel: uint8(70)})
+				step("a set that changes nothing", 3)
 			})
 		})
 	}

@@ -70,18 +70,21 @@ func (s *Server) SetAttributes(values map[uint32]any) error {
 	}
 	// The thresholds first, all or nothing in the store; Mask and State,
 	// checked above under the queue, cannot be refused after them.
-	if len(thresholds) > 0 {
-		if err := s.SetThresholds(thresholds); err != nil {
-			return err
+	// One set, one commit (F-db91886c-10).
+	return s.srv.Commit(func() error {
+		if len(thresholds) > 0 {
+			if err := s.SetThresholds(thresholds); err != nil {
+				return err
+			}
 		}
-	}
-	if setMask {
-		if err := s.setMask(contract.OriginHostSet, mask); err != nil {
-			return err
+		if setMask {
+			if err := s.setMask(contract.OriginHostSet, mask); err != nil {
+				return err
+			}
 		}
-	}
-	if setState {
-		return s.setState(contract.OriginHostSet, state, false)
-	}
-	return nil
+		if setState {
+			return s.setState(contract.OriginHostSet, state, false)
+		}
+		return nil
+	})
 }

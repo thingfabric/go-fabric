@@ -68,30 +68,33 @@ func (s *EvseServer) SetAttributes(values map[uint32]any) error {
 			}
 		}
 	}
-	s.lock()
-	defer s.unlock()
-	recompute := false
-	for _, id := range ids {
-		v := checked[id]
-		switch id {
-		case evse.AttrCircuitCapacity:
-			recompute = true
-		case evse.AttrUserMaximumChargeCurrent:
-			s.userMaxCharge, _ = v.(int64)
-			recompute = true
-		case evse.AttrVehicleId:
-			if str, _ := v.(string); str != "" {
-				s.vehicleID = &str
-			} else {
-				s.vehicleID, v = nil, nil
+	// One set, one commit (F-db91886c-10).
+	return s.srv.Commit(func() error {
+		s.lock()
+		defer s.unlock()
+		recompute := false
+		for _, id := range ids {
+			v := checked[id]
+			switch id {
+			case evse.AttrCircuitCapacity:
+				recompute = true
+			case evse.AttrUserMaximumChargeCurrent:
+				s.userMaxCharge, _ = v.(int64)
+				recompute = true
+			case evse.AttrVehicleId:
+				if str, _ := v.(string); str != "" {
+					s.vehicleID = &str
+				} else {
+					s.vehicleID, v = nil, nil
+				}
+			}
+			if err := s.setLocked(id, v); err != nil {
+				return err
 			}
 		}
-		if err := s.setLocked(id, v); err != nil {
-			return err
+		if recompute {
+			s.computeChargeLimitLocked(contract.OriginHostSet)
 		}
-	}
-	if recompute {
-		s.computeChargeLimitLocked(contract.OriginHostSet)
-	}
-	return nil
+		return nil
+	})
 }

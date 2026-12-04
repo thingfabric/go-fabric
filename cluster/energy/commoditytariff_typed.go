@@ -46,10 +46,13 @@ func (s *CommodityTariffServer) SetAttributes(values map[uint32]any) error {
 	if len(values) == 0 {
 		return nil
 	}
-	if null == len(values) {
-		return s.ClearTariff()
-	}
-	return s.UpdateTariff(t)
+	// One set, one commit (F-db91886c-10).
+	return s.srv.Commit(func() error {
+		if null == len(values) {
+			return s.ClearTariff()
+		}
+		return s.UpdateTariff(t)
+	})
 }
 
 // set takes one checked tariff attribute value into t: the generated

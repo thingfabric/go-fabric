@@ -513,20 +513,23 @@ func (o *Occupancy) SetAttributes(values map[uint32]any) error {
 		}
 		hold = &h
 	}
-	if len(rest) > 0 {
-		if err := o.srv.SetAttributes(rest); err != nil {
-			return err
+	// One set, one commit (F-db91886c-10).
+	return o.srv.Commit(func() error {
+		if len(rest) > 0 {
+			if err := o.srv.SetAttributes(rest); err != nil {
+				return err
+			}
 		}
-	}
-	if hold != nil {
-		if _, err := o.setHoldTime(*hold, contract.OriginHostSet); err != nil {
-			return fmt.Errorf("%w: %w", specserver.ErrInvalidValue, err)
+		if hold != nil {
+			if _, err := o.setHoldTime(*hold, contract.OriginHostSet); err != nil {
+				return fmt.Errorf("%w: %w", specserver.ErrInvalidValue, err)
+			}
 		}
-	}
-	if occ != nil {
-		o.setOccupancy(*occ)
-	}
-	return nil
+		if occ != nil {
+			o.setOccupancy(*occ)
+		}
+		return nil
+	})
 }
 
 // convertTo is v in T's form (spec.Convert); false when T cannot hold it.

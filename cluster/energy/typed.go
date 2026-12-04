@@ -131,12 +131,15 @@ func (s *CommodityPriceServer) SetAttributes(values map[uint32]any) error {
 			apply = append(apply, func() error { return s.SetForecast(f) })
 		}
 	}
-	for _, fn := range apply {
-		if err := fn(); err != nil {
-			return err
+	// One set, one commit (F-db91886c-10).
+	return s.srv.Commit(func() error {
+		for _, fn := range apply {
+			if err := fn(); err != nil {
+				return err
+			}
 		}
-	}
-	return nil
+		return nil
+	})
 }
 
 // SetAttributes implements [specserver.AttributeSetter]: the host's own change.
@@ -181,10 +184,13 @@ func (s *GridConditionsServer) SetAttributes(values map[uint32]any) error {
 			apply = append(apply, func() error { return s.SetForecastConditions(f) })
 		}
 	}
-	for _, fn := range apply {
-		if err := fn(); err != nil {
-			return err
+	// One set, one commit (F-db91886c-10).
+	return s.srv.Commit(func() error {
+		for _, fn := range apply {
+			if err := fn(); err != nil {
+				return err
+			}
 		}
-	}
-	return nil
+		return nil
+	})
 }

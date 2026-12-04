@@ -98,26 +98,29 @@ func (s *ControlServer) SetAttributes(values map[uint32]any) error {
 			return fmt.Errorf("%w: closure: attribute 0x%04X is the commands'", specserver.ErrNotHeld, id)
 		}
 	}
-	if setPos {
-		cur.position, cur.setPosition = pos, true
-		s.setCurrent(cur)
-	}
-	switch {
-	case setState && state == wire.ClosureMainStateError && len(errs) > 0:
-		s.ReportError(errs)
+	// One set, one commit (F-db91886c-10).
+	return s.AttributeChanges.Commit(func() error {
+		if setPos {
+			cur.position, cur.setPosition = pos, true
+			s.setCurrent(cur)
+		}
+		switch {
+		case setState && state == wire.ClosureMainStateError && len(errs) > 0:
+			s.ReportError(errs)
+			return nil
+		case setState && state == wire.ClosureMainStateDisengaged && s.inst.Emits(closuredef.EventEngageStateChanged):
+			s.SetEngaged(false)
+		case setState && s.disengaged() && s.inst.Emits(closuredef.EventEngageStateChanged):
+			s.SetEngaged(true)
+			s.SetMainState(state)
+		case setState:
+			s.SetMainState(state)
+		}
+		if setErrs {
+			s.SetErrorList(errs)
+		}
 		return nil
-	case setState && state == wire.ClosureMainStateDisengaged && s.inst.Emits(closuredef.EventEngageStateChanged):
-		s.SetEngaged(false)
-	case setState && s.disengaged() && s.inst.Emits(closuredef.EventEngageStateChanged):
-		s.SetEngaged(true)
-		s.SetMainState(state)
-	case setState:
-		s.SetMainState(state)
-	}
-	if setErrs {
-		s.SetErrorList(errs)
-	}
-	return nil
+	})
 }
 
 // disengaged reports whether MainState is Disengaged.
