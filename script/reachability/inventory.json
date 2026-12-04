@@ -1,6 +1,6 @@
 {
   "root_set": "test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)",
-  "entry_points": 11024,
+  "entry_points": 11026,
   "initializers": 374,
   "entry_packages": [
     ".",
@@ -300,9 +300,9 @@
     "transport/udp"
   ],
   "summary": {
-    "total_exported": 28410,
+    "total_exported": 28411,
     "reachable": 21994,
-    "whitelisted": 6396,
+    "whitelisted": 6397,
     "unreachable": 20
   },
   "by_package": [
@@ -392,7 +392,7 @@
       "package": "bridge",
       "identifier": "Bridge.ControllerRTT",
       "file": "bridge/bridge.go",
-      "line": 3361,
+      "line": 3362,
       "kind": "method"
     },
     {
@@ -40152,6 +40152,13 @@
     },
     {
       "package": "secure/operational",
+      "identifier": "TestCreatedAtMonotonic",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "secure/operational/peer_loss_registration_parity_matterjs_test.go",
+      "line": 198
+    },
+    {
+      "package": "secure/operational",
       "identifier": "TestDeviceAdvertiserSessionDeletedHandler",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "secure/operational/reannounce_parity_matterjs_test.go",
@@ -40358,7 +40365,7 @@
       "identifier": "TestRegistrationAtEveryKeyedInsert",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "secure/operational/peer_loss_registration_parity_matterjs_test.go",
-      "line": 166
+      "line": 158
     },
     {
       "package": "secure/operational",
@@ -40407,7 +40414,7 @@
       "identifier": "TestSessionManagerPeerLossByRegistrationOrder",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "secure/operational/peer_loss_registration_parity_matterjs_test.go",
-      "line": 23
+      "line": 31
     },
     {
       "package": "secure/operational",
