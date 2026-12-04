@@ -521,5 +521,5 @@ func idList(ids []uint16) string {
 }
 
 // serialBytes is the certificate's serialNumber as matter.js keeps it: the
-// DER INTEGER content (Certificate.ts:650), mattercert.SerialNumberContent.
+// DER INTEGER content (Certificate.ts:709 at db91886c), mattercert.SerialNumberContent.
 func serialBytes(n *big.Int) []byte { return mattercert.SerialNumberContent(n) }

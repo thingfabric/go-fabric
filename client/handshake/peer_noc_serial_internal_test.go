@@ -64,3 +64,48 @@ func TestWarnNonCanonicalPeerNOCSerial(t *testing.T) {
 		})
 	}
 }
+
+// TestWarnNonCanonicalPeerNOCSerialOnce: the warning is given once per
+// node id and serial per process; a repeat is logged at Debug, another
+// node with the same serial is warned again.
+func TestWarnNonCanonicalPeerNOCSerialOnce(t *testing.T) {
+	t.Parallel()
+	authority, err := ca.New(ca.Config{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pub, _ := key.PublicKey.Bytes()
+	noc, err := authority.GenerateNOC(pub, 1, 0x43, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c, err := mattercert.Decode(noc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c.SerialNumber = []byte{0x81}
+	legacy, err := mattercert.Encode(c)
+	if err != nil {
+		t.Fatal(err)
+	}
+	logAt := func(peer uint64) string {
+		var buf bytes.Buffer
+		cc := &caseClient{peer: peer, log: slog.New(slog.NewTextHandler(&buf, &slog.HandlerOptions{Level: slog.LevelDebug}))}
+		cc.warnNonCanonicalSerial(legacy)
+		return buf.String()
+	}
+	const event = "matter.controller.case.peer_noc_serial_not_canonical"
+	if out := logAt(0x4301); !strings.Contains(out, "level=WARN") || !strings.Contains(out, event) {
+		t.Fatalf("first: %q, want a warning", out)
+	}
+	if out := logAt(0x4301); !strings.Contains(out, "level=DEBUG") || !strings.Contains(out, event) {
+		t.Fatalf("repeat: %q, want Debug", out)
+	}
+	if out := logAt(0x4302); !strings.Contains(out, "level=WARN") {
+		t.Fatalf("another node: %q, want a warning", out)
+	}
+}

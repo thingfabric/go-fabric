@@ -703,9 +703,10 @@ func (v *Verifier) checkValidity(c *Certificate) error {
 // not canonical ([SerialNumberIsCanonical]) is a second TBS tried, once:
 // the serial re-encoded as matter.js's DerCodec does (DerCodec.ts:385-398),
 // so a certificate matter.js's CA or go-fabric's before v0.34.0 signed
-// keeps verifying. Both forms name the same serial value, and either
-// needs the issuer's signature over it. A canonical serial gets exactly
-// one check. BD-Matter-CertSerialIsDERIntegerContent.
+// keeps verifying. Both forms carry the same TLV serial octets — as the
+// INTEGER content itself, or as the unsigned magnitude re-encoded — and
+// either needs the issuer's signature over a TBS equal in every other
+// field. A canonical serial gets exactly one check. BD-Matter-CertSerialIsDERIntegerContent.
 func VerifySignature(c *Certificate, issuerKey *ecdsa.PublicKey) error {
 	if len(c.Signature) != 64 {
 		return fmt.Errorf("%w: signature length=%d", ErrMalformed, len(c.Signature))

@@ -133,7 +133,7 @@ func CheckTrustStoreCertificate(der []byte, kind Kind, statedSKID string) (*x509
 func normalizeKeyID(s string) string { return strings.ToUpper(strings.ReplaceAll(s, ":", "")) }
 
 // serialContent is a certificate's serialNumber as matter.js keeps it: the
-// DER INTEGER content (Certificate.ts:650), mattercert.SerialNumberContent.
+// DER INTEGER content (Certificate.ts:709 at db91886c), mattercert.SerialNumberContent.
 func serialContent(n *big.Int) []byte { return mattercert.SerialNumberContent(n) }
 
 // hexUpper is Bytes.toHex(…).toUpperCase().

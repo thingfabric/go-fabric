@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net"
+	"sync"
 	"time"
 
 	"thingfabric.dev/go-fabric/client/exchange"
@@ -370,7 +371,9 @@ func ptr[T any](v T) *T { return &v }
 // peer accepts it, and so does this module, but a CHIP-SDK node of the
 // same fabric rejects it. The NOC is not replaced here: updating a node's
 // NOC arms its fail-safe, so the host decides when
-// (commissioner.Commissioner.UpdateOperationalCertificate).
+// (commissioner.Commissioner.UpdateOperationalCertificate). The warning is
+// given once per node id and serial per process ([peerSerialWarnings]);
+// repeats are logged at Debug.
 // BD-Matter-CertSerialIsDERIntegerContent.
 func (c *caseClient) warnNonCanonicalSerial(noc []byte) {
 	if len(noc) == 0 {
@@ -380,8 +383,43 @@ func (c *caseClient) warnNonCanonicalSerial(noc []byte) {
 	if err != nil || mattercert.SerialNumberIsCanonical(cert.SerialNumber) {
 		return
 	}
-	c.log.Warn("matter.controller.case.peer_noc_serial_not_canonical",
+	serial := hex.EncodeToString(cert.SerialNumber)
+	level := slog.LevelDebug
+	if peerSerialWarnings.first(c.peer, serial) {
+		level = slog.LevelWarn
+	}
+	c.log.Log(context.Background(), level, "matter.controller.case.peer_noc_serial_not_canonical",
 		slog.Uint64("node_id", c.peer),
-		slog.String("serial", hex.EncodeToString(cert.SerialNumber)),
+		slog.String("serial", serial),
 		slog.String("action", "re-issue the node's NOC (UpdateOperationalCertificate); CHIP-SDK nodes reject this one"))
+}
+
+// peerSerialWarnings holds, for the process, the (node id, serial) pairs
+// [caseClient.warnNonCanonicalSerial] has warned about. [CASE] owns every
+// caseClient for the length of one handshake, so the state outlives them
+// here. It grows by one entry per node whose NOC has a non-canonical
+// serial.
+var peerSerialWarnings = &serialWarnings{seen: map[serialWarningKey]struct{}{}}
+
+type serialWarningKey struct {
+	node   uint64
+	serial string
+}
+
+type serialWarnings struct {
+	mu   sync.Mutex
+	seen map[serialWarningKey]struct{}
+}
+
+// first reports whether (node, serial) is seen for the first time, and
+// records it.
+func (w *serialWarnings) first(node uint64, serial string) bool {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	k := serialWarningKey{node, serial}
+	if _, ok := w.seen[k]; ok {
+		return false
+	}
+	w.seen[k] = struct{}{}
+	return true
 }

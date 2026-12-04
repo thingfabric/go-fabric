@@ -111,8 +111,9 @@ controller's NOC at every start (`controller/controller.go:518`,
    also check the TBS with the normalised serial (what `#encodeInteger`
    builds). Acceptance becomes chip ∪ matter.js; for canonical serials (every
    conformant issuer) there is one form and no second attempt. No forgery
-   path opens: either form needs the issuer's signature over a TBS that names
-   the same serial value. `cluster/jointfabric/icac.go:55-66` must use the
+   path opens: both forms carry the same TLV serial octets — as the INTEGER
+   content itself, or as the unsigned magnitude re-encoded — and either needs
+   the issuer's signature over a TBS equal in every other field. `cluster/jointfabric/icac.go:55-66` must use the
    same helper instead of its own hash.
 4. **The CA's self-check gets an independent oracle.** `signCert`'s check
    stays, but a test parses the issued certificate (TBS + signature as X.509
