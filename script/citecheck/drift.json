@@ -206,7 +206,7 @@
   },
   {
     "file": "bridge/case_sigma3_after_completion_test.go",
-    "line": 307,
+    "line": 312,
     "citation": "packages/protocol/src/protocol/MessageExchange.ts:501-511",
     "resolved": "packages/protocol/src/protocol/MessageExchange.ts",
     "at": "db021da0",
@@ -3213,7 +3213,7 @@
   },
   {
     "file": "node/security.go",
-    "line": 1216,
+    "line": 1225,
     "citation": "packages/protocol/src/session/case/CaseServer.ts:204-217",
     "resolved": "packages/protocol/src/session/case/CaseServer.ts",
     "at": "b25ed960",
