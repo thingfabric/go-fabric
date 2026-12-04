@@ -50,6 +50,19 @@ type PairingCode struct {
 	HasExtra bool
 }
 
+// ValidatePasscode refuses a setup passcode [Controller.PairDiscovered]
+// would refuse, with the same error — [ErrConfiguration], the value left
+// out, as the passcode is the secret — so that a host refuses a request's
+// passcode before it searches for the device, as it refuses a pairing
+// code with [ParsePairingCode]. The rule is [setup.IsValidPasscode]'s:
+// 1 to 99999998 and none of the trivial codes (go-fabric#679).
+func ValidatePasscode(passcode uint32) error {
+	if !setup.IsValidPasscode(passcode) {
+		return fmt.Errorf("%w: invalid passcode", ErrConfiguration)
+	}
+	return nil
+}
+
 // ParsePairingCode decodes a QR code ("MT:…", one payload) or a manual
 // pairing code (11 or 21 digits; other characters are ignored), with
 // matter.js's validation: QrPairingCodeCodec.decode and
