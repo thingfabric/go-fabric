@@ -159,7 +159,7 @@ records the decision.
 | Area | Packages |
 | --- | --- |
 | Facade and composition | `node`, `bridge`, `device`, `endpoint`, `contract`, `surface` (the served surface and its policies) |
-| Clusters | `cluster/core` (the system set), `cluster/spec` (generated definitions), `cluster/media`, `cluster/onoff`, `cluster/levelcontrol`, `cluster/light`, `cluster/measurement`, … |
+| Clusters | `cluster/core` (the system set), `cluster/spec` (the model vocabulary and the generated definitions), `cluster/specserver` (the server runtime the generated servers are built on, [ADR 0033](adr/0033-cluster-spec-split-vocabulary-and-server-runtime.md)), `cluster/media`, `cluster/onoff`, `cluster/levelcontrol`, `cluster/light`, `cluster/measurement`, … |
 | Interaction Model | `im`, `im/subscription` |
 | Security | `secure/...` (PASE, CASE, channel, attestation, setup codes, operational sessions), `commissioning` |
 | Transport | `transport/udp`, `transport/tcp`, `transport/mrp`, `transport/message`, `mdns` |

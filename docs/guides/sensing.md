@@ -86,7 +86,7 @@ rules. All values are checked first, then all are stored, or none:
   namespaces, and a crowd count must lie in 1 to 254 under OC.
 
 The detections, the attributes derived from them and the object count
-belong to the server. A `Set` of one of them fails with `spec.ErrNotHeld`.
+belong to the server. A `Set` of one of them fails with `specserver.ErrNotHeld`.
 A controller may write HoldTime and ObjectCountConfig. The same HoldTime
 is a success that changes nothing.
 

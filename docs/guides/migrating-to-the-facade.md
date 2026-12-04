@@ -42,6 +42,34 @@ still held there. Each row names the facade route, or the section of
 | `cluster/core` | `SoftwareVersionFromString` (`daemon_matter.go:527`) | `node.SoftwareVersionFromString` |
 | `cluster/core` | `RegulatoryIndoorOutdoor` (`daemon_matter.go:506`) | `node.RegulatoryIndoorOutdoor` for `Commissioning.LocationCapability` |
 
+## Moved after v0.33.0: the server runtime to `cluster/specserver`
+
+`cluster/spec` is the model vocabulary alone; the server runtime — what a
+server derives from a definition, the generic server, its parts and the
+typed adapters — is `thingfabric.dev/go-fabric/cluster/specserver`
+([ADR 0033](../adr/0033-cluster-spec-split-vocabulary-and-server-runtime.md),
+issue 683). One move, no forwarder: import `cluster/specserver` beside
+`cluster/spec` and rename as below. The generated packages
+`cluster/spec/<cluster>` keep their shape; a host that only declares
+devices, reads values or uses a client is not affected.
+
+| Before (`cluster/spec`) | Now (`cluster/specserver`) |
+| --- | --- |
+| `spec.New(def, opts)` / `spec.NewServer(def, opts, cfg)` | `specserver.NewElements(def, sel)` / `specserver.New(def, sel, cfg)` — `New` changes meaning: it returns the `*Server` |
+| `spec.Instance`, `spec.Options`, `spec.ServerConfig` | `specserver.Elements`, `specserver.Selection`, `specserver.Config` |
+| `spec.Peers`, `spec.PatchValuer` | `specserver.Siblings`, `specserver.Patch` |
+| `spec.OnChangedOf`, `spec.OnChangedAsyncOf`, `spec.OnWriteOf`, `spec.HandleOn`, `spec.ChangesOf`, `spec.MarkChangedOf` | `specserver.OnChanged`, `specserver.OnChangedAsync`, `specserver.OnWrite`, `specserver.Handle`, `specserver.Changes`, `specserver.MarkChanged` |
+| `spec.AdmitRequest`, `spec.CheckWritten` | `specserver.CheckRequest`, `specserver.CheckWrite` |
+| the promoted field `srv.Instance` of a server embedding `*spec.Instance` (`Instance:` in a composite literal) | `srv.Elements` (`Elements:`); promoted methods are unaffected |
+| every other runtime identifier — `Server`, `Source`, `Sink`, `CommandHandler`, `SelfHeld`, `NewSelfHeld`, `InvokeHeld`, `RequestOf`, `HostHandlers`, `Events`, `WriteVeto`, `Wrapper`, `NewWrapper`, `NewWrapperOn`, `Queue`, `SetPatch`, `StateOf`, `HandlerOf`, `AttributeSetter`, `BeforeWriteSetter`, `ChangeMarker`, `CommandRegistrar`, `EventEmitting`, `CheckResponse`, `CheckResponseAsWritten`, `HandForm`, `SplitHandForm`, `MapFields`, `FieldMap`, `VerifyFieldMaps`, `DefinitionFormer`, `ClusterDeclaration`, `HookError` and the 20 `Err…` of the server, the element set, the typed forms and field conformance | the same name in `specserver` |
+| an error text starting `"spec: "` from one of those | `"specserver: "`; match the error with `errors.Is`, not by its text |
+
+What stays in `cluster/spec`: the definition types, conformance
+(`Context`, `CheckFeatures`, `EnumSupported`, `ErrUnknownFeature`,
+`ErrFeatureSelection`), the codecs, `Attr…`, the value forms (`Stored`,
+`Convert`, `Assign`, `DecodeAttribute`, `StateReader`, `EmptyListDefault`)
+and the status (`StatusError`, `Errorf`, `StatusOf`, `CarriesStatus`).
+
 ## Removed after v0.33.0: every deprecated identifier
 
 The cleanup wave (issue 682) removed every identifier that carried a
