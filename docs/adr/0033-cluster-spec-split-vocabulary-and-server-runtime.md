@@ -181,12 +181,12 @@ exported server structs (`.Instance` selected 87 times), `spec.SelfHeld` in
 31, and every generated typed server is `type Server struct{ spec.Wrapper }`
 (script/clustergen/hull.go:193 at 45d819500, 132 packages).
 
-### The rename table — 15 renamed, 54 unchanged, 1 removed by the cleanup wave
+### The rename table — 15 renamed, 53 unchanged, 2 removed by the cleanup wave
 
 | `spec.` | `specserver.` | Reason |
 | --- | --- | --- |
 | `Instance` | **`Elements`** | owner decision 7; matter.js's `ValidatedElements` (`ValidatedElements.ts:60`); the promoted field of the 37 embedding structs becomes `.Elements` (§Instance) |
-| `New` | **`NewInstance`** | a bare `New` must return the package's main type, the server |
+| `New` | **`NewElements`** | owner 2026-12-04; constructor of `Elements` — a bare `New` must return the package's main type, the server |
 | `Options` | **`Selection`** | it is the feature selection plus the optional elements (`instance.go:44-55`); `Options` beside a config says nothing |
 | `Peers` | **`Siblings`** | resolves a sibling attribute (`write.go:112`); "peer" is a node everywhere else in the module |
 | `Server` | unchanged | the package's main type |
@@ -199,9 +199,9 @@ exported server structs (`.Instance` selected 87 times), `spec.SelfHeld` in
 | `NewSelfHeld` | unchanged | constructor of an unchanged type |
 | `InvokeHeld` | unchanged | names the self-held server's invoke |
 | `RequestOf` | unchanged | generic accessor, `Of` names its type argument |
-| `Hooks` | unchanged | embedded by self-held servers |
+| `Hooks` | **removed before the move** | itself deprecated ("Removable in v0.25.0", cluster/spec/hooks.go:26-29 at 45d819500), embedded only in two structs under nolint (cluster/closure/closurecontrol_server.go:170 at 45d819500, cluster/modebase/modebase_server.go:463 at 45d819500); the cleanup wave, [#682](https://github.com/thingfabric/go-fabric/issues/682) |
 | `HostHandlers` | unchanged | exact |
-| `Events` | unchanged | field-like part of `Hooks` |
+| `Events` | unchanged | a self-held server's event path |
 | `WriteVeto` | unchanged | exact |
 | `Wrapper` | unchanged | promoted field of 132 generated servers |
 | `NewWrapper` | unchanged | — |
@@ -236,7 +236,7 @@ exported server structs (`.Instance` selected 87 times), `spec.SelfHeld` in
 | `ClusterDeclaration` | unchanged | `Declaration` is `device.Declaration`, whose method is `ClusterDeclaration()` (device/options.go:101 at 45d819500) |
 | `HookError` | unchanged | — |
 | `ErrConformance`, `ErrEnumValueConformance`, `ErrUnknownEnumValue` | unchanged | matter.js's `ConformanceError`, `EnumValueConformanceError`, `UnknownEnumValueError` (`packages/protocol/src/action/errors.ts:108, :123, :99`) |
-| `ErrNoDefinition`, `ErrUnknownElement`, `ErrDisallowed` | unchanged | `NewInstance`'s refusals |
+| `ErrNoDefinition`, `ErrUnknownElement`, `ErrDisallowed` | unchanged | `NewElements`'s refusals |
 | `ErrNotReportable`, `ErrNoMarkChanged` | unchanged | — |
 | `ErrNotAccepted`, `ErrNotHeld` | unchanged | — |
 | `ErrFabricScoped`, `ErrNotServed`, `ErrInvalidValue`, `ErrNotEmitted`, `ErrMissingHandler`, `ErrNotMounted` | unchanged | — |
@@ -244,8 +244,8 @@ exported server structs (`.Instance` selected 87 times), `spec.SelfHeld` in
 
 None of the 14 new names of the brief's table is declared in `cluster/spec`
 today (grep of the top-level declarations, brief §10.2), so the body can
-move in under them; that `Elements` is not declared there either is
-unverified. Fields and methods (`ClusterDeclaration.Elements` of type
+move in under them; `Elements` is not declared there either (0 top-level
+declarations at 45d819500). Fields and methods (`ClusterDeclaration.Elements` of type
 `Options`, then `Selection`; `ServerConfig`'s fields) keep their names; the
 brief's table does not cover them.
 
@@ -256,9 +256,9 @@ the clean name costs a field rename in 37 exported server types that no
 alias forwards. The owner chose `Elements`; with the move in one release it
 is part of the same break, not a special case:
 
-- The 37 server structs embed `specserver.Elements`; their promoted field
+- The 37 server structs embed `*specserver.Elements` (all 37 embed the pointer); their promoted field
   becomes **`.Elements`** (in-repo `.Instance` is selected 87 times, brief
-  §10.1). The CHANGELOG names it in the move's migration note.
+  §10.1, 72 of them in non-test files, measured at 45d819500). The CHANGELOG names it in the move's migration note.
 - **Migration:** a selector `srv.Instance` becomes `srv.Elements`; a
   composite literal key `Instance:` becomes `Elements:`. Methods promoted
   through the embedded value (`srv.Foo()`) are unaffected.
@@ -267,11 +267,12 @@ is part of the same break, not a special case:
   `host HostHandlers` (cluster/spec/selfheld.go:190-193 at 45d819500), `Wrapper` holds
   `srv contract.ClusterServer` and `queue Queue`
   (cluster/spec/wrapper.go:14-17 at 45d819500) — read at `45d819500` for this ADR, not
-  in the brief. `Hooks` names the type only in an unexported field and its
-  `Init` parameter (cluster/spec/hooks.go:30 at 45d819500 and `:37`).
-- Unverified: whether any of the 37 structs already has a field or method
-  named `Elements`, which would make the embedding ambiguous; whether the
-  37 and 31 embedding counts hold for test files (brief §10.4 point 5).
+  in the brief. `Hooks`, which names the type in an unexported field, is
+  removed by the cleanup wave ([#682](https://github.com/thingfabric/go-fabric/issues/682)).
+- Measured at 45d819500: none of the 37 embedding files declares a field or
+  method `Elements`; test files add one embedding each (`*spec.Instance` 1,
+  `spec.SelfHeld` 1). Unverified: methods of these types declared in other
+  files, which could still make the embedding ambiguous.
 
 ## Migration
 
@@ -281,8 +282,8 @@ consumers migrate in the same wave.
 
 | Step | What happens |
 | --- | --- |
-| 1. Cleanup wave ([#682](https://github.com/thingfabric/go-fabric/issues/682)) | every deprecated identifier removed, among them `EmitOn` and the generated `Emit<Event>` of 44 packages (`hull.go:286-293`); the base the move starts from |
-| 2. The move ([#683](https://github.com/thingfabric/go-fabric/issues/683)), one release | the 69 runtime identifiers leave `cluster/spec` and arrive in `cluster/specserver` under the names of the table; the 13 helpers cross through the one-way seam; error texts `"spec: "` → `"specserver: "`; the 37 structs' promoted field `.Instance` → `.Elements`; `layers.json:7` gains the package; the generator and every in-repo importer switch; CHANGELOG with the migration note (apidiff lists each removal, `Makefile:132-134`; its report is unverified, brief §8); reachability, cover and test snapshots regenerate where they move |
+| 1. Cleanup wave ([#682](https://github.com/thingfabric/go-fabric/issues/682)) | every deprecated identifier removed, among them `EmitOn`, `Hooks` and the generated `Emit<Event>` of 44 packages (`hull.go:286-293`); the base the move starts from |
+| 2. The move ([#683](https://github.com/thingfabric/go-fabric/issues/683)), one release | the 68 runtime identifiers leave `cluster/spec` and arrive in `cluster/specserver` under the names of the table; the 13 helpers cross through the one-way seam; error texts `"spec: "` → `"specserver: "`; the 37 structs' promoted field `.Instance` → `.Elements`; `layers.json:7` gains the package; the generator and every in-repo importer switch; CHANGELOG with the migration note (apidiff lists each removal, `Makefile:132-134`; its report is unverified, brief §8); reachability, cover and test snapshots regenerate where they move |
 | 3. Consumers, same wave | the four consumers migrate to the release (impact below) |
 
 **The generator** is rebuilt in the move. `server_gen.go` is written by
@@ -325,7 +326,7 @@ excluded). The four consumers, at the commits named above:
 | go-fabric-server `aade69a` (v0.33.0) | 1 (`bridgeapi/kit.go`) + 1 test | `Field`, `AttributeField`, `CommandField`, `Lookup`, `Cluster`, `Request`, `Response`, `Encodable`, `DecodeAttribute`, `Convert`, `Stored`, `Nullable` | 0 |
 
 Only openccu-loom migrates, in the same wave: two non-test files and two
-test files, with the renames `spec.New` → `specserver.NewInstance`, `spec.Options` →
+test files, with the renames `spec.New` → `specserver.NewElements`, `spec.Options` →
 `specserver.Selection`, `spec.Instance` → `specserver.Elements`,
 `spec.Server` → `specserver.Server`. Whether its code selects the promoted
 `.Instance` field of a `cluster/<family>` server is unverified.
@@ -351,7 +352,8 @@ measures the migration; it decides nothing.
   `cluster/specserver` without an exception; openccu-loom's two reaches into
   the runtime become visible as such. The renames give the runtime Go's own
   shape (`specserver.New` returns the `Server`, `Config` configures it) and
-  matter.js's name for the element set (`Elements`).
+  a short form of matter.js's name for the element set: matter.js calls it
+  `ValidatedElements` (`ValidatedElements.ts:60`); `Elements` is ours.
 - **The right cut.** Module: vocabulary for everyone, runtime for server
   authors (`cluster/<family>`, `device`, `endpoint`, `bridge`, `node`).
   Host: vocabulary, the generated typed forms, `node`/`device`. What the
@@ -386,6 +388,3 @@ measures the migration; it decides nothing.
   `script/coverfloor/floors.go`, `script/citecheck` and `script/testparity`
   key `cluster/spec` (`script/reachability/inventory.json` has 31 lines
   naming it); go-fabric-server after it consumes v0.34.0 (#674).
-- Open for the owner: `NewInstance` keeps its table name although the type
-  it returns is renamed `Elements`; whether it becomes `NewElements` was not
-  decided.
