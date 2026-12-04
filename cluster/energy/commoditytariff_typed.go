@@ -9,6 +9,7 @@ import (
 	ct "thingfabric.dev/go-fabric/cluster/spec/commoditytariff"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/specseam"
 )
 
 // The typed server's optional interfaces: Handle, Emit and SetBeforeWrite
@@ -46,10 +47,14 @@ func (s *CommodityTariffServer) SetAttributes(values map[uint32]any) error {
 	if len(values) == 0 {
 		return nil
 	}
+	// One set, one commit: the setters collect in tx, told once when the
+	// set closes it (F-db91886c-10).
+	tx := specseam.Begin(s.srv)
+	defer tx.Close()
 	if null == len(values) {
-		return s.ClearTariff()
+		return s.clearTariff(tx)
 	}
-	return s.UpdateTariff(t)
+	return s.updateTariff(tx, t)
 }
 
 // set takes one checked tariff attribute value into t: the generated

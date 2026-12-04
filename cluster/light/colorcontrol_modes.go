@@ -49,7 +49,7 @@ func (s *ColorControlServer) convert(origin contract.Origin, change func(st *col
 	}
 	s.st = next
 	s.mu.Unlock()
-	s.report(origin, prev, next)
+	s.report(nil, origin, prev, next)
 }
 
 // setEnhancedColorMode is matter.js setEnhancedColorMode: the enhanced hue

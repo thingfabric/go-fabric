@@ -365,7 +365,7 @@ func TestCommissioningAttemptLimitPASEFailureParity(t *testing.T) {
 			r.openOwn(t)
 			a := NewPaseAdapterWithFactory(newVerifierFactory(t, nil))
 			a.SetPBKDFParams(failureCountTestIterations, failureCountTestSalt(), 1)
-			r.b.attachPaseHandler(a)
+			r.b.attachSharedPaseHandler(a)
 			reqBytes := buildTestPBKDFParamRequestPasscodeID(t, bytes.Repeat([]byte{0x22}, spake2.PBKDFRandomSize), 5)
 			_ = r.b.dispatchSecureChannel(loopbackSrc(), scHdr(), scProto(mrp.SCOpcodePBKDFParamRequest, 7, false, 0), reqBytes)
 			if got := r.attempts(); got != 1 {

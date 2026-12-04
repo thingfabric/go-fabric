@@ -12,6 +12,7 @@ import (
 	ccdef "thingfabric.dev/go-fabric/cluster/spec/colorcontrol"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/changetx"
 )
 
 // The typed server's optional interfaces ([specserver.AttributeSetter],
@@ -80,11 +81,15 @@ func (s *ColorControlServer) SetAttributes(values map[uint32]any) error {
 		s.setGen++
 	}
 	s.mu.Unlock()
+	// One set, one commit: the colour and the plain attributes collect in
+	// tx, told once when the set closes it (F-db91886c-10).
+	tx := changetx.Begin(&s.changes)
+	defer tx.Close()
 	if next != prev {
-		s.report(contract.OriginHostSet, prev, next)
+		s.report(tx, contract.OriginHostSet, prev, next)
 	}
 	if len(plain) > 0 {
-		s.changes.NotifyFrom(contract.OriginHostSet, plain...)
+		tx.NotifyFrom(contract.OriginHostSet, plain...)
 	}
 	return nil
 }

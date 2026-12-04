@@ -240,8 +240,8 @@ func (n *NetworkCommissioning) MatterRead(attrID uint32) (any, bool) {
 // Other attributes are read-only. A write that changes the value advances
 // the DataVersion — the server keeps its own, so the dispatcher does not —
 // and reports Networks; an unchanged one does neither. Mirrors matter.js
-// packages/node/src/behavior/state/managed/Datasource.ts:1446-1457 at
-// db021da0 (a commit that changed a value calls advanceVersion).
+// packages/node/src/behavior/state/managed/Datasource.ts:1672-1673 at
+// db91886c (a commit that changed a value calls advanceVersion).
 func (n *NetworkCommissioning) MatterWrite(ctx context.Context, attrID uint32, value any) error {
 	_, err := n.MatterWriteChanged(ctx, attrID, value)
 	return err
@@ -274,10 +274,11 @@ func (n *NetworkCommissioning) MatterWriteChanged(ctx context.Context, attrID ui
 }
 
 // SetAttributes implements [specserver.AttributeSetter] for the one attribute
-// the server holds, InterfaceEnabled: the node restores a controller's
-// write of it through this after a restart (node/nonvolatile.go). Every
-// other attribute is the interface's ([specserver.ErrNotHeld]); nothing is set
-// unless every value is accepted.
+// the server holds, InterfaceEnabled. It is the restore only — the node
+// restores a controller's write of it through this after a restart
+// (node/nonvolatile.go:583) — not a runtime set. Every other attribute is
+// the interface's ([specserver.ErrNotHeld]); nothing is set unless every
+// value is accepted.
 func (n *NetworkCommissioning) SetAttributes(values map[uint32]any) error {
 	enabled, set, err := netcommInterfaceEnabledOf(netcommInst, values)
 	if err != nil || !set {

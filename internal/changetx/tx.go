@@ -1,0 +1,230 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (C) 2026 SukramJ.
+
+// Package changetx is the call-scoped collector of one host set: the
+// notifications a cluster server's SetAttributes makes while it applies
+// one host set are collected in a [Tx] the call created on its own stack
+// and passed to the setters it calls, and told once when the call closes
+// it — one [contract.Change] to the change listeners, then one to the
+// report listeners — so the bridge, which advances a cluster's
+// DataVersion once per Change, advances it once for the set
+// (F-db91886c-10). It mirrors a matter.js transaction: one Endpoint.set
+// is one act, one transaction, one commit, one version advance per
+// behavior (packages/node/src/endpoint/Endpoint.ts:260-299 at db91886c;
+// notes/briefs/695-fact-note.md §1).
+//
+// The collector is explicit, not ambient: only what a setter tells the
+// [Tx] it was handed is collected. A notification the server makes
+// meanwhile from anywhere else — a command, a timer, a controller's
+// write, another host call — is told at once, as before; nothing on the
+// server holds a window open.
+//
+// The package is module-internal: the collector is the servers' own
+// mechanism, not a surface a host could open or hold.
+package changetx
+
+import (
+	"slices"
+	"sync"
+
+	"thingfabric.dev/go-fabric/contract"
+)
+
+// Notifier is the listener set a [Tx] tells: the server's
+// cluster.AttributeChanges.
+type Notifier interface {
+	NotifyFrom(origin contract.Origin, attrIDs ...uint32)
+	ChangedFrom(origin contract.Origin, attrIDs ...uint32)
+	ReportFrom(origin contract.Origin, attrIDs ...uint32)
+}
+
+// Tx is the collector of one host set, bound to the [Notifier] of the
+// server whose set it is. [Begin] makes one that collects; [Now] one that
+// tells every notification at once, the form a setter is handed outside a
+// host set. A Tx is used by the call that made it; it is safe for
+// concurrent use only so that a setter that wrongly kept it past the close
+// cannot lose a notification: once closed, a Tx tells at once.
+type Tx struct {
+	n Notifier
+
+	// mu guards open, groups, before, keys and after.
+	mu     sync.Mutex
+	open   bool
+	groups []group
+	before []func()
+	keys   []any
+	after  []func()
+}
+
+// group is what a Tx collected of one origin: the ids for the change
+// listeners and those for the report listeners.
+type group struct {
+	origin            contract.Origin
+	changed, reported []uint32
+}
+
+// Begin is a Tx that collects what it is told until [Tx.Close].
+func Begin(n Notifier) *Tx { return &Tx{n: n, open: true} }
+
+// Now is a Tx that collects nothing: every notification is told to n at
+// once, an [Tx.After] function runs at once, and [Tx.Close] does nothing.
+func Now(n Notifier) *Tx { return &Tx{n: n} }
+
+// Or is tx, or — when tx is nil, outside a host set — a [Now] Tx for n:
+// the form a setter that takes a nil Tx outside a host set tells through.
+func Or(tx *Tx, n Notifier) *Tx {
+	if tx == nil {
+		return Now(n)
+	}
+	return tx
+}
+
+// Collects reports whether t collects for n: it was made by [Begin] for
+// n and is not closed yet. A nil Tx collects for nobody.
+func (t *Tx) Collects(n Notifier) bool {
+	if t == nil {
+		return false
+	}
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return t.open && t.n == n
+}
+
+// NotifyFrom tells the change and the report listeners that attrIDs
+// changed, from origin: collected while t is open, at once otherwise.
+func (t *Tx) NotifyFrom(origin contract.Origin, attrIDs ...uint32) {
+	if !t.collect(origin, attrIDs, true, true) {
+		t.n.NotifyFrom(origin, attrIDs...)
+	}
+}
+
+// ChangedFrom tells the change listeners alone that attrIDs changed — a
+// quieter attribute's change, whose report waits for its throttle.
+func (t *Tx) ChangedFrom(origin contract.Origin, attrIDs ...uint32) {
+	if !t.collect(origin, attrIDs, true, false) {
+		t.n.ChangedFrom(origin, attrIDs...)
+	}
+}
+
+// ReportFrom tells the report listeners alone that attrIDs changed.
+func (t *Tx) ReportFrom(origin contract.Origin, attrIDs ...uint32) {
+	if !t.collect(origin, attrIDs, false, true) {
+		t.n.ReportFrom(origin, attrIDs...)
+	}
+}
+
+// collect adds attrIDs to t's group of origin and reports true while t
+// is open; false, collecting nothing, otherwise.
+func (t *Tx) collect(origin contract.Origin, attrIDs []uint32, changes, reports bool) bool {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if !t.open {
+		return false
+	}
+	if len(attrIDs) == 0 {
+		return true
+	}
+	i := slices.IndexFunc(t.groups, func(g group) bool { return g.origin == origin })
+	if i < 0 {
+		t.groups = append(t.groups, group{origin: origin})
+		i = len(t.groups) - 1
+	}
+	if changes {
+		t.groups[i].changed = append(t.groups[i].changed, attrIDs...)
+	}
+	if reports {
+		t.groups[i].reported = append(t.groups[i].reported, attrIDs...)
+	}
+	return true
+}
+
+// Before runs fn once when t closes, before any listener is told — a
+// server's data-version advance, which every listener must already see
+// (specserver's storeWith invariant). A second Before with the same key
+// is dropped: a server advances once per close. Outside an open Tx, fn
+// runs at once.
+func (t *Tx) Before(key any, fn func()) {
+	t.mu.Lock()
+	if !t.open {
+		t.mu.Unlock()
+		fn()
+		return
+	}
+	defer t.mu.Unlock()
+	if slices.Contains(t.keys, key) {
+		return
+	}
+	t.keys = append(t.keys, key)
+	t.before = append(t.before, fn)
+}
+
+// After runs fn when t closes, after the listeners were told — a quieter
+// attribute's throttle, whose report must follow the change. Outside an
+// open Tx, fn runs at once.
+func (t *Tx) After(fn func()) {
+	t.mu.Lock()
+	if !t.open {
+		t.mu.Unlock()
+		fn()
+		return
+	}
+	t.after = append(t.after, fn)
+	t.mu.Unlock()
+}
+
+// Close tells what t collected, once: the [Tx.Before] functions, then
+// every origin's change listeners one [contract.Change] of the ids
+// collected for them — ascending, each once — in the order the origins
+// first came, then every origin's report listeners one of theirs, then
+// the [Tx.After] functions. Nothing collected tells nobody. A second
+// Close, or one on a [Now] Tx, does nothing.
+//
+// A step that panics does not drop the steps after it: every step runs,
+// and the first panic is raised again once all have. Within one step the
+// listeners are called as cluster.AttributeChanges calls them, so a
+// panicking listener ends that step's own dispatch.
+func (t *Tx) Close() {
+	t.mu.Lock()
+	if !t.open {
+		t.mu.Unlock()
+		return
+	}
+	t.open = false
+	groups, before, after := t.groups, t.before, t.after
+	t.groups, t.before, t.after, t.keys = nil, nil, nil, nil
+	t.mu.Unlock()
+
+	steps := slices.Clone(before)
+	for _, g := range groups {
+		if ids := sorted(g.changed); len(ids) > 0 {
+			steps = append(steps, func() { t.n.ChangedFrom(g.origin, ids...) })
+		}
+	}
+	for _, g := range groups {
+		if ids := sorted(g.reported); len(ids) > 0 {
+			steps = append(steps, func() { t.n.ReportFrom(g.origin, ids...) })
+		}
+	}
+	steps = append(steps, after...)
+	var first any
+	for _, step := range steps {
+		if p := run(step); p != nil && first == nil {
+			first = p
+		}
+	}
+	if first != nil {
+		panic(first)
+	}
+}
+
+// run calls step and returns what it panicked with, nil when it returned.
+func run(step func()) (recovered any) {
+	defer func() { recovered = recover() }()
+	step()
+	return nil
+}
+
+// sorted is ids ascending, each once.
+func sorted(ids []uint32) []uint32 {
+	return slices.Compact(slices.Sorted(slices.Values(ids)))
+}

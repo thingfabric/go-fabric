@@ -2786,10 +2786,10 @@ func (b *Bridge) holdWritten(mgr *subscription.Manager, ep *endpointpkg.Endpoint
 // attribute changed together too, and none at the throttle's report.
 // matter.js advances the version at the commit that changed a value, a
 // quieter property's included
-// (packages/node/src/behavior/state/managed/Datasource.ts:1456-1457 at
-// db021da0), and at a quiet emit only for a dynamic property
-// (packages/node/src/behavior/internal/ServerBehaviorBacking.ts:258-261
-// calls advanceVersionFor, Datasource.ts:679-688) — of the reporting
+// (packages/node/src/behavior/state/managed/Datasource.ts:1672-1673 at
+// db91886c), and at a quiet emit only for a dynamic property
+// (packages/node/src/behavior/internal/ServerBehaviorBacking.ts:263-264
+// at db91886c calls advanceVersionFor, Datasource.ts:845-854) — of the reporting
 // servers here, LevelControl's and ColorControl's remainingTime
 // (LevelControlServer.ts:806-822, ColorControlServer.ts:1967-1984), which
 // those servers report with their change. A change made while a command
@@ -2802,7 +2802,7 @@ func (b *Bridge) holdWritten(mgr *subscription.Manager, ep *endpointpkg.Endpoint
 // forwards its port's, saw already advanced the version there; settle
 // ([listenerSet.settlerFor]) tells it, and remembers a change it did not
 // see, so that notification does not advance or report it again — one
-// change of a value, one advance (Datasource.ts:1456-1457 at db021da0).
+// change of a value, one advance (Datasource.ts:1672-1673 at db91886c).
 func (b *Bridge) quieterChanged(ep *endpointpkg.Endpoint, clusterID uint32, change contract.Change, settle func([]uint32) bool) {
 	if len(change.Attributes) == 0 || change.Origin == contract.OriginControllerWrite {
 		return

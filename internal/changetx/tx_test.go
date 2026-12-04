@@ -1,0 +1,179 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (C) 2026 SukramJ.
+
+package changetx_test
+
+import (
+	"fmt"
+	"slices"
+	"testing"
+
+	"thingfabric.dev/go-fabric/cluster"
+	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/changetx"
+)
+
+// recorder records the calls of a change and a report listener of a
+// [cluster.AttributeChanges], and the hooks of a Tx, in order.
+type recorder struct{ calls []string }
+
+func listen(c *cluster.AttributeChanges) *recorder {
+	r := &recorder{}
+	c.OnAttributeChange(func(ch contract.Change) {
+		r.calls = append(r.calls, fmt.Sprintf("change %v %v", ch.Origin, ch.Attributes))
+	})
+	c.OnAttributeReport(func(ch contract.Change) {
+		r.calls = append(r.calls, fmt.Sprintf("report %v %v", ch.Origin, ch.Attributes))
+	})
+	return r
+}
+
+func (r *recorder) note(s string) func() { return func() { r.calls = append(r.calls, s) } }
+
+func (r *recorder) take() []string { out := r.calls; r.calls = nil; return out }
+
+// TestCloseTellsOneChange: what a Tx collects reaches the change listeners
+// as one change — the union, ascending, each id once — and then the report
+// listeners as one of theirs; the Before functions run first, once per
+// key, the After functions last. A quieter's ChangedFrom without its
+// report goes to the change listeners alone.
+func TestCloseTellsOneChange(t *testing.T) {
+	t.Parallel()
+	var c cluster.AttributeChanges
+	r := listen(&c)
+	h := contract.OriginHostSet
+	tx := changetx.Begin(&c)
+	if !tx.Collects(&c) || tx.Collects(&cluster.AttributeChanges{}) {
+		t.Error("Collects: want true for its own listener set alone")
+	}
+	tx.NotifyFrom(h, 17, 3)
+	tx.ChangedFrom(h, 0)
+	tx.NotifyFrom(h, 3)
+	tx.NotifyFrom(h)
+	tx.Before("srv", r.note("advance"))
+	tx.Before("srv", r.note("advance again"))
+	tx.After(r.note("throttle"))
+	if got := r.take(); len(got) != 0 {
+		t.Errorf("told %v before the close", got)
+	}
+	tx.Close()
+	want := []string{"advance", fmt.Sprintf("change %v [0 3 17]", h), fmt.Sprintf("report %v [3 17]", h), "throttle"}
+	if got := r.take(); !slices.Equal(got, want) {
+		t.Errorf("told %v, want %v", got, want)
+	}
+	tx.Close()
+	if tx.Collects(&c) {
+		t.Error("a closed Tx still collects")
+	}
+	// A closed Tx — one a setter wrongly kept — tells at once.
+	tx.NotifyFrom(h, 5)
+	tx.Before("srv", r.note("late advance"))
+	tx.After(r.note("late throttle"))
+	want = []string{fmt.Sprintf("change %v [5]", h), fmt.Sprintf("report %v [5]", h), "late advance", "late throttle"}
+	if got := r.take(); !slices.Equal(got, want) {
+		t.Errorf("a closed Tx told %v, want %v", got, want)
+	}
+}
+
+// TestGroupsByOrigin: a notification of another origin is a change of its
+// own, told after the first origin's in the same order — changes first,
+// then reports. An empty Tx tells nobody, a Tx of a report alone the
+// report listeners alone.
+func TestGroupsByOrigin(t *testing.T) {
+	t.Parallel()
+	var c cluster.AttributeChanges
+	r := listen(&c)
+	h, cmd := contract.OriginHostSet, contract.OriginCommand
+	tx := changetx.Begin(&c)
+	tx.NotifyFrom(h, 2)
+	tx.NotifyFrom(cmd, 9)
+	tx.ReportFrom(h, 1)
+	tx.Close()
+	want := []string{
+		fmt.Sprintf("change %v [2]", h), fmt.Sprintf("change %v [9]", cmd),
+		fmt.Sprintf("report %v [1 2]", h), fmt.Sprintf("report %v [9]", cmd),
+	}
+	if got := r.take(); !slices.Equal(got, want) {
+		t.Errorf("told %v, want %v", got, want)
+	}
+	changetx.Begin(&c).Close()
+	if got := r.take(); len(got) != 0 {
+		t.Errorf("an empty Tx told %v", got)
+	}
+	tx = changetx.Begin(&c)
+	tx.ReportFrom(h, 7)
+	tx.Close()
+	if got, want := r.take(), []string{fmt.Sprintf("report %v [7]", h)}; !slices.Equal(got, want) {
+		t.Errorf("a Tx of a report alone told %v, want %v", got, want)
+	}
+}
+
+// TestNowAndOr: a Now Tx tells everything at once and collects for
+// nobody; Or is the given Tx or a Now one; a nil Tx collects for nobody.
+func TestNowAndOr(t *testing.T) {
+	t.Parallel()
+	var c cluster.AttributeChanges
+	r := listen(&c)
+	h := contract.OriginHostSet
+	now := changetx.Or(nil, &c)
+	if now.Collects(&c) {
+		t.Error("a Now Tx collects")
+	}
+	now.ChangedFrom(h, 1)
+	now.ReportFrom(h, 2)
+	now.Before("k", r.note("advance"))
+	now.After(r.note("throttle"))
+	now.Close()
+	want := []string{fmt.Sprintf("change %v [1]", h), fmt.Sprintf("report %v [2]", h), "advance", "throttle"}
+	if got := r.take(); !slices.Equal(got, want) {
+		t.Errorf("a Now Tx told %v, want %v", got, want)
+	}
+	tx := changetx.Begin(&c)
+	if changetx.Or(tx, &c) != tx {
+		t.Error("Or replaced a Tx it was given")
+	}
+	var none *changetx.Tx
+	if none.Collects(&c) {
+		t.Error("a nil Tx collects")
+	}
+	tx.Close()
+}
+
+// TestClosePanicTellsTheRest: a listener or hook that panics does not drop
+// the steps after it — the other origins' changes, the reports, the After
+// functions — and its panic goes on once every step has run.
+func TestClosePanicTellsTheRest(t *testing.T) {
+	t.Parallel()
+	var c cluster.AttributeChanges
+	h, cmd := contract.OriginHostSet, contract.OriginCommand
+	panicked := false
+	c.OnAttributeChange(func(ch contract.Change) {
+		if ch.Origin == h && !panicked {
+			panicked = true
+			panic("listener")
+		}
+	})
+	r := listen(&c)
+	tx := changetx.Begin(&c)
+	tx.NotifyFrom(h, 1)
+	tx.NotifyFrom(cmd, 2)
+	tx.Before("k", func() { panic("hook") })
+	tx.After(r.note("throttle"))
+	func() {
+		defer func() {
+			if p := recover(); p != "hook" {
+				t.Errorf("Close raised %v, want the first panic (the Before hook's)", p)
+			}
+		}()
+		tx.Close()
+	}()
+	// The panicking listener was registered first, so the host change's
+	// own dispatch ends there; every later step ran.
+	want := []string{
+		fmt.Sprintf("change %v [2]", cmd),
+		fmt.Sprintf("report %v [1]", h), fmt.Sprintf("report %v [2]", cmd), "throttle",
+	}
+	if got := r.take(); !slices.Equal(got, want) {
+		t.Errorf("told %v, want %v", got, want)
+	}
+}

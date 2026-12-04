@@ -96,6 +96,14 @@ var SubscriptionPersistence func(b any) (enabled bool, former int, ok bool)
 // established sessions needs.
 var SetCaseEstablishmentCompletion func(a any, fn func(sessionID uint16, completed bool) bool) bool
 
+// CaseHandshakeLifetime is the longest a CASE handshake the bridge b
+// answers is held by its own events, counted from the Sigma1 that began
+// it: the bridge ends the handshake and its provider's adapter by then.
+// node sets its CASE provider's reaper TTL above it, so the reaper is a
+// backstop that never ends a handshake the events still hold. ok is false
+// when b is not a bridge.
+var CaseHandshakeLifetime func(b any) (d time.Duration, ok bool)
+
 // WindowState is a commissioning window read under one lock: the fields
 // the node facade's WindowSnapshot takes from the bridge.
 type WindowState struct {

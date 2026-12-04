@@ -46,39 +46,34 @@ func (c *completions) snapshot() []completion {
 // :329-344 at b25ed960; findings F-b25ed960-23).
 func TestCASEResponderEstablishment(t *testing.T) {
 	t.Parallel()
-	for name, provided := range map[string]bool{"singleton": false, "provider": true} {
-		t.Run("full handshake, "+name, func(t *testing.T) {
-			t.Parallel()
-			inBubble(t, func(t *testing.T) {
-				c := beginCASE(t, newUnsecuredRig(t), clock.System{}, provided)
-				var a *CaseAdapter
-				if provided {
-					a, _ = c.provider.Resolve(HandshakeKey{InitiatorNodeID: completedCaseInitiator, ExchangeID: completedCaseExchange}).(*CaseAdapter)
-				} else {
-					a, _ = c.r.b.caseHandler.(*CaseAdapter)
-				}
-				if a == nil {
-					t.Fatal("no CASE adapter for the handshake")
-				}
-				rec := &completions{}
-				a.setOnCompletion(rec.hook)
-				if err := c.controller.send(mrp.SCOpcodeSigma3, completedCaseExchange, c.sigma3, &c.sigma2Counter); err != nil {
-					t.Fatal(err)
-				}
-				c.expectReport(t, c.controller, mrp.SCStatusGeneralSuccess, "the report on Sigma3")
-				// The controller has not acknowledged the Success: the host was
-				// told at its first transmission.
-				if got := rec.snapshot(); len(got) != 1 || got[0].sessionID != completedCaseSessionID || !got[0].completed {
-					t.Fatalf("completions %+v, want one for session %#x, completed", got, completedCaseSessionID)
-				}
-			})
+	t.Run("full handshake, provider", func(t *testing.T) {
+		t.Parallel()
+		inBubble(t, func(t *testing.T) {
+			c := beginCASE(t, newUnsecuredRig(t), clock.System{})
+			a, _ := c.provider.Resolve(HandshakeKey{InitiatorNodeID: completedCaseInitiator, ExchangeID: completedCaseExchange}).(*CaseAdapter)
+			if a == nil {
+				t.Fatal("no CASE adapter for the handshake")
+			}
+			rec := &completions{}
+			a.setOnCompletion(rec.hook)
+			if err := c.controller.send(mrp.SCOpcodeSigma3, completedCaseExchange, c.sigma3, &c.sigma2Counter); err != nil {
+				t.Fatal(err)
+			}
+			c.expectReport(t, c.controller, mrp.SCStatusGeneralSuccess, "the report on Sigma3")
+			// The controller has not acknowledged the Success: the host was
+			// told at its first transmission.
+			if got := rec.snapshot(); len(got) != 1 || got[0].sessionID != completedCaseSessionID || !got[0].completed {
+				t.Fatalf("completions %+v, want one for session %#x, completed", got, completedCaseSessionID)
+			}
 		})
+	})
+	for name, provided := range map[string]bool{"shared handler": false, "provider": true} {
 		t.Run("resumption completed by the initiator's Success, "+name, func(t *testing.T) {
 			t.Parallel()
 			inBubble(t, func(t *testing.T) {
 				rr, sigma1 := newResumeRig(t, provided)
 				rec := &completions{}
-				setResumeCompletion(t, rr, provided, rec)
+				setResumeCompletion(t, rr, rec)
 				if err := rr.p.send(mrp.SCOpcodeSigma1, 0x0400, sigma1, nil); err != nil {
 					t.Fatal(err)
 				}
@@ -107,7 +102,7 @@ func TestCASEResponderEstablishment(t *testing.T) {
 			inBubble(t, func(t *testing.T) {
 				rr, sigma1 := newResumeRig(t, provided)
 				rec := &completions{}
-				setResumeCompletion(t, rr, provided, rec)
+				setResumeCompletion(t, rr, rec)
 				if err := rr.p.send(mrp.SCOpcodeSigma1, 0x0400, sigma1, nil); err != nil {
 					t.Fatal(err)
 				}
@@ -127,7 +122,7 @@ func TestCASEResponderEstablishment(t *testing.T) {
 		inBubble(t, func(t *testing.T) {
 			rr, sigma1 := newResumeRig(t, false)
 			rec := &completions{}
-			setResumeCompletion(t, rr, false, rec)
+			setResumeCompletion(t, rr, rec)
 			if err := rr.p.send(mrp.SCOpcodeSigma1, 0x0400, sigma1, nil); err != nil {
 				t.Fatal(err)
 			}
@@ -144,18 +139,13 @@ func TestCASEResponderEstablishment(t *testing.T) {
 }
 
 // setResumeCompletion installs rec on the adapter that runs rr's resumption:
-// the singleton, or the one the provider builds for its exchange.
-func setResumeCompletion(t *testing.T, rr *resumeRig, provided bool, rec *completions) {
+// the one the provider returns for its exchange.
+func setResumeCompletion(t *testing.T, rr *resumeRig, rec *completions) {
 	t.Helper()
-	var a *CaseAdapter
-	if provided {
-		rr.r.b.mu.RLock()
-		provider := rr.r.b.caseProvider
-		rr.r.b.mu.RUnlock()
-		a, _ = provider(HandshakeKey{InitiatorNodeID: 0xD00D, ExchangeID: 0x0400}).(*CaseAdapter)
-	} else {
-		a, _ = rr.r.b.caseHandler.(*CaseAdapter)
-	}
+	rr.r.b.mu.RLock()
+	provider := rr.r.b.caseProvider
+	rr.r.b.mu.RUnlock()
+	a, _ := provider(HandshakeKey{InitiatorNodeID: 0xD00D, ExchangeID: 0x0400}).(*CaseAdapter)
 	if a == nil {
 		t.Fatal("no CASE adapter for the resumption")
 	}
@@ -179,7 +169,7 @@ func TestCASEResumeWaitsForSuccessUntilItsDeadline(t *testing.T) {
 		rr, sigma1 := newResumeRig(t, false)
 		rec := &completions{}
 		if hooked {
-			setResumeCompletion(t, rr, false, rec)
+			setResumeCompletion(t, rr, rec)
 		}
 		if err := rr.p.send(mrp.SCOpcodeSigma1, 0x0400, sigma1, nil); err != nil {
 			t.Fatal(err)
@@ -253,7 +243,7 @@ func TestCASEResumeWaitsForSuccessUntilItsDeadline(t *testing.T) {
 		inBubble(t, func(t *testing.T) {
 			rr, sigma1 := newResumeRig(t, false)
 			rec := &completions{}
-			setResumeCompletion(t, rr, false, rec)
+			setResumeCompletion(t, rr, rec)
 			if err := rr.p.send(mrp.SCOpcodeSigma1, 0x0400, sigma1, nil); err != nil {
 				t.Fatal(err)
 			}
@@ -286,7 +276,7 @@ func TestCASEResumeGiveUpClosesByEntryOnly(t *testing.T) {
 		inBubble(t, func(t *testing.T) {
 			rr, sigma1 := newResumeRig(t, false)
 			rec := &completions{}
-			setResumeCompletion(t, rr, false, rec)
+			setResumeCompletion(t, rr, rec)
 			if err := rr.p.send(mrp.SCOpcodeSigma1, 0x0400, sigma1, nil); err != nil {
 				t.Fatal(err)
 			}
@@ -305,7 +295,7 @@ func TestCASEResumeGiveUpClosesByEntryOnly(t *testing.T) {
 		inBubble(t, func(t *testing.T) {
 			rr, sigma1 := newResumeRig(t, false)
 			rec := &completions{}
-			setResumeCompletion(t, rr, false, rec)
+			setResumeCompletion(t, rr, rec)
 			if err := rr.p.send(mrp.SCOpcodeSigma1, 0x0400, sigma1, nil); err != nil {
 				t.Fatal(err)
 			}
@@ -335,7 +325,7 @@ func TestCASEResumeGiveUpClosesByEntryOnly(t *testing.T) {
 			// deadline armed at the send is the only close.
 			rr, sigma1 := newResumeRig(t, true)
 			rec := &completions{}
-			setResumeCompletion(t, rr, true, rec)
+			setResumeCompletion(t, rr, rec)
 			if err := rr.p.send(mrp.SCOpcodeSigma1, 0x0400, sigma1, nil); err != nil {
 				t.Fatal(err)
 			}
@@ -368,7 +358,7 @@ func TestCASEResumeWaitOutlivesStop(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		rr, sigma1 := newResumeRig(t, false)
 		rec := &completions{}
-		setResumeCompletion(t, rr, false, rec)
+		setResumeCompletion(t, rr, rec)
 		if err := rr.p.send(mrp.SCOpcodeSigma1, 0x0400, sigma1, nil); err != nil {
 			t.Fatal(err)
 		}

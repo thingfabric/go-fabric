@@ -79,7 +79,7 @@ func TestPASEFailuresShareOneBudgetAcrossTransports(t *testing.T) {
 	}
 	pollWall(t, "the GATT service served", func() bool { s, _ := p.Radio().Serving(); return s })
 	var calls atomic.Int32
-	b.attachPaseHandler(failingPaseHandler{calls: &calls})
+	b.attachSharedPaseHandler(failingPaseHandler{calls: &calls})
 
 	// Each failure is answered with a StatusReport on the transport it
 	// came over, and moves the one counter.

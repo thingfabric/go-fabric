@@ -281,3 +281,26 @@ func TestCertificateAuthorityCATs(t *testing.T) {
 		}
 	})
 }
+
+// TestCertificateAuthorityDivergence_SerialIsDERIntegerContent is
+// BD-Matter-CertSerialIsDERIntegerContent: matter.js's CA writes the id
+// as its bare magnitude, Bytes.fromHex(toHex(id))
+// (CertificateAuthority.ts:228, :258, :299) — 80 for id 128 — while this
+// CA writes the DER INTEGER content, 00 80, as connectedhomeip does
+// (CHIPCert.h:75, ASN1Writer.cpp:73-93). The value (serial above, read
+// unsigned) is the same; the bytes are what a CHIP-SDK node hashes
+// (issue 693).
+func TestCertificateAuthorityDivergence_SerialIsDERIntegerContent(t *testing.T) {
+	t.Parallel()
+	c := caAtID(t, 128)
+	noc, err := c.GenerateNOC(newKey(t), 1, 100, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := decode(t, noc).SerialNumber; !bytes.Equal(got, []byte{0x00, 0x80}) {
+		t.Fatalf("TLV serial %x, want 0080 (matter.js writes 80)", got)
+	}
+	if id := serial(t, noc); id.Int64() != 128 {
+		t.Fatalf("serial value %v, want 128", id)
+	}
+}

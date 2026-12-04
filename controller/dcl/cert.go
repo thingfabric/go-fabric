@@ -21,6 +21,7 @@ import (
 	"strings"
 
 	"thingfabric.dev/go-fabric/controller/attestation"
+	"thingfabric.dev/go-fabric/secure/mattercert"
 )
 
 // maxDERCertificateSize is MAX_DER_CERTIFICATE_SIZE (kinds/common.ts:13),
@@ -132,15 +133,8 @@ func CheckTrustStoreCertificate(der []byte, kind Kind, statedSKID string) (*x509
 func normalizeKeyID(s string) string { return strings.ToUpper(strings.ReplaceAll(s, ":", "")) }
 
 // serialContent is a certificate's serialNumber as matter.js keeps it: the
-// DER INTEGER content (Certificate.ts:650), a leading zero byte when the
-// top bit is set.
-func serialContent(n *big.Int) []byte {
-	b := n.Bytes()
-	if len(b) == 0 || b[0]&0x80 != 0 {
-		b = append([]byte{0}, b...)
-	}
-	return b
-}
+// DER INTEGER content (Certificate.ts:709 at db91886c), mattercert.SerialNumberContent.
+func serialContent(n *big.Int) []byte { return mattercert.SerialNumberContent(n) }
 
 // hexUpper is Bytes.toHex(…).toUpperCase().
 func hexUpper(b []byte) string { return strings.ToUpper(hex.EncodeToString(b)) }

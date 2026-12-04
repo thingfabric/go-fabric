@@ -582,7 +582,7 @@ func (s *Server) onHost() {
 		}
 	}
 	if follow {
-		s.observeLevel(s.sourceOrigin())
+		s.observeLevel(nil, s.sourceOrigin())
 	}
 }
 
@@ -987,7 +987,7 @@ func (s *Server) forward(name string, executes bool, call func() error) (any, er
 	err := call()
 	s.forwarding.Add(-1)
 	if err == nil {
-		s.observeLevel(contract.OriginCommand)
+		s.observeLevel(nil, contract.OriginCommand)
 		if executes {
 			s.invalidateScenes()
 		}

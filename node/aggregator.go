@@ -28,7 +28,12 @@ const Scope = "node"
 
 // Endpoint is what the Aggregator holds: anything that describes itself
 // as an [endpoint.Spec] — a device.Device, or any type with a Spec method
-// (ADR 0018 decision 4).
+// (ADR 0018 decision 4). Its StableKey, and what the key's String
+// returns, stay the same while the Aggregator holds it: the Aggregator
+// files the endpoint under that string at its Add — its device binding,
+// its endpoint number and the index of its keys — and a key that renders
+// otherwise later is not found under it. Its parts may change; a batch
+// judges them as they are at its end ([Batch]).
 type Endpoint interface {
 	Spec() endpoint.Spec
 }
@@ -165,6 +170,15 @@ type Aggregator struct {
 	// one the bridge refused: a refused topology changes no node state
 	// (review II, P10F-fsm-6405). a.mu guards it.
 	staged *stagedSnapshot
+	// idx is the index of the set's keys ([setIndex]); nil until a lookup
+	// builds it. a.mu guards it and indexBuilds, the times it was built
+	// (tests).
+	idx         *setIndex
+	indexBuilds int
+	// structure counts the moves of a part into or out of a device the
+	// node holds ([nodeHost.StructureMoved]); an index built before the
+	// last one is built again.
+	structure atomic.Uint64
 }
 
 // stagedSnapshot is the node state an assembled snapshot stands for:
@@ -307,8 +321,12 @@ func (a *Aggregator) findPartLocked(scope string) *partition {
 }
 
 // findLocked returns the partition and index of the endpoint with key, in
-// any partition; nil, -1 for none. a.mu is held.
+// any partition; nil, -1 for none. The index answers it ([setIndex]); a
+// set that holds one key twice is scanned. a.mu is held.
 func (a *Aggregator) findLocked(key string) (part *partition, idx int) {
+	if p, i, ok := a.indexLocked().find(key); ok {
+		return p, i
+	}
 	for _, p := range a.parts {
 		if i := slices.IndexFunc(p.eps, func(ep Endpoint) bool {
 			k, err := keyOf(ep.Spec())
@@ -354,6 +372,7 @@ func (a *Aggregator) RetirePartition(ctx context.Context, name string) error {
 			return fmt.Errorf("%w: %s holds %d", ErrPartitionNotEmpty, scope, len(p.eps))
 		}
 		a.parts = slices.Delete(a.parts, i, i+1)
+		a.dropIndexLocked()
 		break
 	}
 	if !slices.Contains(a.retired, scope) {
@@ -897,6 +916,7 @@ func (b *Batch) Add(ep Endpoint) error {
 		return err
 	}
 	a := b.a
+	read := a.structure.Load()
 	entries, err := a.n.checkSurface(ep)
 	if err != nil {
 		return err
@@ -920,13 +940,13 @@ func (b *Batch) Add(ep Endpoint) error {
 		b.pending = append(b.pending, pendingCall{kind: heldAdd, seq: b.nextSeq(), origins: origins, key: key, ep: ep, entries: entries})
 		return nil
 	}
-	return b.addLocked(b.nextSeq(), origins, key, ep, entries)
+	return b.addLocked(b.nextSeq(), origins, key, ep, entries, read)
 }
 
 // addLocked puts ep under key into the batch's partition: entries are
 // its surface, checked; a.mu is held.
 // seq is the Add's place in call order, origins the calls it comes from.
-func (b *Batch) addLocked(seq int, origins []callOrigin, key string, ep Endpoint, entries []surfaceEntry) error {
+func (b *Batch) addLocked(seq int, origins []callOrigin, key string, ep Endpoint, entries []surfaceEntry, read uint64) error {
 	a := b.a
 	// Withheld only once the set takes the key, and never for a key it
 	// serves (review II, R2-P6-store-2414).
@@ -938,7 +958,7 @@ func (b *Batch) addLocked(seq int, origins []callOrigin, key string, ep Endpoint
 		return err
 	}
 	part := a.partLocked(b.scope)
-	part.eps = append(part.eps, ep)
+	a.appendLocked(part, ep, entries, read)
 	a.touchLocked(key)
 	a.detachSetLocked(key, detach)
 	b.changed = true
@@ -978,6 +998,7 @@ func (b *Batch) Replace(key device.SourceKey, ep Endpoint) error {
 		return fmt.Errorf("%w: %s replaces %s", ErrKeyMismatch, newKey, key)
 	}
 	a := b.a
+	read := a.structure.Load()
 	entries, err := a.n.checkSurface(ep)
 	if err != nil {
 		return err
@@ -1015,14 +1036,14 @@ func (b *Batch) Replace(key device.SourceKey, ep Endpoint) error {
 		b.pending = append(b.pending, pendingCall{kind: heldReplace, seq: b.nextSeq(), origins: origins, key: newKey, ep: ep, entries: entries})
 		return nil
 	}
-	return b.replaceLocked(b.nextSeq(), origins, part, i, newKey, ep, entries)
+	return b.replaceLocked(b.nextSeq(), origins, part, i, newKey, ep, entries, read)
 }
 
 // replaceLocked puts ep in the place of the endpoint at i of part, under
 // key: entries are its surface, checked; a.mu is held.
 // seq is the Replace's place in call order, origins the calls it comes
 // from.
-func (b *Batch) replaceLocked(seq int, origins []callOrigin, part *partition, i int, newKey string, ep Endpoint, entries []surfaceEntry) error {
+func (b *Batch) replaceLocked(seq int, origins []callOrigin, part *partition, i int, newKey string, ep Endpoint, entries []surfaceEntry, read uint64) error {
 	a := b.a
 	if len(withheldKeys(entries)) > 0 {
 		return b.replaceWithheldLocked(origins, part, i, newKey, entries)
@@ -1036,7 +1057,7 @@ func (b *Batch) replaceLocked(seq int, origins []callOrigin, part *partition, i 
 		return err
 	}
 	t := takenCall{seq: seq, origins: origins, key: newKey, ep: ep, old: part.eps[i], oldDetach: old, oldAt: -1}
-	part.eps[i] = ep
+	a.setLocked(part, i, ep, entries, read)
 	a.touchLocked(newKey)
 	a.detachSetLocked(newKey, detach)
 	if old != nil {
@@ -1134,7 +1155,7 @@ func (b *Batch) Remove(key device.SourceKey) error {
 // the batch's reassembly; a.mu is held.
 func (b *Batch) dropLocked(part *partition, i int, key string) {
 	a := b.a
-	part.eps = slices.Delete(part.eps, i, i+1)
+	a.deleteLocked(part, i)
 	if d := a.detach[key]; d != nil {
 		b.detach = append(b.detach, d)
 	}
@@ -1300,6 +1321,7 @@ func (b *Batch) judgeLocked(t pendingCall) (blocked bool, err error) {
 	case heldForget:
 		return b.commitForgetLocked(t)
 	case heldAdd:
+		read := a.structure.Load()
 		entries, err := b.recheckLocked(t.ep)
 		if err != nil {
 			return false, err
@@ -1310,7 +1332,7 @@ func (b *Batch) judgeLocked(t pendingCall) (blocked bool, err error) {
 		if k, ok := a.servedOfLocked(entries, nil, -1); ok {
 			return true, fmt.Errorf("%w: %s", ErrDuplicateKey, k)
 		}
-		return false, b.addLocked(t.seq, t.origins, t.key, t.ep, entries)
+		return false, b.addLocked(t.seq, t.origins, t.key, t.ep, entries, read)
 	case heldReplace:
 		part, i := a.findLocked(t.key)
 		if part == nil || part.scope != b.scope {
@@ -1319,6 +1341,7 @@ func (b *Batch) judgeLocked(t pendingCall) (blocked bool, err error) {
 		if sameInstance(part.eps[i], t.ep) {
 			return false, nil
 		}
+		read := a.structure.Load()
 		entries, err := b.recheckLocked(t.ep)
 		if err != nil {
 			return false, err
@@ -1326,7 +1349,7 @@ func (b *Batch) judgeLocked(t pendingCall) (blocked bool, err error) {
 		if k, ok := a.servedOfLocked(entries, part, i); ok {
 			return true, fmt.Errorf("%w: %s", ErrDuplicateKey, k)
 		}
-		err = b.replaceLocked(t.seq, t.origins, part, i, t.key, t.ep, entries)
+		err = b.replaceLocked(t.seq, t.origins, part, i, t.key, t.ep, entries, read)
 		if err != nil && len(withheldKeys(entries)) > 0 {
 			// A declaration the level withholds took the replaced
 			// endpoint off the wire (replaceWithheldLocked): the call
@@ -1400,7 +1423,7 @@ func (b *Batch) refuseLateCollisionsLocked() []error {
 			b.detach = append(b.detach, d)
 		}
 		if t.old == nil {
-			part.eps = slices.Delete(part.eps, i, i+1)
+			a.deleteLocked(part, i)
 			a.detachSetLocked(t.key, nil)
 			// Its release goes too: the key's reservation stays.
 			for r := len(b.ops) - 1; r >= 0; r-- {
@@ -1420,7 +1443,7 @@ func (b *Batch) refuseLateCollisionsLocked() []error {
 			b.ops = append(b.ops, reservationOp{kind: opReserve, key: t.key, tree: tree, join: true, origins: t.origins})
 			continue
 		}
-		part.eps[i] = t.old
+		a.setLocked(part, i, t.old, nil, 0)
 		a.touchLocked(t.key)
 		a.detachSetLocked(t.key, t.oldDetach)
 		if t.oldAt >= 0 {
@@ -1486,11 +1509,20 @@ func (a *Aggregator) servedOfLocked(entries []surfaceEntry, part *partition, i i
 // (and its parts) left out, part nil: none. The endpoint left out is named
 // by its place, never compared, so an endpoint that cannot be compared is
 // judged as any other, and another endpoint of its type is not left out
-// with it (review II, R4-api-4703); a.mu is held.
+// with it (review II, R4-api-4703). The index answers for the endpoints
+// it holds ([setIndex]); a live one's Spec is read. a.mu is held.
 func (a *Aggregator) servesExceptAtLocked(key string, part *partition, i int) bool {
+	x := a.indexLocked()
+	if x.servesExceptAt(key, part, i) {
+		return true
+	}
+	if x.live == 0 {
+		return false
+	}
 	for _, p := range a.parts {
+		slots := x.partOf(p).slots
 		for j, ep := range p.eps {
-			if p == part && j == i {
+			if (p == part && j == i) || !slots[j].live {
 				continue
 			}
 			served := surfaceEntries(ep)

@@ -561,8 +561,9 @@ const unsecuredEntryLimit = 16
 // handshake, which is retransmitted after the handshake is over and paced
 // by the intervals the peer stated (clamped to an hour,
 // [sessionparams.MaxUnauthenticatedInterval], where they are adopted —
-// [handshakePeerTimingOf]); a CASE reply of a host that runs no reaper
-// ([PerExchangeCaseProvider.StartReaper]); and a PASE reply whose slot
+// [handshakePeerTimingOf]); a CASE reply the table evicted, whose
+// handshake's record then ends at a deadline counted from this lifetime
+// ([Bridge.sigma1BeganHandshake], [Bridge.sigma3Handled]); and a PASE reply whose slot
 // nobody takes over, since [pasePairingTimeout] is looked at by the next
 // PBKDFParamRequest only. The value is [pasePairingTimeout]'s — matter.js's
 // PASE_PAIRING_TIMEOUT (packages/protocol/src/session/pase/PaseServer.ts:33
@@ -1140,6 +1141,10 @@ type outboundTickResult struct {
 	// session its handshake installed before the peer acknowledged it
 	// ([outboundReliableTracker.trackUnsecuredInstalled]); zero for none.
 	Installed uint16
+	// LastInterval is, for an entry given up, the interval its last
+	// retransmission waited; zero otherwise. A CASE responder deducts it
+	// from its final wait ([Bridge.unsecuredReplyGivenUp]).
+	LastInterval time.Duration
 }
 
 // Tick walks every entry whose nextSendAt has elapsed: re-sends via
@@ -1192,7 +1197,7 @@ func (t *outboundReliableTracker) Tick(now time.Time, send func(net.Addr, []byte
 			if key.sessionID != 0 {
 				t.abandoned[key] = now.Add(now.Sub(p.trackedAt))
 			}
-			out = append(out, outboundTickResult{SessionID: key.sessionID, ExchangeID: p.exchangeID, Initiator: p.initiator, Counter: key.counter, Role: p.role, Err: mrp.ErrMaxRetransmissionsReached, Installed: p.installed})
+			out = append(out, outboundTickResult{SessionID: key.sessionID, ExchangeID: p.exchangeID, Initiator: p.initiator, Counter: key.counter, Role: p.role, Err: mrp.ErrMaxRetransmissionsReached, Installed: p.installed, LastInterval: p.interval})
 			continue
 		}
 		p.retries++

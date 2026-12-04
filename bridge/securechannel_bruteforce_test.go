@@ -106,7 +106,7 @@ func TestBridge_PaseFailures_BelowCapKeepsWindowOpen(t *testing.T) {
 }
 
 // TestBridge_PaseFailures_ResetGivesFreshBudget verifies that
-// resetPaseFailures (as called by AttachPaseHandler on a fresh
+// resetPaseFailures (as called by AttachPaseHandlerProvider on a fresh
 // acceptor) clears the counter, so a second run of paseMaxErrors-1
 // failures after a reset still does not revoke the window — two
 // sub-cap bursts around a reset must not sum past the cap.
@@ -200,7 +200,7 @@ func TestBridge_PaseLockedOutAtCap(t *testing.T) {
 		a := NewPaseAdapterWithFactory(newVerifierFactory(t, nil))
 		a.SetPBKDFParams(failureCountTestIterations, failureCountTestSalt(), 1)
 		a.randomSource = func() [spake2.PBKDFRandomSize]byte { return [spake2.PBKDFRandomSize]byte{0x11} }
-		b.attachPaseHandler(a)
+		b.attachSharedPaseHandler(a)
 
 		for range paseMaxErrors {
 			b.recordFailedAttempt(attemptPASEPairing)
@@ -221,7 +221,7 @@ func TestBridge_PaseLockedOutAtCap(t *testing.T) {
 		}
 
 		// A fresh acceptor (a new commissioning window) lifts the lock.
-		b.attachPaseHandler(a)
+		b.attachSharedPaseHandler(a)
 		if b.paseLockedOut() {
 			t.Fatal("paseLockedOut still true after a fresh acceptor was installed; the operator has no way back")
 		}
@@ -236,13 +236,13 @@ func TestBridge_PaseLockedOutAtCap(t *testing.T) {
 
 // TestBridge_PaseLockout_SurvivesInternalRestore pins that the lockout the
 // cap engages survives the RevokeWindow the cap itself runs. Production
-// windows carry a restore closure (the host's verifier installer
-// and ephemeral-provider wiring register one) that RevokeWindow runs
+// windows carry a restore closure (the host's verifier installer and
+// ephemeral-provider wiring register one) that RevokeWindow runs
 // synchronously and that re-attaches the configured PASE acceptor via
-// AttachPaseHandler — which calls resetPaseFailures. Without the guard, that
-// reset cleared paseLockoutUntil (and the streak) microseconds after
-// engagePaseLockout set them, so guessing continued at full rate with the
-// backoff stuck at 0.
+// AttachPaseHandlerProvider — which calls resetPaseFailures. Without the
+// guard, that reset cleared paseLockoutUntil (and the streak) microseconds
+// after engagePaseLockout set them, so guessing continued at full rate with
+// the backoff stuck at 0.
 //
 // The existing cap tests use a basic window (no restore closure), so they
 // never exercise the self-unlock. This one registers the production-shape
@@ -259,13 +259,13 @@ func TestBridge_PaseLockout_SurvivesInternalRestore(t *testing.T) {
 
 		// The configured acceptor the restore closure re-attaches — the shape
 		// of matter_verifier_installer.go's restore, which calls
-		// bridge.attachPaseHandler(configured) on window close.
+		// bridge.attachSharedPaseHandler(configured) on window close.
 		configured := NewPaseAdapterWithFactory(newVerifierFactory(t, nil))
 		configured.SetPBKDFParams(failureCountTestIterations, failureCountTestSalt(), 1)
-		b.attachPaseHandler(configured)
+		b.attachSharedPaseHandler(configured)
 
 		w := openedWindow(t, b)
-		if !w.setRestore(func() { b.attachPaseHandler(configured) }) {
+		if !w.setRestore(func() { b.attachSharedPaseHandler(configured) }) {
 			t.Fatal("setRestore: window unexpectedly closed")
 		}
 
@@ -305,7 +305,7 @@ func TestBridge_PaseInFlightSlotReleasedOnPake1Failure(t *testing.T) {
 		a := NewPaseAdapterWithFactory(newVerifierFactory(t, nil))
 		a.SetPBKDFParams(failureCountTestIterations, failureCountTestSalt(), 1)
 		a.randomSource = func() [spake2.PBKDFRandomSize]byte { return [spake2.PBKDFRandomSize]byte{0x11} }
-		b.attachPaseHandler(a)
+		b.attachSharedPaseHandler(a)
 
 		const firstExchange = uint16(11)
 		reqBytes := buildTestPBKDFParamRequest(t, bytes.Repeat([]byte{0x22}, spake2.PBKDFRandomSize))
@@ -398,7 +398,7 @@ func TestBridge_PaseLockoutBacksOffOnRepeatedCaps(t *testing.T) {
 
 		// Opening a pairing window (a fresh acceptor) clears both the refusal
 		// and the accumulated backoff.
-		b.attachPaseHandler(nil)
+		b.AttachPaseHandlerProvider(nil)
 		if b.paseLockedOut() {
 			t.Fatal("paseLockedOut still true after a fresh acceptor was installed; the operator has no way back")
 		}
@@ -469,7 +469,7 @@ func TestBridge_PaseInFlightSlotReleasedBeforePake3Reply(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		b, nw := newStartedBridgeNet(t)
-		b.attachPaseHandler(pake3ReplyHandler{})
+		b.attachSharedPaseHandler(pake3ReplyHandler{})
 		peer := memPeer(t, nw)
 		defer func() { _ = peer.Close() }()
 		src := peer.LocalAddr().(*net.UDPAddr)

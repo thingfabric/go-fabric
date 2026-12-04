@@ -1,0 +1,41 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (C) 2026 SukramJ.
+
+package sensing_test
+
+import (
+	"testing"
+
+	"thingfabric.dev/go-fabric/cluster/sensing"
+	def "thingfabric.dev/go-fabric/cluster/spec/ambientcontextsensing"
+	occdef "thingfabric.dev/go-fabric/cluster/spec/occupancysensing"
+	"thingfabric.dev/go-fabric/internal/paritytest"
+)
+
+// TestSetIsOneCommit: one host SetAttributes that changes several
+// attributes of a sensing server is one commit — the change listeners
+// hear one Change (F-db91886c-10).
+func TestSetIsOneCommit(t *testing.T) {
+	t.Parallel()
+	t.Run("OccupancySensing", func(t *testing.T) {
+		t.Parallel()
+		o, _ := newOcc(t, sensing.OccupancyConfig{
+			Clock: newFake(), Attributes: holdTimeAttrs, HoldTimeLimits: occLimits(1, 10, 1), HoldTime: ptr[uint16](5),
+		})
+		paritytest.SetIsOneCommit(t, "*sensing.Occupancy", o, map[uint32]any{
+			occdef.AttrOccupancy: occdef.OccupancyOccupied,
+			occdef.AttrHoldTime:  uint16(8),
+		})
+	})
+	t.Run("AmbientContextSensing", func(t *testing.T) {
+		t.Parallel()
+		c := newACS(t, sensing.AmbientContextConfig{
+			Features: sensing.FeatureHumanActivity, HoldTimeLimits: limits(10, 300, 20), HoldTime: ptr[uint16](20),
+			SimultaneousDetectionLimit: 3, AmbientContextTypeSupported: []sensing.SemanticTag{haFall}, Clock: newFake(),
+		})
+		paritytest.SetIsOneCommit(t, "*sensing.AmbientContext", c, map[uint32]any{
+			def.AttrHoldTime:                   uint16(30),
+			def.AttrSimultaneousDetectionLimit: uint8(4),
+		})
+	})
+}

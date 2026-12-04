@@ -5,10 +5,12 @@ package handshake
 
 import (
 	"context"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"log/slog"
 	"net"
+	"sync"
 	"time"
 
 	"thingfabric.dev/go-fabric/client/exchange"
@@ -298,6 +300,7 @@ func (c *caseClient) full(ctx context.Context, init *sigma.Initiator, sessionID 
 	// The keys are final once Sigma2 is processed
 	// (secure/sigma/initiator.go processSigma2 ends in the finished state).
 	res, _ := init.Result()
+	c.warnNonCanonicalSerial(ctx, res.PeerNOC)
 	// The peer's CATs from its NOC are the session's (CaseClient.ts:285,
 	// :355 at db021da0); a configured set is not applied (:396-404).
 	cats := res.PeerCATs
@@ -360,3 +363,63 @@ func (c *caseClient) full(ctx context.Context, init *sigma.Initiator, sessionID 
 }
 
 func ptr[T any](v T) *T { return &v }
+
+// warnNonCanonicalSerial warns when the peer's NOC — verified under our
+// fabric's root — has a serial that is not canonical DER
+// (mattercert.SerialNumberIsCanonical): a NOC issued by go-fabric's CA
+// before v0.34.0 with a certificate id of 128–255, … (issue 693). The
+// peer accepts it, and so does this module, but a CHIP-SDK node of the
+// same fabric rejects it. The NOC is not replaced here: updating a node's
+// NOC arms its fail-safe, so the host decides when
+// (commissioner.Commissioner.UpdateOperationalCertificate). The warning is
+// given once per node id and serial per process ([peerSerialWarnings]);
+// repeats are logged at Debug.
+// BD-Matter-CertSerialIsDERIntegerContent.
+func (c *caseClient) warnNonCanonicalSerial(ctx context.Context, noc []byte) {
+	if len(noc) == 0 {
+		return
+	}
+	cert, err := mattercert.Decode(noc)
+	if err != nil || mattercert.SerialNumberIsCanonical(cert.SerialNumber) {
+		return
+	}
+	serial := hex.EncodeToString(cert.SerialNumber)
+	level := slog.LevelDebug
+	if peerSerialWarnings.first(c.peer, serial) {
+		level = slog.LevelWarn
+	}
+	c.log.Log(ctx, level, "matter.controller.case.peer_noc_serial_not_canonical",
+		slog.Uint64("node_id", c.peer),
+		slog.String("serial", serial),
+		slog.String("action", "re-issue the node's NOC (UpdateOperationalCertificate); CHIP-SDK nodes reject this one"))
+}
+
+// peerSerialWarnings holds, for the process, the (node id, serial) pairs
+// [caseClient.warnNonCanonicalSerial] has warned about. [CASE] owns every
+// caseClient for the length of one handshake, so the state outlives them
+// here. It grows by one entry per node whose NOC has a non-canonical
+// serial.
+var peerSerialWarnings = &serialWarnings{seen: map[serialWarningKey]struct{}{}}
+
+type serialWarningKey struct {
+	node   uint64
+	serial string
+}
+
+type serialWarnings struct {
+	mu   sync.Mutex
+	seen map[serialWarningKey]struct{}
+}
+
+// first reports whether (node, serial) is seen for the first time, and
+// records it.
+func (w *serialWarnings) first(node uint64, serial string) bool {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	k := serialWarningKey{node, serial}
+	if _, ok := w.seen[k]; ok {
+		return false
+	}
+	w.seen[k] = struct{}{}
+	return true
+}

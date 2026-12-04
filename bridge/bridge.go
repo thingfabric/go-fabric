@@ -489,10 +489,8 @@ type Bridge struct {
 	// `examples/device-bridge-onoff/src/BridgedDevicesNode.ts`.
 	aggregatorClusters []contract.ClusterServer
 	sessions           SessionLookup
-	paseHandler        PaseHandler         // the noop handler, which refuses; only in-package tests wire another
-	paseProvider       PaseHandlerProvider // optional; wins over paseHandler when set
-	caseHandler        CaseHandler         // the noop handler, which refuses; only in-package tests wire another
-	caseProvider       CaseHandlerProvider // optional; wins over caseHandler when set
+	paseProvider       PaseHandlerProvider // optional; without one every PASE opcode is refused
+	caseProvider       CaseHandlerProvider // optional; without one every CASE opcode is refused
 	ackHandler         AckHandler
 	ackTracker         *mrp.AckTracker // optional; when set the pump goroutine runs
 	// diagEvents records the moments that explain a failed pairing.
@@ -643,11 +641,6 @@ type Bridge struct {
 	// for the oldest to lose its place past [maxCaseHandshakes]; guarded
 	// by mu.
 	sigma1Seq uint64
-	// caseHandlerGen counts the singleton CASE handlers attached (only
-	// in-package tests attach one): a Sigma1 judged across a swap is told
-	// from one the current handler judged ([Bridge.handleSigma1]); guarded
-	// by mu.
-	caseHandlerGen uint64
 
 	// reportCounterOwner maps the outbound-reliable MessageCounter of an
 	// ongoing report's last message ([reportCounterKey]) to what the
@@ -1033,8 +1026,6 @@ func New(snap Snapshotter, advertiser mdns.Advertiser, cfg Config, logger *slog.
 		logger:         logger.With(slog.String("subsystem", "matter.bridge")),
 		advertiser:     advertiser,
 		sessions:       noopSessionLookup{},
-		paseHandler:    noopPaseHandler{},
-		caseHandler:    noopCaseHandler{},
 		ackHandler:     noopAckHandler{},
 		groupMessaging: noopGroupMessaging{},
 		eventLog:       im.NewEventLog(),
@@ -2616,6 +2607,10 @@ func (b *Bridge) Stop(ctx context.Context) error {
 	// ColorControlServer.ts:1918-1923, IdentifyServer.ts:117-120) — not
 	// Node.stop (:193-196), which takes the node offline and disposes none.
 	b.reconcileQuiescers(b.Topology())
+
+	// A CASE handshake answered in the run is over with it: its record's
+	// deadline does not outlive Stop ([Bridge.endSigma1RecordsForStop]).
+	b.endSigma1RecordsForStop()
 
 	b.stopCommissioningWindow()
 

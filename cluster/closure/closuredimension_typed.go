@@ -10,6 +10,7 @@ import (
 
 	cd "thingfabric.dev/go-fabric/cluster/spec/closuredimension"
 	"thingfabric.dev/go-fabric/cluster/specserver"
+	"thingfabric.dev/go-fabric/internal/changetx"
 )
 
 // The typed server's optional interfaces: Handle ([specserver.SelfHeld]), Emit
@@ -31,7 +32,7 @@ var (
 // ([DimensionServer.SetLimitRange]). The other attributes are the
 // configuration's ([specserver.ErrNotHeld]).
 func (s *DimensionServer) SetAttributes(values map[uint32]any) error {
-	var apply []func() error
+	var apply []func(*changetx.Tx) error
 	for _, id := range slices.Sorted(maps.Keys(values)) {
 		v, err := s.CheckSet(id, values[id], nil)
 		if err != nil {
@@ -49,9 +50,9 @@ func (s *DimensionServer) SetAttributes(values map[uint32]any) error {
 				}
 			}
 			if id == cd.AttrCurrentState {
-				apply = append(apply, func() error { return s.SetCurrentState(st) })
+				apply = append(apply, func(tx *changetx.Tx) error { return s.setCurrentState(tx, st) })
 			} else {
-				apply = append(apply, func() error { return s.SetTargetState(st) })
+				apply = append(apply, func(tx *changetx.Tx) error { return s.setTargetState(tx, st) })
 			}
 		case cd.AttrUnitRange:
 			r, ok := optionalStruct[UnitRange](v)
@@ -61,7 +62,7 @@ func (s *DimensionServer) SetAttributes(values map[uint32]any) error {
 			if err := s.checkUnitRange(r); err != nil {
 				return err
 			}
-			apply = append(apply, func() error { return s.SetUnitRange(r) })
+			apply = append(apply, func(tx *changetx.Tx) error { return s.setUnitRange(tx, r) })
 		case cd.AttrLimitRange:
 			r, ok := structValue[LimitRange](v)
 			if !ok {
@@ -70,13 +71,17 @@ func (s *DimensionServer) SetAttributes(values map[uint32]any) error {
 			if err := s.checkLimitRange(r); err != nil {
 				return err
 			}
-			apply = append(apply, func() error { return s.SetLimitRange(r) })
+			apply = append(apply, func(tx *changetx.Tx) error { return s.setLimitRange(tx, r) })
 		default:
 			return fmt.Errorf("%w: closure: attribute 0x%04X is the configuration's", specserver.ErrNotHeld, id)
 		}
 	}
+	// One set, one commit: the setters collect in tx, told — and the
+	// DataVersion advanced — once when the set closes it (F-db91886c-10).
+	tx := changetx.Begin(&s.AttributeChanges)
+	defer tx.Close()
 	for _, fn := range apply {
-		if err := fn(); err != nil {
+		if err := fn(tx); err != nil {
 			return err
 		}
 	}

@@ -909,9 +909,11 @@ func (d *Device) composeLocked(parts []*Device, via deviceseam.Host, check func(
 			continue
 		}
 		// The move (packages/node/src/endpoint/Endpoint.ts:709-721 at db91886c): out of the former owner, then in.
+		var formerHost deviceseam.Host
 		if former != nil {
 			former.mu.Lock()
 			former.parts = slices.DeleteFunc(former.parts, func(x *Device) bool { return x == p })
+			formerHost = former.host
 			former.mu.Unlock()
 		}
 		p.owner.Store(d)
@@ -919,6 +921,14 @@ func (d *Device) composeLocked(parts []*Device, via deviceseam.Host, check func(
 		d.parts = append(d.parts, p)
 		h = d.host
 		d.mu.Unlock()
+		// A tree a node holds changed: its node reads the tree's keys
+		// again (deviceseam.Host.StructureMoved, issue #694).
+		if formerHost != nil {
+			formerHost.StructureMoved()
+		}
+		if h != nil && h != formerHost {
+			h.StructureMoved()
+		}
 		tree := p.treeLocked()
 		bound := p.hostOf() != nil
 		for _, x := range tree {

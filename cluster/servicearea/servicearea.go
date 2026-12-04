@@ -62,6 +62,7 @@ import (
 	"sync"
 	"sync/atomic"
 
+	"thingfabric.dev/go-fabric/internal/changetx"
 	"thingfabric.dev/go-fabric/internal/deepcopy"
 
 	"thingfabric.dev/go-fabric/clock"
@@ -494,11 +495,17 @@ func (s *Server) tracker() *cluster.DataVersionTracker {
 }
 
 // changed bumps the data version and reports attrIDs: a change a command
-// makes is the command's, any other the device's own.
-func (s *Server) changed(attrIDs ...uint32) {
-	s.tracker().Bump()
-	s.NotifyFrom(s.origin(), attrIDs...)
+// makes is the command's, any other the device's own. Inside a host set
+// (tx collects, internal/changetx) the version advances once, and the
+// listeners are told once, when the set closes tx; nil outside one.
+func (s *Server) changed(tx *changetx.Tx, attrIDs ...uint32) {
+	tx = changetx.Or(tx, &s.AttributeChanges)
+	tx.Before(s, s.bump)
+	tx.NotifyFrom(s.origin(), attrIDs...)
 }
+
+// bump advances the data version once.
+func (s *Server) bump() { s.tracker().Bump() }
 
 // reported is the wire report of a quieter attribute when its throttle
 // emits: the report listeners are told. The data version advanced, and the
@@ -683,7 +690,7 @@ func (s *Server) selectAreas(ctx context.Context, newAreas []uint32) (any, error
 		changed = append(changed, sa.AttrProgress)
 	}
 	s.mu.Unlock()
-	s.changed(changed...)
+	s.changed(nil, changed...)
 	return sa.SelectAreasResponse{Status: SelectAreasSuccess, StatusText: text}, nil
 }
 
@@ -719,7 +726,7 @@ func (s *Server) SetSupportedAreas(areas []Area) error {
 	}
 	s.areas = slices.Clone(areas)
 	s.mu.Unlock()
-	s.changed(sa.AttrSupportedAreas)
+	s.changed(nil, sa.AttrSupportedAreas)
 	return nil
 }
 
@@ -770,7 +777,7 @@ func (s *Server) SetSelectedAreas(ids []uint32) error {
 	}
 	s.selected = slices.Clone(ids)
 	s.mu.Unlock()
-	s.changed(sa.AttrSelectedAreas)
+	s.changed(nil, sa.AttrSelectedAreas)
 	return nil
 }
 
@@ -787,7 +794,7 @@ func (s *Server) SetCurrentArea(id *uint32) error {
 	}
 	s.current = clonePtr(id)
 	s.mu.Unlock()
-	s.changed(sa.AttrCurrentArea)
+	s.changed(nil, sa.AttrCurrentArea)
 	if id == nil && s.Serves(sa.AttrEstimatedEndTime) {
 		return s.SetEstimatedEndTime(nil)
 	}
@@ -801,6 +808,12 @@ func (s *Server) SetCurrentArea(id *uint32) error {
 // is reported per matter.js's shouldEmit: at once to or from null or 0 or
 // when it decreases, otherwise through the quiet throttle.
 func (s *Server) SetEstimatedEndTime(t *uint32) error {
+	return s.setEstimatedEndTime(nil, t)
+}
+
+// setEstimatedEndTime is [Server.SetEstimatedEndTime] as a part of the
+// host set tx collects (internal/changetx); nil outside one.
+func (s *Server) setEstimatedEndTime(tx *changetx.Tx, t *uint32) error {
 	if !s.Serves(sa.AttrEstimatedEndTime) {
 		return fmt.Errorf("%w: EstimatedEndTime is not served", ErrConfig)
 	}
@@ -813,11 +826,12 @@ func (s *Server) SetEstimatedEndTime(t *uint32) error {
 	s.endTime = clonePtr(t)
 	s.mu.Unlock()
 	now := old == nil || *old == 0 || t == nil || *t == 0 || *t < *old
-	s.tracker().Bump()
-	s.ChangedFrom(s.origin(), sa.AttrEstimatedEndTime)
+	tx = changetx.Or(tx, &s.AttributeChanges)
+	tx.Before(s, s.bump)
+	tx.ChangedFrom(s.origin(), sa.AttrEstimatedEndTime)
 	// Quieter reports at once for a change from or to null; "now" covers
 	// 0 and a decrease as well.
-	s.quiet.Changed(now, t == nil)
+	tx.After(func() { s.quiet.Changed(now, t == nil) })
 	return nil
 }
 
@@ -834,7 +848,7 @@ func (s *Server) SetProgress(progress []Progress) error {
 	}
 	s.progress = deepcopy.Each(progress)
 	s.mu.Unlock()
-	s.changed(sa.AttrProgress)
+	s.changed(nil, sa.AttrProgress)
 	return nil
 }
 
@@ -871,7 +885,7 @@ func (s *Server) removeAreaLocked(areaID uint32) []uint32 {
 // EstimatedEndTime reset a null CurrentArea brings.
 func (s *Server) report(changed []uint32) {
 	slices.Sort(changed)
-	s.changed(slices.Compact(changed)...)
+	s.changed(nil, slices.Compact(changed)...)
 	if slices.Contains(changed, sa.AttrCurrentArea) && s.Serves(sa.AttrEstimatedEndTime) {
 		_ = s.SetEstimatedEndTime(nil) // served: checked above
 	}

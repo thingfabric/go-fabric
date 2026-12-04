@@ -12,6 +12,7 @@ import (
 	"time"
 
 	lvldef "thingfabric.dev/go-fabric/cluster/spec/levelcontrol"
+	"thingfabric.dev/go-fabric/internal/changetx"
 
 	"thingfabric.dev/go-fabric/cluster/wire"
 
@@ -174,7 +175,7 @@ func (s *Server) applyLevel(changes []transition.Change) error {
 		}
 	}
 	s.forwarding.Add(-1)
-	s.observeLevel(contract.OriginCommand)
+	s.observeLevel(nil, contract.OriginCommand)
 	s.mu.Lock()
 	c := s.coupling
 	s.mu.Unlock()
@@ -199,7 +200,11 @@ func (s *Server) applyLevel(changes []transition.Change) error {
 // the host's own notifier is the wire's ([Server.OnMatterValueChanged]).
 // The server keeps no DataVersion: the dispatcher reports the endpoint's,
 // which the bridge advances for the changes reported here.
-func (s *Server) observeLevel(origin contract.Origin) {
+//
+// tx is the host set the change is a part of (internal/changetx), nil
+// outside one: inside one the change is told when the set closes tx, and
+// the throttle runs after it.
+func (s *Server) observeLevel(tx *changetx.Tx, origin contract.Origin) {
 	// The read and the compare-and-store are one step, so an older reading
 	// is never stored after a newer one (R2-P6-conc-1408): the host's
 	// notifier, the engine's step and a command observe concurrently.
@@ -214,10 +219,11 @@ func (s *Server) observeLevel(origin contract.Origin) {
 	if !changed {
 		return
 	}
-	s.changes.ChangedFrom(origin, AttrCurrentLevel)
+	tx = changetx.Or(tx, &s.changes)
+	tx.ChangedFrom(origin, AttrCurrentLevel)
 	if s.quiet != nil {
 		s.levelOrigin.Store(uint32(origin))
-		s.quiet.Changed(wasNull, !known)
+		tx.After(func() { s.quiet.Changed(wasNull, !known) })
 	}
 }
 
@@ -549,7 +555,7 @@ func (s *Server) couple(ctx context.Context, gen uint64, withOnOff bool, options
 		if err := s.onOff.SetOnOff(ctx, true); err != nil {
 			return c, fmt.Errorf("levelcontrol: switch on: %w", err)
 		}
-		s.observeLevel(contract.OriginCommand)
+		s.observeLevel(nil, contract.OriginCommand)
 	}
 	return c, nil
 }

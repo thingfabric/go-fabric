@@ -45,16 +45,48 @@ func TestSetAttributesStopsAtASetterThatRefuses(t *testing.T) {
 	t.Run("the error state", func(t *testing.T) {
 		t.Parallel()
 		srv := opServer(t)
-		// The phase list is applied first; its report is where the
-		// cluster's error states go away.
-		srv.OnAttributeChange(func(contract.Change) { srv.v.errors = &spec.Enum{} })
+		// One set, one commit (F-db91886c-10): a listener is told once the
+		// whole set is applied, so one that removes the cluster's error
+		// states on the phase list's report no longer runs between the
+		// phase list and the error, and the set is applied whole.
+		var told [][]uint32
+		srv.OnAttributeChange(func(c contract.Change) {
+			told = append(told, c.Attributes)
+			srv.v.errors = &spec.Enum{}
+		})
 		err := srv.SetAttributes(map[uint32]any{
 			opdef.AttrPhaseList: []string{"rinse"}, opdef.AttrCurrentPhase: uint8(0), opdef.AttrOperationalError: failure,
 		})
-		if !errors.Is(err, ErrUnknownError) {
-			t.Errorf("SetAttributes = %v, want ErrUnknownError", err)
+		if err != nil {
+			t.Errorf("SetAttributes = %v, want the whole set applied", err)
+		}
+		if len(told) != 1 || !slices.Contains(told[0], opdef.AttrOperationalError) {
+			t.Errorf("listener told %v, want one change naming OperationalError", told)
 		}
 	})
+
+	// The server moved between the check and the commit: each setter
+	// refuses, and the Set reports it.
+	moved := []struct {
+		name string
+		move func(*Server)
+		set  map[uint32]any
+		want error
+	}{
+		{"the phase list", func(s *Server) { s.currentPhase = ptrTo(uint8(5)) }, map[uint32]any{opdef.AttrPhaseList: []string{"a", "b"}}, ErrCurrentPhase},
+		{"the current phase", func(s *Server) { s.phases = nil }, map[uint32]any{opdef.AttrCurrentPhase: uint8(0)}, ErrCurrentPhase},
+		{"the error state", func(s *Server) { s.v.errors = &spec.Enum{} }, map[uint32]any{opdef.AttrOperationalError: failure, opdef.AttrOperationalState: uint8(StateError)}, ErrUnknownError},
+	}
+	for _, c := range moved {
+		t.Run("moved under "+c.name, func(t *testing.T) {
+			t.Parallel()
+			srv := opServer(t)
+			srv.checkedForTests = func() { srv.mu.Lock(); c.move(srv); srv.mu.Unlock() }
+			if err := srv.SetAttributes(c.set); !errors.Is(err, c.want) {
+				t.Errorf("SetAttributes = %v, want %v", err, c.want)
+			}
+		})
+	}
 
 	t.Run("the operational state", func(t *testing.T) {
 		t.Parallel()
@@ -188,3 +220,5 @@ func TestStringsOf(t *testing.T) {
 		t.Error("an array was accepted")
 	}
 }
+
+func ptrTo[T any](v T) *T { return &v }

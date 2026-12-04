@@ -46,6 +46,7 @@ func init() {
 		defer composeMu.Unlock()
 		fn()
 	}
+	deviceseam.OwnSpec = ownSpec
 	deviceseam.Attach = func(ep any, h deviceseam.Host) (func(), bool, error) {
 		owner, ok := ep.(interface{ base() *Device })
 		if !ok {

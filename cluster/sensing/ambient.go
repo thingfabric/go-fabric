@@ -13,7 +13,9 @@ import (
 	"sync"
 	"time"
 
+	"thingfabric.dev/go-fabric/internal/changetx"
 	"thingfabric.dev/go-fabric/internal/deepcopy"
+	"thingfabric.dev/go-fabric/internal/specseam"
 
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -582,6 +584,13 @@ var errStale = errors.New("sensing: stale")
 // timer (chip's UpdateEventTimeout, :649-681) and then reports the
 // attributes that changed and emits the events fn collected, in order.
 func (c *AmbientContext) mutate(fn func(st *acState, events *[]event) error) error {
+	return c.mutateIn(nil, fn)
+}
+
+// mutateIn is [AmbientContext.mutate] as a part of the host set tx
+// collects (internal/changetx): the stores are told when the set closes
+// tx.
+func (c *AmbientContext) mutateIn(tx *changetx.Tx, fn func(st *acState, events *[]event) error) error {
 	c.mu.Lock()
 	before := c.st
 	next := c.st.clone()
@@ -604,9 +613,9 @@ func (c *AmbientContext) mutate(fn func(st *acState, events *[]event) error) err
 	stored := c.storedValues(next)
 	c.mu.Unlock()
 
-	_ = c.srv.SetAttributes(stored) // equal values report nothing
+	_ = specseam.SetAttributesIn(c.srv, tx, contract.OriginHostSet, stored) // equal values report nothing
 	if len(marked) > 0 {
-		_ = c.srv.MarkChanged(marked...)
+		_ = specseam.MarkChangedIn(c.srv, tx, marked...)
 	}
 	for _, e := range events {
 		if c.Emits(e.id) {
@@ -814,7 +823,11 @@ func (c *AmbientContext) SetAttributes(values map[uint32]any) error {
 			return fmt.Errorf("%w: sensing: AmbientContextSensing 0x%04X is the server's", specserver.ErrNotHeld, id)
 		}
 	}
-	return c.mutate(func(st *acState, _ *[]event) error {
+	// One set, one commit: the stores collect in tx, told once when the
+	// set closes it (F-db91886c-10).
+	tx := specseam.Begin(c.srv)
+	defer tx.Close()
+	return c.mutateIn(tx, func(st *acState, _ *[]event) error {
 		for _, id := range []uint32{
 			def.AttrHoldTimeLimits, def.AttrHoldTime, def.AttrAmbientContextTypeSupported,
 			def.AttrObjectCountConfig, def.AttrSimultaneousDetectionLimit, def.AttrPredictedActivity,

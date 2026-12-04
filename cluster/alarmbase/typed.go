@@ -10,6 +10,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/specseam"
 )
 
 // The typed server's optional interfaces: Handle, Emit and SetBeforeWrite
@@ -70,18 +71,22 @@ func (s *Server) SetAttributes(values map[uint32]any) error {
 	}
 	// The thresholds first, all or nothing in the store; Mask and State,
 	// checked above under the queue, cannot be refused after them.
+	// One set, one commit: the setters collect in tx, told once when the
+	// set closes it (F-db91886c-10).
+	tx := specseam.Begin(s.srv)
+	defer tx.Close()
 	if len(thresholds) > 0 {
-		if err := s.SetThresholds(thresholds); err != nil {
+		if err := s.setThresholds(tx, thresholds); err != nil {
 			return err
 		}
 	}
 	if setMask {
-		if err := s.setMask(contract.OriginHostSet, mask); err != nil {
+		if err := s.setMask(tx, contract.OriginHostSet, mask); err != nil {
 			return err
 		}
 	}
 	if setState {
-		return s.setState(contract.OriginHostSet, state, false)
+		return s.setState(tx, contract.OriginHostSet, state, false)
 	}
 	return nil
 }

@@ -53,6 +53,10 @@ func TestAddPartMovesThePart(t *testing.T) {
 	if _, ok := p.EndpointNumber(); ok {
 		t.Error("the moved part still answers through the former owner's node")
 	}
+	// The former owner's node is told its tree moved (issue #694).
+	if m1, m2 := h1.moved.Load(), h2.moved.Load(); m1 != 1 || m2 != 0 {
+		t.Errorf("StructureMoved after the move out: first node %d, second %d, want 1, 0", m1, m2)
+	}
 	detachB, _, err := deviceseam.Attach(b, h2)
 	if err != nil {
 		t.Fatalf("attach the new owner: %v", err)
@@ -66,6 +70,10 @@ func TestAddPartMovesThePart(t *testing.T) {
 	}
 	if n, ok := p.EndpointNumber(); !ok || n != 3 {
 		t.Errorf("the part moved back: %d, %v", n, ok)
+	}
+	// Both nodes are told: the former owner's and the new owner's.
+	if m1, m2 := h1.moved.Load(), h2.moved.Load(); m1 != 2 || m2 != 1 {
+		t.Errorf("StructureMoved after the move back: first node %d, second %d, want 2, 1", m1, m2)
 	}
 	detachB()
 	if n, ok := p.EndpointNumber(); !ok || n != 3 {

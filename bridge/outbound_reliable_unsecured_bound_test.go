@@ -204,7 +204,7 @@ func TestUnsecuredRetransmitEntriesEndWithTheirHandshake(t *testing.T) {
 		t.Parallel()
 		inBubble(t, func(t *testing.T) {
 			r := newUnsecuredRig(t)
-			r.b.attachCaseHandler(sigma2ThenSuccessHandler{})
+			r.b.attachSharedCaseHandler(sigma2ThenSuccessHandler{})
 			hdr, proto := r.request(mrp.SCOpcodeSigma1, 0x5007)
 			if err := r.b.dispatchSecureChannel(r.peer.LocalAddr(), hdr, proto, []byte{0x15, 0x18}); err != nil {
 				t.Fatalf("Sigma1: %v", err)
@@ -225,7 +225,7 @@ func TestUnsecuredRetransmitEntriesEndWithTheirHandshake(t *testing.T) {
 		inBubble(t, func(t *testing.T) {
 			r := newUnsecuredRig(t)
 			// [CaseAdapter] hands a refusal back as a reply, not as an error.
-			r.b.attachCaseHandler(sigma2ThenRefusalHandler{})
+			r.b.attachSharedCaseHandler(sigma2ThenRefusalHandler{})
 			hdr, proto := r.request(mrp.SCOpcodeSigma1, 0x5008)
 			if err := r.b.dispatchSecureChannel(r.peer.LocalAddr(), hdr, proto, []byte{0x15, 0x18}); err != nil {
 				t.Fatalf("Sigma1: %v", err)

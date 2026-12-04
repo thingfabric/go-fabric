@@ -254,7 +254,7 @@ func (s *Server) followOnOff(n contract.AttributeChangeNotifier) {
 		}
 		if onLevel, known := s.held.OnLevel(); known {
 			s.held.setLevel(&onLevel)
-			s.observeLevel(c.Origin)
+			s.observeLevel(nil, c.Origin)
 		}
 	})
 }

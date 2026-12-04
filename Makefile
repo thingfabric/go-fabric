@@ -178,8 +178,10 @@ bench: ## run every benchmark at $(BENCHTIME)
 	$(GO) test -run '^$$' -bench . -benchtime $(BENCHTIME) ./...
 
 .PHONY: bench-smoke
-bench-smoke: ## run every benchmark for $(BENCH_SMOKE_TIME) iterations — a build-and-run check, not a measurement
-	$(GO) test -run '^$$' -bench . -benchtime $(BENCH_SMOKE_TIME) ./...
+bench-smoke: ## run every benchmark for $(BENCH_SMOKE_TIME) iterations in -short mode — a build-and-run check, not a measurement
+	@# -short: a benchmark that sweeps sizes registers its smallest only
+	@# (node's BenchmarkAggregatorBatchDeclare).
+	$(GO) test -short -run '^$$' -bench . -benchtime $(BENCH_SMOKE_TIME) ./...
 
 .PHONY: fuzz
 fuzz: ## run every fuzz target for $(FUZZTIME) executions as a smoke test

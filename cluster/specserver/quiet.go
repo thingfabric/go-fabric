@@ -9,6 +9,7 @@ import (
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/changetx"
 )
 
 // quietAttr is the report throttle of one quieter ("Q") attribute a
@@ -73,6 +74,15 @@ func (s *Server) quietReport(attrID uint32, qa *quietAttr) {
 // refused ([ErrNotServed]), one without the Q quality too
 // ([ErrNotReportable]: [Server.MarkChanged] reports it).
 func (s *Server) MarkQuietChanged(attrID uint32) error {
+	return s.markQuietChanged(nil, attrID)
+}
+
+// markQuietChanged is [Server.MarkQuietChanged] inside tx, when it
+// collects for this server (internal/changetx): the change listeners learn
+// of the change when the host set closes tx, and the throttle runs after
+// them. Reached from outside the package through
+// internal/specseam.MarkQuietChangedIn.
+func (s *Server) markQuietChanged(tx *changetx.Tx, attrID uint32) error {
 	if !s.Serves(attrID) {
 		return fmt.Errorf("%w: %s cannot report 0x%04X, which is not an attribute it supports", ErrNotServed, s.def.Name, attrID)
 	}
@@ -97,6 +107,11 @@ func (s *Server) MarkQuietChanged(attrID uint32) error {
 		return nil
 	}
 	s.mu.Unlock()
+	if tx.Collects(&s.changes) {
+		tx.ChangedFrom(contract.OriginHostSet, attrID)
+		tx.After(func() { qa.q.Changed(wasNull, v == nil) })
+		return nil
+	}
 	notify()
 	return nil
 }

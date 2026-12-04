@@ -25,6 +25,14 @@ import (
 // with a quieter ("Q") attribute tells the change listeners of its every
 // change with [AttributeChanges.ChangedFrom] and the report listeners
 // when its [Quieter] emits, with [AttributeChanges.ReportFrom].
+//
+// A server whose one host set notifies more than once — a plain attribute
+// and a quieter one, or a stored and a derived one — collects the set's
+// notifications in a call-scoped collector its SetAttributes makes and
+// hands to its setters (internal/changetx), which tells them here once,
+// as one [contract.Change], when the set closes it; the bridge then
+// advances the cluster's DataVersion once for the set. Every other
+// notification is told at once.
 type AttributeChanges struct {
 	// mu guards next, listeners and reporters.
 	mu        sync.Mutex

@@ -12,6 +12,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/changetx"
 )
 
 // The typed server's optional interfaces ([specserver.AttributeSetter],
@@ -94,12 +95,18 @@ func (s *Server) SetAttributes(values map[uint32]any) error {
 			}
 		}
 	}
+	// One set, one commit: the plain attributes and CurrentLevel collect in
+	// tx and reach the listeners as one change when the set closes it, so
+	// the bridge advances the DataVersion once (F-db91886c-10).
+	// CurrentLevel's report still waits for its throttle.
+	tx := changetx.Begin(&s.changes)
+	defer tx.Close()
 	if len(changed) > 0 {
-		s.changes.NotifyFrom(contract.OriginHostSet, changed...)
+		tx.NotifyFrom(contract.OriginHostSet, changed...)
 	}
 	if level {
 		// the one place CurrentLevel is reported
-		s.observeLevel(contract.OriginHostSet)
+		s.observeLevel(tx, contract.OriginHostSet)
 	}
 	return nil
 }

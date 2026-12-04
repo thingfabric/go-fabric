@@ -14,6 +14,7 @@ import (
 	"math"
 	"slices"
 
+	"thingfabric.dev/go-fabric/internal/changetx"
 	"thingfabric.dev/go-fabric/internal/deepcopy"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -357,7 +358,7 @@ func (s *ThermostatServer) savePresets(ctx context.Context, presets []Preset, ac
 // stored schedule names cannot be removed (#validatePresetCommit,
 // ThermostatServer.ts:2032-2080; its schedules half :2048-2065 at b25ed960); an atomic commit checked
 // that against its own unit's schedules before (atomicChanged).
-func (s *ThermostatServer) applyPresets(ctx context.Context, presets []Preset, local bool) error {
+func (s *ThermostatServer) applyPresets(ctx context.Context, tx *changetx.Tx, presets []Preset, local bool) error {
 	s.lockPersist()
 	defer s.unlockPersist()
 	s.mu.RLock()
@@ -387,7 +388,7 @@ func (s *ThermostatServer) applyPresets(ctx context.Context, presets []Preset, l
 	s.mu.Unlock()
 	// Presets is computed from persistedPresets, whose change announces it
 	// (#handlePersistedPresetsChanged, ThermostatServer.ts:1508-1510).
-	s.changes.NotifyFrom(contract.OriginFrom(ctx), tdef.AttrPresets)
+	changetx.Or(tx, &s.changes).NotifyFrom(contract.OriginFrom(ctx), tdef.AttrPresets)
 	return nil
 }
 
@@ -399,7 +400,7 @@ func (s *ThermostatServer) applyPresets(ctx context.Context, presets []Preset, l
 // the Presets setter stores for a command (:1687-1690,
 // AtomicWriteHandler.ts:299). The caller holds s.op.
 func (s *ThermostatServer) commitPresets(ctx context.Context, staged []Preset) error {
-	return s.applyPresets(ctx, deepcopy.Each(staged), false)
+	return s.applyPresets(ctx, nil, deepcopy.Each(staged), false)
 }
 
 // SetPresets is a local write of the Presets attribute — matter.js
@@ -412,15 +413,21 @@ func (s *ThermostatServer) commitPresets(ctx context.Context, staged []Preset) e
 // the result is saved to the [PresetStore] and announced. The error is the
 // refusal, with its IM status. presets is not modified.
 func (s *ThermostatServer) SetPresets(ctx context.Context, presets []Preset) error {
+	return s.setPresets(ctx, nil, presets)
+}
+
+// setPresets is [ThermostatServer.SetPresets] as a part of the host set tx collects
+// (internal/changetx); nil outside one.
+func (s *ThermostatServer) setPresets(ctx context.Context, tx *changetx.Tx, presets []Preset) error {
 	if s.features&ThermostatFeaturePRES == 0 {
 		return spec.Errorf(im.StatusUnsupportedAttribute, "thermo: Presets needs the Presets feature")
 	}
 	s.op.Lock()
 	defer s.op.Unlock()
-	if err := s.applyPresets(ctx, deepcopy.Each(presets), true); err != nil {
+	if err := s.applyPresets(ctx, tx, deepcopy.Each(presets), true); err != nil {
 		return err
 	}
-	s.reevaluateOnPresetsChange(ctx)
+	s.reevaluateOnPresetsChange(ctx, tx)
 	return nil
 }
 
@@ -443,6 +450,12 @@ func (s *ThermostatServer) ActivePresetHandle() []byte {
 // local state change in matter.js, held to the attribute's "max 16" and
 // nothing else; it is saved and announced.
 func (s *ThermostatServer) SetActivePresetHandle(ctx context.Context, handle []byte) error {
+	return s.setActivePresetHandle(ctx, nil, handle)
+}
+
+// setActivePresetHandle is [ThermostatServer.SetActivePresetHandle] as a part of the host set tx collects
+// (internal/changetx); nil outside one.
+func (s *ThermostatServer) setActivePresetHandle(ctx context.Context, tx *changetx.Tx, handle []byte) error {
 	if s.features&ThermostatFeaturePRES == 0 {
 		return spec.Errorf(im.StatusUnsupportedAttribute, "thermo: ActivePresetHandle needs the Presets feature")
 	}
@@ -453,9 +466,9 @@ func (s *ThermostatServer) SetActivePresetHandle(ctx context.Context, handle []b
 	}
 	s.op.Lock()
 	defer s.op.Unlock()
-	reevaluate, err := s.storeActiveHandle(ctx, bytes.Clone(handle))
+	reevaluate, err := s.storeActiveHandle(ctx, tx, bytes.Clone(handle))
 	if reevaluate {
-		s.reevaluateSuggestions(ctx)
+		s.reevaluateSuggestions(ctx, tx)
 	}
 	return err
 }
@@ -491,8 +504,8 @@ func (s *ThermostatServer) ActivatePreset(ctx context.Context, handle []byte) er
 // reports whether the change started or ended a thermostat suggestion's
 // override (trackOverrideLocked): the caller then re-evaluates the
 // suggestions, once it holds no persist. The caller holds s.op.
-func (s *ThermostatServer) storeActiveHandle(ctx context.Context, handle []byte) (reevaluate bool, err error) {
-	previous, changed, reevaluate, err := s.saveActiveHandle(ctx, handle)
+func (s *ThermostatServer) storeActiveHandle(ctx context.Context, tx *changetx.Tx, handle []byte) (reevaluate bool, err error) {
+	previous, changed, reevaluate, err := s.saveActiveHandle(ctx, tx, handle)
 	if changed {
 		s.emitActivePresetChange(ctx, previous, handle)
 	}
@@ -501,7 +514,7 @@ func (s *ThermostatServer) storeActiveHandle(ctx context.Context, handle []byte)
 
 // saveActiveHandle is storeActiveHandle under persist, without the
 // event: it reports the handle before and whether it changed.
-func (s *ThermostatServer) saveActiveHandle(ctx context.Context, handle []byte) (previous []byte, changed, reevaluate bool, err error) {
+func (s *ThermostatServer) saveActiveHandle(ctx context.Context, tx *changetx.Tx, handle []byte) (previous []byte, changed, reevaluate bool, err error) {
 	s.lockPersist()
 	defer s.unlockPersist()
 	s.mu.RLock()
@@ -519,7 +532,7 @@ func (s *ThermostatServer) saveActiveHandle(ctx context.Context, handle []byte) 
 	s.activePresetHandle = handle
 	reevaluate = s.trackOverrideLocked(handle, false)
 	s.mu.Unlock()
-	s.changes.NotifyFrom(contract.OriginFrom(ctx), tdef.AttrActivePresetHandle)
+	changetx.Or(tx, &s.changes).NotifyFrom(contract.OriginFrom(ctx), tdef.AttrActivePresetHandle)
 	return previous, true, reevaluate, nil
 }
 
@@ -533,7 +546,7 @@ func (s *ThermostatServer) saveActiveHandle(ctx context.Context, handle []byte) 
 // reports whether the cleared handle started a thermostat suggestion's
 // override (trackOverrideLocked): the caller re-evaluates the suggestions
 // then — at once when it holds s.op, else scheduled.
-func (s *ThermostatServer) clearActivePresetOnDirectWrite(ctx context.Context, unoccupied bool) (reevaluate bool) {
+func (s *ThermostatServer) clearActivePresetOnDirectWrite(ctx context.Context, tx *changetx.Tx, unoccupied bool) (reevaluate bool) {
 	if s.features&ThermostatFeaturePRES == 0 {
 		return false
 	}
@@ -570,7 +583,7 @@ func (s *ThermostatServer) clearActivePresetOnDirectWrite(ctx context.Context, u
 	if err != nil {
 		s.logger().Warn("matter.thermostat.active_preset_not_saved", slog.String("reason", err.Error()))
 	}
-	s.changes.NotifyFrom(contract.OriginFrom(ctx), tdef.AttrActivePresetHandle)
+	changetx.Or(tx, &s.changes).NotifyFrom(contract.OriginFrom(ctx), tdef.AttrActivePresetHandle)
 	// The cleared handle is a change of ActivePresetHandle: its event.
 	s.emitActivePresetChange(ctx, previous, nil)
 	return reevaluate
@@ -668,12 +681,12 @@ func (s *ThermostatServer) activatePreset(ctx context.Context, handle []byte) er
 	// storeActiveHandle emits ActivePresetChange when the handle changed,
 	// none for the handle that stays (ThermostatEventsTest.ts:474-483 at
 	// b25ed960, "generates no event when the handle stays").
-	reevaluate, err := s.storeActiveHandle(ctx, handle)
+	reevaluate, err := s.storeActiveHandle(ctx, nil, handle)
 	if err != nil {
 		return err
 	}
 	if reevaluate {
-		s.reevaluateSuggestions(ctx)
+		s.reevaluateSuggestions(ctx, nil)
 	}
 	return nil
 }

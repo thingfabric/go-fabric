@@ -6,11 +6,9 @@ package jointfabric
 import (
 	"bytes"
 	"crypto/ecdsa"
-	"crypto/sha256"
 	"crypto/x509"
 	"errors"
 	"fmt"
-	"math/big"
 
 	"thingfabric.dev/go-fabric/secure/mattercert"
 )
@@ -52,16 +50,11 @@ func verifyICACChain(rcacTLV, icacTLV []byte) error {
 	if err != nil {
 		return fmt.Errorf("%w: %w", errICACChain, err)
 	}
-	tbs, err := mattercert.TBSToDER(icac)
-	if err != nil {
-		return fmt.Errorf("%w: %w", errICACChain, err)
-	}
-	if len(icac.Signature) != 64 {
-		return fmt.Errorf("%w: signature", errICACChain)
-	}
-	digest := sha256.Sum256(tbs)
-	if !ecdsa.Verify(key, digest[:], new(big.Int).SetBytes(icac.Signature[:32]), new(big.Int).SetBytes(icac.Signature[32:])) {
-		return fmt.Errorf("%w: signature", errICACChain)
+	// The signature check of every other chain in this module: the TBS
+	// with the serial verbatim, a non-canonical serial also in matter.js's
+	// form (BD-Matter-CertSerialIsDERIntegerContent).
+	if err := mattercert.VerifySignature(icac, key); err != nil {
+		return fmt.Errorf("%w: signature: %w", errICACChain, err)
 	}
 	return nil
 }

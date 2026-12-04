@@ -110,7 +110,7 @@ var areaKeys = []string{
 	"reestablished", "registered", "reports", "req_paths", "request_id",
 	"requirement", "resp", "responder", "response_type", "responses",
 	"result", "resumed", "retained", "retransmission", "retry", "retry_in", "retry_limit",
-	"role", "running", "schedule_handle", "scope", "send_failures", "send_interval", "served", "served_as", "service",
+	"role", "running", "schedule_handle", "scope", "send_failures", "send_interval", "serial", "served", "served_as", "service",
 	"sessions", "since_last_restart", "skid", "source", "source_endpoint",
 	"source_node_id", "ssid", "stack", "stage", "state", "status_code",
 	// client/discovery sessions and the DCL vendor info (brief 27-A).

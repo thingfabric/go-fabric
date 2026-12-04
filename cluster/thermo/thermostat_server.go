@@ -948,7 +948,7 @@ func (s *ThermostatServer) setInboundSetpoint(heat bool, v int16) {
 	// active preset (ThermostatServer.ts:764-789, :1203-1220 at b25ed960);
 	// changed is empty unless the written setpoint itself moved, so a
 	// companion the reconcile moved never ends it on its own.
-	if len(changed) > 0 && s.clearActivePresetOnDirectWrite(context.Background(), false) {
+	if len(changed) > 0 && s.clearActivePresetOnDirectWrite(context.Background(), nil, false) {
 		s.scheduleSuggestionReevaluation()
 	}
 }
@@ -1331,7 +1331,7 @@ func (s *ThermostatServer) writeHold(ctx context.Context, v uint8) (changed bool
 	s.mu.Unlock()
 	s.changes.NotifyFrom(contract.OriginControllerWrite, thermoAttrTemperatureSetpointHold)
 	// A hold keeps the thermostat off its current suggestion (suggestions.go).
-	s.reevaluateSuggestions(contract.WithOrigin(ctx, contract.OriginControllerWrite))
+	s.reevaluateSuggestions(contract.WithOrigin(ctx, contract.OriginControllerWrite), nil)
 	return true, nil
 }
 
@@ -1407,8 +1407,8 @@ func (s *ThermostatServer) writeSetpoint(ctx context.Context, attrID uint32, v i
 		changed := s.commitSetpoints(st)
 		s.mu.Unlock()
 		s.flushSetpointEvents(ctx)
-		if !t.limit && s.clearActivePresetOnDirectWrite(ctx, t.unoccu) {
-			s.reevaluateSuggestions(ctx)
+		if !t.limit && s.clearActivePresetOnDirectWrite(ctx, nil, t.unoccu) {
+			s.reevaluateSuggestions(ctx, nil)
 		}
 		// A setpoint the limit's reconcile moved keeps the active preset:
 		// it only moved to keep the limits or the deadband. Mirrors
@@ -1462,8 +1462,8 @@ func (s *ThermostatServer) writeSetpoint(ctx context.Context, attrID uint32, v i
 	changed := s.commitSetpoints(next)
 	s.mu.Unlock()
 	s.flushSetpointEvents(ctx)
-	if s.clearActivePresetOnDirectWrite(ctx, t.unoccu) {
-		s.reevaluateSuggestions(ctx)
+	if s.clearActivePresetOnDirectWrite(ctx, nil, t.unoccu) {
+		s.reevaluateSuggestions(ctx, nil)
 	}
 	return changed, nil
 }

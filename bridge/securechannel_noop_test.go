@@ -7,8 +7,12 @@ package bridge
 // resolveCaseHandler. Lives in package bridge to access unexported types.
 
 import (
+	"crypto/sha256"
 	"errors"
 	"testing"
+	"time"
+
+	"thingfabric.dev/go-fabric/transport/mrp"
 )
 
 // ─── noopPaseHandler ──────────────────────────────────────────────────────────
@@ -71,25 +75,20 @@ func TestNoopCaseHandler_ProcessSigma2Resume(t *testing.T) {
 
 // ─── resolveCaseHandler ───────────────────────────────────────────────────────
 
-func TestResolveCaseHandler_NoProvider_ReturnsSingleton(t *testing.T) {
+func TestResolveCaseHandler_NoProvider_ReturnsNoop(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		b := newStartedBridge(t)
-		singleton := &recordingCaseHandler{}
-		b.attachCaseHandler(singleton)
-		h := b.resolveCaseHandler(onExchange(1))
-		if h != singleton {
-			t.Errorf("expected singleton, got %T", h)
+		if h := b.resolveCaseHandler(onExchange(1)); h != (noopCaseHandler{}) {
+			t.Errorf("expected the noop handler, got %T", h)
 		}
 	})
 }
 
-func TestResolveCaseHandler_ProviderOverridesSingleton(t *testing.T) {
+func TestResolveCaseHandler_ProviderAnswers(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		b := newStartedBridge(t)
-		singleton := &recordingCaseHandler{}
-		b.attachCaseHandler(singleton)
 		fromProvider := &recordingCaseHandler{}
 		b.AttachCaseHandlerProvider(func(_ HandshakeKey) CaseHandler { return fromProvider })
 		h := b.resolveCaseHandler(onExchange(1))
@@ -99,16 +98,97 @@ func TestResolveCaseHandler_ProviderOverridesSingleton(t *testing.T) {
 	})
 }
 
-func TestResolveCaseHandler_ProviderReturningNilFallsBack(t *testing.T) {
+func TestResolveCaseHandler_ProviderReturningNilReturnsNoop(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		b := newStartedBridge(t)
-		singleton := &recordingCaseHandler{}
-		b.attachCaseHandler(singleton)
 		b.AttachCaseHandlerProvider(func(_ HandshakeKey) CaseHandler { return nil })
-		h := b.resolveCaseHandler(onExchange(1))
-		if h != singleton {
-			t.Errorf("nil provider result: expected singleton fallback, got %T", h)
+		if h := b.resolveCaseHandler(onExchange(1)); h != (noopCaseHandler{}) {
+			t.Errorf("nil provider result: expected the noop handler, got %T", h)
+		}
+	})
+}
+
+// TestNoAcceptorRefusesEveryHandshakeOpcode: without a provider, or with
+// one that returns nil, every PASE and CASE opcode that reaches a handler —
+// a Pake1 or Pake3 of a handshake that holds the PASE claim, a Sigma3 of a
+// begun record — fails with ErrPaseHandlerMissing or ErrCaseHandlerMissing,
+// leaves no Sigma1 record and sends no reply.
+func TestNoAcceptorRefusesEveryHandshakeOpcode(t *testing.T) {
+	t.Parallel()
+	for _, wiring := range []struct {
+		name   string
+		attach func(b *Bridge)
+	}{
+		{"no provider", func(*Bridge) {}},
+		{"providers returning nil", func(b *Bridge) {
+			b.AttachPaseHandlerProvider(func(HandshakeKey) PaseHandler { return nil })
+			b.AttachCaseHandlerProvider(func(HandshakeKey) CaseHandler { return nil })
+		}},
+	} {
+		for _, tc := range []struct {
+			name   string
+			opcode uint8
+			want   error
+		}{
+			{"PBKDFParamRequest", mrp.SCOpcodePBKDFParamRequest, ErrPaseHandlerMissing},
+			{"Pake1", mrp.SCOpcodePake1, ErrPaseHandlerMissing},
+			{"Pake3", mrp.SCOpcodePake3, ErrPaseHandlerMissing},
+			{"Sigma1", mrp.SCOpcodeSigma1, ErrCaseHandlerMissing},
+			{"Sigma3", mrp.SCOpcodeSigma3, ErrCaseHandlerMissing},
+		} {
+			t.Run(wiring.name+", "+tc.name, func(t *testing.T) {
+				t.Parallel()
+				inBubble(t, func(t *testing.T) {
+					b := newStartedBridge(t)
+					b.AttachAckTracker(mrp.NewAckTracker(50 * time.Millisecond))
+					wiring.attach(b)
+					const exchange = uint16(5)
+					switch tc.opcode {
+					case mrp.SCOpcodePake1, mrp.SCOpcodePake3:
+						beginPase(t, b, scKey(exchange))
+					case mrp.SCOpcodeSigma3:
+						b.markSigma1Replied(scKey(exchange), sha256.Sum256([]byte("Sigma1")))
+					}
+					err := b.dispatchSecureChannel(loopbackSrc(), scHdr(), scProto(tc.opcode, exchange, false, 0), []byte{0x15, 0x18})
+					if !errors.Is(err, tc.want) {
+						t.Fatalf("dispatch %v, want %v", err, tc.want)
+					}
+					b.mu.RLock()
+					records := len(b.sigma1Replied)
+					b.mu.RUnlock()
+					if records != 0 {
+						t.Fatalf("%d Sigma1 records held, want none", records)
+					}
+					if got := pendingOnUnsecuredExchange(b, exchange); got != 0 {
+						t.Fatalf("%d replies wait for an acknowledgement, want none", got)
+					}
+				})
+			})
+		}
+	}
+}
+
+// TestSigma3WithoutABegunRecordAsksNoProvider: a Sigma3 on a key no Sigma1
+// began reaches no handler — the provider is not asked for one — and is
+// answered with nothing (review II, R2-P4-nw-01).
+func TestSigma3WithoutABegunRecordAsksNoProvider(t *testing.T) {
+	t.Parallel()
+	inBubble(t, func(t *testing.T) {
+		b := newStartedBridge(t)
+		b.AttachAckTracker(mrp.NewAckTracker(50 * time.Millisecond))
+		h := &recordingCaseHandler{}
+		var asked int
+		b.AttachCaseHandlerProvider(func(HandshakeKey) CaseHandler { asked++; return h })
+		const exchange = uint16(6)
+		if err := b.dispatchSecureChannel(loopbackSrc(), scHdr(), scProto(mrp.SCOpcodeSigma3, exchange, false, 0), []byte{0x15, 0x18}); err != nil {
+			t.Fatalf("dispatch %v, want nil", err)
+		}
+		if asked != 0 || h.sigma3Calls.Load() != 0 {
+			t.Fatalf("the provider was asked %d times and the handler handed %d Sigma3s, want none", asked, h.sigma3Calls.Load())
+		}
+		if got := pendingOnUnsecuredExchange(b, exchange); got != 0 {
+			t.Fatalf("%d replies wait for an acknowledgement, want none", got)
 		}
 	})
 }

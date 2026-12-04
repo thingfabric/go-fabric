@@ -16,6 +16,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/changetx"
 )
 
 // The typed server's optional interfaces ([specserver.AttributeSetter],
@@ -108,32 +109,70 @@ func (s *ThermostatServer) SetAttributes(values map[uint32]any) error {
 	if err := s.checkCandidate(checked); err != nil {
 		return err
 	}
-	if err := s.setPresetAttributes(presets); err != nil {
+	// One set, one commit: every setter the set runs collects in tx, and
+	// the set is told once when it closes tx, after s.mu is released
+	// (F-db91886c-10).
+	tx := changetx.Begin(&s.changes)
+	defer tx.Close()
+	ctx := context.Background()
+	if err := s.setPresetAttributes(ctx, tx, presets); err != nil {
 		return err
 	}
 	if len(checked) == 0 {
-		s.setSuggestionsAlone(presets)
+		s.setSuggestionsAlone(tx, presets)
 		return nil
 	}
-	s.mu.Lock()
-	before := s.eventStateLocked()
-	st := s.setpointState()
-	direct := directSetpointWrites(st, checked)
-	setpoints, err := st.applySet(checked)
+	a, err := s.applyHeld(checked, presets)
 	if err != nil {
-		s.mu.Unlock()
 		return err
 	}
+	s.emitChanges(ctx, a.before, a.after)
+	if a.reevaluate {
+		s.scheduleSuggestionReevaluation()
+	}
+	if len(a.changed) > 0 {
+		slices.Sort(a.changed)
+		tx.NotifyFrom(contract.OriginHostSet, a.changed...)
+	}
+	if a.setpoints {
+		s.clearActivePresetAfterSet(ctx, tx, a.direct)
+	}
+	return nil
+}
 
-	var changed []uint32
+// heldSet is what [ThermostatServer.applyHeld] stored of a SetAttributes:
+// the event state before and after, the attributes that changed, the
+// setpoints written directly, and whether the setpoints moved and the
+// suggestions are to be re-evaluated.
+type heldSet struct {
+	before, after         eventState
+	changed, direct       []uint32
+	setpoints, reevaluate bool
+}
+
+// applyHeld stores the held attributes of a SetAttributes under s.mu —
+// released by a deferred unlock, so a panic cannot leave it held — and
+// returns what changed; it tells no listener.
+func (s *ThermostatServer) applyHeld(checked map[uint32]any, presets presetValues) (a heldSet, err error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	a.before = s.eventStateLocked()
+	st := s.setpointState()
+	a.direct = directSetpointWrites(st, checked)
+	setpoints, err := st.applySet(checked)
+	if err != nil {
+		return a, err
+	}
+	a.setpoints = setpoints
+
 	note := func(id uint32, moved bool) {
 		if moved {
-			changed = append(changed, id)
+			a.changed = append(a.changed, id)
 		}
 	}
 	s.storeAbsLimitsLocked(st, note)
 	moved := s.commitSetpoints(st)
-	changed = append(changed, moved...)
+	a.changed = append(a.changed, moved...)
 	if v, ok := checked[thermoAttrLocalTemperature]; ok {
 		var t *int16
 		if n, isInt := v.(int16); isInt {
@@ -161,27 +200,14 @@ func (s *ThermostatServer) SetAttributes(values map[uint32]any) error {
 	}
 	s.setOptionalLocked(checked, note)
 	listChanged := presets.hasSuggestions && s.setSuggestionsLocked(presets.suggestions, note)
-	reevaluate := s.setSuggestionReasonLocked(checked) || slices.Contains(changed, thermoAttrTemperatureSetpointHold) || listChanged
-	if reevaluate && s.features&ThermostatFeatureTSUGGEST != 0 && s.currentOccupancyWrittenLocked(direct) {
+	a.reevaluate = s.setSuggestionReasonLocked(checked) || slices.Contains(a.changed, thermoAttrTemperatureSetpointHold) || listChanged
+	if a.reevaluate && s.features&ThermostatFeatureTSUGGEST != 0 && s.currentOccupancyWrittenLocked(a.direct) {
 		// The re-evaluation this change schedules belongs to the same
 		// change as the setpoint written here (suggest.setpointWritten).
 		s.suggest.setpointWritten = true
 	}
-	after := s.eventStateLocked()
-	s.mu.Unlock()
-	s.emitChanges(context.Background(), before, after)
-	if reevaluate {
-		s.scheduleSuggestionReevaluation()
-	}
-
-	if len(changed) > 0 {
-		slices.Sort(changed)
-		s.changes.NotifyFrom(contract.OriginHostSet, changed...)
-	}
-	if setpoints {
-		s.clearActivePresetAfterSet(direct)
-	}
-	return nil
+	a.after = s.eventStateLocked()
+	return a, nil
 }
 
 // storeAbsLimitsLocked stores the absolute limits of st, noting each
@@ -237,14 +263,14 @@ func (s *ThermostatServer) currentOccupancyWrittenLocked(direct []uint32) bool {
 // packages/node/src/behaviors/thermostat/ThermostatServer.ts:764-789 at
 // b25ed960 (#leavePresetOnSetpointWrite skips a value
 // #noteReconciledSetpoints recorded, :1447-1482).
-func (s *ThermostatServer) clearActivePresetAfterSet(direct []uint32) {
+func (s *ThermostatServer) clearActivePresetAfterSet(ctx context.Context, tx *changetx.Tx, direct []uint32) {
 	reevaluate := false
 	for _, id := range direct {
 		switch id {
 		case thermoAttrOccupiedHeatingSetpoint, thermoAttrOccupiedCoolingSetpoint:
-			reevaluate = s.clearActivePresetOnDirectWrite(context.Background(), false) || reevaluate
+			reevaluate = s.clearActivePresetOnDirectWrite(ctx, tx, false) || reevaluate
 		case thermoAttrUnoccupiedHeatingSetpoint, thermoAttrUnoccupiedCoolingSetpoint:
-			reevaluate = s.clearActivePresetOnDirectWrite(context.Background(), true) || reevaluate
+			reevaluate = s.clearActivePresetOnDirectWrite(ctx, tx, true) || reevaluate
 		}
 	}
 	if reevaluate {
@@ -361,7 +387,7 @@ func (s *ThermostatServer) setSuggestionsLocked(list []Suggestion, note func(id 
 // setSuggestionsAlone is setSuggestionsLocked for a SetAttributes that
 // sets no other held attribute: it announces the change and schedules the
 // re-evaluation itself. Without ThermostatSuggestions in p it does nothing.
-func (s *ThermostatServer) setSuggestionsAlone(p presetValues) {
+func (s *ThermostatServer) setSuggestionsAlone(tx *changetx.Tx, p presetValues) {
 	if !p.hasSuggestions {
 		return
 	}
@@ -377,30 +403,30 @@ func (s *ThermostatServer) setSuggestionsAlone(p presetValues) {
 		return
 	}
 	slices.Sort(changed)
-	s.changes.NotifyFrom(contract.OriginHostSet, changed...)
+	tx.NotifyFrom(contract.OriginHostSet, changed...)
 	s.scheduleSuggestionReevaluation()
 }
 
-// setPresetAttributes applies p through the preset setters, Presets first.
-func (s *ThermostatServer) setPresetAttributes(p presetValues) error {
-	ctx := context.Background()
+// setPresetAttributes applies p through the preset setters, Presets first,
+// as a part of the host set tx collects (internal/changetx).
+func (s *ThermostatServer) setPresetAttributes(ctx context.Context, tx *changetx.Tx, p presetValues) error {
 	if p.hasPresets {
-		if err := s.SetPresets(ctx, p.presets); err != nil {
+		if err := s.setPresets(ctx, tx, p.presets); err != nil {
 			return err
 		}
 	}
 	if p.hasHandle {
-		if err := s.SetActivePresetHandle(ctx, p.handle); err != nil {
+		if err := s.setActivePresetHandle(ctx, tx, p.handle); err != nil {
 			return err
 		}
 	}
 	if p.hasSchedules {
-		if err := s.SetSchedules(p.schedules); err != nil {
+		if err := s.setSchedules(ctx, tx, p.schedules); err != nil {
 			return err
 		}
 	}
 	if p.hasScheduleHandle {
-		return s.SetActiveScheduleHandle(p.scheduleHandle)
+		return s.setActiveScheduleHandle(ctx, tx, p.scheduleHandle)
 	}
 	return nil
 }

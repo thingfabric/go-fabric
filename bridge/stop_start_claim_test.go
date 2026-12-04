@@ -78,7 +78,7 @@ func TestStartDuringStopIsRefused(t *testing.T) {
 
 		// A handler in flight: Stop waits for it.
 		held := heldPaseHandler{entered: make(chan struct{}), release: make(chan struct{})}
-		b.attachPaseHandler(held)
+		b.attachSharedPaseHandler(held)
 		peer := memPeer(t, nw)
 		hdr := message.Header{MessageCounter: 1, HasSourceNodeID: true, SourceNodeID: 0x5A5A}
 		proto := message.ProtocolHeader{Initiator: true, Opcode: mrp.SCOpcodePBKDFParamRequest, ExchangeID: 7, ProtocolID: mrp.SecureChannelProtocolID}

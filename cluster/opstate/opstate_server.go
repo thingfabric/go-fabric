@@ -78,6 +78,7 @@ import (
 	clusterwire "thingfabric.dev/go-fabric/cluster/wire"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/changetx"
 )
 
 // Cluster ids.
@@ -463,6 +464,10 @@ type Server struct {
 	emitter      contract.EventEmitter
 	endpoint     uint16
 	mounted      bool // the endpoint is known ([Server.SetEndpoint])
+
+	// checkedForTests, nil in production, lets this package's tests move
+	// the server between SetAttributes' check and its commit.
+	checkedForTests func()
 }
 
 // Compile-time assertions.
@@ -665,16 +670,22 @@ func (s *Server) tracker() *cluster.DataVersionTracker {
 	return &s.embedded
 }
 
+// bump advances the DataVersion once.
+func (s *Server) bump() { s.tracker().Bump() }
+
 // changed advances the DataVersion and reports attrs: a change made
 // while a command's handler runs is the command's, any other the host's —
 // every attribute moves through a host setter, none through a
-// controller's write.
-func (s *Server) changed(attrs ...uint32) {
+// controller's write. Inside a host set (tx collects,
+// internal/changetx) the version advances once, and the listeners are
+// told once, when the set closes tx; nil outside one.
+func (s *Server) changed(tx *changetx.Tx, attrs ...uint32) {
 	if len(attrs) == 0 {
 		return
 	}
-	s.tracker().Bump()
-	s.NotifyFrom(s.origin(), attrs...)
+	tx = changetx.Or(tx, &s.AttributeChanges)
+	tx.Before(s, s.bump)
+	tx.NotifyFrom(s.origin(), attrs...)
 }
 
 // reported is the wire report of a quieter attribute when its throttle
@@ -872,6 +883,12 @@ func (s *Server) checkErrorState(e ErrorState) error {
 // OperationalStateServer #assertOperationalState: the state must be
 // listed, and leaving Error clears a pending OperationalError to NoError.
 func (s *Server) SetOperationalState(st State) error {
+	return s.setOperationalState(nil, st)
+}
+
+// setOperationalState is [Server.SetOperationalState] as a part of the
+// host set tx collects (internal/changetx); nil outside one.
+func (s *Server) setOperationalState(tx *changetx.Tx, st State) error {
 	if !slices.ContainsFunc(s.states, func(e StateEntry) bool { return e.ID == st }) {
 		return fmt.Errorf("%w: 0x%02X", ErrStateNotListed, uint8(st))
 	}
@@ -887,7 +904,7 @@ func (s *Server) SetOperationalState(st State) error {
 	}
 	s.state = st
 	s.mu.Unlock()
-	s.changed(changed...)
+	s.changed(tx, changed...)
 	return nil
 }
 
@@ -897,6 +914,12 @@ func (s *Server) SetOperationalState(st State) error {
 // event goes out only when the value changed, as matter.js reacts to
 // operationalError$Changed.
 func (s *Server) SetOperationalError(e ErrorState) error {
+	return s.setOperationalError(nil, e)
+}
+
+// setOperationalError is [Server.SetOperationalError] as a part of the
+// host set tx collects (internal/changetx); nil outside one.
+func (s *Server) setOperationalError(tx *changetx.Tx, e ErrorState) error {
 	if err := s.checkErrorState(e); err != nil {
 		return err
 	}
@@ -913,7 +936,7 @@ func (s *Server) SetOperationalError(e ErrorState) error {
 	}
 	emitter, endpoint := s.emitter, s.endpoint
 	s.mu.Unlock()
-	s.changed(changed...)
+	s.changed(tx, changed...)
 	if e.ID != ErrorNoError && emitter != nil {
 		emitter.MatterEmitEvent(endpoint, s.inst.MatterClusterID(), EventOperationalError,
 			clusterwire.OperationalErrorEvent{ErrorState: e.wire()}, s.inst.EventPriority(EventOperationalError))
@@ -927,6 +950,12 @@ func (s *Server) SetOperationalError(e ErrorState) error {
 // (#syncCurrentPhaseWithPhaseList); for a non-empty one it must index the
 // list (#assertCurrentPhase).
 func (s *Server) SetPhaseList(phases []string, current *uint8) error {
+	return s.setPhaseList(nil, phases, current)
+}
+
+// setPhaseList is [Server.SetPhaseList] as a part of the host set tx
+// collects (internal/changetx); nil outside one.
+func (s *Server) setPhaseList(tx *changetx.Tx, phases []string, current *uint8) error {
 	if err := checkPhases(phases, current); err != nil {
 		return err
 	}
@@ -942,7 +971,7 @@ func (s *Server) SetPhaseList(phases []string, current *uint8) error {
 	}
 	s.phases, s.currentPhase = phases, cur
 	s.mu.Unlock()
-	s.changed(changed...)
+	s.changed(tx, changed...)
 	return nil
 }
 
@@ -950,6 +979,12 @@ func (s *Server) SetPhaseList(phases []string, current *uint8) error {
 // (#assertCurrentPhase): null when the list is null or empty, an index
 // into it otherwise.
 func (s *Server) SetCurrentPhase(current *uint8) error {
+	return s.setCurrentPhase(nil, current)
+}
+
+// setCurrentPhase is [Server.SetCurrentPhase] as a part of the host set tx
+// collects (internal/changetx); nil outside one.
+func (s *Server) setCurrentPhase(tx *changetx.Tx, current *uint8) error {
 	s.mu.Lock()
 	n := len(s.phases)
 	ok := (n == 0 && current == nil) || (n > 0 && current != nil && int(*current) < n)
@@ -963,7 +998,7 @@ func (s *Server) SetCurrentPhase(current *uint8) error {
 	}
 	s.currentPhase = syncedPhase(s.phases, current)
 	s.mu.Unlock()
-	s.changed(AttrCurrentPhase)
+	s.changed(tx, AttrCurrentPhase)
 	return nil
 }
 
@@ -982,6 +1017,12 @@ func equalPhase(a, b *uint8) bool {
 // is reportable — matter.js's RvcOperationalStateServer notes the same
 // gap.
 func (s *Server) SetCountdownTime(seconds *uint32) error {
+	return s.setCountdownTime(nil, seconds)
+}
+
+// setCountdownTime is [Server.SetCountdownTime] as a part of the host set
+// tx collects (internal/changetx); nil outside one.
+func (s *Server) setCountdownTime(tx *changetx.Tx, seconds *uint32) error {
 	if !s.countOn || (seconds != nil && *seconds > CountdownTimeMax) {
 		return ErrCountdownTime
 	}
@@ -998,9 +1039,10 @@ func (s *Server) SetCountdownTime(seconds *uint32) error {
 		s.countdown = &v
 	}
 	s.mu.Unlock()
-	s.tracker().Bump()
-	s.ChangedFrom(s.origin(), AttrCountdownTime)
-	s.quiet.Changed(old == nil, seconds == nil)
+	tx = changetx.Or(tx, &s.AttributeChanges)
+	tx.Before(s, s.bump)
+	tx.ChangedFrom(s.origin(), AttrCountdownTime)
+	tx.After(func() { s.quiet.Changed(old == nil, seconds == nil) })
 	return nil
 }
 

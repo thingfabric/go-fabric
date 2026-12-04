@@ -1,0 +1,25 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (C) 2026 SukramJ.
+
+package alarmbase_test
+
+import (
+	"testing"
+
+	"thingfabric.dev/go-fabric/cluster/alarmbase"
+	dwa "thingfabric.dev/go-fabric/cluster/spec/dishwasheralarm"
+	"thingfabric.dev/go-fabric/internal/paritytest"
+)
+
+// TestSetAttributesIsOneCommit: one host set of Mask and State is one
+// commit (F-db91886c-10).
+func TestSetAttributesIsOneCommit(t *testing.T) {
+	t.Parallel()
+	srv, err := alarmbase.NewDishwasherAlarm(alarmbase.Config{Supported: 0x3, Latch: 0x1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	paritytest.SetIsOneCommit(t, "*alarmbase.Server", srv, map[uint32]any{
+		dwa.AttrMask: uint32(0x3), dwa.AttrState: uint32(0x1),
+	})
+}

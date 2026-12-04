@@ -117,7 +117,7 @@ func TestDispatchSecureChannel_NonDefaultPasscodeID_CountsPaseFailure(t *testing
 		a := NewPaseAdapterWithFactory(newVerifierFactory(t, nil))
 		a.SetPBKDFParams(failureCountTestIterations, failureCountTestSalt(), 1)
 		a.randomSource = func() [spake2.PBKDFRandomSize]byte { return [spake2.PBKDFRandomSize]byte{0x11} }
-		b.attachPaseHandler(a)
+		b.attachSharedPaseHandler(a)
 
 		reqBytes := buildTestPBKDFParamRequestPasscodeID(t, bytes.Repeat([]byte{0x22}, spake2.PBKDFRandomSize), 5)
 		_ = b.dispatchSecureChannel(loopbackSrc(), scHdr(), scProto(mrp.SCOpcodePBKDFParamRequest, 7, false, 0), reqBytes)
@@ -184,7 +184,7 @@ func TestDispatchSecureChannel_Pake1Failure_CountsPaseFailure(t *testing.T) {
 		a := NewPaseAdapterWithFactory(newVerifierFactory(t, nil))
 		a.SetPBKDFParams(failureCountTestIterations, failureCountTestSalt(), 1)
 		a.randomSource = func() [spake2.PBKDFRandomSize]byte { return [spake2.PBKDFRandomSize]byte{0x11} }
-		b.attachPaseHandler(a)
+		b.attachSharedPaseHandler(a)
 
 		const exchangeID = uint16(7)
 		reqBytes := buildTestPBKDFParamRequest(t, bytes.Repeat([]byte{0x22}, spake2.PBKDFRandomSize))

@@ -22,7 +22,7 @@ func TestEvictedCASEResponderReleasesOnlyItsOwnConnectionHold(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		b := newStartedBridgeWithSnapshotter(t, wbEmptySnapshotter)
-		b.attachCaseHandler(sigma2ThenSuccessHandler{})
+		b.attachSharedCaseHandler(sigma2ThenSuccessHandler{})
 		const exchange = uint16(0x0707)
 		type peer struct {
 			nodeID uint64

@@ -655,8 +655,13 @@ type CaseAdapter struct {
 	onUnfinished   func(sessionID uint16)
 	releasedStaked bool
 	// detach, set by the [PerExchangeCaseProvider] that built the adapter,
-	// drops the adapter from the provider once its handshake failed.
-	detach func()
+	// drops the adapter from the provider once its handshake failed
+	// (evict: the provider's eviction hook runs, ending the router's
+	// record) or the router ended it (not evict: the router's record is
+	// gone already, [CaseAdapter.endHandshake]).
+	detach func(evict bool)
+	// left marks an adapter its provider let go ([CaseAdapter.markLeft]).
+	left bool
 	// onBegun, set by the [PerExchangeCaseProvider] that built the
 	// adapter, is told that a Sigma1 began a handshake on it
 	// ([CaseAdapter.sigma1BeganHandshake]).
@@ -682,6 +687,13 @@ type CaseAdapter struct {
 	// awaitedResumeAcked is set once the deadline was rearmed at the
 	// Sigma2_Resume's acknowledgement, which happens once.
 	awaitedResumeAcked bool
+	// ended is set once the router ended the adapter's handshake by its
+	// own events ([CaseAdapter.endHandshake]): a Sigma1 or Sigma3 that
+	// still reaches the adapter — one in dispatch as the end ran — begins
+	// and establishes nothing. Set in the critical section that decides
+	// whether the staked id goes back, so no session is established under
+	// an id the adapter returned.
+	ended bool
 }
 
 // setOnCompletion installs fn, the host's hook that completes or ends the
@@ -781,8 +793,9 @@ func (a *CaseAdapter) takeAwaitedResume(key HandshakeKey) (uint16, bool) {
 // SetOnUnfinished installs fn, called once with the session id the
 // adapter's responder announces when the adapter's handshake ends without
 // a session established under that id — a failed Sigma1 or Sigma3 on an
-// adapter a [PerExchangeCaseProvider] manages, or the provider dropping
-// the adapter (the reaper, Forget, Reset) — so the host returns the id it
+// adapter a [PerExchangeCaseProvider] manages, the bridge ending a
+// handshake no Sigma3 completed ([CaseAdapter.endHandshake]), or the
+// provider dropping the adapter (the reaper, Forget, Reset) — so the host returns the id it
 // staked for the handshake (operational Manager.ReleaseStake). matter.js
 // reserves no id ahead of the session (packages/protocol/src/session/SessionManager.ts:581-598
 // at db021da0). A failed adapter leaves its provider at once, so the id
@@ -795,7 +808,7 @@ func (a *CaseAdapter) SetOnUnfinished(fn func(sessionID uint16)) {
 
 // setDetach is the provider's hook that drops the adapter
 // ([PerExchangeCaseProvider.Resolve]).
-func (a *CaseAdapter) setDetach(fn func()) {
+func (a *CaseAdapter) setDetach(fn func(evict bool)) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	a.detach = fn
@@ -854,7 +867,116 @@ func (a *CaseAdapter) handshakeFailed() {
 		return
 	}
 	a.releaseStakedID()
-	detach()
+	detach(true)
+}
+
+// endHandshake ends the handshake of an adapter its provider manages, at
+// the end of the router's record of it ([Bridge.endSigma1Record]): the
+// adapter is marked ended, returns its staked id unless its handshake
+// completed (completed) or a session was established under the id, and
+// leaves its provider through its detach hook, so a later Sigma1 of the
+// same initiator and exchange meets a fresh adapter. An adapter without
+// the hook — one a custom provider returns, perhaps for several keys — is
+// left as it is: the end of one key's record ends no other key's
+// handshake.
+func (a *CaseAdapter) endHandshake(completed bool) {
+	r := a.snapshotResponder()
+	a.mu.Lock()
+	detach := a.detach
+	if detach == nil || a.ended {
+		a.mu.Unlock()
+		return
+	}
+	a.ended = true
+	var (
+		release func(uint16)
+		id      uint16
+	)
+	if !completed && r != nil && a.onUnfinished != nil && !a.releasedStaked {
+		id = r.SessionID()
+		if !a.established || a.establishedSessionID != id {
+			a.releasedStaked, release = true, a.onUnfinished
+		}
+	}
+	a.mu.Unlock()
+	if release != nil {
+		release(id)
+	}
+	// The router ended the record already, so leaving the provider runs
+	// no eviction hook: a by-key forget would reach a record a fresh
+	// adapter of the same key began meanwhile ([Bridge.ForgetSigma1Replied]).
+	detach(false)
+}
+
+// markLeft records that the adapter's provider let it go, before the
+// provider's eviction hook runs ([PerExchangeCaseProvider.SetOnEvict]).
+func (a *CaseAdapter) markLeft() {
+	a.mu.Lock()
+	a.left = true
+	a.mu.Unlock()
+}
+
+// heldByProvider reports whether a provider manages the adapter and has not
+// let it go: a record of such an adapter is the handshake of the adapter
+// its provider answers now, not of one the provider evicted
+// ([Bridge.ForgetSigma1Replied]).
+func (a *CaseAdapter) heldByProvider() bool {
+	a.mu.RLock()
+	defer a.mu.RUnlock()
+	return a.detach != nil && !a.left
+}
+
+// endedDuringStepLocked reports whether the router ended the adapter's
+// handshake during a Sigma1's responder step — the check before the step
+// and [CaseAdapter.endHandshake] are not one step, the commit after it and
+// the end are, under a.mu. The caller holds a.mu; on true it is released,
+// and id, the session id the step staked, goes back unless a session was
+// established under it: [CaseAdapter.endHandshake] returned the id the
+// responder held before the step. The host's hook releases only its
+// handshake's own stake, so a second release of one id is a no-op.
+func (a *CaseAdapter) endedDuringStepLocked(id uint16) bool {
+	if !a.ended {
+		return false
+	}
+	fn := a.onUnfinished
+	keep := a.established && a.establishedSessionID == id
+	a.mu.Unlock()
+	if fn != nil && !keep {
+		fn(id)
+	}
+	return true
+}
+
+// endedRefusal is the reply to a Sigma1 that reached an adapter whose
+// handshake the router ended ([CaseAdapter.endHandshake]): it begins
+// nothing here and is refused as a Sigma1 the responder refuses; the
+// initiator's next Sigma1 meets a fresh adapter.
+func endedRefusal() []byte {
+	return mrp.EncodeStatusReport(
+		mrp.SCStatusGeneralFailure,
+		uint32(mrp.SecureChannelProtocolID),
+		mrp.SCStatusProtocolInvalidParameter,
+		nil,
+	)
+}
+
+// handshakeEnded reports whether the router ended the adapter's handshake
+// ([CaseAdapter.endHandshake]).
+func (a *CaseAdapter) handshakeEnded() bool {
+	a.mu.RLock()
+	defer a.mu.RUnlock()
+	return a.ended
+}
+
+// awaitsResume reports whether a resumed session waits for the initiator's
+// Success on the exchange key names ([CaseAdapter.awaitResumeSuccess]). A
+// session a host installed established — no completion hook
+// ([CaseAdapter.completesEstablishment]) — has nothing to wait for, and its
+// wait, which no deadline ends ([Bridge.armResumeDeadline]), holds nothing.
+func (a *CaseAdapter) awaitsResume(key HandshakeKey) bool {
+	a.mu.RLock()
+	defer a.mu.RUnlock()
+	return a.onCompletion != nil && a.awaitedResume != 0 && a.awaitedResumeKey == key
 }
 
 // CaseEstablished fires once for every session a handshake of the adapter
@@ -1044,6 +1166,12 @@ func (a *CaseAdapter) processSigma1(payload []byte) (opcode uint8, respPayload [
 	if r == nil {
 		return 0, nil, taken, errors.New("bridge: CaseAdapter without responder")
 	}
+	if a.handshakeEnded() {
+		// The router ended this adapter's handshake while the Sigma1 was
+		// on its way to it: refused without a responder step. An end
+		// during the step is caught where the step commits, under a.mu.
+		return mrp.SCOpcodeStatusReport, endedRefusal(), taken, nil
+	}
 	result, err := r.ProcessSigma1WithResume(payload)
 	if err != nil {
 		// chip CASESession.cpp sends a SecureChannel StatusReport on every
@@ -1104,6 +1232,13 @@ func (a *CaseAdapter) processSigma1(payload []byte) (opcode uint8, respPayload [
 		// responder, which another Sigma1 may have renewed since.
 		sessionID := result.Sigma2Resume.ResponderSessionID
 		a.mu.Lock()
+		if a.endedDuringStepLocked(sessionID) {
+			// The resume installs nothing: its claim goes back and its
+			// session value is dropped.
+			result.Claim.Release()
+			a.dropEstablished(result.Established)
+			return mrp.SCOpcodeStatusReport, endedRefusal(), taken, nil
+		}
 		install := !a.established || sessionID != a.establishedSessionID
 		prevEstablished, prevSessionID, prevPeer := a.established, a.establishedSessionID, a.stepPeer
 		a.established = true
@@ -1175,6 +1310,10 @@ func (a *CaseAdapter) processSigma1(payload []byte) (opcode uint8, respPayload [
 	// Sigma3 then fails against it (review II, R2-P4-fr-sec-01).
 	out := result.Sigma2.Marshal()
 	a.mu.Lock()
+	if a.endedDuringStepLocked(result.Sigma2.ResponderSessionID) {
+		// No Sigma2 goes out.
+		return mrp.SCOpcodeStatusReport, endedRefusal(), taken, nil
+	}
 	if !bytes.Equal(out, a.lastSigma2) {
 		a.established = false
 		a.lastSigma2 = out
@@ -1257,6 +1396,10 @@ const (
 	// sigma3OfCompleted: the handshake had established its session
 	// before; the Sigma3 changed nothing and is not answered.
 	sigma3OfCompleted
+	// sigma3OfEnded: the router had ended the handshake
+	// ([CaseAdapter.endHandshake]); the Sigma3 changed nothing and is not
+	// answered.
+	sigma3OfEnded
 )
 
 // processSigma3 is [CaseAdapter.ProcessSigma3] with the outcome of this
@@ -1277,6 +1420,14 @@ func (a *CaseAdapter) processSigma3(payload []byte) (opcode uint8, respPayload [
 	if r == nil {
 		a.mu.Unlock()
 		return 0, nil, sigma3Failed, taken, errors.New("bridge: CaseAdapter without responder")
+	}
+	if a.ended {
+		// The router ended the handshake ([CaseAdapter.endHandshake]) while
+		// this Sigma3 was in dispatch: it establishes nothing and is
+		// acknowledged and not answered, as a Sigma3 after the record's end
+		// is ([Bridge.dispatchSigma3]).
+		a.mu.Unlock()
+		return 0, nil, sigma3OfEnded, taken, nil
 	}
 	if a.established {
 		// Every Sigma3 after establishment is acknowledged and not

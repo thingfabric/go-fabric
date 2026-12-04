@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	"thingfabric.dev/go-fabric/cluster/specserver"
+	"thingfabric.dev/go-fabric/internal/changetx"
 )
 
 // The typed server's optional interfaces ([specserver.AttributeSetter],
@@ -88,30 +89,37 @@ func (s *Server) SetAttributes(values map[uint32]any) error {
 	if err := s.checkSet(st, setState, es, setErr, phases, setPhases, cur, setCur, count, setCount); err != nil {
 		return err
 	}
+	if s.checkedForTests != nil {
+		s.checkedForTests()
+	}
+	// One set, one commit: the setters collect in tx, told — and the
+	// DataVersion advanced — once when the set closes it (F-db91886c-10).
+	tx := changetx.Begin(&s.AttributeChanges)
+	defer tx.Close()
 	if setPhases {
 		if !setCur {
 			cur = s.phase()
 		}
-		if err := s.SetPhaseList(phases, cur); err != nil {
+		if err := s.setPhaseList(tx, phases, cur); err != nil {
 			return err
 		}
 	} else if setCur {
-		if err := s.SetCurrentPhase(cur); err != nil {
+		if err := s.setCurrentPhase(tx, cur); err != nil {
 			return err
 		}
 	}
 	if setErr {
-		if err := s.SetOperationalError(es); err != nil {
+		if err := s.setOperationalError(tx, es); err != nil {
 			return err
 		}
 	}
 	if setState {
-		if err := s.SetOperationalState(st); err != nil {
+		if err := s.setOperationalState(tx, st); err != nil {
 			return err
 		}
 	}
 	if setCount {
-		return s.SetCountdownTime(count)
+		return s.setCountdownTime(tx, count)
 	}
 	return nil
 }

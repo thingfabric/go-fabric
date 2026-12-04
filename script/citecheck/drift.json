@@ -157,7 +157,7 @@
   },
   {
     "file": "bridge/bridge.go",
-    "line": 1685,
+    "line": 1676,
     "citation": "packages/node/src/node/integration/ProtocolService.ts:290-296",
     "resolved": "packages/node/src/node/integration/ProtocolService.ts",
     "at": "db91886c",
@@ -167,7 +167,7 @@
   },
   {
     "file": "bridge/bridge.go",
-    "line": 1951,
+    "line": 1942,
     "citation": "NodeSession.ts:367-377",
     "resolved": "packages/protocol/src/session/NodeSession.ts",
     "at": "db021da0",
@@ -177,7 +177,7 @@
   },
   {
     "file": "bridge/bridge.go",
-    "line": 1958,
+    "line": 1949,
     "citation": "NodeSession.ts:379-382",
     "resolved": "packages/protocol/src/session/NodeSession.ts",
     "identifier": "initiateForceClose",
@@ -186,7 +186,7 @@
   },
   {
     "file": "bridge/bridge.go",
-    "line": 1997,
+    "line": 1988,
     "citation": "NodeSession.ts:367-377",
     "resolved": "packages/protocol/src/session/NodeSession.ts",
     "at": "db021da0",
@@ -196,7 +196,7 @@
   },
   {
     "file": "bridge/bridge.go",
-    "line": 2912,
+    "line": 2907,
     "citation": "packages/node/src/behavior/system/network/ServerNetworkRuntime.ts:243",
     "resolved": "packages/node/src/behavior/system/network/ServerNetworkRuntime.ts",
     "at": "db91886c",
@@ -206,7 +206,7 @@
   },
   {
     "file": "bridge/case_sigma3_after_completion_test.go",
-    "line": 307,
+    "line": 312,
     "citation": "packages/protocol/src/protocol/MessageExchange.ts:501-511",
     "resolved": "packages/protocol/src/protocol/MessageExchange.ts",
     "at": "db021da0",
@@ -225,7 +225,7 @@
   },
   {
     "file": "bridge/conn.go",
-    "line": 742,
+    "line": 743,
     "citation": "NodeSession.ts:319-328",
     "resolved": "packages/protocol/src/session/NodeSession.ts",
     "identifier": "handlePeerClose",
@@ -677,7 +677,7 @@
   },
   {
     "file": "client/handshake/case.go",
-    "line": 67,
+    "line": 69,
     "citation": "PeerConnection.ts:829-860",
     "resolved": "packages/protocol/src/peer/PeerConnection.ts",
     "identifier": "CaseClient",
@@ -1179,7 +1179,7 @@
   },
   {
     "file": "cluster/attribute_changes.go",
-    "line": 167,
+    "line": 175,
     "citation": "Datasource.ts:679-688",
     "resolved": "packages/node/src/behavior/state/managed/Datasource.ts",
     "identifier": "advanceVersionFor",
@@ -1659,7 +1659,7 @@
   },
   {
     "file": "cluster/thermo/presets.go",
-    "line": 49,
+    "line": 50,
     "citation": "ThermostatServer.ts:1526",
     "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
     "identifier": "randomBytes",
@@ -1668,7 +1668,7 @@
   },
   {
     "file": "cluster/thermo/presets.go",
-    "line": 53,
+    "line": 54,
     "citation": "ThermostatServer.ts:64-74",
     "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
     "identifier": "ActivePresetHandle",
@@ -1677,7 +1677,7 @@
   },
   {
     "file": "cluster/thermo/presets.go",
-    "line": 222,
+    "line": 223,
     "citation": "ThermostatServer.ts:1919-1932",
     "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
     "at": "b25ed960",
@@ -1687,7 +1687,7 @@
   },
   {
     "file": "cluster/thermo/presets.go",
-    "line": 275,
+    "line": 276,
     "citation": "ThermostatServer.ts:1516-1537",
     "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
     "identifier": "#validatePresetCommit",
@@ -1696,7 +1696,7 @@
   },
   {
     "file": "cluster/thermo/presets.go",
-    "line": 389,
+    "line": 390,
     "citation": "ThermostatServer.ts:1508-1510",
     "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
     "identifier": "#handlePersistedPresetsChanged",
@@ -1705,7 +1705,7 @@
   },
   {
     "file": "cluster/thermo/presets.go",
-    "line": 396,
+    "line": 397,
     "citation": "ThermostatServer.ts:1289-1291",
     "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
     "identifier": "AtomicChanging",
@@ -1714,7 +1714,7 @@
   },
   {
     "file": "cluster/thermo/presets.go",
-    "line": 407,
+    "line": 408,
     "citation": "ThermostatServer.ts:1687-1690",
     "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
     "identifier": "hasLocalActor",
@@ -1853,7 +1853,7 @@
   },
   {
     "file": "cluster/thermo/thermostat_typed.go",
-    "line": 349,
+    "line": 375,
     "citation": "ThermostatServer.ts:2296-2307",
     "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
     "at": "b25ed960",
@@ -1958,15 +1958,6 @@
     "resolved": "packages/protocol/src/certificate/kinds/AttestationCertificates.ts",
     "identifier": "parseAttestationCertificate",
     "nearest": 51,
-    "occurrences": 4
-  },
-  {
-    "file": "controller/attestation/validate.go",
-    "line": 523,
-    "citation": "Certificate.ts:650",
-    "resolved": "packages/protocol/src/certificate/kinds/Certificate.ts",
-    "identifier": "serialNumber",
-    "nearest": 709,
     "occurrences": 4
   },
   {
@@ -2452,21 +2443,12 @@
   },
   {
     "file": "controller/dcl/cert.go",
-    "line": 32,
+    "line": 33,
     "citation": "DclCertificateService.ts:2089",
     "resolved": "packages/protocol/src/dcl/DclCertificateService.ts",
     "identifier": "CertificateKind",
     "nearest": 2206,
     "occurrences": 10
-  },
-  {
-    "file": "controller/dcl/cert.go",
-    "line": 135,
-    "citation": "Certificate.ts:650",
-    "resolved": "packages/protocol/src/certificate/kinds/Certificate.ts",
-    "identifier": "serialNumber",
-    "nearest": 709,
-    "occurrences": 4
   },
   {
     "file": "controller/dcl/certstore.go",
@@ -3213,7 +3195,7 @@
   },
   {
     "file": "node/security.go",
-    "line": 1214,
+    "line": 1225,
     "citation": "packages/protocol/src/session/case/CaseServer.ts:204-217",
     "resolved": "packages/protocol/src/session/case/CaseServer.ts",
     "at": "b25ed960",
@@ -3306,7 +3288,7 @@
   },
   {
     "file": "secure/mattercert/der.go",
-    "line": 373,
+    "line": 374,
     "citation": "Certificate.ts:685-726",
     "resolved": "packages/protocol/src/certificate/kinds/Certificate.ts",
     "identifier": "ecPublicKey",

@@ -501,7 +501,7 @@ func (s *ThermostatServer) commitWrite(ctx context.Context, req tdef.AtomicReque
 		// Once the whole unit committed: a reverted Presets commit leaves
 		// the suggestions as they were, as matter.js's rolled-back
 		// transaction does (ThermostatServer.ts:1792-1794 at b25ed960).
-		s.reevaluateOnPresetsChange(ctx)
+		s.reevaluateOnPresetsChange(ctx, nil)
 	}
 	command := tdef.StatusSuccess
 	if !done {

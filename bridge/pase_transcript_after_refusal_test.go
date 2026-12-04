@@ -17,11 +17,9 @@ import (
 // the single-active-PASE claim — so the PBKDFParamRequest/Response
 // transcript the adapter captured for it goes with it. A Pake1 that
 // follows on the same exchange, without a new PBKDFParamRequest, reaches
-// no verifier and is answered with no Pake2. With a handler provider the
-// router already drops that Pake1 (the handshake no longer holds the
-// claim, resolvePaseContinuation); the singleton handler of
-// AttachPaseHandler is handed every Pake1, so there the adapter is the
-// one that refuses it (R2-P5 Fable F3). A further PBKDFParamRequest of the
+// no verifier and is answered with no Pake2: the router drops that Pake1,
+// as the handshake no longer holds the claim (resolvePaseContinuation;
+// R2-P5 Fable F3). A further PBKDFParamRequest of the
 // handshake ends the pairing at the router, counted, before it reaches the
 // adapter (TestRepeatedPBKDFParamRequestEndsThePairing, review II
 // R2-P6-sec-0304).
@@ -47,15 +45,13 @@ func TestPaseRefusalEndsTheTranscript(t *testing.T) {
 	}
 	for _, tc := range []struct {
 		name     string
-		provider bool
 		refusal  []step // after a well-formed PBKDFParamRequest
 		wantPake int32  // verifiers built over the whole run
 	}{
-		{"singleton: a refused Pake1", false, []step{{mrp.SCOpcodePake1, badPake1}}, 1},
-		{"singleton: a refused Pake3", false, []step{{mrp.SCOpcodePake1, goodPake1}, {mrp.SCOpcodePake3, badPake3}}, 1},
-		{"singleton: a refused PBKDFParamRequest", false, []step{{mrp.SCOpcodePBKDFParamRequest, refusedRequest}}, 0},
-		{"singleton: a Pake3 without a Pake1", false, []step{{mrp.SCOpcodePake3, badPake3}}, 0},
-		{"provider: a refused Pake1", true, []step{{mrp.SCOpcodePake1, badPake1}}, 1},
+		{"a refused Pake1", []step{{mrp.SCOpcodePake1, badPake1}}, 1},
+		{"a refused Pake3", []step{{mrp.SCOpcodePake1, goodPake1}, {mrp.SCOpcodePake3, badPake3}}, 1},
+		{"a refused PBKDFParamRequest", []step{{mrp.SCOpcodePBKDFParamRequest, refusedRequest}}, 0},
+		{"a Pake3 without a Pake1", []step{{mrp.SCOpcodePake3, badPake3}}, 0},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
@@ -65,11 +61,7 @@ func TestPaseRefusalEndsTheTranscript(t *testing.T) {
 				a := NewPaseAdapterWithFactory(newVerifierFactory(t, &built))
 				a.SetPBKDFParams(failureCountTestIterations, failureCountTestSalt(), 1)
 				a.randomSource = func() [spake2.PBKDFRandomSize]byte { return [spake2.PBKDFRandomSize]byte{0x11} }
-				if tc.provider {
-					b.AttachPaseHandlerProvider(func(HandshakeKey) PaseHandler { return a })
-				} else {
-					b.attachPaseHandler(a)
-				}
+				b.AttachPaseHandlerProvider(func(HandshakeKey) PaseHandler { return a })
 				const exchangeID = uint16(7)
 				if err := b.dispatchSecureChannel(loopbackSrc(), scHdr(), scProto(mrp.SCOpcodePBKDFParamRequest, exchangeID, false, 0), request); err != nil {
 					t.Fatalf("PBKDFParamRequest: %v", err)

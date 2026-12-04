@@ -9,6 +9,7 @@ import (
 	"slices"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/changetx"
 )
 
 // The refusals of [Server.MarkChanged] and [MarkChanged].
@@ -53,6 +54,14 @@ type ChangeMarker interface {
 // before the behavior is initialized (:179-181); a Server exists only
 // constructed, so there is no such state.
 func (s *Server) MarkChanged(attrIDs ...uint32) error {
+	return s.markChanged(nil, attrIDs...)
+}
+
+// markChanged is [Server.MarkChanged] inside tx, when it collects for this
+// server (internal/changetx): the change is told, and the version
+// advanced, when the host set closes tx. Reached from outside the package
+// through internal/specseam.MarkChangedIn.
+func (s *Server) markChanged(tx *changetx.Tx, attrIDs ...uint32) error {
 	if len(attrIDs) == 0 {
 		return fmt.Errorf("%w: %s cannot report a change without naming an attribute", ErrNotReportable, s.def.Name)
 	}
@@ -82,7 +91,12 @@ func (s *Server) MarkChanged(attrIDs ...uint32) error {
 		return nil
 	}
 	s.mu.Unlock()
-	s.tracker().Bump()
+	if tx.Collects(&s.changes) {
+		tx.Before(s, s.bump)
+		tx.NotifyFrom(contract.OriginHostSet, ids...)
+		return nil
+	}
+	s.bump()
 	notify()
 	return nil
 }

@@ -27,7 +27,7 @@ func TestSigma1RecordsAreBounded(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		b := newStartedBridge(t)
-		b.attachCaseHandler(&recordingCaseHandler{sigma1RespCode: mrp.SCOpcodeSigma2, sigma1Resp: []byte{0xDD}})
+		b.attachSharedCaseHandler(&recordingCaseHandler{sigma1RespCode: mrp.SCOpcodeSigma2, sigma1Resp: []byte{0xDD}})
 		const extra = 8
 		for i := range maxCaseHandshakes + extra {
 			if err := b.dispatchSecureChannel(loopbackSrc(), sigma1From(uint64(0x1000+i)), scProto(mrp.SCOpcodeSigma1, 1, false, 0), distinctSigma1(i)); err != nil {
@@ -105,7 +105,7 @@ func TestSigma1WithoutHandshakeStateLeavesNoRecord(t *testing.T) {
 			inBubble(t, func(t *testing.T) {
 				b := newStartedBridge(t)
 				if tc.handler != nil {
-					b.attachCaseHandler(tc.handler)
+					b.attachSharedCaseHandler(tc.handler)
 				}
 				_ = b.dispatchSecureChannel(loopbackSrc(), scHdr(), scProto(mrp.SCOpcodeSigma1, 5, false, 0), []byte{0x01})
 				b.mu.RLock()
@@ -128,7 +128,7 @@ func TestSigma1ThatBeginsNothingTakesNoRecordsPlace(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		b := newStartedBridge(t)
 		begins := &recordingCaseHandler{sigma1RespCode: mrp.SCOpcodeSigma2, sigma1Resp: []byte{0xDD}}
-		b.attachCaseHandler(begins)
+		b.attachSharedCaseHandler(begins)
 		for i := range maxCaseHandshakes {
 			if err := b.dispatchSecureChannel(loopbackSrc(), sigma1From(uint64(0x1000+i)), scProto(mrp.SCOpcodeSigma1, 1, false, 0), distinctSigma1(i)); err != nil {
 				t.Fatalf("Sigma1 %d: %v", i, err)
@@ -142,9 +142,8 @@ func TestSigma1ThatBeginsNothingTakesNoRecordsPlace(t *testing.T) {
 			return ok
 		}
 
-		// The handler refuses the next Sigma1 — set on the handler, not by
-		// attaching another, which would end the handshakes this one began
-		// (Bridge.AttachCaseHandler); dispatch is synchronous here.
+		// The handler refuses the next Sigma1 — set on the handler;
+		// dispatch is synchronous here.
 		begins.sigma1Err = errors.New("test: refused")
 		_ = b.dispatchSecureChannel(loopbackSrc(), sigma1From(0x9000), scProto(mrp.SCOpcodeSigma1, 1, false, 0), []byte{0x02})
 		if !held() {
