@@ -13,6 +13,7 @@ pseudo-version of `main`.
 ### Added
 
 - `controller/client`: `CommissionOptions.CommissionTimeout` bounds `Registry.Commission` — the path a host takes after its own discovery — as `PairOptions.CommissionTimeout` bounds `Pair` (issue 675): PASE and the commissioning flow, on the registry's clock whether or not ctx has a deadline, given up as a caller's cancellation (the fail-safe's expiry waited for at most 2 s), with an error that is `context.DeadlineExceeded`; once CommissioningComplete was sent it no longer ends the commissioning, and unlike a ctx deadline it does not cut the node's start that follows. Zero sets none. Both options run one implementation (`internal/commissionbound`).
+- `controller/topology`: `Service.Snapshot()` builds the topology, tells the observers when the graph moved, moves the change gate to it and returns it (issue 676). A host answers a client's "get topology" through it, so that a node the client was shown and that is removed before the debounced rebuild of its commissioning ran is told as removed. Through `Service.Topology()`, a pure read as matterjs-server's `getTopology`, the node never entered the gate and the removal reached no observer.
 - `cluster/spec/specjson`: the field of a value by its ids (issue 674). `AttributeField(cluster, attribute)`, `CommandFields(cluster, request)` (the request's field and its response's, nil for a status-only command), `ResponseField(cluster, response)` and `EventField(cluster, event)` return a `*spec.Field` or an `*UnknownError` that says which kind and id missed (`errors.Is(err, ErrUnknown)`): a cluster not registered (its `cluster/spec/<cluster>` package not linked), an element its definition does not name, or a response a request names but the definition does not define. A global attribute resolves first, for any cluster. `UnmarshalAttribute(cluster, attribute, data, &v)` decodes an attribute's JSON value into the generated Go type of its State or Patch field, through the attribute's generated decoder where it has one. `specjson.Field` and `specjson.Encodable` alias the `cluster/spec` types, so a host calls the codec without importing `cluster/spec`. `cluster/spec`: `(*Cluster).ResponseOf(req)` returns the response command a request names. `controller/client`'s `AttributeField`, `CommandField`, `ResponseField` and `EventField` and `node.AttributeValue.JSON`/`Event.JSON` now use this lookup, with no change in behaviour.
 
 ### Changed
@@ -21,6 +22,7 @@ pseudo-version of `main`.
 
 ### Fixed
 
+- `controller/topology`: a rebuild builds its snapshot under the emit lock, so a rebuild that started before a change can no longer announce its older graph after a newer rebuild and set the change gate back to it (issue 676, adpt-43).
 - `node`: `AttributeValue.JSON` renders a generated enum or bitmap value as its number. Before, it rendered `null`, for example `onoff.StartUpOnOffOn` for StartUpOnOff (issue 674). The value is taken in its stored form (`spec.Stored`) by the attribute's definition first, so a host no longer converts it itself; a value already in its stored form renders as before.
 
 ## [0.33.0] — 2026-12-03

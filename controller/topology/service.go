@@ -139,7 +139,10 @@ type Service struct {
 	cfg     Config
 	clk     clock.Clock
 
-	// emitMu serialises build, hash comparison and observer calls.
+	// emitMu serialises build, hash comparison and observer calls: every
+	// snapshot that reaches the gate is built under it (emitBuilt), so a
+	// build older than the last one told never moves the gate back
+	// (go-fabric#676, adpt-43).
 	emitMu   sync.Mutex
 	lastHash string
 
@@ -231,7 +234,9 @@ func (s *Service) armPeriodicLocked() {
 
 // Topology builds a snapshot from the nodes' images as they stand, without
 // telling the observers — matterjs-server's getTopology at 0bd06f22
-// (NetworkTopologyService.ts:179-182).
+// (NetworkTopologyService.ts:179-182). What it returns never enters the
+// change gate: a host that hands a snapshot to a client and then relies on
+// [Service.OnChanged] reads through [Service.Snapshot] instead.
 func (s *Service) Topology() Topology {
 	var brs []brdiscovery.Entry
 	if s.cfg.BorderRouters != nil {
@@ -327,10 +332,28 @@ func (s *Service) AddSource(src Source) (remove func()) {
 // ignores it.
 func (s *Service) Changed() { s.changed() }
 
+// Snapshot builds a snapshot from the nodes' images as they stand, tells
+// the observers when the graph moved since the last snapshot they were
+// told of, and returns it — [Service.Refresh] without the network reads.
+// A host answers a client's "get topology" through it, so that what the
+// client was handed is what the change gate compares the next rebuild
+// with: a node commissioned and removed before the debounced rebuild of
+// its commissioning ran is then told as removed, where after
+// [Service.Topology] the rebuild finds the graph equal to the last one
+// told and tells no one (go-fabric#676). The observers run on the caller's
+// goroutine before Snapshot returns, one call at a time with every other
+// emit; an observer must not call it. After [Service.Close] it returns a
+// snapshot without telling anyone. matterjs-server's getTopology is a
+// pure read (NetworkTopologyService.ts:179-182 at 0bd06f22); this goes
+// ahead of it.
+func (s *Service) Snapshot() Topology { return s.emitBuilt() }
+
 // OnChanged calls fn with every snapshot that differs from the one before
 // it — the first included — until the returned function is called. fn
-// runs on the service's goroutine, one call at a time; it must not call
-// [Service.Refresh], which waits for that goroutine.
+// runs on the service's goroutine, one call at a time — or on the
+// goroutine of a [Service.Snapshot] call; it must not call
+// [Service.Refresh], which waits for that goroutine, nor
+// [Service.Snapshot].
 func (s *Service) OnChanged(fn func(Topology)) (unsubscribe func()) {
 	s.mu.Lock()
 	id := s.nextObs
@@ -417,9 +440,7 @@ func (s *Service) runRefresh(f *flight) {
 		tasks = append(tasks, func() { _ = m.read(s.life, paths) })
 	}
 	s.runWithDeadline(tasks)
-	t := s.Topology()
-	s.emitIfChanged(t)
-	f.topo = t
+	f.topo = s.emitBuilt()
 }
 
 // runWithDeadline runs tasks on RefreshConcurrency workers until all
@@ -499,19 +520,22 @@ func (s *Service) changed() {
 }
 
 // rebuild builds and tells the observers when the graph moved.
-func (s *Service) rebuild() { s.emitIfChanged(s.Topology()) }
+func (s *Service) rebuild() { s.emitBuilt() }
 
-// emitIfChanged tells the observers of t when its hash differs from the
-// last one told — matterjs-server's #emitIfChanged at 0bd06f22
-// (NetworkTopologyService.ts:279-285); a closed service tells no one
-// (:240-242).
-func (s *Service) emitIfChanged(t Topology) {
+// emitBuilt builds a snapshot under emitMu, tells the observers when its
+// hash differs from the last one told and returns it — matterjs-server's
+// #emitIfChanged at 0bd06f22 (NetworkTopologyService.ts:279-285), with the
+// build inside the lock: built before it, a rebuild that waited on a newer
+// one would announce the older graph last and set the gate to it
+// (go-fabric#676, adpt-43). A closed service tells no one (:240-242).
+func (s *Service) emitBuilt() Topology {
 	s.emitMu.Lock()
 	defer s.emitMu.Unlock()
+	t := s.Topology()
 	s.mu.Lock()
 	if s.closed {
 		s.mu.Unlock()
-		return
+		return t
 	}
 	obs := make([]func(Topology), 0, len(s.observers))
 	for _, id := range sortedKeys(s.observers) {
@@ -520,12 +544,13 @@ func (s *Service) emitIfChanged(t Topology) {
 	s.mu.Unlock()
 	h := hashTopology(t)
 	if h == s.lastHash {
-		return
+		return t
 	}
 	s.lastHash = h
 	for _, fn := range obs {
 		fn(t)
 	}
+	return t
 }
 
 func sortedKeys(m map[int]func(Topology)) []int {

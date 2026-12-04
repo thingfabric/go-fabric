@@ -374,6 +374,13 @@ defer svc.Close()
 svc.OnChanged(func(t topology.Topology) { /* push it */ })
 ```
 
+A host that answers a client's request for the graph does so with
+`svc.Snapshot()`, not `svc.Topology()`: `Snapshot` tells the observers
+when the graph moved and moves the change gate to what it returns, so a
+node the client was shown and that is removed before the next debounced
+rebuild is still told as removed. `Topology` is a pure read, as
+matterjs-server's `getTopology` is.
+
 **Costs.** A node's change hook says that a report applied, not which
 cluster: every report schedules a debounced rebuild (matterjs-server
 filters to the four network clusters), so a burst is bounded at five
