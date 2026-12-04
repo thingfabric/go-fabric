@@ -79,8 +79,6 @@ func newFabriclessFixture(t *testing.T) *fabriclessFixture {
 	}
 	// The legacy hooks a local write is scoped by. Neither a fabric-less
 	// request nor a local read may fall back to them.
-	f.acl.SetCurrentFabric(1)
-	f.gkm.SetCurrentFabric(1)
 	return f
 }
 
@@ -221,7 +219,7 @@ func TestLocalReadSeesEveryFabricWhole(t *testing.T) {
 			t.Errorf("local Acl read (%s) = %+v, want one entry of each fabric", name, acl)
 		}
 		for _, e := range acl {
-			if e.Redacted || e.Privilege != uint8(mstore.PrivilegeAdminister) || len(e.Subjects) != 1 || e.Subjects[0] != 0x1000+uint64(e.FabricIndex) {
+			if e.Privilege != uint8(mstore.PrivilegeAdminister) || len(e.Subjects) != 1 || e.Subjects[0] != 0x1000+uint64(e.FabricIndex) {
 				t.Errorf("local Acl read (%s): the entry of fabric %d is not whole: %+v", name, e.FabricIndex, e)
 			}
 		}
@@ -234,7 +232,7 @@ func TestLocalReadSeesEveryFabricWhole(t *testing.T) {
 			t.Errorf("local Extension read (%s) = %+v, want one entry of each fabric", name, ext)
 		}
 		for _, e := range ext {
-			if e.Redacted || e.Data == nil {
+			if e.Data == nil {
 				t.Errorf("local Extension read (%s): the entry of fabric %d is not whole: %+v", name, e.FabricIndex, e)
 			}
 		}

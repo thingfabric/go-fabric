@@ -32,8 +32,6 @@ type WakeOnLanConfig struct {
 	Attributes []uint32
 	// Initial is the state the server starts with.
 	Initial WakeOnLanState
-	// DataVersion is an optional host-owned tracker.
-	DataVersion dataVersion
 }
 
 // WakeOnLanServer is a WakeOnLan (0x0503) server.
@@ -45,7 +43,7 @@ type WakeOnLanServer struct {
 // NewWakeOnLan builds a WakeOnLan server.
 func NewWakeOnLan(cfg WakeOnLanConfig) (*WakeOnLanServer, error) {
 	srv, err := spec.NewServer(woldef.Definition, spec.Options{Attributes: cfg.Attributes},
-		spec.ServerConfig{DataVersion: cfg.DataVersion}) //nolint:staticcheck // the deprecated tracker is passed on for its window (decision 165)
+		spec.ServerConfig{})
 	if err != nil {
 		return nil, fmt.Errorf("media: WakeOnLan: %w", err)
 	}

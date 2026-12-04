@@ -33,7 +33,6 @@ func TestAccessControlGroupSubjectsAreGroupIDs(t *testing.T) {
 	}
 	for _, tc := range cases {
 		ac := newAccessControl(t)
-		ac.SetCurrentFabric(1)
 		err := writeACL(ac, []core.AccessControlEntryStruct{
 			{Privilege: 5, AuthMode: 2, Subjects: []uint64{0x1B669}, FabricIndex: 1},
 			{Privilege: 3, AuthMode: 3, Subjects: []uint64{tc.subject}, FabricIndex: 1},

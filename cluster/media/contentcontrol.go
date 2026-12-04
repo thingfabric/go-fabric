@@ -73,8 +73,6 @@ type ContentControlConfig struct {
 	Features ccdef.Feature
 	// Initial is the state the server starts with.
 	Initial ContentControlState
-	// DataVersion is an optional host-owned tracker.
-	DataVersion dataVersion
 }
 
 // ContentControlServer is a ContentControl (0x050F) server. Its events
@@ -160,7 +158,7 @@ func NewContentControl(cfg ContentControlConfig) (*ContentControlServer, error) 
 		handleState(h, &s.stateful, ccdef.CmdRemoveBlockContentTimeWindow, statusOnly(windows.RemoveBlockContentTimeWindow))
 	}
 	srv, err := newServer(ccdef.Definition, spec.Options{Features: uint32(cfg.Features)},
-		spec.ServerConfig{Handlers: h, DataVersion: cfg.DataVersion}) //nolint:staticcheck // the deprecated tracker is passed on for its window (decision 165)
+		spec.ServerConfig{Handlers: h})
 	if err != nil {
 		return nil, fmt.Errorf("media: ContentControl: %w", err)
 	}

@@ -14,7 +14,7 @@
 //   - Commissioning and security: [NewGeneralCommissioning],
 //     [NewNetworkCommissioning], [NewWiFiNetworkCommissioning],
 //     [NewThreadNetworkCommissioning], [NewOperationalCredentials],
-//     [NewAccessControlWith] (the deprecated [NewAccessControl]),
+//     [NewAccessControlWith],
 //     [NewGroupKeyManagement], [NewGroups],
 //     [NewGroupcast], [NewBinding], [NewCommissionerControl],
 //     [NewICDManagement].

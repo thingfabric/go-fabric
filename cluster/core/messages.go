@@ -53,13 +53,6 @@ type MessagesConfig struct {
 	Presenter MessagePresenter
 	// Features is the FeatureMap (CONF, RESP, RPLY, PROT).
 	Features messagesdef.Feature
-	// DataVersion is an optional host-owned tracker.
-	//
-	// Deprecated: a host-owned tracker adds nothing — the wire carries the
-	// endpoint's DataVersion for the cluster, or the server's own where it
-	// serves one (decision 165, F-db021da0-46); leave it nil. Removable in
-	// v0.25.0.
-	DataVersion *cluster.DataVersionTracker
 }
 
 // ErrNilPresenter is the error of a Messages server built without its
@@ -113,7 +106,6 @@ type Messages struct {
 
 	presenter MessagePresenter
 	embedded  cluster.DataVersionTracker
-	ext       *cluster.DataVersionTracker
 	// log is the logger [Messages.SetLogger] stored; nil is slog.Default().
 	log atomic.Pointer[slog.Logger]
 
@@ -211,13 +203,10 @@ func NewMessages(cfg MessagesConfig) (*Messages, error) {
 	if err != nil {
 		return nil, fmt.Errorf("core: Messages: %w", err)
 	}
-	return &Messages{Instance: inst, presenter: cfg.Presenter, ext: cfg.DataVersion}, nil
+	return &Messages{Instance: inst, presenter: cfg.Presenter}, nil
 }
 
 func (m *Messages) tracker() *cluster.DataVersionTracker {
-	if m.ext != nil {
-		return m.ext
-	}
 	return &m.embedded
 }
 

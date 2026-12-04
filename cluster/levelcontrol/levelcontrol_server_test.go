@@ -326,7 +326,7 @@ func TestEveryCommandReachesThePort(t *testing.T) {
 			t.Parallel()
 			host := observedHost()
 			srv := levelcontrol.NewServer(levelcontrol.Config{Source: host})
-			before := srv.MatterDataVersion()
+			before := levelcontrol.DataVersionOf(srv)
 
 			resp, err := srv.MatterInvoke(context.Background(), tc.cmdID, tc.fields)
 			if err != nil {
@@ -341,7 +341,7 @@ func TestEveryCommandReachesThePort(t *testing.T) {
 			// The port recorded the command and moved nothing: no
 			// attribute changed, so the DataVersion stays
 			// (TestDataVersionAdvancesOnlyOnAChange).
-			if got := srv.MatterDataVersion(); got != before {
+			if got := levelcontrol.DataVersionOf(srv); got != before {
 				t.Errorf("DataVersion %d -> %d across an accepted %s that changed nothing", before, got, tc.want)
 			}
 		})
@@ -494,7 +494,7 @@ func TestHostRefusalIsNotSuccess(t *testing.T) {
 			host := observedHost()
 			host.refuse = refusal
 			srv := levelcontrol.NewServer(levelcontrol.Config{Source: host})
-			before := srv.MatterDataVersion()
+			before := levelcontrol.DataVersionOf(srv)
 
 			_, err := srv.MatterInvoke(context.Background(), tc.cmdID, tc.fields)
 			if spec.StatusOf(err) != im.StatusFailure {
@@ -503,7 +503,7 @@ func TestHostRefusalIsNotSuccess(t *testing.T) {
 			if !errors.Is(err, refusal) {
 				t.Errorf("error %v does not wrap the host's refusal", err)
 			}
-			if got := srv.MatterDataVersion(); got != before {
+			if got := levelcontrol.DataVersionOf(srv); got != before {
 				t.Errorf("DataVersion moved to %d on a refused command", got)
 			}
 		})
@@ -534,15 +534,14 @@ func TestDeviceSideChangeBumpsTheVersion(t *testing.T) {
 	t.Parallel()
 
 	host := observedHost()
-	tracker := &cluster.DataVersionTracker{}
-	srv := levelcontrol.NewServer(levelcontrol.Config{Source: host, DataVersion: tracker})
+	srv := levelcontrol.NewServer(levelcontrol.Config{Source: host})
 
 	var fired int
 	unsubscribe := srv.OnMatterValueChanged(func() { fired++ })
 	if host.notify == nil {
 		t.Fatal("the server did not subscribe to the host port's notifier")
 	}
-	before := srv.MatterDataVersion()
+	before := levelcontrol.DataVersionOf(srv)
 
 	host.level = 200
 	host.notify()
@@ -550,12 +549,9 @@ func TestDeviceSideChangeBumpsTheVersion(t *testing.T) {
 	if fired != 1 {
 		t.Errorf("the bridge callback fired %d times, want 1", fired)
 	}
-	after := srv.MatterDataVersion()
+	after := levelcontrol.DataVersionOf(srv)
 	if after == before {
 		t.Errorf("DataVersion stayed %d across a device-side level change", after)
-	}
-	if got := tracker.Current(); got != after {
-		t.Errorf("the host's tracker reads %d but the server reports %d", got, after)
 	}
 
 	unsubscribe()
@@ -600,7 +596,7 @@ func TestHandOffCommandAdvancesTheDataVersionOnce(t *testing.T) {
 				srv := levelcontrol.NewServer(levelcontrol.Config{Source: host})
 				fired := 0
 				defer srv.OnMatterValueChanged(func() { fired++ })()
-				before := srv.MatterDataVersion()
+				before := levelcontrol.DataVersionOf(srv)
 				if scene {
 					srv.MatterApplySceneValues(context.Background(), map[uint32]uint64{levelcontrol.AttrCurrentLevel: 60}, 0)
 				} else if _, err := srv.MatterInvoke(context.Background(), levelcontrol.CmdMoveToLevel, wire.MoveToLevelRequest{Level: 60}); err != nil {
@@ -609,7 +605,7 @@ func TestHandOffCommandAdvancesTheDataVersionOnce(t *testing.T) {
 				if lvl, _ := host.CurrentLevel(); lvl != 60 {
 					t.Fatalf("the port is at %d, want 60", lvl)
 				}
-				if got := srv.MatterDataVersion() - before; got != 1 {
+				if got := levelcontrol.DataVersionOf(srv) - before; got != 1 {
 					t.Errorf("the move advanced the DataVersion by %d, want 1", got)
 				}
 				if want := map[bool]int{true: 1, false: 0}[notifies]; fired != want {
@@ -692,7 +688,7 @@ func TestHandOffCommandServesEveryLevelUnderItsOwnDataVersion(t *testing.T) {
 			}
 			now := func() served {
 				v, _ := srv.MatterRead(levelcontrol.AttrCurrentLevel)
-				return served{srv.MatterDataVersion(), v}
+				return served{levelcontrol.DataVersionOf(srv), v}
 			}
 			seen := []served{now()}
 			defer srv.OnMatterValueChanged(func() { seen = append(seen, now()) })()
@@ -739,7 +735,7 @@ func TestWritesReachThePort(t *testing.T) {
 		t.Parallel()
 		host := observedHost()
 		srv := levelcontrol.NewServer(levelcontrol.Config{Source: host})
-		before := srv.MatterDataVersion()
+		before := levelcontrol.DataVersionOf(srv)
 		// The host starts with ExecuteIfOff; the write clears it.
 		if err := srv.MatterWrite(context.Background(), levelcontrol.AttrOptions, uint64(0)); err != nil {
 			t.Fatalf("MatterWrite(Options): %v", err)
@@ -747,7 +743,7 @@ func TestWritesReachThePort(t *testing.T) {
 		if !reflect.DeepEqual(host.optionSets, []uint8{0}) {
 			t.Errorf("port saw %v, want [0]", host.optionSets)
 		}
-		if srv.MatterDataVersion() == before {
+		if levelcontrol.DataVersionOf(srv) == before {
 			t.Error("DataVersion stayed put across an accepted Options write")
 		}
 	})
@@ -997,21 +993,21 @@ func TestDataVersionAdvancesOnlyOnAChange(t *testing.T) {
 	}
 	unchanged := func(what string, act func() error) {
 		t.Helper()
-		before := srv.MatterDataVersion()
+		before := levelcontrol.DataVersionOf(srv)
 		if err := act(); err != nil {
 			t.Fatalf("%s: %v", what, err)
 		}
-		if got := srv.MatterDataVersion(); got != before {
+		if got := levelcontrol.DataVersionOf(srv); got != before {
 			t.Errorf("%s changed nothing but advanced the DataVersion %d -> %d", what, before, got)
 		}
 	}
 	advanced := func(what string, act func() error) {
 		t.Helper()
-		before := srv.MatterDataVersion()
+		before := levelcontrol.DataVersionOf(srv)
 		if err := act(); err != nil {
 			t.Fatalf("%s: %v", what, err)
 		}
-		if srv.MatterDataVersion() == before {
+		if levelcontrol.DataVersionOf(srv) == before {
 			t.Errorf("%s changed an attribute but left the DataVersion", what)
 		}
 	}

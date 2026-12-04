@@ -39,7 +39,7 @@ func TestGencomm_ArmOverADueWindowArmsNothingForAnEndedSession(t *testing.T) {
 		wantErr bool
 	}{
 		{"PASE auto-arm", func(ctx context.Context, r failSafeRig, _ uint8) error {
-			r.gc.AutoArmOnPaseEstablished(ctx)
+			_ = r.gc.ArmOnPaseSession(ctx, 0)
 			return nil
 		}, false},
 		{"ArmFailSafe over PASE", func(ctx context.Context, r failSafeRig, _ uint8) error {
@@ -56,7 +56,7 @@ func TestGencomm_ArmOverADueWindowArmsNothingForAnEndedSession(t *testing.T) {
 			st := memstore.New()
 			r := newFailSafeRig(t, st, st, clk, nil)
 			var pasesClosed atomic.Int32
-			r.gc.SetOnFailSafeRolledBack(func(context.Context) { pasesClosed.Add(1) })
+			r.gc.SetFailSafeSessionCloser(closeNamingNone(func(context.Context) { pasesClosed.Add(1) }))
 			idx := r.armAndAddNOC(ctx, t)
 			defer func() { _ = r.gc.ArmFailSafeFor(ctx, 0, 0) }()
 
@@ -88,7 +88,7 @@ func TestGencomm_ArmOverADueWindowFromASurvivingSessionArms(t *testing.T) {
 	clk := clocktest.New(time.Date(2026, 11, 13, 12, 0, 0, 0, time.UTC))
 	st := memstore.New()
 	r := newFailSafeRig(t, st, st, clk, nil)
-	r.gc.SetOnFailSafeRolledBack(func(context.Context) {})
+	r.gc.SetFailSafeSessionCloser(closeNamingNone(func(context.Context) {}))
 	idx := r.armAndAddNOC(ctx, t)
 	if !r.commissioningComplete(ctx, t, idx) {
 		t.Fatal("CommissioningComplete failed")
@@ -161,7 +161,7 @@ func TestGencomm_PASEAutoArmReArmsThePASEFailSafe(t *testing.T) {
 				t.Fatalf("ArmFailSafe: %+v, %v", resp, err)
 			}
 			defer func() { _ = gc.ArmFailSafeFor(context.Background(), 0, 0) }()
-			gc.AutoArmOnPaseEstablished(context.Background())
+			_ = gc.ArmOnPaseSession(context.Background(), 0)
 			if v, _ := gc.MatterRead(0x0000); v.(uint64) != 7 {
 				t.Fatalf("Breadcrumb after a new PASE session's arm = %v, want 7 (kept)", v)
 			}

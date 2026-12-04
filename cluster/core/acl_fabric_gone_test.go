@@ -25,7 +25,7 @@ func TestACLWriteOfARemovedFabricStoresNothing(t *testing.T) {
 	if _, err := fs.AddFabric(ctx, mstore.FabricRecord{FabricID: 1}); err != nil {
 		t.Fatal(err)
 	}
-	ac, err := core.NewAccessControl(fs)
+	ac, err := core.NewAccessControlWith(context.Background(), core.AccessControlConfig{Store: fs})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -82,7 +82,7 @@ func TestACLExtensionWriteRefusedWhileItsLoadFailed(t *testing.T) {
 	}
 	st := &extLoadFailStore{fakeStore: fs}
 	st.fail.Store(true)
-	ac, err := core.NewAccessControl(st)
+	ac, err := core.NewAccessControlWith(context.Background(), core.AccessControlConfig{Store: st})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -115,7 +115,7 @@ func TestACLExtensionWriteRefusedWhileItsLoadFailed(t *testing.T) {
 // N4-w3core-1).
 func TestACLUnfilteredExtensionReadWithoutAFabricListing(t *testing.T) {
 	t.Parallel()
-	ac, err := core.NewAccessControl(&fakeACLStore{})
+	ac, err := core.NewAccessControlWith(context.Background(), core.AccessControlConfig{Store: &fakeACLStore{}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -143,7 +143,7 @@ func TestACLWriteOfAPendingFabricIsStored(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	ac, err := core.NewAccessControl(fs)
+	ac, err := core.NewAccessControlWith(context.Background(), core.AccessControlConfig{Store: fs})
 	if err != nil {
 		t.Fatal(err)
 	}

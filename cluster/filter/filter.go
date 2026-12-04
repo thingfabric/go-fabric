@@ -36,7 +36,6 @@ import (
 	"sync/atomic"
 
 	"thingfabric.dev/go-fabric/clock"
-	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	carbon "thingfabric.dev/go-fabric/cluster/spec/activatedcarbonfiltermonitoring"
 	hepa "thingfabric.dev/go-fabric/cluster/spec/hepafiltermonitoring"
@@ -132,13 +131,6 @@ type Config struct {
 	Resetter Resetter
 	// LastChangedTimeWriter, optional, is told about a controller's write.
 	LastChangedTimeWriter LastChangedTimeWriter
-	// DataVersion is an optional host-owned tracker.
-	//
-	// Deprecated: a host-owned tracker adds nothing — the wire carries the
-	// endpoint's DataVersion for the cluster, or the server's own where it
-	// serves one (decision 165, F-db021da0-46); leave it nil. Removable in
-	// v0.25.0.
-	DataVersion *cluster.DataVersionTracker
 	// Clock stamps LastChangedTime on ResetCondition; nil is
 	// [clock.System].
 	Clock clock.Clock
@@ -212,7 +204,7 @@ func newServer(def *spec.Cluster, cfg Config) (*Server, error) {
 		}
 		opts.Commands = []uint32{hepa.CmdResetCondition}
 	}
-	sc := spec.ServerConfig{DataVersion: cfg.DataVersion} //nolint:staticcheck // the deprecated tracker is passed on for its window (decision 165)
+	sc := spec.ServerConfig{}
 	if cfg.LastChangedTimeWriter != nil {
 		sc.Sink = lastChangedSink{cfg.LastChangedTimeWriter}
 	}

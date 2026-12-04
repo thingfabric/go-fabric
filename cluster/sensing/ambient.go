@@ -16,7 +16,6 @@ import (
 	"thingfabric.dev/go-fabric/internal/deepcopy"
 
 	"thingfabric.dev/go-fabric/clock"
-	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	def "thingfabric.dev/go-fabric/cluster/spec/ambientcontextsensing"
 	"thingfabric.dev/go-fabric/contract"
@@ -133,13 +132,6 @@ type AmbientContextConfig struct {
 	// Clock is the device's clock: the hold-time expiry and the event
 	// timestamps; nil is the system clock.
 	Clock clock.Clock
-	// DataVersion is an optional host-owned tracker.
-	//
-	// Deprecated: a host-owned tracker adds nothing — the wire carries the
-	// endpoint's DataVersion for the cluster, or the server's own where it
-	// serves one (decision 165, F-db021da0-46); leave it nil. Removable in
-	// v0.25.0.
-	DataVersion *cluster.DataVersionTracker
 }
 
 // detection is one entry of chip's mAmbientContextTypeList
@@ -271,7 +263,7 @@ func NewAmbientContext(cfg AmbientContextConfig) (*AmbientContext, error) {
 		st.sdl = cfg.SimultaneousDetectionLimit
 	}
 	c.st = st
-	srv, err := spec.NewServer(def.Definition, opts, spec.ServerConfig{DataVersion: cfg.DataVersion, Source: acSource{c}, Sink: acSink{c}}) //nolint:staticcheck // the deprecated tracker is passed on for its window (decision 165)
+	srv, err := spec.NewServer(def.Definition, opts, spec.ServerConfig{Source: acSource{c}, Sink: acSink{c}})
 	if err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrAmbientContextConfig, err)
 	}

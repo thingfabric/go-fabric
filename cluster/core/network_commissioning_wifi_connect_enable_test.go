@@ -29,7 +29,7 @@ func TestWiFiConnectNetworkSwitchesADisabledInterfaceOn(t *testing.T) {
 	ctx := t.Context()
 	d := &switchDriver{simDriver: &simDriver{}}
 	w, err := NewWiFiNetworkCommissioning(WiFiNetworkCommissioningConfig{
-		Driver: d, IsFailSafeArmed: func() bool { return true }, SetBreadcrumb: func(uint64) {},
+		Driver: d, FailSafe: func() (uint8, bool) { return 0, true }, SetBreadcrumb: func(uint64) {},
 		Clock: clocktest.New(time.Unix(0, 0)),
 	})
 	if err != nil {
@@ -105,7 +105,7 @@ func TestWiFiConnectNetworkReportsTheSwitchOn(t *testing.T) {
 	ctx := t.Context()
 	d := &switchDriver{simDriver: &simDriver{}}
 	w, err := NewWiFiNetworkCommissioning(WiFiNetworkCommissioningConfig{
-		Driver: d, IsFailSafeArmed: func() bool { return true }, SetBreadcrumb: func(uint64) {},
+		Driver: d, FailSafe: func() (uint8, bool) { return 0, true }, SetBreadcrumb: func(uint64) {},
 		Clock: clocktest.New(time.Unix(0, 0)),
 	})
 	if err != nil {

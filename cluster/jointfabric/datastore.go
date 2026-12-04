@@ -14,7 +14,6 @@ import (
 
 	"thingfabric.dev/go-fabric/internal/deepcopy"
 
-	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	dsdef "thingfabric.dev/go-fabric/cluster/spec/jointfabricdatastore"
 	"thingfabric.dev/go-fabric/cluster/wire"
@@ -140,13 +139,6 @@ type DatastoreConfig struct {
 	Store DatastoreStore
 	// Key names the persisted record (the device's StableKey).
 	Key string
-	// DataVersion is an optional host-owned tracker.
-	//
-	// Deprecated: a host-owned tracker adds nothing — the wire carries the
-	// endpoint's DataVersion for the cluster, or the server's own where it
-	// serves one (decision 165, F-db021da0-46); leave it nil. Removable in
-	// v0.25.0.
-	DataVersion *cluster.DataVersionTracker
 }
 
 // aclEntry is a NodeACLList entry as the datastore holds it: the subjects
@@ -379,7 +371,7 @@ func NewDatastore(ctx context.Context, cfg DatastoreConfig) (*Datastore, error) 
 		handlers[id] = h
 	}
 	srv, err := spec.NewServer(dsdef.Definition, spec.Options{}, spec.ServerConfig{
-		Handlers: handlers, DataVersion: cfg.DataVersion, Source: datastoreAttrs{d}, //nolint:staticcheck // the deprecated tracker is passed on for its window (decision 165)
+		Handlers: handlers, Source: datastoreAttrs{d},
 	})
 	if err != nil {
 		return nil, fmt.Errorf("jointfabric: %w", err)

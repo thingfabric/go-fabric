@@ -172,13 +172,6 @@ type DimensionConfig struct {
 	// CurrentState and TargetState are the initial states; nil is null.
 	CurrentState, TargetState *DimensionState
 
-	// DataVersion is an optional host-owned tracker.
-	//
-	// Deprecated: a host-owned tracker adds nothing — the wire carries the
-	// endpoint's DataVersion for the cluster, or the server's own where it
-	// serves one (decision 165, F-db021da0-46); leave it nil. Removable in
-	// v0.25.0.
-	DataVersion *cluster.DataVersionTracker
 	// Clock is the server's time source. Nil is [clock.System].
 	Clock clock.Clock
 }
@@ -213,7 +206,6 @@ type DimensionServer struct {
 	commands atomic.Int32
 
 	embedded cluster.DataVersionTracker
-	ext      *cluster.DataVersionTracker
 	cfg      DimensionConfig
 
 	// mu guards current, lastPosDirt, limit, target and unitRange.
@@ -243,7 +235,7 @@ func NewDimension(cfg DimensionConfig) (*DimensionServer, error) {
 		return nil, ErrNoDimensionHandler
 	}
 	cfg.Clock = clock.Or(cfg.Clock)
-	s := &DimensionServer{ext: cfg.DataVersion, cfg: cfg}
+	s := &DimensionServer{cfg: cfg}
 	srv, err := newHeld(cd.Definition, spec.Options{Features: uint32(cfg.Features)}, s.MatterRead, s.invoke)
 	if err != nil {
 		return nil, fmt.Errorf("closure: %w", err)
@@ -402,9 +394,6 @@ func (s *DimensionServer) checkState(st DimensionState, target bool) error {
 }
 
 func (s *DimensionServer) tracker() *cluster.DataVersionTracker {
-	if s.ext != nil {
-		return s.ext
-	}
 	return &s.embedded
 }
 

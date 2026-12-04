@@ -329,17 +329,6 @@ type Config struct {
 	// read null and every command fail — the server never pretends to have
 	// moved a device it cannot reach.
 	Source LevelSource
-	// DataVersion is an optional tracker owned by the host. When non-nil
-	// the server bumps and reports the caller's counter, so a level the
-	// device changed on its own reaches a subscriber the moment the host
-	// bumps it, and the version survives server reconstruction; when nil
-	// an embedded tracker is used.
-	//
-	// Deprecated: no controller reads this tracker — the wire carries the
-	// endpoint's DataVersion for the cluster, which the bridge keeps
-	// (decision 165, F-db021da0-46); leave it nil. Removable in
-	// v0.25.0.
-	DataVersion *cluster.DataVersionTracker
 	// Lighting advertises the LT feature: MinLevel 1, RemainingTime,
 	// StartUpCurrentLevel and the CoupleColorTempToLevel option
 	// (level-control.element.ts:25, :33, :68-71, :127-130). A light needs
@@ -386,8 +375,7 @@ type Server struct {
 	events spec.Events
 	veto   spec.WriteVeto
 
-	embedded cluster.DataVersionTracker // used when Config.DataVersion is nil
-	ext      *cluster.DataVersionTracker
+	embedded cluster.DataVersionTracker
 
 	// The transition engine and what it couples to; engine is nil on the
 	// hand-off path.
@@ -461,7 +449,6 @@ type Server struct {
 // Compile-time assertions.
 var (
 	_ contract.ClusterServer                  = (*Server)(nil)
-	_ contract.ClusterDataVersion             = (*Server)(nil)
 	_ contract.ClusterAttributeLister         = (*Server)(nil)
 	_ contract.ClusterCommandLister           = (*Server)(nil)
 	_ contract.ClusterAttributeWritePrivilege = (*Server)(nil)
@@ -481,7 +468,7 @@ func NewServer(cfg Config) *Server {
 	if cfg.HasFeatures {
 		features = cfg.Features & (featureMap | FeatureLighting)
 	}
-	s := newServer(sourceOf(cfg.Source), cfg.DataVersion, features)
+	s := newServer(sourceOf(cfg.Source), features)
 	if cfg.Transitions != nil {
 		t := *cfg.Transitions
 		// Coupled to OnOff under OO only, as [New] is: without the
@@ -504,8 +491,8 @@ func NewServer(cfg Config) *Server {
 // optional: every subset is a conformant selection, so the instance has
 // nothing to refuse. MinLevel and MaxLevel are "Rev >= v7, O": served at
 // the revision advertised.
-func newServer(src source, dv *cluster.DataVersionTracker, features uint32) *Server {
-	s := &Server{src: src, ext: dv, lighting: features&FeatureLighting != 0, featureBits: features}
+func newServer(src source, features uint32) *Server {
+	s := &Server{src: src, lighting: features&FeatureLighting != 0, featureBits: features}
 	s.inst, _ = spec.New(lvldef.Definition, spec.Options{
 		Features:   features,
 		Attributes: []uint32{AttrMinLevel, AttrMaxLevel},
@@ -539,12 +526,8 @@ func (s *Server) optionsMask() uint8 {
 // features is the advertised FeatureMap.
 func (s *Server) features() uint32 { return s.featureBits }
 
-// tracker returns the active DataVersion counter — the host's when it
-// supplied one, the embedded one otherwise.
+// tracker returns the server's DataVersion counter.
 func (s *Server) tracker() *cluster.DataVersionTracker {
-	if s.ext != nil {
-		return s.ext
-	}
 	return &s.embedded
 }
 
@@ -657,14 +640,6 @@ func Revision() uint16 { return lvldef.Revision }
 
 // MatterClusterID returns 0x0008.
 func (*Server) MatterClusterID() uint32 { return ClusterID }
-
-// MatterDataVersion implements [contract.ClusterDataVersion]: the
-// server's own tracker, the host's when it supplied one.
-//
-// Deprecated: no controller reads this version — the wire carries the
-// endpoint's DataVersion for the cluster, which the bridge keeps
-// (decision 165, F-db021da0-46). Removable in v0.25.0.
-func (s *Server) MatterDataVersion() uint32 { return s.tracker().Current() }
 
 // MatterRead resolves the three conformance-M attributes plus the two
 // universal globals every cluster server answers itself.

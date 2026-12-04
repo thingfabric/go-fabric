@@ -20,8 +20,6 @@ type LowPower = lowpowerdef.LowPower
 type LowPowerConfig struct {
 	// Port carries out Sleep; required.
 	Port LowPower
-	// DataVersion is an optional host-owned tracker.
-	DataVersion dataVersion
 }
 
 // LowPowerServer is a LowPower (0x0508) server.
@@ -45,7 +43,7 @@ func NewLowPower(cfg LowPowerConfig) (*LowPowerServer, error) {
 	handle(h, lowpowerdef.CmdSleep, func(ctx context.Context, _ lowpowerdef.SleepRequest) (any, error) {
 		return nil, port.Sleep(ctx)
 	})
-	srv, err := newServer(lowpowerdef.Definition, spec.Options{}, spec.ServerConfig{Handlers: h, DataVersion: cfg.DataVersion}) //nolint:staticcheck // the deprecated tracker is passed on for its window (decision 165)
+	srv, err := newServer(lowpowerdef.Definition, spec.Options{}, spec.ServerConfig{Handlers: h})
 	if err != nil {
 		return nil, fmt.Errorf("media: LowPower: %w", err)
 	}

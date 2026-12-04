@@ -224,9 +224,9 @@ func TestHeldTypedHandleEmitOnWrite(t *testing.T) {
 		attr uint32
 		v    any
 	}{{lvldef.AttrOnLevel, uint64(60)}, {lvldef.AttrOptions, uint64(0)}} {
-		before := srv.MatterDataVersion()
-		if changed, err := srv.MatterWriteChanged(ctx, w.attr, w.v); err != nil || changed || srv.MatterDataVersion() != before {
-			t.Errorf("held 0x%04X: changed %v err %v version %d → %d", w.attr, changed, err, before, srv.MatterDataVersion())
+		before := levelcontrol.DataVersionOf(srv)
+		if changed, err := srv.MatterWriteChanged(ctx, w.attr, w.v); err != nil || changed || levelcontrol.DataVersionOf(srv) != before {
+			t.Errorf("held 0x%04X: changed %v err %v version %d → %d", w.attr, changed, err, before, levelcontrol.DataVersionOf(srv))
 		}
 	}
 	if calls != 0 {
@@ -300,11 +300,11 @@ func TestSetAttributesAdvancesTheDataVersionOncePerChange(t *testing.T) {
 				mu.Lock()
 				reported = nil
 				mu.Unlock()
-				before := srv.MatterDataVersion()
+				before := levelcontrol.DataVersionOf(srv)
 				if err := srv.SetAttributes(c.set); err != nil {
 					t.Fatalf("%s: %v", c.name, err)
 				}
-				if got := srv.MatterDataVersion() - before; got != c.want {
+				if got := levelcontrol.DataVersionOf(srv) - before; got != c.want {
 					t.Errorf("%s moved the DataVersion by %d, want %d", c.name, got, c.want)
 				}
 				mu.Lock()

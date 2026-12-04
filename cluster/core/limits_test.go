@@ -4,6 +4,7 @@
 package core_test
 
 import (
+	"context"
 	"errors"
 	"testing"
 
@@ -11,15 +12,19 @@ import (
 	"thingfabric.dev/go-fabric/im"
 )
 
-// TestAccessControlSetLimits: the capacity attributes report what SetLimits
-// set, a zero field keeps the default, and an ACL write is held to the set
+// TestAccessControlLimits: the capacity attributes report the configured
+// limits ([core.AccessControlConfig].Limits), a zero field keeps the default, and an ACL write is held to the set
 // limit — ResourceExhausted one past it, as matter.js
 // AccessControlServer.ts:179-198 at db91886c throws.
-func TestAccessControlSetLimits(t *testing.T) {
+func TestAccessControlLimits(t *testing.T) {
 	t.Parallel()
-	ac := newAccessControl(t)
-	ac.SetCurrentFabric(1)
-	ac.SetLimits(core.AccessControlLimits{EntriesPerFabric: 6, TargetsPerEntry: 5})
+	ac, err := core.NewAccessControlWith(context.Background(), core.AccessControlConfig{
+		Store:  &fakeACLStore{},
+		Limits: core.AccessControlLimits{EntriesPerFabric: 6, TargetsPerEntry: 5},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
 	for _, tc := range []struct {
 		attr uint32
 		want uint16
@@ -43,7 +48,7 @@ func TestAccessControlSetLimits(t *testing.T) {
 	if err := writeACL(ac, entries(6)); err != nil {
 		t.Fatalf("six entries under a limit of six: %v", err)
 	}
-	err := writeACL(ac, entries(7))
+	err = writeACL(ac, entries(7))
 	if sce, ok := errors.AsType[im.StatusCodeError](err); !ok || sce.MatterStatusCode() != im.StatusResourceExhausted {
 		t.Errorf("seven entries under a limit of six = %v, want ResourceExhausted", err)
 	}

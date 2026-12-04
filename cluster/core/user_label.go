@@ -9,7 +9,6 @@ import (
 	"fmt"
 	"slices"
 
-	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	userlabeldef "thingfabric.dev/go-fabric/cluster/spec/userlabel"
 	"thingfabric.dev/go-fabric/im"
@@ -39,13 +38,6 @@ type UserLabelConfig struct {
 	// here. An error refuses the write (FAILURE, or the status the error
 	// carries) and leaves LabelList as it was.
 	OnWrite func(ctx context.Context, labels []userlabeldef.LabelStruct) error
-	// DataVersion is an optional host-owned tracker.
-	//
-	// Deprecated: a host-owned tracker adds nothing — the wire carries the
-	// endpoint's DataVersion for the cluster, or the server's own where it
-	// serves one (decision 165, F-db021da0-46); leave it nil. Removable in
-	// v0.25.0.
-	DataVersion *cluster.DataVersionTracker
 }
 
 // NewUserLabel builds a UserLabel (0x0041) server on the generated
@@ -72,8 +64,7 @@ func NewUserLabel(cfg UserLabelConfig) (*spec.Server, error) {
 		return nil, fmt.Errorf("%w: %d labels, at most %d", ErrUserLabelConfig, len(cfg.Labels), limit)
 	}
 	srv, err := spec.NewServer(userlabeldef.Definition, spec.Options{}, spec.ServerConfig{
-		DataVersion: cfg.DataVersion, //nolint:staticcheck // the deprecated tracker is passed on for its window (decision 165)
-		Sink:        userLabelSink{limit: limit, onWrite: cfg.OnWrite},
+		Sink: userLabelSink{limit: limit, onWrite: cfg.OnWrite},
 		Initial: map[uint32]any{
 			userlabeldef.AttrLabelList: spec.List[userlabeldef.LabelStruct](slices.Clone(cfg.Labels)),
 		},

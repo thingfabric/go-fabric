@@ -147,12 +147,11 @@ func TestGroupKeyManagementParityMatterJS(t *testing.T) {
 // TestGroupKeyMapWriteWithoutAccessingFabricIsUnsupportedAccess pins that an
 // IM write of the fabric-scoped GroupKeyMap list without an accessing
 // fabric (a PASE session before AddNOC) answers UnsupportedAccess and stores
-// nothing — whatever FabricIndex the entries carry and whatever the legacy
-// SetCurrentFabric hook holds. Parity: chip src/app/WriteHandler.cpp:805-811
-// at 6170af84 and matter.js packages/protocol/src/action/server/
-// AccessControl.ts:358-365 at db91886c (authorizeWrite, "No accessing
-// fabric", Status.UnsupportedAccess). A local write — no request context —
-// keeps the hook's fabric, and is refused without one.
+// nothing — whatever FabricIndex the entries carry. Parity: chip
+// src/app/WriteHandler.cpp:805-811 at 6170af84 and matter.js
+// packages/protocol/src/action/server/AccessControl.ts:358-365 at db91886c
+// (authorizeWrite, "No accessing fabric", Status.UnsupportedAccess). A
+// local write — no request context — has no fabric and is refused too.
 func TestGroupKeyMapWriteWithoutAccessingFabricIsUnsupportedAccess(t *testing.T) {
 	t.Parallel()
 	keySet := func(t *testing.T, gkm *core.GroupKeyManagement, fabric uint8) {
@@ -181,7 +180,6 @@ func TestGroupKeyMapWriteWithoutAccessingFabricIsUnsupportedAccess(t *testing.T)
 		fs := newFakeStore()
 		gkm, _ := core.NewGroupKeyManagement(fs, core.GroupKeyMgmtConfig{})
 		keySet(t, gkm, 1)
-		gkm.SetCurrentFabric(1) // a legacy hook value must not stand in for the request's fabric
 		noFabric := im.WithFabricFilter(context.Background(), false, 0)
 		for _, list := range [][]core.GroupKeyMapStruct{
 			{},
@@ -194,20 +192,6 @@ func TestGroupKeyMapWriteWithoutAccessingFabricIsUnsupportedAccess(t *testing.T)
 		}
 		if n := mappings(t, fs); n != 0 {
 			t.Errorf("%d mappings stored, want 0", n)
-		}
-	})
-
-	t.Run("a local write uses the hook's fabric", func(t *testing.T) {
-		t.Parallel()
-		fs := newFakeStore()
-		gkm, _ := core.NewGroupKeyManagement(fs, core.GroupKeyMgmtConfig{})
-		keySet(t, gkm, 2)
-		gkm.SetCurrentFabric(2)
-		if err := gkm.MatterWrite(context.Background(), 0x0000, []core.GroupKeyMapStruct{{GroupID: 5, GroupKeySetID: 1}}); err != nil {
-			t.Fatalf("local GroupKeyMap write: %v", err)
-		}
-		if list, _ := fs.ListGroupKeyMappings(context.Background(), 2); len(list) != 1 {
-			t.Errorf("fabric 2 holds %d mappings, want 1", len(list))
 		}
 	})
 

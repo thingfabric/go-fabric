@@ -105,7 +105,7 @@ func newGCFixtureWith(t *testing.T, fabrics int, edit func(*core.GroupcastConfig
 	if f.gkm, err = core.NewGroupKeyManagement(f.fs, core.GroupKeyMgmtConfig{Groups: f.mgr}); err != nil {
 		t.Fatal(err)
 	}
-	if f.acl, err = core.NewAccessControl(f.fs); err != nil {
+	if f.acl, err = core.NewAccessControlWith(context.Background(), core.AccessControlConfig{Store: f.fs}); err != nil {
 		t.Fatal(err)
 	}
 	f.acl.SetMatterEventEmitter(f.emitter)
@@ -746,7 +746,7 @@ func TestGroupcastAuxiliaryACLParityMatterJS(t *testing.T) {
 		t.Fatalf("AuxiliaryAcl = %+v", aux)
 	}
 	for _, e := range aux {
-		if e.Redacted || e.AuxiliaryType != core.AccessControlAuxiliaryTypeGroupcast || e.Entry.Privilege != 3 || e.Entry.AuthMode != 3 ||
+		if e.AuxiliaryType != core.AccessControlAuxiliaryTypeGroupcast || e.Entry.Privilege != 3 || e.Entry.AuthMode != 3 ||
 			!slices.Equal(e.Entry.Subjects, []uint64{1}) || e.Entry.FabricIndex != 1 {
 			t.Errorf("entry = %+v", e)
 		}
@@ -758,7 +758,7 @@ func TestGroupcastAuxiliaryACLParityMatterJS(t *testing.T) {
 		t.Error("fabric 2's filtered read sees fabric 1's entries")
 	}
 	v, _ = f.acl.MatterReadFiltered(im.WithFabricFilter(ctx, false, 2), 0x0007)
-	if r := v.([]core.AccessControlAuxiliaryEntryStruct); len(r) != 2 || r[0].Redacted {
+	if r := v.([]core.AccessControlAuxiliaryEntryStruct); len(r) != 2 {
 		t.Errorf("fabric 2's unfiltered read = %+v, want the entries whole", r)
 	}
 	for _, e := range wireEntries(t, readWire(im.WithFabricFilter(ctx, false, 2), t, f.acl, 0x0007)) {
@@ -869,7 +869,7 @@ func TestNewGroupcastRequiresItsCollaborators(t *testing.T) {
 	mgr, _ := groups.NewManager(fs, nil)
 	other, _ := groups.NewManager(fs, nil)
 	gkm, _ := core.NewGroupKeyManagement(fs, core.GroupKeyMgmtConfig{Groups: mgr})
-	acl, _ := core.NewAccessControl(fs)
+	acl, _ := core.NewAccessControlWith(context.Background(), core.AccessControlConfig{Store: fs})
 	for name, cfg := range map[string]core.GroupcastConfig{
 		"no group state":           {GroupKeyManagement: gkm, AccessControl: acl},
 		"no GroupKeyManagement":    {Groups: mgr, AccessControl: acl},
@@ -987,7 +987,7 @@ func TestGroupcastAndAuxiliarySurfaceMatchSchema(t *testing.T) {
 			f.acl.MatterAttributes(), f.acl.MatterEvents(), afm, ac.attrs, ac.events, ac.featureMap)
 	}
 	// Without Groupcast the AccessControl surface stays Extension-only.
-	plain, err := core.NewAccessControl(newFakeStore())
+	plain, err := core.NewAccessControlWith(context.Background(), core.AccessControlConfig{Store: newFakeStore()})
 	if err != nil {
 		t.Fatal(err)
 	}

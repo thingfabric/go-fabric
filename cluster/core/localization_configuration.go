@@ -9,7 +9,6 @@ import (
 	"fmt"
 	"slices"
 
-	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	lcfgdef "thingfabric.dev/go-fabric/cluster/spec/localizationconfiguration"
 )
@@ -38,13 +37,6 @@ type LocalizationConfigurationConfig struct {
 	// passed the checks, before it is stored — the host persists it here.
 	// An error refuses the write.
 	OnWrite func(ctx context.Context, activeLocale string) error
-	// DataVersion is an optional host-owned tracker.
-	//
-	// Deprecated: a host-owned tracker adds nothing — the wire carries the
-	// endpoint's DataVersion for the cluster, or the server's own where it
-	// serves one (decision 165, F-db021da0-46); leave it nil. Removable in
-	// v0.25.0.
-	DataVersion *cluster.DataVersionTracker
 }
 
 // NewLocalizationConfiguration builds a LocalizationConfiguration (0x002B)
@@ -92,8 +84,7 @@ func NewLocalizationConfiguration(cfg LocalizationConfigurationConfig) (*spec.Se
 		return nil, fmt.Errorf("%w: LocalizationConfiguration: ActiveLocale %q not in SupportedLocales %q", ErrLocalizationConfig, active, supported)
 	}
 	srv, err := spec.NewServer(lcfgdef.Definition, spec.Options{}, spec.ServerConfig{
-		DataVersion: cfg.DataVersion, //nolint:staticcheck // the deprecated tracker is passed on for its window (decision 165)
-		Sink:        localeSink{onWrite: cfg.OnWrite},
+		Sink: localeSink{onWrite: cfg.OnWrite},
 		Initial: map[uint32]any{
 			lcfgdef.AttrActiveLocale:     active,
 			lcfgdef.AttrSupportedLocales: supported,

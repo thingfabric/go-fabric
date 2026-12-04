@@ -12,7 +12,6 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/clock/clocktest"
-	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/servicearea"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	sa "thingfabric.dev/go-fabric/cluster/spec/servicearea"
@@ -493,8 +492,6 @@ func TestRemoveEntries(t *testing.T) {
 	cfg.SelectedAreas = []uint32{7, 9, 10}
 	cfg.Progress = []servicearea.Progress{{AreaId: 7}, {AreaId: 9}, {AreaId: 10}}
 	cfg.InitialCurrentArea = ptr[uint32](7)
-	dv := &cluster.DataVersionTracker{}
-	cfg.DataVersion = dv
 	srv := newServer(t, cfg)
 	_ = srv.SetEstimatedEndTime(ptr[uint32](500))
 	before := srv.MatterDataVersion()
@@ -512,8 +509,8 @@ func TestRemoveEntries(t *testing.T) {
 	if got := read[spec.List[servicearea.Progress]](t, srv, sa.AttrProgress); len(got) != 2 {
 		t.Errorf("Progress %+v", got)
 	}
-	if srv.MatterDataVersion() == before || dv.Current() != srv.MatterDataVersion() {
-		t.Error("a removal did not bump the host's data version")
+	if srv.MatterDataVersion() == before {
+		t.Error("a removal did not bump the data version")
 	}
 
 	srv.RemoveSupportedMapsEntry(0) // takes area 9, the one left on map 0

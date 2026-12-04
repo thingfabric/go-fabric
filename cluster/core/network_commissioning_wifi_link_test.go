@@ -25,7 +25,7 @@ func TestAFailedJoinKeepsTheReportedLinkConnected(t *testing.T) {
 	clk := clocktest.New(time.Unix(1_700_000_000, 0))
 	var armed atomic.Bool
 	d := newLinkDriver("home")
-	w, err := NewWiFiNetworkCommissioning(WiFiNetworkCommissioningConfig{Driver: d, IsFailSafeArmed: armed.Load, MaxNetworks: 2, Clock: clk})
+	w, err := NewWiFiNetworkCommissioning(WiFiNetworkCommissioningConfig{Driver: d, FailSafe: func() (uint8, bool) { return 0, armed.Load() }, MaxNetworks: 2, Clock: clk})
 	if err != nil {
 		t.Fatal(err)
 	}

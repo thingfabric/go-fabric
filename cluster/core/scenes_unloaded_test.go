@@ -57,10 +57,10 @@ func persistedScenes(t *testing.T, store *sceneStore, light *sceneOnOff) (*core.
 	t.Helper()
 	st := core.NewPersistedScenesState(store.load, store.save)
 	s, err := core.NewScenesManagement(core.ScenesConfig{
-		State:      st,
-		Siblings:   func() []contract.ClusterServer { return []contract.ClusterServer{light} },
-		GroupKnown: func(context.Context, uint8, uint16) bool { return true },
-		Fabrics:    func(context.Context) []uint8 { return []uint8{1} },
+		State:       st,
+		Siblings:    func() []contract.ClusterServer { return []contract.ClusterServer{light} },
+		GroupKnown:  func(context.Context, uint8, uint16) bool { return true },
+		ListFabrics: func(context.Context) ([]uint8, error) { return []uint8{1}, nil },
 	})
 	if err != nil {
 		t.Fatal(err)

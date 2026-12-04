@@ -155,7 +155,7 @@ func TestOpcreds_OnFailSafeExpiry_WiredViaGeneralCommissioning(t *testing.T) {
 		}
 
 		// Wire expiry → OpCreds cleanup.
-		gc.SetOnFailSafeExpired(func(ctx context.Context, fabricIndex uint8) {
+		gc.SetOnFailSafeExpiredForTest(func(ctx context.Context, fabricIndex uint8) {
 			oc.OnFailSafeExpiry(ctx, fabricIndex)
 		})
 

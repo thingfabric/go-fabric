@@ -11,7 +11,6 @@ import (
 
 	"thingfabric.dev/go-fabric/internal/deepcopy"
 
-	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	ep "thingfabric.dev/go-fabric/cluster/spec/energypreference"
 	"thingfabric.dev/go-fabric/contract"
@@ -73,13 +72,6 @@ type PreferenceConfig struct {
 	CurrentLowPowerModeSensitivity uint8
 	// Changer, optional, is told about a controller's write.
 	Changer PreferenceChanger
-	// DataVersion is an optional host-owned tracker.
-	//
-	// Deprecated: a host-owned tracker adds nothing — the wire carries the
-	// endpoint's DataVersion for the cluster, or the server's own where it
-	// serves one (decision 165, F-db021da0-46); leave it nil. Removable in
-	// v0.25.0.
-	DataVersion *cluster.DataVersionTracker
 }
 
 // ErrIndex is a Current… index at or beyond its list's length.
@@ -138,9 +130,8 @@ func NewEnergyPreference(cfg PreferenceConfig) (*PreferenceServer, error) {
 		}
 	}
 	srv, err := spec.NewServer(ep.Definition, spec.Options{Features: uint32(cfg.Features)}, spec.ServerConfig{
-		DataVersion: cfg.DataVersion, //nolint:staticcheck // the deprecated tracker is passed on for its window (decision 165)
-		Sink:        preferenceSink{s},
-		Initial:     initial,
+		Sink:    preferenceSink{s},
+		Initial: initial,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("energy: %w", err)

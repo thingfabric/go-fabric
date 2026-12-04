@@ -83,15 +83,11 @@ type otaStandaloneManager struct {
 	mu  sync.Mutex
 	set *OTAUpdateAttempts
 
-	bdx         *bdx.Responder
-	maxBlock    uint16
-	blockFor    func(OTAPeer) uint16
-	activity    func(uint16) (time.Time, bool)
-	delegate    bool
-	onStatus    func(OTAPeer, OTAUpdateStatus, uint32)
-	rebootQuery func(OTAPeer, uint16)
-	clock       clock.Clock
-	logger      *slog.Logger
+	bdx      *bdx.Responder
+	maxBlock uint16
+	delegate bool
+	clock    clock.Clock
+	logger   *slog.Logger
 }
 
 var (
@@ -110,13 +106,7 @@ var (
 // (OtaSoftwareUpdateProviderServer.ts:81-82 at db91886c).
 //
 // It reads cfg's BDX, BDXMaxBlockSize, DelegateConsentToRequestor, Clock
-// and Logger, and honours a
-// manager-less provider's hooks (all four deprecated): OnStatusChange learns each
-// status an attempt takes (and Done at each NotifyUpdateApplied),
-// RebootQuery each query admitted for the requestor's restart (the host's
-// queue decides what it suppresses), TransferBlockSize the block size per
-// requestor, and SessionActivity the sessions' activity the admission
-// compares. It also implements [contract.FabricScopedState]: a removed
+// and Logger. It also implements [contract.FabricScopedState]: a removed
 // fabric's attempts end and its requestors lose their transfer scope.
 func NewOTAStandaloneManager(cfg OTAProviderConfig) OTAUpdateManager {
 	logger := cfg.Logger
@@ -126,9 +116,7 @@ func NewOTAStandaloneManager(cfg OTAProviderConfig) OTAUpdateManager {
 	clk := clock.Or(cfg.Clock)
 	return &otaStandaloneManager{
 		set: NewOTAUpdateAttempts(clk), bdx: cfg.BDX, maxBlock: cfg.BDXMaxBlockSize,
-		blockFor: cfg.TransferBlockSize, activity: cfg.SessionActivity,
-		delegate: cfg.DelegateConsentToRequestor, onStatus: cfg.OnStatusChange, rebootQuery: cfg.RebootQuery,
-		clock: clk, logger: logger,
+		delegate: cfg.DelegateConsentToRequestor, clock: clk, logger: logger,
 	}
 }
 
@@ -140,9 +128,6 @@ func (m *otaStandaloneManager) unlock(reports []otaStatusReport) {
 	for _, r := range reports {
 		m.logger.Info("ota.provider.status", slog.Uint64("node_id", r.peer.NodeID), slog.String("state", r.status.String()),
 			slog.String("previous", r.previous.String()))
-		if m.onStatus != nil {
-			m.onStatus(r.peer, r.status, r.version)
-		}
 	}
 }
 
@@ -184,26 +169,33 @@ func (m *otaStandaloneManager) EndQuery(a *OTAUpdateAttempt) {
 // Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:1819-1881 at db91886c
 // (admitQuery).
 func (m *otaStandaloneManager) AdmitQuery(_ context.Context, peer OTAPeer, sessionID uint16, _ uint32) bool {
+	admitted, _ := m.admitQuery(peer, sessionID, nil)
+	return admitted
+}
+
+// admitQuery is [otaStandaloneManager.AdmitQuery] with the sessions'
+// activity the admission compares ([OTAUpdateAttempts.AdmitQuery]; nil:
+// the transfer's last block stands in for its session's activity and the
+// query's session is active now). restarted reports a query admitted for
+// the requestor's restart, whose running transfer it cancelled.
+func (m *otaStandaloneManager) admitQuery(peer OTAPeer, sessionID uint16, activity func(uint16) (time.Time, bool)) (admitted, restarted bool) {
 	m.mu.Lock()
-	admitted, running, restart := m.set.AdmitQuery(peer, sessionID, transferOf(m.bdx, peer), m.activity, m.clock.Now())
+	admitted, running, restart := m.set.AdmitQuery(peer, sessionID, transferOf(m.bdx, peer), activity, m.clock.Now())
 	if running != nil && !restart && !admitted {
 		m.logger.Info("ota.provider.busy", slog.Uint64("node_id", peer.NodeID), slog.String("attempt", running.String()))
 	}
 	m.unlock(nil)
 	if !restart {
-		return admitted
+		return admitted, false
 	}
 	if err := m.bdx.DisablePeerForScope(peer.bdx(), otaScope, true); err != nil {
 		m.logger.Warn("ota.provider.reboot_cancel_failed", slog.Any("err", err))
-		return false
+		return false, false
 	}
 	m.mu.Lock()
 	m.set.EndAttempt(running)
 	m.unlock(nil)
-	if m.rebootQuery != nil {
-		m.rebootQuery(peer, sessionID)
-	}
-	return true
+	return true, true
 }
 
 // transferOf is the requestor's running "ota" transfer, as an untyped nil
@@ -302,13 +294,7 @@ func (m *otaStandaloneManager) UpdateApplied(peer OTAPeer, token []byte, softwar
 
 // BDXTransferOptionsFor implements [OTAUpdateManager].
 func (m *otaStandaloneManager) BDXTransferOptionsFor(peer OTAPeer) bdx.ScopeConfig {
-	block := m.maxBlock
-	if m.blockFor != nil {
-		if b := m.blockFor(peer); b != 0 {
-			block = b
-		}
-	}
-	return bdx.ScopeConfig{MaxBlockSize: block}
+	return bdx.ScopeConfig{MaxBlockSize: m.maxBlock}
 }
 
 // MatterDropFabric implements [contract.FabricScopedState]: the fabric's

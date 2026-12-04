@@ -178,16 +178,6 @@ type Config struct {
 	// null and every command fail — the server never pretends to have
 	// moved a valve it cannot reach.
 	Source StateSource
-	// DataVersion is an optional tracker owned by the host. When
-	// non-nil the server bumps and reports the caller's counter, so the
-	// version survives server reconstruction; when nil an embedded
-	// tracker is used.
-	//
-	// Deprecated: a host-owned tracker adds nothing — the wire carries the
-	// endpoint's DataVersion for the cluster, or the server's own where it
-	// serves one (decision 165, F-db021da0-46); leave it nil. Removable in
-	// v0.25.0.
-	DataVersion *cluster.DataVersionTracker
 	// Events are the optional events the server declares
 	// (ValveStateChanged, ValveFault), which the host emits through the
 	// typed server's Emit.
@@ -209,8 +199,7 @@ type Config struct {
 // Server implements [contract.ClusterServer] for
 // ValveConfigurationAndControl (0x0081).
 type Server struct {
-	embedded cluster.DataVersionTracker // used when Config.DataVersion is nil
-	ext      *cluster.DataVersionTracker
+	embedded cluster.DataVersionTracker
 	src      StateSource
 	inst     *spec.Instance // the definition with the selection and Config.Events
 	// held routes MatterInvoke through [spec.InvokeHeld] — the request
@@ -261,7 +250,7 @@ var (
 // (R2-P6-api-1588). TS reads the node's Matter time, which the node
 // hands the server as it joins the topology ([Server.AttachMatterTime]).
 func New(cfg Config) (*Server, error) {
-	s := &Server{src: cfg.Source, ext: cfg.DataVersion}
+	s := &Server{src: cfg.Source}
 	if cfg.Features&^(FeatureLevel|FeatureTimeSync) != 0 {
 		return nil, fmt.Errorf("%w: FeatureMap 0x%X names an undefined feature", ErrSelection, cfg.Features)
 	}
@@ -312,12 +301,8 @@ func NewServer(cfg Config) *Server {
 // events Config.Events declares.
 func (s *Server) MatterEvents() []uint32 { return s.inst.MatterEvents() }
 
-// tracker returns the active DataVersion counter — the host's when it
-// supplied one, the embedded one otherwise.
+// tracker returns the server's DataVersion counter.
 func (s *Server) tracker() *cluster.DataVersionTracker {
-	if s.ext != nil {
-		return s.ext
-	}
 	return &s.embedded
 }
 

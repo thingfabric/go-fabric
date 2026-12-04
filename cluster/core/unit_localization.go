@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"slices"
 
-	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	unitdef "thingfabric.dev/go-fabric/cluster/spec/unitlocalization"
 )
@@ -29,13 +28,6 @@ type UnitLocalizationConfig struct {
 	// that passed the checks, before it is stored; the host persists it
 	// here. An error refuses the write.
 	OnWrite func(ctx context.Context, unit unitdef.TempUnitEnum) error
-	// DataVersion is an optional host-owned tracker.
-	//
-	// Deprecated: a host-owned tracker adds nothing — the wire carries the
-	// endpoint's DataVersion for the cluster, or the server's own where it
-	// serves one (decision 165, F-db021da0-46); leave it nil. Removable in
-	// v0.25.0.
-	DataVersion *cluster.DataVersionTracker
 }
 
 // NewUnitLocalization builds a UnitLocalization (0x002D) server on the
@@ -91,8 +83,7 @@ func NewUnitLocalization(cfg UnitLocalizationConfig) (*spec.Server, error) {
 		unit = supported[0]
 	}
 	srv, err := spec.NewServer(unitdef.Definition, spec.Options{Features: uint32(unitdef.FeatureTemperatureUnit)}, spec.ServerConfig{
-		DataVersion: cfg.DataVersion, //nolint:staticcheck // the deprecated tracker is passed on for its window (decision 165)
-		Sink:        unitSink{onWrite: cfg.OnWrite},
+		Sink: unitSink{onWrite: cfg.OnWrite},
 		Initial: map[uint32]any{
 			unitdef.AttrTemperatureUnit:           unit,
 			unitdef.AttrSupportedTemperatureUnits: enumList[unitdef.TempUnitEnum](supported),

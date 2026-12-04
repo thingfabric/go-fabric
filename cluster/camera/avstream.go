@@ -14,7 +14,6 @@ import (
 
 	"thingfabric.dev/go-fabric/internal/deepcopy"
 
-	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	csdef "thingfabric.dev/go-fabric/cluster/spec/cameraavstreammanagement"
 	"thingfabric.dev/go-fabric/contract"
@@ -140,13 +139,6 @@ type AvStreamConfig struct {
 	// MaxSnapshotSize bounds a captured image; 0 is
 	// [DefaultMaxSnapshotSize].
 	MaxSnapshotSize int
-	// DataVersion is an optional host-owned tracker.
-	//
-	// Deprecated: a host-owned tracker adds nothing — the wire carries the
-	// endpoint's DataVersion for the cluster, or the server's own where it
-	// serves one (decision 165, F-db021da0-46); leave it nil. Removable in
-	// v0.25.0.
-	DataVersion *cluster.DataVersionTracker
 }
 
 // AvStream implements [contract.ClusterServer] for
@@ -237,7 +229,7 @@ func NewAvStream(cfg AvStreamConfig) (*AvStream, error) {
 	}
 	opts := spec.Options{Features: uint32(f), Attributes: slices.Clone(cfg.Attributes)}
 	srv, err := spec.NewServer(csdef.Definition, opts, spec.ServerConfig{
-		Handlers: handlers, DataVersion: cfg.DataVersion, WriteRule: a.writeRule, //nolint:staticcheck // the deprecated tracker is passed on for its window (decision 165)
+		Handlers: handlers, WriteRule: a.writeRule,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrAvStreamConfig, err)

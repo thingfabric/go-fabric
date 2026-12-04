@@ -57,10 +57,9 @@ type GroupKeyManagement struct {
 	// R2-P6-bound-1015). It is taken before mu, never under it, and the
 	// store is called under it.
 	keySetMu sync.Mutex
-	// mu guards the fields below: the request's fabric, the limits and
-	// the cached key-set state.
+	// mu guards the fields below: the limits and the cached key-set
+	// state.
 	mu                    sync.RWMutex
-	currentFabric         uint8
 	maxGroupsPerFabric    uint16
 	maxGroupKeysPerFabric uint16
 	// staleGroups are the fabrics whose operational group state a reload
@@ -880,8 +879,7 @@ type fabricLister interface {
 //
 // A read with no request behind it — [GroupKeyManagement.MatterRead], or
 // the node facade's read through MatterReadFiltered — is a local actor's
-// and covers every fabric; the fabric last set with
-// [GroupKeyManagement.SetCurrentFabric] scopes nothing. Mirrors matter.js
+// and covers every fabric. Mirrors matter.js
 // packages/node/src/behavior/state/managed/values/ListManager.ts:609-616
 // at db021da0 (createProxy filters a fabric-scoped list only for a remote
 // actor). A fabric-filtered request from a session that has no fabric yet
@@ -927,21 +925,15 @@ func (g *GroupKeyManagement) readFabrics(ctx context.Context) ([]uint8, error) {
 // fabric of the request. An Interaction Model write without one — a PASE
 // session before AddNOC — is refused with UnsupportedAccess, as
 // [AccessControl] refuses its lists. A local write — MatterWrite without a
-// request context — uses the [GroupKeyManagement.SetCurrentFabric] value
-// and is refused without one; the entries' own FabricIndex is raw input
-// and never a scope. Mirrors chip src/app/WriteHandler.cpp:805-811 at
+// request context — has no accessing fabric and is refused the same way;
+// the entries' own FabricIndex is raw input and never a scope. Mirrors chip src/app/WriteHandler.cpp:805-811 at
 // 6170af84 ("a fabric-scoped list and there is no accessing fabric →
 // UNSUPPORTED_ACCESS") and matter.js
 // packages/protocol/src/action/server/AccessControl.ts:358-365 at db91886c
 // (authorizeWrite: "Permission denied: No accessing fabric",
 // Status.UnsupportedAccess).
 func (g *GroupKeyManagement) writeFabric(ctx context.Context) (uint8, error) {
-	_, fabric, request := im.LookupFabricFilter(ctx)
-	if !request {
-		g.mu.RLock()
-		fabric = g.currentFabric
-		g.mu.RUnlock()
-	}
+	_, fabric, _ := im.LookupFabricFilter(ctx)
 	if fabric == 0 {
 		return 0, gkmStatusError{im.StatusUnsupportedAccess, "GroupKeyMap is fabric-scoped; the write has no accessing fabric"}
 	}
@@ -1329,22 +1321,6 @@ func (g *GroupKeyManagement) MatterGeneratedCommands() []uint32 {
 		groupKeyMgmtCmdKeySetReadResponse,       // 0x02
 		groupKeyMgmtCmdKeySetReadAllIndicesResp, // 0x05
 	}
-}
-
-// SetCurrentFabric sets the fabric a local write —
-// [GroupKeyManagement.MatterWrite] with no request in its context — lands
-// on. It scopes no command — [GroupKeyManagement.MatterInvoke] without an
-// accessing fabric answers UnsupportedAccess — and no read: a read with
-// no request behind it covers every fabric, and a request's read is
-// scoped by the request's own fabric. Nothing in this module calls it.
-//
-// Deprecated: a fabric-scoped write takes its fabric from the request
-// ([im.WithFabricFilter]); there is no replacement. Removable in
-// v0.25.0.
-func (g *GroupKeyManagement) SetCurrentFabric(idx uint8) {
-	g.mu.Lock()
-	g.currentFabric = idx
-	g.mu.Unlock()
 }
 
 // max64BitTime mirrors matter.js MAX_64BIT_TIME — when an

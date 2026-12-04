@@ -501,19 +501,18 @@ func TestEventsNotServedAreNeverEmitted(t *testing.T) {
 	}
 }
 
-func TestHostDataVersionTrackerIsUsed(t *testing.T) {
+func TestWriteAdvancesTheServersDataVersion(t *testing.T) {
 	t.Parallel()
-	var tracker cluster.DataVersionTracker
-	srv, err := alarm.NewServer(alarm.Config{Source: &device{}, Features: alarm.FeatureSmokeAlarm, Optional: alarm.OptionalSmokeSensitivityLevel, DataVersion: &tracker})
+	srv, err := alarm.NewServer(alarm.Config{Source: &device{}, Features: alarm.FeatureSmokeAlarm, Optional: alarm.OptionalSmokeSensitivityLevel})
 	if err != nil {
 		t.Fatal(err)
 	}
-	before := tracker.Current()
+	before := srv.MatterDataVersion()
 	if err := srv.MatterWrite(context.Background(), alarm.AttrSmokeSensitivityLevel, uint64(1)); err != nil {
 		t.Fatal(err)
 	}
-	if tracker.Current() == before || srv.MatterDataVersion() != tracker.Current() {
-		t.Error("the host's tracker did not carry the write")
+	if srv.MatterDataVersion() == before {
+		t.Error("the server's data version did not carry the write")
 	}
 	if srv.MatterClusterID() != alarm.ClusterID {
 		t.Error("cluster id")

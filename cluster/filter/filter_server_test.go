@@ -10,7 +10,6 @@ import (
 	"strings"
 	"testing"
 
-	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/filter"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	hepa "thingfabric.dev/go-fabric/cluster/spec/hepafiltermonitoring"
@@ -145,7 +144,6 @@ func TestListsAndReads(t *testing.T) {
 func TestWrite(t *testing.T) {
 	t.Parallel()
 	h := &host{}
-	var tracker cluster.DataVersionTracker
 	srv := full(t, h)
 	changes := 0
 	srv.OnAttributeChange(func(contract.Change) { changes++ })
@@ -180,14 +178,6 @@ func TestWrite(t *testing.T) {
 	h.writeErr = errors.New("flash")
 	if err := srv.MatterWrite(ctx, hepa.AttrLastChangedTime, uint64(5)); !errors.Is(err, h.writeErr) || srv.State().LastChangedTime != nil {
 		t.Errorf("a refused write: %v", err)
-	}
-	ext, err := filter.NewHepaFilterMonitoring(filter.Config{Optional: filter.OptionalLastChangedTime, DataVersion: &tracker})
-	if err != nil {
-		t.Fatal(err)
-	}
-	v := tracker.Current()
-	if err := ext.MatterWrite(ctx, hepa.AttrLastChangedTime, uint32(9)); err != nil || tracker.Current() == v || ext.MatterDataVersion() != tracker.Current() {
-		t.Errorf("host tracker: %v", err)
 	}
 }
 

@@ -165,13 +165,6 @@ type Config struct {
 	// ("[CurrentArea]"); it starts null.
 	EstimatedEndTime bool
 
-	// DataVersion is an optional host-owned tracker.
-	//
-	// Deprecated: a host-owned tracker adds nothing — the wire carries the
-	// endpoint's DataVersion for the cluster, or the server's own where it
-	// serves one (decision 165, F-db021da0-46); leave it nil. Removable in
-	// v0.25.0.
-	DataVersion *cluster.DataVersionTracker
 	// Clock paces the EstimatedEndTime quieter; nil is [clock.System].
 	Clock clock.Clock
 }
@@ -215,7 +208,6 @@ type Server struct {
 	op chan struct{}
 
 	embedded cluster.DataVersionTracker
-	ext      *cluster.DataVersionTracker
 	selector Selector
 	skipper  Skipper
 	quiet    *cluster.Quieter
@@ -270,7 +262,7 @@ func New(cfg Config) (*Server, error) {
 	if cfg.InitialCurrentArea != nil && !cfg.CurrentArea {
 		return nil, fmt.Errorf("%w: InitialCurrentArea without CurrentArea", ErrConfig)
 	}
-	s := &Server{ext: cfg.DataVersion, selector: cfg.Selector, skipper: cfg.Skipper, op: make(chan struct{}, 1)}
+	s := &Server{selector: cfg.Selector, skipper: cfg.Skipper, op: make(chan struct{}, 1)}
 	srv, err := newHeld(sa.Definition, opts, s.MatterRead, s.invoke)
 	if err != nil {
 		return nil, fmt.Errorf("servicearea: %w", err)
@@ -497,9 +489,6 @@ func (s *Server) checkProgress(progress []Progress) error {
 }
 
 func (s *Server) tracker() *cluster.DataVersionTracker {
-	if s.ext != nil {
-		return s.ext
-	}
 	return &s.embedded
 }
 

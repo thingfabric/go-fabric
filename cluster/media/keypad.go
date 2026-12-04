@@ -26,8 +26,6 @@ type KeypadConfig struct {
 	// Features is the FeatureMap (NV, LK, NK; :22-27): the key groups the
 	// device takes.
 	Features keypaddef.Feature
-	// DataVersion is an optional host-owned tracker.
-	DataVersion dataVersion
 }
 
 // KeypadServer is a KeypadInput (0x0509) server; the cluster has no
@@ -47,7 +45,7 @@ func NewKeypad(cfg KeypadConfig) (*KeypadServer, error) {
 		return port.SendKey(ctx, req)
 	})
 	srv, err := newServer(keypaddef.Definition, spec.Options{Features: uint32(cfg.Features)},
-		spec.ServerConfig{Handlers: h, DataVersion: cfg.DataVersion}) //nolint:staticcheck // the deprecated tracker is passed on for its window (decision 165)
+		spec.ServerConfig{Handlers: h})
 	if err != nil {
 		return nil, fmt.Errorf("media: KeypadInput: %w", err)
 	}

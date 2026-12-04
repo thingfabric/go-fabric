@@ -54,7 +54,6 @@ import (
 	"reflect"
 	"sync"
 
-	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
@@ -423,6 +422,3 @@ func (s *stateful[S]) transact(fn func(st *S) (any, error)) (any, error) {
 	}
 	return resp, nil
 }
-
-// dataVersion is the optional host-owned data version every config takes.
-type dataVersion = *cluster.DataVersionTracker

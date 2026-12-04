@@ -83,7 +83,7 @@ func newOTAFixture(t *testing.T, mutate func(*OTAProviderConfig)) *otaFixture {
 	cfg := OTAProviderConfig{
 		ImageSource: f.src, BDX: f.bdx,
 		NodeID: func(fabric uint8) (uint64, bool) { return otaTestOwnNode, fabric == otaTestFabric },
-		Clock:  f.clock, OnStatusChange: f.status.add,
+		Clock:  f.clock, OnAttemptStatus: f.status.add,
 	}
 	if mutate != nil {
 		mutate(&cfg)
@@ -359,16 +359,6 @@ func TestOTAProvider_DownloadToApply(t *testing.T) {
 	}
 }
 
-// fixedPolicy answers every apply the same.
-type fixedPolicy struct {
-	action provdef.ApplyUpdateActionEnum
-	delay  time.Duration
-}
-
-func (p fixedPolicy) ApplyUpdate(context.Context, OTAPeer, provdef.ApplyUpdateRequestRequest) (provdef.ApplyUpdateActionEnum, time.Duration, error) {
-	return p.action, p.delay, nil
-}
-
 // TestOTAProvider_DelayedActionTime: the apply delay goes out in whole
 // seconds rounded up and at most a day (OP:441-446).
 func TestOTAProvider_DelayedActionTime(t *testing.T) {
@@ -377,19 +367,10 @@ func TestOTAProvider_DelayedActionTime(t *testing.T) {
 		delay time.Duration
 		want  uint32
 	}{{0, 0}, {1200 * time.Millisecond, 2}, {90 * time.Second, 90}, {48 * time.Hour, 86_400}} {
-		for via, set := range map[string]func(*OTAProviderConfig){
-			"ApplyDelay": func(c *OTAProviderConfig) { c.ApplyDelay = tc.delay },
-			// The deprecated policy's Proceed delay replaces ApplyDelay.
-			"ApplyPolicy": func(c *OTAProviderConfig) {
-				c.ApplyDelay = time.Minute
-				c.ApplyPolicy = fixedPolicy{provdef.ApplyUpdateActionProceed, tc.delay}
-			},
-		} {
-			f := newOTAFixture(t, set)
-			r := f.query(t, 7, bdxQuery())
-			if a := f.apply(t, *r.UpdateToken, 2); a.Action != provdef.ApplyUpdateActionProceed || a.DelayedActionTime != tc.want {
-				t.Errorf("%s %v: %+v, want %d", via, tc.delay, a, tc.want)
-			}
+		f := newOTAFixture(t, func(c *OTAProviderConfig) { c.ApplyDelay = tc.delay })
+		r := f.query(t, 7, bdxQuery())
+		if a := f.apply(t, *r.UpdateToken, 2); a.Action != provdef.ApplyUpdateActionProceed || a.DelayedActionTime != tc.want {
+			t.Errorf("ApplyDelay %v: %+v, want %d", tc.delay, a, tc.want)
 		}
 	}
 }
@@ -592,7 +573,7 @@ func TestOTAProvider_ClosedTransferCancelsOnlyUnsettled(t *testing.T) {
 }
 
 // TestOTAProvider_RebootJudgedBySessionActivity: with the sessions'
-// activity at hand ([OTAProviderConfig].SessionActivity), a query on
+// activity at hand (a manager's admission, here [activityManager]), a query on
 // another session cancels the running transfer only when the transfer's
 // session was last active before the query's — matter.js compares the two
 // sessions' activeTimestamp (OtaSoftwareUpdateProviderServer.ts:197-201
@@ -603,9 +584,12 @@ func TestOTAProvider_RebootJudgedBySessionActivity(t *testing.T) {
 	base := time.Date(2026, 10, 14, 12, 0, 0, 0, time.UTC)
 	activity := map[uint16]time.Time{7: base.Add(2 * time.Second), 8: base.Add(time.Second)}
 	f := newOTAFixture(t, func(cfg *OTAProviderConfig) {
-		cfg.SessionActivity = func(id uint16) (time.Time, bool) {
-			at, ok := activity[id]
-			return at, ok
+		cfg.Manager = &activityManager{
+			otaStandaloneManager: NewOTAStandaloneManager(*cfg).(*otaStandaloneManager),
+			activity: func(id uint16) (time.Time, bool) {
+				at, ok := activity[id]
+				return at, ok
+			},
 		}
 	})
 	r := f.query(t, 7, bdxQuery())
@@ -692,12 +676,6 @@ func TestOTAProviderRefusesDefaultManagerSettingsBesideAManager(t *testing.T) {
 	t.Parallel()
 	mgr := NewOTAStandaloneManager(OTAProviderConfig{})
 	for name, set := range map[string]func(*OTAProviderConfig){
-		"OnStatusChange":    func(c *OTAProviderConfig) { c.OnStatusChange = func(OTAPeer, OTAUpdateStatus, uint32) {} },
-		"RebootQuery":       func(c *OTAProviderConfig) { c.RebootQuery = func(OTAPeer, uint16) {} },
-		"TransferBlockSize": func(c *OTAProviderConfig) { c.TransferBlockSize = func(OTAPeer) uint16 { return 0 } },
-		"SessionActivity": func(c *OTAProviderConfig) {
-			c.SessionActivity = func(uint16) (time.Time, bool) { return time.Time{}, false }
-		},
 		"DelegateConsentToRequestor": func(c *OTAProviderConfig) { c.DelegateConsentToRequestor = true },
 	} {
 		cfg := OTAProviderConfig{ImageSource: &otaTestSource{}, Manager: mgr}
@@ -708,10 +686,9 @@ func TestOTAProviderRefusesDefaultManagerSettingsBesideAManager(t *testing.T) {
 	}
 }
 
-// TestOTAProviderAttemptStatusObserver (C-28): OnAttemptStatus learns what
-// the default manager's deprecated OnStatusChange learns — the reported
-// statuses, the apply's outcome and Done — and the same with a Manager,
-// where OnStatusChange is refused.
+// TestOTAProviderAttemptStatusObserver (C-28): OnAttemptStatus learns the
+// reported statuses, the apply's outcome and Done, with the default
+// manager and the same with a Manager.
 func TestOTAProviderAttemptStatusObserver(t *testing.T) {
 	t.Parallel()
 	flow := func(f *otaFixture) {
@@ -725,15 +702,13 @@ func TestOTAProviderAttemptStatusObserver(t *testing.T) {
 		}
 	}
 	want := []OTAUpdateStatus{OTAUpdateQuerying, OTAUpdateCancelled, OTAUpdateQuerying, OTAUpdateApplying, OTAUpdateDone}
-	observed := &otaStatusLog{}
-	f := newOTAFixture(t, func(c *OTAProviderConfig) { c.OnAttemptStatus = observed.add })
+	f := newOTAFixture(t, nil)
 	flow(f)
-	if got := observed.states(); !statusesEqual(got, want) || !statusesEqual(f.status.states(), want) {
-		t.Errorf("default manager: OnAttemptStatus %v, OnStatusChange %v, want %v", got, f.status.states(), want)
+	if got := f.status.states(); !statusesEqual(got, want) {
+		t.Errorf("default manager: OnAttemptStatus %v, want %v", got, want)
 	}
 	withManager := &otaStatusLog{}
 	g := newOTAFixture(t, func(c *OTAProviderConfig) {
-		c.OnStatusChange = nil
 		c.Manager = NewOTAStandaloneManager(OTAProviderConfig{BDX: c.BDX, Clock: c.Clock})
 		c.OnAttemptStatus = withManager.add
 	})

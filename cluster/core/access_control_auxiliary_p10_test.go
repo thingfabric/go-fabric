@@ -22,7 +22,7 @@ func TestAccessControlFailedInitialSyncEmitsOnlyTheChangedFabric(t *testing.T) {
 	t.Parallel()
 	ctxA := im.WithSubject(im.WithFabricFilter(context.Background(), false, 1), 0xA1, nil)
 	for _, failInitial := range []bool{false, true} {
-		ac, err := core.NewAccessControl(newFakeStore())
+		ac, err := core.NewAccessControlWith(context.Background(), core.AccessControlConfig{Store: newFakeStore()})
 		if err != nil {
 			t.Fatal(err)
 		}

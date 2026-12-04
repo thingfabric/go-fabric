@@ -17,14 +17,3 @@ package core
 // elements.
 //
 // By-design entry: see notes/parity/by_design.md §ARL (C-P2-3).
-const (
-	// ARLClusterID was meant as the cluster ID of the Access Restriction
-	// List; 0x002B is LocalizationConfiguration, and ARL has no cluster of
-	// its own (see above).
-	//
-	// Deprecated: ARL is part of AccessControl, cluster
-	// [thingfabric.dev/go-fabric/cluster/spec/accesscontrol.ClusterID]
-	// (0x001F) with the MNGD feature; this constant keeps its value until
-	// it goes and is removable in v0.29.0 (review II, R3-doc-3054).
-	ARLClusterID uint32 = 0x002B
-)
