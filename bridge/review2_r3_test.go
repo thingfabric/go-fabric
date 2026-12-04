@@ -108,7 +108,7 @@ func TestBusyPaseRequestsRecordOneRingEventPerClaim(t *testing.T) {
 // resumedBetweenHandler answers Sigma3 with success, establishing sid; the
 // first read of the session it established after that sees sid, every
 // later one another session's — as the shared [CaseAdapter] state reads
-// once a second peer's resume (ProcessSigma1) ran on the singleton handler
+// once a second peer's resume (ProcessSigma1) ran on the shared handler
 // between the Sigma3 step and the bridge's read-back.
 type resumedBetweenHandler struct {
 	sigma2ThenSuccessHandler
@@ -126,7 +126,7 @@ func (h resumedBetweenHandler) establishedSession() (uint16, bool) {
 // TestSigma3EventNamesTheSessionItsStepEstablished (R3-sec-3404): the
 // route binding and the diagnostics event of a completed Sigma3 use the
 // session id the Sigma3 step established, not one read back from the
-// handler later — a resume of another peer on the singleton handler in
+// handler later — a resume of another peer on the shared handler in
 // between would put this Sigma3's peer address under the other session's
 // fabric, where that fabric's RetrieveLogs shows it.
 func TestSigma3EventNamesTheSessionItsStepEstablished(t *testing.T) {
@@ -139,7 +139,7 @@ func TestSigma3EventNamesTheSessionItsStepEstablished(t *testing.T) {
 		r.b.mu.Lock()
 		r.b.sessions = sessionTable{sid: {3, 0x1234}, other: {5, 0x5678}}
 		r.b.mu.Unlock()
-		r.b.attachCaseHandler(resumedBetweenHandler{sid: sid, other: other, reads: new(atomic.Int32)})
+		r.b.attachSharedCaseHandler(resumedBetweenHandler{sid: sid, other: other, reads: new(atomic.Int32)})
 		hdr, proto := r.request(mrp.SCOpcodeSigma1, 0x5009)
 		if err := r.b.dispatchSecureChannel(r.peer.LocalAddr(), hdr, proto, []byte{0x15, 0x18}); err != nil {
 			t.Fatalf("Sigma1: %v", err)

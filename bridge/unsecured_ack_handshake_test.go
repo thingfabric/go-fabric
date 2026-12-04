@@ -37,7 +37,7 @@ func TestUnsecuredAckReachesItsOwnHandshakeOnly(t *testing.T) {
 				t.Parallel()
 				inBubble(t, func(t *testing.T) {
 					r := newUnsecuredRig(t)
-					r.b.attachCaseHandler(sigma2ThenSuccessHandler{})
+					r.b.attachSharedCaseHandler(sigma2ThenSuccessHandler{})
 					commissioner := newPipelinePeer(t, r.b, r.net, 0xC0FFEE)
 					stranger := newPipelinePeer(t, r.b, r.net, 0xBAD0BAD0)
 					if err := commissioner.send(mrp.SCOpcodeSigma1, exchange, []byte{0x15, 0x18}, nil); err != nil {

@@ -31,7 +31,6 @@ func TestSigma3TheHandlerDidNotTakeKeepsTheTrackedReport(t *testing.T) {
 		key := scKey(exchange)
 		hash := sha256.Sum256([]byte("Sigma1"))
 		b.markSigma1Replied(key, hash)
-		b.sigma1BeganHandshake(key, hash, false, false, false)
 		b.outboundReliable.trackUnsecured(77, key, []byte{0x01}, loopbackSrc(), time.Now(), nil)
 
 		_ = b.dispatchSecureChannel(loopbackSrc(), scHdr(), scProto(mrp.SCOpcodeSigma3, exchange, false, 0), []byte{0xEE})

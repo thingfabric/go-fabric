@@ -15,8 +15,9 @@ import (
 	"thingfabric.dev/go-fabric/transport/mrp"
 )
 
-// resumeRig is a started bridge on a fake clock whose CASE handler — the
-// singleton, or a per-exchange provider's adapter — resumes every Sigma1
+// resumeRig is a started bridge on a fake clock whose CASE handler — one
+// adapter a provider shares between keys, or a per-exchange provider's
+// adapter — resumes every Sigma1
 // of [buildResumeSigma1] into session 0x2001, with a session registry that
 // records what it is told to close.
 type resumeRig struct {
@@ -45,7 +46,7 @@ func newResumeRig(t *testing.T, provided bool) (rr *resumeRig, sigma1 []byte) {
 	if provided {
 		r.b.AttachCaseHandlerProvider(NewPerExchangeCaseProvider(adapter).Resolve)
 	} else {
-		r.b.attachCaseHandler(adapter())
+		r.b.attachSharedCaseHandler(adapter())
 	}
 	return &resumeRig{r: r, clk: clk, reg: reg, p: newPipelinePeer(t, r.b, r.net, 0xD00D)}, sigma1Bytes
 }
@@ -67,10 +68,10 @@ func (rr *resumeRig) closed() []uint16 {
 
 // TestR2P6Sec3320Closes: review II, R2-P6-sec-3320 — the session a
 // resumption installed is closed when its Sigma2_Resume is given up
-// unacknowledged, with the singleton handler and with a provider's.
+// unacknowledged, with a shared handler and with a per-exchange provider's.
 func TestR2P6Sec3320Closes(t *testing.T) {
 	t.Parallel()
-	for name, provided := range map[string]bool{"singleton": false, "provider": true} {
+	for name, provided := range map[string]bool{"shared handler": false, "provider": true} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			inBubble(t, func(t *testing.T) {

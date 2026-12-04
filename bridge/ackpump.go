@@ -707,8 +707,8 @@ func (b *Bridge) tickOutboundReliable(outbound *outboundReliableTracker, now tim
 		givenUp := errors.Is(r.Err, mrp.ErrMaxRetransmissionsReached)
 		if r.SessionID == 0 && (givenUp || errors.Is(r.Err, errUnsecuredEntryExpired)) {
 			// A handshake reply given up, or dropped after
-			// [unsecuredEntryLifetime]: the CASE responder's record of
-			// its handshake ends here ([Bridge.unsecuredReplyGivenUp]).
+			// [unsecuredEntryLifetime]: a resumed session waiting for
+			// its Success fails here ([Bridge.unsecuredReplyGivenUp]).
 			b.unsecuredReplyGivenUp(HandshakeKey{InitiatorNodeID: r.Initiator, ExchangeID: r.ExchangeID})
 			if r.Installed != 0 {
 				b.closeUnacknowledgedResume(r.Installed)

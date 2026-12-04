@@ -94,21 +94,21 @@ func TestPASEMessagesThatStartNoHandshakeBuildNoAdapter(t *testing.T) {
 	})
 }
 
-// TestPASEContinuationsThatStartNoHandshakeAreDroppedOnTheSingleton: with
-// one adapter wired through AttachPaseHandler and no provider, a Pake1 or
+// TestPASEContinuationsThatStartNoHandshakeAreDroppedOnASharedHandler: with
+// one adapter a provider returns for every key, a Pake1 or
 // Pake3 on an exchange no PBKDFParamRequest began is acknowledged and no
 // more, as on the provider path: the adapter is not handed it, no
 // StatusReport, no counted PASE failure (review II, N5-rw2-1). With another
 // exchange's handshake holding the claim, a Pake1 stays unanswered and
 // uncounted as well (the in-progress gate of dispatchPase).
-func TestPASEContinuationsThatStartNoHandshakeAreDroppedOnTheSingleton(t *testing.T) {
+func TestPASEContinuationsThatStartNoHandshakeAreDroppedOnASharedHandler(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		r := newUnsecuredRig(t)
 		var made atomic.Int32
 		factory := newVerifierFactory(t, &made)
 		a := NewPaseAdapterWithFactory(factory)
-		r.b.attachPaseHandler(a)
+		r.b.attachSharedPaseHandler(a)
 		peer := newPipelinePeer(t, r.b, r.net, 0xBAD0BAD0)
 		_ = peer.send(mrp.SCOpcodePake1, 0x4000, []byte{0x15, 0x18}, nil)
 		_ = peer.send(mrp.SCOpcodePake3, 0x4001, []byte{0x15, 0x18}, nil)

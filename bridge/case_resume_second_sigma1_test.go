@@ -75,7 +75,7 @@ func resumingSigma1(t *testing.T, secret, rid []byte) []byte {
 // MessageExchange.ts:514-524). Fable re-read N1.
 func TestCASEResumeSecondSigma1FailsTheFirstWait(t *testing.T) {
 	t.Parallel()
-	for name, provided := range map[string]bool{"singleton": false, "provider": true} {
+	for name, provided := range map[string]bool{"shared handler": false, "provider": true} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			inBubble(t, func(t *testing.T) {
@@ -100,7 +100,7 @@ func TestCASEResumeSecondSigma1FailsTheFirstWait(t *testing.T) {
 				if provided {
 					r.b.AttachCaseHandlerProvider(NewPerExchangeCaseProvider(adapter).Resolve)
 				} else {
-					r.b.attachCaseHandler(adapter())
+					r.b.attachSharedCaseHandler(adapter())
 				}
 				p := newPipelinePeer(t, r.b, r.net, 0xD00D)
 				if err := p.send(mrp.SCOpcodeSigma1, 0x0400, first, nil); err != nil {
@@ -120,17 +120,15 @@ func TestCASEResumeSecondSigma1FailsTheFirstWait(t *testing.T) {
 				if err := p.send(mrp.StandaloneAckOpcode, 0x0400, nil, &counter); err != nil {
 					t.Fatal(err)
 				}
-				if provided {
-					// The provider's adapter still holds the Sigma1's record
-					// after the acknowledgement: a copy of the same bytes under
-					// a new counter is recognised by them and leaves the wait
-					// too (BD-Matter-CASE-ResumeWaitSigma1Copies).
-					if err := p.send(mrp.SCOpcodeSigma1, 0x0400, first, nil); err != nil {
-						t.Fatal(err)
-					}
-					if got := rec.snapshot(); len(got) != 0 {
-						t.Fatalf("completions %+v after the same bytes again, want none", got)
-					}
+				// The Sigma1's record stands after the acknowledgement, as
+				// long as the provider holds the adapter: a copy of the same
+				// bytes under a new counter is recognised by them and leaves
+				// the wait too (BD-Matter-CASE-ResumeWaitSigma1Copies).
+				if err := p.send(mrp.SCOpcodeSigma1, 0x0400, first, nil); err != nil {
+					t.Fatal(err)
+				}
+				if got := rec.snapshot(); len(got) != 0 {
+					t.Fatalf("completions %+v after the same bytes again, want none", got)
 				}
 				if err := p.send(mrp.SCOpcodeSigma1, 0x0400, resumingSigma1(t, secret, rid), nil); err != nil {
 					t.Fatal(err)

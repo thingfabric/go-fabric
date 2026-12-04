@@ -106,7 +106,7 @@ func TestHandleCase_ErrorMapsToSecureChannelStatusCode(t *testing.T) {
 				b, nw := newStartedBridgeNet(t)
 				peer := memPeer(t, nw)
 				src := peer.UDPAddr()
-				b.attachCaseHandler(erroringCaseHandler{err: tc.err})
+				b.attachSharedCaseHandler(erroringCaseHandler{err: tc.err})
 
 				_ = b.dispatchSecureChannel(src, scHdr(), scProto(mrp.SCOpcodeSigma1, 9, false, 0), []byte{0x15, 0x18})
 

@@ -185,7 +185,7 @@ func TestSigma1FloodDoesNotStopLegitimateHandshakes(t *testing.T) {
 		pase := newPaseAdapterWithVerifier(t)
 		pase.SetPBKDFParams(iterations, salt, 1)
 		pase.SetOnSessionEstablished(func([]byte, uint16) error { paseSessions.Add(1); return nil })
-		r.b.attachPaseHandler(pase)
+		r.b.attachSharedPaseHandler(pase)
 
 		// The flood: its replies go to a socket that reads and never answers.
 		flooder := memPeer(t, r.net)
