@@ -1,7 +1,7 @@
 {
   "root_set": "test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)",
-  "entry_points": 11056,
-  "initializers": 376,
+  "entry_points": 11079,
+  "initializers": 377,
   "entry_packages": [
     ".",
     "bdx",
@@ -301,8 +301,8 @@
     "transport/udp"
   ],
   "summary": {
-    "total_exported": 28448,
-    "reachable": 22011,
+    "total_exported": 28452,
+    "reachable": 22015,
     "whitelisted": 6417,
     "unreachable": 20
   },
@@ -5517,10 +5517,10 @@
     },
     {
       "package": "bridge",
-      "identifier": "TestLevelControlSetAttributesAdvancesPerReport",
+      "identifier": "TestLevelControlSetAttributesAdvancesOnce",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/levelcontrol_set_attributes_version_test.go",
-      "line": 30
+      "line": 33
     },
     {
       "package": "bridge",
@@ -17140,14 +17140,14 @@
       "identifier": "TestErrorStateOf",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/opstate/typed_coverage_internal_test.go",
-      "line": 144
+      "line": 176
     },
     {
       "package": "cluster/opstate",
       "identifier": "TestFieldOf",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/opstate/typed_coverage_internal_test.go",
-      "line": 106
+      "line": 138
     },
     {
       "package": "cluster/opstate",
@@ -17161,21 +17161,21 @@
       "identifier": "TestStringOf",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/opstate/typed_coverage_internal_test.go",
-      "line": 128
+      "line": 160
     },
     {
       "package": "cluster/opstate",
       "identifier": "TestStringsOf",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/opstate/typed_coverage_internal_test.go",
-      "line": 166
+      "line": 198
     },
     {
       "package": "cluster/opstate",
       "identifier": "TestUintOf",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/opstate/typed_coverage_internal_test.go",
-      "line": 78
+      "line": 110
     },
     {
       "package": "cluster/pump",
