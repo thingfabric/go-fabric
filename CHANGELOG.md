@@ -107,6 +107,116 @@ The protocol, the bridge, the node and the roles:
 - **Breaking:** `secure/operational`: `Manager.ClosePeer` (removable since v0.25.0). Migration: none sends the CloseSession farewell; to close the established sessions without one, call `Manager.Close` on each id `Manager.SessionIDsForPeer` returns.
 - **Breaking:** `secure/operational`: `Manager.ClosePeerLost`, `Manager.ClosePeerLostSince` (removable since v0.26.0). Migration: `Manager.ClosePeerLostBefore`, with the `Manager.RegistrationCount` read when the exchange began.
 
+The lines below name, package by package, each exported symbol the grouped lines above remove, as `script/apidiff` reports it against `v0.33.0` — the generated `Emit<Event>` methods, the `DataVersion` fields, the promoted methods of the removed embedded `AttributeChanges` and `Hooks` ("method set of"), and the `cluster/wire` aliases — so that every removal is announced by name:
+
+- `bridge`: `Bridge.SubscriptionEventReporter`, `Bridge.SubscriptionFlushReporter`.
+- `cluster/alarm`: `Config.DataVersion`, `Server.Emit`.
+- `cluster/alarmbase`: `Config.DataVersion`.
+- `cluster/appliance`: `DryerConfig.DataVersion`, `MicrowaveConfig.DataVersion`, `WasherConfig.DataVersion`.
+- `cluster/boolcfg`: `Config.DataVersion`.
+- `cluster/camera`: `AvSettingsConfig.DataVersion`, `AvStreamConfig.DataVersion`, `ChimeConfig.DataVersion`, `ProviderConfig.DataVersion`, `PushTransportConfig.DataVersion`, `RequestorConfig.DataVersion`, `ZonesConfig.DataVersion`.
+- `cluster/closure`: `ControlServer.Emit`, `DimensionConfig.DataVersion`, `DimensionServer.Emit`.
+- `cluster/core`: `Actions.AttributeChanges`, `Binding.Emit`, `CommissionerControl.AttributeChanges`, `EcosystemInformation.Emit`, `EthernetNetworkDiagnosticsConfig.DataVersion`, `LocalizationConfigurationConfig.DataVersion`, `MessagesConfig.DataVersion`, `OTAProvider.AttributeChanges`, `PowerSourceConfiguration.AttributeChanges`, `SoftwareDiagnosticsConfig.DataVersion`, `TimeFormatLocalizationConfig.DataVersion`, `UnitLocalizationConfig.DataVersion`, `UserLabelConfig.DataVersion`, `WiFiNetworkDiagnostics.AttributeChanges`, `WiFiNetworkDiagnosticsConfig.DataVersion`.
+- `cluster/cover`: `WindowCoveringServer.Emit`.
+- `cluster/energy`: `CommodityMeteringConfig.DataVersion`, `CommodityMeteringServer.AttributeChanges`, `CommodityPriceConfig.DataVersion`, `CommodityTariffConfig.DataVersion`, `DeviceEnergyConfig.DataVersion`, `EvseConfig.DataVersion`, `GridConditionsConfig.DataVersion`, `MeterConfig.DataVersion`, `PreferenceConfig.DataVersion`, `WaterHeaterConfig.DataVersion`.
+- `cluster/fan`: `Config.DataVersion`, `Server.Emit`.
+- `cluster/filter`: `Config.DataVersion`.
+- `cluster/jointfabric`: `AdministratorConfig.DataVersion`, `DatastoreConfig.DataVersion`.
+- `cluster/levelcontrol`: `Config.DataVersion`, `HeldConfig.DataVersion`, `Server.Emit`.
+- `cluster/light`: `ColorControlServer.Emit`.
+- `cluster/lock`: `DoorLockConfig.DataVersion`, `DoorLockServer.AttributeChanges`.
+- `cluster/measurement`: `HeldBooleanState.AttributeChanges`, `HeldBooleanStateConfig.DataVersion`.
+- `cluster/media`: `AccountLoginConfig.DataVersion`, `AccountLoginServer.AttributeChanges`, `AppBasicConfig.DataVersion`, `AppBasicServer.AttributeChanges`, `AppLauncherConfig.DataVersion`, `AppLauncherServer.AttributeChanges`, `ChannelsConfig.DataVersion`, `ChannelsServer.AttributeChanges`, `ContentAppObserverConfig.DataVersion`, `ContentAppObserverServer.AttributeChanges`, `ContentControlConfig.DataVersion`, `ContentControlServer.AttributeChanges`, `ContentLauncherConfig.DataVersion`, `ContentLauncherServer.AttributeChanges`, `InputsConfig.DataVersion`, `InputsServer.AttributeChanges`, `KeypadConfig.DataVersion`, `KeypadServer.AttributeChanges`, `LowPowerConfig.DataVersion`, `LowPowerServer.AttributeChanges`, `OutputsConfig.DataVersion`, `OutputsServer.AttributeChanges`, `PlaybackConfig.DataVersion`, `PlaybackServer.AttributeChanges`, `TargetsConfig.DataVersion`, `TargetsServer.AttributeChanges`, `WakeOnLanConfig.DataVersion`, `WakeOnLanServer.AttributeChanges`.
+- `cluster/modebase`: `Config.DataVersion`, `Server.CheckWrite`, `Server.Init`, `Server.Invoke`.
+- `cluster/modeselect`: `Config.DataVersion`, `Server.Emit`.
+- `cluster/netinfra`: `ThreadDirectoryConfig.DataVersion`, `WiFiManagementConfig.DataVersion`.
+- `cluster/onoff`: `Config.DataVersion`, `Server.Emit`.
+- `cluster/opstate`: `Config.DataVersion`, `Server.Emit`.
+- `cluster/pump`: `Config.DataVersion`, `Server.Emit`.
+- `cluster/sensing`: `AmbientContextConfig.DataVersion`, `OccupancyConfig.DataVersion`.
+- `cluster/servicearea`: `Config.DataVersion`, `Server.Emit`.
+- `cluster/spec`: `EventEmitting.Emit`, `EventEmitting.EmitEvent`, `Hooks.CheckWrite, method set of *ControlServer`, `Hooks.Init, method set of *ControlServer`, `Hooks.Invoke, method set of *ControlServer`, `Server.ChangedFrom, method set of *AccountLoginServer`, `Server.ChangedFrom, method set of *Actions`, `Server.ChangedFrom, method set of *AppBasicServer`, `Server.ChangedFrom, method set of *AppLauncherServer`, `Server.ChangedFrom, method set of *ChannelsServer`, `Server.ChangedFrom, method set of *CommissionerControl`, `Server.ChangedFrom, method set of *CommodityMeteringServer`, `Server.ChangedFrom, method set of *ContentAppObserverServer`, `Server.ChangedFrom, method set of *ContentControlServer`, `Server.ChangedFrom, method set of *ContentLauncherServer`, `Server.ChangedFrom, method set of *DoorLockServer`, `Server.ChangedFrom, method set of *HeldBooleanState`, `Server.ChangedFrom, method set of *InputsServer`, `Server.ChangedFrom, method set of *KeypadServer`, `Server.ChangedFrom, method set of *LowPowerServer`, `Server.ChangedFrom, method set of *OTAProvider`, `Server.ChangedFrom, method set of *OutputsServer`, `Server.ChangedFrom, method set of *PlaybackServer`, `Server.ChangedFrom, method set of *PowerSourceConfiguration`, `Server.ChangedFrom, method set of *Server`, `Server.ChangedFrom, method set of *TargetsServer`, `Server.ChangedFrom, method set of *ThermostatUIServer`, `Server.ChangedFrom, method set of *WakeOnLanServer`, `Server.ChangedFrom, method set of *WiFiNetworkDiagnostics`, `Server.Emit, method set of *AccountLoginServer`, `Server.Emit, method set of *Actions`, `Server.Emit, method set of *AppBasicServer`, `Server.Emit, method set of *AppLauncherServer`, `Server.Emit, method set of *ChannelsServer`, `Server.Emit, method set of *CommissionerControl`, `Server.Emit, method set of *CommodityMeteringServer`, `Server.Emit, method set of *ContentAppObserverServer`, `Server.Emit, method set of *ContentControlServer`, `Server.Emit, method set of *ContentLauncherServer`, `Server.Emit, method set of *DoorLockServer`, `Server.Emit, method set of *HeldBooleanState`, `Server.Emit, method set of *InputsServer`, `Server.Emit, method set of *KeypadServer`, `Server.Emit, method set of *LowPowerServer`, `Server.Emit, method set of *OTAProvider`, `Server.Emit, method set of *OutputsServer`, `Server.Emit, method set of *PlaybackServer`, `Server.Emit, method set of *PowerSourceConfiguration`, `Server.Emit, method set of *Server`, `Server.Emit, method set of *TargetsServer`, `Server.Emit, method set of *ThermostatUIServer`, `Server.Emit, method set of *WakeOnLanServer`, `Server.Emit, method set of *WiFiNetworkDiagnostics`, `Server.Notify, method set of *AccountLoginServer`, `Server.Notify, method set of *Actions`, `Server.Notify, method set of *AppBasicServer`, `Server.Notify, method set of *AppLauncherServer`, `Server.Notify, method set of *ChannelsServer`, `Server.Notify, method set of *CommissionerControl`, `Server.Notify, method set of *CommodityMeteringServer`, `Server.Notify, method set of *ContentAppObserverServer`, `Server.Notify, method set of *ContentControlServer`, `Server.Notify, method set of *ContentLauncherServer`, `Server.Notify, method set of *DoorLockServer`, `Server.Notify, method set of *HeldBooleanState`, `Server.Notify, method set of *InputsServer`, `Server.Notify, method set of *KeypadServer`, `Server.Notify, method set of *LowPowerServer`, `Server.Notify, method set of *OTAProvider`, `Server.Notify, method set of *OutputsServer`, `Server.Notify, method set of *PlaybackServer`, `Server.Notify, method set of *PowerSourceConfiguration`, `Server.Notify, method set of *Server`, `Server.Notify, method set of *TargetsServer`, `Server.Notify, method set of *ThermostatUIServer`, `Server.Notify, method set of *WakeOnLanServer`, `Server.Notify, method set of *WiFiNetworkDiagnostics`, `Server.NotifyFrom, method set of *AccountLoginServer`, `Server.NotifyFrom, method set of *Actions`, `Server.NotifyFrom, method set of *AppBasicServer`, `Server.NotifyFrom, method set of *AppLauncherServer`, `Server.NotifyFrom, method set of *ChannelsServer`, `Server.NotifyFrom, method set of *CommissionerControl`, `Server.NotifyFrom, method set of *CommodityMeteringServer`, `Server.NotifyFrom, method set of *ContentAppObserverServer`, `Server.NotifyFrom, method set of *ContentControlServer`, `Server.NotifyFrom, method set of *ContentLauncherServer`, `Server.NotifyFrom, method set of *DoorLockServer`, `Server.NotifyFrom, method set of *HeldBooleanState`, `Server.NotifyFrom, method set of *InputsServer`, `Server.NotifyFrom, method set of *KeypadServer`, `Server.NotifyFrom, method set of *LowPowerServer`, `Server.NotifyFrom, method set of *OTAProvider`, `Server.NotifyFrom, method set of *OutputsServer`, `Server.NotifyFrom, method set of *PlaybackServer`, `Server.NotifyFrom, method set of *PowerSourceConfiguration`, `Server.NotifyFrom, method set of *Server`, `Server.NotifyFrom, method set of *TargetsServer`, `Server.NotifyFrom, method set of *ThermostatUIServer`, `Server.NotifyFrom, method set of *WakeOnLanServer`, `Server.NotifyFrom, method set of *WiFiNetworkDiagnostics`, `Server.ReportFrom, method set of *AccountLoginServer`, `Server.ReportFrom, method set of *Actions`, `Server.ReportFrom, method set of *AppBasicServer`, `Server.ReportFrom, method set of *AppLauncherServer`, `Server.ReportFrom, method set of *ChannelsServer`, `Server.ReportFrom, method set of *CommissionerControl`, `Server.ReportFrom, method set of *CommodityMeteringServer`, `Server.ReportFrom, method set of *ContentAppObserverServer`, `Server.ReportFrom, method set of *ContentControlServer`, `Server.ReportFrom, method set of *ContentLauncherServer`, `Server.ReportFrom, method set of *DoorLockServer`, `Server.ReportFrom, method set of *HeldBooleanState`, `Server.ReportFrom, method set of *InputsServer`, `Server.ReportFrom, method set of *KeypadServer`, `Server.ReportFrom, method set of *LowPowerServer`, `Server.ReportFrom, method set of *OTAProvider`, `Server.ReportFrom, method set of *OutputsServer`, `Server.ReportFrom, method set of *PlaybackServer`, `Server.ReportFrom, method set of *PowerSourceConfiguration`, `Server.ReportFrom, method set of *Server`, `Server.ReportFrom, method set of *TargetsServer`, `Server.ReportFrom, method set of *ThermostatUIServer`, `Server.ReportFrom, method set of *WakeOnLanServer`, `Server.ReportFrom, method set of *WiFiNetworkDiagnostics`.
+- `cluster/spec/accountlogin`: `Feature`, `Server.EmitLoggedOut`.
+- `cluster/spec/actions`: `Feature`, `Server.EmitActionFailed`, `Server.EmitStateChanged`.
+- `cluster/spec/ambientcontextsensing`: `Server.EmitAmbientContextDetectEnded`, `Server.EmitAmbientContextDetectStarted`.
+- `cluster/spec/applicationbasic`: `Feature`.
+- `cluster/spec/basicinformation`: `Feature`, `Server.EmitLeave`, `Server.EmitReachableChanged`, `Server.EmitShutDown`, `Server.EmitStartUp`.
+- `cluster/spec/binding`: `Feature`.
+- `cluster/spec/booleanstate`: `Server.EmitStateChange`.
+- `cluster/spec/booleanstateconfiguration`: `Server.EmitAlarmsStateChanged`, `Server.EmitSensorFault`.
+- `cluster/spec/bridgeddevicebasicinformation`: `Server.EmitActiveChanged`, `Server.EmitLeave`, `Server.EmitReachableChanged`, `Server.EmitShutDown`, `Server.EmitStartUp`.
+- `cluster/spec/chime`: `Feature`, `Server.EmitChimeStartedPlaying`.
+- `cluster/spec/closurecontrol`: `Server.EmitEngageStateChanged`, `Server.EmitMovementCompleted`, `Server.EmitOperationalError`, `Server.EmitSecureStateChanged`.
+- `cluster/spec/commissionercontrol`: `Feature`, `Server.EmitCommissioningRequestResult`.
+- `cluster/spec/commoditymetering`: `Feature`.
+- `cluster/spec/commodityprice`: `Server.EmitPriceChange`.
+- `cluster/spec/contentappobserver`: `Feature`.
+- `cluster/spec/contentcontrol`: `Server.EmitEnteringBlockContentTimeWindow`, `Server.EmitRemainingScreenTimeExpired`.
+- `cluster/spec/deviceenergymanagement`: `Server.EmitPaused`, `Server.EmitPowerAdjustEnd`, `Server.EmitPowerAdjustStart`, `Server.EmitResumed`.
+- `cluster/spec/diagnosticlogs`: `Feature`.
+- `cluster/spec/dishwasheralarm`: `Server.EmitNotify`.
+- `cluster/spec/doorlock`: `Server.EmitDoorLockAlarm`, `Server.EmitDoorStateChange`, `Server.EmitLockOperation`, `Server.EmitLockOperationError`, `Server.EmitLockUserChange`.
+- `cluster/spec/ecosysteminformation`: `Feature`.
+- `cluster/spec/electricalenergymeasurement`: `Server.EmitCumulativeEnergyMeasured`, `Server.EmitPeriodicEnergyMeasured`.
+- `cluster/spec/electricalgridconditions`: `Server.EmitCurrentConditionsChanged`.
+- `cluster/spec/electricalpowermeasurement`: `Server.EmitMeasurementPeriodRanges`.
+- `cluster/spec/energyevse`: `Server.EmitEnergyTransferStarted`, `Server.EmitEnergyTransferStopped`, `Server.EmitEvConnected`, `Server.EmitEvNotDetected`, `Server.EmitFault`, `Server.EmitRfid`.
+- `cluster/spec/fixedlabel`: `Feature`.
+- `cluster/spec/flowmeasurement`: `Feature`.
+- `cluster/spec/generaldiagnostics`: `Server.EmitBootReason`, `Server.EmitHardwareFaultChange`, `Server.EmitNetworkFaultChange`, `Server.EmitRadioFaultChange`.
+- `cluster/spec/groupcast`: `Server.EmitGroupcastTesting`.
+- `cluster/spec/identify`: `Feature`.
+- `cluster/spec/illuminancemeasurement`: `Feature`.
+- `cluster/spec/jointfabricadministrator`: `Feature`.
+- `cluster/spec/jointfabricdatastore`: `Feature`.
+- `cluster/spec/laundrydryercontrols`: `Feature`.
+- `cluster/spec/localizationconfiguration`: `Feature`.
+- `cluster/spec/lowpower`: `Feature`.
+- `cluster/spec/mediaplayback`: `Server.EmitStateChanged`.
+- `cluster/spec/messages`: `Server.EmitMessageComplete`, `Server.EmitMessagePresented`, `Server.EmitMessageQueued`.
+- `cluster/spec/occupancysensing`: `Server.EmitOccupancyChanged`.
+- `cluster/spec/operationalcredentials`: `Feature`.
+- `cluster/spec/operationalstate`: `Feature`, `Server.EmitOperationCompletion`, `Server.EmitOperationalError`.
+- `cluster/spec/otasoftwareupdateprovider`: `Feature`.
+- `cluster/spec/otasoftwareupdaterequestor`: `Feature`, `Server.EmitDownloadError`, `Server.EmitStateTransition`, `Server.EmitVersionApplied`.
+- `cluster/spec/ovencavityoperationalstate`: `Feature`, `Server.EmitOperationCompletion`, `Server.EmitOperationalError`.
+- `cluster/spec/powersource`: `Server.EmitBatChargeFaultChange`, `Server.EmitBatFaultChange`, `Server.EmitWiredFaultChange`.
+- `cluster/spec/powersourceconfiguration`: `Feature`.
+- `cluster/spec/pumpconfigurationandcontrol`: `Server.EmitAirDetection`, `Server.EmitDryRunning`, `Server.EmitElectronicFatalFailure`, `Server.EmitElectronicNonFatalFailure`, `Server.EmitElectronicTemperatureHigh`, `Server.EmitGeneralFault`, `Server.EmitLeakage`, `Server.EmitMotorTemperatureHigh`, `Server.EmitPowerMissingPhase`, `Server.EmitPumpBlocked`, `Server.EmitPumpMotorFatalFailure`, `Server.EmitSensorFailure`, `Server.EmitSupplyVoltageHigh`, `Server.EmitSupplyVoltageLow`, `Server.EmitSystemPressureHigh`, `Server.EmitSystemPressureLow`, `Server.EmitTurbineOperation`.
+- `cluster/spec/pushavstreamtransport`: `Server.EmitPushTransportBegin`, `Server.EmitPushTransportEnd`.
+- `cluster/spec/refrigeratoralarm`: `Server.EmitNotify`.
+- `cluster/spec/relativehumiditymeasurement`: `Feature`.
+- `cluster/spec/rvcoperationalstate`: `Feature`, `Server.EmitOperationCompletion`, `Server.EmitOperationalError`.
+- `cluster/spec/smokecoalarm`: `Server.EmitAlarmMuted`, `Server.EmitAllClear`, `Server.EmitCoAlarm`, `Server.EmitEndOfService`, `Server.EmitHardwareFault`, `Server.EmitInterconnectCoAlarm`, `Server.EmitInterconnectSmokeAlarm`, `Server.EmitLowBattery`, `Server.EmitMuteEnded`, `Server.EmitSelfTestComplete`, `Server.EmitSmokeAlarm`.
+- `cluster/spec/softwarediagnostics`: `Server.EmitSoftwareFault`.
+- `cluster/spec/soilmeasurement`: `Feature`.
+- `cluster/spec/switchcluster`: `Server.EmitInitialPress`, `Server.EmitLongPress`, `Server.EmitLongRelease`, `Server.EmitMultiPressComplete`, `Server.EmitMultiPressOngoing`, `Server.EmitShortRelease`, `Server.EmitSwitchLatched`.
+- `cluster/spec/targetnavigator`: `Feature`, `Server.EmitTargetUpdated`.
+- `cluster/spec/temperaturealarm`: `Server.EmitNotify`.
+- `cluster/spec/temperaturemeasurement`: `Feature`.
+- `cluster/spec/thermostat`: `Server.EmitActivePresetChange`, `Server.EmitActiveScheduleChange`, `Server.EmitLocalTemperatureChange`, `Server.EmitOccupancyChange`, `Server.EmitRunningModeChange`, `Server.EmitRunningStateChange`, `Server.EmitSetpointChange`, `Server.EmitSystemModeChange`.
+- `cluster/spec/thermostatuserinterfaceconfiguration`: `Feature`.
+- `cluster/spec/threadnetworkdiagnostics`: `Server.EmitConnectionStatus`, `Server.EmitNetworkFaultChange`.
+- `cluster/spec/threadnetworkdirectory`: `Feature`.
+- `cluster/spec/timesynchronization`: `Server.EmitDstStatus`, `Server.EmitDstTableEmpty`, `Server.EmitMissingTrustedTimeSource`, `Server.EmitTimeFailure`, `Server.EmitTimeZoneStatus`.
+- `cluster/spec/tlscertificatemanagement`: `Feature`.
+- `cluster/spec/tlsclientmanagement`: `Feature`.
+- `cluster/spec/userlabel`: `Feature`.
+- `cluster/spec/valveconfigurationandcontrol`: `Server.EmitValveFault`, `Server.EmitValveStateChanged`.
+- `cluster/spec/wakeonlan`: `Feature`.
+- `cluster/spec/waterheatermanagement`: `Server.EmitBoostEnded`, `Server.EmitBoostStarted`.
+- `cluster/spec/webrtctransportrequestor`: `Feature`.
+- `cluster/spec/wifinetworkdiagnostics`: `Server.EmitAssociationFailure`, `Server.EmitConnectionStatus`, `Server.EmitDisconnection`.
+- `cluster/spec/wifinetworkmanagement`: `Feature`.
+- `cluster/spec/zonemanagement`: `Server.EmitZoneStopped`, `Server.EmitZoneTriggered`.
+- `cluster/switch`: `Config.DataVersion`, `Server.AttributeChanges`.
+- `cluster/thermo`: `TemperatureControlConfig.DataVersion`, `TemperatureControlServer.Emit`, `ThermostatServer.Emit`, `ThermostatUIConfig.DataVersion`, `ThermostatUIServer.AttributeChanges`.
+- `cluster/threadbr`: `DiagnosticsConfig.DataVersion`, `ManagementConfig.DataVersion`.
+- `cluster/tls`: `CertificateManagementConfig.DataVersion`, `ClientManagementConfig.DataVersion`.
+- `cluster/valve`: `Config.DataVersion`, `Server.Emit`.
+- `cluster/wire`: `ColorCtrlAttrColorCapabilities`, `ColorCtrlAttrColorMode`, `ColorCtrlAttrColorTempPhysicalMax`, `ColorCtrlAttrColorTempPhysicalMin`, `ColorCtrlAttrColorTemperatureMireds`, `ColorCtrlAttrCoupleColorTempToLevelMinMireds`, `ColorCtrlAttrCurrentHue`, `ColorCtrlAttrCurrentSaturation`, `ColorCtrlAttrCurrentX`, `ColorCtrlAttrCurrentY`, `ColorCtrlAttrEnhancedColorMode`, `ColorCtrlAttrNumberOfPrimaries`, `ColorCtrlAttrOptions`, `ColorCtrlAttrRemainingTime`, `ColorCtrlAttrStartUpColorTemperatureMireds`, `ColorCtrlCmdMoveColor`, `ColorCtrlCmdMoveColorTemperature`, `ColorCtrlCmdMoveHue`, `ColorCtrlCmdMoveSaturation`, `ColorCtrlCmdMoveToColor`, `ColorCtrlCmdMoveToColorTemperature`, `ColorCtrlCmdMoveToHue`, `ColorCtrlCmdMoveToHueAndSaturation`, `ColorCtrlCmdMoveToSaturation`, `ColorCtrlCmdStepColor`, `ColorCtrlCmdStepColorTemperature`, `ColorCtrlCmdStepHue`, `ColorCtrlCmdStepSaturation`, `ColorCtrlCmdStopMoveStep`, `ColorHueDirDown`, `ColorHueDirLongest`, `ColorHueDirShortest`, `ColorHueDirUp`, `ColorMoveModeDown`, `ColorMoveModeStop`, `ColorMoveModeUp`, `ColorStepModeDown`, `ColorStepModeUp`, `MatterEventInitialPress`, `MatterEventLongPress`, `MatterEventLongRelease`, `MatterEventMultiPressComplete`, `MatterEventMultiPressOngoing`, `MatterEventShortRelease`, `MatterEventSwitchLatched`, `OperationalStateCmdOperationalCommandResponse`, `OperationalStateCmdPause`, `OperationalStateCmdResume`, `OperationalStateCmdStart`, `OperationalStateCmdStop`, `SchedulesAttrClusterRevision`, `SchedulesAttrFeatureMap`, `SchedulesAttrNextScheduleHandle`, `SchedulesAttrNumberOfScheduleTransitions`, `SchedulesAttrNumberOfScheduleTransitionsPerDay`, `SchedulesAttrNumberOfSchedules`, `SchedulesAttrScheduleProgrammingHandle`, `SchedulesAttrSchedules`, `ThermostatSetpointModeBoth`, `ThermostatSetpointModeCool`, `ThermostatSetpointModeHeat`, `WindowCoveringAttrConfigStatus`, `WindowCoveringAttrCurrentPositionLiftPercent100ths`, `WindowCoveringAttrCurrentPositionLiftPercentage`, `WindowCoveringAttrEndProductType`, `WindowCoveringAttrMode`, `WindowCoveringAttrOperationalStatus`, `WindowCoveringAttrSafetyStatus`, `WindowCoveringAttrTargetPositionLiftPercent100ths`, `WindowCoveringAttrType`.
+- `controller/ble/bletest`: `Radio.Serve`.
+
 ### Fixed
 
 - `controller/topology`: a rebuild builds its snapshot under the emit lock, so a rebuild that started before a change can no longer announce its older graph after a newer rebuild and set the change gate back to it (issue 676, adpt-43).
