@@ -134,7 +134,7 @@ func TestDecodeRequestRefusal(t *testing.T) {
 // refusing anything else.
 func TestVocabSeamInstalled(t *testing.T) {
 	t.Parallel()
-	if vocabseam.Held == nil || vocabseam.Stored == nil || vocabseam.Arg == nil || vocabseam.LhsOf == nil || vocabseam.RhsOf == nil ||
+	if vocabseam.Held == nil || vocabseam.Stored == nil || vocabseam.Arg == nil || vocabseam.LHSOf == nil || vocabseam.RHSOf == nil ||
 		vocabseam.CheckElementIDs == nil || vocabseam.FeaturesOnly == nil || vocabseam.Underlying == nil || vocabseam.NullValue == nil ||
 		vocabseam.NullableType == nil || vocabseam.BitWidth == nil || vocabseam.FabricIndexFieldID != fabricIndexFieldID {
 		t.Fatal("a helper of the seam is not installed")

@@ -32,10 +32,15 @@ var (
 	Held any
 	// Stored is func(spec.Type, any) any: v in its stored form for t.
 	Stored any
-	// Arg, LhsOf and RhsOf are func(spec.Conformance) spec.Conformance:
-	// the operand of a unary conformance node and the two sides of a
-	// binary one.
-	Arg, LhsOf, RhsOf any
+	// Arg is func(spec.Conformance) spec.Conformance: the operand of a
+	// unary conformance node.
+	Arg any
+	// LHSOf is func(spec.Conformance) spec.Conformance: the left side of a
+	// binary conformance node.
+	LHSOf any
+	// RHSOf is func(spec.Conformance) spec.Conformance: the right side of a
+	// binary conformance node.
+	RHSOf any
 	// CheckElementIDs is func(*spec.Cluster) error: the definition's
 	// element ids are unique and in range.
 	CheckElementIDs any

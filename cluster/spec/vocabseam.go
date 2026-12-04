@@ -11,8 +11,8 @@ func init() {
 	vocabseam.Held = held
 	vocabseam.Stored = stored
 	vocabseam.Arg = arg
-	vocabseam.LhsOf = lhsOf
-	vocabseam.RhsOf = rhsOf
+	vocabseam.LHSOf = lhsOf
+	vocabseam.RHSOf = rhsOf
 	vocabseam.CheckElementIDs = checkElementIDs
 	vocabseam.FeaturesOnly = func(ctx FeatureContext) FeatureContext { return featuresOnly{ctx} }
 	vocabseam.Underlying = underlying
