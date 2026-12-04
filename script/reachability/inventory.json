@@ -1,6 +1,6 @@
 {
   "root_set": "test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)",
-  "entry_points": 11034,
+  "entry_points": 11035,
   "initializers": 376,
   "entry_packages": [
     ".",
@@ -301,9 +301,9 @@
     "transport/udp"
   ],
   "summary": {
-    "total_exported": 28424,
+    "total_exported": 28425,
     "reachable": 22006,
-    "whitelisted": 6398,
+    "whitelisted": 6399,
     "unreachable": 20
   },
   "by_package": [
@@ -5430,6 +5430,13 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/session_order_test.go",
       "line": 13
+    },
+    {
+      "package": "bridge",
+      "identifier": "TestLevelControlSetAttributesAdvancesPerReport",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "bridge/levelcontrol_set_attributes_version_test.go",
+      "line": 30
     },
     {
       "package": "bridge",
