@@ -1,7 +1,7 @@
 {
   "root_set": "test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)",
-  "entry_points": 11079,
-  "initializers": 377,
+  "entry_points": 11089,
+  "initializers": 378,
   "entry_packages": [
     ".",
     "bdx",
@@ -230,6 +230,7 @@
     "im/subscription",
     "internal/attestids",
     "internal/caseauth",
+    "internal/changetx",
     "internal/chipdm",
     "internal/chiptool",
     "internal/clockvar",
@@ -301,9 +302,9 @@
     "transport/udp"
   ],
   "summary": {
-    "total_exported": 28452,
-    "reachable": 22015,
-    "whitelisted": 6417,
+    "total_exported": 28470,
+    "reachable": 22031,
+    "whitelisted": 6419,
     "unreachable": 20
   },
   "by_package": [
@@ -12807,21 +12808,21 @@
       "identifier": "AlarmMode",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "cluster/boolcfg/boolcfg.go",
-      "line": 44
+      "line": 46
     },
     {
       "package": "cluster/boolcfg",
       "identifier": "Delegate",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "cluster/boolcfg/boolcfg.go",
-      "line": 104
+      "line": 106
     },
     {
       "package": "cluster/boolcfg",
       "identifier": "Feature",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "cluster/boolcfg/boolcfg.go",
-      "line": 42
+      "line": 44
     },
     {
       "package": "cluster/boolcfg",
@@ -12842,7 +12843,7 @@
       "identifier": "SensorFault",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "cluster/boolcfg/boolcfg.go",
-      "line": 46
+      "line": 48
     },
     {
       "package": "cluster/boolcfg",
@@ -13213,70 +13214,70 @@
       "identifier": "DimensionFeature",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "cluster/closure/closuredimension_server.go",
-      "line": 89
+      "line": 90
     },
     {
       "package": "cluster/closure",
       "identifier": "DimensionHandler",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "cluster/closure/closuredimension_server.go",
-      "line": 140
+      "line": 141
     },
     {
       "package": "cluster/closure",
       "identifier": "DimensionState",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "cluster/closure/closuredimension_server.go",
-      "line": 92
+      "line": 93
     },
     {
       "package": "cluster/closure",
       "identifier": "EngageStateChangedEvent",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "cluster/closure/closurecontrol_events.go",
-      "line": 48
+      "line": 49
     },
     {
       "package": "cluster/closure",
       "identifier": "LatchControlModes",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "cluster/closure/closuredimension_server.go",
-      "line": 102
+      "line": 103
     },
     {
       "package": "cluster/closure",
       "identifier": "LimitRange",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "cluster/closure/closuredimension_server.go",
-      "line": 96
+      "line": 97
     },
     {
       "package": "cluster/closure",
       "identifier": "MovementCompletedEvent",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "cluster/closure/closurecontrol_events.go",
-      "line": 44
+      "line": 45
     },
     {
       "package": "cluster/closure",
       "identifier": "Mover",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "cluster/closure/closurecontrol_server.go",
-      "line": 127
+      "line": 128
     },
     {
       "package": "cluster/closure",
       "identifier": "SecureStateChangedEvent",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "cluster/closure/closurecontrol_events.go",
-      "line": 52
+      "line": 53
     },
     {
       "package": "cluster/closure",
       "identifier": "StepDirection",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "cluster/closure/closuredimension_server.go",
-      "line": 100
+      "line": 101
     },
     {
       "package": "cluster/closure",
@@ -13290,14 +13291,14 @@
       "identifier": "ThreeLevelAuto",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "cluster/closure/closuredimension_server.go",
-      "line": 98
+      "line": 99
     },
     {
       "package": "cluster/closure",
       "identifier": "UnitRange",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "cluster/closure/closuredimension_server.go",
-      "line": 94
+      "line": 95
     },
     {
       "package": "cluster/core",
@@ -15103,7 +15104,7 @@
       "identifier": "AdjustmentCause",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "cluster/energy/devicemanagement.go",
-      "line": 68
+      "line": 70
     },
     {
       "package": "cluster/energy",
@@ -15138,147 +15139,147 @@
       "identifier": "ChargingTarget",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "cluster/energy/evse.go",
-      "line": 59
+      "line": 61
     },
     {
       "package": "cluster/energy",
       "identifier": "ChargingTargetSchedule",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "cluster/energy/evse.go",
-      "line": 57
+      "line": 59
     },
     {
       "package": "cluster/energy",
       "identifier": "CommodityPrice",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "cluster/energy/commodityprice.go",
-      "line": 45
+      "line": 47
     },
     {
       "package": "cluster/energy",
       "identifier": "CommodityPriceComponent",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "cluster/energy/commodityprice.go",
-      "line": 47
+      "line": 49
     },
     {
       "package": "cluster/energy",
       "identifier": "CommodityPriceDetail",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "cluster/energy/commodityprice.go",
-      "line": 55
+      "line": 57
     },
     {
       "package": "cluster/energy",
       "identifier": "CommodityPriceFeature",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "cluster/energy/commodityprice.go",
-      "line": 43
+      "line": 45
     },
     {
       "package": "cluster/energy",
       "identifier": "DayEntryRandomizationType",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "cluster/energy/commoditytariff.go",
-      "line": 67
+      "line": 69
     },
     {
       "package": "cluster/energy",
       "identifier": "DemCause",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "cluster/energy/devicemanagement.go",
-      "line": 70
+      "line": 72
     },
     {
       "package": "cluster/energy",
       "identifier": "DemFeature",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "cluster/energy/devicemanagement.go",
-      "line": 60
+      "line": 62
     },
     {
       "package": "cluster/energy",
       "identifier": "DemManager",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "cluster/energy/devicemanagement.go",
-      "line": 136
+      "line": 138
     },
     {
       "package": "cluster/energy",
       "identifier": "EsaState",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "cluster/energy/devicemanagement.go",
-      "line": 64
+      "line": 66
     },
     {
       "package": "cluster/energy",
       "identifier": "EsaType",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "cluster/energy/devicemanagement.go",
-      "line": 62
+      "line": 64
     },
     {
       "package": "cluster/energy",
       "identifier": "EvseFault",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "cluster/energy/evse.go",
-      "line": 55
+      "line": 57
     },
     {
       "package": "cluster/energy",
       "identifier": "EvseFeature",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "cluster/energy/evse.go",
-      "line": 49
+      "line": 51
     },
     {
       "package": "cluster/energy",
       "identifier": "EvseState",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "cluster/energy/evse.go",
-      "line": 51
+      "line": 53
     },
     {
       "package": "cluster/energy",
       "identifier": "Forecast",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "cluster/energy/devicemanagement.go",
-      "line": 79
+      "line": 81
     },
     {
       "package": "cluster/energy",
       "identifier": "ForecastConstraint",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "cluster/energy/devicemanagement.go",
-      "line": 86
+      "line": 88
     },
     {
       "package": "cluster/energy",
       "identifier": "ForecastSlot",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "cluster/energy/devicemanagement.go",
-      "line": 81
+      "line": 83
     },
     {
       "package": "cluster/energy",
       "identifier": "ForecastUpdateReason",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "cluster/energy/devicemanagement.go",
-      "line": 88
+      "line": 90
     },
     {
       "package": "cluster/energy",
       "identifier": "GridConditions",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "cluster/energy/gridconditions.go",
-      "line": 32
+      "line": 34
     },
     {
       "package": "cluster/energy",
       "identifier": "GridConditionsFeature",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "cluster/energy/gridconditions.go",
-      "line": 30
+      "line": 32
     },
     {
       "package": "cluster/energy",
@@ -15313,28 +15314,28 @@
       "identifier": "OptOutState",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "cluster/energy/devicemanagement.go",
-      "line": 66
+      "line": 68
     },
     {
       "package": "cluster/energy",
       "identifier": "PowerAdjustCapability",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "cluster/energy/devicemanagement.go",
-      "line": 72
+      "line": 74
     },
     {
       "package": "cluster/energy",
       "identifier": "PowerAdjustRange",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "cluster/energy/devicemanagement.go",
-      "line": 75
+      "line": 77
     },
     {
       "package": "cluster/energy",
       "identifier": "PowerAdjustReason",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "cluster/energy/devicemanagement.go",
-      "line": 77
+      "line": 79
     },
     {
       "package": "cluster/energy",
@@ -15348,14 +15349,14 @@
       "identifier": "PriceCurrency",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "cluster/energy/commodityprice.go",
-      "line": 50
+      "line": 52
     },
     {
       "package": "cluster/energy",
       "identifier": "PriceTariffUnit",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "cluster/energy/commodityprice.go",
-      "line": 53
+      "line": 55
     },
     {
       "package": "cluster/energy",
@@ -15369,84 +15370,84 @@
       "identifier": "SlotAdjustment",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "cluster/energy/devicemanagement.go",
-      "line": 83
+      "line": 85
     },
     {
       "package": "cluster/energy",
       "identifier": "SupplyState",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "cluster/energy/evse.go",
-      "line": 53
+      "line": 55
     },
     {
       "package": "cluster/energy",
       "identifier": "TargetDays",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "cluster/energy/evse.go",
-      "line": 61
+      "line": 63
     },
     {
       "package": "cluster/energy",
       "identifier": "TariffCalendarPeriod",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "cluster/energy/commoditytariff.go",
-      "line": 62
+      "line": 64
     },
     {
       "package": "cluster/energy",
       "identifier": "TariffComponent",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "cluster/energy/commoditytariff.go",
-      "line": 56
+      "line": 58
     },
     {
       "package": "cluster/energy",
       "identifier": "TariffDay",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "cluster/energy/commoditytariff.go",
-      "line": 60
+      "line": 62
     },
     {
       "package": "cluster/energy",
       "identifier": "TariffDayEntry",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "cluster/energy/commoditytariff.go",
-      "line": 52
+      "line": 54
     },
     {
       "package": "cluster/energy",
       "identifier": "TariffDayPattern",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "cluster/energy/commoditytariff.go",
-      "line": 54
+      "line": 56
     },
     {
       "package": "cluster/energy",
       "identifier": "TariffFeature",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "cluster/energy/commoditytariff.go",
-      "line": 48
+      "line": 50
     },
     {
       "package": "cluster/energy",
       "identifier": "TariffInformation",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "cluster/energy/commoditytariff.go",
-      "line": 50
+      "line": 52
     },
     {
       "package": "cluster/energy",
       "identifier": "TariffPeriod",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "cluster/energy/commoditytariff.go",
-      "line": 58
+      "line": 60
     },
     {
       "package": "cluster/energy",
       "identifier": "TariffUnit",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "cluster/energy/commoditytariff.go",
-      "line": 65
+      "line": 67
     },
     {
       "package": "cluster/energy",
@@ -15474,7 +15475,7 @@
       "identifier": "ThreeLevel",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "cluster/energy/gridconditions.go",
-      "line": 34
+      "line": 36
     },
     {
       "package": "cluster/energy",
@@ -16301,6 +16302,13 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/jointfabric/datastore_chip_test.go",
       "line": 204
+    },
+    {
+      "package": "cluster/jointfabric",
+      "identifier": "TestSetAttributesIsOneCommit",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "cluster/jointfabric/set_one_commit_test.go",
+      "line": 14
     },
     {
       "package": "cluster/jointfabric",
@@ -17245,63 +17253,63 @@
       "identifier": "AmbientContextFeature",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "cluster/sensing/ambient.go",
-      "line": 32
+      "line": 34
     },
     {
       "package": "cluster/sensing",
       "identifier": "Detection",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "cluster/sensing/ambient.go",
-      "line": 36
+      "line": 38
     },
     {
       "package": "cluster/sensing",
       "identifier": "HoldTimeLimits",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "cluster/sensing/ambient.go",
-      "line": 40
+      "line": 42
     },
     {
       "package": "cluster/sensing",
       "identifier": "Namespace",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "cluster/sensing/ambient.go",
-      "line": 44
+      "line": 46
     },
     {
       "package": "cluster/sensing",
       "identifier": "ObjectCountConfig",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "cluster/sensing/ambient.go",
-      "line": 38
+      "line": 40
     },
     {
       "package": "cluster/sensing",
       "identifier": "OccupancyFeature",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "cluster/sensing/occupancy.go",
-      "line": 30
+      "line": 32
     },
     {
       "package": "cluster/sensing",
       "identifier": "OccupancyHoldTimeLimits",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "cluster/sensing/occupancy.go",
-      "line": 32
+      "line": 34
     },
     {
       "package": "cluster/sensing",
       "identifier": "PredictedActivity",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "cluster/sensing/ambient.go",
-      "line": 42
+      "line": 44
     },
     {
       "package": "cluster/sensing",
       "identifier": "SemanticTag",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "cluster/sensing/ambient.go",
-      "line": 34
+      "line": 36
     },
     {
       "package": "cluster/sensing",
@@ -17322,84 +17330,84 @@
       "identifier": "Area",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "cluster/servicearea/servicearea.go",
-      "line": 88
+      "line": 89
     },
     {
       "package": "cluster/servicearea",
       "identifier": "AreaInfo",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "cluster/servicearea/servicearea.go",
-      "line": 90
+      "line": 91
     },
     {
       "package": "cluster/servicearea",
       "identifier": "Feature",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "cluster/servicearea/servicearea.go",
-      "line": 86
+      "line": 87
     },
     {
       "package": "cluster/servicearea",
       "identifier": "LandmarkInfo",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "cluster/servicearea/servicearea.go",
-      "line": 94
+      "line": 95
     },
     {
       "package": "cluster/servicearea",
       "identifier": "LocationInfo",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "cluster/servicearea/servicearea.go",
-      "line": 92
+      "line": 93
     },
     {
       "package": "cluster/servicearea",
       "identifier": "Map",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "cluster/servicearea/servicearea.go",
-      "line": 96
+      "line": 97
     },
     {
       "package": "cluster/servicearea",
       "identifier": "OperationalStatus",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "cluster/servicearea/servicearea.go",
-      "line": 100
+      "line": 101
     },
     {
       "package": "cluster/servicearea",
       "identifier": "Progress",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "cluster/servicearea/servicearea.go",
-      "line": 98
+      "line": 99
     },
     {
       "package": "cluster/servicearea",
       "identifier": "SelectAreasStatus",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "cluster/servicearea/servicearea.go",
-      "line": 102
+      "line": 103
     },
     {
       "package": "cluster/servicearea",
       "identifier": "Selector",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "cluster/servicearea/servicearea.go",
-      "line": 136
+      "line": 137
     },
     {
       "package": "cluster/servicearea",
       "identifier": "SkipAreaStatus",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "cluster/servicearea/servicearea.go",
-      "line": 104
+      "line": 105
     },
     {
       "package": "cluster/servicearea",
       "identifier": "Skipper",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "cluster/servicearea/servicearea.go",
-      "line": 142
+      "line": 143
     },
     {
       "package": "cluster/servicearea",
@@ -22300,6 +22308,13 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/switch/server_test.go",
       "line": 74
+    },
+    {
+      "package": "cluster/switch",
+      "identifier": "TestSetAttributesIsOneCommit",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "cluster/switch/set_one_commit_test.go",
+      "line": 14
     },
     {
       "package": "cluster/switch",
