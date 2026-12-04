@@ -24,32 +24,41 @@ import (
 // media server is one commit, one change told (F-db91886c-10).
 func TestSetAttributesIsOneCommit(t *testing.T) {
 	t.Parallel()
-	for _, c := range []struct {
-		name   string
-		srv    func(t *testing.T) paritytest.OneCommitSetter
-		values map[uint32]any
-	}{
-		{"*media.AppBasicServer", func(t *testing.T) paritytest.OneCommitSetter { t.Helper(); return newApp(t) }, map[uint32]any{
+	t.Run("*media.AppBasicServer", func(t *testing.T) {
+		t.Parallel()
+		srv := func(t *testing.T) paritytest.OneCommitSetter { t.Helper(); return newApp(t) }(t)
+		paritytest.SetIsOneCommit(t, "*media.AppBasicServer", srv, map[uint32]any{
 			basicdef.AttrVendorName: "Other", basicdef.AttrApplicationName: "Other App",
-		}},
-		{"*media.AppLauncherServer", func(t *testing.T) paritytest.OneCommitSetter {
+		})
+	})
+	t.Run("*media.AppLauncherServer", func(t *testing.T) {
+		t.Parallel()
+		srv := func(t *testing.T) paritytest.OneCommitSetter {
 			t.Helper()
 			return mustSetter(t)(media.NewAppLauncher(media.AppLauncherConfig{
 				Port: &platform{app: newApp(t)}, Features: launcherdef.FeatureApplicationPlatform,
 				Attributes: []uint32{launcherdef.AttrCurrentApp}, Initial: media.AppLauncherState{CatalogList: []uint16{123, 456}},
 			}))
-		}, map[uint32]any{
+		}(t)
+		paritytest.SetIsOneCommit(t, "*media.AppLauncherServer", srv, map[uint32]any{
 			launcherdef.AttrCatalogList: []uint16{123},
 			launcherdef.AttrCurrentApp:  launcherdef.ApplicationEPStruct{Application: launcherdef.ApplicationStruct{CatalogVendorId: 123, ApplicationId: "exampleid"}},
-		}},
-		{"*media.ChannelsServer", func(t *testing.T) paritytest.OneCommitSetter {
+		})
+	})
+	t.Run("*media.ChannelsServer", func(t *testing.T) {
+		t.Parallel()
+		srv := func(t *testing.T) paritytest.OneCommitSetter {
 			t.Helper()
 			return mustSetter(t)(media.NewChannels(media.ChannelsConfig{Port: &tuner{}, Features: 0xF, Attributes: []uint32{channeldef.AttrCurrentChannel}}))
-		}, map[uint32]any{
+		}(t)
+		paritytest.SetIsOneCommit(t, "*media.ChannelsServer", srv, map[uint32]any{
 			channeldef.AttrChannelList:    []channeldef.ChannelInfoStruct{{MajorNumber: 1}},
 			channeldef.AttrCurrentChannel: channeldef.ChannelInfoStruct{MajorNumber: 1},
-		}},
-		{"*media.ContentControlServer", func(t *testing.T) paritytest.OneCommitSetter {
+		})
+	})
+	t.Run("*media.ContentControlServer", func(t *testing.T) {
+		t.Parallel()
+		srv := func(t *testing.T) paritytest.OneCommitSetter {
 			t.Helper()
 			return mustSetter(t)(media.NewContentControl(media.ContentControlConfig{
 				Port: &parental{pin: "123456"}, Features: allContentControl,
@@ -58,49 +67,69 @@ func TestSetAttributesIsOneCommit(t *testing.T) {
 					BlockChannelList: []ccdef.BlockChannelStruct{}, BlockApplicationList: []ccdef.AppInfoStruct{}, BlockContentTimeWindow: []ccdef.TimeWindowStruct{},
 				},
 			}))
-		}, map[uint32]any{ccdef.AttrEnabled: true, ccdef.AttrBlockUnrated: true}},
-		{"*media.ContentLauncherServer", func(t *testing.T) paritytest.OneCommitSetter {
+		}(t)
+		paritytest.SetIsOneCommit(t, "*media.ContentControlServer", srv, map[uint32]any{ccdef.AttrEnabled: true, ccdef.AttrBlockUnrated: true})
+	})
+	t.Run("*media.ContentLauncherServer", func(t *testing.T) {
+		t.Parallel()
+		srv := func(t *testing.T) paritytest.OneCommitSetter {
 			t.Helper()
 			return mustSetter(t)(media.NewContentLauncher(media.ContentLauncherConfig{Port: &launcher{}, Features: 0x1F}))
-		}, map[uint32]any{
+		}(t)
+		paritytest.SetIsOneCommit(t, "*media.ContentLauncherServer", srv, map[uint32]any{
 			launchdef.AttrAcceptHeader: []string{"text/html"}, launchdef.AttrSupportedStreamingProtocols: launchdef.SupportedProtocolsDash,
-		}},
-		{"*media.InputsServer", func(t *testing.T) paritytest.OneCommitSetter {
+		})
+	})
+	t.Run("*media.InputsServer", func(t *testing.T) {
+		t.Parallel()
+		srv := func(t *testing.T) paritytest.OneCommitSetter {
 			t.Helper()
 			return mustSetter(t)(media.NewInputs(media.InputsConfig{Port: &inputs{}, Features: 1, Initial: media.InputState{InputList: []inputdef.InputInfoStruct{}}}))
-		}, map[uint32]any{
+		}(t)
+		paritytest.SetIsOneCommit(t, "*media.InputsServer", srv, map[uint32]any{
 			inputdef.AttrInputList:    []inputdef.InputInfoStruct{{Index: 1, InputType: inputdef.InputTypeHdmi, Name: "HDMI"}},
 			inputdef.AttrCurrentInput: uint8(1),
-		}},
-		{"*media.OutputsServer", func(t *testing.T) paritytest.OneCommitSetter {
+		})
+	})
+	t.Run("*media.OutputsServer", func(t *testing.T) {
+		t.Parallel()
+		srv := func(t *testing.T) paritytest.OneCommitSetter {
 			t.Helper()
 			return mustSetter(t)(media.NewOutputs(media.OutputsConfig{Port: &outputs{}, Features: 1, Initial: media.OutputState{OutputList: hdmiOutputs()}}))
-		}, map[uint32]any{
+		}(t)
+		paritytest.SetIsOneCommit(t, "*media.OutputsServer", srv, map[uint32]any{
 			outputdef.AttrOutputList:    []outputdef.OutputInfoStruct{{Index: 1, OutputType: outputdef.OutputTypeHdmi, Name: "TV"}},
 			outputdef.AttrCurrentOutput: uint8(1),
-		}},
-		{"*media.PlaybackServer", func(t *testing.T) paritytest.OneCommitSetter { t.Helper(); p, _ := newPlayer(t); return p }, map[uint32]any{
+		})
+	})
+	t.Run("*media.PlaybackServer", func(t *testing.T) {
+		t.Parallel()
+		srv := func(t *testing.T) paritytest.OneCommitSetter { t.Helper(); p, _ := newPlayer(t); return p }(t)
+		paritytest.SetIsOneCommit(t, "*media.PlaybackServer", srv, map[uint32]any{
 			mpdef.AttrCurrentState: mpdef.PlaybackStatePlaying, mpdef.AttrPlaybackSpeed: float32(1),
-		}},
-		{"*media.TargetsServer", func(t *testing.T) paritytest.OneCommitSetter { t.Helper(); return newTargets(t) }, map[uint32]any{
+		})
+	})
+	t.Run("*media.TargetsServer", func(t *testing.T) {
+		t.Parallel()
+		srv := func(t *testing.T) paritytest.OneCommitSetter { t.Helper(); return newTargets(t) }(t)
+		paritytest.SetIsOneCommit(t, "*media.TargetsServer", srv, map[uint32]any{
 			targetdef.AttrTargetList:    []targetdef.TargetInfoStruct{{Identifier: 1, Name: "home"}},
 			targetdef.AttrCurrentTarget: uint8(1),
-		}},
-		{"*media.WakeOnLanServer", func(t *testing.T) paritytest.OneCommitSetter {
+		})
+	})
+	t.Run("*media.WakeOnLanServer", func(t *testing.T) {
+		t.Parallel()
+		srv := func(t *testing.T) paritytest.OneCommitSetter {
 			t.Helper()
 			return mustSetter(t)(media.NewWakeOnLan(media.WakeOnLanConfig{
 				Attributes: []uint32{woldef.AttrMacAddress, woldef.AttrLinkLocalAddress},
 				Initial:    media.WakeOnLanState{MacAddress: "02005E102001", LinkLocalAddress: []byte{0xfe, 0x80, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1}},
 			}))
-		}, map[uint32]any{
+		}(t)
+		paritytest.SetIsOneCommit(t, "*media.WakeOnLanServer", srv, map[uint32]any{
 			woldef.AttrMacAddress: "02005E102002", woldef.AttrLinkLocalAddress: []byte{0xfe, 0x80, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2},
-		}},
-	} {
-		t.Run(c.name, func(t *testing.T) {
-			t.Parallel()
-			paritytest.SetIsOneCommit(t, c.name, c.srv(t), c.values)
 		})
-	}
+	})
 }
 
 // mustSetter fails t on a constructor's error and returns its server.
