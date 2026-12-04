@@ -381,7 +381,7 @@ func (c *caseClient) warnNonCanonicalSerial(noc []byte) {
 		return
 	}
 	c.log.Warn("matter.controller.case.peer_noc_serial_not_canonical",
-		slog.String("peer_node_id", fmt.Sprintf("0x%016X", c.peer)),
+		slog.Uint64("node_id", c.peer),
 		slog.String("serial", hex.EncodeToString(cert.SerialNumber)),
 		slog.String("action", "re-issue the node's NOC (UpdateOperationalCertificate); CHIP-SDK nodes reject this one"))
 }

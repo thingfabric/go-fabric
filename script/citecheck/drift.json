@@ -677,7 +677,7 @@
   },
   {
     "file": "client/handshake/case.go",
-    "line": 67,
+    "line": 68,
     "citation": "PeerConnection.ts:829-860",
     "resolved": "packages/protocol/src/peer/PeerConnection.ts",
     "identifier": "CaseClient",
@@ -1962,7 +1962,7 @@
   },
   {
     "file": "controller/attestation/validate.go",
-    "line": 523,
+    "line": 524,
     "citation": "Certificate.ts:650",
     "resolved": "packages/protocol/src/certificate/kinds/Certificate.ts",
     "identifier": "serialNumber",
@@ -2452,7 +2452,7 @@
   },
   {
     "file": "controller/dcl/cert.go",
-    "line": 32,
+    "line": 33,
     "citation": "DclCertificateService.ts:2089",
     "resolved": "packages/protocol/src/dcl/DclCertificateService.ts",
     "identifier": "CertificateKind",
@@ -2461,7 +2461,7 @@
   },
   {
     "file": "controller/dcl/cert.go",
-    "line": 135,
+    "line": 136,
     "citation": "Certificate.ts:650",
     "resolved": "packages/protocol/src/certificate/kinds/Certificate.ts",
     "identifier": "serialNumber",
@@ -3306,7 +3306,7 @@
   },
   {
     "file": "secure/mattercert/der.go",
-    "line": 373,
+    "line": 374,
     "citation": "Certificate.ts:685-726",
     "resolved": "packages/protocol/src/certificate/kinds/Certificate.ts",
     "identifier": "ecPublicKey",

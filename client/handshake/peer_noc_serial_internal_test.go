@@ -58,7 +58,7 @@ func TestWarnNonCanonicalPeerNOCSerial(t *testing.T) {
 			if got := strings.Contains(out, "matter.controller.case.peer_noc_serial_not_canonical"); got != tc.warn {
 				t.Fatalf("warned = %v, want %v: %q", got, tc.warn, out)
 			}
-			if tc.warn && (!strings.Contains(out, "level=WARN") || !strings.Contains(out, "0x0000000000000042") || !strings.Contains(out, "serial=80")) {
+			if tc.warn && (!strings.Contains(out, "level=WARN") || !strings.Contains(out, "node_id=66") || !strings.Contains(out, "serial=80")) {
 				t.Fatalf("warning %q", out)
 			}
 		})

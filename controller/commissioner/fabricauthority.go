@@ -202,7 +202,7 @@ func (a *FabricAuthority) reissueNonCanonicalNOC(f *Fabric, cfg FabricConfig) (*
 		}
 	}
 	a.log.Warn("matter.controller.fabric.noc_reissued",
-		slog.Int("fabric_index", int(f.FabricIndex)), slog.String("old_serial", hex.EncodeToString(noc.SerialNumber)),
+		slog.Int("fabric_index", int(f.FabricIndex)), slog.String("serial", hex.EncodeToString(noc.SerialNumber)),
 		slog.String("reason", "the NOC's serial is not canonical DER and does not verify on CHIP-SDK nodes"))
 	return reissued, nil
 }
