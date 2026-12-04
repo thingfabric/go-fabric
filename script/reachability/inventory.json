@@ -1,7 +1,7 @@
 {
   "root_set": "test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)",
-  "entry_points": 11141,
-  "initializers": 376,
+  "entry_points": 11151,
+  "initializers": 377,
   "entry_packages": [
     ".",
     "bdx",
@@ -233,6 +233,7 @@
     "internal/chipdm",
     "internal/chiptool",
     "internal/clockvar",
+    "internal/commissionbound",
     "internal/deepcopy",
     "internal/forward",
     "internal/inflight",
@@ -300,9 +301,9 @@
     "transport/udp"
   ],
   "summary": {
-    "total_exported": 28860,
-    "reachable": 22417,
-    "whitelisted": 6421,
+    "total_exported": 28879,
+    "reachable": 22434,
+    "whitelisted": 6423,
     "unreachable": 22
   },
   "by_package": [
@@ -21279,6 +21280,20 @@
       "line": 58
     },
     {
+      "package": "cluster/spec/specjson",
+      "identifier": "Encodable",
+      "reason": "auto-whitelist:pattern=type-alias",
+      "file": "cluster/spec/specjson/lookup.go",
+      "line": 21
+    },
+    {
+      "package": "cluster/spec/specjson",
+      "identifier": "Field",
+      "reason": "auto-whitelist:pattern=type-alias",
+      "file": "cluster/spec/specjson/lookup.go",
+      "line": 17
+    },
+    {
       "package": "cluster/spec/spectest",
       "identifier": "TestCheckServerFlagsUndefinedCommandsAndEvents",
       "reason": "auto-whitelist:pattern=test-file",
@@ -22858,14 +22873,14 @@
       "identifier": "PairingPhase",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "controller/controller.go",
-      "line": 1193
+      "line": 1198
     },
     {
       "package": "controller",
       "identifier": "PairingStep",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "controller/controller.go",
-      "line": 1189
+      "line": 1194
     },
     {
       "package": "controller",
@@ -22915,13 +22930,6 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/diagnostics_internal_test.go",
       "line": 199
-    },
-    {
-      "package": "controller",
-      "identifier": "TestCommissionBoundNamesOnlyItsOwnEnd",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "controller/commission_bound_internal_test.go",
-      "line": 20
     },
     {
       "package": "controller",
@@ -24825,7 +24833,7 @@
       "identifier": "Encodable",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "controller/client/json.go",
-      "line": 45
+      "line": 46
     },
     {
       "package": "controller/client",
@@ -26008,7 +26016,7 @@
       "identifier": "Value",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "controller/client/json.go",
-      "line": 42
+      "line": 43
     },
     {
       "package": "controller/client",
@@ -37055,6 +37063,13 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "internal/chiptool/certifiability_doc_test.go",
       "line": 501
+    },
+    {
+      "package": "internal/commissionbound",
+      "identifier": "TestCommissionBoundNamesOnlyItsOwnEnd",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "internal/commissionbound/commissionbound_test.go",
+      "line": 22
     },
     {
       "package": "internal/paritytest",

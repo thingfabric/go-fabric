@@ -1,0 +1,216 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (C) 2026 SukramJ.
+
+package specjson
+
+import (
+	"errors"
+	"fmt"
+	"reflect"
+
+	"thingfabric.dev/go-fabric/cluster/spec"
+)
+
+// Field is the definition's field of a value, the input of [Marshal],
+// [Unmarshal], [MarshalNode] and [UnmarshalNode]: what [AttributeField],
+// [CommandFields], [ResponseField] and [EventField] return.
+type Field = spec.Field
+
+// Encodable is a generated value that encodes itself, the value [Marshal]
+// renders.
+type Encodable = spec.Encodable
+
+// ErrUnknown is a lookup no registered definition answers; the
+// [*UnknownError] it comes as says which id missed.
+var ErrUnknown = errors.New("specjson: no definition")
+
+// Kind is the kind of element a lookup missed.
+type Kind uint8
+
+// The kinds of [UnknownError].
+const (
+	// KindCluster: no definition of the cluster is registered.
+	KindCluster Kind = iota + 1
+	// KindAttribute: the cluster's definition names no such attribute.
+	KindAttribute
+	// KindCommand: the cluster's definition names no such request command.
+	KindCommand
+	// KindResponse: the cluster's definition names no such response
+	// command, or a request names a response the definition does not
+	// define.
+	KindResponse
+	// KindEvent: the cluster's definition names no such event.
+	KindEvent
+)
+
+// String names the kind in lower case.
+func (k Kind) String() string {
+	switch k {
+	case KindCluster:
+		return "cluster"
+	case KindAttribute:
+		return "attribute"
+	case KindCommand:
+		return "command"
+	case KindResponse:
+		return "response"
+	case KindEvent:
+		return "event"
+	default:
+		return fmt.Sprintf("Kind(%d)", uint8(k))
+	}
+}
+
+// UnknownError is a lookup that missed: Kind says what, Cluster and ID
+// which (ID is the cluster's own for [KindCluster]). errors.Is(err,
+// [ErrUnknown]) holds for it.
+type UnknownError struct {
+	Kind    Kind
+	Cluster uint32
+	ID      uint32
+}
+
+func (e *UnknownError) Error() string {
+	if e.Kind == KindCluster {
+		return fmt.Sprintf("%s: cluster 0x%04X is not registered", ErrUnknown, e.Cluster)
+	}
+	return fmt.Sprintf("%s: cluster 0x%04X has no %s 0x%04X", ErrUnknown, e.Cluster, e.Kind, e.ID)
+}
+
+// Unwrap returns [ErrUnknown].
+func (e *UnknownError) Unwrap() error { return ErrUnknown }
+
+func unknown(kind Kind, cluster, id uint32) error {
+	return &UnknownError{Kind: kind, Cluster: cluster, ID: id}
+}
+
+// lookup is the registered definition of cluster. A cluster's definition
+// is registered by the init of its generated package
+// (cluster/spec/<cluster>): one that is not linked into the program is
+// not registered, and this package links none of them.
+func lookup(cluster uint32) (*spec.Cluster, error) {
+	if def := spec.Lookup(cluster); def != nil {
+		return def, nil
+	}
+	return nil, unknown(KindCluster, cluster, cluster)
+}
+
+// AttributeField is the field of an attribute's value. A global
+// attribute (ClusterRevision, FeatureMap, the id lists) resolves first,
+// for any cluster, a registered one or not, to its cluster-independent
+// type — the order spec.DecodeAttribute takes, as matter.js does
+// (packages/protocol/src/action/client/InputChunk.ts:109 at db91886c).
+// Any other attribute is the registered definition's
+// (spec.AttributeField). A miss is an [*UnknownError] of [KindCluster] or
+// [KindAttribute].
+func AttributeField(cluster, attribute uint32) (*spec.Field, error) {
+	if t, ok := spec.GlobalAttributeType(attribute); ok {
+		return &spec.Field{ID: attribute, Type: t}, nil
+	}
+	def, err := lookup(cluster)
+	if err != nil {
+		return nil, err
+	}
+	a := def.Attribute(attribute)
+	if a == nil {
+		return nil, unknown(KindAttribute, cluster, attribute)
+	}
+	return spec.AttributeField(a), nil
+}
+
+// CommandFields is the field of the request command request's payload
+// and of its response's. resp is nil, with no error, for a command
+// answered with a status only. The response is the command of the
+// definition that the request names, in the response direction
+// (spec.Cluster.ResponseOf). A miss is an [*UnknownError]: [KindCluster],
+// [KindCommand] for an id that is no request command of the cluster (a
+// response command's id included), or [KindResponse] when the request
+// names a response its definition does not define — then req is
+// returned beside the error.
+func CommandFields(cluster, request uint32) (req, resp *spec.Field, err error) {
+	def, err := lookup(cluster)
+	if err != nil {
+		return nil, nil, err
+	}
+	c := def.Command(request, spec.Request)
+	if c == nil {
+		return nil, nil, unknown(KindCommand, cluster, request)
+	}
+	req = spec.CommandField(c)
+	if c.Response == "" || c.Response == "status" {
+		return req, nil, nil
+	}
+	r := def.ResponseOf(c)
+	if r == nil {
+		return req, nil, &UnknownError{Kind: KindResponse, Cluster: cluster, ID: request}
+	}
+	return req, spec.CommandField(r), nil
+}
+
+// ResponseField is the field of a response command's payload, by the
+// response command's own id (what an invoke result carries). A miss is
+// an [*UnknownError] of [KindCluster] or [KindResponse] — a request
+// command's id included.
+func ResponseField(cluster, response uint32) (*spec.Field, error) {
+	def, err := lookup(cluster)
+	if err != nil {
+		return nil, err
+	}
+	c := def.Command(response, spec.Response)
+	if c == nil {
+		return nil, unknown(KindResponse, cluster, response)
+	}
+	return spec.CommandField(c), nil
+}
+
+// EventField is the field of an event's data, a struct of its fields. A
+// miss is an [*UnknownError] of [KindCluster] or [KindEvent].
+func EventField(cluster, event uint32) (*spec.Field, error) {
+	def, err := lookup(cluster)
+	if err != nil {
+		return nil, err
+	}
+	e := def.Event(event)
+	if e == nil {
+		return nil, unknown(KindEvent, cluster, event)
+	}
+	return spec.EventField(e), nil
+}
+
+// UnmarshalAttribute decodes data, a JSON value of the attribute in
+// [Marshal]'s form, into dst, a pointer to the Go type the generated
+// definition gives the attribute's value (a State or Patch field's type:
+// a generated enum, bitmap, struct or list, a spec.Nullable, a pointer,
+// a scalar). The JSON is encoded as the attribute's TLV value
+// ([UnmarshalNode]), decoded by the definition — its generated decoder
+// where it has one, else by the attribute's type, as spec.DecodeAttribute
+// decodes a reported value — and converted to dst's type (spec.Convert);
+// null sets a nullable or a pointer to null. The lookup is
+// [AttributeField]'s, keyed by the ids rather than a field, because the
+// generated decoder is the attribute's, not the field's. A lookup miss
+// is its [*UnknownError]; a dst that is no non-nil pointer and a value
+// that does not fit are [ErrValue].
+func UnmarshalAttribute(cluster, attribute uint32, data []byte, dst any) error {
+	f, err := AttributeField(cluster, attribute)
+	if err != nil {
+		return err
+	}
+	rv := reflect.ValueOf(dst)
+	if rv.Kind() != reflect.Pointer || rv.IsNil() {
+		return fmt.Errorf("%w: dst is %T, not a non-nil pointer", ErrValue, dst)
+	}
+	n, err := UnmarshalNode(f, data)
+	if err != nil {
+		return err
+	}
+	v, err := spec.DecodeAttribute(spec.Lookup(cluster), attribute, n)
+	if err != nil {
+		return errors.Join(ErrValue, err)
+	}
+	out, ok := spec.Convert(v, rv.Elem().Type())
+	if !ok {
+		return fmt.Errorf("%w: %s is not a value of %s", ErrValue, data, rv.Elem().Type())
+	}
+	rv.Elem().Set(out)
+	return nil
+}

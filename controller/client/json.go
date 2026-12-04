@@ -11,6 +11,7 @@ import (
 
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/cluster/spec/specjson"
 	"thingfabric.dev/go-fabric/internal/valuejson"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -80,35 +81,28 @@ type Field struct {
 // (FeatureMap, ClusterRevision, the id lists) for any cluster, else the
 // cluster definition's.
 func AttributeField(cluster, attribute uint32) Field {
-	return Field{f: valuejson.AttributeField(cluster, attribute)}
+	f, _ := specjson.AttributeField(cluster, attribute)
+	return Field{f: f}
 }
 
 // CommandField is the type of a request command's fields: a struct of
 // them.
 func CommandField(cluster, command uint32) Field {
-	f := commandField(cluster, command, spec.Request)
-	f.request = f.f != nil
-	return f
+	req, _, _ := specjson.CommandFields(cluster, command)
+	return Field{f: req, request: req != nil}
 }
 
 // ResponseField is the type of a response command's fields ([Result].Fields
 // of its Command).
 func ResponseField(cluster, command uint32) Field {
-	return commandField(cluster, command, spec.Response)
-}
-
-func commandField(cluster, command uint32, dir spec.Direction) Field {
-	if def := spec.Lookup(cluster); def != nil {
-		if c := def.Command(command, dir); c != nil {
-			return Field{f: spec.CommandField(c)}
-		}
-	}
-	return Field{}
+	f, _ := specjson.ResponseField(cluster, command)
+	return Field{f: f}
 }
 
 // EventField is the type of an event's data: a struct of its fields.
 func EventField(cluster, event uint32) Field {
-	return Field{f: valuejson.EventField(cluster, event)}
+	f, _ := specjson.EventField(cluster, event)
+	return Field{f: f}
 }
 
 // Typed reports whether f names a type of the model.

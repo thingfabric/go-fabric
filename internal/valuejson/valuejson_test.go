@@ -8,7 +8,6 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
-	basicinfo "thingfabric.dev/go-fabric/cluster/spec/basicinformation"
 	descdef "thingfabric.dev/go-fabric/cluster/spec/descriptor"
 	"thingfabric.dev/go-fabric/internal/valuejson"
 	"thingfabric.dev/go-fabric/tlv"
@@ -46,10 +45,7 @@ func TestDecodeForms(t *testing.T) {
 	tags := node(t, func(e *tlv.Encoder) {
 		spec.List[descdef.Semtag]{{MfgCode: spec.Nullable[uint16]{Null: true}, NamespaceId: 7, Tag: 1, Label: &label}}.EncodeTLV(e, tlv.AnonymousTag())
 	})
-	f := valuejson.AttributeField(descdef.ClusterID, descdef.AttrTagList)
-	if f == nil {
-		t.Fatal("TagList has no type")
-	}
+	f := spec.AttributeField(descdef.Definition.Attribute(descdef.AttrTagList))
 	for _, c := range []struct {
 		f      *spec.Field
 		byName bool
@@ -81,12 +77,5 @@ func TestDecodeForms(t *testing.T) {
 	// A typed value of the wrong shape renders untyped.
 	if got := decode(t, f, node(t, func(e *tlv.Encoder) { e.PutUTF8(tlv.AnonymousTag(), "x") }), true); got != `"x"` {
 		t.Errorf("mismatched shape %s", got)
-	}
-	// A global attribute is typed for any cluster.
-	if valuejson.AttributeField(0xFFF1FC00, 0xFFFC) == nil || valuejson.AttributeField(0xFFF1FC00, 0) != nil {
-		t.Error("global or unknown attribute lookup")
-	}
-	if valuejson.EventField(basicinfo.ClusterID, basicinfo.EventStartUp) == nil || valuejson.EventField(0xFFF1FC00, 0) != nil {
-		t.Error("event lookup")
 	}
 }

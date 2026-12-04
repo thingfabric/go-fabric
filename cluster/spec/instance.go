@@ -338,6 +338,17 @@ func resolve(cluster, kind, name string, c Conformance, ctx FeatureContext, decl
 	}
 }
 
+// ResponseOf returns the response command the request command req names
+// — the command of the definition whose name is req's Response and whose
+// direction is [Response] — and nil for a request answered with a status
+// only (Response "" or "status") or a nil req.
+func (c *Cluster) ResponseOf(req *Command) *Command {
+	if req == nil {
+		return nil
+	}
+	return c.responseOf(req)
+}
+
 // responseOf returns the response command a request names, nil for a
 // status-only one.
 func (c *Cluster) responseOf(req *Command) *Command {
