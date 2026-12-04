@@ -123,12 +123,28 @@ func (r *rig507) collect() {
 const i507Step = 250 * time.Millisecond
 
 // advance moves the fake clock by d in steps of i507Step, collecting
-// after each.
+// after each. Inside a step it fires one instant at a time and lets the
+// bubble settle in between (clocktest.Fake.AdvanceToNext): a single
+// Advance over the step fires a timer at, say, 100 ms and moves on to the
+// step's end while the woken goroutine still runs, so a goroutine that
+// reads Now and then arms its next timer arms it against the later
+// reading — the deadline slips by the rest of the step, a scheduler race
+// that made TestPeerConnectionBusyParity's retry after a Busy arrive a
+// step late under -race (issue 680).
 func (r *rig507) advance(d time.Duration) {
 	r.t.Helper()
 	for d > 0 {
 		s := min(i507Step, d)
-		r.clock.Advance(s)
+		target := r.clock.Now().Add(s)
+		for {
+			next, ok := r.clock.Next()
+			if !ok || next.After(target) {
+				break
+			}
+			r.clock.AdvanceToNext()
+			synctest.Wait()
+		}
+		r.clock.Advance(target.Sub(r.clock.Now()))
 		d -= s
 		r.collect()
 	}
