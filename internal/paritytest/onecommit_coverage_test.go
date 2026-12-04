@@ -74,7 +74,7 @@ func setterRecv(decl ast.Decl) (string, bool) {
 		return "", false
 	}
 	m, ok := params[0].Type.(*ast.MapType)
-	if !ok || !isIdent(m.Key, "uint32") || !(isIdent(m.Value, "any") || isEmptyInterface(m.Value)) || !isIdent(results.List[0].Type, "error") {
+	if !ok || !isIdent(m.Key, "uint32") || (!isIdent(m.Value, "any") && !isEmptyInterface(m.Value)) || !isIdent(results.List[0].Type, "error") {
 		return "", false
 	}
 	recv := fn.Recv.List[0].Type
