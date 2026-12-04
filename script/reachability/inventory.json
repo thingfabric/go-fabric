@@ -301,9 +301,9 @@
     "transport/udp"
   ],
   "summary": {
-    "total_exported": 28427,
+    "total_exported": 28426,
     "reachable": 22006,
-    "whitelisted": 6401,
+    "whitelisted": 6400,
     "unreachable": 20
   },
   "by_package": [
@@ -16959,13 +16959,6 @@
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "cluster/media/wakeonlan.go",
       "line": 18
-    },
-    {
-      "package": "cluster/modebase",
-      "identifier": "DataVersionOf",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "cluster/modebase/export_test.go",
-      "line": 9
     },
     {
       "package": "cluster/modebase",

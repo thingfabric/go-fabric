@@ -735,16 +735,17 @@ func TestWritesReachThePort(t *testing.T) {
 		t.Parallel()
 		host := observedHost()
 		srv := levelcontrol.NewServer(levelcontrol.Config{Source: host})
-		before := levelcontrol.DataVersionOf(srv)
+		e := serve(t, srv)
+		before := e.version()
 		// The host starts with ExecuteIfOff; the write clears it.
-		if err := srv.MatterWrite(context.Background(), levelcontrol.AttrOptions, uint64(0)); err != nil {
-			t.Fatalf("MatterWrite(Options): %v", err)
+		if _, err := e.write(context.Background(), levelcontrol.AttrOptions, uint64(0)); err != nil {
+			t.Fatalf("write(Options): %v", err)
 		}
 		if !reflect.DeepEqual(host.optionSets, []uint8{0}) {
 			t.Errorf("port saw %v, want [0]", host.optionSets)
 		}
-		if levelcontrol.DataVersionOf(srv) == before {
-			t.Error("DataVersion stayed put across an accepted Options write")
+		if e.version() == before {
+			t.Error("the endpoint's DataVersion stayed put across an accepted Options write")
 		}
 	})
 
@@ -1014,8 +1015,28 @@ func TestDataVersionAdvancesOnlyOnAChange(t *testing.T) {
 	invoke := func(cmd uint32, fields any) func() error {
 		return func() error { _, err := srv.MatterInvoke(ctx, cmd, fields); return err }
 	}
-	write := func(attr uint32, v any) func() error {
-		return func() error { return srv.MatterWrite(ctx, attr, v) }
+	// A write goes through the dispatcher and is judged by the endpoint's
+	// DataVersion, the one a controller is served ([serve]).
+	e := serve(t, srv)
+	writeUnchanged := func(what string, attr uint32, v any) {
+		t.Helper()
+		before := e.version()
+		if changed, err := e.write(ctx, attr, v); err != nil || changed {
+			t.Fatalf("%s: changed %v, %v; want unchanged", what, changed, err)
+		}
+		if got := e.version(); got != before {
+			t.Errorf("%s changed nothing but advanced the endpoint's DataVersion %d -> %d", what, before, got)
+		}
+	}
+	writeAdvanced := func(what string, attr uint32, v any) {
+		t.Helper()
+		before := e.version()
+		if changed, err := e.write(ctx, attr, v); err != nil || !changed {
+			t.Fatalf("%s: changed %v, %v; want changed", what, changed, err)
+		}
+		if got := e.version(); got != before+1 {
+			t.Errorf("%s changed an attribute and advanced the endpoint's DataVersion %d -> %d, want one advance", what, before, got)
+		}
 	}
 	unchanged("MoveToLevel the ExecuteIfOff gate refused", invoke(levelcontrol.CmdMoveToLevel, wire.MoveToLevelRequest{Level: 200}))
 	unchanged("Stop the ExecuteIfOff gate refused", invoke(levelcontrol.CmdStop, wire.StopRequest{}))
@@ -1024,12 +1045,12 @@ func TestDataVersionAdvancesOnlyOnAChange(t *testing.T) {
 	execute.Level = 150
 	advanced("MoveToLevel to a new level", invoke(levelcontrol.CmdMoveToLevel, execute))
 
-	advanced("an Options write of a new value", write(levelcontrol.AttrOptions, uint64(levelcontrol.OptionExecuteIfOff)))
-	unchanged("an Options write of the same value", write(levelcontrol.AttrOptions, uint64(levelcontrol.OptionExecuteIfOff)))
-	advanced("an OnLevel write of a new value", write(levelcontrol.AttrOnLevel, uint64(64)))
-	unchanged("an OnLevel write of the same value", write(levelcontrol.AttrOnLevel, uint64(64)))
-	advanced("a StartUpCurrentLevel write of a new value", write(levelcontrol.AttrStartUpCurrentLevel, uint64(20)))
-	unchanged("a StartUpCurrentLevel write of the same value", write(levelcontrol.AttrStartUpCurrentLevel, uint64(20)))
+	writeAdvanced("an Options write of a new value", levelcontrol.AttrOptions, uint64(levelcontrol.OptionExecuteIfOff))
+	writeUnchanged("an Options write of the same value", levelcontrol.AttrOptions, uint64(levelcontrol.OptionExecuteIfOff))
+	writeAdvanced("an OnLevel write of a new value", levelcontrol.AttrOnLevel, uint64(64))
+	writeUnchanged("an OnLevel write of the same value", levelcontrol.AttrOnLevel, uint64(64))
+	writeAdvanced("a StartUpCurrentLevel write of a new value", levelcontrol.AttrStartUpCurrentLevel, uint64(20))
+	writeUnchanged("a StartUpCurrentLevel write of the same value", levelcontrol.AttrStartUpCurrentLevel, uint64(20))
 }
 
 // offSwitch is an On/Off cluster that stays off.

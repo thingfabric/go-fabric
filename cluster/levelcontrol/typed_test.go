@@ -224,9 +224,10 @@ func TestHeldTypedHandleEmitOnWrite(t *testing.T) {
 		attr uint32
 		v    any
 	}{{lvldef.AttrOnLevel, uint64(60)}, {lvldef.AttrOptions, uint64(0)}} {
-		before := levelcontrol.DataVersionOf(srv)
-		if changed, err := srv.MatterWriteChanged(ctx, w.attr, w.v); err != nil || changed || levelcontrol.DataVersionOf(srv) != before {
-			t.Errorf("held 0x%04X: changed %v err %v version %d → %d", w.attr, changed, err, before, levelcontrol.DataVersionOf(srv))
+		e := serve(t, srv)
+		before := e.version()
+		if changed, err := e.write(ctx, w.attr, w.v); err != nil || changed || e.version() != before {
+			t.Errorf("held 0x%04X: changed %v err %v version %d → %d", w.attr, changed, err, before, e.version())
 		}
 	}
 	if calls != 0 {

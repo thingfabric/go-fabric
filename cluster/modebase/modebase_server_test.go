@@ -166,8 +166,8 @@ func TestReadsAndLists(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if srv.MatterClusterID() != tc.id || srv.Revision() == 0 || modebase.DataVersionOf(srv) == 0 {
-			t.Errorf("0x%04X: id / revision / version", tc.id)
+		if srv.MatterClusterID() != tc.id || srv.Revision() == 0 {
+			t.Errorf("0x%04X: id / revision", tc.id)
 		}
 		if rev, _ := srv.MatterRead(cluster.AttrGlobalClusterRevision); rev != srv.Revision() {
 			t.Errorf("0x%04X ClusterRevision %v", tc.id, rev)
@@ -221,8 +221,7 @@ func TestChangeToModeFollowsModeUtils(t *testing.T) {
 		t.Errorf("unsupported mode: %+v", r)
 	}
 	// The device accepts: CurrentMode moves, a change is reported.
-	version := modebase.DataVersionOf(srv)
-	if r := change(t, srv, 1); r.Status != 0 || current(srv) != 1 || modebase.DataVersionOf(srv) == version {
+	if r := change(t, srv, 1); r.Status != 0 || current(srv) != 1 {
 		t.Errorf("accepted change: %+v, current %d", r, current(srv))
 	}
 	if len(notes) != 1 || !slices.Equal(notes[0], []uint32{modebase.AttrCurrentMode}) {
@@ -296,9 +295,8 @@ func TestSetCurrentModeAndWrites(t *testing.T) {
 	if err := srv.MatterWrite(context.Background(), 0x0002, uint64(1)); !errors.As(err, &sce) || sce.MatterStatusCode() != im.StatusUnsupportedAttribute {
 		t.Errorf("StartUpMode write: %v", err)
 	}
-	before := modebase.DataVersionOf(srv)
-	if err := srv.SetCurrentMode(1); err != nil || modebase.DataVersionOf(srv) == before {
-		t.Errorf("an out-of-band change left the data version: %v", err)
+	if err := srv.SetCurrentMode(1); err != nil || notes != 2 {
+		t.Errorf("an out-of-band change: %v, %d notes, want 2", err, notes)
 	}
 }
 

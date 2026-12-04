@@ -56,14 +56,15 @@ func TestLevelWriteVerdictIsTheWrittenValueAgainstTheHeldOne(t *testing.T) {
 			t.Parallel()
 			host := &laterHost{fakeHost: &fakeHost{level: 50, levelKnown: true, onLevel: 100, onKnown: true}}
 			srv := levelcontrol.NewServer(levelcontrol.Config{Source: host})
-			v0 := levelcontrol.DataVersionOf(srv)
-			if changed, err := srv.MatterWriteChanged(ctx, tc.attr, tc.held); err != nil || changed || host.calls != 0 || levelcontrol.DataVersionOf(srv) != v0 {
+			e := serve(t, srv)
+			v0 := e.version()
+			if changed, err := e.write(ctx, tc.attr, tc.held); err != nil || changed || host.calls != 0 || e.version() != v0 {
 				t.Errorf("the held %v: changed %v, %v, setter calls %d, DataVersion %d → %d; want unchanged, no call, no advance",
-					tc.held, changed, err, host.calls, v0, levelcontrol.DataVersionOf(srv))
+					tc.held, changed, err, host.calls, v0, e.version())
 			}
-			if changed, err := srv.MatterWriteChanged(ctx, tc.attr, tc.written); err != nil || !changed || host.calls != 1 || levelcontrol.DataVersionOf(srv) != v0+1 {
+			if changed, err := e.write(ctx, tc.attr, tc.written); err != nil || !changed || host.calls != 1 || e.version() != v0+1 {
 				t.Errorf("%v over the held %v: changed %v, %v, setter calls %d, DataVersion %d → %d; want changed, one call, one advance",
-					tc.written, tc.held, changed, err, host.calls, v0, levelcontrol.DataVersionOf(srv))
+					tc.written, tc.held, changed, err, host.calls, v0, e.version())
 			}
 		})
 	}

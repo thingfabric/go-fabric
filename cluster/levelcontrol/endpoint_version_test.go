@@ -1,0 +1,62 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (C) 2026 SukramJ.
+
+package levelcontrol_test
+
+import (
+	"context"
+	"fmt"
+	"testing"
+
+	"thingfabric.dev/go-fabric/cluster/levelcontrol"
+	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/endpoint"
+	"thingfabric.dev/go-fabric/im"
+)
+
+// servedEndpoint serves a LevelControl server on a bridged endpoint behind
+// the dispatcher, so a test writes as a controller does and reads the
+// DataVersion a controller is served: the endpoint's, which the dispatcher
+// advances once for a write that changed a value and leaves for one that
+// changed none (endpoint/dispatcher.go WriteAuthorized; asserted the same
+// way in endpoint/dataversion_every_cluster_test.go
+// TestRootWriteAdvancesTheEndpointHeldVersion).
+type servedEndpoint struct {
+	d  *endpoint.TopologyDispatcher
+	ep *endpoint.Endpoint
+}
+
+// serve puts srv on bridged endpoint 2 beside the root and an Aggregator.
+func serve(t *testing.T, srv contract.ClusterServer) servedEndpoint {
+	t.Helper()
+	ep := &endpoint.Endpoint{ID: 2, DeviceType: 0x0101}
+	ep.PublishClusterServers([]contract.ClusterServer{srv})
+	return servedEndpoint{
+		d: endpoint.NewTopologyDispatcher(&endpoint.Topology{
+			Endpoints: []*endpoint.Endpoint{{ID: 0}, {ID: 1, Aggregator: true, DeviceType: 0x000E}, ep},
+			VendorID:  0xFFF1, ProductID: 0x8000,
+		}),
+		ep: ep,
+	}
+}
+
+// version is the endpoint's DataVersion of LevelControl.
+func (e servedEndpoint) version() uint32 { return e.ep.ClusterDataVersion(levelcontrol.ClusterID) }
+
+// write writes v (nil for null) to attr through the dispatcher and returns
+// its verdict: whether the commit changed the attribute, or the status of
+// a refused write as an error.
+func (e servedEndpoint) write(ctx context.Context, attr uint32, v any) (changed bool, err error) {
+	value := im.AttributeValue{Value: v, IsNull: v == nil}
+	res := e.d.Write(ctx, im.ConcreteAttributePath{
+		Endpoint: e.ep.ID, Cluster: levelcontrol.ClusterID, Attribute: attr,
+		HasEndpoint: true, HasCluster: true, HasAttribute: true,
+	}, value)
+	if len(res) != 1 {
+		return false, fmt.Errorf("%d write results", len(res))
+	}
+	if res[0].Status != im.StatusSuccess {
+		return false, fmt.Errorf("write of 0x%04X: status %v", attr, res[0].Status)
+	}
+	return res[0].Commit != nil && len(res[0].Commit.Changed) > 0, nil
+}
