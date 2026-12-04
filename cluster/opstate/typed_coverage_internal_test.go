@@ -65,6 +65,29 @@ func TestSetAttributesStopsAtASetterThatRefuses(t *testing.T) {
 		}
 	})
 
+	// The server moved between the check and the commit: each setter
+	// refuses, and the Set reports it.
+	moved := []struct {
+		name string
+		move func(*Server)
+		set  map[uint32]any
+		want error
+	}{
+		{"the phase list", func(s *Server) { s.currentPhase = ptrTo(uint8(5)) }, map[uint32]any{opdef.AttrPhaseList: []string{"a", "b"}}, ErrCurrentPhase},
+		{"the current phase", func(s *Server) { s.phases = nil }, map[uint32]any{opdef.AttrCurrentPhase: uint8(0)}, ErrCurrentPhase},
+		{"the error state", func(s *Server) { s.v.errors = &spec.Enum{} }, map[uint32]any{opdef.AttrOperationalError: failure, opdef.AttrOperationalState: uint8(StateError)}, ErrUnknownError},
+	}
+	for _, c := range moved {
+		t.Run("moved under "+c.name, func(t *testing.T) {
+			t.Parallel()
+			srv := opServer(t)
+			srv.checkedForTests = func() { srv.mu.Lock(); c.move(srv); srv.mu.Unlock() }
+			if err := srv.SetAttributes(c.set); !errors.Is(err, c.want) {
+				t.Errorf("SetAttributes = %v, want %v", err, c.want)
+			}
+		})
+	}
+
 	t.Run("the operational state", func(t *testing.T) {
 		t.Parallel()
 		srv := opServer(t)
@@ -197,3 +220,5 @@ func TestStringsOf(t *testing.T) {
 		t.Error("an array was accepted")
 	}
 }
+
+func ptrTo[T any](v T) *T { return &v }

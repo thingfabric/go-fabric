@@ -88,6 +88,9 @@ func (s *Server) SetAttributes(values map[uint32]any) error {
 	if err := s.checkSet(st, setState, es, setErr, phases, setPhases, cur, setCur, count, setCount); err != nil {
 		return err
 	}
+	if s.checkedForTests != nil {
+		s.checkedForTests()
+	}
 	// One set, one commit (F-db91886c-10).
 	return s.Commit(func() error {
 		if setPhases {

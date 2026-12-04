@@ -463,6 +463,10 @@ type Server struct {
 	emitter      contract.EventEmitter
 	endpoint     uint16
 	mounted      bool // the endpoint is known ([Server.SetEndpoint])
+
+	// checkedForTests, nil in production, lets this package's tests move
+	// the server between SetAttributes' check and its commit.
+	checkedForTests func()
 }
 
 // Compile-time assertions.

@@ -91,7 +91,8 @@ func TestCommitNestsAndGroupsByOrigin(t *testing.T) {
 	}
 }
 
-// TestCommitEmptyErrorAndPanic: an empty window tells nobody; fn's error
+// TestCommitEmptyErrorAndPanic: an empty window tells nobody, a window of
+// a report alone tells the report listeners alone; fn's error
 // is returned and what it notified is told; a panic in fn closes the
 // window, tells what was collected and goes on.
 func TestCommitEmptyErrorAndPanic(t *testing.T) {
@@ -100,6 +101,12 @@ func TestCommitEmptyErrorAndPanic(t *testing.T) {
 	r := listen(&c)
 	if err := c.Commit(func() error { return nil }); err != nil || len(r.take()) != 0 {
 		t.Errorf("an empty commit returned %v or told something", err)
+	}
+	if err := c.Commit(func() error { c.ReportFrom(contract.OriginHostSet, 7); return nil }); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := r.take(), []string{fmt.Sprintf("report %v [7]", contract.OriginHostSet)}; !slices.Equal(got, want) {
+		t.Errorf("a commit of a report alone told %v, want %v", got, want)
 	}
 	boom := errors.New("boom")
 	if err := c.Commit(func() error { c.NotifyFrom(contract.OriginHostSet, 1); return boom }); !errors.Is(err, boom) {
