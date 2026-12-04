@@ -12,10 +12,18 @@ package operational
 // position as the cutoff, the cutoff handlePeerShutdown derives
 // (SessionManager.ts:733-734). The controller's port is
 // client/exchange:TestSessionManagerPeerLossByRegistrationOrder.
+//
+// :1208, "keeps the sessions created at or after a deprecated timestamp
+// given to peer shutdown", is not ported: the module does not offer
+// matter.js's deprecated asOf form (PeerLossContext.ts:42-48 at db91886c;
+// matter.js still implements it, SessionManager.ts:832-834). See
+// notes/parity/by_design.md.
 
 import (
 	"testing"
 	"time"
+
+	"thingfabric.dev/go-fabric/clock"
 )
 
 const registrationPeer uint64 = 0x1234
@@ -77,22 +85,6 @@ func TestSessionManagerPeerLossByRegistrationOrder(t *testing.T) {
 		}
 		if !sessionManagerClosing(m, 0x0100) || registeredDuringLoss == nil || sessionManagerClosing(m, 0x0200) {
 			t.Fatalf("lost %v; registered during the loss %v", sessionManagerClosing(m, 0x0100), registeredDuringLoss)
-		}
-	})
-	t.Run("keeps the sessions created at or after a deprecated timestamp given to peer shutdown", func(t *testing.T) {
-		t.Parallel()
-		// The module has no timestamp form of the sweep (removed with the
-		// pre-1.0 cleanup); the case runs on the registration order: a cut
-		// at the kept session's position closes the older session only.
-		m, clk := newEstablishingManager(t)
-		sessionManagerOpen(t, m, 0x0100, registrationPeer, 0x0100, false)
-		clk.Advance(time.Second)
-		kept := sessionManagerOpen(t, m, 0x0200, registrationPeer, 0x0200, false)
-		if n := m.ClosePeerLostBefore(sessionManagerFabric, registrationPeer, kept.registration); n != 1 {
-			t.Fatalf("closed %d, want 1", n)
-		}
-		if !sessionManagerClosing(m, 0x0100) || sessionManagerClosing(m, 0x0200) {
-			t.Fatalf("closed: older %v kept %v", sessionManagerClosing(m, 0x0100), sessionManagerClosing(m, 0x0200))
 		}
 	})
 	t.Run("returns the sessions of the peer registered at or after a session", func(t *testing.T) {
@@ -198,5 +190,26 @@ func TestRegistrationAtEveryKeyedInsert(t *testing.T) {
 	}
 	if sigma.registration != 0 || sigmaID.registration != 2 {
 		t.Fatal("a position moved on removal")
+	}
+}
+
+// TestCreatedAtMonotonic pins the accessor: the clock's monotonic reading
+// at install, which a wall-clock step does not move back.
+func TestCreatedAtMonotonic(t *testing.T) {
+	t.Parallel()
+	m, clk := newEstablishingManager(t)
+	first := sessionManagerOpen(t, m, 0x0100, registrationPeer, 0x0100, false)
+	if got, want := first.CreatedAtMonotonic(), clock.MonotonicOf(clk); got != want {
+		t.Fatalf("first: %v, want %v", got, want)
+	}
+	clk.StepWall(-time.Hour)
+	clk.Advance(time.Second)
+	second := sessionManagerOpen(t, m, 0x0200, registrationPeer, 0x0200, false)
+	if got, want := second.CreatedAtMonotonic(), clock.MonotonicOf(clk); got != want {
+		t.Fatalf("second: %v, want %v", got, want)
+	}
+	if !second.CreatedAt().Before(first.CreatedAt()) || second.CreatedAtMonotonic() <= first.CreatedAtMonotonic() {
+		t.Fatalf("wall %v → %v, monotonic %v → %v", first.CreatedAt(), second.CreatedAt(),
+			first.CreatedAtMonotonic(), second.CreatedAtMonotonic())
 	}
 }

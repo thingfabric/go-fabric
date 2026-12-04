@@ -243,7 +243,7 @@ func TestSessionManagerWallClockSteps(t *testing.T) {
 		}
 	})
 	t.Run("closes a session on peer loss after the clock stepped back", func(t *testing.T) {
-		// SessionManagerTest.ts:872-880.
+		// SessionManagerTest.ts:1320-1328 at db91886c.
 		t.Parallel()
 		m := NewManager(newMinimalFakeStore())
 		clk := clocktest.New(time.UnixMilli(1_700_000_000_000))
@@ -256,14 +256,12 @@ func TestSessionManagerWallClockSteps(t *testing.T) {
 		}
 	})
 	t.Run("closes a session on peer shutdown after the clock stepped back", func(t *testing.T) {
-		// SessionManagerTest.ts:882-890: handlePeerShutdown with its default
-		// asOf (Time.nowUs, the monotonic reading) still closes a session
-		// created before a backward wall-clock step. Go's one sweep is
-		// ClosePeerLostBefore, which cuts by registration order, a value
-		// no clock step moves
-		// (SessionManager.ts:630-642 handlePeerShutdown and :645-647
-		// handlePeerLoss both run #handlePeerLoss, :688); what the shutdown
-		// cause adds — keepSubscriptions, the controller's own
+		// SessionManagerTest.ts:1340-1348 at db91886c: handlePeerShutdown
+		// without a keep cuts at registrationCount (SessionManager.ts:722-735
+		// at db91886c) and still closes a session created before a backward
+		// wall-clock step. Go's one sweep is ClosePeerLostBefore, the same
+		// cut (handlePeerShutdown and handlePeerLoss, SessionManager.ts:742-748,
+		// both run #handlePeerLoss, :812-838); what the shutdown cause adds — keepSubscriptions, the controller's own
 		// subscriptions to the peer — has no device-side subject.
 		t.Parallel()
 		m := NewManager(newMinimalFakeStore())
@@ -277,8 +275,8 @@ func TestSessionManagerWallClockSteps(t *testing.T) {
 		}
 	})
 	t.Run("keeps a session created after the shutdown was observed, across a backward step", func(t *testing.T) {
-		// SessionManager.ts:688: sessions created at or after asOf are
-		// kept. Go cuts by registration order: the count read when the
+		// SessionManager.ts:825-830 at db91886c: a session not registered
+		// before registeredBefore is kept. Go cuts by registration order: the count read when the
 		// shutdown was observed spares the session registered after it,
 		// and the backward step between the two does not condemn it.
 		t.Parallel()
@@ -297,7 +295,7 @@ func TestSessionManagerWallClockSteps(t *testing.T) {
 		}
 	})
 	t.Run("closes a session on peer loss when the clock stepped forward before it was created", func(t *testing.T) {
-		// SessionManagerTest.ts:882-890.
+		// SessionManagerTest.ts:1330-1338 at db91886c.
 		t.Parallel()
 		m := NewManager(newMinimalFakeStore())
 		clk := clocktest.New(time.UnixMilli(1_700_000_000_000))
