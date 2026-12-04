@@ -55,14 +55,18 @@ func BenchmarkAggregatorBatchDeclare(b *testing.B) {
 				// quadratic, minutes at 8192.
 				continue
 			}
-			b.Run(fmt.Sprintf("devices=%d/live=%s", n, live), func(b *testing.B) {
-				benchBatchDeclare(b, n, live)
-			})
+			b.Run(fmt.Sprintf("devices=%d/live=%s", n, live), benchBatchDeclare(n, live))
 		}
 	}
 }
 
-func benchBatchDeclare(b *testing.B, n int, live string) {
+// benchBatchDeclare is the benchmark of one size and one live share.
+func benchBatchDeclare(n int, live string) func(b *testing.B) {
+	return func(b *testing.B) { runBatchDeclare(b, n, live) }
+}
+
+func runBatchDeclare(b *testing.B, n int, live string) {
+	b.Helper()
 	ctx := context.Background()
 	for b.Loop() {
 		b.StopTimer()
