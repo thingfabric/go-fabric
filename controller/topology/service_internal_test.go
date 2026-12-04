@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"runtime"
 	"slices"
 	"sync"
 	"sync/atomic"
@@ -845,12 +846,18 @@ func TestServiceOverlappingRebuildsKeepTheNewerGraph(t *testing.T) {
 		defer close(second)
 		h.svc.rebuild()
 	}()
-	// Give the newer rebuild the time to finish where it can: before, it
-	// built and emitted while the older one held its build open; now it
-	// waits on the emit lock.
-	select {
-	case <-second:
-	case <-time.After(100 * time.Millisecond):
+	// Give the newer rebuild the chance to finish where it can, by
+	// yielding rather than by a wall-clock wait: before, it built and
+	// emitted while the older one held its build open; now it waits on the
+	// emit lock.
+	for range 10000 {
+		select {
+		case <-second:
+		default:
+			runtime.Gosched()
+			continue
+		}
+		break
 	}
 	close(old.hold)
 	<-first
