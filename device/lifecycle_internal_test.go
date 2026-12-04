@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -36,6 +37,8 @@ type fakeHost struct {
 	hostNames []string
 	// running is what Running answers.
 	running bool
+	// moved counts the StructureMoved calls.
+	moved atomic.Uint64
 }
 
 func (h *fakeHost) Clock() clock.Clock { return h.clk }
@@ -75,6 +78,8 @@ func (h *fakeHost) HostName(_ context.Context, _ endpoint.SourceKey, name string
 func (h *fakeHost) AdmitParts(move func(check func(key endpoint.SourceKey) error) error) error {
 	return move(func(endpoint.SourceKey) error { return nil })
 }
+
+func (h *fakeHost) StructureMoved() { h.moved.Add(1) }
 
 // TestLifecycleThroughTheSeam: a device the node binds takes its clock,
 // answers its endpoint number, tells it reachability and names, binds its

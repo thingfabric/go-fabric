@@ -791,7 +791,18 @@ func (g *generator) generateRegistry(names []string) (*output, error) {
 	for _, e := range entries {
 		fmt.Fprintf(&w, "\t&%s,\n", typeVar(e.name))
 	}
-	w.WriteString("}\n")
+	w.WriteString("}\n\n")
+	// The node's index of its set's keys reads a device's Spec once and
+	// keeps it (deviceseam.OwnSpec, issue #694): only a type whose Spec is
+	// the Device's own may be indexed, and the switch names each, checked
+	// by the compiler.
+	w.WriteString("// ownSpec reports whether ep is a *Device or one of the generated device\n")
+	w.WriteString("// types, whose Spec is the embedded Device's ([deviceseam.OwnSpec]).\n")
+	w.WriteString("func ownSpec(ep any) bool {\n\tswitch ep.(type) {\n\tcase *Device")
+	for _, e := range entries {
+		fmt.Fprintf(&w, ",\n\t\t*%s", e.name)
+	}
+	w.WriteString(":\n\t\treturn true\n\t}\n\treturn false\n}\n")
 	out, err := format.Source(w.Bytes())
 	if err != nil {
 		return nil, err

@@ -8,7 +8,10 @@ package node_test
 // memory stores — the shape of go-fabric-server's /bridge declare
 // (issue #694). Each iteration starts a fresh node and builds fresh
 // devices outside the timer; the timer covers the Batch call: the Adds,
-// the commit and the reassembly.
+// the commit and the reassembly. live is how many of the n are wrapped
+// in a host's own Endpoint type (hostLight), whose Spec the node reads at
+// every lookup of a served key: none, one, or all of them. Under -short
+// (make bench-smoke) the sweep registers its smallest size only.
 
 import (
 	"context"
@@ -34,52 +37,72 @@ func benchBatchKey(i int) string {
 	return strings.Repeat("k", benchBatchKeyLen-len(s)) + s
 }
 
+// hostLight is a host's own Endpoint type around a device, as a host
+// that keeps its own wrapper declares one: its Spec is the device's.
+type hostLight struct{ l *device.OnOffLight }
+
+func (h hostLight) Spec() endpoint.Spec { return h.l.Spec() }
+
 func BenchmarkAggregatorBatchDeclare(b *testing.B) {
 	sizes := []int{256, 512, 1024, 2048, 8192}
 	if testing.Short() {
-		// make bench-smoke: the smallest size proves the sweep runs.
 		sizes = sizes[:1]
 	}
 	for _, n := range sizes {
-		b.Run(fmt.Sprintf("devices=%d", n), func(b *testing.B) {
-			ctx := context.Background()
-			for b.Loop() {
-				b.StopTimer()
-				cfg := minimalConfig(nil)
-				cfg.Store = node.Store{Credentials: memstore.New(), Endpoints: epmem.New()}
-				nd, err := node.New(ctx, cfg)
-				if err != nil {
-					b.Fatal(err)
-				}
-				if err := nd.Start(ctx); err != nil {
-					b.Fatal(err)
-				}
-				lights := make([]*device.OnOffLight, n)
-				for i := range lights {
-					key := benchBatchKey(i)
-					if lights[i], err = device.NewOnOffLight(device.Options{StableKey: endpoint.StringKey(key), Name: "light " + strconv.Itoa(i)}); err != nil {
-						b.Fatal(err)
-					}
-				}
-				b.StartTimer()
-				err = nd.Aggregator().Batch(ctx, func(bt *node.Batch) error {
-					for _, l := range lights {
-						if err := bt.Add(l); err != nil {
-							return err
-						}
-					}
-					return nil
-				})
-				b.StopTimer()
-				if err != nil {
-					b.Fatal(err)
-				}
-				if got := len(nd.Aggregator().Endpoints()); got != n {
-					b.Fatalf("served %d endpoints, want %d", got, n)
-				}
-				_ = nd.Stop(ctx)
-				b.StartTimer()
+		for _, live := range []string{"none", "one", "all"} {
+			if live == "all" && n > 2048 {
+				// Every lookup of a served key reads every live Spec:
+				// quadratic, minutes at 8192.
+				continue
 			}
+			b.Run(fmt.Sprintf("devices=%d/live=%s", n, live), func(b *testing.B) {
+				benchBatchDeclare(b, n, live)
+			})
+		}
+	}
+}
+
+func benchBatchDeclare(b *testing.B, n int, live string) {
+	ctx := context.Background()
+	for b.Loop() {
+		b.StopTimer()
+		cfg := minimalConfig(nil)
+		cfg.Store = node.Store{Credentials: memstore.New(), Endpoints: epmem.New()}
+		nd, err := node.New(ctx, cfg)
+		if err != nil {
+			b.Fatal(err)
+		}
+		if err := nd.Start(ctx); err != nil {
+			b.Fatal(err)
+		}
+		eps := make([]node.Endpoint, n)
+		for i := range eps {
+			l, err := device.NewOnOffLight(device.Options{StableKey: endpoint.StringKey(benchBatchKey(i)), Name: "light " + strconv.Itoa(i)})
+			if err != nil {
+				b.Fatal(err)
+			}
+			eps[i] = l
+			if live == "all" || live == "one" && i == n/2 {
+				eps[i] = hostLight{l}
+			}
+		}
+		b.StartTimer()
+		err = nd.Aggregator().Batch(ctx, func(bt *node.Batch) error {
+			for _, ep := range eps {
+				if err := bt.Add(ep); err != nil {
+					return err
+				}
+			}
+			return nil
 		})
+		b.StopTimer()
+		if err != nil {
+			b.Fatal(err)
+		}
+		if got := len(nd.Aggregator().Endpoints()); got != n {
+			b.Fatalf("served %d endpoints, want %d", got, n)
+		}
+		_ = nd.Stop(ctx)
+		b.StartTimer()
 	}
 }

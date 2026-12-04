@@ -83,6 +83,12 @@ func (h nodeHost) AdmitParts(move func(check func(key endpoint.SourceKey) error)
 	})
 }
 
+// StructureMoved implements [deviceseam.Host]: the next lookup of the
+// Aggregator's index of keys reads its devices' Specs again ([setIndex]).
+// An atomic: a move out of a bound owner holds composeMu but not a.mu,
+// and the lock order is a.mu before composeMu.
+func (h nodeHost) StructureMoved() { h.n.agg.structure.Add(1) }
+
 // EndpointNumber implements [deviceseam.Host].
 func (h nodeHost) EndpointNumber(key endpoint.SourceKey) (uint16, bool) {
 	if ep := h.n.assembled(key); ep != nil {

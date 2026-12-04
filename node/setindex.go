@@ -16,84 +16,92 @@ import (
 // n such lookups over a growing set, quadratic in n (issue #694). a.mu
 // guards it; it is built at the first lookup and kept in step by every
 // change of a partition's endpoints ([Aggregator.appendLocked],
-// [Aggregator.setLocked], [Aggregator.deleteLocked]); a change made any
-// other way drops it ([Aggregator.dropIndexLocked]).
+// [Aggregator.insertLocked], [Aggregator.setLocked],
+// [Aggregator.deleteLocked]); a change made any other way drops it
+// ([Aggregator.dropIndexLocked]).
 //
-// It reads an endpoint's Spec only when its keys cannot change behind
-// it: a device's own Spec ([deviceseam.OwnSpec]), whose keys are its
-// StableKey, fixed at construction (device.New refuses none), and its
-// parts', which change only by a move of device.Device.AddPart; such a
-// move into or out of a tree the node holds moves [deviceseam.Structure]
-// on, and the index is built again when it moved since it was built. Any
-// other endpoint — a host's own type, whose Spec may answer differently
-// at each call — is "live": every lookup reads its Spec as before, so the
-// answers are the ones a scan of every Spec gives.
+// Every endpoint's own key is indexed: an [Endpoint]'s StableKey, and
+// what its String returns, stay the same while the set holds it — the
+// Aggregator keys the endpoint's device binding, its reservation and its
+// announcement by the string it read at the Add ([Endpoint]).
+//
+// The keys an endpoint serves — its own and its parts' — are indexed only
+// when they cannot change behind the index: a device's own Spec
+// ([deviceseam.OwnSpec]), whose own key is fixed at construction and whose
+// parts change only by a move of device.Device.AddPart, which tells the
+// node ([deviceseam.Host.StructureMoved]); the index is built again when
+// such a move happened since it was built. Any other endpoint — a host's
+// own type, whose parts may change from one Spec call to the next, a
+// change a batch judges at its end (decision 585) — is "live": every
+// lookup of a served key reads its Spec, as before.
 type setIndex struct {
-	// structure is deviceseam.Structure when the index was built.
+	// structure is a.structure when the index was built.
 	structure uint64
 	// parts are each partition's slots, in the order of its endpoints.
 	parts map[*partition]*partIndex
-	// held counts, per key, the indexed endpoints whose own key it is
-	// (the set holds one at most; findLocked scans when more do), and
-	// where is the partition of the last one indexed.
+	// held counts, per own key, the endpoints it is the key of (the set
+	// holds one at most; findLocked scans when more do), and where is the
+	// partition of the last one indexed.
 	held  map[string]int
 	where map[string]*partition
 	// served counts, per key, the indexed endpoints that serve it,
 	// themselves or as a part.
 	served map[string]int
-	// live is the number of endpoints not indexed.
+	// live is the number of live endpoints.
 	live int
+	// specReads counts the Specs the index read (tests).
+	specReads int
 }
 
 // partIndex is one partition's slots, parallel to its endpoints, and the
-// place of each indexed endpoint's own key.
+// place of each endpoint's own key.
 type partIndex struct {
 	slots []indexSlot
 	at    map[string]int
 }
 
-// indexSlot is one endpoint of the set: live, or its own key and the
-// keys it serves, each once.
+// indexSlot is one endpoint of the set: its own key (none: hasKey false,
+// a Spec without a StableKey) and, unless it is live, the keys it serves,
+// each once.
 type indexSlot struct {
 	live   bool
+	hasKey bool
 	key    string
 	served []string
 }
 
-// structureNow is deviceseam.Structure, 0 before package device installed
-// it (no device was built then, so no device tree changed either).
-func structureNow() uint64 {
-	if deviceseam.Structure == nil {
-		return 0
-	}
-	return deviceseam.Structure()
-}
-
-// slotOf reads ep's slot. structure is read before it, so a move after
-// the read is seen at the next lookup; a.mu is held.
-func slotOf(ep Endpoint) indexSlot {
-	if deviceseam.OwnSpec == nil || !deviceseam.OwnSpec(ep) {
-		return indexSlot{live: true}
-	}
-	entries := surfaceEntries(ep)
+// slotFrom is ep's slot from entries, its surface; a.mu is held.
+func slotFrom(ep Endpoint, entries []surfaceEntry) indexSlot {
 	key, err := keyOf(entries[0].spec)
-	if err != nil {
-		return indexSlot{live: true}
+	s := indexSlot{hasKey: err == nil, key: key}
+	if deviceseam.OwnSpec == nil || !deviceseam.OwnSpec(ep) || err != nil {
+		s.live = true
+		return s
 	}
-	served := make([]string, 0, len(entries))
+	s.served = make([]string, 0, len(entries))
 	for i := range entries {
-		if !slices.Contains(served, entries[i].key) {
-			served = append(served, entries[i].key)
+		if !slices.Contains(s.served, entries[i].key) {
+			s.served = append(s.served, entries[i].key)
 		}
 	}
-	return indexSlot{key: key, served: served}
+	return s
+}
+
+// slotOf reads ep's slot; a.mu is held.
+func (x *setIndex) slotOf(ep Endpoint) indexSlot {
+	x.specReads++
+	return slotFrom(ep, surfaceEntries(ep))
 }
 
 // indexLocked returns the set's index, built when there is none or a
-// device tree the node holds changed since it was built; a.mu is held.
+// device tree the node holds moved since it was built. A stopped node
+// unbound its devices, so no move tells it any more: its index is built
+// for the call and not kept. a.mu is held.
 func (a *Aggregator) indexLocked() *setIndex {
-	now := structureNow()
-	if a.idx != nil && a.idx.structure == now {
+	// Read before any Spec: a move after this read is seen at the next
+	// lookup.
+	now := a.structure.Load()
+	if a.idx != nil && a.idx.structure == now && !a.closed {
 		return a.idx
 	}
 	x := &setIndex{
@@ -107,12 +115,16 @@ func (a *Aggregator) indexLocked() *setIndex {
 		pi := &partIndex{slots: make([]indexSlot, 0, len(p.eps)), at: make(map[string]int, len(p.eps))}
 		x.parts[p] = pi
 		for _, ep := range p.eps {
-			s := slotOf(ep)
+			s := x.slotOf(ep)
 			pi.slots = append(pi.slots, s)
 			x.count(p, pi, len(pi.slots)-1, s, 1)
 		}
 	}
-	a.idx = x
+	a.indexBuilds++
+	a.idx = nil
+	if !a.closed {
+		a.idx = x
+	}
 	return x
 }
 
@@ -135,16 +147,21 @@ func (x *setIndex) partOf(p *partition) *partIndex {
 func (x *setIndex) count(p *partition, pi *partIndex, i int, s indexSlot, d int) {
 	if s.live {
 		x.live += d
-		return
 	}
-	x.held[s.key] += d
-	if x.held[s.key] == 0 {
-		delete(x.held, s.key)
-		delete(x.where, s.key)
-		delete(pi.at, s.key)
-	} else if d > 0 {
-		x.where[s.key] = p
-		pi.at[s.key] = i
+	if s.hasKey {
+		x.held[s.key] += d
+		if x.held[s.key] == 0 {
+			delete(x.held, s.key)
+			delete(x.where, s.key)
+			delete(pi.at, s.key)
+		} else if d > 0 {
+			x.where[s.key] = p
+			pi.at[s.key] = i
+		} else if x.held[s.key] == 1 {
+			// One of two endpoints under the key left: the place of the
+			// other is looked up, once — no call makes two.
+			x.relocate(s.key, pi, i)
+		}
 	}
 	for _, k := range s.served {
 		x.served[k] += d
@@ -154,24 +171,62 @@ func (x *setIndex) count(p *partition, pi *partIndex, i int, s indexSlot, d int)
 	}
 }
 
-// appendLocked puts ep at the end of p; a.mu is held.
-func (a *Aggregator) appendLocked(p *partition, ep Endpoint) {
+// relocate records the place of the one slot under key other than the
+// one at i of gone, which is leaving.
+func (x *setIndex) relocate(key string, gone *partIndex, i int) {
+	delete(gone.at, key)
+	for p, pi := range x.parts {
+		for j := range pi.slots {
+			if (pi == gone && j == i) || !pi.slots[j].hasKey || pi.slots[j].key != key {
+				continue
+			}
+			x.where[key] = p
+			pi.at[key] = j
+			return
+		}
+	}
+}
+
+// slotFor is ep's slot: from entries when they were computed after read,
+// the structure count read before them, and nothing moved since —
+// otherwise read again; a.mu is held.
+func (x *setIndex) slotFor(ep Endpoint, entries []surfaceEntry, read uint64) indexSlot {
+	if entries != nil && read == x.structure {
+		return slotFrom(ep, entries)
+	}
+	return x.slotOf(ep)
+}
+
+// appendLocked puts ep at the end of p; entries are its surface, computed
+// after a.structure read read (nil: none). a.mu is held.
+func (a *Aggregator) appendLocked(p *partition, ep Endpoint, entries []surfaceEntry, read uint64) {
 	x := a.indexLocked()
 	p.eps = append(p.eps, ep)
 	pi := x.partOf(p)
-	s := slotOf(ep)
+	s := x.slotFor(ep, entries, read)
 	pi.slots = append(pi.slots, s)
 	x.count(p, pi, len(pi.slots)-1, s, 1)
 }
 
-// setLocked puts ep in the place of the endpoint at i of p; a.mu is
-// held.
-func (a *Aggregator) setLocked(p *partition, i int, ep Endpoint) {
+// insertLocked puts ep at i of p; a.mu is held.
+func (a *Aggregator) insertLocked(p *partition, i int, ep Endpoint) {
+	x := a.indexLocked()
+	p.eps = slices.Insert(p.eps, i, ep)
+	pi := x.partOf(p)
+	s := x.slotOf(ep)
+	pi.slots = slices.Insert(pi.slots, i, s)
+	x.renumber(pi, i+1, 1)
+	x.count(p, pi, i, s, 1)
+}
+
+// setLocked puts ep in the place of the endpoint at i of p; entries and
+// read as for appendLocked. a.mu is held.
+func (a *Aggregator) setLocked(p *partition, i int, ep Endpoint, entries []surfaceEntry, read uint64) {
 	x := a.indexLocked()
 	p.eps[i] = ep
 	pi := x.partOf(p)
 	x.count(p, pi, i, pi.slots[i], -1)
-	s := slotOf(ep)
+	s := x.slotFor(ep, entries, read)
 	pi.slots[i] = s
 	x.count(p, pi, i, s, 1)
 }
@@ -183,19 +238,22 @@ func (a *Aggregator) deleteLocked(p *partition, i int) {
 	pi := x.partOf(p)
 	x.count(p, pi, i, pi.slots[i], -1)
 	pi.slots = slices.Delete(pi.slots, i, i+1)
-	for j := i; j < len(pi.slots); j++ {
-		if s := pi.slots[j]; !s.live && pi.at[s.key] == j+1 {
+	x.renumber(pi, i, -1)
+}
+
+// renumber moves the place of each own key from slot from on by d, the
+// slots having moved by d.
+func (x *setIndex) renumber(pi *partIndex, from, d int) {
+	for j := from; j < len(pi.slots); j++ {
+		if s := pi.slots[j]; s.hasKey && pi.at[s.key] == j-d {
 			pi.at[s.key] = j
 		}
 	}
 }
 
 // find is findLocked's answer from the index; ok false when only a scan
-// can tell: a live endpoint may hold key, or more than one endpoint does.
+// can tell: more than one endpoint holds key.
 func (x *setIndex) find(key string) (part *partition, idx int, ok bool) {
-	if x.live > 0 {
-		return nil, -1, false
-	}
 	switch x.held[key] {
 	case 0:
 		return nil, -1, true
@@ -204,7 +262,7 @@ func (x *setIndex) find(key string) (part *partition, idx int, ok bool) {
 		// left, where may name the one that left.
 		p := x.where[key]
 		if pi := x.parts[p]; pi != nil {
-			if i, ok := pi.at[key]; ok && i < len(pi.slots) && !pi.slots[i].live && pi.slots[i].key == key {
+			if i, ok := pi.at[key]; ok && i < len(pi.slots) && pi.slots[i].hasKey && pi.slots[i].key == key {
 				return p, i, true
 			}
 		}

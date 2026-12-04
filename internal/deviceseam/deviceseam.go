@@ -6,8 +6,8 @@
 // (endpoint number, reachable, rename, the device's queue and clock)
 // reaches the node without a second exported way to add a device.
 //
-// Direction of the edge: package device installs [Attach], [AheadRows],
-// [Structure] and [OwnSpec] from its init; package node calls Attach from
+// Direction of the edge: package device installs [Attach], [AheadRows] and
+// [OwnSpec] from its init; package node calls Attach from
 // Aggregator.Add and Replace, and the detach it returns from Remove,
 // Replace and Node.Stop, and AheadRows from node.AheadRows.
 package deviceseam
@@ -55,6 +55,14 @@ type Host interface {
 	// one key (decision 599, review II R4-err-4704). move may not call the
 	// host or wait for a device's queue.
 	AdmitParts(move func(check func(key endpoint.SourceKey) error) error) error
+	// StructureMoved tells the node that a part moved into or out of a
+	// device bound to it (device.Device.AddPart), after the move: a node
+	// that keeps what its devices' Specs say about their keys (node's
+	// setIndex, issue #694) reads them again. It is called under the
+	// device layer's composition lock, with or without the node's own
+	// lock held (a move out of a bound owner into an unbound device takes
+	// none of the node's), so it takes no lock and calls nothing back.
+	StructureMoved()
 }
 
 // Attach binds ep — a device.Device, or a type that embeds one — to h:
@@ -72,20 +80,12 @@ var Attach func(ep any, h Host) (detach func(), ok bool, err error)
 // or a device. Nil until package device installs it.
 var Composing func(fn func())
 
-// Structure counts the changes of a bound device tree's structure: it
-// moves on whenever device.Device.AddPart moves a part into or out of a
-// device bound to a node, after the move. A node that keeps what its
-// devices' Specs say about their keys (node's setIndex, issue #694)
-// reads it before it reads a Spec and reads the Specs again when it
-// moved. Nil until package device installs it.
-var Structure func() uint64
-
 // OwnSpec reports whether ep's Spec is a device's own: ep is a
-// device.Device or one of package device's generated types, whose Spec is
-// the Device's and whose keys — its own StableKey and its parts' — change
-// only with its tree's structure ([Structure]). A host type that embeds a
-// device may declare a Spec of its own and is not one. Nil until package
-// device installs it.
+// device.Device or one of package device's generated types (a type switch
+// devicegen writes), whose Spec is the Device's and whose keys — its own
+// StableKey and its parts' — change only with its tree's structure
+// ([Host.StructureMoved]). A host type that wraps a device may declare a
+// Spec of its own and is not one. Nil until package device installs it.
 var OwnSpec func(ep any) bool
 
 // AheadRows returns the "Ahead of matter.js" register IDs the device

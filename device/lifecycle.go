@@ -7,9 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"reflect"
 	"sync"
-	"sync/atomic"
 
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
@@ -48,7 +46,6 @@ func init() {
 		defer composeMu.Unlock()
 		fn()
 	}
-	deviceseam.Structure = structureChanges.Load
 	deviceseam.OwnSpec = ownSpec
 	deviceseam.Attach = func(ep any, h deviceseam.Host) (func(), bool, error) {
 		owner, ok := ep.(interface{ base() *Device })
@@ -61,26 +58,6 @@ func init() {
 		}
 		return d.detach, true, nil
 	}
-}
-
-// structureChanges counts the moves of a part into or out of a device
-// bound to a node ([deviceseam.Structure]); composeLocked adds one after
-// each such move, under composeMu.
-var structureChanges atomic.Uint64
-
-// devicePkg is this package's import path.
-var devicePkg = reflect.TypeFor[Device]().PkgPath()
-
-// ownSpec reports whether ep is a *Device or a pointer to a type of this
-// package — a generated device type, which embeds the Device and declares
-// no Spec of its own ([deviceseam.OwnSpec]). A host's type that embeds
-// one is of another package and may declare its own Spec.
-func ownSpec(ep any) bool {
-	if _, ok := ep.(interface{ base() *Device }); !ok {
-		return false
-	}
-	t := reflect.TypeOf(ep)
-	return t.Kind() == reflect.Pointer && t.Elem().PkgPath() == devicePkg
 }
 
 // base returns the device; a generated type that embeds it promotes it,

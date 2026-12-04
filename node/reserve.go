@@ -925,8 +925,7 @@ func (a *Aggregator) holdBack(keys []heldKey) (restore func() bool) {
 				}
 				continue
 			}
-			part.eps = slices.Insert(part.eps, min(h.at, len(part.eps)), h.ep)
-			a.dropIndexLocked()
+			a.insertLocked(part, min(h.at, len(part.eps)), h.ep)
 			put = true
 		}
 		a.mu.Unlock()
