@@ -414,7 +414,7 @@
       "package": "cluster/jointfabric",
       "identifier": "Datastore.ForceAddNodeKeySetEntry",
       "file": "cluster/jointfabric/datastore_ops.go",
-      "line": 1041,
+      "line": 1042,
       "kind": "method"
     },
     {
@@ -16510,14 +16510,14 @@
       "identifier": "TestElectricalPowerReportsItsServedReadings",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/measurement/spec_parity_matterjs_test.go",
-      "line": 264
+      "line": 265
     },
     {
       "package": "cluster/measurement",
       "identifier": "TestElectricalValuesDecodeThroughTheGeneratedCodecs",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/measurement/spec_parity_matterjs_test.go",
-      "line": 140
+      "line": 141
     },
     {
       "package": "cluster/measurement",
@@ -16608,7 +16608,7 @@
       "identifier": "TestServersMatchTheGeneratedDefinitions",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/measurement/spec_parity_matterjs_test.go",
-      "line": 64
+      "line": 65
     },
     {
       "package": "cluster/measurement",
@@ -16657,7 +16657,7 @@
       "identifier": "TestUnobservedReadsAreNullOnlyWhereTheDefinitionAllows",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/measurement/spec_parity_matterjs_test.go",
-      "line": 197
+      "line": 198
     },
     {
       "package": "cluster/measurement",
@@ -22376,21 +22376,21 @@
       "identifier": "Preset",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "cluster/thermo/presets.go",
-      "line": 35
+      "line": 36
     },
     {
       "package": "cluster/thermo",
       "identifier": "PresetStore",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "cluster/thermo/presets.go",
-      "line": 66
+      "line": 67
     },
     {
       "package": "cluster/thermo",
       "identifier": "PresetType",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "cluster/thermo/presets.go",
-      "line": 38
+      "line": 39
     },
     {
       "package": "cluster/thermo",
@@ -31301,7 +31301,7 @@
       "identifier": "TestResponseCheckReachesEveryServer",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "endpoint/response_gate_test.go",
-      "line": 39
+      "line": 38
     },
     {
       "package": "endpoint",
@@ -32113,28 +32113,28 @@
       "identifier": "TestCameraSimAppPipeRefusals",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "examples/reference-bridge/camera_sim_test.go",
-      "line": 1070
+      "line": 1071
     },
     {
       "package": "examples/reference-bridge",
       "identifier": "TestCameraSimAudioAndSnapshotStreams",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "examples/reference-bridge/camera_sim_test.go",
-      "line": 195
+      "line": 196
     },
     {
       "package": "examples/reference-bridge",
       "identifier": "TestCameraSimChime",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "examples/reference-bridge/camera_sim_test.go",
-      "line": 1043
+      "line": 1044
     },
     {
       "package": "examples/reference-bridge",
       "identifier": "TestCameraSimDigitalPTZ",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "examples/reference-bridge/camera_sim_test.go",
-      "line": 834
+      "line": 835
     },
     {
       "package": "examples/reference-bridge",
@@ -32148,42 +32148,42 @@
       "identifier": "TestCameraSimMechanicalPTZ",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "examples/reference-bridge/camera_sim_test.go",
-      "line": 784
+      "line": 785
     },
     {
       "package": "examples/reference-bridge",
       "identifier": "TestCameraSimMotionTransport",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "examples/reference-bridge/camera_sim_test.go",
-      "line": 656
+      "line": 657
     },
     {
       "package": "examples/reference-bridge",
       "identifier": "TestCameraSimMotionTransportAugmentation",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "examples/reference-bridge/camera_sim_test.go",
-      "line": 719
+      "line": 720
     },
     {
       "package": "examples/reference-bridge",
       "identifier": "TestCameraSimPushEventsKeepTheirOrder",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "examples/reference-bridge/camera_sim_test.go",
-      "line": 1135
+      "line": 1136
     },
     {
       "package": "examples/reference-bridge",
       "identifier": "TestCameraSimPushTransportLifecycle",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "examples/reference-bridge/camera_sim_test.go",
-      "line": 550
+      "line": 551
     },
     {
       "package": "examples/reference-bridge",
       "identifier": "TestCameraSimRestoresItsAllocations",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "examples/reference-bridge/camera_sim_test.go",
-      "line": 259
+      "line": 260
     },
     {
       "package": "examples/reference-bridge",
@@ -32197,42 +32197,42 @@
       "identifier": "TestCameraSimStaleRecordingEndLeavesTheNewRecording",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "examples/reference-bridge/camera_sim_test.go",
-      "line": 1105
+      "line": 1106
     },
     {
       "package": "examples/reference-bridge",
       "identifier": "TestCameraSimVideoStreams",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "examples/reference-bridge/camera_sim_test.go",
-      "line": 132
+      "line": 133
     },
     {
       "package": "examples/reference-bridge",
       "identifier": "TestCameraSimWebRTCProvider",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "examples/reference-bridge/camera_sim_test.go",
-      "line": 288
+      "line": 289
     },
     {
       "package": "examples/reference-bridge",
       "identifier": "TestCameraSimWebRTCReOffer",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "examples/reference-bridge/camera_sim_test.go",
-      "line": 416
+      "line": 417
     },
     {
       "package": "examples/reference-bridge",
       "identifier": "TestCameraSimWebRTCSessionBound",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "examples/reference-bridge/camera_sim_test.go",
-      "line": 364
+      "line": 365
     },
     {
       "package": "examples/reference-bridge",
       "identifier": "TestCameraSimZoneTriggers",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "examples/reference-bridge/camera_sim_test.go",
-      "line": 928
+      "line": 929
     },
     {
       "package": "examples/reference-bridge",

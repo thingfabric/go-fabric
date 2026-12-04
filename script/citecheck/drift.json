@@ -1242,7 +1242,7 @@
   },
   {
     "file": "cluster/core/descriptor_test.go",
-    "line": 263,
+    "line": 264,
     "citation": "DescriptorServer.ts:241-250",
     "resolved": "packages/node/src/behaviors/descriptor/DescriptorServer.ts",
     "identifier": "#serverList",
@@ -1659,7 +1659,7 @@
   },
   {
     "file": "cluster/thermo/presets.go",
-    "line": 48,
+    "line": 49,
     "citation": "ThermostatServer.ts:1526",
     "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
     "identifier": "randomBytes",
@@ -1668,7 +1668,7 @@
   },
   {
     "file": "cluster/thermo/presets.go",
-    "line": 52,
+    "line": 53,
     "citation": "ThermostatServer.ts:64-74",
     "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
     "identifier": "ActivePresetHandle",
@@ -1677,7 +1677,7 @@
   },
   {
     "file": "cluster/thermo/presets.go",
-    "line": 221,
+    "line": 222,
     "citation": "ThermostatServer.ts:1919-1932",
     "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
     "at": "b25ed960",
@@ -1687,7 +1687,7 @@
   },
   {
     "file": "cluster/thermo/presets.go",
-    "line": 274,
+    "line": 275,
     "citation": "ThermostatServer.ts:1516-1537",
     "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
     "identifier": "#validatePresetCommit",
@@ -1696,7 +1696,7 @@
   },
   {
     "file": "cluster/thermo/presets.go",
-    "line": 388,
+    "line": 389,
     "citation": "ThermostatServer.ts:1508-1510",
     "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
     "identifier": "#handlePersistedPresetsChanged",
@@ -1705,7 +1705,7 @@
   },
   {
     "file": "cluster/thermo/presets.go",
-    "line": 395,
+    "line": 396,
     "citation": "ThermostatServer.ts:1289-1291",
     "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
     "identifier": "AtomicChanging",
@@ -1714,7 +1714,7 @@
   },
   {
     "file": "cluster/thermo/presets.go",
-    "line": 406,
+    "line": 407,
     "citation": "ThermostatServer.ts:1687-1690",
     "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
     "identifier": "hasLocalActor",

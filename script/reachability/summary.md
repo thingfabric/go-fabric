@@ -37,7 +37,7 @@ Entry points: 11034 across 296 test packages, and 376 package initializers.
 | bridge | Bridge.ControllerRTT | bridge/bridge.go | 3362 |
 | client/exchange | Manager.LocalFixedMrpBackoff | client/exchange/manager.go | 254 |
 | cluster/core | OperationalCredentials.RolledBackUpdates | cluster/core/operational_credentials.go | 768 |
-| cluster/jointfabric | Datastore.ForceAddNodeKeySetEntry | cluster/jointfabric/datastore_ops.go | 1041 |
+| cluster/jointfabric | Datastore.ForceAddNodeKeySetEntry | cluster/jointfabric/datastore_ops.go | 1042 |
 | cluster/jointfabric | Datastore.FriendlyName | cluster/jointfabric/datastore.go | 673 |
 | cluster/jointfabric | Datastore.SetAnchorVendorID | cluster/jointfabric/datastore.go | 774 |
 | cluster/jointfabric | Datastore.Status | cluster/jointfabric/datastore.go | 680 |
