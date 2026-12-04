@@ -11833,7 +11833,7 @@
       "identifier": "TestIssue507_BusyNodeAcrossFlips",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/peer/issue507_test.go",
-      "line": 430
+      "line": 446
     },
     {
       "package": "client/peer",
@@ -11854,7 +11854,7 @@
       "identifier": "TestIssue507_LinkLocalAttemptOutlivesTwoMinutes",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/peer/issue507_test.go",
-      "line": 467
+      "line": 483
     },
     {
       "package": "client/peer",
@@ -11868,7 +11868,7 @@
       "identifier": "TestIssue507_OnlyAttemptSurvivesTheFlip",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/peer/issue507_test.go",
-      "line": 382
+      "line": 398
     },
     {
       "package": "client/peer",
@@ -11882,7 +11882,7 @@
       "identifier": "TestIssue507_ProvenHostWithdrawnWhileAttempting",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/peer/issue507_test.go",
-      "line": 321
+      "line": 337
     },
     {
       "package": "client/peer",
@@ -11896,7 +11896,7 @@
       "identifier": "TestIssue507_RouterOnlyAtStart",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/peer/issue507_test.go",
-      "line": 284
+      "line": 300
     },
     {
       "package": "client/peer",
