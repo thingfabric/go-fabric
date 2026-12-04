@@ -1659,7 +1659,7 @@
   },
   {
     "file": "cluster/thermo/presets.go",
-    "line": 49,
+    "line": 50,
     "citation": "ThermostatServer.ts:1526",
     "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
     "identifier": "randomBytes",
@@ -1668,7 +1668,7 @@
   },
   {
     "file": "cluster/thermo/presets.go",
-    "line": 53,
+    "line": 54,
     "citation": "ThermostatServer.ts:64-74",
     "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
     "identifier": "ActivePresetHandle",
@@ -1677,7 +1677,7 @@
   },
   {
     "file": "cluster/thermo/presets.go",
-    "line": 222,
+    "line": 223,
     "citation": "ThermostatServer.ts:1919-1932",
     "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
     "at": "b25ed960",
@@ -1687,7 +1687,7 @@
   },
   {
     "file": "cluster/thermo/presets.go",
-    "line": 275,
+    "line": 276,
     "citation": "ThermostatServer.ts:1516-1537",
     "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
     "identifier": "#validatePresetCommit",
@@ -1696,7 +1696,7 @@
   },
   {
     "file": "cluster/thermo/presets.go",
-    "line": 389,
+    "line": 390,
     "citation": "ThermostatServer.ts:1508-1510",
     "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
     "identifier": "#handlePersistedPresetsChanged",
@@ -1705,7 +1705,7 @@
   },
   {
     "file": "cluster/thermo/presets.go",
-    "line": 396,
+    "line": 397,
     "citation": "ThermostatServer.ts:1289-1291",
     "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
     "identifier": "AtomicChanging",
@@ -1714,7 +1714,7 @@
   },
   {
     "file": "cluster/thermo/presets.go",
-    "line": 407,
+    "line": 408,
     "citation": "ThermostatServer.ts:1687-1690",
     "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
     "identifier": "hasLocalActor",
