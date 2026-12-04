@@ -183,9 +183,9 @@ func handshakeKeyOf(hdr *message.Header, exchangeID uint16) HandshakeKey {
 type PaseHandlerProvider func(key HandshakeKey) PaseHandler
 
 // AttachPaseHandlerProvider wires a per-exchange PASE provider. When
-// set, the provider takes precedence over the singleton PASE handler
-// for every inbound PASE opcode. Pass nil to clear and fall back to
-// the singleton handler.
+// set, the provider answers every inbound PASE opcode. Pass nil to
+// clear: every PASE opcode then reaches the noop handler, which refuses
+// ([ErrPaseHandlerMissing]).
 func (b *Bridge) AttachPaseHandlerProvider(p PaseHandlerProvider) {
 	// A fresh acceptor marks a commissioning-window boundary; give the new
 	// window its own PASE brute-force budget and a free
@@ -199,10 +199,9 @@ func (b *Bridge) AttachPaseHandlerProvider(p PaseHandlerProvider) {
 }
 
 // resolvePaseHandler picks the right PaseHandler for an inbound
-// handshake: the provider wins when set; otherwise the singleton.
-// Returns nil only when both the provider returned nil AND no
-// singleton was wired — the caller drops the datagram with a debug
-// log.
+// handshake: the provider wins when set; otherwise the singleton slot,
+// which holds the noop handler, which refuses ([ErrPaseHandlerMissing]).
+// Only this package's tests wire another handler there.
 func (b *Bridge) resolvePaseHandler(key HandshakeKey) PaseHandler {
 	b.mu.RLock()
 	provider := b.paseProvider
@@ -233,9 +232,9 @@ func (b *Bridge) resolvePaseHandler(key HandshakeKey) PaseHandler {
 type CaseHandlerProvider func(key HandshakeKey) CaseHandler
 
 // AttachCaseHandlerProvider wires a per-exchange CASE provider. When
-// set, the provider takes precedence over the singleton CASE handler
-// for every inbound CASE opcode. Pass nil to clear and fall back to
-// the singleton handler.
+// set, the provider answers every inbound CASE opcode. Pass nil to
+// clear: every CASE opcode then reaches the noop handler, which refuses
+// ([ErrCaseHandlerMissing]).
 func (b *Bridge) AttachCaseHandlerProvider(p CaseHandlerProvider) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
@@ -243,9 +242,9 @@ func (b *Bridge) AttachCaseHandlerProvider(p CaseHandlerProvider) {
 }
 
 // resolveCaseHandler picks the right CaseHandler for an inbound
-// handshake: the provider wins when set; otherwise the singleton.
-// Returns the noop handler when both the provider returned nil AND
-// no singleton was wired — the caller surfaces a debug log.
+// handshake: the provider wins when set; otherwise the singleton slot,
+// which holds the noop handler, which refuses ([ErrCaseHandlerMissing]).
+// Only this package's tests wire another handler there.
 func (b *Bridge) resolveCaseHandler(key HandshakeKey) CaseHandler {
 	h, _ := b.resolveCaseHandlerOf(key)
 	return h
@@ -1321,10 +1320,9 @@ func (b *Bridge) paseLockedOut() bool {
 
 // resetPaseFailures clears the per-window PASE state — the failure counter,
 // any active lockout and its backoff streak. Called when a fresh PASE
-// acceptor is installed (the singleton PASE handler /
-// [Bridge.AttachPaseHandlerProvider]) — a commissioning-window boundary —
-// so each window gets its own [paseMaxErrors] budget and an unlocked PASE
-// path. The unsecured duplicate-detection windows are not window state:
+// acceptor is installed ([Bridge.AttachPaseHandlerProvider]) — a
+// commissioning-window boundary — so each window gets its own
+// [paseMaxErrors] budget and an unlocked PASE path. The unsecured duplicate-detection windows are not window state:
 // each lives with its handshake ([unsecuredWindowTable]).
 //
 // Exception: when the brute-force cap's own RevokeWindow drives the

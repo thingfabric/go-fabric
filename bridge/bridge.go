@@ -489,9 +489,9 @@ type Bridge struct {
 	// `examples/device-bridge-onoff/src/BridgedDevicesNode.ts`.
 	aggregatorClusters []contract.ClusterServer
 	sessions           SessionLookup
-	paseHandler        PaseHandler
+	paseHandler        PaseHandler         // the noop handler, which refuses; only in-package tests wire another
 	paseProvider       PaseHandlerProvider // optional; wins over paseHandler when set
-	caseHandler        CaseHandler
+	caseHandler        CaseHandler         // the noop handler, which refuses; only in-package tests wire another
 	caseProvider       CaseHandlerProvider // optional; wins over caseHandler when set
 	ackHandler         AckHandler
 	ackTracker         *mrp.AckTracker // optional; when set the pump goroutine runs
@@ -643,7 +643,8 @@ type Bridge struct {
 	// for the oldest to lose its place past [maxCaseHandshakes]; guarded
 	// by mu.
 	sigma1Seq uint64
-	// caseHandlerGen counts the singleton CASE handlers attached: a Sigma1 judged across a swap is told
+	// caseHandlerGen counts the singleton CASE handlers attached (only
+	// in-package tests attach one): a Sigma1 judged across a swap is told
 	// from one the current handler judged ([Bridge.handleSigma1]); guarded
 	// by mu.
 	caseHandlerGen uint64

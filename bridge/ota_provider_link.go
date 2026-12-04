@@ -525,7 +525,9 @@ func (b *Bridge) openInitiatedExchange(link peerLink) (*initiatedSecureExchange,
 // lost peer's sessions by registration order: the count an exchange takes
 // when it opens, and the sweep that force-closes every session of the peer
 // registered before it (secure/operational.Manager.RegistrationCount,
-// Manager.ClosePeerLostBefore). [Bridge.closeLostPeer] prefers it.
+// Manager.ClosePeerLostBefore). [Bridge.closeLostPeer] prefers it; a
+// registry without it loses only the lost exchange's session on a peer
+// loss, the peer's other sessions stay open.
 type peerLossOrder interface {
 	RegistrationCount() uint64
 	ClosePeerLostBefore(fabricIndex uint8, peerNodeID, registeredBefore uint64) int
