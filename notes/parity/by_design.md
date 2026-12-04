@@ -2449,6 +2449,8 @@ Review II, phase 6b — from matterjs-server at `0bd06f22`, Thread claims (owner
 
 The topology is rebuilt on every applied report (`controller/topology/service.go`), debounced: a burst rebuilds at the latest five debounces after its first change. matterjs-server's debounce has no maximum (`NetworkTopologyService.ts:260-268` at `0bd06f22`) and its trigger is four diagnostics clusters (`:161-166`) (R2-P6-fsm-2314).
 
+A read that moves the change gate goes ahead of matterjs-server (go-fabric#676). matterjs-server's `getTopology` is a pure read that does not emit (`packages/ws-controller/src/controller/NetworkTopologyService.ts:179-182` at `0bd06f22`), and its gate moves only in `#emitIfChanged` (`:279-285`); `Service.Topology` mirrors it. A host that answers a client with that read and then relies on the change events misses a node commissioned and removed before the debounced rebuild of its commissioning ran: the node never entered the gate, and the rebuild after the removal finds the graph equal to the last one told (measured in go-fabric-server, review phase 4, SR-P4-conc-42: no `network_topology_updated` within 40 s at a 10 s debounce). `Service.Snapshot` builds, compares with the gate, tells the observers when the graph moved and returns the snapshot in one step under the emit lock, which every rebuild and refresh now builds under too, so an older build can no longer set the gate back after a newer one (adpt-43; matterjs-server has no lock and needs none: `#rebuildAndEmit` builds and emits in one synchronous call, `:270-277`, the build at `:273`, as `refresh`'s tail does, `:241-242`; the build under the emit lock is the Go form of that). Pinned by `controller/topology:TestServiceSnapshotMovesTheGate` and `TestServiceOverlappingRebuildsKeepTheNewerGraph`. Reason: a host must be able to hand out the graph its client compares the next change with.
+
 ### BD-Matter-ClientNodeEventHistory — a bounded per-node event history in the controller client
 
 matter.js at `862ad75f` keeps no event history on the client side: a peer's
@@ -7643,6 +7645,42 @@ when matter.js ends the fail-safe of a PASE session it gives up before the
 flow.
 
 **A step after the commissioning channel's loss (pin lift b25ed960, unit P3-D, coordinator decision C-12, 390; moved here from `BD-chip-Commissioner-AbortDisarmsFailSafe` when it closed).** A flow step that starts on the PASE session after its commissioning channel was lost fails with `exchange.ErrSessionClosed` plus the channel's `ClosedCause` (`flow.channelLoss`, `controller/commissioner/flow.go`), so the network steps read it as a channel drop (`isChannelDrop`) and the expiry is skipped as for a device that stopped responding. matter.js attaches the BLE cause to the exchanges pending at the force-close (`packages/protocol/src/peer/ControllerCommissioner.ts:523-558` at `b25ed960`, `#closeOnBleLoss`); what it reports for an exchange started after the close was not established (Fable post-read of P3-D, F1; unverified). This is the module's addition; it has no security effect, because over a closed channel the expiry could not be delivered either way.
+
+### BD-Matter-Controller-CommissionTimeout — a duration that bounds the commissioning, ended as a caller's cancel and at the commit cut-off
+
+`controller.PairOptions.CommissionTimeout` (go-fabric#554) and
+`client.CommissionOptions.CommissionTimeout` (go-fabric#675) bound a
+commissioning on the controller's clock, whether or not ctx has a deadline.
+matter.js has no such option: `CommissioningController.commissionNode` sets
+no overall deadline (`packages/matter.js/src/CommissioningController.ts:465-511`
+at `db91886c`), `CommissioningClient.commission` neither
+(`packages/node/src/behavior/system/commissioning/CommissioningClient.ts:218-378`),
+and its `timeout` option is the PASE budget only (`:1299-1303`); a caller
+bounds a commissioning through its `abort` signal (`:1278-1287`). The
+option's end is carried as that cancel, so what follows it mirrors
+matter.js: the flow gives up, the fail-safe's expiry is waited for at most
+`CANCELED_EXPIRY_WAIT` = 2 s
+(`packages/protocol/src/peer/ControllerCommissioningFlow.ts:323`,
+`#expireFailsafe` `:1166-1173`), and from the commit cut-off on
+(`#commitStarted` `:357`, set at `:2176`; `#requestAbort` `:557-559`) the
+bound reaches nothing. Nor does it reach the node's start and its initial
+read: matter.js starts the node without the signal (`await node.start()`,
+`CommissioningClient.ts:375`; "Once CommissioningComplete is being sent the
+commissioning runs to its end", `:1282`), so `Registry.Commission` bounds
+the commissioner's flow alone and starts the node under ctx, and `Pair`
+bounds its BLE connection and the node's lookup and hands the bound's rest
+to `CommissionOptions.CommissionTimeout` — one implementation,
+`internal/commissionbound`. The end is an error that is
+`context.DeadlineExceeded`. Not an Ahead row: matter.js models the path and
+the behaviour the option triggers, and lacks only the duration, with no
+marker line. Reason: a host that bounds a commissioning cannot use a ctx
+deadline, which would also cut the start after the commit. Pinned by
+`controller:TestRegistryCommissionTimeout`,
+`TestRegistryCommissionTimeoutPastTheCommit`,
+`TestPairDiscoveredCommissionTimeout`,
+`TestPairDiscoveredCommissionTimeoutPastTheCommit`,
+`TestPairCommissionTimeoutBoundsEachAttempt` and
+`internal/commissionbound:TestCommissionBoundNamesOnlyItsOwnEnd`.
 
 ### BD-chip-HandshakeSecretsOverwritten — handshake key material is overwritten once it has served or the handshake has failed
 

@@ -296,8 +296,18 @@ A host that exchanges the generated values themselves as JSON, such as a
 request a server received, a response it answers with, or a struct it
 patches, uses `cluster/spec/specjson`. `specjson.Marshal(field, v)` and
 `specjson.Unmarshal(field, data, &v)` produce and read the same form,
-with `field` taken from the definition (`spec.CommandField`,
-`spec.AttributeField`, `spec.EventField`). A `spec.Nullable` that is null
+with `field` taken from the definition by its ids:
+`specjson.AttributeField(cluster, attribute)` (a global attribute for any
+cluster), `specjson.CommandFields(cluster, request)` (the request's field
+and its response's, nil for a status-only command),
+`specjson.ResponseField(cluster, response)` and
+`specjson.EventField(cluster, event)`. A lookup that misses is a
+`*specjson.UnknownError` that names the kind and the id;
+`errors.Is(err, specjson.ErrUnknown)` holds. A cluster counts as known when
+its generated package (`cluster/spec/<cluster>`) is linked into the program.
+`specjson.UnmarshalAttribute(cluster, attribute, data, &v)` decodes an
+attribute's value into the generated Go type of its State or Patch field,
+through the attribute's generated decoder. A `spec.Nullable` that is null
 is `null`. An absent optional member is left out, and on decode a member
 left out stays absent while `null` is null. `MarshalNode` and
 `UnmarshalNode` do the same for a value without a generated type, such as

@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"runtime"
 	"slices"
 	"sync"
 	"sync/atomic"
@@ -770,5 +771,98 @@ func TestServiceBorderRouters(t *testing.T) {
 	h.svc.Close()
 	if brs.observers() != 0 {
 		t.Fatal("Close kept listening to the registry")
+	}
+}
+
+// TestServiceSnapshotMovesTheGate (go-fabric#676): a node handed out
+// through Snapshot and removed before the debounced rebuild of its
+// addition ran is told as removed at the removal's debounce. Through
+// Topology the node never entered the gate, and the rebuild found the
+// graph equal to the last one told (measured in go-fabric-server: no
+// network_topology_updated within 40 s at a 10 s debounce).
+func TestServiceSnapshotMovesTheGate(t *testing.T) {
+	h := newHarness(t, Config{Debounce: 10 * time.Second}, router(1, 1024))
+	h.fake.Advance(10 * time.Second) // nothing pending: the harness emits nothing yet
+	h.svc.Snapshot()
+	h.want(1, "the first snapshot")
+
+	h.set(router(1, 1024), router(2, 2048))
+	h.svc.Changed()
+	if got := nodeIDs(h.svc.Snapshot()); !slices.Equal(got, []string{"1", "2"}) {
+		t.Fatalf("snapshot after the addition = %v", got)
+	}
+	h.want(2, "a snapshot with the new node")
+
+	h.set(router(1, 1024))
+	h.svc.Changed()
+	h.fake.Advance(10 * time.Second)
+	h.want(3, "the removal's debounce")
+	if got := nodeIDs(h.last()); !slices.Equal(got, []string{"1"}) {
+		t.Fatalf("nodes after the removal = %v", got)
+	}
+}
+
+// gateMember is a node whose image read waits on hold once armed, so a
+// test can keep a build open.
+type gateMember struct {
+	img     Image
+	armed   atomic.Bool
+	reached chan struct{}
+	hold    chan struct{}
+}
+
+func (m *gateMember) image() (Image, bool) {
+	if m.armed.CompareAndSwap(true, false) {
+		close(m.reached)
+		<-m.hold
+	}
+	return m.img, true
+}
+
+func (*gateMember) read(context.Context, []client.AttributePath) error { return nil }
+
+// TestServiceOverlappingRebuildsKeepTheNewerGraph (go-fabric#676,
+// adpt-43): a rebuild whose build began before a change cannot announce
+// its older graph after a newer rebuild: every build runs under the emit
+// lock, so the newer rebuild builds after the older one emitted, and the
+// graph told last is the newer one. Before, the build ran outside the
+// lock, and the older rebuild, released after the newer one emitted, set
+// the gate back to the older graph.
+func TestServiceOverlappingRebuildsKeepTheNewerGraph(t *testing.T) {
+	h := newHarness(t, Config{}, router(1, 1024))
+	old := &gateMember{img: router(1, 1024), reached: make(chan struct{}), hold: make(chan struct{})}
+	old.armed.Store(true)
+	h.setMembers(old)
+	first := make(chan struct{})
+	go func() {
+		defer close(first)
+		h.svc.rebuild()
+	}()
+	<-old.reached // the older rebuild is building
+
+	h.set(router(1, 1024), router(2, 2048))
+	second := make(chan struct{})
+	go func() {
+		defer close(second)
+		h.svc.rebuild()
+	}()
+	// Give the newer rebuild the chance to finish where it can, by
+	// yielding rather than by a wall-clock wait: before, it built and
+	// emitted while the older one held its build open; now it waits on the
+	// emit lock.
+	for range 10000 {
+		select {
+		case <-second:
+		default:
+			runtime.Gosched()
+			continue
+		}
+		break
+	}
+	close(old.hold)
+	<-first
+	<-second
+	if got := nodeIDs(h.last()); !slices.Equal(got, []string{"1", "2"}) {
+		t.Fatalf("graph told last = %v, want the newer one [1 2]", got)
 	}
 }

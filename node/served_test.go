@@ -287,3 +287,24 @@ func TestReadClusterReportsFailedAttributes(t *testing.T) {
 		t.Fatalf("facade values %v statuses %v, wire values %v statuses %v", facadeValues, facadeStatus, wireValues, wireStatus)
 	}
 }
+
+// TestAttributeValueJSONTakesTheStoredForm (go-fabric#674): a value of the
+// attribute's definition renders as the node serves it — a generated enum
+// as its number, as the same number in its stored width does, and a nil
+// value as null — where before the enum rendered as null.
+func TestAttributeValueJSONTakesTheStoredForm(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		v    any
+		want string
+	}{
+		{onoffdef.StartUpOnOffOn, "1"},
+		{uint8(1), "1"},
+		{nil, "null"},
+	} {
+		raw, err := node.AttributeValue{Cluster: onoffdef.ClusterID, Attribute: onoffdef.AttrStartUpOnOff, Value: tc.v}.JSON()
+		if err != nil || string(raw) != tc.want {
+			t.Errorf("JSON of %T %v: %s, %v; want %s", tc.v, tc.v, raw, err, tc.want)
+		}
+	}
+}

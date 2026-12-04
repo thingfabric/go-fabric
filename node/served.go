@@ -11,6 +11,7 @@ import (
 
 	"thingfabric.dev/go-fabric/bridge"
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/cluster/spec/specjson"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/valuejson"
@@ -44,9 +45,16 @@ type AttributeValue struct {
 // definitions): a struct keyed by its camelCase field names, a list an
 // array, bytes base64, null for a null. A value of a cluster or attribute
 // without a definition renders untyped, a struct keyed by its context
-// tags.
+// tags. A value of the attribute's definition is taken in its stored form
+// first (spec.Stored, which leaves a stored value as it is), so a
+// generated enum or bitmap renders as its number, as the node serves it,
+// not as null (go-fabric#674).
 func (v AttributeValue) JSON() (json.RawMessage, error) {
-	return renderJSON(valuejson.AttributeField(v.Cluster, v.Attribute), v.Value)
+	f, val := attributeField(v.Cluster, v.Attribute), v.Value
+	if f != nil && val != nil {
+		val = spec.Stored(f.Type, val)
+	}
+	return renderJSON(f, val)
 }
 
 // ReadAttribute returns the value one attribute of the node serves, read
@@ -161,7 +169,7 @@ type Event struct {
 // JSON renders Payload by name, as [AttributeValue.JSON] renders a value,
 // with the event's type from the generated cluster definitions.
 func (e Event) JSON() (json.RawMessage, error) {
-	return renderJSON(valuejson.EventField(e.Cluster, e.Event), e.Payload)
+	return renderJSON(eventField(e.Cluster, e.Event), e.Payload)
 }
 
 // EventQuery selects the events [Node.Events] returns. A nil Endpoint,
@@ -210,6 +218,20 @@ func eventOf(r im.EventRecord) Event {
 		Endpoint: r.Endpoint, Cluster: r.Cluster, Event: r.EventID,
 		Time: time.UnixMilli(int64(r.EpochMS)), Payload: r.Payload, //nolint:gosec // an epoch in milliseconds fits int64
 	}
+}
+
+// attributeField is the attribute's field (specjson.AttributeField); nil,
+// rendered untyped, when no definition names it.
+func attributeField(cluster, attribute uint32) *spec.Field {
+	f, _ := specjson.AttributeField(cluster, attribute)
+	return f
+}
+
+// eventField is the event's field (specjson.EventField); nil, rendered
+// untyped, when no definition names it.
+func eventField(cluster, event uint32) *spec.Field {
+	f, _ := specjson.EventField(cluster, event)
+	return f
 }
 
 // renderJSON encodes v as the node puts it on the wire and renders the

@@ -29,6 +29,16 @@
 // at db91886c), an optional member absent on the wire is not set and one
 // left undefined is not written (TlvObject.ts:208-239, :129-133), and
 // JSON.stringify drops a member that is not set.
+//
+// The field of a value is looked up by its ids: [AttributeField],
+// [CommandFields] (a request's and its response's), [ResponseField] and
+// [EventField], each with an [*UnknownError] ([ErrUnknown]) that names
+// the id a lookup missed. A cluster is known when its generated package
+// is linked into the program; this package links none. An attribute's
+// value decodes by its ids into the generated Go type of the attribute
+// with [UnmarshalAttribute]. [Field] and [Encodable] name the
+// cluster/spec types this API takes, so a host needs no import of
+// cluster/spec to call it.
 package specjson
 
 import (

@@ -1,7 +1,7 @@
 {
   "root_set": "test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)",
-  "entry_points": 11141,
-  "initializers": 376,
+  "entry_points": 11154,
+  "initializers": 377,
   "entry_packages": [
     ".",
     "bdx",
@@ -233,6 +233,7 @@
     "internal/chipdm",
     "internal/chiptool",
     "internal/clockvar",
+    "internal/commissionbound",
     "internal/deepcopy",
     "internal/forward",
     "internal/inflight",
@@ -300,9 +301,9 @@
     "transport/udp"
   ],
   "summary": {
-    "total_exported": 28860,
-    "reachable": 22417,
-    "whitelisted": 6421,
+    "total_exported": 28882,
+    "reachable": 22435,
+    "whitelisted": 6425,
     "unreachable": 22
   },
   "by_package": [
@@ -21279,6 +21280,20 @@
       "line": 58
     },
     {
+      "package": "cluster/spec/specjson",
+      "identifier": "Encodable",
+      "reason": "auto-whitelist:pattern=type-alias",
+      "file": "cluster/spec/specjson/lookup.go",
+      "line": 21
+    },
+    {
+      "package": "cluster/spec/specjson",
+      "identifier": "Field",
+      "reason": "auto-whitelist:pattern=type-alias",
+      "file": "cluster/spec/specjson/lookup.go",
+      "line": 17
+    },
+    {
       "package": "cluster/spec/spectest",
       "identifier": "TestCheckServerFlagsUndefinedCommandsAndEvents",
       "reason": "auto-whitelist:pattern=test-file",
@@ -22858,14 +22873,14 @@
       "identifier": "PairingPhase",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "controller/controller.go",
-      "line": 1193
+      "line": 1198
     },
     {
       "package": "controller",
       "identifier": "PairingStep",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "controller/controller.go",
-      "line": 1189
+      "line": 1194
     },
     {
       "package": "controller",
@@ -22915,13 +22930,6 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/diagnostics_internal_test.go",
       "line": 199
-    },
-    {
-      "package": "controller",
-      "identifier": "TestCommissionBoundNamesOnlyItsOwnEnd",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "controller/commission_bound_internal_test.go",
-      "line": 20
     },
     {
       "package": "controller",
@@ -24825,7 +24833,7 @@
       "identifier": "Encodable",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "controller/client/json.go",
-      "line": 45
+      "line": 46
     },
     {
       "package": "controller/client",
@@ -26008,7 +26016,7 @@
       "identifier": "Value",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "controller/client/json.go",
-      "line": 42
+      "line": 43
     },
     {
       "package": "controller/client",
@@ -28619,14 +28627,14 @@
       "identifier": "TestChangesInstall",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/topology/service_internal_test.go",
-      "line": 481
+      "line": 482
     },
     {
       "package": "controller/topology",
       "identifier": "TestChangesInstallDeleted",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/topology/service_internal_test.go",
-      "line": 530
+      "line": 531
     },
     {
       "package": "controller/topology",
@@ -28640,35 +28648,35 @@
       "identifier": "TestServiceBorderRouters",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/topology/service_internal_test.go",
-      "line": 738
+      "line": 739
     },
     {
       "package": "controller/topology",
       "identifier": "TestServiceClose",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/topology/service_internal_test.go",
-      "line": 415
+      "line": 416
     },
     {
       "package": "controller/topology",
       "identifier": "TestServiceDebounce",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/topology/service_internal_test.go",
-      "line": 132
+      "line": 133
     },
     {
       "package": "controller/topology",
       "identifier": "TestServiceDebounceBoundsABurst",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/topology/service_internal_test.go",
-      "line": 153
+      "line": 154
     },
     {
       "package": "controller/topology",
       "identifier": "TestServiceLifecycle",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/topology/service_internal_test.go",
-      "line": 172
+      "line": 173
     },
     {
       "package": "controller/topology",
@@ -28682,77 +28690,91 @@
       "identifier": "TestServiceObservers",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/topology/service_internal_test.go",
-      "line": 456
+      "line": 457
+    },
+    {
+      "package": "controller/topology",
+      "identifier": "TestServiceOverlappingRebuildsKeepTheNewerGraph",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/topology/service_internal_test.go",
+      "line": 831
     },
     {
       "package": "controller/topology",
       "identifier": "TestServicePeriodic",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/topology/service_internal_test.go",
-      "line": 210
+      "line": 211
     },
     {
       "package": "controller/topology",
       "identifier": "TestServiceRefreshConcurrency",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/topology/service_internal_test.go",
-      "line": 303
+      "line": 304
     },
     {
       "package": "controller/topology",
       "identifier": "TestServiceRefreshDeadline",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/topology/service_internal_test.go",
-      "line": 331
+      "line": 332
     },
     {
       "package": "controller/topology",
       "identifier": "TestServiceRefreshFanOut",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/topology/service_internal_test.go",
-      "line": 223
+      "line": 224
     },
     {
       "package": "controller/topology",
       "identifier": "TestServiceRefreshShared",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/topology/service_internal_test.go",
-      "line": 356
+      "line": 357
+    },
+    {
+      "package": "controller/topology",
+      "identifier": "TestServiceSnapshotMovesTheGate",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/topology/service_internal_test.go",
+      "line": 783
     },
     {
       "package": "controller/topology",
       "identifier": "TestServiceSourceChanged",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/topology/service_internal_test.go",
-      "line": 606
+      "line": 607
     },
     {
       "package": "controller/topology",
       "identifier": "TestServiceSourceClosed",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/topology/service_internal_test.go",
-      "line": 668
+      "line": 669
     },
     {
       "package": "controller/topology",
       "identifier": "TestServiceSourceMerges",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/topology/service_internal_test.go",
-      "line": 585
+      "line": 586
     },
     {
       "package": "controller/topology",
       "identifier": "TestServiceSourceNotRead",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/topology/service_internal_test.go",
-      "line": 624
+      "line": 625
     },
     {
       "package": "controller/topology",
       "identifier": "TestServiceSourceRemove",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/topology/service_internal_test.go",
-      "line": 652
+      "line": 653
     },
     {
       "package": "controller/topology",
@@ -37055,6 +37077,13 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "internal/chiptool/certifiability_doc_test.go",
       "line": 501
+    },
+    {
+      "package": "internal/commissionbound",
+      "identifier": "TestCommissionBoundNamesOnlyItsOwnEnd",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "internal/commissionbound/commissionbound_test.go",
+      "line": 22
     },
     {
       "package": "internal/paritytest",

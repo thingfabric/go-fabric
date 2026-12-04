@@ -280,7 +280,7 @@ const citecheckDriftRatchet = 415
 // from db021da0 to the pin: 3292. DefaultPairTimeout's CommissioningDiscovery.ts
 // citation moves to the pin: 3291. Issue 668: node/reserve.go's Endpoint.ts
 // citations move from b25ed960 to the pin: 3289.
-const citecheckOffPinRatchet = 3289
+const citecheckOffPinRatchet = 3288
 
 // offPinRowRE reads the off-pin row of summary.md.
 var offPinRowRE = regexp.MustCompile(`(?m)^\| ` + regexp.QuoteMeta(offPinRow) + ` \| (\d+) \|$`)

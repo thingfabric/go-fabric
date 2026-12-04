@@ -21,32 +21,6 @@ import (
 	"thingfabric.dev/go-fabric/tlv"
 )
 
-// AttributeField is the type of an attribute's value: a global attribute's
-// (FeatureMap, ClusterRevision, the id lists) for any cluster, else the
-// cluster definition's; nil when no definition names it.
-func AttributeField(cluster, attribute uint32) *spec.Field {
-	if t, ok := spec.GlobalAttributeType(attribute); ok {
-		return &spec.Field{ID: attribute, Type: t}
-	}
-	if def := spec.Lookup(cluster); def != nil {
-		if a := def.Attribute(attribute); a != nil {
-			return spec.AttributeField(a)
-		}
-	}
-	return nil
-}
-
-// EventField is the type of an event's data, a struct of its fields; nil
-// when no definition names the event.
-func EventField(cluster, event uint32) *spec.Field {
-	if def := spec.Lookup(cluster); def != nil {
-		if e := def.Event(event); e != nil {
-			return spec.EventField(e)
-		}
-	}
-	return nil
-}
-
 // Decode renders n, a value of f, as JSON: a struct keyed by its camelCase
 // field names (byName) or its field ids in decimal, the members the model
 // does not name left out; bytes standard base64; numbers as JSON numbers

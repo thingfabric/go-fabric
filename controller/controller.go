@@ -62,6 +62,7 @@ import (
 	"thingfabric.dev/go-fabric/diag"
 	"thingfabric.dev/go-fabric/diagevent"
 	"thingfabric.dev/go-fabric/groups"
+	"thingfabric.dev/go-fabric/internal/commissionbound"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/secure/setup"
 	"thingfabric.dev/go-fabric/store"
@@ -1140,7 +1141,7 @@ type PairOptions struct {
 	// Edit adjusts the commissioner's options last (a seam).
 	Edit func(*commissioner.Options)
 	// CommissionTimeout, when positive, bounds the commissioning of a
-	// device once it is reached — from PASE to the node's start, for each
+	// device once it is reached — from PASE to the commit cut-off, for each
 	// device a search found and for one [PairOptions].Address or
 	// [Controller.PairDiscovered] names — on the controller's clock,
 	// independently of the search's bound: a ctx without a deadline keeps
@@ -1149,9 +1150,13 @@ type PairOptions struct {
 	// cancellation is — the fail-safe's expiry waited for at most 2 s
 	// (matter.js CANCELED_EXPIRY_WAIT) — and ends with an error that is
 	// context.DeadlineExceeded; once CommissioningComplete was sent it no
-	// longer ends the commissioning (matter.js's commit cut-off).
+	// longer ends the commissioning (matter.js's commit cut-off), and the
+	// node's start runs under ctx alone. matter.js calls node.start()
+	// without the abort signal (CommissioningClient.ts:375 at db91886c). It is
+	// [client.CommissionOptions].CommissionTimeout's bound: Pair hands
+	// that option the rest of its own (go-fabric#675).
 	// Zero (or less) sets none, as matter.js's commissionNode sets no
-	// overall deadline (CommissioningController.ts:465-511 at db021da0);
+	// overall deadline (CommissioningController.ts:465-511 at db91886c);
 	// ctx, the commissioner's own budgets and the fail-safe still apply
 	// (go-fabric#554).
 	CommissionTimeout time.Duration
@@ -1361,38 +1366,28 @@ func (c *Controller) pair(ctx context.Context, opts PairOptions, prepare func() 
 		return req.search(ctx, st, opts)
 	}
 	commissioner.ReportDiscovery(opts.Progress, PairingSkipped, nil)
-	ctx, cancel, ended := opts.commissionContext(ctx, c.clock)
+	bctx, cancel, ended, remaining := opts.commissionContext(ctx, c.clock)
 	defer cancel()
-	n, err := st.reg.ForDevice(ctx, *known, "")
+	n, err := st.reg.ForDevice(bctx, *known, "")
 	if err != nil {
 		return nil, ended(err)
 	}
 	o := c.pairOptions(req.passcode, nil, opts, opts.Progress)
-	if err := st.reg.Commission(ctx, n, client.CommissionOptions{Options: o, AutoSubscribe: opts.AutoSubscribe, OnboardingCode: opts.keptCode(o, req.passcode)}); err != nil {
-		return n, ended(err)
+	if err := st.reg.Commission(ctx, n, client.CommissionOptions{Options: o, AutoSubscribe: opts.AutoSubscribe, OnboardingCode: opts.keptCode(o, req.passcode), CommissionTimeout: remaining()}); err != nil {
+		return n, err
 	}
 	return n, nil
 }
 
 // commissionContext is ctx bounded by [PairOptions].CommissionTimeout on
-// clk, or ctx itself when none is set; ended says of an error of the
-// commissioning run under it whether the bound ended it — an error that
-// is then context.DeadlineExceeded: the code below reads the end from
-// contexts derived from the bounded one, whose Err is context.Canceled
-// with the deadline only as their cause. The bound alone ended it when ctx
-// had not ended, so a caller's own deadline or cancellation keeps its
-// error as it is.
-func (opts PairOptions) commissionContext(ctx context.Context, clk clock.Clock) (bounded context.Context, cancel context.CancelFunc, ended func(error) error) {
-	if opts.CommissionTimeout <= 0 {
-		return ctx, func() {}, func(err error) error { return err }
-	}
-	bounded, cancel = clock.WithTimeout(ctx, clk, opts.CommissionTimeout)
-	return bounded, cancel, func(err error) error {
-		if err == nil || ctx.Err() != nil || errors.Is(err, context.DeadlineExceeded) || !errors.Is(context.Cause(bounded), context.DeadlineExceeded) {
-			return err
-		}
-		return fmt.Errorf("%w (PairOptions.CommissionTimeout): %w", context.DeadlineExceeded, err)
-	}
+// clk, or ctx itself when none is set, for what comes before
+// [client.Registry.Commission] — the BLE connection of a race attempt and
+// the node's lookup; remaining is the bound's rest, which Pair hands to
+// [client.CommissionOptions].CommissionTimeout, so that one
+// implementation (internal/commissionbound) bounds the commissioning and
+// the bound ends at the commit cut-off on both paths (go-fabric#675).
+func (opts PairOptions) commissionContext(ctx context.Context, clk clock.Clock) (bounded context.Context, cancel context.CancelFunc, ended func(error) error, remaining func() time.Duration) {
+	return commissionbound.WithRemaining(ctx, clk, opts.CommissionTimeout, "PairOptions.CommissionTimeout")
 }
 
 // keptCode is the code to keep for a commissioning with the options o:

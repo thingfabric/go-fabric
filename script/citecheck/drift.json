@@ -1632,7 +1632,7 @@
   },
   {
     "file": "cluster/spec/instance.go",
-    "line": 487,
+    "line": 498,
     "citation": "conformance-compiler.ts:857-858",
     "resolved": "packages/node/src/behavior/state/validation/conformance-compiler.ts",
     "identifier": "addEnumMemberValidation",
