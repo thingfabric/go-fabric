@@ -230,8 +230,8 @@ const (
 // A controller's Options or OnLevel write reaches SetOptions or
 // SetOnLevel only when the written value differs from the one Options or
 // OnLevel reads at that moment; a write of the held value reaches no
-// setter. A write that reaches a setter counts as a change — its
-// DataVersion advances and it is reported — whether or not the getter
+// setter. A write that reaches a setter counts as a change — it is
+// reported, and its commit advances the DataVersion — whether or not the getter
 // shows it when the setter returns, so a host may apply it later.
 type LevelSource = lvldef.LevelSource
 
@@ -376,8 +376,6 @@ type Server struct {
 	events specserver.Events
 	veto   specserver.WriteVeto
 
-	embedded cluster.DataVersionTracker
-
 	// The transition engine and what it couples to; engine is nil on the
 	// hand-off path.
 	engine *transition.Engine
@@ -399,14 +397,6 @@ type Server struct {
 	// hand-off path and the levels the engine is handing it, so a change
 	// the host's notifier reports meanwhile is the command's.
 	forwarding atomic.Int32
-	// noteMu guards noted and makes a notification's count, the level it
-	// read and its advance of the DataVersion one step.
-	noteMu sync.Mutex
-	// noted is the last host notification [Server.OnMatterValueChanged]
-	// advanced the DataVersion for — their count and the level it read —,
-	// against which a hand-off command's move is compared
-	// ([Server.bumpIfMoved]).
-	noted levelReading
 
 	// mu guards startUp.
 	mu sync.Mutex
@@ -527,15 +517,8 @@ func (s *Server) optionsMask() uint8 {
 // features is the advertised FeatureMap.
 func (s *Server) features() uint32 { return s.featureBits }
 
-// tracker returns the server's DataVersion counter.
-func (s *Server) tracker() *cluster.DataVersionTracker {
-	return &s.embedded
-}
-
 // OnMatterValueChanged implements [contract.ChangeNotifier] by
-// forwarding the host port's own notifier, bumping the DataVersion
-// before each fire so the report the bridge ships carries the
-// post-change version. CurrentLevel carries quality "N ... Q"
+// forwarding the host port's own notifier. CurrentLevel carries quality "N ... Q"
 // (element :29-30) and is the attribute this server reports; without
 // this hop a level the device changed by itself — a speaker turned up at
 // the device — would reach a controller only on its next read. Mirrors
@@ -550,7 +533,9 @@ func (s *Server) tracker() *cluster.DataVersionTracker {
 // a notifier wiring that compares the values it reads sees the change
 // first, and the change the listeners are told of after is one it saw —
 // the bridge advances the cluster's DataVersion once for it, not again
-// for the listeners' change (bridge quieterChanged).
+// for the listeners' change (bridge quieterChanged). The server keeps no
+// DataVersion of its own: the dispatcher reports the endpoint's
+// (endpoint/dispatcher.go clusterDataVersionFor).
 func (s *Server) OnMatterValueChanged(cb func()) (unsubscribe func()) {
 	n, ok := s.src.(contract.ChangeNotifier)
 	if !ok || n == nil || s.engine != nil {
@@ -580,7 +565,7 @@ type forward struct {
 }
 
 // onHost is the server's one subscription to the host's notifier: the
-// forwarded callbacks first, each after the version moved, then, while a
+// forwarded callbacks first, then, while a
 // change listener is registered, the server's own observation of
 // CurrentLevel.
 func (s *Server) onHost() {
@@ -592,11 +577,6 @@ func (s *Server) onHost() {
 	follow := s.listeners > 0
 	s.mu.Unlock()
 	for _, cb := range cbs {
-		level, known := s.sourceLevel()
-		s.noteMu.Lock()
-		s.noted = levelReading{level, known, s.noted.notified + 1}
-		s.tracker().Bump()
-		s.noteMu.Unlock()
 		if cb != nil {
 			cb()
 		}
@@ -723,7 +703,7 @@ func (s *Server) MatterWrite(ctx context.Context, attrID uint32, value any) erro
 
 // MatterWriteChanged implements [contract.ChangeReportingWriter]: the
 // write of [Server.MatterWrite], changed when it moved the attribute — the
-// comparison that advances the server's own version and notifies.
+// comparison that gives the commit its verdict and notifies.
 func (s *Server) MatterWriteChanged(ctx context.Context, attrID uint32, value any) (bool, error) {
 	v, err := s.inst.ValidateWrite(attrID, value, s.peer)
 	if err != nil {
@@ -757,7 +737,6 @@ func (s *Server) MatterWriteChanged(ctx context.Context, attrID uint32, value an
 		s.startUp = next
 		s.mu.Unlock()
 		if changed {
-			s.tracker().Bump()
 			s.changes.NotifyFrom(contract.OriginControllerWrite, AttrStartUpCurrentLevel)
 		}
 		return changed, nil
@@ -825,7 +804,6 @@ func (s *Server) writeOptions(ctx context.Context, options uint8) (changed bool,
 	if err := s.src.SetOptions(ctx, options); err != nil {
 		return false, fmt.Errorf("levelcontrol: Options write: %w", err)
 	}
-	s.tracker().Bump()
 	s.changes.NotifyFrom(contract.OriginControllerWrite, AttrOptions)
 	return true, nil
 }
@@ -851,7 +829,6 @@ func (s *Server) writeOnLevel(ctx context.Context, level *uint8) (changed bool, 
 	if err := s.src.SetOnLevel(ctx, level); err != nil {
 		return false, fmt.Errorf("levelcontrol: OnLevel write: %w", err)
 	}
-	s.tracker().Bump()
 	s.changes.NotifyFrom(contract.OriginControllerWrite, AttrOnLevel)
 	return true, nil
 }
@@ -867,7 +844,7 @@ func (s *Server) MinWritePrivilege(attrID uint32) uint8 { return s.inst.MinWrite
 // the command (transitions.go) and the host receives the levels it steps
 // through.
 //
-// The DataVersion advances only after a command that succeeded and moved
+// A command reports a change only when it succeeded and moved
 // CurrentLevel ([Server.finish]).
 //
 // A command the host replaced through [Server.Handle] is the host's
@@ -907,16 +884,16 @@ func (s *Server) invokeMoveToLevel(ctx context.Context, cmdID uint32, fields any
 	if s.src == nil {
 		return nil, errNoSource(name)
 	}
-	before := s.levelNow()
+	s.readStart()
 	if s.engine != nil {
-		return s.finish(name, s.runMoveToLevel(ctx, req, cmdID == CmdMoveToLevelWithOnOff), before)
+		return s.finish(name, s.runMoveToLevel(ctx, req, cmdID == CmdMoveToLevelWithOnOff))
 	}
 	call := s.src.MoveToLevel
 	if cmdID == CmdMoveToLevelWithOnOff {
 		call = s.src.MoveToLevelWithOnOff
 	}
 	executes := s.handOffExecutes(cmdID == CmdMoveToLevelWithOnOff, req.OptionsMask, req.OptionsOverride)
-	return s.forward(name, executes, before, func() error { return call(ctx, req) })
+	return s.forward(name, executes, func() error { return call(ctx, req) })
 }
 
 // invokeMove handles Move (0x1) and MoveWithOnOff (0x5), which share a
@@ -938,16 +915,16 @@ func (s *Server) invokeMove(ctx context.Context, cmdID uint32, fields any) (any,
 	if s.src == nil {
 		return nil, errNoSource(name)
 	}
-	before := s.levelNow()
+	s.readStart()
 	if s.engine != nil {
-		return s.finish(name, s.runMove(ctx, req, cmdID == CmdMoveWithOnOff), before)
+		return s.finish(name, s.runMove(ctx, req, cmdID == CmdMoveWithOnOff))
 	}
 	call := s.src.Move
 	if cmdID == CmdMoveWithOnOff {
 		call = s.src.MoveWithOnOff
 	}
 	executes := s.handOffExecutes(cmdID == CmdMoveWithOnOff, req.OptionsMask, req.OptionsOverride)
-	return s.forward(name, executes, before, func() error { return call(ctx, req) })
+	return s.forward(name, executes, func() error { return call(ctx, req) })
 }
 
 // invokeStep handles Step (0x2) and StepWithOnOff (0x6), which share a
@@ -964,16 +941,16 @@ func (s *Server) invokeStep(ctx context.Context, cmdID uint32, fields any) (any,
 	if s.src == nil {
 		return nil, errNoSource(name)
 	}
-	before := s.levelNow()
+	s.readStart()
 	if s.engine != nil {
-		return s.finish(name, s.runStep(ctx, req, cmdID == CmdStepWithOnOff), before)
+		return s.finish(name, s.runStep(ctx, req, cmdID == CmdStepWithOnOff))
 	}
 	call := s.src.Step
 	if cmdID == CmdStepWithOnOff {
 		call = s.src.StepWithOnOff
 	}
 	executes := s.handOffExecutes(cmdID == CmdStepWithOnOff, req.OptionsMask, req.OptionsOverride)
-	return s.forward(name, executes, before, func() error { return call(ctx, req) })
+	return s.forward(name, executes, func() error { return call(ctx, req) })
 }
 
 // invokeStop handles Stop (0x3) and StopWithOnOff (0x7), which share a
@@ -987,16 +964,16 @@ func (s *Server) invokeStop(ctx context.Context, cmdID uint32, fields any) (any,
 	if s.src == nil {
 		return nil, errNoSource(name)
 	}
-	before := s.levelNow()
+	s.readStart()
 	if s.engine != nil {
-		return s.finish(name, s.runStop(req, cmdID == CmdStopWithOnOff), before)
+		return s.finish(name, s.runStop(req, cmdID == CmdStopWithOnOff))
 	}
 	call := s.src.Stop
 	if cmdID == CmdStopWithOnOff {
 		call = s.src.StopWithOnOff
 	}
 	executes := s.handOffExecutes(cmdID == CmdStopWithOnOff, req.OptionsMask, req.OptionsOverride)
-	return s.forward(name, executes, before, func() error { return call(ctx, req) })
+	return s.forward(name, executes, func() error { return call(ctx, req) })
 }
 
 // forward runs a command on the hand-off path — call hands it to the
@@ -1005,7 +982,7 @@ func (s *Server) invokeStop(ctx context.Context, cmdID uint32, fields any) (any,
 // call runs is the command's too. A command that executes
 // ([Server.handOffExecutes]) and that the port accepted ends the current
 // scene ([Server.MatterInvalidatesScenes]).
-func (s *Server) forward(name string, executes bool, before levelReading, call func() error) (any, error) {
+func (s *Server) forward(name string, executes bool, call func() error) (any, error) {
 	s.forwarding.Add(1)
 	err := call()
 	s.forwarding.Add(-1)
@@ -1015,39 +992,27 @@ func (s *Server) forward(name string, executes bool, before levelReading, call f
 			s.invalidateScenes()
 		}
 	}
-	return s.finish(name, err, before)
+	return s.finish(name, err)
 }
 
 // finish turns a port result into the (response, error) pair the
-// dispatcher expects. On the hand-off path the DataVersion advances when
-// the command changed CurrentLevel from before, once
-// ([Server.bumpIfMoved]) — the one attribute of this cluster's state a
-// command changes (RemainingTime is computed, as matter.js's virtual
-// remainingTime is, LevelControlServer.ts:806-823 at db91886c) — and a
-// refusal keeps it where it was. Under the engine every
-// change of CurrentLevel advanced it already ([Server.observeLevel]), and
-// every report of RemainingTime ([Server.initEngine]).
-// Mirrors matter.js
-// packages/node/src/behavior/state/managed/Datasource.ts:1456-1457 at
-// db021da0 (a commit advances the version only `if (changes)`).
-func (s *Server) finish(name string, err error, before levelReading) (any, error) {
+// dispatcher expects. A command reports the change of CurrentLevel it
+// made through [Server.observeLevel] — under the engine every change,
+// on the hand-off path the level the port moved ([Server.forward]) — and
+// a refusal reports nothing.
+func (s *Server) finish(name string, err error) (any, error) {
 	if err != nil {
 		return nil, fmt.Errorf("levelcontrol: %s: %w", name, err)
-	}
-	if s.engine == nil {
-		s.bumpIfMoved(before)
 	}
 	return nil, nil
 }
 
-// levelReading is CurrentLevel as the source reports it — the level of
-// an unknown one is 0 — and the count of host notifications that had
-// advanced the DataVersion before it was read ([Server.noted]).
-type levelReading struct {
-	level    uint8
-	known    bool
-	notified uint64
-}
+// readStart reads CurrentLevel from the source before a command runs: a
+// host whose getter fires its own notifier does so here, outside the lock
+// [Server.observeLevel] holds while it reads the level the command moved —
+// that notification observes the level itself ([Server.onHost]) and would
+// wait on the lock (TestHandOffCommandReportsEveryLevelOnItsOwn).
+func (s *Server) readStart() { s.sourceLevel() }
 
 // sourceLevel reads CurrentLevel from the source, which is not nil; the
 // level of an unknown one is 0.
@@ -1057,38 +1022,6 @@ func (s *Server) sourceLevel() (uint8, bool) {
 		level = 0
 	}
 	return level, known
-}
-
-// levelNow reads CurrentLevel from the source after the count of host
-// notifications, so a notification between the two is one the reading
-// may already show and [Server.bumpIfMoved] compares with its value.
-func (s *Server) levelNow() levelReading {
-	s.noteMu.Lock()
-	notified := s.noted.notified
-	s.noteMu.Unlock()
-	level, known := s.sourceLevel()
-	return levelReading{level, known, notified}
-}
-
-// bumpIfMoved advances the DataVersion once for the command when
-// CurrentLevel now differs from the level last served under a version of
-// its own: the level the last host notification since before read — that
-// notification advanced the version for it —, or before's when none
-// fired. A notification that fired before the port moved the level, for
-// a change of something else, leaves the move to this advance. Mirrors
-// matter.js packages/node/src/behavior/state/managed/Datasource.ts:1456-1457
-// at db021da0 (a commit advances the version once `if (changes)`).
-func (s *Server) bumpIfMoved(before levelReading) {
-	level, known := s.sourceLevel()
-	s.noteMu.Lock()
-	defer s.noteMu.Unlock()
-	last := before
-	if s.noted.notified != before.notified {
-		last = s.noted
-	}
-	if level != last.level || known != last.known {
-		s.tracker().Bump()
-	}
 }
 
 // commandName renders a command id for error messages. Only the eight

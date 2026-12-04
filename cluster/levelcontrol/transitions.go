@@ -107,8 +107,9 @@ func (s *Server) initEngine(cfg Transitions, manage bool) {
 		},
 		Read:  s.readLevel,
 		Apply: s.applyLevel,
-		// Each report of RemainingTime advances the DataVersion once.
-		// Mirrors matter.js
+		// Each change of RemainingTime is reported once; the bridge
+		// advances the cluster's DataVersion for the report (bridge
+		// quieterChanged), as matter.js
 		// packages/node/src/behavior/internal/ServerBehaviorBacking.ts:258-261
 		// at db021da0 (the quiet observer runs advanceVersionFor before it
 		// broadcasts), Datasource.ts:679-688 (advanceVersionFor advances
@@ -118,7 +119,6 @@ func (s *Server) initEngine(cfg Transitions, manage bool) {
 		// when the attribute is supported).
 		RemainingTimeChanged: func() {
 			if s.lighting {
-				s.tracker().Bump()
 				s.changes.NotifyFrom(contract.OriginCommand, AttrRemainingTime)
 			}
 		},
@@ -195,24 +195,11 @@ func (s *Server) applyLevel(changes []transition.Change) error {
 // QuietEvent's QuietObservable, ServerBehaviorBacking.ts:253-261): at
 // once from or to null and otherwise at most once a second, the end of a
 // transition flushing the last value — a report the quieter defers
-// carries the origin of the last change before it. Under the engine each
-// change advances the server's DataVersion once, a transition's step as
-// much as a command's level: matter.js advances the version on every
-// commit that changed a value (Datasource.ts:1456-1457 at db021da0), and
-// its quiet emit adds no advance for currentLevel (advanceVersionFor,
-// ServerBehaviorBacking.ts:259, advances only for a dynamic property,
-// Datasource.ts:679-688). On the hand-off path the host's own notifier is
-// the wire's ([Server.OnMatterValueChanged]) and advances the version, a
-// command's change advances it in [Server.finish] unless that notifier
-// advanced it while the command ran, so the listeners alone are told.
+// carries the origin of the last change before it. On the hand-off path
+// the host's own notifier is the wire's ([Server.OnMatterValueChanged]).
+// The server keeps no DataVersion: the dispatcher reports the endpoint's,
+// which the bridge advances for the changes reported here.
 func (s *Server) observeLevel(origin contract.Origin) {
-	s.noteLevel(origin, false)
-}
-
-// noteLevel is [Server.observeLevel] within a change that advanced the
-// DataVersion already when advanced is true: the host's set of
-// CurrentLevel with another attribute is one commit, one advance.
-func (s *Server) noteLevel(origin contract.Origin, advanced bool) {
 	// The read and the compare-and-store are one step, so an older reading
 	// is never stored after a newer one (R2-P6-conc-1408): the host's
 	// notifier, the engine's step and a command observe concurrently.
@@ -226,9 +213,6 @@ func (s *Server) noteLevel(origin contract.Origin, advanced bool) {
 	s.observe.Unlock()
 	if !changed {
 		return
-	}
-	if s.engine != nil && !advanced {
-		s.tracker().Bump()
 	}
 	s.changes.ChangedFrom(origin, AttrCurrentLevel)
 	if s.quiet != nil {

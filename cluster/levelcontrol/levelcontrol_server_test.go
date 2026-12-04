@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"reflect"
+	"slices"
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster"
@@ -15,6 +16,7 @@ import (
 	lvldef "thingfabric.dev/go-fabric/cluster/spec/levelcontrol"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/cluster/wire"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
@@ -326,7 +328,8 @@ func TestEveryCommandReachesThePort(t *testing.T) {
 			t.Parallel()
 			host := observedHost()
 			srv := levelcontrol.NewServer(levelcontrol.Config{Source: host})
-			before := levelcontrol.DataVersionOf(srv)
+			reports := countChanges(t, srv)
+			before := currentLevel(srv)
 
 			resp, err := srv.MatterInvoke(context.Background(), tc.cmdID, tc.fields)
 			if err != nil {
@@ -339,10 +342,10 @@ func TestEveryCommandReachesThePort(t *testing.T) {
 				t.Errorf("port saw %v, want [%s]", host.calls, tc.want)
 			}
 			// The port recorded the command and moved nothing: no
-			// attribute changed, so the DataVersion stays
-			// (TestDataVersionAdvancesOnlyOnAChange).
-			if got := levelcontrol.DataVersionOf(srv); got != before {
-				t.Errorf("DataVersion %d -> %d across an accepted %s that changed nothing", before, got, tc.want)
+			// attribute changed, so nothing is reported
+			// (TestReportsOnlyAChange).
+			if got := currentLevel(srv); got != before || reports.count() != 0 {
+				t.Errorf("CurrentLevel %v -> %v and %d change reports across an accepted %s that changed nothing", before, got, reports.count(), tc.want)
 			}
 		})
 	}
@@ -459,7 +462,7 @@ func TestRawPayloadGoesThroughTheWireDecoders(t *testing.T) {
 
 // TestHostRefusalIsNotSuccess pins the rule the whole port exists for:
 // a host that refuses must not have its refusal reported as Success, and
-// must not move the DataVersion either.
+// must not report a change either.
 func TestHostRefusalIsNotSuccess(t *testing.T) {
 	t.Parallel()
 
@@ -494,7 +497,8 @@ func TestHostRefusalIsNotSuccess(t *testing.T) {
 			host := observedHost()
 			host.refuse = refusal
 			srv := levelcontrol.NewServer(levelcontrol.Config{Source: host})
-			before := levelcontrol.DataVersionOf(srv)
+			reports := countChanges(t, srv)
+			before := currentLevel(srv)
 
 			_, err := srv.MatterInvoke(context.Background(), tc.cmdID, tc.fields)
 			if specserver.StatusOf(err) != im.StatusFailure {
@@ -503,8 +507,8 @@ func TestHostRefusalIsNotSuccess(t *testing.T) {
 			if !errors.Is(err, refusal) {
 				t.Errorf("error %v does not wrap the host's refusal", err)
 			}
-			if got := levelcontrol.DataVersionOf(srv); got != before {
-				t.Errorf("DataVersion moved to %d on a refused command", got)
+			if got := currentLevel(srv); got != before || reports.count() != 0 {
+				t.Errorf("CurrentLevel %v -> %v and %d change reports on a refused command", before, got, reports.count())
 			}
 		})
 	}
@@ -526,11 +530,11 @@ func TestNoHostPortIsNotSuccess(t *testing.T) {
 	}
 }
 
-// TestDeviceSideChangeBumpsTheVersion pins the ChangeNotifier hop: a
-// level the device changed on its own bumps the DataVersion, which is
-// what makes a subscribed controller see the new value before its next
-// read.
-func TestDeviceSideChangeBumpsTheVersion(t *testing.T) {
+// TestDeviceSideChangeIsReported pins the ChangeNotifier hop: a level the
+// device changed on its own reaches the bridge's callback once and is
+// served at once, which is what makes a subscribed controller see the new
+// value before its next read.
+func TestDeviceSideChangeIsReported(t *testing.T) {
 	t.Parallel()
 
 	host := observedHost()
@@ -541,7 +545,9 @@ func TestDeviceSideChangeBumpsTheVersion(t *testing.T) {
 	if host.notify == nil {
 		t.Fatal("the server did not subscribe to the host port's notifier")
 	}
-	before := levelcontrol.DataVersionOf(srv)
+	if got := currentLevel(srv); got != uint8(128) {
+		t.Fatalf("CurrentLevel %v before the change, want 128", got)
+	}
 
 	host.level = 200
 	host.notify()
@@ -549,9 +555,8 @@ func TestDeviceSideChangeBumpsTheVersion(t *testing.T) {
 	if fired != 1 {
 		t.Errorf("the bridge callback fired %d times, want 1", fired)
 	}
-	after := levelcontrol.DataVersionOf(srv)
-	if after == before {
-		t.Errorf("DataVersion stayed %d across a device-side level change", after)
+	if got := currentLevel(srv); got != uint8(200) {
+		t.Errorf("CurrentLevel %v after a device-side change to 200", got)
 	}
 
 	unsubscribe()
@@ -579,14 +584,12 @@ func (h movingHost) MoveToLevel(ctx context.Context, req lvldef.MoveToLevelReque
 	return nil
 }
 
-// TestHandOffCommandAdvancesTheDataVersionOnce: on the hand-off path a
-// command — or a scene recall handed to the port — that moved
-// CurrentLevel is one commit, one advance of the DataVersion, whether the
-// host's notifier reports the move while the port runs it or not.
-// Mirrors matter.js
-// packages/node/src/behavior/state/managed/Datasource.ts:1456-1457 at
-// db021da0 (the commit advances the version once `if (changes)`).
-func TestHandOffCommandAdvancesTheDataVersionOnce(t *testing.T) {
+// TestHandOffCommandReportsTheMoveOnce: on the hand-off path a command —
+// or a scene recall handed to the port — that moved CurrentLevel reports
+// the change once to the server's change listeners, whether the host's
+// notifier reports the move while the port runs it or not; the bridge
+// makes the command one commit, one advance of the endpoint's DataVersion.
+func TestHandOffCommandReportsTheMoveOnce(t *testing.T) {
 	t.Parallel()
 	for _, notifies := range []bool{true, false} {
 		for _, scene := range []bool{false, true} {
@@ -596,7 +599,10 @@ func TestHandOffCommandAdvancesTheDataVersionOnce(t *testing.T) {
 				srv := levelcontrol.NewServer(levelcontrol.Config{Source: host})
 				fired := 0
 				defer srv.OnMatterValueChanged(func() { fired++ })()
-				before := levelcontrol.DataVersionOf(srv)
+				reports := countChanges(t, srv)
+				if got := currentLevel(srv); got != uint8(128) {
+					t.Fatalf("CurrentLevel %v before the move, want 128", got)
+				}
 				if scene {
 					srv.MatterApplySceneValues(context.Background(), map[uint32]uint64{levelcontrol.AttrCurrentLevel: 60}, 0)
 				} else if _, err := srv.MatterInvoke(context.Background(), levelcontrol.CmdMoveToLevel, wire.MoveToLevelRequest{Level: 60}); err != nil {
@@ -605,8 +611,11 @@ func TestHandOffCommandAdvancesTheDataVersionOnce(t *testing.T) {
 				if lvl, _ := host.CurrentLevel(); lvl != 60 {
 					t.Fatalf("the port is at %d, want 60", lvl)
 				}
-				if got := levelcontrol.DataVersionOf(srv) - before; got != 1 {
-					t.Errorf("the move advanced the DataVersion by %d, want 1", got)
+				if got := currentLevel(srv); got != uint8(60) {
+					t.Errorf("CurrentLevel %v after the move, want 60", got)
+				}
+				if got := reports.count(); got != 1 {
+					t.Errorf("the move was reported %d times, want once", got)
 				}
 				if want := map[bool]int{true: 1, false: 0}[notifies]; fired != want {
 					t.Errorf("the subscriber fired %d times, want %d", fired, want)
@@ -656,53 +665,48 @@ func (h readNotifyHost) MoveToLevel(ctx context.Context, req lvldef.MoveToLevelR
 	return nil
 }
 
-// TestHandOffCommandServesEveryLevelUnderItsOwnDataVersion: on the
-// hand-off path no two levels are served under one DataVersion, whenever
-// the host's notifier fires while a command runs — after the move, before
-// it for a change of something else, or for a change of the device's own
-// while the server reads the level the command starts from. A notification
-// advances the version for the value it saw; the command's move advances
-// it once more when the level differs from that value. Mirrors matter.js
-// packages/node/src/behavior/state/managed/Datasource.ts:1456-1457 at
-// db021da0 (each commit that changed a value advances the version).
-func TestHandOffCommandServesEveryLevelUnderItsOwnDataVersion(t *testing.T) {
+// TestHandOffCommandReportsEveryLevelOnItsOwn: on the hand-off path every
+// level the server takes on while a command runs is reported to its change
+// listeners on its own, whenever the host's notifier fires — after the
+// move, before it for a change of something else, or for a change of the
+// device's own while the server reads the level — so the bridge never
+// serves two levels under one DataVersion.
+func TestHandOffCommandReportsEveryLevelOnItsOwn(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
-		name string
-		src  func(*fakeHost) levelcontrol.LevelSource
+		name     string
+		src      func(*fakeHost) levelcontrol.LevelSource
+		reported []any // the levels the change reports carry, in order
 	}{
-		{"the notifier reports the move", func(h *fakeHost) levelcontrol.LevelSource { return movingHost{h, true} }},
-		{"the notifier fires before the move", func(h *fakeHost) levelcontrol.LevelSource { return earlyNotifyHost{h} }},
+		{"the notifier reports the move", func(h *fakeHost) levelcontrol.LevelSource { return movingHost{h, true} }, []any{uint8(60)}},
+		{"the notifier fires before the move", func(h *fakeHost) levelcontrol.LevelSource { return earlyNotifyHost{h} }, []any{uint8(60)}},
 		{"the device moves while the command reads its level", func(h *fakeHost) levelcontrol.LevelSource {
 			pending := true
 			return readNotifyHost{h, &pending}
-		}},
+		}, []any{uint8(100), uint8(60)}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			host := observedHost()
 			srv := levelcontrol.NewServer(levelcontrol.Config{Source: tc.src(host)})
-			type served struct {
-				version uint32
-				level   any
+			if got := currentLevel(srv); got != uint8(128) {
+				t.Fatalf("CurrentLevel %v before the command, want 128", got)
 			}
-			now := func() served {
-				v, _ := srv.MatterRead(levelcontrol.AttrCurrentLevel)
-				return served{levelcontrol.DataVersionOf(srv), v}
-			}
-			seen := []served{now()}
-			defer srv.OnMatterValueChanged(func() { seen = append(seen, now()) })()
+			var reported []any
+			defer srv.OnMatterValueChanged(func() {})()
+			defer srv.OnAttributeChange(func(c contract.Change) {
+				if slices.Contains(c.Attributes, levelcontrol.AttrCurrentLevel) {
+					reported = append(reported, currentLevel(srv))
+				}
+			})()
 			if _, err := srv.MatterInvoke(context.Background(), levelcontrol.CmdMoveToLevel, wire.MoveToLevelRequest{Level: 60}); err != nil {
 				t.Fatal(err)
 			}
-			final := now()
-			if final.level != uint8(60) {
-				t.Fatalf("CurrentLevel is %v, want 60", final.level)
+			if got := currentLevel(srv); got != uint8(60) {
+				t.Fatalf("CurrentLevel is %v, want 60", got)
 			}
-			for _, s := range seen {
-				if s.version == final.version && s.level != final.level {
-					t.Errorf("CurrentLevel %v and %v were both served under DataVersion %d", s.level, final.level, final.version)
-				}
+			if !reflect.DeepEqual(reported, tc.reported) {
+				t.Errorf("the change reports carried CurrentLevel %v, want %v", reported, tc.reported)
 			}
 		})
 	}
@@ -975,13 +979,15 @@ func TestSurfaceLists(t *testing.T) {
 	}
 }
 
-// TestDataVersionAdvancesOnlyOnAChange holds the cluster's DataVersion to
-// matter.js packages/node/src/behavior/state/managed/Datasource.ts:1456-1457
-// at db021da0 (a commit advances the version only `if (changes)`) and
-// :1476-1480 (#noteIfChanged notes no change for an equal value): a
-// command or a write that changes no attribute leaves the version, one
-// that changes an attribute advances it.
-func TestDataVersionAdvancesOnlyOnAChange(t *testing.T) {
+// TestReportsOnlyAChange holds the server to matter.js
+// packages/node/src/behavior/state/managed/Datasource.ts:1476-1480 at
+// db021da0 (#noteIfChanged notes no change for an equal value) and the
+// endpoint's DataVersion to :1456-1457 (a commit advances the version only
+// `if (changes)`): a command that changes no attribute leaves CurrentLevel
+// and reports nothing, one that changes it moves it and reports it once;
+// a write that changes no attribute leaves the endpoint's version, one
+// that changes an attribute advances it once.
+func TestReportsOnlyAChange(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	lvl := uint8(100)
@@ -992,24 +998,25 @@ func TestDataVersionAdvancesOnlyOnAChange(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	reports := countChanges(t, srv)
 	unchanged := func(what string, act func() error) {
 		t.Helper()
-		before := levelcontrol.DataVersionOf(srv)
+		before, n := currentLevel(srv), reports.count()
 		if err := act(); err != nil {
 			t.Fatalf("%s: %v", what, err)
 		}
-		if got := levelcontrol.DataVersionOf(srv); got != before {
-			t.Errorf("%s changed nothing but advanced the DataVersion %d -> %d", what, before, got)
+		if got := currentLevel(srv); got != before || reports.count() != n {
+			t.Errorf("%s changed nothing but moved CurrentLevel %v -> %v and reported %d changes", what, before, got, reports.count()-n)
 		}
 	}
-	advanced := func(what string, act func() error) {
+	moved := func(what string, to uint8, act func() error) {
 		t.Helper()
-		before := levelcontrol.DataVersionOf(srv)
+		n := reports.count()
 		if err := act(); err != nil {
 			t.Fatalf("%s: %v", what, err)
 		}
-		if levelcontrol.DataVersionOf(srv) == before {
-			t.Errorf("%s changed an attribute but left the DataVersion", what)
+		if got := currentLevel(srv); got != to || reports.count() != n+1 {
+			t.Errorf("%s: CurrentLevel %v and %d change reports, want %d and one", what, got, reports.count()-n, to)
 		}
 	}
 	invoke := func(cmd uint32, fields any) func() error {
@@ -1043,7 +1050,7 @@ func TestDataVersionAdvancesOnlyOnAChange(t *testing.T) {
 	execute := wire.MoveToLevelRequest{Level: 100, OptionsMask: levelcontrol.OptionExecuteIfOff, OptionsOverride: levelcontrol.OptionExecuteIfOff}
 	unchanged("MoveToLevel to the current level", invoke(levelcontrol.CmdMoveToLevel, execute))
 	execute.Level = 150
-	advanced("MoveToLevel to a new level", invoke(levelcontrol.CmdMoveToLevel, execute))
+	moved("MoveToLevel to a new level", 150, invoke(levelcontrol.CmdMoveToLevel, execute))
 
 	writeAdvanced("an Options write of a new value", levelcontrol.AttrOptions, uint64(levelcontrol.OptionExecuteIfOff))
 	writeUnchanged("an Options write of the same value", levelcontrol.AttrOptions, uint64(levelcontrol.OptionExecuteIfOff))

@@ -301,9 +301,9 @@
     "transport/udp"
   ],
   "summary": {
-    "total_exported": 28426,
+    "total_exported": 28424,
     "reachable": 22006,
-    "whitelisted": 6400,
+    "whitelisted": 6398,
     "unreachable": 20
   },
   "by_package": [
@@ -16318,13 +16318,6 @@
     },
     {
       "package": "cluster/levelcontrol",
-      "identifier": "DataVersionOf",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "cluster/levelcontrol/export_test.go",
-      "line": 37
-    },
-    {
-      "package": "cluster/levelcontrol",
       "identifier": "LevelSource",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "cluster/levelcontrol/levelcontrol_server.go",
@@ -16979,35 +16972,28 @@
       "identifier": "ChangeToModeRequest",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "cluster/modeselect/modeselect_server.go",
-      "line": 117
-    },
-    {
-      "package": "cluster/modeselect",
-      "identifier": "DataVersionOf",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "cluster/modeselect/export_test.go",
-      "line": 9
+      "line": 116
     },
     {
       "package": "cluster/modeselect",
       "identifier": "ModeOptionStruct",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "cluster/modeselect/modeselect_server.go",
-      "line": 113
+      "line": 112
     },
     {
       "package": "cluster/modeselect",
       "identifier": "ModeSource",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "cluster/modeselect/modeselect_server.go",
-      "line": 136
+      "line": 135
     },
     {
       "package": "cluster/modeselect",
       "identifier": "SemanticTagStruct",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "cluster/modeselect/modeselect_server.go",
-      "line": 105
+      "line": 104
     },
     {
       "package": "cluster/modeselect",

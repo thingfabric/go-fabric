@@ -6,6 +6,7 @@ package levelcontrol_test
 import (
 	"context"
 	"fmt"
+	"sync"
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/levelcontrol"
@@ -59,4 +60,39 @@ func (e servedEndpoint) write(ctx context.Context, attr uint32, v any) (changed 
 		return false, fmt.Errorf("write of 0x%04X: status %v", attr, res[0].Status)
 	}
 	return res[0].Commit != nil && len(res[0].Commit.Changed) > 0, nil
+}
+
+// changeReports counts the changes a server reports to its
+// [levelcontrol.Server.OnAttributeChange] listeners — the server's own
+// account of what moved, from which the bridge advances the endpoint's
+// DataVersion.
+type changeReports struct {
+	mu sync.Mutex
+	n  int
+}
+
+// countChanges subscribes to srv's change reports for the rest of the
+// test.
+func countChanges(t *testing.T, srv *levelcontrol.Server) *changeReports {
+	t.Helper()
+	c := &changeReports{}
+	t.Cleanup(srv.OnAttributeChange(func(contract.Change) {
+		c.mu.Lock()
+		c.n++
+		c.mu.Unlock()
+	}))
+	return c
+}
+
+// count is the number of changes reported so far.
+func (c *changeReports) count() int {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.n
+}
+
+// currentLevel is CurrentLevel as srv serves it.
+func currentLevel(srv *levelcontrol.Server) any {
+	v, _ := srv.MatterRead(levelcontrol.AttrCurrentLevel)
+	return v
 }
