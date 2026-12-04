@@ -173,10 +173,11 @@ type CommissionOptions struct {
 	// most 2 s (matter.js CANCELED_EXPIRY_WAIT) — and ends with an error
 	// that is context.DeadlineExceeded; once CommissioningComplete was
 	// sent it no longer ends the commissioning (matter.js's commit
-	// cut-off), which a ctx deadline would, and the node's start that
-	// follows runs under ctx alone, as matter.js's node.start() takes no
-	// abort signal (CommissioningClient.ts:375 at db91886c). Zero (or less) sets none, as
-	// matter.js's commissionNode sets no overall deadline
+	// cut-off), and unlike a ctx deadline it does not cut the node's start
+	// that follows, which runs under ctx alone, as matter.js calls
+	// node.start() without the abort signal (CommissioningClient.ts:375 at
+	// db91886c). Zero (or less) sets none, as matter.js's commissionNode
+	// sets no overall deadline
 	// (CommissioningController.ts:465-511 at db91886c). It is the bound of
 	// controller.PairOptions.CommissionTimeout, one implementation
 	// (go-fabric#675).

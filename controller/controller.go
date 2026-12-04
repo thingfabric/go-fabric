@@ -1151,8 +1151,8 @@ type PairOptions struct {
 	// (matter.js CANCELED_EXPIRY_WAIT) — and ends with an error that is
 	// context.DeadlineExceeded; once CommissioningComplete was sent it no
 	// longer ends the commissioning (matter.js's commit cut-off), and the
-	// node's start runs under ctx alone, as matter.js's node.start() takes
-	// no abort signal (CommissioningClient.ts:375 at db91886c). It is
+	// node's start runs under ctx alone, as matter.js calls node.start()
+	// without the abort signal (CommissioningClient.ts:375 at db91886c). It is
 	// [client.CommissionOptions].CommissionTimeout's bound: Pair hands
 	// that option the rest of its own (go-fabric#675).
 	// Zero (or less) sets none, as matter.js's commissionNode sets no
