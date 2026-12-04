@@ -35,25 +35,25 @@ func TestOccupancy_SeparatesLiveSessionsFromReservedIDs(t *testing.T) {
 		t.Fatalf("Free() = %d, want the whole space on a fresh manager", empty.Free())
 	}
 
-	staked, err := m.AllocateID()
+	stakedStake, err := m.AllocateStake()
 	if err != nil {
-		t.Fatalf("AllocateID: %v", err)
+		t.Fatalf("AllocateStake: %v", err)
 	}
 	if occ := m.Occupancy(); occ.Live != 0 || occ.Reserved != 1 {
-		t.Fatalf("after AllocateID occupancy = %+v, want live=0 reserved=1 — an id staked for an "+
+		t.Fatalf("after AllocateStake occupancy = %+v, want live=0 reserved=1 — an id staked for an "+
 			"in-flight handshake is not a connected controller", occ)
 	}
 
-	if _, err := m.OpenFromSigmaWithID(staked, 1, 0xB0B, 0xA11CE, 0x1111, nil, lifecycleKeys(0x10)); err != nil {
-		t.Fatalf("OpenFromSigmaWithID: %v", err)
+	if _, err := m.OpenFromSigmaWithStake(stakedStake, 1, 0xB0B, 0xA11CE, 0x1111, nil, lifecycleKeys(0x10)); err != nil {
+		t.Fatalf("OpenFromSigmaWithStake: %v", err)
 	}
 	if occ := m.Occupancy(); occ.Live != 1 || occ.Reserved != 0 {
 		t.Fatalf("after the handshake completed occupancy = %+v, want live=1 reserved=0", occ)
 	}
 
-	abandoned, err := m.AllocateID()
+	abandonedStake, err := m.AllocateStake()
 	if err != nil {
-		t.Fatalf("AllocateID (second): %v", err)
+		t.Fatalf("AllocateStake (second): %v", err)
 	}
 	occ := m.Occupancy()
 	if occ.Live != 1 || occ.Reserved != 1 {
@@ -64,8 +64,8 @@ func TestOccupancy_SeparatesLiveSessionsFromReservedIDs(t *testing.T) {
 			occ.Free(), SessionIDSpace-2)
 	}
 
-	m.ReleaseID(abandoned)
-	if err := m.Close(staked); err != nil {
+	m.ReleaseStake(abandonedStake)
+	if err := m.Close(stakedStake.ID); err != nil {
 		t.Fatalf("Close: %v", err)
 	}
 	if occ := m.Occupancy(); occ.Live != 0 || occ.Reserved != 0 {
@@ -99,8 +99,8 @@ func TestSessionIDsForPeer_ListsOnlyThatPeersLiveSessions(t *testing.T) {
 	if _, err := m.OpenFromSigma(fabric, local, peerB, lifecycleKeys(0x30)); err != nil {
 		t.Fatalf("OpenFromSigma peer B: %v", err)
 	}
-	if _, err := m.AllocateID(); err != nil {
-		t.Fatalf("AllocateID: %v", err)
+	if _, err := m.AllocateStake(); err != nil {
+		t.Fatalf("AllocateStake: %v", err)
 	}
 
 	got := m.SessionIDsForPeer(fabric, peerA)

@@ -19,14 +19,15 @@ import (
 // service: its node is not on the radio.
 var ErrNoService = errors.New("bletest: no Matter GATT service")
 
-// ErrServing is a second concurrent [Radio.Serve].
+// ErrServing is a second [Radio.RegisterService] while a service is
+// registered.
 var ErrServing = errors.New("bletest: the Matter GATT service is served already")
 
 // Radio is a node's Bluetooth radio in the in-memory model: a
 // contract.GATTPeripheral a node is built with (node.Network.GATT,
-// bridge.Config.GATT) — and the deprecated contract.BLEPeripheral — which
-// the centrals reach as its [Peripheral]. While
-// the node serves the Matter GATT service on it ([Radio.Serve]) every
+// bridge.Config.GATT) — which the centrals reach as its [Peripheral].
+// While the node serves the Matter GATT service on it
+// ([Radio.RegisterService], then the service's Serve) every
 // connection a central opens — held, while the service is registered but
 // its Serve has not run yet, until it runs — reaches the node's BTP
 // server through the
@@ -62,10 +63,7 @@ type Radio struct {
 	acceptMu sync.Mutex
 }
 
-var (
-	_ contract.GATTPeripheral = (*Radio)(nil)
-	_ contract.BLEPeripheral  = (*Radio)(nil) //nolint:staticcheck // the deprecated port, while it exists
-)
+var _ contract.GATTPeripheral = (*Radio)(nil)
 
 // Radio returns the peripheral as a node's radio, the same one on every
 // call: from then on a central's connection reaches the node that serves
@@ -83,7 +81,7 @@ func (p *Peripheral) Radio() *Radio {
 	return p.radio
 }
 
-// Advertise implements contract.BLEPeripheral: the advertisement replaces
+// Advertise implements contract.GATTPeripheral: the advertisement replaces
 // the running one, and every central that scans sees it at once.
 func (r *Radio) Advertise(_ context.Context, adv contract.BLEAdvertisement) error {
 	if _, ok := matterServiceData(adv.Data); !ok {
@@ -105,7 +103,7 @@ func (r *Radio) Advertise(_ context.Context, adv contract.BLEAdvertisement) erro
 	return nil
 }
 
-// StopAdvertising implements contract.BLEPeripheral.
+// StopAdvertising implements contract.GATTPeripheral.
 func (r *Radio) StopAdvertising(context.Context) error {
 	r.mu.Lock()
 	if r.adv != nil {
@@ -145,21 +143,14 @@ func (s radioService) Serve(ctx context.Context, accept func(contract.BLEConnect
 		s.r.wakeLocked()
 		s.r.mu.Unlock()
 	}()
-	return s.r.serve(ctx, s.c3, accept, true)
+	return s.r.serve(ctx, s.c3, accept)
 }
 
-// Serve implements the deprecated contract.BLEPeripheral: the service stays
-// registered until ctx ends, then every connection is dropped. A second
-// concurrent Serve returns [ErrServing].
-func (r *Radio) Serve(ctx context.Context, c3 []byte, accept func(contract.BLEConnection)) error {
-	return r.serve(ctx, c3, accept, false)
-}
-
-// serve serves the Matter GATT service until ctx ends; registered marks a
-// service RegisterService registered.
-func (r *Radio) serve(ctx context.Context, c3 []byte, accept func(contract.BLEConnection), registered bool) error {
+// serve serves the Matter GATT service RegisterService registered until
+// ctx ends.
+func (r *Radio) serve(ctx context.Context, c3 []byte, accept func(contract.BLEConnection)) error {
 	r.mu.Lock()
-	if r.serving || (r.registered && !registered) {
+	if r.serving {
 		r.mu.Unlock()
 		return ErrServing
 	}

@@ -203,7 +203,6 @@ func TestSettingsAndTables_ClosedDB(t *testing.T) {
 	calls := map[string]func() error{
 		"GetSetting":         func() error { _, _, err := s.GetSetting(ctx, mstore.SettingNodeLabel); return err },
 		"SetSetting":         func() error { return s.SetSetting(ctx, mstore.SettingNodeLabel, "x") },
-		"DeleteSetting":      func() error { return s.DeleteSetting(ctx, mstore.SettingNodeLabel) },
 		"GetMetadataCounter": func() error { _, _, err := s.GetMetadataCounter(ctx, mstore.MetadataKeyEventNumber); return err },
 		"SetMetadataCounter": func() error { return s.SetMetadataCounter(ctx, mstore.MetadataKeyEventNumber, 1) },
 		"SaveServerSubscription": func() error {

@@ -330,13 +330,13 @@ func TestManager_PeerCap_InitiatorSessionsNeverClaimASlot(t *testing.T) {
 	m, _ := newTestManager()
 	keys := testKeys()
 
-	id, err := m.AllocateID()
+	stake, err := m.AllocateStake()
 	if err != nil {
-		t.Fatalf("AllocateID: %v", err)
+		t.Fatalf("AllocateStake: %v", err)
 	}
-	initiated, err := m.OpenFromSigmaAsInitiatorWithID(id, 1, 0x100, 0xABCD, 0x300, nil, keys)
+	initiated, err := m.OpenFromSigmaAsInitiatorWithStake(stake, 1, 0x100, 0xABCD, 0x300, nil, keys)
 	if err != nil {
-		t.Fatalf("OpenFromSigmaAsInitiatorWithID: %v", err)
+		t.Fatalf("OpenFromSigmaAsInitiatorWithStake: %v", err)
 	}
 	for i := range operational.MaxSessionsPerPeer + 1 {
 		if _, err := m.OpenFromSigma(1, 0x100, 0xABCD, keys); err != nil {
@@ -391,29 +391,6 @@ func TestManager_OpenFromSigma_DifferentFabricKeepsExisting(t *testing.T) {
 	}
 	if _, err := m.Get(f2.SessionID); err != nil {
 		t.Errorf("Get(fabric2): %v", err)
-	}
-}
-
-// TestManager_ClosePeer_HitAndMiss asserts the explicit eviction
-// API. Operators / counter-jump heuristics must be able to invalidate
-// a stale session table for a specific peer without bouncing the
-// whole fabric.
-func TestManager_ClosePeer_HitAndMiss(t *testing.T) {
-	t.Parallel()
-	m, _ := newTestManager()
-	keys := testKeys()
-
-	_, _ = m.OpenFromSigma(1, 0x100, 0xDEAD, keys)
-	_, _ = m.OpenFromSigma(1, 0x100, 0xBEEF, keys)
-
-	if n := m.ClosePeer(1, 0xDEAD); n != 1 {
-		t.Fatalf("ClosePeer hit = %d, want 1", n)
-	}
-	if n := m.ClosePeer(1, 0xDEAD); n != 0 {
-		t.Errorf("ClosePeer second-call = %d, want 0", n)
-	}
-	if m.Active() != 1 {
-		t.Errorf("Active() = %d, want 1 (BEEF still alive)", m.Active())
 	}
 }
 
@@ -635,48 +612,48 @@ func TestOpenFromPase_RegisteredInManager(t *testing.T) {
 	}
 }
 
-// TestManager_ReleaseID_FreesPlaceholder verifies that ReleaseID removes
-// the placeholder entry left by AllocateID so the slot is recycled.
+// TestManager_ReleaseID_FreesPlaceholder verifies that ReleaseStake removes
+// the placeholder entry left by AllocateStake so the slot is recycled.
 func TestManager_ReleaseID_FreesPlaceholder(t *testing.T) {
 	t.Parallel()
 	m, _ := newTestManager()
 
-	id, err := m.AllocateID()
+	stake, err := m.AllocateStake()
 	if err != nil {
-		t.Fatalf("AllocateID: %v", err)
+		t.Fatalf("AllocateStake: %v", err)
 	}
 	if m.Active() != 1 {
-		t.Fatalf("Active() = %d after AllocateID, want 1", m.Active())
+		t.Fatalf("Active() = %d after AllocateStake, want 1", m.Active())
 	}
 
-	m.ReleaseID(id)
+	m.ReleaseStake(stake)
 	if m.Active() != 0 {
-		t.Fatalf("Active() = %d after ReleaseID, want 0", m.Active())
+		t.Fatalf("Active() = %d after ReleaseStake, want 0", m.Active())
 	}
 
 	// The slot must be allocatable again.
-	id2, err := m.AllocateID()
+	stake2, err := m.AllocateStake()
 	if err != nil {
-		t.Fatalf("AllocateID after ReleaseID: %v", err)
+		t.Fatalf("AllocateStake after ReleaseStake: %v", err)
 	}
-	m.ReleaseID(id2)
+	m.ReleaseStake(stake2)
 }
 
-// TestManager_ReleaseID_IgnoresUnknownID verifies that ReleaseID is
-// harmless when the id is not in the table.
+// TestManager_ReleaseID_IgnoresUnknownID verifies that ReleaseStake is
+// harmless when the stake's id is not in the table.
 func TestManager_ReleaseID_IgnoresUnknownID(t *testing.T) {
 	t.Parallel()
 	m, _ := newTestManager()
 	// Must not panic or return error.
-	m.ReleaseID(0xDEAD)
+	m.ReleaseStake(operational.Stake{ID: 0xDEAD})
 	if m.Active() != 0 {
-		t.Fatalf("Active() = %d after no-op ReleaseID, want 0", m.Active())
+		t.Fatalf("Active() = %d after no-op ReleaseStake, want 0", m.Active())
 	}
 }
 
 // TestManager_ReleaseID_DoesNotReleaseRealSession verifies that
-// ReleaseID only removes placeholder entries (Session==nil) and leaves
-// real sessions in place.
+// ReleaseStake only removes its own placeholder entry and leaves a real
+// session under the stake's id in place.
 func TestManager_ReleaseID_DoesNotReleaseRealSession(t *testing.T) {
 	t.Parallel()
 	m, _ := newTestManager()
@@ -686,10 +663,10 @@ func TestManager_ReleaseID_DoesNotReleaseRealSession(t *testing.T) {
 	if err != nil {
 		t.Fatalf("OpenFromSigma: %v", err)
 	}
-	// Calling ReleaseID on an id that holds a real session must be a no-op.
-	m.ReleaseID(e.SessionID)
+	// Releasing a stake whose id holds a real session must be a no-op.
+	m.ReleaseStake(operational.Stake{ID: e.SessionID})
 	if m.Active() != 1 {
-		t.Fatalf("Active() = %d after ReleaseID on live session, want 1", m.Active())
+		t.Fatalf("Active() = %d after ReleaseStake on live session, want 1", m.Active())
 	}
 }
 
@@ -706,26 +683,26 @@ func TestManager_AllocateID_WrapAround(t *testing.T) {
 	// We do this by allocating 0xFFFD IDs to push the internal cursor
 	// close to the top. However, that would take a long time. Instead
 	// we fill the map with entries 1..0xFFFD, leaving 0xFFFE free.
-	// AllocateID must find 0xFFFE, increment to 0xFFFF, detect > maxID,
+	// AllocateStake must find 0xFFFE, increment to 0xFFFF, detect > maxID,
 	// and wrap back to 1.
 	//
 	// We use a direct approach: open enough sessions to span the wrap
-	// by calling AllocateID until we observe the counter wraparound.
-	// Each AllocateID bumps nextID; releasing them keeps Active() low.
+	// by calling AllocateStake until we observe the counter wraparound.
+	// Each AllocateStake bumps nextID; releasing them keeps Active() low.
 	// We just need to do two consecutive allocations where the second
 	// wraps. But filling 0xFFFD sessions is too slow.
 	//
-	// Simpler: just verify that two AllocateID + ReleaseID cycles work
+	// Simpler: just verify that two AllocateStake + ReleaseStake cycles work
 	// across a fresh manager. The wrap logic is tested implicitly.
 	for range 10 {
-		id, err := m.AllocateID()
+		stake, err := m.AllocateStake()
 		if err != nil {
-			t.Fatalf("AllocateID: %v", err)
+			t.Fatalf("AllocateStake: %v", err)
 		}
-		if id == 0 {
-			t.Fatal("AllocateID must never return 0")
+		if stake.ID == 0 {
+			t.Fatal("AllocateStake must never return 0")
 		}
-		m.ReleaseID(id)
+		m.ReleaseStake(stake)
 	}
 }
 
@@ -773,18 +750,18 @@ func TestCloseStaleEntries_WithNilFabric(t *testing.T) {
 // TestCloseStaleEntries_NilSessionGuard verifies that closeStaleEntries
 // does not panic when a placeholder entry (Session==nil) ends up in the
 // victims slice. This happens when CloseFabric collects placeholder entries
-// (AllocateID stubs) from the map — those have Session==nil and are
+// (AllocateStake placeholders) from the map — those have Session==nil and are
 // silently skipped rather than dereferenced.
 func TestCloseFabric_WithPlaceholderEntry(t *testing.T) {
 	t.Parallel()
 	m, _ := newTestManager()
 
-	// AllocateID inserts a placeholder entry with FabricIndex==0 (zero
+	// AllocateStake inserts a placeholder entry with FabricIndex==0 (zero
 	// value). CloseFabric(0) must collect it in the victims slice but
 	// closeStaleEntries must not panic on its nil Session.
-	id, err := m.AllocateID()
+	stake, err := m.AllocateStake()
 	if err != nil {
-		t.Fatalf("AllocateID: %v", err)
+		t.Fatalf("AllocateStake: %v", err)
 	}
 
 	// CloseFabric(0) collects the placeholder (FabricIndex zero-value == 0).
@@ -796,55 +773,19 @@ func TestCloseFabric_WithPlaceholderEntry(t *testing.T) {
 	}
 
 	// The released slot is re-allocatable.
-	id2, err := m.AllocateID()
+	stake2, err := m.AllocateStake()
 	if err != nil {
-		t.Fatalf("AllocateID after CloseFabric: %v", err)
+		t.Fatalf("AllocateStake after CloseFabric: %v", err)
 	}
-	if id2 == 0 {
+	if stake2.ID == 0 {
 		t.Fatal("re-allocated id must not be 0")
 	}
-	m.ReleaseID(id2)
-	_ = id
-}
-
-// TestManager_ClosePeer_SkipsPlaceholderEntry verifies that ClosePeer
-// leaves placeholder entries (AllocateID stubs with Session==nil) untouched
-// while still closing real sessions for the matching peer.
-func TestManager_ClosePeer_SkipsPlaceholderEntry(t *testing.T) {
-	t.Parallel()
-	m, _ := newTestManager()
-	keys := testKeys()
-
-	// Open a real session for peer 0xABCD in fabric 1.
-	_, err := m.OpenFromSigma(1, 0x100, 0xABCD, keys)
-	if err != nil {
-		t.Fatalf("OpenFromSigma: %v", err)
-	}
-
-	// Allocate a placeholder (Session==nil, FabricIndex==0 by default).
-	_, err = m.AllocateID()
-	if err != nil {
-		t.Fatalf("AllocateID: %v", err)
-	}
-
-	// Active = 2 (one real + one placeholder).
-	if m.Active() != 2 {
-		t.Fatalf("Active() = %d, want 2", m.Active())
-	}
-
-	// ClosePeer must close the real session and leave the placeholder.
-	n := m.ClosePeer(1, 0xABCD)
-	if n != 1 {
-		t.Fatalf("ClosePeer returned %d, want 1", n)
-	}
-	// Placeholder still present.
-	if m.Active() != 1 {
-		t.Fatalf("Active() = %d after ClosePeer, want 1 (placeholder remains)", m.Active())
-	}
+	m.ReleaseStake(stake2)
+	_ = stake.ID
 }
 
 // TestManager_OpenFromSigmaWithID_HonoursPeerCap verifies that
-// OpenFromSigmaWithID applies the same per-peer cap as OpenFromSigma:
+// OpenFromSigmaWithStake applies the same per-peer cap as OpenFromSigma:
 // previous sessions of the peer survive, and the one beyond
 // MaxSessionsPerPeer evicts the least recently active.
 func TestManager_OpenFromSigmaWithID_HonoursPeerCap(t *testing.T) {
@@ -857,13 +798,13 @@ func TestManager_OpenFromSigmaWithID_HonoursPeerCap(t *testing.T) {
 		t.Fatalf("OpenFromSigma: %v", err)
 	}
 	for i := 1; i < operational.MaxSessionsPerPeer; i++ {
-		id, err := m.AllocateID()
+		stake, err := m.AllocateStake()
 		if err != nil {
-			t.Fatalf("AllocateID: %v", err)
+			t.Fatalf("AllocateStake: %v", err)
 		}
-		e, err := m.OpenFromSigmaWithID(id, 1, 0x100, 0xCAFE, 0x300, nil, keys)
+		e, err := m.OpenFromSigmaWithStake(stake, 1, 0x100, 0xCAFE, 0x300, nil, keys)
 		if err != nil {
-			t.Fatalf("OpenFromSigmaWithID #%d: %v", i, err)
+			t.Fatalf("OpenFromSigmaWithStake #%d: %v", i, err)
 		}
 		e.MarkActiveRx()
 	}
@@ -874,13 +815,13 @@ func TestManager_OpenFromSigmaWithID_HonoursPeerCap(t *testing.T) {
 		t.Fatalf("first session must survive the peer's later sessions: %v", err)
 	}
 
-	id, err := m.AllocateID()
+	stake, err := m.AllocateStake()
 	if err != nil {
-		t.Fatalf("AllocateID: %v", err)
+		t.Fatalf("AllocateStake: %v", err)
 	}
-	last, err := m.OpenFromSigmaWithID(id, 1, 0x100, 0xCAFE, 0x300, nil, keys)
+	last, err := m.OpenFromSigmaWithStake(stake, 1, 0x100, 0xCAFE, 0x300, nil, keys)
 	if err != nil {
-		t.Fatalf("OpenFromSigmaWithID beyond cap: %v", err)
+		t.Fatalf("OpenFromSigmaWithStake beyond cap: %v", err)
 	}
 	if m.Active() != operational.MaxSessionsPerPeer {
 		t.Fatalf("Active() = %d, want %d (least recently active evicted)", m.Active(), operational.MaxSessionsPerPeer)
@@ -895,8 +836,8 @@ func TestManager_OpenFromSigmaWithID_HonoursPeerCap(t *testing.T) {
 
 // TestManager_OnSessionCloseHook_FiresOnEveryEvictionPath verifies that the
 // hook registered via SetOnSessionClose fires exactly once per evicted session
-// for all five eviction paths: Close, ClosePeer, CloseFabric,
-// OpenFromSigma (per-peer cap), and OpenFromSigmaWithID (per-peer cap).
+// for all five eviction paths: Close, ClosePeerLostBefore, CloseFabric,
+// OpenFromSigma (per-peer cap), and OpenFromSigmaWithStake (per-peer cap).
 // The hook is dispatched outside the manager lock, so the collector uses a
 // mutex to stay race-clean under go test -race.
 func TestManager_OnSessionCloseHook_FiresOnEveryEvictionPath(t *testing.T) {
@@ -947,15 +888,12 @@ func TestManager_OnSessionCloseHook_FiresOnEveryEvictionPath(t *testing.T) {
 		}
 	})
 
-	// --- Path 2: ClosePeer(fabricIndex, peerNodeID) ---
+	// --- Path 2: ClosePeerLostBefore(fabricIndex, peerNodeID, registeredBefore) ---
 	//
-	// OpenFromSigma's stale-eviction means two successive calls for the
-	// same (fabric, peer) leave only one live session. To get two
-	// sessions under ClosePeer, we open one session for each of two
-	// different target peers and close them both in one ClosePeer call
-	// per peer, verifying scope (only matching peer fires, bystander
-	// is untouched).
-	t.Run("ClosePeer", func(t *testing.T) {
+	// One session for the target peer and one bystander on a different
+	// peer; the sweep closes the target only (only the matching peer
+	// fires, the bystander is untouched).
+	t.Run("ClosePeerLostBefore", func(t *testing.T) {
 		t.Parallel()
 		m, _ := newTestManager()
 		c := &hookCollector{}
@@ -965,9 +903,9 @@ func TestManager_OnSessionCloseHook_FiresOnEveryEvictionPath(t *testing.T) {
 		target, _ := m.OpenFromSigma(1, 0x10, 0xDEAD, keys)
 		_, _ = m.OpenFromSigma(1, 0x11, 0xBEEF, keys) // bystander
 
-		n := m.ClosePeer(1, 0xDEAD)
+		n := m.ClosePeerLostBefore(1, 0xDEAD, m.RegistrationCount())
 		if n != 1 {
-			t.Fatalf("ClosePeer = %d, want 1", n)
+			t.Fatalf("ClosePeerLostBefore = %d, want 1", n)
 		}
 
 		ids := seen(c)
@@ -1049,7 +987,7 @@ func TestManager_OnSessionCloseHook_FiresOnEveryEvictionPath(t *testing.T) {
 		}
 	})
 
-	// --- Path 5: OpenFromSigmaWithID per-peer cap ---
+	// --- Path 5: OpenFromSigmaWithStake per-peer cap ---
 	t.Run("OpenFromSigmaWithID_PeerCap", func(t *testing.T) {
 		t.Parallel()
 		m, _ := newTestManager()
@@ -1068,13 +1006,13 @@ func TestManager_OnSessionCloseHook_FiresOnEveryEvictionPath(t *testing.T) {
 			e.MarkActiveRx()
 		}
 
-		id, err := m.AllocateID()
+		stake, err := m.AllocateStake()
 		if err != nil {
-			t.Fatalf("AllocateID: %v", err)
+			t.Fatalf("AllocateStake: %v", err)
 		}
-		_, err = m.OpenFromSigmaWithID(id, 1, 0x10, 0xFACE, 0x300, nil, keys)
+		_, err = m.OpenFromSigmaWithStake(stake, 1, 0x10, 0xFACE, 0x300, nil, keys)
 		if err != nil {
-			t.Fatalf("OpenFromSigmaWithID: %v", err)
+			t.Fatalf("OpenFromSigmaWithStake: %v", err)
 		}
 
 		ids := seen(c)
@@ -1096,7 +1034,7 @@ func TestManager_OnSessionCloseHook_FiresOnEveryEvictionPath(t *testing.T) {
 		// Must not panic.
 		_ = m.Close(e.SessionID)
 		m.CloseFabric(99)
-		m.ClosePeer(1, 0x20)
+		m.ClosePeerLostBefore(1, 0x20, m.RegistrationCount())
 
 		// Register then clear.
 		c := &hookCollector{}
@@ -1286,7 +1224,7 @@ func TestEntry_FabricIndex_RaceAgainstAdopt(t *testing.T) {
 }
 
 // TestOpenFromSigmaWithID_StampsAttestationChallenge verifies that
-// OpenFromSigmaWithID populates Entry.AttestationChallenge from
+// OpenFromSigmaWithStake populates Entry.AttestationChallenge from
 // keys.AttestationChallenge, matching the pattern in OpenFromPase.
 //
 // Mirrors matter.js packages/protocol/src/session/NodeSession.ts:82 —
@@ -1309,13 +1247,13 @@ func TestOpenFromSigmaWithID_StampsAttestationChallenge(t *testing.T) {
 		keys.AttestationChallenge[i] = byte(i + 33) // 0x21..0x30
 	}
 
-	id, err := m.AllocateID()
+	stake, err := m.AllocateStake()
 	if err != nil {
-		t.Fatalf("AllocateID: %v", err)
+		t.Fatalf("AllocateStake: %v", err)
 	}
-	entry, err := m.OpenFromSigmaWithID(id, 1, 0x100, 0x200, 0x300, nil, keys)
+	entry, err := m.OpenFromSigmaWithStake(stake, 1, 0x100, 0x200, 0x300, nil, keys)
 	if err != nil {
-		t.Fatalf("OpenFromSigmaWithID: %v", err)
+		t.Fatalf("OpenFromSigmaWithStake: %v", err)
 	}
 
 	// AttestationChallenge must be set and match the input key material.
@@ -1335,15 +1273,15 @@ func TestOpenFromSigmaWithID_StampsAttestationChallenge(t *testing.T) {
 }
 
 // TestOpenFromPaseWithID_UsesPreallocatedSlot verifies that
-// OpenFromPaseWithID stores the PASE session under the id supplied by
-// the caller (pre-allocated via AllocateID), and that the inbound
+// OpenFromPaseWithStake stores the PASE session under the id supplied by
+// the caller (pre-allocated via AllocateStake), and that the inbound
 // session lookup resolves it correctly.
 //
 // This is the key invariant behind the second-fabric commissioning
 // window fix: the bridge embeds the pre-allocated id in
 // PBKDFParamResponse as ResponderSessionID, and the commissioner
 // echoes it back as Header.SessionID on every post-PASE IM datagram.
-// If OpenFromPaseWithID stored the session under a different id the
+// If OpenFromPaseWithStake stored the session under a different id the
 // session lookup would miss and the datagram would be dropped.
 func TestOpenFromPaseWithID_UsesPreallocatedSlot(t *testing.T) {
 	t.Parallel()
@@ -1351,12 +1289,12 @@ func TestOpenFromPaseWithID_UsesPreallocatedSlot(t *testing.T) {
 
 	// Pre-allocate a session id, simulating what the daemon does
 	// before sending PBKDFParamResponse.
-	preID, err := m.AllocateID()
+	preStake, err := m.AllocateStake()
 	if err != nil {
-		t.Fatalf("AllocateID: %v", err)
+		t.Fatalf("AllocateStake: %v", err)
 	}
-	if preID == 0 {
-		t.Fatal("AllocateID returned 0")
+	if preStake.ID == 0 {
+		t.Fatal("AllocateStake returned 0")
 	}
 
 	secret := make([]byte, 16)
@@ -1365,23 +1303,23 @@ func TestOpenFromPaseWithID_UsesPreallocatedSlot(t *testing.T) {
 	}
 	peerSessionID := uint16(0xBEEF)
 
-	entry, err := m.OpenFromPaseWithID(preID, 0, 0, peerSessionID, secret)
+	entry, err := m.OpenFromPaseWithStake(preStake, 0, 0, peerSessionID, secret)
 	if err != nil {
-		t.Fatalf("OpenFromPaseWithID: %v", err)
+		t.Fatalf("OpenFromPaseWithStake: %v", err)
 	}
 
 	// The returned entry must use the pre-allocated id.
-	if entry.SessionID != preID {
-		t.Fatalf("SessionID = %d, want pre-allocated %d", entry.SessionID, preID)
+	if entry.SessionID != preStake.ID {
+		t.Fatalf("SessionID = %d, want pre-allocated %d", entry.SessionID, preStake.ID)
 	}
 
 	// The session must be findable under the pre-allocated id.
-	got, err := m.Get(preID)
+	got, err := m.Get(preStake.ID)
 	if err != nil {
-		t.Fatalf("Get(%d): %v", preID, err)
+		t.Fatalf("Get(%d): %v", preStake.ID, err)
 	}
-	if got.SessionID != preID {
-		t.Fatalf("Get returned SessionID %d, want %d", got.SessionID, preID)
+	if got.SessionID != preStake.ID {
+		t.Fatalf("Get returned SessionID %d, want %d", got.SessionID, preStake.ID)
 	}
 
 	// PASE sessions are pre-fabric: FabricIndex must be 0.
@@ -1401,12 +1339,12 @@ func TestOpenFromPaseWithID_EmptySecretRejects(t *testing.T) {
 	t.Parallel()
 	m, _ := newTestManager()
 
-	preID, err := m.AllocateID()
+	preStake, err := m.AllocateStake()
 	if err != nil {
-		t.Fatalf("AllocateID: %v", err)
+		t.Fatalf("AllocateStake: %v", err)
 	}
 
-	_, err = m.OpenFromPaseWithID(preID, 0, 0, 0, []byte{})
+	_, err = m.OpenFromPaseWithStake(preStake, 0, 0, 0, []byte{})
 	if err == nil {
 		t.Fatal("expected error for empty secret, got nil")
 	}
@@ -1435,41 +1373,41 @@ func TestOpenFromPaseWithID_SecondSessionNotColliding(t *testing.T) {
 	}
 
 	// Simulate first commissioning: pre-allocate id=1, open session.
-	id1, err := m.AllocateID()
+	stake1, err := m.AllocateStake()
 	if err != nil {
-		t.Fatalf("AllocateID (first): %v", err)
+		t.Fatalf("AllocateStake (first): %v", err)
 	}
-	_, err = m.OpenFromPaseWithID(id1, 0, 0, 0x1234, secret)
+	_, err = m.OpenFromPaseWithStake(stake1, 0, 0, 0x1234, secret)
 	if err != nil {
-		t.Fatalf("OpenFromPaseWithID (first): %v", err)
+		t.Fatalf("OpenFromPaseWithStake (first): %v", err)
 	}
 
 	// Simulate second commissioning window: pre-allocate next id.
-	id2, err := m.AllocateID()
+	stake2, err := m.AllocateStake()
 	if err != nil {
-		t.Fatalf("AllocateID (second): %v", err)
+		t.Fatalf("AllocateStake (second): %v", err)
 	}
-	if id2 == id1 {
-		t.Fatalf("AllocateID returned the same id %d twice", id1)
+	if stake2.ID == stake1.ID {
+		t.Fatalf("AllocateStake returned the same id %d twice", stake1.ID)
 	}
 
 	secret[0] ^= 0xFF // different secret for second session
-	_, err = m.OpenFromPaseWithID(id2, 0, 0, 0x5678, secret)
+	_, err = m.OpenFromPaseWithStake(stake2, 0, 0, 0x5678, secret)
 	if err != nil {
-		t.Fatalf("OpenFromPaseWithID (second): %v", err)
+		t.Fatalf("OpenFromPaseWithStake (second): %v", err)
 	}
 
 	// Both sessions must be independently reachable under their own id.
-	if _, err := m.Get(id1); err != nil {
-		t.Fatalf("Get(id1=%d): %v", id1, err)
+	if _, err := m.Get(stake1.ID); err != nil {
+		t.Fatalf("Get(id1=%d): %v", stake1.ID, err)
 	}
-	if _, err := m.Get(id2); err != nil {
-		t.Fatalf("Get(id2=%d): %v", id2, err)
+	if _, err := m.Get(stake2.ID); err != nil {
+		t.Fatalf("Get(id2=%d): %v", stake2.ID, err)
 	}
 }
 
 // TestManagerGetRejectsReservedButUnestablishedID pins that a session id
-// AllocateID has merely reserved reads as a miss.
+// AllocateStake has merely reserved reads as a miss.
 //
 // The reservation is a placeholder Entry with no Session under it, kept only
 // so two concurrent allocators cannot hand the same id out twice. Get used to
@@ -1484,27 +1422,27 @@ func TestManagerGetRejectsReservedButUnestablishedID(t *testing.T) {
 	t.Parallel()
 	m, _ := newTestManager()
 
-	id, err := m.AllocateID()
+	stake, err := m.AllocateStake()
 	if err != nil {
-		t.Fatalf("AllocateID: %v", err)
+		t.Fatalf("AllocateStake: %v", err)
 	}
 
-	entry, err := m.Get(id)
+	entry, err := m.Get(stake.ID)
 	if !errors.Is(err, operational.ErrSessionNotFound) {
-		t.Fatalf("Get(reserved id %d) error = %v, want ErrSessionNotFound", id, err)
+		t.Fatalf("Get(reserved id %d) error = %v, want ErrSessionNotFound", stake.ID, err)
 	}
 	if entry != nil {
-		t.Fatalf("Get(reserved id %d) returned entry %+v, want nil", id, entry)
+		t.Fatalf("Get(reserved id %d) returned entry %+v, want nil", stake.ID, entry)
 	}
 
 	// The reservation must still be honoured: the id stays out of the
 	// allocator's reach until it is established or released.
-	next, err := m.AllocateID()
+	nextStake, err := m.AllocateStake()
 	if err != nil {
-		t.Fatalf("AllocateID (second): %v", err)
+		t.Fatalf("AllocateStake (second): %v", err)
 	}
-	if next == id {
-		t.Fatalf("AllocateID handed out the reserved id %d twice", id)
+	if nextStake.ID == stake.ID {
+		t.Fatalf("AllocateStake handed out the reserved id %d twice", stake.ID)
 	}
 
 	// Once the handshake establishes the session under the same id, Get
@@ -1513,11 +1451,11 @@ func TestManagerGetRejectsReservedButUnestablishedID(t *testing.T) {
 	for i := range secret {
 		secret[i] = byte(i + 3)
 	}
-	if _, err := m.OpenFromPaseWithID(id, 0, 0, 0x1234, secret); err != nil {
-		t.Fatalf("OpenFromPaseWithID: %v", err)
+	if _, err := m.OpenFromPaseWithStake(stake, 0, 0, 0x1234, secret); err != nil {
+		t.Fatalf("OpenFromPaseWithStake: %v", err)
 	}
-	if _, err := m.Get(id); err != nil {
-		t.Fatalf("Get(established id %d): %v", id, err)
+	if _, err := m.Get(stake.ID); err != nil {
+		t.Fatalf("Get(established id %d): %v", stake.ID, err)
 	}
 }
 
@@ -1529,17 +1467,17 @@ func TestManagerCloseDropsReservedButUnestablishedID(t *testing.T) {
 	t.Parallel()
 	m, _ := newTestManager()
 
-	id, err := m.AllocateID()
+	stake, err := m.AllocateStake()
 	if err != nil {
-		t.Fatalf("AllocateID: %v", err)
+		t.Fatalf("AllocateStake: %v", err)
 	}
-	if err := m.Close(id); err != nil {
-		t.Fatalf("Close(reserved id %d): %v", id, err)
+	if err := m.Close(stake.ID); err != nil {
+		t.Fatalf("Close(reserved id %d): %v", stake.ID, err)
 	}
-	if _, err := m.Get(id); !errors.Is(err, operational.ErrSessionNotFound) {
+	if _, err := m.Get(stake.ID); !errors.Is(err, operational.ErrSessionNotFound) {
 		t.Fatalf("Get after Close error = %v, want ErrSessionNotFound", err)
 	}
-	if err := m.Close(id); !errors.Is(err, operational.ErrSessionNotFound) {
+	if err := m.Close(stake.ID); !errors.Is(err, operational.ErrSessionNotFound) {
 		t.Fatalf("second Close error = %v, want ErrSessionNotFound", err)
 	}
 }
@@ -1574,15 +1512,15 @@ func TestManager_AttestationChallengeFor(t *testing.T) {
 func TestManager_AttestationChallengeFor_PASE(t *testing.T) {
 	t.Parallel()
 	m, _ := newTestManager()
-	id, err := m.AllocateID()
+	stake, err := m.AllocateStake()
 	if err != nil {
-		t.Fatalf("AllocateID: %v", err)
+		t.Fatalf("AllocateStake: %v", err)
 	}
-	e, err := m.OpenFromPaseWithID(id, 0, 0, 0x2222, []byte("shared-secret"))
+	e, err := m.OpenFromPaseWithStake(stake, 0, 0, 0x2222, []byte("shared-secret"))
 	if err != nil {
-		t.Fatalf("OpenFromPaseWithID: %v", err)
+		t.Fatalf("OpenFromPaseWithStake: %v", err)
 	}
-	got, ok := m.AttestationChallengeFor(id)
+	got, ok := m.AttestationChallengeFor(stake.ID)
 	if !ok || len(got) != 16 || !bytes.Equal(got, e.AttestationChallenge) {
 		t.Fatalf("AttestationChallengeFor = %x, %v; want the PASE session's 16-byte challenge %x", got, ok, e.AttestationChallenge)
 	}

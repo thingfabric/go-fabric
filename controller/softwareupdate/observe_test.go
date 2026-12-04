@@ -81,8 +81,8 @@ func consentTo(t *testing.T, m *Manager, tg Target) {
 	}
 }
 
-// TestObserveAppliedUpdate: an update the provider reports Applying and
-// then Done is reported applying once — a retransmitted ApplyUpdateRequest
+// TestObserveAppliedUpdate: an update whose attempt applies and is then
+// applied is reported applying once — a retransmitted ApplyUpdateRequest
 // reports Applying again (SoftwareUpdateManager.ts:1312-1318 at db021da0)
 // — and then done, both with the queued target.
 func TestObserveAppliedUpdate(t *testing.T) {
@@ -91,10 +91,14 @@ func TestObserveAppliedUpdate(t *testing.T) {
 		r := newManagerRig(t, nil)
 		l := observe(t, r.m)
 		r.queue(2, nil)
-		v := uint32(2)
-		r.m.OnStatusChange(testPeer, mattercore.OTAUpdateApplying, &v, 0)
-		r.m.OnStatusChange(testPeer, mattercore.OTAUpdateApplying, &v, 0)
-		r.m.OnStatusChange(testPeer, mattercore.OTAUpdateDone, &v, 0)
+		pp := providerPorts{r.m}
+		a := deliverOffer(t, r, 2)
+		for range 2 {
+			if !pp.ApplyUpdate(context.Background(), testOTAPeer, a.Token(), 2, 0) {
+				t.Fatal("the apply was refused")
+			}
+		}
+		pp.UpdateApplied(testOTAPeer, a.Token(), 2)
 		evs := l.await(t, 2)
 		if evs[0].Kind != UpdateApplying || evs[1].Kind != UpdateDone {
 			t.Fatalf("events %v, want applying, done", kinds(evs))
@@ -108,11 +112,12 @@ func TestObserveAppliedUpdate(t *testing.T) {
 }
 
 // TestObserveQueuedUpdateSequence: one update through #queueUpdate
-// (:892-920) and onOtaStatusChange (:1253-1321) reports queued,
+// (:892-920) and the statuses of its attempts reports queued,
 // transfer_started, applying, done — in that order, each once: queueing
 // the same target again (the periodic re-check) reports nothing, and the
 // Downloading of a retry after a BDX interruption (Cancelled resets the
-// entry) does not report the transfer started a second time.
+// entry, the node queries again) does not report the transfer started a
+// second time.
 func TestObserveQueuedUpdateSequence(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
@@ -121,14 +126,15 @@ func TestObserveQueuedUpdateSequence(t *testing.T) {
 		tg := Target{VendorID: 0xFFF1, ProductID: 0x8001, TargetSoftwareVersion: 2}
 		consentTo(t, r.m, tg)
 		consentTo(t, r.m, tg)
-		v := uint32(2)
-		r.m.OnStatusChange(testPeer, mattercore.OTAUpdateQuerying, &v, 0)
-		r.m.OnStatusChange(testPeer, mattercore.OTAUpdateDownloading, &v, 0)
-		r.m.OnStatusChange(testPeer, mattercore.OTAUpdateCancelled, &v, 0)
-		r.m.OnStatusChange(testPeer, mattercore.OTAUpdateDownloading, &v, 0)
-		r.m.OnStatusChange(testPeer, mattercore.OTAUpdateWaitForApply, &v, 0)
-		r.m.OnStatusChange(testPeer, mattercore.OTAUpdateApplying, &v, 0)
-		r.m.OnStatusChange(testPeer, mattercore.OTAUpdateDone, &v, 0)
+		pp := providerPorts{r.m}
+		first := reportStatus(t, r, 2, mattercore.OTAUpdateDownloading)
+		pp.ReportAttemptStatus(first, mattercore.OTAUpdateCancelled)
+		retry := reportStatus(t, r, 2, mattercore.OTAUpdateDownloading)
+		pp.ReportAttemptStatus(retry, mattercore.OTAUpdateWaitForApply)
+		if !pp.ApplyUpdate(context.Background(), testOTAPeer, retry.Token(), 2, 0) {
+			t.Fatal("the apply was refused")
+		}
+		pp.UpdateApplied(testOTAPeer, retry.Token(), 2)
 		l.await(t, 4)
 		synctest.Wait() // nothing more is emitted once the bubble settles
 		evs := l.await(t, 4)
@@ -158,8 +164,7 @@ func TestObserveQueuedTargetReplaced(t *testing.T) {
 		t3.TargetSoftwareVersion = 3
 		consentTo(t, r.m, t2)
 		consentTo(t, r.m, t3)
-		v := uint32(3)
-		r.m.OnStatusChange(testPeer, mattercore.OTAUpdateDownloading, &v, 0)
+		reportStatus(t, r, 3, mattercore.OTAUpdateDownloading)
 		consentTo(t, r.m, t2)
 		l.await(t, 3)
 		synctest.Wait() // nothing more is emitted once the bubble settles

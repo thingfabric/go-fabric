@@ -22,7 +22,7 @@ func windowOverGC(t *testing.T) (*bridge.CommissioningWindow, *core.GeneralCommi
 		t.Fatal(err)
 	}
 	w := bridge.NewCommissioningWindow()
-	w.SetFailSafeArmer(gc)
+	w.SetFailSafeExpirer(gc)
 	return w, gc
 }
 

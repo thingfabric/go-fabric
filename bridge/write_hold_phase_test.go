@@ -32,7 +32,7 @@ func TestHeldChangeAdvancesOncePerAttributeData(t *testing.T) {
 		written := attributeOf(0, cluster, 0x0005)
 		other := attributeOf(0, cluster, 0x0010)
 		ok := []im.WriteResult{{Path: written, Status: im.StatusSuccess, Commit: &im.WriteCommit{Changed: []uint32{written.Attribute}}}}
-		mgr := subscription.NewManager(subscription.Config{}, nil, nil)
+		mgr := subscription.NewManager(subscription.Config{}, nil)
 
 		for _, tc := range []struct {
 			name    string
@@ -79,7 +79,7 @@ func TestHoldOutsideAnAttributeDataFollowsTheRecord(t *testing.T) {
 		written := attributeOf(0, cluster, 0x0005)
 		other := attributeOf(0, cluster, 0x0010)
 		ok := []im.WriteResult{{Path: written, Status: im.StatusSuccess, Commit: &im.WriteCommit{Changed: []uint32{written.Attribute}}}}
-		mgr := subscription.NewManager(subscription.Config{}, nil, nil)
+		mgr := subscription.NewManager(subscription.Config{}, nil)
 		scope := writeScope{endpoints: []uint16{0}}
 
 		// A unicast write numbers its attribute data.
@@ -214,7 +214,7 @@ func TestUnattributedHeldChangeAdvancesOnce(t *testing.T) {
 		written := attributeOf(0, cluster, 0x0005)
 		other := attributeOf(0, cluster, 0x0010)
 		ok := []im.WriteResult{{Path: written, Status: im.StatusSuccess, Commit: &im.WriteCommit{Changed: []uint32{written.Attribute}}}}
-		mgr := subscription.NewManager(subscription.Config{}, nil, nil)
+		mgr := subscription.NewManager(subscription.Config{}, nil)
 		scopeA, scopeB := writeScope{endpoints: []uint16{0}}, writeScope{endpoints: []uint16{0}}
 		b.writeHolds.begin(scopeA)
 		b.writeHolds.begin(scopeB)

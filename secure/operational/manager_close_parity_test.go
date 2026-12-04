@@ -178,7 +178,7 @@ func TestReapIdle_ReannounceSkippedWhilePeerKeepsAnotherSession(t *testing.T) {
 }
 
 // TestPeerCapEviction_ForceClosesWithoutCloseSessionOrReannounce
-// verifies the per-peer cap in OpenFromSigmaWithID: the evicted
+// verifies the per-peer cap in OpenFromSigmaWithStake: the evicted
 // session is force-closed — no CloseSession to its peer, because
 // matter.js skips the graceful path for the cap
 // (SessionManager.ts:676-678: the target is typically the peer it can
@@ -198,21 +198,21 @@ func TestPeerCapEviction_ForceClosesWithoutCloseSessionOrReannounce(t *testing.T
 		localNodeID uint64 = 0xB0B
 		peerNodeID  uint64 = 0xA11
 	)
-	firstID, err := m.AllocateID()
+	firstStake, err := m.AllocateStake()
 	if err != nil {
-		t.Fatalf("AllocateID (first): %v", err)
+		t.Fatalf("AllocateStake (first): %v", err)
 	}
-	if _, err := m.OpenFromSigmaWithID(firstID, fabricIndex, localNodeID, peerNodeID, 0x1000, nil, closeParityKeys(0)); err != nil {
-		t.Fatalf("OpenFromSigmaWithID (first): %v", err)
+	if _, err := m.OpenFromSigmaWithStake(firstStake, fabricIndex, localNodeID, peerNodeID, 0x1000, nil, closeParityKeys(0)); err != nil {
+		t.Fatalf("OpenFromSigmaWithStake (first): %v", err)
 	}
 	for i := 1; i < MaxSessionsPerPeer; i++ {
-		id, err := m.AllocateID()
+		stake, err := m.AllocateStake()
 		if err != nil {
-			t.Fatalf("AllocateID (#%d): %v", i+1, err)
+			t.Fatalf("AllocateStake (#%d): %v", i+1, err)
 		}
-		e, err := m.OpenFromSigmaWithID(id, fabricIndex, localNodeID, peerNodeID, 0x1000+uint16(i), nil, closeParityKeys(byte(i)))
+		e, err := m.OpenFromSigmaWithStake(stake, fabricIndex, localNodeID, peerNodeID, 0x1000+uint16(i), nil, closeParityKeys(byte(i)))
 		if err != nil {
-			t.Fatalf("OpenFromSigmaWithID (#%d): %v", i+1, err)
+			t.Fatalf("OpenFromSigmaWithStake (#%d): %v", i+1, err)
 		}
 		e.MarkActiveRx()
 	}
@@ -220,59 +220,26 @@ func TestPeerCapEviction_ForceClosesWithoutCloseSessionOrReannounce(t *testing.T
 		t.Fatalf("within the cap nothing closes: graceful=%v closed=%v", graceful, closed)
 	}
 
-	lastID, err := m.AllocateID()
+	lastStake, err := m.AllocateStake()
 	if err != nil {
-		t.Fatalf("AllocateID (beyond cap): %v", err)
+		t.Fatalf("AllocateStake (beyond cap): %v", err)
 	}
-	if _, err := m.OpenFromSigmaWithID(lastID, fabricIndex, localNodeID, peerNodeID, 0x1FFF, nil, closeParityKeys(32)); err != nil {
-		t.Fatalf("OpenFromSigmaWithID (beyond cap): %v", err)
+	if _, err := m.OpenFromSigmaWithStake(lastStake, fabricIndex, localNodeID, peerNodeID, 0x1FFF, nil, closeParityKeys(32)); err != nil {
+		t.Fatalf("OpenFromSigmaWithStake (beyond cap): %v", err)
 	}
 
 	graceful, closed, _, reannounce := rec.snapshot()
 	if len(graceful) != 0 {
 		t.Errorf("graceful notifier calls = %v, want none — the cap force-closes without CloseSession", graceful)
 	}
-	if len(closed) != 1 || closed[0] != firstID {
-		t.Errorf("onSessionClose calls = %v, want [%d] (least recently active)", closed, firstID)
+	if len(closed) != 1 || closed[0] != firstStake.ID {
+		t.Errorf("onSessionClose calls = %v, want [%d] (least recently active)", closed, firstStake.ID)
 	}
 	if reannounce != 0 {
 		t.Errorf("reannounce fired %d times, want 0 — the peer still holds sessions", reannounce)
 	}
-	if _, err := m.Get(lastID); err != nil {
-		t.Errorf("session %d that prompted the check missing after eviction: %v", lastID, err)
-	}
-}
-
-// TestClosePeer_NotifiesAndResumesBroadcast verifies the on-demand
-// per-peer invalidation path ships the graceful close and, with the
-// peer fully disconnected afterwards, resumes mDNS broadcast
-// (DeviceAdvertiser.ts:132-149).
-func TestClosePeer_NotifiesAndResumesBroadcast(t *testing.T) {
-	t.Parallel()
-	m := NewManager(newMinimalFakeStore())
-	rec := &closeRecorder{}
-	rec.wire(m)
-
-	entry, err := m.OpenFromSigma(3, 0xB0B, 0xA11, closeParityKeys(7))
-	if err != nil {
-		t.Fatalf("OpenFromSigma: %v", err)
-	}
-	if n := m.ClosePeer(3, 0xA11); n != 1 {
-		t.Fatalf("ClosePeer = %d, want 1", n)
-	}
-
-	graceful, closed, _, reannounce := rec.snapshot()
-	if len(graceful) != 1 || graceful[0] != entry.SessionID {
-		t.Fatalf("graceful notifier calls = %v, want [%d]", graceful, entry.SessionID)
-	}
-	if len(closed) != 1 || closed[0] != entry.SessionID {
-		t.Errorf("onSessionClose calls = %v, want [%d]", closed, entry.SessionID)
-	}
-	if reannounce != 1 {
-		t.Errorf("reannounce fired %d times, want 1", reannounce)
-	}
-	if got := rec.reannouncedFabrics(); len(got) != 1 || got[0] != 3 {
-		t.Errorf("reannounce fabrics = %v, want [3] — the closed session's fabric", got)
+	if _, err := m.Get(lastStake.ID); err != nil {
+		t.Errorf("session %d that prompted the check missing after eviction: %v", lastStake.ID, err)
 	}
 }
 
@@ -370,8 +337,8 @@ func TestCloseAllGraceful_NotifiesEveryPeerWithoutReannounce(t *testing.T) {
 		t.Fatalf("OpenFromSigma (second): %v", err)
 	}
 	// A pre-allocated placeholder must neither be notified nor counted.
-	if _, err := m.AllocateID(); err != nil {
-		t.Fatalf("AllocateID: %v", err)
+	if _, err := m.AllocateStake(); err != nil {
+		t.Fatalf("AllocateStake: %v", err)
 	}
 
 	n := m.CloseAllGraceful(time.Now().Add(time.Second))
@@ -438,7 +405,7 @@ func TestCloseAllGraceful_DeadlinePastSkipsNotifications(t *testing.T) {
 }
 
 // TestClosePeerLost_ForceClosesWithoutCloseSession verifies the peer-loss
-// sweep: every session of the lost peer created before asOf is closed
+// sweep: every session of the lost peer registered before the cutoff is closed
 // without a CloseSession on the wire (matter.js NodeSession.ts:325-328
 // handlePeerLoss → initiateForceClose), the onSessionClose hook still
 // fires per session, a session established after the loss was observed
@@ -470,16 +437,14 @@ func TestClosePeerLost_ForceClosesWithoutCloseSession(t *testing.T) {
 	if err != nil {
 		t.Fatalf("OpenFromSigma (other peer): %v", err)
 	}
-	clk.Advance(time.Millisecond) // the loss is observed after these sessions opened
-	asOf := clk.Now()
-	clk.Advance(time.Millisecond) // and before the later one
+	before := m.RegistrationCount() // the loss is observed after these sessions opened, before the later one
 	later, err := m.OpenFromSigma(fabricIndex, localNodeID, peerNodeID, closeParityKeys(4))
 	if err != nil {
 		t.Fatalf("OpenFromSigma (later): %v", err)
 	}
 
-	if n := m.ClosePeerLost(fabricIndex, peerNodeID, asOf); n != 2 {
-		t.Fatalf("ClosePeerLost = %d, want 2 (the sessions held when the loss was observed)", n)
+	if n := m.ClosePeerLostBefore(fabricIndex, peerNodeID, before); n != 2 {
+		t.Fatalf("ClosePeerLostBefore = %d, want 2 (the sessions held when the loss was observed)", n)
 	}
 	graceful, closed, _, reannounce := rec.snapshot()
 	if len(graceful) != 0 {
@@ -502,9 +467,9 @@ func TestClosePeerLost_ForceClosesWithoutCloseSession(t *testing.T) {
 		}
 	}
 
-	// A zero asOf sweeps the rest; with no session left the broadcast resumes.
-	if n := m.ClosePeerLost(fabricIndex, peerNodeID, time.Time{}); n != 1 {
-		t.Fatalf("ClosePeerLost(zero asOf) = %d, want 1", n)
+	// The current count sweeps the rest; with no session left the broadcast resumes.
+	if n := m.ClosePeerLostBefore(fabricIndex, peerNodeID, m.RegistrationCount()); n != 1 {
+		t.Fatalf("ClosePeerLostBefore(current count) = %d, want 1", n)
 	}
 	if _, _, _, reannounce := rec.snapshot(); reannounce != 1 {
 		t.Errorf("reannounce fired %d times after the last session, want 1", reannounce)

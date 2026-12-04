@@ -74,7 +74,7 @@ func TestInitiatedPeerLossCutsByRegistrationOrder(t *testing.T) {
 		}
 		own, _ := dev.sessions.Get(ownSID)
 		later, _ := dev.sessions.Get(laterSID)
-		if own.CreatedAtMonotonic() != ex.createdAtMono || later.CreatedAtMonotonic() != ex.createdAtMono {
+		if mono := clock.MonotonicOf(frozen); own.CreatedAtMonotonic() != mono || later.CreatedAtMonotonic() != mono {
 			t.Fatal("the stamps differ")
 		}
 
@@ -89,8 +89,8 @@ func TestInitiatedPeerLossCutsByRegistrationOrder(t *testing.T) {
 	})
 }
 
-// orderedRegistry is a [SessionRegistry] with both peer-loss capabilities;
-// it records which one a loss used.
+// orderedRegistry is a [SessionRegistry] with the registration order; it
+// records the cut a loss used.
 type orderedRegistry struct {
 	lostPeerRegistry
 	count  uint64
@@ -104,7 +104,7 @@ func (r *orderedRegistry) ClosePeerLostBefore(_ uint8, _, registeredBefore uint6
 	return 1
 }
 
-// closeOnlyRegistry has neither capability.
+// closeOnlyRegistry has no registration order.
 type closeOnlyRegistry struct{ closed []uint16 }
 
 func (r *closeOnlyRegistry) Close(id uint16) error { r.closed = append(r.closed, id); return nil }
@@ -112,9 +112,8 @@ func (r *closeOnlyRegistry) Close(id uint16) error { r.closed = append(r.closed,
 func (r *closeOnlyRegistry) CloseAllGraceful(time.Time) int { return 0 }
 
 // TestPeerLossCapabilityOrder: an exchange takes the registration count of
-// a registry that gives one; the loss then cuts by it. A registry with only
-// the deprecated time form still gets it, through the window, and one with
-// neither closes the session alone (coordinator decision C-2).
+// a registry that gives one; the loss then cuts by it. A registry without
+// it closes the session alone (coordinator decision C-2).
 func TestPeerLossCapabilityOrder(t *testing.T) {
 	t.Parallel()
 	const sid = uint16(0x0E10)
@@ -144,19 +143,7 @@ func TestPeerLossCapabilityOrder(t *testing.T) {
 			t.Fatalf("before %v, since %v, closed %v; want one cut at 7", reg.before, reg.perPeer, reg.closed)
 		}
 	})
-	t.Run("the deprecated time form for a registry without the order", func(t *testing.T) {
-		t.Parallel()
-		reg := &lostPeerRegistry{}
-		b, ex := open(t, reg)
-		if ex.counted {
-			t.Fatal("counted without the capability")
-		}
-		b.closeLostPeer(ex, "a test exchange")
-		if len(reg.perPeer) != 1 || len(reg.closed) != 0 {
-			t.Fatalf("since %v, closed %v; want one per-peer close", reg.perPeer, reg.closed)
-		}
-	})
-	t.Run("the session alone for a registry with neither", func(t *testing.T) {
+	t.Run("the session alone for a registry without the order", func(t *testing.T) {
 		t.Parallel()
 		reg := &closeOnlyRegistry{}
 		b, ex := open(t, reg)

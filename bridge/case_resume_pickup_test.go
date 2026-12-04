@@ -26,7 +26,7 @@ func TestResumePickupFailureEndsTheAdapter(t *testing.T) {
 		responder := sigma.NewResponder(respID, caseTestVerifier{}, 0x2001)
 		responder.SetResumptionStore(&fakeResumptionStore{id: rid, secret: secret})
 		a := NewCaseAdapter(responder)
-		a.SetOnSessionEstablished(func(sigma.SessionKeys, uint16) error { return errors.New("stake lost") })
+		a.SetOnEstablished(func(sigma.Established) error { return errors.New("stake lost") })
 		a.SetOnUnfinished(func(id uint16) { released = append(released, id) })
 		return a
 	})

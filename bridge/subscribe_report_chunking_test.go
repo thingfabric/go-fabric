@@ -327,7 +327,7 @@ func TestReportSubscriptionEventsChunksAnOversizedReport(t *testing.T) {
 		done := make(chan struct{})
 		go func() {
 			defer close(done)
-			b.reportSubscriptionEvents(context.Background(), &subscription.Subscription{ID: subID}, events)
+			b.reportEventsWith(context.Background(), &subscription.Subscription{ID: subID}, events, noDuePaths)
 		}()
 		counts, _ := drainReportDataChunks(t, peerConn, peerSess, chunkResponder{b, sessionID, nil})
 		<-done

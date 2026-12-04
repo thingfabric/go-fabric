@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/controller/attestation"
+	"thingfabric.dev/go-fabric/dcl"
 )
 
 func openStore(t *testing.T, opts CertificateOptions) *CertificateStore {
@@ -34,7 +35,7 @@ func TestCertificateStoreRoundTrip(t *testing.T) {
 	pki := newTestPKI(t)
 	f.addRoot(pki.paa)
 	clock := newManualClock()
-	file := FileStore{Path: filepath.Join(t.TempDir(), "dcl.json")}
+	file := dcl.FileStore{Path: filepath.Join(t.TempDir(), "dcl.json")}
 	s := openStore(t, CertificateOptions{Client: f.client(), Store: file, Clock: clock})
 	p, ok := s.PAA(pki.paa.skid())
 	if !ok || !bytes.Equal(p.DER, pki.paa.der) || !p.Production || !p.FetchedAt.Equal(clock.Now()) {
@@ -156,13 +157,13 @@ func TestCertificateStoreTestNet(t *testing.T) {
 }
 
 // storeOf copies s's persisted trust store into a fresh MemoryStore.
-func storeOf(t *testing.T, s *CertificateStore) (copied Store) {
+func storeOf(t *testing.T, s *CertificateStore) (copied dcl.Store) {
 	t.Helper()
 	data, err := s.store.Load(context.Background())
 	if err != nil {
 		t.Fatal(err)
 	}
-	m := &MemoryStore{}
+	m := &dcl.MemoryStore{}
 	_ = m.Save(context.Background(), data)
 	return m
 }
@@ -258,7 +259,7 @@ func TestCertificateStoreSelfHeal(t *testing.T) {
 	f := newFakeDCL(t)
 	pki := newTestPKI(t)
 	f.addRoot(pki.paa)
-	mem := &MemoryStore{}
+	mem := &dcl.MemoryStore{}
 	// A stored index whose DER is truncated.
 	broken, _ := json.Marshal(storedIndex{Certificates: []storedCertificate{{
 		CertificateMetadata: CertificateMetadata{SubjectKeyID: pki.paa.skidHex(), IsProduction: true, Kind: KindPAA, IsRoot: true},
@@ -280,7 +281,7 @@ func TestCertificateStoreSelfHeal(t *testing.T) {
 		t.Fatal("the broken root vanished")
 	}
 	// A store whose data is not JSON opens empty (R2-P6-store-1910).
-	bad := &MemoryStore{}
+	bad := &dcl.MemoryStore{}
 	_ = bad.Save(context.Background(), []byte("{"))
 	s3, err := OpenCertificateStore(context.Background(), CertificateOptions{Store: bad})
 	if err != nil || len(s3.Certificates()) != 0 {
@@ -362,7 +363,7 @@ func TestCertificateStoreGitHub(t *testing.T) {
 func TestStores(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	fs := FileStore{Path: filepath.Join(t.TempDir(), "x.json")}
+	fs := dcl.FileStore{Path: filepath.Join(t.TempDir(), "x.json")}
 	if b, err := fs.Load(ctx); b != nil || err != nil {
 		t.Fatalf("empty file store %q %v", b, err)
 	}
@@ -372,10 +373,10 @@ func TestStores(t *testing.T) {
 	if b, _ := fs.Load(ctx); string(b) != "abc" {
 		t.Fatalf("file store %q", b)
 	}
-	if err := (FileStore{Path: filepath.Join(t.TempDir(), "no", "dir")}).Save(ctx, nil); err == nil {
+	if err := (dcl.FileStore{Path: filepath.Join(t.TempDir(), "no", "dir")}).Save(ctx, nil); err == nil {
 		t.Fatal("saved into a missing directory")
 	}
-	ss := SettingStore{Settings: &mapSettings{m: map[string]string{}}, Key: "dcl"}
+	ss := dcl.SettingStore{Settings: &mapSettings{m: map[string]string{}}, Key: "dcl"}
 	if b, err := ss.Load(ctx); b != nil || err != nil {
 		t.Fatal("empty setting store")
 	}

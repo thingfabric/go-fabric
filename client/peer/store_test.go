@@ -18,7 +18,6 @@ func TestMemoryStore(t *testing.T) {
 	sii := discovery.TXTData{}
 	d := Descriptor{
 		Address:                   handshake.PeerAddress{FabricIndex: 1, NodeID: 9},
-		DataModelRevision:         17,
 		OperationalAddress:        &net.UDPAddr{IP: net.ParseIP("fd00::1"), Port: 5540},
 		DiscoveryData:             &sii,
 		ReportedSessionParameters: &sessionparams.Parameters{SessionIdleInterval: 800},

@@ -173,7 +173,7 @@ func buildRoot(ctx context.Context, d rootDeps) (*RootClusters, error) { //nolin
 		SerialNumber:       bi.SerialNumber,
 		UniqueID:           bi.UniqueID,
 		CapabilityMinima:   cfg.CapabilityMinima,
-		MaxPathsPerInvoke:  cfg.MaxPathsPerInvoke,
+		MaxPathsPerInvoke:  cfg.Limits.MaxPathsPerInvoke,
 		Logger:             d.logger,
 	})
 	if err != nil {
@@ -212,7 +212,7 @@ func buildRoot(ctx context.Context, d rootDeps) (*RootClusters, error) { //nolin
 	}
 	generalCom := r.GeneralCommissioning
 
-	supportedFabrics := cfg.SupportedFabrics
+	supportedFabrics := cfg.Limits.SupportedFabrics
 	if supportedFabrics == 0 {
 		supportedFabrics = defaultSupportedFabrics
 	}

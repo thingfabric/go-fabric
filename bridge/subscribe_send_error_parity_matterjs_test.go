@@ -46,19 +46,19 @@ func TestFailedReportRetriesTheSameDataParity(t *testing.T) {
 		b, nw := newStartedBridgeNet(t)
 		r := &rig{b: b}
 		_, _, peerAddr := chunkTestPeer(t, r.b, nw, sessionID)
-		r.m = subscription.NewManager(subscription.Config{}, func(ctx context.Context, sub *subscription.Subscription, paths []im.ConcreteAttributePath) {
+		r.m = newSpiedManager(subscription.Config{}, func(ctx context.Context, sub *subscription.Subscription, paths []im.ConcreteAttributePath) {
 			r.mu.Lock()
 			r.paths = append(r.paths, paths)
 			r.mu.Unlock()
 			r.b.reportSubscription(ctx, sub, paths)
 		}, nil)
-		r.m.SetEventReporter(func(ctx context.Context, sub *subscription.Subscription, events []im.EventReport) { //nolint:staticcheck // the deprecated hook, held for its window (R2-P6-api-0508)
+		spyEvents(r.m, func(ctx context.Context, sub *subscription.Subscription, events []im.EventReport, paths []im.ConcreteAttributePath) {
 			r.mu.Lock()
 			r.events = append(r.events, events)
 			r.mu.Unlock()
-			r.b.reportSubscriptionEvents(ctx, sub, events)
+			r.b.reportEventsWith(ctx, sub, events, func() []im.ConcreteAttributePath { return paths })
 		})
-		r.b.AttachSubscriptionManager(r.m)
+		attachSpied(r.b, r.m)
 		sub, err := r.m.Subscribe(subscription.SubscribeArgs{
 			FabricIndex: 1, PeerNodeID: 0xBBBB4444, SessionID: sessionID,
 			MaxIntervalCeiling: 60,
@@ -130,7 +130,7 @@ func TestFailedReportRetriesTheSameDataParity(t *testing.T) {
 			// What the failed retry owes again, read through a flush.
 			var owedEvents []im.EventReport
 			var owedPaths []im.ConcreteAttributePath
-			r.m.SetFlushReporter(func(_ context.Context, _ *subscription.Subscription, events []im.EventReport, paths []im.ConcreteAttributePath) { //nolint:staticcheck // the deprecated hook, held for its window (R2-P6-api-0508)
+			spyFlush(r.m, func(_ context.Context, _ *subscription.Subscription, events []im.EventReport, paths []im.ConcreteAttributePath) {
 				owedEvents, owedPaths = events, paths
 			})
 			r.m.FlushFabric(context.Background(), 1, 0)
@@ -144,9 +144,6 @@ func TestFailedReportRetriesTheSameDataParity(t *testing.T) {
 			}
 			if len(r.events[1]) != 1 || r.events[1][0].Number != r.events[0][0].Number {
 				t.Errorf("retry reported %+v, want event %d again", r.events[1], r.events[0][0].Number)
-			}
-			if r.sub.TakeDuePaths() != nil { //nolint:staticcheck // the deprecated hook, held for its window (R2-P6-api-0508)
-				t.Error("paths left on the subscription after the reports")
 			}
 		})
 	})

@@ -13,7 +13,7 @@ import (
 
 // TestPairingHintsEveryBitAdvertised (R2-P5-apinode-03): each of the 23
 // bits of [mdns.PairingHints] goes out in the `PH` key as set — bits 16 to
-// 22, which the deprecated 16-bit PairingHint cannot carry, included — and
+// 22 included — and
 // the hints that need an instruction (bits 16 to 19 among them) are refused
 // without one.
 func TestPairingHintsEveryBitAdvertised(t *testing.T) {
@@ -42,25 +42,11 @@ func TestPairingHintsEveryBitAdvertised(t *testing.T) {
 	}
 }
 
-// TestPairingHintsAndDeprecatedHintExclusive: Hints and the deprecated
-// PairingHint both set is refused; the deprecated field alone keeps its
-// meaning, and neither sends the default.
-func TestPairingHintsAndDeprecatedHintExclusive(t *testing.T) {
+// TestPairingHintsZeroSendsDefault: a zero Hints sends the default.
+func TestPairingHintsZeroSendsDefault(t *testing.T) {
 	t.Parallel()
 	cfg := commissionableCfg()
-	cfg.Hints = mdns.PairingHintPowerCycle
-	cfg.PairingHint = 0x20
-	if err := cfg.Validate(); !errors.Is(err, mdns.ErrInvalidService) {
-		t.Errorf("both set: %v, want ErrInvalidService", err)
-	}
 	cfg.Hints = 0
-	if err := cfg.Validate(); err != nil {
-		t.Errorf("the deprecated hint alone: %v", err)
-	}
-	if got := txtValue(mdns.BuildCommissionableService(cfg), "PH"); got != "32" {
-		t.Errorf("the deprecated hint alone: PH=%q, want 32", got)
-	}
-	cfg.PairingHint = 0
 	if got := txtValue(mdns.BuildCommissionableService(cfg), "PH"); got != strconv.FormatUint(uint64(mdns.PairingHintsDefault), 10) || mdns.PairingHintsDefault != mdns.PairingHints(mdns.PairingHintDefault) {
 		t.Errorf("no hint: PH=%q, want the default %d", got, uint32(mdns.PairingHintsDefault))
 	}

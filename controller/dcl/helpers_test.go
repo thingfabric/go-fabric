@@ -231,8 +231,8 @@ func newFakeDCL(t *testing.T) *fakeDCL {
 	return f
 }
 
-func (f *fakeDCL) client() *Client {
-	return &Client{BaseURL: f.srv.URL, HTTPClient: f.srv.Client()}
+func (f *fakeDCL) client() *dcl.Client {
+	return &dcl.Client{BaseURL: f.srv.URL, HTTPClient: f.srv.Client()}
 }
 
 func (f *fakeDCL) url(path string) string { return f.srv.URL + path }

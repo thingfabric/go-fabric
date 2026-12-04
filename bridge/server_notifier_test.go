@@ -123,14 +123,14 @@ func newSourceHarness(t *testing.T, src contract.EndpointSource) (h *secureHarne
 func subscribeTo(t *testing.T, h *secureHarness, ep uint16, clusterID uint32) (*subscription.Manager, *reachAttrReporterSpy) {
 	t.Helper()
 	spy := &reachAttrReporterSpy{}
-	mgr := subscription.NewManager(subscription.Config{}, spy.report, nil)
+	mgr := newSpiedManager(subscription.Config{}, spy.report, nil)
 	if _, err := mgr.Subscribe(subscription.SubscribeArgs{
 		FabricIndex: h.fabric, PeerNodeID: harnessControllerNodeID, SessionID: 1, MaxIntervalCeiling: 60,
 		AttributePaths: []im.ConcreteAttributePath{{HasEndpoint: true, HasCluster: true, Endpoint: ep, Cluster: clusterID}},
 	}); err != nil {
 		t.Fatal(err)
 	}
-	h.bridge.AttachSubscriptionManager(mgr)
+	attachSpied(h.bridge, mgr)
 	return mgr, spy
 }
 

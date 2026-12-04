@@ -131,7 +131,7 @@ func TestBDXBlockWaitsForTheAcceptsAck(t *testing.T) {
 			bdx.ScopeConfig{PreferredDriverModes: []bdx.DriverMode{bdx.SenderDrive}})
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
-		if _, err := dev.br.ConnectOtaProvider(ctx, resumeFabricIndex, resumeCtrlNode); err != nil {
+		if _, err := connectPeerForTest(ctx, dev.br, resumeFabricIndex, resumeCtrlNode); err != nil {
 			t.Fatalf("CASE to the peer: %v", err)
 		}
 
@@ -238,7 +238,7 @@ func TestBDXInitiatedExchangeWaitsAndRefuses(t *testing.T) {
 		dev, peer, got := newReliableBDXHarness(t, nil)
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
-		s, err := dev.br.ConnectOtaProvider(ctx, resumeFabricIndex, resumeCtrlNode)
+		s, err := connectPeerForTest(ctx, dev.br, resumeFabricIndex, resumeCtrlNode)
 		if err != nil {
 			t.Fatalf("CASE to the peer: %v", err)
 		}
@@ -387,7 +387,7 @@ func TestBDXSendAfterAGiveUpSendsNothing(t *testing.T) {
 		dev, _, got := newReliableBDXHarness(t, nil)
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
-		s, err := dev.br.ConnectOtaProvider(ctx, resumeFabricIndex, resumeCtrlNode)
+		s, err := connectPeerForTest(ctx, dev.br, resumeFabricIndex, resumeCtrlNode)
 		if err != nil {
 			t.Fatalf("CASE to the peer: %v", err)
 		}
@@ -449,7 +449,7 @@ func TestBDXSendAfterAGiveUpBeforeTheExchangeEndsSendsNothing(t *testing.T) {
 		dev, _, got := newReliableBDXHarness(t, nil)
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
-		s, err := dev.br.ConnectOtaProvider(ctx, resumeFabricIndex, resumeCtrlNode)
+		s, err := connectPeerForTest(ctx, dev.br, resumeFabricIndex, resumeCtrlNode)
 		if err != nil {
 			t.Fatalf("CASE to the peer: %v", err)
 		}

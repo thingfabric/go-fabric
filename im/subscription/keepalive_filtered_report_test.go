@@ -113,7 +113,7 @@ func TestKeepAliveAndAReportThatSendsNothing(t *testing.T) {
 		t.Parallel()
 		keepAlives := []time.Duration{}
 		var now time.Duration
-		m := subscription.NewManager(subscription.Config{}, func(_ context.Context, _ *subscription.Subscription, paths []im.ConcreteAttributePath) {
+		m := subscription.NewHookedManager(subscription.Config{}, func(_ context.Context, _ *subscription.Subscription, paths []im.ConcreteAttributePath) {
 			if len(paths) == 0 {
 				keepAlives = append(keepAlives, now)
 			}

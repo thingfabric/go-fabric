@@ -147,7 +147,7 @@ func TestNotifyDeviceReachable_DirtiesReachableAttribute(t *testing.T) {
 		b := newReachabilityBridge(t, ep)
 
 		spy := &reachAttrReporterSpy{}
-		mgr := subscription.NewManager(subscription.Config{}, spy.report, nil)
+		mgr := newSpiedManager(subscription.Config{}, spy.report, nil)
 		sub, err := mgr.Subscribe(subscription.SubscribeArgs{
 			FabricIndex:        0,
 			PeerNodeID:         1,
@@ -168,7 +168,7 @@ func TestNotifyDeviceReachable_DirtiesReachableAttribute(t *testing.T) {
 		if err != nil {
 			t.Fatalf("Subscribe: %v", err)
 		}
-		b.AttachSubscriptionManager(mgr)
+		attachSpied(b, mgr)
 
 		b.NotifyDeviceReachable("ccu-1", "00021BE9957782", false)
 

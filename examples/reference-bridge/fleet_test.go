@@ -153,7 +153,8 @@ func TestDeviceSideChangeReachesASubscriberThroughTheMountedEndpoint(t *testing.
 			}
 
 			spy := &reporterSpy{}
-			mgr := subscription.NewManager(subscription.Config{}, spy.report, nil)
+			mgr := subscription.NewManager(subscription.Config{}, nil)
+			mgr.SetReportSender(pathsSender(spy.report))
 			if _, err := mgr.Subscribe(subscription.SubscribeArgs{
 				FabricIndex:        0,
 				PeerNodeID:         1,
@@ -165,6 +166,7 @@ func TestDeviceSideChangeReachesASubscriberThroughTheMountedEndpoint(t *testing.
 				t.Fatalf("Subscribe: %v", err)
 			}
 			br.AttachSubscriptionManager(mgr)
+			mgr.SetReportSender(pathsSender(spy.report))
 
 			tc.change(t)
 
@@ -392,5 +394,17 @@ func TestButtonPressWiringThroughTheDeviceLayer(t *testing.T) {
 	mountedEndpoint(t, br, "demo-button-1")
 	if err := f.button.simulateMultiPress(1, 1, 0, 0); err != nil {
 		t.Fatalf("the button has no Switch position input wired: a press reaches no controller (%v)", err)
+	}
+}
+
+// pathsSender is a [subscription.ReportSender] that hands the attribute
+// paths of a report, and the keep-alive, to report.
+func pathsSender(report func(context.Context, *subscription.Subscription, []im.ConcreteAttributePath)) subscription.ReportSender {
+	return func(ctx context.Context, sub *subscription.Subscription, r subscription.Report) subscription.ReportOutcome {
+		if len(r.Paths) == 0 && !r.KeepAlive {
+			return subscription.NothingForSubscriber
+		}
+		report(ctx, sub, r.Paths)
+		return subscription.Sent
 	}
 }

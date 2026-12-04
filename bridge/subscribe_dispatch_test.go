@@ -197,7 +197,7 @@ func TestRegisterSubscription_KeepSubscriptionsTrue_BothSurvive(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		b := newStartedBridge(t)
 		b.AttachSessionLookup(fabricResolvingLookup{fabricMap: map[uint16]uint8{42: 1}})
-		mgr := subscription.NewManager(subscription.Config{}, nil, nil)
+		mgr := subscription.NewManager(subscription.Config{}, nil)
 		b.AttachSubscriptionManager(mgr)
 
 		hdr := &message.Header{SessionID: 42, SourceNodeID: 0xA1B2C3D4, HasSourceNodeID: true}
@@ -360,7 +360,7 @@ func TestRegisterSubscription_KeepSubscriptionsFalse_ReplacesThePeersOthers(t *t
 	inBubble(t, func(t *testing.T) {
 		b := newStartedBridge(t)
 		b.AttachSessionLookup(fabricResolvingLookup{fabricMap: map[uint16]uint8{42: 1}})
-		mgr := subscription.NewManager(subscription.Config{}, nil, nil)
+		mgr := subscription.NewManager(subscription.Config{}, nil)
 		b.AttachSubscriptionManager(mgr)
 		hdr := &message.Header{SessionID: 42, SourceNodeID: 0xA1B2C3D4, HasSourceNodeID: true}
 		proto := message.ProtocolHeader{ExchangeID: 1}

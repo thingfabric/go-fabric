@@ -29,6 +29,7 @@ import (
 	"sync/atomic"
 	"testing"
 
+	"thingfabric.dev/go-fabric/dcl"
 	"thingfabric.dev/go-fabric/internal/dclseam"
 )
 
@@ -145,7 +146,7 @@ func TestCRLDownloadRefusesARedirectFromHTTPSToHTTP(t *testing.T) {
 		http.Redirect(w, r, plain.URL+"/x.crl", http.StatusFound)
 	}))
 	t.Cleanup(secure.Close)
-	s := &CertificateStore{opts: CertificateOptions{Client: &Client{HTTPClient: secure.Client()}}}
+	s := &CertificateStore{opts: CertificateOptions{Client: &dcl.Client{HTTPClient: secure.Client()}}}
 	if body, err := s.downloadCRL(t.Context(), secure.URL+"/x.crl", 0); err == nil || plainHits.Load() != 0 {
 		t.Fatalf("the CRL download followed a redirect to plain http: %q, err %v, %d plain request(s)", body, err, plainHits.Load())
 	}
@@ -186,7 +187,7 @@ func TestGitHubRequestsCarryADeadline(t *testing.T) {
 	t.Parallel()
 	probe := &deadlineProbe{gitHubAt: "api.github.test"}
 	s, err := OpenCertificateStore(context.Background(), CertificateOptions{
-		Client:                  &Client{BaseURL: "https://ledger.test", HTTPClient: &http.Client{Transport: probe}},
+		Client:                  &dcl.Client{BaseURL: "https://ledger.test", HTTPClient: &http.Client{Transport: probe}},
 		FetchTestCertificates:   true,
 		FetchGitHubCertificates: true,
 		GitHub:                  GitHubConfig{APIURL: "https://api.github.test"},
@@ -284,7 +285,7 @@ func TestCRLDownloadConnectsToPublicDestinationsOnly(t *testing.T) {
 		_, _ = w.Write([]byte("crl"))
 	}))
 	t.Cleanup(plain.Close)
-	s := &CertificateStore{opts: CertificateOptions{Client: &Client{}}}
+	s := &CertificateStore{opts: CertificateOptions{Client: &dcl.Client{}}}
 	if body, err := s.downloadCRL(t.Context(), plain.URL+"/x.crl", 0); !dclseam.IsDestinationRefused(err) || hits.Load() != 0 {
 		t.Fatalf("the CRL download from loopback: %q, err %v, %d request(s); want the destination refused", body, err, hits.Load())
 	}
@@ -294,7 +295,7 @@ func TestCRLDownloadConnectsToPublicDestinationsOnly(t *testing.T) {
 	if _, err := named.downloadCRL(t.Context(), "http://crl.example/x.crl", 0); !dclseam.IsDestinationRefused(err) {
 		t.Fatalf("the CRL download from a name resolving to a private address: err %v; want the destination refused", err)
 	}
-	open := &CertificateStore{opts: CertificateOptions{Client: &Client{AllowPrivateDestinations: true}}}
+	open := &CertificateStore{opts: CertificateOptions{Client: &dcl.Client{AllowPrivateDestinations: true}}}
 	if body, err := open.downloadCRL(t.Context(), plain.URL+"/x.crl", 0); err != nil || string(body) != "crl" {
 		t.Fatalf("with AllowPrivateDestinations: %q, err %v; want the CRL", body, err)
 	}

@@ -34,9 +34,9 @@ func putLabel(s string) func(e *tlv.Encoder, tag tlv.Tag) {
 }
 
 // hostNode is a node with Config.Snapshotter over a host assembler built on
-// node.NewEndpointPersistence before node.New, its one plug's Spec
-// NodeLabel restored from the persistence as the facade's Aggregator does.
-func hostNode(t *testing.T, db *sql.DB) (*node.Node, node.EndpointPersistence) {
+// node.NewEndpointState before node.New, its one plug's Spec NodeLabel
+// restored from the state as the facade's Aggregator does.
+func hostNode(t *testing.T, db *sql.DB) (*node.Node, node.EndpointState) {
 	t.Helper()
 	ctx := context.Background()
 	if err := store.Apply(ctx, db); err != nil {
@@ -46,14 +46,11 @@ func hostNode(t *testing.T, db *sql.DB) (*node.Node, node.EndpointPersistence) {
 		t.Fatal(err)
 	}
 	logger := slog.New(slog.DiscardHandler)
-	ep := node.NewEndpointPersistence(store.New(db), logger)
+	ep := node.NewEndpointState(store.New(db), logger)
 	cfg := minimalConfig(db)
 	asm, err := endpoint.New(sqlitestore.New(db), endpoint.Config{
 		VendorID: cfg.ProductDescription.VendorID, ProductID: cfg.ProductDescription.ProductID,
-		// The deprecated hooks keep their behaviour until removed; this
-		// test holds it.
-		OnNodeLabelWritten: ep.OnNodeLabelWritten, //nolint:staticcheck // the deprecated hook, held until removed
-		Scenes:             ep,                    //nolint:staticcheck // the deprecated store, held until removed
+		Persistence: ep,
 	}, logger)
 	if err != nil {
 		t.Fatal(err)
@@ -61,7 +58,7 @@ func hostNode(t *testing.T, db *sql.DB) (*node.Node, node.EndpointPersistence) {
 	p := newPlug(t, "plug:1")
 	cfg.Snapshotter = func(ctx context.Context) (*endpoint.Topology, error) {
 		spec := p.Spec()
-		if label := ep.NodeLabel(ctx, spec.StableKey); label != "" {
+		if label, _ := ep.LoadNodeLabel(ctx, spec.StableKey); label != "" {
 			spec.NodeLabel = label
 		}
 		return asm.Assemble(ctx, []endpoint.Snapshot{{Scope: "host", Endpoints: []endpoint.Spec{spec}}})
@@ -71,8 +68,8 @@ func hostNode(t *testing.T, db *sql.DB) (*node.Node, node.EndpointPersistence) {
 
 // TestEndpointPersistenceForHostTopology: a NodeLabel a controller writes
 // on a host-assembled endpoint and a scene table saved through the
-// exported persistence are read back by a new node over the same store,
-// through the host's persistence and through Node.Persistence alike.
+// exported state are read back by a new node over the same store,
+// through the host's state and through Node.EndpointState alike.
 func TestEndpointPersistenceForHostTopology(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -88,7 +85,9 @@ func TestEndpointPersistenceForHostTopology(t *testing.T) {
 	if st, err := s.Write(ctx, attr(id, clusterBridgedBasicInformation, attrBridgedNodeLabel), putLabel("Kitchen")); err != nil || st != im.StatusSuccess {
 		t.Fatalf("bridged NodeLabel write = %s, %v", st, err)
 	}
-	ep1.SaveScenes(key, []byte("scene-table"))
+	if err := ep1.SaveScenes(ctx, key, []byte("scene-table")); err != nil {
+		t.Fatal(err)
+	}
 	if err := n1.Stop(ctx); err != nil {
 		t.Fatal(err)
 	}
@@ -101,21 +100,13 @@ func TestEndpointPersistenceForHostTopology(t *testing.T) {
 	if got := n2.Bridge().Topology().FindByID(id2).NodeLabel(); got != "Kitchen" {
 		t.Errorf("NodeLabel after the restart %q, want Kitchen", got)
 	}
-	//nolint:staticcheck // the deprecated accessor, held until removed
-	for name, p := range map[string]node.EndpointPersistence{"host": ep2, "node": n2.Persistence()} {
-		if got := p.NodeLabel(ctx, key); got != "Kitchen" {
-			t.Errorf("%s NodeLabel %q", name, got)
+	for name, p := range map[string]node.EndpointState{"host": ep2, "node": n2.EndpointState()} {
+		if got, err := p.LoadNodeLabel(ctx, key); err != nil || got != "Kitchen" {
+			t.Errorf("%s NodeLabel %q, %v", name, got, err)
 		}
-		if got := string(p.LoadScenes(key)); got != "scene-table" {
-			t.Errorf("%s scene table %q", name, got)
+		if got, err := p.LoadScenes(ctx, key); err != nil || string(got) != "scene-table" {
+			t.Errorf("%s scene table %q, %v", name, got, err)
 		}
-	}
-	// The new accessor serves the same state, with the store's error.
-	if got, err := n2.EndpointState().LoadNodeLabel(ctx, key); err != nil || got != "Kitchen" {
-		t.Errorf("EndpointState NodeLabel %q, %v", got, err)
-	}
-	if got, err := n2.EndpointState().LoadScenes(ctx, key); err != nil || string(got) != "scene-table" {
-		t.Errorf("EndpointState scene table %q, %v", got, err)
 	}
 	// The keys stay the facade's (persist.go).
 	for k, want := range map[string]string{"bridged_node_label.plug:1": "Kitchen", "scenes.plug:1": "scene-table"} {
@@ -132,43 +123,45 @@ type fakePersistence struct {
 	scenes map[string][]byte
 }
 
-func (f *fakePersistence) LoadScenes(key endpoint.SourceKey) []byte {
+func (f *fakePersistence) LoadScenes(_ context.Context, key endpoint.SourceKey) ([]byte, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	return f.scenes[key.String()]
+	return f.scenes[key.String()], nil
 }
 
-func (f *fakePersistence) SaveScenes(key endpoint.SourceKey, table []byte) {
+func (f *fakePersistence) SaveScenes(_ context.Context, key endpoint.SourceKey, table []byte) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.scenes[key.String()] = table
+	return nil
 }
 
-func (f *fakePersistence) OnNodeLabelWritten(key endpoint.SourceKey, label string) {
+func (f *fakePersistence) SaveNodeLabel(_ context.Context, key endpoint.SourceKey, label string) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.labels[key.String()] = label
+	return nil
 }
 
-func (f *fakePersistence) NodeLabel(_ context.Context, key endpoint.SourceKey) string {
+func (f *fakePersistence) LoadNodeLabel(_ context.Context, key endpoint.SourceKey) (string, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	return f.labels[key.String()]
+	return f.labels[key.String()], nil
 }
 
-// TestEndpointPersistenceOverride: Config.EndpointPersistence is what the
-// facade's own assembler and Aggregator use — the label it holds is
+// TestEndpointStateOverrideRestoresAndSaves: Config.EndpointState is what
+// the facade's own assembler and Aggregator use — the label it holds is
 // restored, a controller's write reaches it, the store stays untouched —
-// and what Node.Persistence returns.
-func TestEndpointPersistenceOverride(t *testing.T) {
+// and what Node.EndpointState returns.
+func TestEndpointStateOverrideRestoresAndSaves(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	fake := &fakePersistence{labels: map[string]string{"plug:1": "Hall"}, scenes: map[string][]byte{}}
 	cfg := minimalConfig(openDB(t, filepath.Join(t.TempDir(), "node.db")))
-	cfg.EndpointPersistence = fake
+	cfg.EndpointState = fake
 	n := newNode(t, cfg)
-	if n.Persistence() != node.EndpointPersistence(fake) { //nolint:staticcheck // the deprecated accessor, held until removed
-		t.Error("Persistence is not the override")
+	if n.EndpointState() != node.EndpointState(fake) {
+		t.Error("EndpointState is not the override")
 	}
 	if err := n.Aggregator().Add(ctx, newPlug(t, "plug:1")); err != nil {
 		t.Fatal(err)
@@ -181,7 +174,7 @@ func TestEndpointPersistenceOverride(t *testing.T) {
 	if st, err := s.Write(ctx, attr(id, clusterBridgedBasicInformation, attrBridgedNodeLabel), putLabel("Office")); err != nil || st != im.StatusSuccess {
 		t.Fatalf("bridged NodeLabel write = %s, %v", st, err)
 	}
-	if got := fake.NodeLabel(ctx, endpoint.StringKey("plug:1")); got != "Office" {
+	if got, _ := fake.LoadNodeLabel(ctx, endpoint.StringKey("plug:1")); got != "Office" {
 		t.Errorf("override saw label %q, want Office", got)
 	}
 	if _, ok, _ := n.Store().GetSetting(ctx, "bridged_node_label.plug:1"); ok {

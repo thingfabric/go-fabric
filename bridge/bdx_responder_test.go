@@ -62,7 +62,7 @@ func newBDXSessionHarness(t *testing.T, responder BDXResponder) (*fakeController
 	// reaches its provider; the peer then opens BDX exchanges on it.
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	if _, err := dev.br.ConnectOtaProvider(ctx, resumeFabricIndex, resumeCtrlNode); err != nil {
+	if _, err := connectPeerForTest(ctx, dev.br, resumeFabricIndex, resumeCtrlNode); err != nil {
 		t.Fatalf("CASE to the peer: %v", err)
 	}
 	return peer, log

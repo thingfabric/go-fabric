@@ -24,7 +24,7 @@ import (
 //
 // The factory MUST return a fully-configured CaseAdapter (sigma
 // responder seeded from the current operational identity, fabric
-// verifier, OnSessionEstablished callback wired). Operators rotate
+// verifier, SetOnEstablished callback wired). Operators rotate
 // the underlying identity by replacing the factory closure.
 //
 // Memory model: an entry is stamped when it is made and when a Sigma1

@@ -45,7 +45,7 @@ func TestReportSenderPanicDropsTheReportNotTheProcessW2B10(t *testing.T) {
 	t.Parallel()
 	logs := &lockedBufferW2B10{}
 	logger := slog.New(slog.NewTextHandler(logs, &slog.HandlerOptions{Level: slog.LevelDebug}))
-	m := subscription.NewManager(subscription.Config{}, nil, logger)
+	m := subscription.NewManager(subscription.Config{}, logger)
 
 	var mu sync.Mutex
 	calls := 0
@@ -102,7 +102,7 @@ func TestFlushSenderPanicDropsTheFlushNotTheProcessW2B10(t *testing.T) {
 	t.Parallel()
 	logs := &lockedBufferW2B10{}
 	logger := slog.New(slog.NewTextHandler(logs, &slog.HandlerOptions{Level: slog.LevelDebug}))
-	m := subscription.NewManager(subscription.Config{}, nil, logger)
+	m := subscription.NewManager(subscription.Config{}, logger)
 
 	var mu sync.Mutex
 	var flushes, reports int

@@ -9,6 +9,8 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	"thingfabric.dev/go-fabric/dcl"
 )
 
 // TestDamagedStoreIsReadAsEmpty (review II, R2-P6-store-1910) is the
@@ -29,7 +31,7 @@ func TestDamagedStoreIsReadAsEmpty(t *testing.T) {
 			t.Fatal(err)
 		}
 		log := &logRecorder{}
-		s, err := OpenCertificateStore(ctx, CertificateOptions{Client: f.client(), Store: FileStore{Path: path}, Clock: newManualClock(), Logger: slog.New(log)})
+		s, err := OpenCertificateStore(ctx, CertificateOptions{Client: f.client(), Store: dcl.FileStore{Path: path}, Clock: newManualClock(), Logger: slog.New(log)})
 		if err != nil {
 			t.Fatalf("trust store over %q: %v", damaged, err)
 		}
@@ -44,7 +46,7 @@ func TestDamagedStoreIsReadAsEmpty(t *testing.T) {
 		if err := os.WriteFile(vpath, damaged, 0o600); err != nil {
 			t.Fatal(err)
 		}
-		v, err := NewVendorInfoService(ctx, VendorInfoOptions{Client: f.client(), Store: FileStore{Path: vpath}, Clock: newManualClock(), UpdateInterval: -1})
+		v, err := dcl.NewVendorInfoService(ctx, dcl.VendorInfoOptions{Client: f.client(), Store: dcl.FileStore{Path: vpath}, Clock: newManualClock(), UpdateInterval: -1})
 		if err != nil {
 			t.Fatalf("vendor store over %q: %v", damaged, err)
 		}

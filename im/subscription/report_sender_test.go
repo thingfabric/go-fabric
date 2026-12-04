@@ -64,7 +64,7 @@ func (r *recordingSender) take() []sentReport {
 
 func TestManagerWithoutAReportSenderRefusesSubscriptions(t *testing.T) {
 	t.Parallel()
-	m := subscription.NewManager(subscription.Config{}, nil, nil)
+	m := subscription.NewManager(subscription.Config{}, nil)
 	if _, err := m.Subscribe(defaultArgs()); !errors.Is(err, subscription.ErrNoReportSender) {
 		t.Fatalf("Subscribe without a sender: err = %v, want ErrNoReportSender", err)
 	}
@@ -198,39 +198,11 @@ func TestReportSenderFlush(t *testing.T) {
 	}
 }
 
-func TestDeprecatedHooksWinOverTheReportSender(t *testing.T) {
-	t.Parallel()
-	var legacy []im.ConcreteAttributePath
-	var mu sync.Mutex
-	m := subscription.NewManager(subscription.Config{}, func(_ context.Context, _ *subscription.Subscription, paths []im.ConcreteAttributePath) {
-		mu.Lock()
-		legacy = append(legacy, paths...)
-		mu.Unlock()
-	}, nil)
-	rec := &recordingSender{t0: time.Now()}
-	m.SetReportSender(rec.send)
-	sub, err := m.Subscribe(defaultArgs())
-	if err != nil {
-		t.Fatalf("Subscribe: %v", err)
-	}
-	sub.TouchLastReport(rec.t0)
-	m.OnAttributeChanged(mkPath(1, 0x0006, 0x0000))
-	rec.tick(m, 2*time.Second)
-	if got := rec.take(); len(got) != 0 {
-		t.Fatalf("the sender got %+v; a manager with a deprecated hook reports through it", got)
-	}
-	mu.Lock()
-	defer mu.Unlock()
-	if len(legacy) != 1 {
-		t.Fatalf("deprecated Reporter got %v, want the changed path", legacy)
-	}
-}
-
 func TestDetachedSenderDrainsNothing(t *testing.T) {
 	t.Parallel()
 	var logs bytes.Buffer
 	logger := slog.New(slog.NewTextHandler(&logs, &slog.HandlerOptions{Level: slog.LevelError}))
-	m := subscription.NewManager(subscription.Config{}, nil, logger)
+	m := subscription.NewManager(subscription.Config{}, logger)
 	rec := &recordingSender{t0: time.Now()}
 	m.SetReportSender(rec.send)
 	sub, err := m.Subscribe(defaultArgs())

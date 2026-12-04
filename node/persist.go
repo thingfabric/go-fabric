@@ -110,89 +110,13 @@ func NewEndpointState(st store.Settings, logger *slog.Logger) EndpointState {
 	return persisted{st: st, logger: logger}
 }
 
-// EndpointPersistence is the endpoint-level stack state the facade keeps
-// for its own assembler: a bridged endpoint's scene table (under
-// "scenes.<key>") and the per-endpoint NodeLabel a commissioner wrote
-// (under "bridged_node_label.<key>"), each keyed by the endpoint's stable
-// key's String(). A host restores a label by setting its endpoint.Spec's
-// NodeLabel from [EndpointPersistence.NodeLabel] before assembling.
-//
-// Deprecated: use [EndpointState], whose saves and loads report the
-// store's error. Removable in v0.25.0.
-type EndpointPersistence interface {
-	endpoint.ScenesStore //nolint:staticcheck // the deprecated port keeps its deprecated shape
-	// OnNodeLabelWritten persists a commissioner-written NodeLabel of the
-	// bridged endpoint under key.
-	OnNodeLabelWritten(key device.SourceKey, label string)
-	// NodeLabel is the label persisted for key, "" for none.
-	NodeLabel(ctx context.Context, key device.SourceKey) string
-}
-
-// NewEndpointPersistence returns the facade's [EndpointPersistence] over
-// st's settings table — the keys the node uses. st must hold the store
-// schema (store.Apply); a nil logger is slog.Default().
-//
-// Deprecated: use [NewEndpointState]. Removable in v0.25.0.
-func NewEndpointPersistence(st store.Settings, logger *slog.Logger) EndpointPersistence {
-	return legacyEndpoints{NewEndpointState(st, logger)}
-}
-
-// legacyEndpoints is an [EndpointState] seen through the deprecated
-// [EndpointPersistence]: its hooks cannot report an error, so a refused
-// save is the state's to log, and a refused load reads as none.
-type legacyEndpoints struct{ s EndpointState }
-
-func (l legacyEndpoints) OnNodeLabelWritten(key device.SourceKey, label string) {
-	_ = l.s.SaveNodeLabel(context.Background(), key, label)
-}
-
-func (l legacyEndpoints) NodeLabel(ctx context.Context, key device.SourceKey) string {
-	label, _ := l.s.LoadNodeLabel(ctx, key)
-	return label
-}
-
-func (l legacyEndpoints) LoadScenes(key device.SourceKey) []byte {
-	table, _ := l.s.LoadScenes(context.Background(), key)
-	return table
-}
-
-func (l legacyEndpoints) SaveScenes(key device.SourceKey, table []byte) {
-	_ = l.s.SaveScenes(context.Background(), key, table)
-}
-
 // endpointState is the endpoint-level persistence the node's assembler
-// and Aggregator use: EndpointState, else the deprecated
-// EndpointPersistence adapted, else own.
+// and Aggregator use: EndpointState, else own.
 func (c *Config) endpointState(own persisted) EndpointState {
-	switch {
-	case c.EndpointState != nil:
+	if c.EndpointState != nil {
 		return c.EndpointState
-	case c.EndpointPersistence != nil:
-		return hostEndpoints{c.EndpointPersistence}
 	}
 	return own
-}
-
-// hostEndpoints is a host's deprecated [EndpointPersistence] seen as an
-// [EndpointState]: its hooks cannot refuse, so a save never fails.
-type hostEndpoints struct{ p EndpointPersistence }
-
-func (h hostEndpoints) SaveNodeLabel(_ context.Context, key device.SourceKey, label string) error {
-	h.p.OnNodeLabelWritten(key, label)
-	return nil
-}
-
-func (h hostEndpoints) LoadNodeLabel(ctx context.Context, key device.SourceKey) (string, error) {
-	return h.p.NodeLabel(ctx, key), nil
-}
-
-func (h hostEndpoints) LoadScenes(_ context.Context, key device.SourceKey) ([]byte, error) {
-	return h.p.LoadScenes(key), nil
-}
-
-func (h hostEndpoints) SaveScenes(_ context.Context, key device.SourceKey, table []byte) error {
-	h.p.SaveScenes(key, table)
-	return nil
 }
 
 // keyString is the settings-key suffix of a stable key, false for nil.

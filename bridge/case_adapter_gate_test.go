@@ -47,7 +47,7 @@ func TestCaseAdapter_UnknownFabricSigma1_AnswersNoSharedTrustRoots(t *testing.T)
 	a, initiator, responder := pairedCaseAdapter(t)
 	responder.SetIdentityResolver(missingFabricResolver{})
 	fired := false
-	a.SetOnSessionEstablished(func(sigma.SessionKeys, uint16) error { fired = true; return nil })
+	a.SetOnEstablished(func(sigma.Established) error { fired = true; return nil })
 
 	sigma1Bytes, err := initiator.GenerateSigma1()
 	if err != nil {
@@ -106,7 +106,7 @@ func TestHandleCase_ErrorMapsToSecureChannelStatusCode(t *testing.T) {
 				b, nw := newStartedBridgeNet(t)
 				peer := memPeer(t, nw)
 				src := peer.UDPAddr()
-				b.AttachCaseHandler(erroringCaseHandler{err: tc.err})
+				b.attachCaseHandler(erroringCaseHandler{err: tc.err})
 
 				_ = b.dispatchSecureChannel(src, scHdr(), scProto(mrp.SCOpcodeSigma1, 9, false, 0), []byte{0x15, 0x18})
 
@@ -140,7 +140,7 @@ func TestCaseAdapter_Sigma1ReplayDoesNotReopenTheEstablishedGate(t *testing.T) {
 	t.Parallel()
 	a, initiator, responder := pairedCaseAdapter(t)
 	calls := 0
-	a.SetOnSessionEstablished(func(sigma.SessionKeys, uint16) error { calls++; return nil })
+	a.SetOnEstablished(func(sigma.Established) error { calls++; return nil })
 
 	sigma1Bytes, err := initiator.GenerateSigma1()
 	if err != nil {
@@ -213,7 +213,7 @@ func TestCaseAdapter_SecondResumeWithFreshSessionIDFiresOnEstablished(t *testing
 
 	a := NewCaseAdapter(responder)
 	var seenIDs []uint16
-	a.SetOnSessionEstablished(func(sigma.SessionKeys, uint16) error {
+	a.SetOnEstablished(func(sigma.Established) error {
 		seenIDs = append(seenIDs, responder.SessionID())
 		return nil
 	})
@@ -250,7 +250,7 @@ func TestCaseAdapter_SecondResumeWithSameSessionIDDoesNotRefire(t *testing.T) {
 
 	a := NewCaseAdapter(responder)
 	calls := 0
-	a.SetOnSessionEstablished(func(sigma.SessionKeys, uint16) error { calls++; return nil })
+	a.SetOnEstablished(func(sigma.Established) error { calls++; return nil })
 	for round := 1; round <= 2; round++ {
 		if _, _, err := a.ProcessSigma1(sigma1Bytes); err != nil {
 			t.Fatalf("ProcessSigma1 resume #%d: %v", round, err)

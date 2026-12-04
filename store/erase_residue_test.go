@@ -53,7 +53,7 @@ func TestStoreEraseLeavesNoResidue(t *testing.T) {
 				}
 			}
 			for i := range 300 {
-				if err := s.DeleteSetting(ctx, fmt.Sprintf("earlier.%d", i)); err != nil {
+				if err := s.DeleteSettings(ctx, fmt.Sprintf("earlier.%d", i)); err != nil {
 					t.Fatal(err)
 				}
 			}
@@ -99,7 +99,7 @@ func TestScrubLeavesNoResidue(t *testing.T) {
 		}
 	}
 	for i := range 300 {
-		if err := s.DeleteSetting(ctx, fmt.Sprintf("deleted.%d", i)); err != nil {
+		if err := s.DeleteSettings(ctx, fmt.Sprintf("deleted.%d", i)); err != nil {
 			t.Fatal(err)
 		}
 	}

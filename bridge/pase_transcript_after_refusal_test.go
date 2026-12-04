@@ -68,7 +68,7 @@ func TestPaseRefusalEndsTheTranscript(t *testing.T) {
 				if tc.provider {
 					b.AttachPaseHandlerProvider(func(HandshakeKey) PaseHandler { return a })
 				} else {
-					b.AttachPaseHandler(a)
+					b.attachPaseHandler(a)
 				}
 				const exchangeID = uint16(7)
 				if err := b.dispatchSecureChannel(loopbackSrc(), scHdr(), scProto(mrp.SCOpcodePBKDFParamRequest, exchangeID, false, 0), request); err != nil {

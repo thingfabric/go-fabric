@@ -3547,7 +3547,7 @@
         "bridge:TestCommissioningWindow_AdminFabric_ClearedOnRevoke",
         "bridge:TestCommissioningWindow_PaseSessionCloser_CalledOnRevokeEvenWhenClosed",
         "bridge:TestCommissioningWindow_RevokeOverPaseDefersTheClose",
-        "bridge:TestCommissioningWindow_RevokeExpiresTheFailSafe",
+        "bridge:TestCommissioningWindow_RevokeWindow_DisarmsFailSafe",
         "bridge:TestAdministratorCommissioningAttemptLimitParity"
       ],
       "missing": [
@@ -8967,7 +8967,7 @@
       "status": "partial",
       "go": [
         "im:TestEventLog_AppendMonotonic",
-        "im:TestEventLog_SetCounterPersistence_CeilingAheadOfHandedOutNumber",
+        "im:TestEventLog_SetCeilingPersistence_CeilingAheadOfHandedOutNumber",
         "im:TestVolatileEventStore",
         "im:TestVolatileEventStoreNumbering",
         "im:TestVolatileEventStoreClear"

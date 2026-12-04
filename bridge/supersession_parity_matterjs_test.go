@@ -72,7 +72,7 @@ func TestServerSubscriptionSupersessionReporter(t *testing.T) {
 			}
 			return closed, true
 		}))
-		m := subscription.NewManager(subscription.Config{}, nil, nil)
+		m := subscription.NewManager(subscription.Config{}, nil)
 		b.AttachSubscriptionManager(m)
 		sub, err := m.Subscribe(subscription.SubscribeArgs{
 			FabricIndex: 1, PeerNodeID: 0xBBBB4444, SessionID: former,

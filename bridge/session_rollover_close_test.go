@@ -77,8 +77,8 @@ func TestRolloverCloseFlushesTheSessionsSubscriptions(t *testing.T) {
 		b := newStartedBridge(t)
 		reg := &fakeSessionRegistry{}
 		b.AttachSessionRegistry(reg)
-		mgr := subscription.NewManager(subscription.Config{}, nil, nil)
-		b.AttachSubscriptionManager(mgr)
+		mgr := subscription.NewManager(subscription.Config{}, nil)
+		attachSpied(b, mgr)
 		const sid, otherSID uint16 = 7, 8
 		path := im.ConcreteAttributePath{HasEndpoint: true, HasCluster: true, HasAttribute: true, Endpoint: 0, Cluster: 0x0028, Attribute: 0x0005}
 		mine, err := mgr.Subscribe(subscription.SubscribeArgs{FabricIndex: 1, PeerNodeID: 0xA11, SessionID: sid, MaxIntervalCeiling: 60, AttributePaths: []im.ConcreteAttributePath{path}})
@@ -94,7 +94,7 @@ func TestRolloverCloseFlushesTheSessionsSubscriptions(t *testing.T) {
 			flushed []uint32
 			before  []uint16 // the registry's closes when the flush ran
 		)
-		mgr.SetFlushReporter(func(_ context.Context, sub *subscription.Subscription, _ []im.EventReport, paths []im.ConcreteAttributePath) { //nolint:staticcheck // the deprecated hook, held for its window (R2-P6-api-0508)
+		spyFlush(mgr, func(_ context.Context, sub *subscription.Subscription, _ []im.EventReport, paths []im.ConcreteAttributePath) {
 			mu.Lock()
 			defer mu.Unlock()
 			if len(paths) > 0 {

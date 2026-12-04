@@ -98,7 +98,6 @@ var floors = []packageFloor{
 	},
 	{pkg: "thingfabric.dev/go-fabric/cluster/valve", min: 98},
 	{pkg: "thingfabric.dev/go-fabric/cluster/wire", min: 94},
-	{pkg: "thingfabric.dev/go-fabric/commissioning", min: 88},
 	{pkg: "thingfabric.dev/go-fabric/conformance", min: 93},
 	{
 		pkg: "thingfabric.dev/go-fabric/controller",

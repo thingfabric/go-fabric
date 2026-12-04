@@ -39,7 +39,7 @@ func TestKeepSubscriptionsFalseTearsDownOnlyWithAFabric(t *testing.T) {
 					lookup.subject[sess] = tc.peer
 				}
 				b.AttachSessionLookup(lookup)
-				mgr := subscription.NewManager(subscription.Config{}, nil, nil)
+				mgr := subscription.NewManager(subscription.Config{}, nil)
 				b.AttachSubscriptionManager(mgr)
 				earlier, err := mgr.Subscribe(subscription.SubscribeArgs{FabricIndex: tc.fabric, PeerNodeID: tc.peer, SessionID: sess, MaxIntervalCeiling: 60, AttributePaths: []im.ConcreteAttributePath{path}})
 				if err != nil {

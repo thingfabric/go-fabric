@@ -485,17 +485,15 @@ func TestManagerStartUpBelowTargetFailsTheAppliedAttemptParity(t *testing.T) {
 	})
 }
 
-// TestManagerConsentRemovalKeepsALegacyApplyingUpdate (C-23, review M2):
-// an update the deprecated [Manager.OnStatusChange] moved to Applying, which
-// follows no attempt, is as far as an attempt that applies — the removal
-// of its consent no longer cancels it (SoftwareUpdateManager.ts:1700 at
-// db91886c reads the status the entry shows).
-func TestManagerConsentRemovalKeepsALegacyApplyingUpdate(t *testing.T) {
+// TestManagerConsentRemovalKeepsAnApplyingUpdate (C-23, review M2): an
+// update whose attempt applies is not cancelled by the removal of its
+// consent (SoftwareUpdateManager.ts:1700 at db91886c reads the status the
+// entry shows).
+func TestManagerConsentRemovalKeepsAnApplyingUpdate(t *testing.T) {
 	t.Parallel()
 	r := newManagerRig(t, nil)
 	r.queue(2, nil)
-	v := uint32(2)
-	r.m.OnStatusChange(testPeer, mattercore.OTAUpdateApplying, &v, 0) //nolint:staticcheck // the deprecated path under test
+	applying(t, r)
 	r.m.RemoveConsent(testPeer, 2)
 	if failed, _ := r.counts(); failed != 0 {
 		t.Errorf("%d updateFailed, want the applying update kept", failed)

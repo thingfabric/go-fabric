@@ -177,11 +177,8 @@ func maxScheduleTime(idle, active, threshold time.Duration, isActive bool, pad t
 // the original commissioner session, looked up via
 // [exchangeRouting.subTargets] (populated here on successful Subscribe).
 // Nothing else is to wire: a manager built with
-// subscription.NewManager(cfg, nil, logger) and attached here reports
-// everything (review II, R2-P6-api-0508, owner decision 138). A manager
-// the host wired with the deprecated hooks ([Bridge.SubscriptionReporter],
-// [Bridge.SubscriptionEventReporter], [Bridge.SubscriptionFlushReporter])
-// keeps reporting through them for the deprecation window.
+// subscription.NewManager(cfg, logger) and attached here reports
+// everything (review II, R2-P6-api-0508, owner decision 138).
 //
 // Pass nil to revert to noop. The initial ReportData is still built
 // and streamed in full — buildInitialReport runs off the dispatcher and
@@ -254,7 +251,7 @@ func (b *Bridge) AttachSubscriptionManager(m *subscription.Manager) {
 // sendSubscriptionReport is the bridge's [subscription.ReportSender]: a
 // flush goes out as the flush's one ReportData ([Bridge.reportSubscriptionFlush]),
 // a report with events as one ReportData of the events and the attribute
-// changes due with them ([Bridge.reportSubscriptionEvents]), anything else
+// changes due with them ([Bridge.reportEventsWith]), anything else
 // as an attribute report, empty for a keep-alive
 // ([Bridge.reportSubscription]). It sends a pass whose data is all filtered
 // for the subscriber empty and counts it (owner decision 169), so its
@@ -353,61 +350,6 @@ type subTarget struct {
 	abort <-chan struct{}
 }
 
-// SubscriptionReporter returns the [subscription.Reporter] closure the
-// daemon plugs into [subscription.NewManager]. The closure looks up
-// the per-subscription [subTarget], reads the dirty paths through the
-// dispatcher, and ships a fresh ReportData over the same session.
-//
-// Reliability: when the bridge has an outbound MRP tracker wired
-// (the standard daemon path), each ReportData is shipped with
-// NeedsAck=true and registered with the tracker — the ACK pump
-// retransmits until the peer ACKs or the retransmit cap fires.
-// On cap exhaustion the [Bridge.releaseReportCounter] callback reaps
-// the dead subscription so the manager stops emitting against a
-// vanished peer. Replay after a peer reconnect relies on the
-// manager's dirty-flag re-emission rather than a side replay buffer
-// — every attribute change re-marks the path dirty, so the next
-// healthy tick ships a fresh ReportData.
-//
-// Deprecated: [Bridge.AttachSubscriptionManager] installs the bridge's
-// [subscription.ReportSender] itself; pass nil as
-// [subscription.NewManager]'s reporter. Removable in v0.25.0.
-func (b *Bridge) SubscriptionReporter() subscription.Reporter {
-	return b.reportSubscription
-}
-
-// SubscriptionEventReporter is the symmetrical hook for ongoing
-// EVENT reports. The daemon wires this via
-// [subscription.Manager.SetEventReporter] so a cluster-server-fired
-// event lands on every subscription whose EventPaths cover the
-// (endpoint, cluster, event) triple.
-//
-// The closure encodes the events under the same per-subscription
-// [subTarget] used for attribute reports, and takes the attribute changes
-// that are due with them ([subscription.Subscription.TakeDuePaths]): one
-// ReportData carries both ([Bridge.reportSubscriptionEvents]).
-//
-// Deprecated: [Bridge.AttachSubscriptionManager] installs the bridge's
-// [subscription.ReportSender] itself, which reports events too. Removable in
-// v0.25.0.
-func (b *Bridge) SubscriptionEventReporter() subscription.EventReporter {
-	return b.reportSubscriptionEvents
-}
-
-// SubscriptionFlushReporter is the hook for the flush before a fabric
-// leaves. The daemon wires it via [subscription.Manager.SetFlushReporter]
-// beside the other two; [subscription.Manager.FlushFabric] hands it what
-// one subscription owes — events and attributes together — and it ships
-// them as one ReportData and waits for the peer's answer
-// ([Bridge.reportSubscriptionFlush]).
-//
-// Deprecated: [Bridge.AttachSubscriptionManager] installs the bridge's
-// [subscription.ReportSender] itself, which reports the flush too.
-// Removable in v0.25.0.
-func (b *Bridge) SubscriptionFlushReporter() subscription.FlushReporter {
-	return b.reportSubscriptionFlush
-}
-
 // subscriptionTargetOf returns the routing target captured for sub at
 // Subscribe time; false when sub has none (never routed, or reaped).
 func (b *Bridge) subscriptionTargetOf(sub *subscription.Subscription) (subTarget, bool) {
@@ -461,13 +403,6 @@ func (b *Bridge) eventReadAuthorizer(dispatcher im.Dispatcher, fabricIndex uint8
 func (b *Bridge) authorizedEventReports(ctx context.Context, target subTarget, events []im.EventReport) []im.EventReport {
 	auth := b.eventReadAuthorizer(b.Dispatcher(), target.fabricIndex, target.pase, target.subjectNodeID, target.subjectCATs)
 	return im.AuthorizeEventReports(ctx, auth, events)
-}
-
-// reportSubscriptionEvents is the deprecated [subscription.EventReporter]
-// over [Bridge.reportEventsWith]: it takes the attribute changes due with
-// the events from the subscription ([subscription.Subscription.TakeDuePaths]).
-func (b *Bridge) reportSubscriptionEvents(ctx context.Context, sub *subscription.Subscription, events []im.EventReport) {
-	b.reportEventsWith(ctx, sub, events, sub.TakeDuePaths) //nolint:staticcheck // the deprecated hook, held for its window (R2-P6-api-0508)
 }
 
 // reportEventsWith assembles + ships the ReportData of a report of sub

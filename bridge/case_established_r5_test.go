@@ -104,63 +104,6 @@ func TestCaseEstablishedIsTheStepsOwnSession(t *testing.T) {
 	}
 }
 
-// TestCaseSessionEstablishedFedFromTheValue: the deprecated callback keeps
-// working; its keys and peer session id are the step's own (R5-sec-5102).
-func TestCaseSessionEstablishedFedFromTheValue(t *testing.T) {
-	t.Parallel()
-	ipk := newCaseTestIPK(t)
-	initiator := sigma.NewInitiator(newCaseTestIdentity(t, 0xAAAA, 1, ipk), caseTestVerifier{}, 0x1001, [32]byte{0xDE, 0xAD, 0xBE, 0xEF})
-	a := NewCaseAdapter(sigma.NewResponder(newCaseTestIdentity(t, 0xBBBB, 1, ipk), caseTestVerifier{}, 0x2001))
-	type call struct {
-		keys sigma.SessionKeys
-		peer uint16
-	}
-	var calls []call
-	a.SetOnSessionEstablished(func(keys sigma.SessionKeys, peerSessionID uint16) error {
-		calls = append(calls, call{keys, peerSessionID})
-		return nil
-	})
-	s1, err := initiator.GenerateSigma1()
-	if err != nil {
-		t.Fatal(err)
-	}
-	_, s2, err := a.ProcessSigma1(s1)
-	if err != nil {
-		t.Fatal(err)
-	}
-	s3, err := initiator.ProcessSigma2Bytes(s2)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, _, err := a.ProcessSigma3(s3); err != nil {
-		t.Fatal(err)
-	}
-	res, _ := initiator.Result()
-	if len(calls) != 1 || calls[0].keys != res.Keys || calls[0].peer != 0x1001 {
-		t.Fatalf("calls %d (peer session %v); want one with the handshake's keys and 0x1001", len(calls), calls)
-	}
-	// A callback of the new setter takes precedence.
-	var value int
-	a.SetOnEstablished(func(sigma.Established) error { value++; return nil })
-	a.SetResponder(sigma.NewResponder(newCaseTestIdentity(t, 0xBBBB, 1, ipk), caseTestVerifier{}, 0x2002))
-	initiator = sigma.NewInitiator(newCaseTestIdentity(t, 0xAAAA, 1, ipk), caseTestVerifier{}, 0x1003, [32]byte{0x01})
-	if s1, err = initiator.GenerateSigma1(); err != nil {
-		t.Fatal(err)
-	}
-	if _, s2, err = a.ProcessSigma1(s1); err != nil {
-		t.Fatal(err)
-	}
-	if s3, err = initiator.ProcessSigma2Bytes(s2); err != nil {
-		t.Fatal(err)
-	}
-	if _, _, err := a.ProcessSigma3(s3); err != nil {
-		t.Fatal(err)
-	}
-	if len(calls) != 1 || value != 1 {
-		t.Fatalf("deprecated callback ran %d times, the new one %d; want 1 and 1", len(calls), value)
-	}
-}
-
 // TestResumeAwaitsItsOwnInstalledSession (R5-sec-5103): two resumes on one
 // adapter, the second accepted inside the first's established-callback and
 // settled by the router between the first's step and the first's
@@ -185,7 +128,7 @@ func TestResumeAwaitsItsOwnInstalledSession(t *testing.T) {
 		var out2 []byte
 		var err2 error
 		calls := 0
-		a.SetOnSessionEstablished(func(sigma.SessionKeys, uint16) error {
+		a.SetOnEstablished(func(sigma.Established) error {
 			calls++
 			if calls == 1 {
 				op2, out2, err2 = processSigma1With(a, second, step2)

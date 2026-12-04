@@ -33,23 +33,6 @@ type FailSafeChecker interface {
 	FailSafeArmed() bool
 }
 
-// FailSafeArmer was the hook CommissioningWindow armed the fail-safe
-// through when a window opened. A window arms no fail-safe any more (owner
-// decision 47; matter.js AdministratorCommissioningServer.ts
-// openCommissioningWindow starts the window only, at db021da0) — the
-// commissioner's ArmFailSafe or the 60 s arm of its PASE session does — so
-// the window never calls ArmFailSafeFor; [CommissioningWindow.SetFailSafeArmer]
-// keeps wiring an armer that is a [FailSafeExpirer] as one.
-//
-// Deprecated: nothing in the module arms a fail-safe through it. There is
-// no replacement: the fail-safe comes with the commissioner's ArmFailSafe
-// (or the arm of its PASE session); what a window still needs of
-// GeneralCommissioning is a [FailSafeExpirer]. Removable in v0.25.0
-// (review II, owner decision 47).
-type FailSafeArmer interface {
-	ArmFailSafeFor(ctx context.Context, seconds uint32, fabricIndex uint8) error
-}
-
 // FailSafeExpirer is what RevokeCommissioning expires the fail-safe
 // through (Matter §11.19.8.3 step 1): the fail-safe armed over the PASE
 // session, with the rollback its timeout runs; one an administrator armed
@@ -252,19 +235,6 @@ func (w *CommissioningWindow) SetFailSafeChecker(c FailSafeChecker) {
 	w.mu.Lock()
 	w.failSafeChecker = c
 	w.mu.Unlock()
-}
-
-// SetFailSafeArmer wires a as the window's [FailSafeExpirer] when it is
-// one (core.GeneralCommissioning is), and clears it otherwise; the window
-// arms no fail-safe (owner decision 47). [CommissioningWindow.SetFailSafeExpirer]
-// is the direct wiring.
-//
-// Deprecated: the window arms no fail-safe, so there is nothing to wire an
-// armer for; use [CommissioningWindow.SetFailSafeExpirer] for the expirer
-// it wires. Removable in v0.25.0 (review II, owner decision 47).
-func (w *CommissioningWindow) SetFailSafeArmer(a FailSafeArmer) {
-	e, _ := a.(FailSafeExpirer)
-	w.SetFailSafeExpirer(e)
 }
 
 // SetFailSafeExpirer wires (or clears, when nil) what RevokeWindow

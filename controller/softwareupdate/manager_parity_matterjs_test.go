@@ -6,6 +6,7 @@ package softwareupdate
 import (
 	"bytes"
 	"context"
+	"encoding/binary"
 	"log/slog"
 	"sync"
 	"testing"
@@ -100,15 +101,22 @@ func (r *managerRig) setNode(gone bool, edit func(*basicinfo.State)) {
 
 // queue adds the consent and the queued entry #storeConsent leaves for
 // an applicable node (SoftwareUpdateManager.ts:1590-1625 at db91886c),
-// without the queue run; with status, the entry is in progress with that
-// status at the current time, as the deprecated OnStatusChange leaves it.
+// without the queue run; with status, the entry is in progress following
+// an answered attempt that offers target and reports status at the current
+// time, as matter.js's cases set su.internal.updateQueue directly.
 func (r *managerRig) queue(target uint32, status *Status) *queueEntry {
 	t := Target{VendorID: 0xFFF1, ProductID: 0x8001, TargetSoftwareVersion: target}
 	e := &queueEntry{Target: t, peer: testPeer, phase: &updatePhase{state: phaseQueued}}
-	if status != nil {
-		e.phase = &updatePhase{state: phaseProgress, legacy: &legacyProgress{status: *status, since: r.clock.Now()}}
-	}
 	r.m.mu.Lock()
+	if status != nil {
+		a := r.m.attempts.Begin(testOTAPeer)
+		if err := r.m.attempts.MakeOffer(a, binary.BigEndian.AppendUint64(nil, lastUpdateToken.Add(1)), target); err != nil {
+			panic(err)
+		}
+		r.m.attempts.AnswerAttempt(a)
+		r.m.attempts.SetStatus(a, *status, 0)
+		e.phase = &updatePhase{state: phaseProgress, attempt: a}
+	}
 	r.m.consents[testPeer] = &consent{Target: t, peer: testPeer}
 	r.m.queue = append(r.m.queue, e)
 	r.m.mu.Unlock()
@@ -129,8 +137,8 @@ func statusPtr(s Status) *Status { return &s }
 func TestManagerCancelledResetsForRetryParity(t *testing.T) {
 	t.Parallel()
 	r := newManagerRig(t, nil)
-	r.queue(2, statusPtr(mattercore.OTAUpdateDownloading))
-	r.m.OnStatusChange(testPeer, mattercore.OTAUpdateCancelled, nil, 0)
+	e := r.queue(2, statusPtr(mattercore.OTAUpdateDownloading))
+	providerPorts{r.m}.ReportAttemptStatus(e.phase.attempt, mattercore.OTAUpdateCancelled)
 	q := r.m.QueuedUpdates()
 	if len(q) != 1 || q[0].Status != PendingQueued || q[0].LastProgressStatus == nil || *q[0].LastProgressStatus != mattercore.OTAUpdateUnknown {
 		t.Fatalf("queue %+v, want one queued entry with status Unknown", q)
@@ -148,8 +156,10 @@ func TestManagerStalledAfterApplyDelayParity(t *testing.T) {
 	t.Parallel()
 	r := newManagerRig(t, nil)
 	r.queue(2, nil)
-	v := uint32(2)
-	r.m.OnStatusChange(testPeer, mattercore.OTAUpdateApplying, &v, 30*time.Minute)
+	a := deliverOffer(t, r, 2)
+	if !(providerPorts{r.m}).ApplyUpdate(context.Background(), testOTAPeer, a.Token(), 2, 30*time.Minute) {
+		t.Fatal("the apply was refused")
+	}
 	statusOf := func() PendingStatus {
 		q := r.m.QueuedUpdates()
 		if len(q) == 0 {
@@ -187,7 +197,9 @@ func TestManagerApplyFailureOnStartUpParity(t *testing.T) {
 // provider took the restart's QueryImage on is suppressed; one on another
 // session is not; the suppression is consumed either way —
 // OtaTest.ts:2593-2682 and :2684-2770, suppressNextStartUp (:1239) and
-// #onSoftwareVersionChanged (:778-800).
+// #onSoftwareVersionChanged (:778-800). The suppression is recorded as the
+// admission of a restart query records it (provider.go AdmitQuery); that
+// half is TestManagerRestartQuerySuppressesOnlyAQueuedUpdateParity.
 func TestManagerSuppressNextStartUpParity(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
@@ -205,7 +217,9 @@ func TestManagerSuppressNextStartUpParity(t *testing.T) {
 				c.SessionID = func(p Peer) (uint16, bool) { return tc.session, p == testPeer }
 			})
 			r.queue(2, statusPtr(tc.status))
-			r.m.SuppressNextStartUp(testPeer, tc.suppress)
+			r.m.mu.Lock()
+			r.m.startUpSuppress[testPeer] = tc.suppress
+			r.m.mu.Unlock()
 			r.m.onSoftwareVersionChanged(testPeer, 1, true)
 			if failed, _ := r.counts(); failed != tc.wantFailed {
 				t.Errorf("%d updateFailed, want %d", failed, tc.wantFailed)
@@ -240,7 +254,7 @@ func TestManagerAppliedUpdateAfterResubscriptionParity(t *testing.T) {
 	}{
 		{"fails with the previous version (apply delay none)", mattercore.OTAUpdateApplying, 2, 0, 4 * time.Minute, 1},
 		{"fails with the previous version (apply delay 2 min)", mattercore.OTAUpdateApplying, 2, 2 * time.Minute, 6 * time.Minute, 1},
-		{"keeps at or above the target version", mattercore.OTAUpdateApplying, 0, 0, 4 * time.Minute, 0},
+		{"keeps at or above the target version", mattercore.OTAUpdateApplying, 1, 0, 4 * time.Minute, 0},
 		{"keeps before its restart deadline", mattercore.OTAUpdateApplying, 2, 0, 0, 0},
 		{"keeps during its apply delay", mattercore.OTAUpdateApplying, 2, 30 * time.Minute, 4 * time.Minute, 0},
 		{"keeps an update that waits for its apply", mattercore.OTAUpdateWaitForApply, 2, 0, 6 * time.Minute, 0},
@@ -249,8 +263,14 @@ func TestManagerAppliedUpdateAfterResubscriptionParity(t *testing.T) {
 			t.Parallel()
 			r := newManagerRig(t, nil)
 			r.queue(tc.target, nil)
-			v := tc.target
-			r.m.OnStatusChange(testPeer, tc.status, &v, tc.applyDelay)
+			a := deliverOffer(t, r, tc.target)
+			if tc.status == mattercore.OTAUpdateApplying {
+				if !(providerPorts{r.m}).ApplyUpdate(context.Background(), testOTAPeer, a.Token(), tc.target, tc.applyDelay) {
+					t.Fatal("the apply was refused")
+				}
+			} else {
+				providerPorts{r.m}.ReportAttemptStatus(a, tc.status)
+			}
 			r.clock.Advance(tc.after)
 			r.m.subscribedAfterApply(testPeer, 1)
 			failed, _ := r.counts()

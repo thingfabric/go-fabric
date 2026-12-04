@@ -16,7 +16,6 @@ import (
 	"testing"
 	"time"
 
-	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/secure/channel"
 )
@@ -276,9 +275,8 @@ func TestSessionViews(t *testing.T) {
 	})
 	t.Run("SessionManager.handlePeerLoss() sees both sessions", func(t *testing.T) {
 		t.Parallel()
-		m, clk, establishing, established := sessionViews(t)
-		clk.Advance(time.Millisecond)
-		m.ClosePeerLostSince(sessionManagerFabric, establishingPeer, clock.MonotonicOf(clk))
+		m, _, establishing, established := sessionViews(t)
+		m.ClosePeerLostBefore(sessionManagerFabric, establishingPeer, m.RegistrationCount())
 		expect(t, gone(m, establishing, established), establishing, established)
 	})
 	t.Run("SessionManager.getActiveSessionInformation() sees the established session", func(t *testing.T) {

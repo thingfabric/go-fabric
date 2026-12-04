@@ -304,7 +304,7 @@ func TestSubjectReadsNothingLeavesNoEntryForAClosedSubscription(t *testing.T) {
 		if err := b.Reassemble(t.Context()); err != nil {
 			t.Fatalf("Reassemble: %v", err)
 		}
-		m := subscription.NewManager(subscription.Config{}, nil, nil)
+		m := subscription.NewManager(subscription.Config{}, nil)
 		b.AttachSubscriptionManager(m)
 		sub, err := m.Subscribe(subscription.SubscribeArgs{
 			FabricIndex: 1, PeerNodeID: readsNothingSubject, SessionID: 0x20, MinIntervalFloor: 1, MaxIntervalCeiling: 60,

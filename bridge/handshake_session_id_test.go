@@ -108,7 +108,7 @@ func TestPASEContinuationsThatStartNoHandshakeAreDroppedOnTheSingleton(t *testin
 		var made atomic.Int32
 		factory := newVerifierFactory(t, &made)
 		a := NewPaseAdapterWithFactory(factory)
-		r.b.AttachPaseHandler(a)
+		r.b.attachPaseHandler(a)
 		peer := newPipelinePeer(t, r.b, r.net, 0xBAD0BAD0)
 		_ = peer.send(mrp.SCOpcodePake1, 0x4000, []byte{0x15, 0x18}, nil)
 		_ = peer.send(mrp.SCOpcodePake3, 0x4001, []byte{0x15, 0x18}, nil)

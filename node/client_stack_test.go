@@ -108,7 +108,7 @@ func TestClientStackStatesTheNodesSessionParameters(t *testing.T) {
 	site := tcpSite(t)
 	cp := newClientPair(t, site, func(cfg *node.Config) {
 		cfg.Sessions = &node.SessionIntervals{Idle: 900 * time.Millisecond, Active: 350 * time.Millisecond, ActiveThreshold: 5 * time.Second}
-		cfg.MaxPathsPerInvoke = 4
+		cfg.Limits.MaxPathsPerInvoke = 4
 		cfg.Network.TCP = node.TCPConfig{Outgoing: true}
 	}, withTCP)
 	udp := exchange.TransportUDP

@@ -93,14 +93,14 @@ func TestCASEResumeSecondSigma1FailsTheFirstWait(t *testing.T) {
 					responder.SetResumptionStore(&fakeResumptionStore{id: rid, secret: secret})
 					responder.SetSessionIDRenewer(func(uint16) (uint16, bool) { return uint16(next.Add(1)), true })
 					a := NewCaseAdapter(responder)
-					a.SetOnSessionEstablished(func(sigma.SessionKeys, uint16) error { return nil })
+					a.SetOnEstablished(func(sigma.Established) error { return nil })
 					a.setOnCompletion(rec.hook)
 					return a
 				}
 				if provided {
 					r.b.AttachCaseHandlerProvider(NewPerExchangeCaseProvider(adapter).Resolve)
 				} else {
-					r.b.AttachCaseHandler(adapter())
+					r.b.attachCaseHandler(adapter())
 				}
 				p := newPipelinePeer(t, r.b, r.net, 0xD00D)
 				if err := p.send(mrp.SCOpcodeSigma1, 0x0400, first, nil); err != nil {

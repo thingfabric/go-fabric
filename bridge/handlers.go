@@ -217,7 +217,7 @@ func (a *PaseAdapter) SetOnSessionEstablished(cb PaseSessionEstablished) {
 // ([PerExchangePaseProvider]: the 60 s exchange timeout, the reaper,
 // Forget, Reset) without a session established under that id, so the host
 // returns the id it staked for the handshake (operational
-// Manager.ReleaseID). matter.js reserves no id ahead of the session
+// Manager.ReleaseStake). matter.js reserves no id ahead of the session
 // (packages/protocol/src/session/SessionManager.ts:581-598 at db021da0);
 // an id staked for the PBKDFParamResponse goes back as soon as the
 // handshake can no longer finish. Pass nil to clear.
@@ -612,17 +612,16 @@ func (a *PaseAdapter) consumePake3(payload []byte) (cb PaseSessionEstablished, s
 type CaseAdapter struct {
 	// mu guards established, establishedSessionID, lastSigma2, stepPeer
 	// and responder.
-	mu            sync.RWMutex
-	responder     *sigma.Responder
-	onEstablished CaseSessionEstablished
+	mu        sync.RWMutex
+	responder *sigma.Responder
 	// onSession: see [CaseAdapter.SetOnEstablished].
 	onSession CaseEstablished
-	// established tracks whether onEstablished has fired for the
+	// established tracks whether onSession has fired for the
 	// current responder. Apple Home's MRP layer retransmits Sigma3
 	// when our Sigma3-Success StatusReport ACK is in-flight; the
 	// retransmit lands in `Responder.ProcessSigma3` which returns nil
 	// without re-deriving keys (idempotent path). Without this guard
-	// `onEstablished` would also fire on
+	// `onSession` would also fire on
 	// every retransmit — registering the SAME operational session
 	// multiple times in `OpenFromSigmaWithStake` and confusing Apple's
 	// session table. Reset on `SetResponder` so a fresh CASE
@@ -631,7 +630,7 @@ type CaseAdapter struct {
 	// responder's idempotent Sigma1 replay, which restarts nothing.
 	established bool
 	// establishedSessionID is the responder session id the last
-	// onEstablished registered. A resume that announces a different id
+	// onSession registered. A resume that announces a different id
 	// is a new session whose keys must be installed even though the
 	// gate is already closed (the responder takes a fresh id for a
 	// resume on a finished handshake, matter.js CaseServer.ts:173).
@@ -667,7 +666,7 @@ type CaseAdapter struct {
 	droppedForTest func(*sigma.Established)
 	// onCompletion, set by the host that installs its sessions
 	// establishing (node, through internal/bridgeseam), is told when the
-	// handshake of a session onEstablished installed completed or failed
+	// handshake of a session onSession installed completed or failed
 	// ([CaseAdapter.completeEstablishment]); nil installs established, and
 	// nothing is told.
 	onCompletion func(sessionID uint16, completed bool) bool
@@ -686,7 +685,7 @@ type CaseAdapter struct {
 }
 
 // setOnCompletion installs fn, the host's hook that completes or ends the
-// establishment of a session onEstablished installed (internal/bridgeseam
+// establishment of a session onSession installed (internal/bridgeseam
 // SetCaseEstablishmentCompletion).
 func (a *CaseAdapter) setOnCompletion(fn func(sessionID uint16, completed bool) bool) {
 	a.mu.Lock()
@@ -784,7 +783,7 @@ func (a *CaseAdapter) takeAwaitedResume(key HandshakeKey) (uint16, bool) {
 // a session established under that id — a failed Sigma1 or Sigma3 on an
 // adapter a [PerExchangeCaseProvider] manages, or the provider dropping
 // the adapter (the reaper, Forget, Reset) — so the host returns the id it
-// staked for the handshake (operational Manager.ReleaseID). matter.js
+// staked for the handshake (operational Manager.ReleaseStake). matter.js
 // reserves no id ahead of the session (packages/protocol/src/session/SessionManager.ts:581-598
 // at db021da0). A failed adapter leaves its provider at once, so the id
 // it returned is never announced again. Pass nil to clear.
@@ -857,25 +856,6 @@ func (a *CaseAdapter) handshakeFailed() {
 	a.releaseStakedID()
 	detach()
 }
-
-// CaseSessionEstablished fires after a successful Sigma3 verification.
-// keys are the derived I2R/R2I/AttestationChallenge bundle from
-// [sigma.Responder.SessionKeys]; peerSessionID is the
-// InitiatorSessionID the commissioner sent in Sigma1 — the bridge
-// stamps it into outbound Header.SessionID so the peer resolves the
-// session in its own table. Implementations typically hand both to
-// [operational.Manager.OpenFromSigmaWithStake].
-//
-// Both arguments are taken from the [sigma.Established] value of the step
-// that established the session.
-//
-// Deprecated: use [CaseEstablished] with [CaseAdapter.SetOnEstablished],
-// which hands over the whole session the step established. Everything
-// else a session needs — the peer's node id and CATs, the fabric — is
-// only reachable here by reading the responder back
-// ([CaseAdapter.SnapshotResponder]), and another Sigma1 may have renewed
-// it by then (review II, R5-sec-5101). Removable in v0.28.0.
-type CaseSessionEstablished func(keys sigma.SessionKeys, peerSessionID uint16) error
 
 // CaseEstablished fires once for every session a handshake of the adapter
 // establishes — by Sigma3, or by resumption — with that session as the
@@ -983,20 +963,6 @@ func (a *CaseAdapter) snapshotResponder() *sigma.Responder {
 	return a.responder
 }
 
-// SnapshotResponder is the public read-only accessor for the wrapped
-// responder.
-//
-// Its accessors describe the responder as it stands when they are read,
-// not the handshake a session-established callback runs for: a Sigma1
-// that arrives meanwhile — a resume is accepted on a responder that
-// finished its handshake — replaces the peer's node id, CATs, session ids
-// and keys, so a session built from them can carry one handshake's keys
-// under another's identity (review II, R5-sec-5101).
-//
-// Deprecated: install a session from the [sigma.Established] value
-// [CaseAdapter.SetOnEstablished]'s callback receives. Removable in v0.28.0.
-func (a *CaseAdapter) SnapshotResponder() *sigma.Responder { return a.snapshotResponder() }
-
 // PeerSessionParams returns the initiator's SessionParameters from the
 // Sigma1 the adapter's responder processed, or nil when it stated none or
 // no Sigma1 was processed yet. The bridge paces the Sigma2 /
@@ -1023,25 +989,9 @@ func (a *CaseAdapter) establishedSession() (uint16, bool) {
 	return a.establishedSessionID, a.established
 }
 
-// SetOnSessionEstablished installs a callback that fires after a
-// successful Sigma3 verification. Pass nil to clear. It may be called
-// while a handshake runs; the handshake reads the callback once, under the
-// adapter's lock (review II, R2-C2-conc-0402). A callback
-// [CaseAdapter.SetOnEstablished] installed takes precedence.
-//
-// Deprecated: use [CaseAdapter.SetOnEstablished] (see
-// [CaseSessionEstablished]). Removable in v0.28.0.
-func (a *CaseAdapter) SetOnSessionEstablished(cb CaseSessionEstablished) {
-	a.mu.Lock()
-	defer a.mu.Unlock()
-	a.onEstablished = cb
-}
-
 // SetOnEstablished installs the callback that installs every session a
 // handshake of the adapter establishes ([CaseEstablished]). Pass nil to
-// clear. It takes precedence over a callback
-// [CaseAdapter.SetOnSessionEstablished] installed. It may be called while
-// a handshake runs; the handshake reads the callback once, under the
+// clear. It may be called while a handshake runs; the handshake reads the callback once, under the
 // adapter's lock.
 func (a *CaseAdapter) SetOnEstablished(cb CaseEstablished) {
 	a.mu.Lock()
@@ -1050,23 +1000,11 @@ func (a *CaseAdapter) SetOnEstablished(cb CaseEstablished) {
 }
 
 // establishedCallbackLocked is the callback a step that established a
-// session runs: the [CaseEstablished] one, else the deprecated
-// [CaseSessionEstablished] one fed from the value; nil for none. Caller
-// holds a.mu.
+// session runs: the [CaseEstablished] one; nil for none. Caller holds
+// a.mu.
 func (a *CaseAdapter) establishedCallbackLocked() func(sigma.Established) error {
 	if a.onSession != nil {
 		return a.onSession
-	}
-	if old := a.onEstablished; old != nil {
-		// The deprecated callback is handed the keys and the peer's id
-		// alone; the value's secret is the adapter's own copy, dropped
-		// with it ([CaseAdapter.dropEstablished]). est shares its slice
-		// with the step's value.
-		return func(est sigma.Established) error {
-			err := old(est.Keys, est.PeerSessionID)
-			a.dropEstablished(&est)
-			return err
-		}
 	}
 	return nil
 }
@@ -1287,8 +1225,8 @@ func caseFailureProtocolCode(err error) uint16 {
 }
 
 // ProcessSigma3 hands the wire payload to [sigma.Responder.ProcessSigma3].
-// On success the optional [CaseAdapter.SetOnSessionEstablished]
-// callback fires with the derived [sigma.SessionKeys] and the
+// On success the optional [CaseAdapter.SetOnEstablished]
+// callback fires with the established session ([sigma.Established]) and the
 // adapter returns a Secure-Channel StatusReport(Success/Success)
 // for the caller to ship — Apple Home (and matter.js by extension)
 // only starts operational reads on the freshly-established CASE
@@ -1457,35 +1395,6 @@ func caseSigma3Refusal() []byte {
 // (if it ever sends 0x33 in error) falls back to a fresh Sigma1.
 func (a *CaseAdapter) ProcessSigma2Resume(_ []byte) (opcode uint8, respPayload []byte, err error) {
 	return 0, nil, errors.New("bridge: inbound Sigma2_Resume not supported (bridge is CASE responder)")
-}
-
-// MRPAckAdapter wraps an [mrp.AckTracker] in the [AckHandler] port.
-// Trivial passthrough — the MRP layer owns the obligation
-// bookkeeping; the adapter exists so the bridge can stay decoupled
-// from the concrete tracker type (tests substitute a fake).
-//
-// Deprecated: an AckTracker holds the acknowledgements this node owes,
-// which a peer's acknowledgement does not fulfil, so it is not an
-// [AckHandler]; [Bridge.AttachAckTracker] no longer wires one. There is
-// no replacement. Removable in v0.25.0.
-type MRPAckAdapter struct {
-	tracker *mrp.AckTracker
-}
-
-// NewMRPAckAdapter wraps t.
-//
-// Deprecated: see [MRPAckAdapter]. Removable in v0.25.0.
-func NewMRPAckAdapter(t *mrp.AckTracker) *MRPAckAdapter {
-	return &MRPAckAdapter{tracker: t}
-}
-
-// Discharge forwards to [mrp.AckTracker.Discharge]. initiator is the
-// LOCAL side's role on the exchange.
-func (a *MRPAckAdapter) Discharge(sessionID, exchangeID uint16, initiator bool) bool {
-	if a.tracker == nil {
-		return false
-	}
-	return a.tracker.Discharge(sessionID, exchangeID, initiator)
 }
 
 // OperationalSessionLookup wraps a session-lookup function from the

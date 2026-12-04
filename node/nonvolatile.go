@@ -40,7 +40,7 @@ const nonVolatileKeyRoot = "nonvolatile."
 
 // keptElsewhere are the nonvolatile writable attributes a store of their
 // own keeps already: the root's NodeLabel and Location (restoreRoot), a
-// bridged NodeLabel (OnNodeLabelWritten), Binding (bindingConfig),
+// bridged NodeLabel (EndpointState.SaveNodeLabel), Binding (bindingConfig),
 // UserLabel (buildLabels, persistUserLabels), GroupKeyMap and
 // DefaultOTAProviders (store), the Thermostat's Presets (a declared
 // PresetStore) and Schedules (written in an atomic write that a command

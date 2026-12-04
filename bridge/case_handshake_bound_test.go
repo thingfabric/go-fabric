@@ -27,7 +27,7 @@ func TestSigma1RecordsAreBounded(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		b := newStartedBridge(t)
-		b.AttachCaseHandler(&recordingCaseHandler{sigma1RespCode: mrp.SCOpcodeSigma2, sigma1Resp: []byte{0xDD}})
+		b.attachCaseHandler(&recordingCaseHandler{sigma1RespCode: mrp.SCOpcodeSigma2, sigma1Resp: []byte{0xDD}})
 		const extra = 8
 		for i := range maxCaseHandshakes + extra {
 			if err := b.dispatchSecureChannel(loopbackSrc(), sigma1From(uint64(0x1000+i)), scProto(mrp.SCOpcodeSigma1, 1, false, 0), distinctSigma1(i)); err != nil {
@@ -105,7 +105,7 @@ func TestSigma1WithoutHandshakeStateLeavesNoRecord(t *testing.T) {
 			inBubble(t, func(t *testing.T) {
 				b := newStartedBridge(t)
 				if tc.handler != nil {
-					b.AttachCaseHandler(tc.handler)
+					b.attachCaseHandler(tc.handler)
 				}
 				_ = b.dispatchSecureChannel(loopbackSrc(), scHdr(), scProto(mrp.SCOpcodeSigma1, 5, false, 0), []byte{0x01})
 				b.mu.RLock()
@@ -128,7 +128,7 @@ func TestSigma1ThatBeginsNothingTakesNoRecordsPlace(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		b := newStartedBridge(t)
 		begins := &recordingCaseHandler{sigma1RespCode: mrp.SCOpcodeSigma2, sigma1Resp: []byte{0xDD}}
-		b.AttachCaseHandler(begins)
+		b.attachCaseHandler(begins)
 		for i := range maxCaseHandshakes {
 			if err := b.dispatchSecureChannel(loopbackSrc(), sigma1From(uint64(0x1000+i)), scProto(mrp.SCOpcodeSigma1, 1, false, 0), distinctSigma1(i)); err != nil {
 				t.Fatalf("Sigma1 %d: %v", i, err)

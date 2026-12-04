@@ -205,3 +205,7 @@ func (r *Subscriptions) anyReadingLocked() bool {
 	}
 	return false
 }
+
+// DefaultSustainRetries is the default sustained schedule, for the
+// parity tests.
+func DefaultSustainRetries() RetrySchedule { return defaultSustainRetries }

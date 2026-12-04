@@ -602,7 +602,7 @@ func startResumeDeviceWith(t *testing.T, n *memnet.Network, st SubscriptionStore
 		}
 		return e.Session.PeerNodeID(), e.Session.PeerCATs(), true
 	}))
-	subs := subscription.NewManager(subscription.Config{TickInterval: 20 * time.Millisecond}, nil, nil)
+	subs := subscription.NewManager(subscription.Config{TickInterval: 20 * time.Millisecond}, nil)
 	br.AttachSubscriptionManager(subs)
 	sessions.SetOnSessionClose(subs.CloseSession)
 	br.AttachSessionRegistry(sessions)
@@ -770,7 +770,7 @@ func runRestartEndToEnd(t *testing.T, withMRP bool) {
 		br.AttachOperationalResolver(staticResolver{addr: ctrl.addr, calls: resolverCalls})
 	})
 	ctrl.setBridge(run2.addr(t))
-	if n := run2.br.FormerSubscriptionCount(); n != 1 {
+	if n := formerSubscriptionCount(run2.br); n != 1 {
 		t.Fatalf("former subscriptions after Start = %d, want 1", n)
 	}
 	if got := st.ids(); len(got) != 0 {
@@ -949,7 +949,7 @@ func TestSubscriptionResumption_DisabledRecordsNothing(t *testing.T) {
 			br.SetSubscriptionPersistence(false)
 			socket = useOwnedSocketOn(t, br, nw)
 		})
-		if run1.br.SubscriptionPersistenceEnabled() {
+		if subscriptionPersistenceEnabled(run1.br) {
 			t.Fatal("switch did not take")
 		}
 		ctrl.setBridge(run1.addr(t))
@@ -1053,4 +1053,20 @@ func TestSubscriptionResumption_SilentPeerStopsThatPeersLoop(t *testing.T) {
 			t.Fatalf("active=%d stored=%v, want nothing", dev.subs.Active(), st.ids())
 		}
 	})
+}
+
+// subscriptionPersistenceEnabled reports the switch
+// [Bridge.SetSubscriptionPersistence] sets.
+func subscriptionPersistenceEnabled(b *Bridge) bool {
+	b.resumption.mu.Lock()
+	defer b.resumption.mu.Unlock()
+	return !b.resumption.disabled
+}
+
+// formerSubscriptionCount reports how many subscriptions of the previous
+// run wait for [Bridge.ReestablishFormerSubscriptions].
+func formerSubscriptionCount(b *Bridge) int {
+	b.resumption.mu.Lock()
+	defer b.resumption.mu.Unlock()
+	return len(b.resumption.former)
 }

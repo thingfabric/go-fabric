@@ -29,7 +29,7 @@
 // configuration, not a port: the zero value is TCP off and the bridge
 // behaves exactly as without it.
 //
-// BLE: with [Config].BLE (the host's contract.BLEPeripheral) the bridge
+// BLE: with [Config].GATT (the host's contract.GATTPeripheral) the bridge
 // serves the Matter GATT service between [Bridge.StartBLE] and
 // [Bridge.StopBLE] ([Bridge.WithdrawBLE] ends only the advertisement),
 // one central at a time, each central's BTP session
@@ -38,7 +38,7 @@
 // kept when its last session goes (matter.js closes only a TCP channel
 // then) — and advertises the commissioning window on matter.js's
 // schedule (ble.go). Whoever announces the window drives it; the node
-// facade does so for an uncommissioned node only. A nil Config.BLE never
+// facade does so for an uncommissioned node only. A nil Config.GATT never
 // touches a radio, and StartBLE refuses.
 //
 // # Bring-up sequence
@@ -218,8 +218,7 @@
 //     initiator, and re-sends the priming report. A skipped piece drops
 //     every former subscription; the controllers then recover through
 //     their liveness timeout, as without a store. The bridge's own
-//     initiator serves this re-establishment (docs/adr/0008) and, until
-//     their removal, the deprecated ConnectPeer and ConnectOtaProvider; a
+//     initiator serves this re-establishment (docs/adr/0008) alone; a
 //     node establishes every other peer session on its client stack and
 //     reuses this bridge's live ones through [Bridge.LivePeerSession],
 //     which never starts a handshake (docs/adr/0032).
@@ -364,21 +363,12 @@ type Config struct {
 	// record for both roles. The zero value is TCP off. See [TCPConfig].
 	TCP TCPConfig
 
-	// BLE is the host's Bluetooth LE peripheral, on which the bridge
+	// GATT is the host's Bluetooth LE peripheral, on which the bridge
 	// serves BTP and advertises a commissioning window between
 	// [Bridge.StartBLE] and [Bridge.StopBLE] — matter.js `network.ble`
 	// (NetworkServer.ts:28-34 at db91886c) with the platform's peripheral
-	// installed. nil is no BLE: the bridge never touches a radio.
-	//
-	// Deprecated: set GATT, whose service registration [Bridge.StartBLE]
-	// answers before it advertises; removable in v0.25.0.
-	// BLE keeps its meaning while GATT is nil; both set fail [New].
-	BLE contract.BLEPeripheral //nolint:staticcheck // the deprecated port, kept for its window
-
-	// GATT is the host's Bluetooth LE peripheral, on which the bridge
-	// serves BTP and advertises a commissioning window between
-	// [Bridge.StartBLE] and [Bridge.StopBLE]. nil (with BLE nil) is no
-	// BLE: the bridge never touches a radio.
+	// installed. Its service registration [Bridge.StartBLE] answers before
+	// it advertises. nil is no BLE: the bridge never touches a radio.
 	GATT contract.GATTPeripheral
 
 	// AdvertiseTimeout caps the per-call timeout for mDNS publish /
@@ -656,8 +646,7 @@ type Bridge struct {
 	// for the oldest to lose its place past [maxCaseHandshakes]; guarded
 	// by mu.
 	sigma1Seq uint64
-	// caseHandlerGen counts the singleton CASE handlers attached
-	// ([Bridge.AttachCaseHandler]): a Sigma1 judged across a swap is told
+	// caseHandlerGen counts the singleton CASE handlers attached: a Sigma1 judged across a swap is told
 	// from one the current handler judged ([Bridge.handleSigma1]); guarded
 	// by mu.
 	caseHandlerGen uint64
@@ -977,7 +966,7 @@ type Bridge struct {
 	tcpListener  *tcp.Listener
 	tcpServeDone chan struct{}
 
-	// ble is the BLE side while the bridge is on the radio of Config.BLE
+	// ble is the BLE side while the bridge is on the radio of Config.GATT
 	// (ble.go).
 	ble bleRuntime
 
@@ -1028,9 +1017,6 @@ func New(snap Snapshotter, advertiser mdns.Advertiser, cfg Config, logger *slog.
 	}
 	if cfg.TCP.MaxInboundConnections < 0 {
 		return nil, fmt.Errorf("bridge: TCP.MaxInboundConnections %d is negative", cfg.TCP.MaxInboundConnections)
-	}
-	if cfg.GATT != nil && cfg.BLE != nil { //nolint:staticcheck // the deprecated port is still honoured
-		return nil, errors.New("bridge: Config takes GATT or the deprecated BLE, not both")
 	}
 	if cfg.AdvertiseTimeout == 0 {
 		cfg.AdvertiseTimeout = 5 * time.Second
@@ -3195,14 +3181,7 @@ type CommissioningAdvertisement struct {
 	DeviceTypeID      uint32
 	// Hints is the record's pairing hint bitmap (`PH`,
 	// [mdns.CommissionableServiceConfig].Hints); zero sends the default.
-	Hints mdns.PairingHints
-	// PairingHint is the pairing hint's low 16 bits.
-	//
-	// Deprecated: use Hints, which carries every bit of the bitmap;
-	// removable in v0.25.0. It keeps its meaning while
-	// Hints is zero; both set fail AnnounceCommissioning with
-	// [mdns.ErrInvalidService].
-	PairingHint        uint16
+	Hints              mdns.PairingHints
 	PairingInstruction string
 	InstanceID         [8]byte
 
@@ -3246,7 +3225,6 @@ func (b *Bridge) AnnounceCommissioning(ctx context.Context, params Commissioning
 		DeviceTypeID:       params.DeviceTypeID,
 		DeviceName:         params.NodeLabel,
 		Hints:              params.Hints,
-		PairingHint:        params.PairingHint, //nolint:staticcheck // the deprecated field is forwarded until it is removed
 		PairingInstruction: params.PairingInstruction,
 		RotatingID:         params.RotatingID,
 		Port:               uint16(b.effectiveUDPPort()), //nolint:gosec // the bound / parsed port is ≤ 65535; see #20

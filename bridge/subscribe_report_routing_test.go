@@ -126,7 +126,7 @@ func TestReportSubscriptionEventsRidesAFreshBridgeInitiatedExchange(t *testing.T
 			peerInitiator:       true,
 		})
 
-		b.reportSubscriptionEvents(context.Background(), &subscription.Subscription{ID: subID}, oneEventReport())
+		b.reportEventsWith(context.Background(), &subscription.Subscription{ID: subID}, oneEventReport(), noDuePaths)
 
 		proto, _, ok := readOneIMDatagram(t, peerConn, peerSess, time.Second)
 		if !ok {
@@ -187,7 +187,7 @@ func TestOngoingReportsFollowThePeerAddressOfLaterInboundTraffic(t *testing.T) {
 			t.Fatalf("dispatch: %v", err)
 		}
 
-		b.reportSubscriptionEvents(context.Background(), &subscription.Subscription{ID: subID}, oneEventReport())
+		b.reportEventsWith(context.Background(), &subscription.Subscription{ID: subID}, oneEventReport(), noDuePaths)
 
 		if _, _, got := readOneIMDatagram(t, newConn, peerSess, time.Second); !got {
 			t.Error("no report reached the peer's current address")

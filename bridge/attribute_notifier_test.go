@@ -59,14 +59,14 @@ func TestAttributeChangeNotifierMarksOnlyTheNamedAttributes(t *testing.T) {
 		h := newAppHarness(t, appDevice{deviceType: 0x0073, servers: []contract.ClusterServer{srv}})
 		ep := h.endpoints[0x0073]
 		spy := &reachAttrReporterSpy{}
-		mgr := subscription.NewManager(subscription.Config{}, spy.report, nil)
+		mgr := newSpiedManager(subscription.Config{}, spy.report, nil)
 		if _, err := mgr.Subscribe(subscription.SubscribeArgs{
 			FabricIndex: h.fabric, PeerNodeID: harnessControllerNodeID, SessionID: 1, MaxIntervalCeiling: 60,
 			AttributePaths: []im.ConcreteAttributePath{{HasEndpoint: true, HasCluster: true, Endpoint: ep, Cluster: srv.MatterClusterID()}},
 		}); err != nil {
 			t.Fatal(err)
 		}
-		h.bridge.AttachSubscriptionManager(mgr)
+		attachSpied(h.bridge, mgr)
 		endpoint := h.bridge.Topology().FindByID(ep)
 		before := endpoint.ClusterDataVersion(srv.MatterClusterID())
 
@@ -109,14 +109,14 @@ func TestAttributeChangeNotifierOnRootIsReported(t *testing.T) {
 			return nil, []contract.ClusterServer{srv}
 		})
 		spy := &reachAttrReporterSpy{}
-		mgr := subscription.NewManager(subscription.Config{}, spy.report, nil)
+		mgr := newSpiedManager(subscription.Config{}, spy.report, nil)
 		if _, err := mgr.Subscribe(subscription.SubscribeArgs{
 			FabricIndex: h.fabric, PeerNodeID: harnessControllerNodeID, SessionID: 1, MaxIntervalCeiling: 60,
 			AttributePaths: []im.ConcreteAttributePath{{HasEndpoint: true, HasCluster: true, HasAttribute: true, Endpoint: 0, Cluster: srv.MatterClusterID(), Attribute: 2}},
 		}); err != nil {
 			t.Fatal(err)
 		}
-		h.bridge.AttachSubscriptionManager(mgr)
+		attachSpied(h.bridge, mgr)
 		root := h.bridge.Topology().FindByID(0)
 		before := root.ClusterDataVersion(srv.MatterClusterID())
 

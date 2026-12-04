@@ -23,7 +23,7 @@ func DiscardReports(context.Context, *Subscription, Report) ReportOutcome {
 // newTestManager builds a manager whose reports are discarded
 // ([DiscardReports]).
 func newTestManager(cfg Config) *Manager {
-	m := NewManager(cfg, nil, nil)
+	m := NewManager(cfg, nil)
 	m.SetReportSender(DiscardReports)
 	return m
 }

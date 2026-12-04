@@ -74,7 +74,7 @@ func TestBooleanStateChangeEventFollowsObservedReadings(t *testing.T) {
 			}}}})
 		}
 		b := newStartedBridgeWithSnapshotter(t, snap)
-		b.AttachSubscriptionManager(subscription.NewManager(subscription.Config{}, nil, nil))
+		b.AttachSubscriptionManager(subscription.NewManager(subscription.Config{}, nil))
 		var ep uint16
 		for _, e := range b.Topology().Bridged() {
 			ep = e.ID

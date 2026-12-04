@@ -136,35 +136,6 @@ type noopAckHandler struct{}
 
 func (noopAckHandler) Discharge(uint16, uint16, bool) bool { return false }
 
-// AttachPaseHandler wires the PASE port. Pass nil to revert to noop.
-// Calling this twice replaces the previous handler.
-//
-// The handler is shared across every PASE exchange. The bridge admits
-// one PASE handshake at a time ([Bridge.claimPase]), so commissioners
-// pair one after another; a handler scoped to one handshake — its
-// initiator and exchange — comes from [Bridge.AttachPaseHandlerProvider]
-// instead, and when a provider is wired the singleton handler is
-// ignored.
-//
-// Deprecated: wire PASE through [Bridge.AttachPaseHandlerProvider]; a
-// provider that returns one handler for every handshake is this
-// method's shape. Removable in v0.25.0.
-func (b *Bridge) AttachPaseHandler(h PaseHandler) {
-	// A fresh acceptor marks a commissioning-window boundary; give the new
-	// window its own PASE brute-force budget and a free
-	// single-active-PASE slot.
-	b.resetPaseFailures()
-	b.mu.Lock()
-	defer b.mu.Unlock()
-	b.paseInFlight = HandshakeKey{}
-	b.paseInFlightSince = time.Time{}
-	if h == nil {
-		b.paseHandler = noopPaseHandler{}
-		return
-	}
-	b.paseHandler = h
-}
-
 // HandshakeKey names one handshake on the unsecured session: the node id of
 // its initiator and the exchange id that initiator chose. Exchange ids are
 // the initiator's choice and only unique per initiator, so a handshake's
@@ -212,7 +183,7 @@ func handshakeKeyOf(hdr *message.Header, exchangeID uint16) HandshakeKey {
 type PaseHandlerProvider func(key HandshakeKey) PaseHandler
 
 // AttachPaseHandlerProvider wires a per-exchange PASE provider. When
-// set, the provider takes precedence over [Bridge.AttachPaseHandler]
+// set, the provider takes precedence over the singleton PASE handler
 // for every inbound PASE opcode. Pass nil to clear and fall back to
 // the singleton handler.
 func (b *Bridge) AttachPaseHandlerProvider(p PaseHandlerProvider) {
@@ -262,7 +233,7 @@ func (b *Bridge) resolvePaseHandler(key HandshakeKey) PaseHandler {
 type CaseHandlerProvider func(key HandshakeKey) CaseHandler
 
 // AttachCaseHandlerProvider wires a per-exchange CASE provider. When
-// set, the provider takes precedence over [Bridge.AttachCaseHandler]
+// set, the provider takes precedence over the singleton CASE handler
 // for every inbound CASE opcode. Pass nil to clear and fall back to
 // the singleton handler.
 func (b *Bridge) AttachCaseHandlerProvider(p CaseHandlerProvider) {
@@ -345,8 +316,8 @@ func (b *Bridge) resolveCaseContinuation(key HandshakeKey) (h CaseHandler, provi
 // resolvePaseContinuation is [Bridge.resolvePaseHandler] for a Pake1 or
 // Pake3: a handshake that does not hold the single-active-PASE claim — no
 // PBKDFParamRequest began it — has no handler — begun is false — whatever
-// the wiring: the provider is not asked, and the singleton handler of
-// [Bridge.AttachPaseHandler] is not handed a message of a handshake it does
+// the wiring: the provider is not asked, and the singleton PASE handler
+// is not handed a message of a handshake it does
 // not run (review II, N5-rw2-1). matter.js routes only a PbkdfParamRequest
 // that opens an exchange to its PASE server (SecureChannelProtocol.ts:129
 // at db021da0).
@@ -430,45 +401,6 @@ func (b *Bridge) dropHandshakeNotBegun(src net.Addr, proto message.ProtocolHeade
 		slog.Int("opcode", int(proto.Opcode)),
 		slog.Int("exchange_id", int(proto.ExchangeID)))
 	return nil
-}
-
-// AttachCaseHandler wires the CASE port. Pass nil to revert to noop. The
-// records of the handshakes the handler it replaces began end with it
-// ([Bridge.sigma3Handled]): a completed one's success report is still
-// retransmitted until it is acknowledged; one that did not complete ends as
-// an evicted one does ([Bridge.boundSigma1Records]) — its Sigma2 is no
-// longer retransmitted, and its Sigma3 is acknowledged and not answered, as
-// one no Sigma1 began, instead of reaching a handler that never saw its
-// Sigma1 (review II, R2-P4-rr-sec-02).
-//
-// Deprecated: wire CASE through [Bridge.AttachCaseHandlerProvider]; a
-// provider that returns one handler for every handshake is this
-// method's shape. Removable in v0.25.0.
-func (b *Bridge) AttachCaseHandler(h CaseHandler) {
-	var unfinished []HandshakeKey
-	b.mu.Lock()
-	for key, rec := range b.sigma1Replied {
-		switch {
-		case rec.completed != nil:
-			if rec.completed.bySingleton {
-				delete(b.sigma1Replied, key)
-			}
-		case rec.bySingleton:
-			delete(b.sigma1Replied, key)
-			unfinished = append(unfinished, key)
-		}
-	}
-	if h == nil {
-		b.caseHandler = noopCaseHandler{}
-	} else {
-		b.caseHandler = h
-	}
-	b.caseHandlerGen++
-	b.mu.Unlock()
-	for _, key := range unfinished {
-		b.releaseCASEHandshakeEverywhere(key)
-		b.abandonHandshakeReplies(key)
-	}
 }
 
 // AttachAckHandler wires the MRP-ack port. Pass nil to revert to noop.
@@ -1389,7 +1321,7 @@ func (b *Bridge) paseLockedOut() bool {
 
 // resetPaseFailures clears the per-window PASE state — the failure counter,
 // any active lockout and its backoff streak. Called when a fresh PASE
-// acceptor is installed ([Bridge.AttachPaseHandler] /
+// acceptor is installed (the singleton PASE handler /
 // [Bridge.AttachPaseHandlerProvider]) — a commissioning-window boundary —
 // so each window gets its own [paseMaxErrors] budget and an unlocked PASE
 // path. The unsecured duplicate-detection windows are not window state:
@@ -2058,7 +1990,7 @@ func (b *Bridge) markSigma1Replied(key HandshakeKey, hash [32]byte) (replay, ove
 // sigma1BeganHandshake follows a Sigma1 of hash that began a handshake on
 // key: over the record of another handshake ([Bridge.markSigma1Replied]) its
 // record is made now, replacing that one; bySingleton records that the
-// singleton handler runs the handshake ([Bridge.AttachCaseHandler]).
+// singleton handler runs the handshake (the singleton CASE handler).
 func (b *Bridge) sigma1BeganHandshake(key HandshakeKey, hash [32]byte, overRecord, bySingleton, overConn bool) {
 	now := b.clk().Now()
 	b.mu.Lock()
@@ -2192,7 +2124,7 @@ type sigma1Record struct {
 	// ([Bridge.sigma3Handled]).
 	completed *completedSigma3
 	// bySingleton is set once the Sigma1 began a handshake the singleton
-	// handler runs, not a provider's ([Bridge.AttachCaseHandler]).
+	// handler runs, not a provider's (the singleton CASE handler).
 	bySingleton bool
 	// judged is the hash of a Sigma1 of other bytes while it is judged
 	// over this record ([Bridge.markSigma1Replied]), else nil.
@@ -2207,7 +2139,7 @@ type sigma1Record struct {
 }
 
 // runBySingleton reports whether the singleton handler runs, or completed,
-// the handshake of the record ([Bridge.AttachCaseHandler]).
+// the handshake of the record (the singleton CASE handler).
 func (rec *sigma1Record) runBySingleton() bool {
 	return rec.bySingleton || (rec.completed != nil && rec.completed.bySingleton)
 }
@@ -2281,7 +2213,7 @@ func (b *Bridge) handleSigma1(src net.Addr, requestHdr *message.Header, proto me
 	if !provided && b.caseHandlerSwappedSince(gen) {
 		// Another handler was attached while the replaced one judged
 		// this Sigma1: the handshake ends as the swap ends the ones the
-		// replaced handler began ([Bridge.AttachCaseHandler]), so its
+		// replaced handler began (the singleton CASE handler), so its
 		// Sigma3 never reaches a handler that did not see its Sigma1
 		// (review II, U4-fr-sec-1).
 		b.endHandshakeOfReplacedHandler(key, hash)
@@ -2326,7 +2258,7 @@ func sigma1Began(respOpcode uint8, respPayload []byte, err error) bool {
 // it loses its place past [maxCaseHandshakes]
 // ([Bridge.boundSigma1Records]), and — for a handshake the singleton
 // handler completed — when its success report is acknowledged or given up
-// ([Bridge.sigma1RecordOver]) or [Bridge.AttachCaseHandler] replaces that
+// ([Bridge.sigma1RecordOver]) or a new singleton CASE handler replaces that
 // handler. A Sigma3 of a handshake that had completed already leaves the
 // record as it is. A resumption completes a handshake at its Sigma1
 // ([Bridge.handleSigma1]) and records it here too.
@@ -2572,10 +2504,10 @@ func (b *Bridge) caseSigma3Wait(overConn bool) time.Duration {
 }
 
 // completedSigma3 is how a handshake was completed: by the singleton
-// handler or by a provider's adapter ([Bridge.AttachCaseHandler]).
+// handler or by a provider's adapter (the singleton CASE handler).
 type completedSigma3 struct {
 	// bySingleton is set when the singleton handler completed the
-	// handshake, not a provider's ([Bridge.AttachCaseHandler]).
+	// handshake, not a provider's (the singleton CASE handler).
 	bySingleton bool
 }
 

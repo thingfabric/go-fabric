@@ -85,7 +85,7 @@ func TestPBKDFParamRequestOnAClosedWindowIsAnsweredInvalidParam(t *testing.T) {
 			r.b.AttachCommissioningWindow(NewCommissioningWindow())
 			a := newPaseAdapterWithVerifier(t)
 			a.SetPBKDFParams(1000, []byte("SPAKE2P Key Salt"), 1)
-			r.b.AttachPaseHandler(a)
+			r.b.attachPaseHandler(a)
 			peer := newPipelinePeer(t, r.b, r.net, 0xD00D)
 			_ = peer.send(mrp.SCOpcodePBKDFParamRequest, exchange, request, nil)
 			peer.recv(mrp.SCOpcodePBKDFParamResponse, "the PBKDFParamResponse")

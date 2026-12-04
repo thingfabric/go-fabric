@@ -40,12 +40,16 @@ func TestStopFlushesTheShutDownEventToItsSubscribers(t *testing.T) {
 		mu      sync.Mutex
 		flushed []im.ConcreteEventPath
 	)
-	n.sec.subs.SetFlushReporter(func(_ context.Context, _ *subscription.Subscription, events []im.EventReport, _ []im.ConcreteAttributePath) { //nolint:staticcheck // the deprecated hook, held for its window (R2-P6-api-0508)
+	n.sec.subs.SetReportSender(func(_ context.Context, _ *subscription.Subscription, r subscription.Report) subscription.ReportOutcome {
+		if !r.Flush {
+			return subscription.NothingForSubscriber
+		}
 		mu.Lock()
 		defer mu.Unlock()
-		for _, ev := range events {
+		for _, ev := range r.Events {
 			flushed = append(flushed, ev.Path)
 		}
+		return subscription.Sent
 	})
 
 	if err := n.Stop(ctx); err != nil {

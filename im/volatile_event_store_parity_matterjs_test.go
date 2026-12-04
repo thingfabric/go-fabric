@@ -37,7 +37,7 @@ func esStart(s *esStorage, epoch uint64) *EventLog {
 	s.mu.Lock()
 	l.SeedNumber(s.ceiling)
 	s.mu.Unlock()
-	l.SetCounterPersistence(s.persist, epoch)
+	setStoredCeilingPersistence(l, s.persist, epoch)
 	return l
 }
 

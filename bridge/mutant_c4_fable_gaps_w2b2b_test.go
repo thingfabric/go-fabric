@@ -75,7 +75,7 @@ func TestRefusedSubscribeIsLoggedAtWarnW2B2b(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		b, logs := loggedBridgeW2B2b(t)
-		mgr := subscription.NewManager(subscription.Config{}, nil, nil)
+		mgr := subscription.NewManager(subscription.Config{}, nil)
 		b.AttachSubscriptionManager(mgr)
 		mgr.SetReportSender(nil) // every registration fails: ErrNoReportSender
 		c, err := subscribeOnConnW2B2b(t, b, 0x5600, im.SubscribeRequest{AttributeRequests: noMatchPathsW2B2b(1), MaxIntervalCeiling: 60})
@@ -208,7 +208,7 @@ func TestPrimingReportWithAValueThatCannotBeEncodedEstablishesTheSubscriptionW2B
 		b := newStartedBridgeWithSnapshotter(t, func(ctx context.Context) (*endpoint.Topology, error) {
 			return asm.Assemble(ctx, []endpoint.Snapshot{{Scope: "app", Endpoints: []endpoint.Spec{{StableKey: endpoint.StringKey("v"), DeviceType: src.MatterDeviceType(), FriendlyName: "V", Source: src}}}})
 		})
-		mgr := subscription.NewManager(subscription.Config{}, nil, nil)
+		mgr := subscription.NewManager(subscription.Config{}, nil)
 		b.AttachSubscriptionManager(mgr)
 		attachPASETestPeer(t, b)
 		ep := b.Topology().Bridged()[0].ID

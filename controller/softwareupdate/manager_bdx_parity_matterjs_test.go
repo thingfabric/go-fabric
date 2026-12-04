@@ -14,6 +14,7 @@ import (
 	"thingfabric.dev/go-fabric/bdx"
 	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/client/peer"
+	"thingfabric.dev/go-fabric/clock/clocktest"
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 )
 
@@ -68,11 +69,21 @@ func (r *managerRig) withTransfer(f *fakeTransfer) {
 }
 
 // downloading queues an update, runs the queue check addUpdateConsent
-// triggers and reports Downloading (onOtaStatusChange).
-func (r *managerRig) downloading() {
+// triggers and reports Downloading on the attempt of the update's offer.
+func (r *managerRig) downloading(t *testing.T) {
+	t.Helper()
 	r.queue(2, nil)
 	r.m.triggerQueuedUpdate()
-	r.m.OnStatusChange(testPeer, mattercore.OTAUpdateDownloading, nil, 0)
+	reportStatus(t, r, 2, mattercore.OTAUpdateDownloading)
+}
+
+// attemptActiveAt is an attempt of testPeer with status whose last activity
+// is at.
+func attemptActiveAt(at time.Time, status Status) *mattercore.OTAUpdateAttempt {
+	set := mattercore.NewOTAUpdateAttempts(clocktest.New(at))
+	a := set.Begin(testOTAPeer)
+	set.SetStatus(a, status, 0)
+	return a
 }
 
 // advance moves the clock by d in steps of the queue check's interval.
@@ -154,7 +165,7 @@ func TestManagerBDXLivenessParity(t *testing.T) {
 		r := newManagerRig(t, nil)
 		f := &fakeTransfer{length: &length}
 		r.withTransfer(f)
-		r.downloading()
+		r.downloading(t)
 		for range 6 {
 			f.add(200_000)
 			r.advance(5 * time.Minute)
@@ -166,7 +177,7 @@ func TestManagerBDXLivenessParity(t *testing.T) {
 		}
 		// Blocks between two queue checks count for the reported status.
 		r.m.mu.Lock()
-		r.m.queue[0].phase.legacy.since = r.clock.Now().Add(-20 * time.Minute)
+		r.m.queue[0].phase.attempt = attemptActiveAt(r.clock.Now().Add(-20*time.Minute), mattercore.OTAUpdateDownloading)
 		r.m.mu.Unlock()
 		f.add(200_000)
 		wantStatus(t, r.only(t), PendingInProgress, mattercore.OTAUpdateDownloading)
@@ -178,7 +189,7 @@ func TestManagerBDXLivenessParity(t *testing.T) {
 		r := newManagerRig(t, nil)
 		f := &fakeTransfer{transferred: 900_000, length: &length}
 		r.withTransfer(f)
-		r.downloading()
+		r.downloading(t)
 		r.advance(5 * time.Minute)
 		f.set(0)
 		for range 5 {
@@ -193,7 +204,7 @@ func TestManagerBDXLivenessParity(t *testing.T) {
 		t.Parallel()
 		r := newManagerRig(t, nil)
 		r.withTransfer(&fakeTransfer{})
-		r.downloading()
+		r.downloading(t)
 		r.advance(22 * time.Minute)
 		wantStatus(t, r.only(t), PendingQueued, mattercore.OTAUpdateUnknown)
 	})
@@ -203,7 +214,7 @@ func TestManagerBDXLivenessParity(t *testing.T) {
 		t.Parallel()
 		r := newManagerRig(t, nil)
 		r.withTransfer(&fakeTransfer{transferred: 512_000, length: &length})
-		r.downloading()
+		r.downloading(t)
 		r.advance(30 * time.Minute)
 		wantStatus(t, r.only(t), PendingQueued, mattercore.OTAUpdateUnknown)
 	})
@@ -242,6 +253,15 @@ func (a *armerCalls) counts() (lost, unsubscribe int) {
 	return a.lost, a.unsubscribe
 }
 
+// applying delivers the offer of version 2 and applies it without a delay.
+func applying(t *testing.T, r *managerRig) {
+	t.Helper()
+	a := deliverOffer(t, r, 2)
+	if !(providerPorts{r.m}).ApplyUpdate(context.Background(), testOTAPeer, a.Token(), 2, 0) {
+		t.Fatal("the apply was refused")
+	}
+}
+
 // TestManagerFailedApplyKeepsArmedParity ports OtaTest.ts:954-1047: the
 // failed-apply detection (a startUp with the previous version while
 // Applying, #onSoftwareVersionChanged) fails the update and leaves the
@@ -259,8 +279,7 @@ func TestManagerFailedApplyKeepsArmedParity(t *testing.T) {
 	})
 	t.Cleanup(armer.Close)
 	r.queue(2, nil)
-	v := uint32(2)
-	r.m.OnStatusChange(testPeer, mattercore.OTAUpdateApplying, &v, 0)
+	applying(t, r)
 	r.m.onSoftwareVersionChanged(testPeer, 1, true)
 	if failed, _ := r.counts(); failed != 1 {
 		t.Fatalf("%d updateFailed, want 1", failed)
@@ -281,8 +300,7 @@ func TestManagerAppliedUpdateNodeGoneParity(t *testing.T) {
 	t.Parallel()
 	r := newManagerRig(t, nil)
 	r.queue(2, nil)
-	v := uint32(2)
-	r.m.OnStatusChange(testPeer, mattercore.OTAUpdateApplying, &v, 0)
+	applying(t, r)
 	r.clock.Advance(170 * time.Second)
 	r.clock.Advance(2 * time.Minute)
 	if failed, _ := r.counts(); failed != 0 {

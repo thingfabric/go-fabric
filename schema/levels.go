@@ -108,17 +108,6 @@ func ClusterResponseCommandLevels(cluster, cmd uint32) LevelSet {
 	return 0
 }
 
-// ClusterCommandLevels returns the levels the cluster's command id exists
-// at, a request or a response.
-//
-// Deprecated: use [ClusterRequestCommandLevels] or
-// [ClusterResponseCommandLevels]: an id can name a request at one level and
-// a response at another, which the union cannot tell apart. Removable in
-// v0.25.0.
-func ClusterCommandLevels(cluster, cmd uint32) LevelSet {
-	return ClusterRequestCommandLevels(cluster, cmd) | ClusterResponseCommandLevels(cluster, cmd)
-}
-
 // ClusterEventLevels returns the levels the cluster's event exists at.
 func ClusterEventLevels(cluster, ev uint32) LevelSet {
 	if c := clusterLevels[cluster]; c != nil {
