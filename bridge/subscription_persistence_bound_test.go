@@ -53,7 +53,7 @@ func seedRow(t *testing.T, st *memstore.Store, id uint32, fabric uint8, peer uin
 func boundTestBridge(t *testing.T) (*Bridge, *subscription.Manager, *memstore.Store) {
 	t.Helper()
 	b := newStartedBridge(t)
-	m := subscription.NewManager(subscription.Config{}, nil, nil)
+	m := subscription.NewManager(subscription.Config{}, nil)
 	b.AttachSubscriptionManager(m)
 	st := memstore.New()
 	b.AttachSubscriptionStore(st)
@@ -177,7 +177,7 @@ func TestPersistedRowsAreCappedAtTheManagersQuota(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		b := newStartedBridge(t)
-		m := subscription.NewManager(subscription.Config{MaxSubscriptionsPerFabric: 3}, nil, nil)
+		m := subscription.NewManager(subscription.Config{MaxSubscriptionsPerFabric: 3}, nil)
 		b.AttachSubscriptionManager(m)
 		st := memstore.New()
 		b.AttachSubscriptionStore(st)
@@ -193,7 +193,7 @@ func TestPersistedRowsAreCappedAtTheManagersQuota(t *testing.T) {
 		if got := m.MaxSubscriptionsPerFabric(); got != 3 {
 			t.Errorf("MaxSubscriptionsPerFabric = %d, want 3", got)
 		}
-		if got := subscription.NewManager(subscription.Config{}, nil, nil).MaxSubscriptionsPerFabric(); got != subscription.DefaultMaxSubscriptionsPerFabric {
+		if got := subscription.NewManager(subscription.Config{}, nil).MaxSubscriptionsPerFabric(); got != subscription.DefaultMaxSubscriptionsPerFabric {
 			t.Errorf("default MaxSubscriptionsPerFabric = %d, want %d", got, subscription.DefaultMaxSubscriptionsPerFabric)
 		}
 	})

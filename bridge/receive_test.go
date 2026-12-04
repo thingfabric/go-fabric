@@ -350,7 +350,7 @@ func TestDispatch_VendorQualifiedProtocolCollisionRejected(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		b := newStartedBridge(t)
 		h := &recordingPaseHandler{}
-		b.AttachPaseHandler(h)
+		b.attachPaseHandler(h)
 
 		hdr := buildHeader(0, 10)
 		proto := message.ProtocolHeader{

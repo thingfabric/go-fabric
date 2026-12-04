@@ -220,14 +220,14 @@ type clusterWatch struct {
 func watchCluster(t *testing.T, h *appHarness, epID uint16, cluster uint32) *clusterWatch {
 	t.Helper()
 	spy := &reachAttrReporterSpy{}
-	mgr := subscription.NewManager(subscription.Config{}, spy.report, nil)
+	mgr := newSpiedManager(subscription.Config{}, spy.report, nil)
 	if _, err := mgr.Subscribe(subscription.SubscribeArgs{
 		PeerNodeID: 1, SessionID: 1, MaxIntervalCeiling: 600,
 		AttributePaths: []im.ConcreteAttributePath{{Endpoint: epID, Cluster: cluster, HasEndpoint: true, HasCluster: true}},
 	}); err != nil {
 		t.Fatal(err)
 	}
-	h.bridge.AttachSubscriptionManager(mgr)
+	attachSpied(h.bridge, mgr)
 	ep := h.bridge.Topology().FindByID(epID)
 	if ep == nil {
 		t.Fatalf("no endpoint %d", epID)
@@ -427,7 +427,7 @@ func TestOverlappingWritesSettleTheHoldOnce(t *testing.T) {
 	ep := &endpoint.Endpoint{ID: 3}
 	p := im.ConcreteAttributePath{Endpoint: 3, Cluster: onoff.ClusterID, Attribute: onoff.AttrOnTime, HasEndpoint: true, HasCluster: true, HasAttribute: true}
 	spy := &reachAttrReporterSpy{}
-	mgr := subscription.NewManager(subscription.Config{}, spy.report, nil)
+	mgr := newSpiedManager(subscription.Config{}, spy.report, nil)
 	if _, err := mgr.Subscribe(subscription.SubscribeArgs{
 		PeerNodeID: 1, SessionID: 1, MaxIntervalCeiling: 600,
 		AttributePaths: []im.ConcreteAttributePath{p},

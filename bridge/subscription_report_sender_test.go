@@ -44,7 +44,7 @@ func TestAttachedManagerReportsWithoutAFurtherHook(t *testing.T) {
 
 		// No reporter, no SetEventReporter, no SetFlushReporter: the attach
 		// is the wiring.
-		m := subscription.NewManager(subscription.Config{}, nil, nil)
+		m := subscription.NewManager(subscription.Config{}, nil)
 		b.AttachSubscriptionManager(m)
 		sub, err := m.Subscribe(subscription.SubscribeArgs{
 			FabricIndex: 1, PeerNodeID: 0xBBBB5555, SessionID: sessionID,

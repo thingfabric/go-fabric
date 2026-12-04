@@ -47,7 +47,7 @@ func TestFlushAfterAFailedReportInFlightSendsNothing(t *testing.T) {
 		for _, failed := range []bool{true, false} {
 			var flushed int
 			m := newTestManager(Config{Clock: clocktest.New(time.Unix(1_700_000_000, 0))})
-			m.SetFlushReporter(func(context.Context, *Subscription, []im.EventReport, []im.ConcreteAttributePath) { flushed++ })
+			HooksOf(m).SetFlush(func(context.Context, *Subscription, []im.EventReport, []im.ConcreteAttributePath) { flushed++ })
 			sub, err := m.Subscribe(SubscribeArgs{FabricIndex: 1, PeerNodeID: 1, SessionID: 1, MaxIntervalCeiling: 60, AttributePaths: []im.ConcreteAttributePath{{}}})
 			if err != nil {
 				t.Fatal(err)
@@ -86,7 +86,7 @@ func TestFlushAfterAnAbortedReportInFlightSends(t *testing.T) {
 			var flushes int
 			var flushedPaths []im.ConcreteAttributePath
 			m := newTestManager(Config{Clock: clocktest.New(time.Unix(1_700_000_000, 0))})
-			m.SetFlushReporter(func(_ context.Context, _ *Subscription, _ []im.EventReport, paths []im.ConcreteAttributePath) { //nolint:staticcheck // the deprecated hook, held for its window (R2-P6-api-0508)
+			HooksOf(m).SetFlush(func(_ context.Context, _ *Subscription, _ []im.EventReport, paths []im.ConcreteAttributePath) {
 				flushes++
 				flushedPaths = paths
 			})

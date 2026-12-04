@@ -180,17 +180,6 @@ func (b *Bridge) SetSubscriptionPersistence(enabled bool) {
 	b.resumption.mu.Unlock()
 }
 
-// SubscriptionPersistenceEnabled reports the switch
-// [Bridge.SetSubscriptionPersistence] sets.
-//
-// Deprecated: no host reads it; a test reads it with
-// bridgetest.SubscriptionPersistence. Removable in v0.25.0.
-func (b *Bridge) SubscriptionPersistenceEnabled() bool {
-	b.resumption.mu.Lock()
-	defer b.resumption.mu.Unlock()
-	return !b.resumption.disabled
-}
-
 // beginSubscriptionRun makes the stored subscriptions the former ones and
 // starts this run's record from empty. Mirrors matter.js
 // SubscriptionsServer.beginRun, which ServerNetworkRuntime calls each time
@@ -230,17 +219,6 @@ func (b *Bridge) beginSubscriptionRun() {
 	// The noop store keeps nothing, so there is nothing to keep keys of.
 	b.resumption.rowsKnown = b.resumption.store != nil
 	b.logger.Debug("matter.subscription.persist.loaded", slog.Int("former", len(b.resumption.former)))
-}
-
-// FormerSubscriptionCount reports how many subscriptions of the previous
-// run are waiting for [Bridge.ReestablishFormerSubscriptions].
-//
-// Deprecated: no host reads it; a test reads it with
-// bridgetest.SubscriptionPersistence. Removable in v0.25.0.
-func (b *Bridge) FormerSubscriptionCount() int {
-	b.resumption.mu.Lock()
-	defer b.resumption.mu.Unlock()
-	return len(b.resumption.former)
 }
 
 // activateSubscription ends sub's priming — the engine reports from now

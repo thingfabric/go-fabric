@@ -34,14 +34,14 @@ func TestDeviceLoadStatusIsWiredAndCounts(t *testing.T) {
 		b.load.imReceived.Add(5)
 		b.load.imSent.Add(3)
 		b.load.subscriptionsSucceeded.Add(2)
-		mgr := subscription.NewManager(subscription.Config{}, func(context.Context, *subscription.Subscription, []im.ConcreteAttributePath) {}, nil)
+		mgr := newSpiedManager(subscription.Config{}, func(context.Context, *subscription.Subscription, []im.ConcreteAttributePath) {}, nil)
 		if _, err := mgr.Subscribe(subscription.SubscribeArgs{
 			PeerNodeID: 1, SessionID: 9, MaxIntervalCeiling: 60,
 			AttributePaths: []im.ConcreteAttributePath{{Endpoint: 0, Cluster: 0x28, Attribute: 5, HasEndpoint: true, HasCluster: true, HasAttribute: true}},
 		}); err != nil {
 			t.Fatal(err)
 		}
-		b.AttachSubscriptionManager(mgr)
+		attachSpied(b, mgr)
 
 		v, ok := gd.MatterReadFiltered(im.WithFabricFilter(context.Background(), false, 3), 0x000A)
 		if !ok {
@@ -96,7 +96,7 @@ func TestDeviceLoadCountsPerFabric(t *testing.T) {
 	t.Parallel()
 	b := &Bridge{}
 	b.sessions = sessionTable{7: {1, 0x1111}, 8: {2, 0x2222}}
-	mgr := subscription.NewManager(subscription.Config{}, func(context.Context, *subscription.Subscription, []im.ConcreteAttributePath) {}, nil)
+	mgr := newSpiedManager(subscription.Config{}, func(context.Context, *subscription.Subscription, []im.ConcreteAttributePath) {}, nil)
 	for _, s := range []struct {
 		session uint16
 		fabric  uint8

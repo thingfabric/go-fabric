@@ -19,7 +19,7 @@ import (
 )
 
 // BLE commissioning: the bridge serves the Matter GATT service on the
-// host's [contract.BLEPeripheral] as it serves TCP on its listener — each
+// host's [contract.GATTPeripheral] as it serves TCP on its listener — each
 // central's BTP session is one more connection of the transport-neutral
 // receive path, its replies sent back on it without MRP — and advertises
 // the commissionable payload on matter.js's schedule. Whoever announces the
@@ -51,8 +51,8 @@ const (
 	bleExtendedAfter = 15 * time.Minute
 )
 
-// errNoBLE is StartBLE on a bridge without a [Config].BLE.
-var errNoBLE = errors.New("bridge: no BLE peripheral configured (Config.BLE)")
+// errNoBLE is StartBLE on a bridge without a [Config].GATT.
+var errNoBLE = errors.New("bridge: no BLE peripheral configured (Config.GATT)")
 
 // bleRuntime is the bridge's BLE side while it is on the radio.
 type bleRuntime struct {
@@ -767,42 +767,7 @@ func (r *connReceiver) wait() {
 	}
 }
 
-// gattPeripheral is the host's peripheral: [Config].GATT, else the older
-// [Config].BLE adapted to it, nil without either.
+// gattPeripheral is the host's peripheral: [Config].GATT, nil without it.
 func (b *Bridge) gattPeripheral() contract.GATTPeripheral {
-	if b.cfg.GATT != nil {
-		return b.cfg.GATT
-	}
-	if p := b.cfg.BLE; p != nil { //nolint:staticcheck // the deprecated port is still honoured
-		return legacyGATT{p}
-	}
-	return nil
-}
-
-// legacyGATT adapts a deprecated [contract.BLEPeripheral] to
-// [contract.GATTPeripheral]: its Serve registers the service and serves it
-// in one call, so the registration is reported by Serve, on its own
-// goroutine, as before — RegisterService answers nil at once. A central
-// that connects before that Serve registered the service is therefore not
-// held ([contract.GATTService.Serve]); the deprecated port cannot.
-type legacyGATT struct{ p contract.BLEPeripheral } //nolint:staticcheck // the adapter of the deprecated port
-
-func (l legacyGATT) Advertise(ctx context.Context, adv contract.BLEAdvertisement) error {
-	return l.p.Advertise(ctx, adv)
-}
-
-func (l legacyGATT) StopAdvertising(ctx context.Context) error { return l.p.StopAdvertising(ctx) }
-
-func (l legacyGATT) RegisterService(_ context.Context, c3 []byte) (contract.GATTService, error) {
-	return legacyService{p: l.p, c3: append([]byte(nil), c3...)}, nil
-}
-
-// legacyService is a [legacyGATT] registration: Serve registers and serves.
-type legacyService struct {
-	p  contract.BLEPeripheral //nolint:staticcheck // as above
-	c3 []byte
-}
-
-func (l legacyService) Serve(ctx context.Context, accept func(contract.BLEConnection)) error {
-	return l.p.Serve(ctx, l.c3, accept)
+	return b.cfg.GATT
 }

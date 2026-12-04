@@ -55,28 +55,8 @@ type Config struct {
 	// ScenesManagement (the light device types) serves the stack's
 	// ScenesManagement server, in place of any a source supplies — as
 	// matter.js mounts ScenesManagementServer for those device types. nil
-	// keeps both for the life of the process (or hands them to the
-	// older OnNodeLabelWritten and Scenes hooks).
+	// keeps both for the life of the process.
 	Persistence Persistence
-	// OnNodeLabelWritten fires after a controller wrote a bridged
-	// endpoint's BridgedDeviceBasicInformation NodeLabel, with the
-	// endpoint's stable key and the new label, so the host can persist it
-	// and hand it back as [Spec.NodeLabel] after a restart — matter.js
-	// keeps a written nodeLabel in the endpoint's persisted state. nil
-	// keeps the label for the life of the process only. Ignored when
-	// Persistence is set.
-	//
-	// Deprecated: use Persistence, whose SaveNodeLabel stores the label
-	// before it is served and refuses the write when the store refuses.
-	// Removable in v0.25.0.
-	OnNodeLabelWritten func(key SourceKey, label string)
-	// Scenes persists the scene tables of the endpoints that serve
-	// ScenesManagement (see [ScenesStore]). nil keeps the tables for the
-	// life of the process. Ignored when Persistence is set.
-	//
-	// Deprecated: use Persistence, whose LoadScenes and SaveScenes report
-	// the store's error. Removable in v0.25.0.
-	Scenes ScenesStore
 	// RootDeviceConditions are the device-type conditions the host states
 	// for the root endpoint ([Endpoint.DeviceConditions]) — the node's own
 	// facts no topology shows, such as LanguageLocale, TimeLocale or
@@ -115,56 +95,8 @@ type Persistence interface {
 	SaveScenes(ctx context.Context, key SourceKey, table []byte) error
 }
 
-// ScenesStore keeps an endpoint's scene table across restarts — matter.js
-// keeps sceneTable as nonvolatile state. key is the endpoint's stable key.
-//
-// Deprecated: use [Persistence], whose LoadScenes and SaveScenes report the
-// store's error. Removable in v0.25.0.
-type ScenesStore interface {
-	LoadScenes(key SourceKey) []byte
-	SaveScenes(key SourceKey, table []byte)
-}
-
-// persistence is the Persistence c's endpoints use: Persistence, else the
-// older OnNodeLabelWritten and Scenes hooks adapted, else nil.
-func (c Config) persistence() Persistence {
-	switch {
-	case c.Persistence != nil:
-		return c.Persistence
-	case c.OnNodeLabelWritten != nil || c.Scenes != nil:
-		return hookPersistence{onLabel: c.OnNodeLabelWritten, scenes: c.Scenes}
-	}
-	return nil
-}
-
-// hookPersistence adapts the deprecated hooks to [Persistence]: neither can
-// refuse, so a save never fails; a missing hook keeps its state for the
-// life of the process.
-type hookPersistence struct {
-	onLabel func(SourceKey, string)
-	scenes  ScenesStore
-}
-
-func (h hookPersistence) SaveNodeLabel(_ context.Context, key SourceKey, label string) error {
-	if h.onLabel != nil {
-		h.onLabel(key, label)
-	}
-	return nil
-}
-
-func (h hookPersistence) LoadScenes(_ context.Context, key SourceKey) ([]byte, error) {
-	if h.scenes == nil {
-		return nil, nil
-	}
-	return h.scenes.LoadScenes(key), nil
-}
-
-func (h hookPersistence) SaveScenes(_ context.Context, key SourceKey, table []byte) error {
-	if h.scenes != nil {
-		h.scenes.SaveScenes(key, table)
-	}
-	return nil
-}
+// persistence is the Persistence c's endpoints use, nil without one.
+func (c Config) persistence() Persistence { return c.Persistence }
 
 // Validate returns nil when the config is internally consistent.
 func (c Config) Validate() error {

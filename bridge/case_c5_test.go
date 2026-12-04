@@ -200,13 +200,4 @@ func TestDroppedSessionValuesClearTheirSecret(t *testing.T) {
 		}
 		zeroedA7(t, *dropped)
 	})
-	t.Run("Sigma3 through the deprecated callback", func(t *testing.T) {
-		t.Parallel()
-		a, s3, dropped := sigma3AdapterA7(t)
-		a.SetOnSessionEstablished(func(sigma.SessionKeys, uint16) error { return nil })
-		if _, _, err := a.ProcessSigma3(s3); err != nil {
-			t.Fatal(err)
-		}
-		zeroedA7(t, *dropped)
-	})
 }

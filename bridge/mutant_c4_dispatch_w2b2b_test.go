@@ -195,7 +195,7 @@ func TestSubscribeResponseMaxIntervalIsTheSubscriptionsW2B2b(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		b := newStartedBridge(t)
-		mgr := subscription.NewManager(subscription.Config{}, nil, nil)
+		mgr := subscription.NewManager(subscription.Config{}, nil)
 		b.AttachSubscriptionManager(mgr)
 		sub, err := mgr.Subscribe(subscription.SubscribeArgs{FabricIndex: 0, PeerNodeID: 0x5A5A, MaxIntervalCeiling: 100, AttributePaths: noMatchPathsW2B2b(1), Priming: true})
 		if err != nil {

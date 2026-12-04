@@ -71,18 +71,6 @@ type Window struct {
 // MessageReceptionStateUnencryptedWithRollover.
 func NewWindow() *Window { return &Window{rollover: true, initialBitmap: 0} }
 
-// NewWindowNoRollover returns a fresh, unanchored no-rollover window: a
-// counter that wraps is rejected rather than accepted, and the bitmap
-// anchors full on the first counter seen, so no counter below that one
-// is ever accepted — matter.js
-// MessageReceptionStateEncryptedWithoutRollover constructed without a
-// counter. A secure unicast session does not use it: see
-// [NewWindowNoRolloverAt].
-//
-// Deprecated: use [NewWindowNoRolloverAt] with counter 0, the window a
-// secure unicast session starts with. Removable in v0.25.0.
-func NewWindowNoRollover() *Window { return &Window{rollover: false, initialBitmap: ^uint32(0)} }
-
 // NewWindowNoRolloverAt returns a no-rollover window already anchored at
 // counter with the full bitmap — matter.js
 // MessageReceptionStateEncryptedWithoutRollover constructed with a

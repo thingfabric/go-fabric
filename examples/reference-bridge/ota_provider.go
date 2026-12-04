@@ -33,7 +33,7 @@ import (
 //	{"Name": "OtaProviderConsent", "Action": "withhold"}   the image needs a consent the provider denies
 //	{"Name": "OtaProviderConsent", "Action": "grant"}      the consent exists again (the default)
 //
-// An allowed apply proceeds at once (no ApplyPolicy).
+// An allowed apply proceeds at once (no ApplyDelay).
 
 // The test image: one software version over the daemon's own
 // (nodeConfig: SoftwareVersion 1), 4 KiB of payload.

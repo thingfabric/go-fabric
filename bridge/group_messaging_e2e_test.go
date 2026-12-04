@@ -633,14 +633,14 @@ func TestGroupWriteReachesASubscriber(t *testing.T) {
 			return im.ConcreteAttributePath{Endpoint: ep, Cluster: 0x0003, Attribute: 0x0000, HasEndpoint: true, HasCluster: true, HasAttribute: true}
 		}
 		spy := &reachAttrReporterSpy{}
-		mgr := subscription.NewManager(subscription.Config{}, spy.report, nil)
+		mgr := newSpiedManager(subscription.Config{}, spy.report, nil)
 		if _, err := mgr.Subscribe(subscription.SubscribeArgs{
 			PeerNodeID: 1, SessionID: 1, MaxIntervalCeiling: 60,
 			AttributePaths: []im.ConcreteAttributePath{identifyTime(lamps[0]), identifyTime(lamps[1])},
 		}); err != nil {
 			t.Fatal(err)
 		}
-		gh.bridge.AttachSubscriptionManager(mgr)
+		attachSpied(gh.bridge, mgr)
 
 		gh.deliver(newGroupSender(t, key).seal(0x0102, im.OpcodeWriteRequest, groupWriteIdentifyTime(t, 30, true)))
 		gh.expectSilence(t)

@@ -67,7 +67,7 @@ func (s *recordingSender) reports() []sentReport {
 func newSupersessionManager(t *testing.T) (*Manager, *recordingSender, *clocktest.Fake) {
 	t.Helper()
 	clk := clocktest.New(supersessionT0)
-	m := NewManager(Config{Clock: clk}, nil, nil)
+	m := NewManager(Config{Clock: clk}, nil)
 	rs := &recordingSender{clk: clk}
 	m.SetReportSender(rs.send)
 	return m, rs, clk

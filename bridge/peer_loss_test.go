@@ -371,7 +371,9 @@ func (r *lostPeerRegistry) Close(id uint16) error { r.closed = append(r.closed, 
 
 func (r *lostPeerRegistry) CloseAllGraceful(time.Time) int { return 0 }
 
-func (r *lostPeerRegistry) ClosePeerLostSince(fabricIndex uint8, peerNodeID uint64, _ time.Duration) int {
+func (r *lostPeerRegistry) RegistrationCount() uint64 { return 0 }
+
+func (r *lostPeerRegistry) ClosePeerLostBefore(fabricIndex uint8, peerNodeID, _ uint64) int {
 	r.perPeer = append(r.perPeer, [2]uint64{uint64(fabricIndex), peerNodeID})
 	return 1
 }
@@ -406,7 +408,7 @@ func TestPeerLossWithoutAFabricClosesOnlyItsSession(t *testing.T) {
 			b := &Bridge{}
 			b.sessions = lostPeerLookup{sid: sid, sess: sess, fabric: c.fabric}
 			b.sessionRegistry = reg
-			b.closeLostPeer(&initiatedSecureExchange{b: b, sessionID: sid, exchangeID: 1}, "a test exchange")
+			b.closeLostPeer(&initiatedSecureExchange{b: b, sessionID: sid, exchangeID: 1, counted: true}, "a test exchange")
 			if c.perPeer {
 				if len(reg.perPeer) != 1 || reg.perPeer[0] != [2]uint64{uint64(c.fabric), c.node} || len(reg.closed) != 0 {
 					t.Fatalf("per peer %v, closed %v; want one per-peer close of (%d, %#x) only", reg.perPeer, reg.closed, c.fabric, c.node)

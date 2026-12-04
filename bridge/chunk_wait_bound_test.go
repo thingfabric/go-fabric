@@ -210,7 +210,7 @@ func TestSubscriptionCloseEndsItsPrimingWait(t *testing.T) {
 		b, nw := newStartedBridgeWithSnapshotterNet(t, manyTempSensorsSnapshotterForTest())
 		b.chunkStatusResponseTimeoutOverride = time.Minute
 		a := chunkWaitPeers(t, b, nw, 65)[0]
-		mgr := subscription.NewManager(subscription.Config{}, b.SubscriptionReporter(), nil)
+		mgr := subscription.NewManager(subscription.Config{}, nil)
 		b.AttachSubscriptionManager(mgr)
 
 		enc := tlv.NewEncoder()

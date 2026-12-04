@@ -48,12 +48,12 @@ func TestAnnounceIgnoresTheReassemblyCallersRequest(t *testing.T) {
 		}
 		b := newStartedBridgeWithSnapshotter(t, snap)
 		var reported []im.ConcreteAttributePath
-		mgr := subscription.NewManager(subscription.Config{}, func(_ context.Context, _ *subscription.Subscription, paths []im.ConcreteAttributePath) {
+		mgr := newSpiedManager(subscription.Config{}, func(_ context.Context, _ *subscription.Subscription, paths []im.ConcreteAttributePath) {
 			mu.Lock()
 			defer mu.Unlock()
 			reported = append(reported, paths...)
 		}, nil)
-		b.AttachSubscriptionManager(mgr)
+		attachSpied(b, mgr)
 		onOff := im.ConcreteAttributePath{Endpoint: 5, Cluster: onoff.ClusterID, Attribute: onoff.AttrOnOff, HasEndpoint: true, HasCluster: true, HasAttribute: true}
 		if _, err := mgr.Subscribe(subscription.SubscribeArgs{
 			FabricIndex: 1, PeerNodeID: 1, SessionID: 1, MaxIntervalCeiling: 60,

@@ -17,7 +17,7 @@ import (
 // request sets Retries retries on that schedule — the refused attempts of
 // an establishment (2 s, then 6 s with a backoff of 3) and the pause
 // before replacing a short-lived subscription (2 s) — not on
-// DefaultSustainRetries (review II, R3-api-3580, owner decision 562).
+// the default schedule (review II, R3-api-3580, owner decision 562).
 func TestSustainedRetriesPerSubscription(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {

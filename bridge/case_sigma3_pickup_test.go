@@ -25,7 +25,7 @@ func TestSigma3PickupFailureEndsTheAdapter(t *testing.T) {
 	var released []uint16
 	p := NewPerExchangeCaseProvider(func() *CaseAdapter {
 		a := NewCaseAdapter(sigma.NewResponder(respID, caseTestVerifier{}, 0x2001))
-		a.SetOnSessionEstablished(func(sigma.SessionKeys, uint16) error { return errors.New("table refused") })
+		a.SetOnEstablished(func(sigma.Established) error { return errors.New("table refused") })
 		a.SetOnUnfinished(func(id uint16) { released = append(released, id) })
 		return a
 	})
@@ -66,10 +66,10 @@ func TestSigma3PickupFailureEndsTheAdapter(t *testing.T) {
 	}
 }
 
-// TestCaseSetOnSessionEstablishedBesideSigma3 installs the callback while
+// TestCaseSetOnEstablishedBesideSigma3 installs the callback while
 // a Sigma3 runs; under -race the setter and the handshake's read of the
 // callback must not race (review II, R2-C2-conc-0402).
-func TestCaseSetOnSessionEstablishedBesideSigma3(t *testing.T) {
+func TestCaseSetOnEstablishedBesideSigma3(t *testing.T) {
 	t.Parallel()
 	a, initiator, _ := pairedCaseAdapter(t)
 	s1, err := initiator.GenerateSigma1()
@@ -87,7 +87,7 @@ func TestCaseSetOnSessionEstablishedBesideSigma3(t *testing.T) {
 	var wg sync.WaitGroup
 	wg.Go(func() {
 		for range 1000 {
-			a.SetOnSessionEstablished(func(sigma.SessionKeys, uint16) error { return nil })
+			a.SetOnEstablished(func(sigma.Established) error { return nil })
 		}
 	})
 	_, _, _, _, _ = a.processSigma3(s3)

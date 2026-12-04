@@ -76,7 +76,7 @@ func TestResolveCaseHandler_NoProvider_ReturnsSingleton(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		b := newStartedBridge(t)
 		singleton := &recordingCaseHandler{}
-		b.AttachCaseHandler(singleton)
+		b.attachCaseHandler(singleton)
 		h := b.resolveCaseHandler(onExchange(1))
 		if h != singleton {
 			t.Errorf("expected singleton, got %T", h)
@@ -89,7 +89,7 @@ func TestResolveCaseHandler_ProviderOverridesSingleton(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		b := newStartedBridge(t)
 		singleton := &recordingCaseHandler{}
-		b.AttachCaseHandler(singleton)
+		b.attachCaseHandler(singleton)
 		fromProvider := &recordingCaseHandler{}
 		b.AttachCaseHandlerProvider(func(_ HandshakeKey) CaseHandler { return fromProvider })
 		h := b.resolveCaseHandler(onExchange(1))
@@ -104,7 +104,7 @@ func TestResolveCaseHandler_ProviderReturningNilFallsBack(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		b := newStartedBridge(t)
 		singleton := &recordingCaseHandler{}
-		b.AttachCaseHandler(singleton)
+		b.attachCaseHandler(singleton)
 		b.AttachCaseHandlerProvider(func(_ HandshakeKey) CaseHandler { return nil })
 		h := b.resolveCaseHandler(onExchange(1))
 		if h != singleton {

@@ -80,12 +80,6 @@ type ReportSender func(ctx context.Context, sub *Subscription, report Report) Re
 // and a subscription admitted before the sender was detached keeps what it
 // owes — the engine drains nothing until a sender is set again and logs the
 // gap once.
-//
-// While a deprecated hook is set — [NewManager]'s reporter,
-// [Manager.SetEventReporter], [Manager.SetFlushReporter] — the manager
-// reports through those as before and the sender is not used: a manager the
-// host wired the old way keeps its exact behaviour for the deprecation
-// window, whatever installed a sender beside it.
 func (m *Manager) SetReportSender(s ReportSender) {
 	m.mu.Lock()
 	m.sender = s
@@ -95,78 +89,12 @@ func (m *Manager) SetReportSender(s ReportSender) {
 	m.mu.Unlock()
 }
 
-// legacyHooks are the deprecated report hooks of a manager.
-type legacyHooks struct {
-	reporter Reporter
-	events   EventReporter
-	flush    FlushReporter
-}
-
-func (h legacyHooks) set() bool {
-	return h.reporter != nil || h.events != nil || h.flush != nil
-}
-
-// senderFor returns the sender a report goes through: the deprecated hooks
-// adapted while one is set, else the [ReportSender]; nil when the manager
-// has none. For a flush (flush true) of a manager wired the deprecated way
-// without a [FlushReporter] it is nil too: such a manager drained and sent
-// nothing on a flush, and keeps doing so.
-func (m *Manager) senderFor(flush bool) ReportSender {
+// reportSender returns the [ReportSender] a report goes through; nil when
+// the manager has none.
+func (m *Manager) reportSender() ReportSender {
 	m.mu.RLock()
-	hooks := legacyHooks{reporter: m.reporter, events: m.eventReporter, flush: m.flushReporter}
-	sender := m.sender
-	m.mu.RUnlock()
-	if !hooks.set() {
-		return sender
-	}
-	if flush && hooks.flush == nil {
-		return nil
-	}
-	return hooks.sender()
-}
-
-// sender adapts the deprecated hooks to a [ReportSender], with the
-// behaviour they had before the single hook:
-//
-//   - A flush goes to the [FlushReporter].
-//   - A report with events goes to the [EventReporter], with the paths due
-//     beside them offered through [Subscription.TakeDuePaths]; the paths it
-//     leaves untaken are due again (they follow in an attribute report of
-//     their own once MinIntervalFloor has elapsed), and its
-//     [Subscription.NothingSent] is [NothingForSubscriber].
-//   - Anything else goes to the [Reporter], without the events: a manager
-//     without an [EventReporter] drains them and sends none — the silent
-//     loss the single hook removes (R2-P6-api-0508), kept unchanged for
-//     the window as the README's deprecation policy asks. Without a
-//     [Reporter], or with nothing to send, the outcome is
-//     [NothingForSubscriber].
-func (h legacyHooks) sender() ReportSender {
-	return func(ctx context.Context, sub *Subscription, r Report) ReportOutcome {
-		if r.Flush {
-			h.flush(ctx, sub, r.Events, r.Paths)
-			return Sent
-		}
-		if len(r.Events) > 0 && h.events != nil {
-			sub.offerDuePaths(r.Paths)
-			h.events(ctx, sub, r.Events)
-			if left := sub.TakeDuePaths(); len(left) > 0 {
-				// Not a failed update: the paths the event reporter left
-				// are still due.
-				for _, p := range left {
-					sub.markDirty(p)
-				}
-			}
-			if sub.takeSentNothing() {
-				return NothingForSubscriber
-			}
-			return Sent
-		}
-		if h.reporter == nil || (len(r.Paths) == 0 && !r.KeepAlive) {
-			return NothingForSubscriber
-		}
-		h.reporter(ctx, sub, r.Paths)
-		return Sent
-	}
+	defer m.mu.RUnlock()
+	return m.sender
 }
 
 // logNoSenderOnce logs, once until a sender is set, that a report was due

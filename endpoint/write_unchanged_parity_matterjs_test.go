@@ -80,9 +80,7 @@ func TestUnchangedWriteKeepsTheDataVersionParity(t *testing.T) {
 		if !ok {
 			t.Fatalf("%s: no DataVersion", s.name)
 		}
-		changes := &WriteChanges{}
-		ctx := WithWriteChanges(caseCtx(false), changes) //nolint:staticcheck // the deprecated record keeps its behaviour
-		out := im.HandleWrite(ctx, d, im.WriteRequest{Writes: s.writes})
+		out := im.HandleWrite(caseCtx(false), d, im.WriteRequest{Writes: s.writes})
 		resp := out.Response
 		if len(resp.Responses) != len(s.writes) {
 			t.Fatalf("%s: %+v", s.name, resp.Responses)
@@ -95,9 +93,6 @@ func TestUnchangedWriteKeepsTheDataVersionParity(t *testing.T) {
 		after, _ := d.CurrentDataVersion(context.Background(), 2, path.Cluster)
 		if moved := after != before; moved != s.changed {
 			t.Errorf("%s: DataVersion %d → %d, want advanced %v", s.name, before, after, s.changed)
-		}
-		if unchanged := changes.Unchanged(path); unchanged == s.changed {
-			t.Errorf("%s: recorded unchanged %v, want %v", s.name, unchanged, !s.changed)
 		}
 		// The verdict in the results (im.WriteResult.Commit): every
 		// successful write carries one, naming the attribute only when it
@@ -114,53 +109,5 @@ func TestUnchangedWriteKeepsTheDataVersionParity(t *testing.T) {
 		if named != s.changed {
 			t.Errorf("%s: Commit names the written attribute %v, want %v", s.name, named, s.changed)
 		}
-	}
-}
-
-// TestWriteChangesChangedWins: within one interaction a path written once
-// unchanged and once changed — a chunked list's REPLACE of the held list
-// and its ADD — counts as changed, and a path the dispatcher never recorded
-// is not unchanged.
-func TestWriteChangesChangedWins(t *testing.T) {
-	t.Parallel()
-	w := &WriteChanges{}
-	p := concreteAttrPath(2, 0x0041, 0x0000)
-	w.record(p, false)
-	if !w.Unchanged(p) {
-		t.Fatal("a path written once without a change is not unchanged")
-	}
-	w.record(p, true)
-	w.record(p, false)
-	if w.Unchanged(p) {
-		t.Fatal("a path changed once in the interaction is unchanged")
-	}
-	if w.Unchanged(concreteAttrPath(2, 0x0041, 0x0001)) {
-		t.Fatal("a path never recorded is unchanged")
-	}
-	var none *WriteChanges
-	if none.Unchanged(p) {
-		t.Fatal("a nil record holds a path unchanged")
-	}
-}
-
-// TestWriteChangesChangedAttributes: Changed and ChangedAttributes name
-// exactly the paths some write of the interaction changed — not one
-// written without a change, not one never written.
-func TestWriteChangesChangedAttributes(t *testing.T) {
-	t.Parallel()
-	w := &WriteChanges{}
-	changed := concreteAttrPath(2, 0x0006, 0x4001)
-	unchanged := concreteAttrPath(2, 0x0006, 0x4002)
-	w.record(changed, true)
-	w.record(unchanged, false)
-	if !w.Changed(changed) || w.Changed(unchanged) || w.Changed(concreteAttrPath(2, 0x0006, 0x4003)) {
-		t.Fatal("Changed names a path no write changed, or misses the one a write changed")
-	}
-	if got := w.ChangedAttributes(); len(got) != 1 || got[0] != changed {
-		t.Fatalf("ChangedAttributes = %+v, want exactly %+v", got, changed)
-	}
-	var none *WriteChanges
-	if none.Changed(changed) || none.ChangedAttributes() != nil {
-		t.Fatal("a nil record names a changed path")
 	}
 }

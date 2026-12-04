@@ -24,12 +24,11 @@
 package bridgeseam
 
 import (
-	"net"
 	"time"
 
 	"thingfabric.dev/go-fabric/cluster/wire"
+	"thingfabric.dev/go-fabric/secure/sigma"
 	"thingfabric.dev/go-fabric/transport"
-	"thingfabric.dev/go-fabric/transport/message"
 	"thingfabric.dev/go-fabric/transport/udp"
 )
 
@@ -40,40 +39,12 @@ import (
 // type is a returned error at the bridgetest boundary rather than a panic
 // inside it.
 
-// CaptureSubTarget records where reports for subscription subID are to be
-// sent, from the same header and protocol-header values a SubscribeRequest
-// would have carried on the wire. Installed over the bridge's own capture
-// routine, so the fabric and subject the ongoing reports authorize against
-// are resolved exactly as an on-the-wire Subscribe resolves them.
-//
-// Reports true when the route is in place afterwards, false when b is not a
-// bridge or the arguments do not describe a routable peer.
-var CaptureSubTarget func(
-	b any,
-	subID uint32,
-	src *net.UDPAddr,
-	hdr *message.Header,
-	proto message.ProtocolHeader,
-	fabricFiltered bool,
-) bool
-
-// AnchorPeerCounter primes the inbound duplicate-detection window that
-// datagrams arriving from the peer are tested against, on the counter the
-// message that completed the handshake would have carried.
-//
-// Without it the window anchors on whichever of the peer's next two
-// messages lands first — and a secure session's window anchors with an
-// all-ones bitmap, so if they land out of order the earlier counter is
-// dropped as a duplicate.
-//
-// Which window that is follows the session: sessionID != 0 resolves the
-// secure session through the bridge's attached lookup and anchors the
-// window inside it; sessionID == 0 anchors the per-source unsecured window
-// keyed by peerNodeID.
-//
-// Reports false when b is not a bridge, no window is reachable for the
-// arguments, or the window had already recorded counter.
-var AnchorPeerCounter func(b any, sessionID uint16, peerNodeID uint64, counter uint32) bool
+// CaseResponder returns the responder a *bridge.CaseAdapter wraps as it
+// stands when read, nil when a is no adapter or holds none. Test support
+// for node's internal tests, which read the session id a handshake staked
+// and the parameters the responder announces; a host installs a session
+// from the [sigma.Established] value its callback receives instead.
+var CaseResponder func(a any) *sigma.Responder
 
 // AckPumpTick runs one iteration of the bridge's ACK-pump tick — the due
 // StandaloneAcks, the outbound-reliable retransmits, and the timed-deadline

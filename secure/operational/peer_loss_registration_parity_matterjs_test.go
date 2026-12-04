@@ -81,11 +81,14 @@ func TestSessionManagerPeerLossByRegistrationOrder(t *testing.T) {
 	})
 	t.Run("keeps the sessions created at or after a deprecated timestamp given to peer shutdown", func(t *testing.T) {
 		t.Parallel()
+		// The module has no timestamp form of the sweep (removed with the
+		// pre-1.0 cleanup); the case runs on the registration order: a cut
+		// at the kept session's position closes the older session only.
 		m, clk := newEstablishingManager(t)
 		sessionManagerOpen(t, m, 0x0100, registrationPeer, 0x0100, false)
 		clk.Advance(time.Second)
 		kept := sessionManagerOpen(t, m, 0x0200, registrationPeer, 0x0200, false)
-		if n := m.ClosePeerLost(sessionManagerFabric, registrationPeer, kept.CreatedAt()); n != 1 {
+		if n := m.ClosePeerLostBefore(sessionManagerFabric, registrationPeer, kept.registration); n != 1 {
 			t.Fatalf("closed %d, want 1", n)
 		}
 		if !sessionManagerClosing(m, 0x0100) || sessionManagerClosing(m, 0x0200) {
@@ -178,7 +181,7 @@ func TestRegistrationAtEveryKeyedInsert(t *testing.T) {
 		t.Fatal(err)
 	}
 	sigmaID := sessionManagerOpen(t, m, 0x0300, registrationPeer, 0x0300, false)
-	paseID, err := m.OpenFromPaseWithID(0x0400, 0, 0, 0x11, []byte{2})
+	paseID, err := m.openFromPase(0x0400, nil, 0, 0, 0x11, []byte{2})
 	if err != nil {
 		t.Fatal(err)
 	}

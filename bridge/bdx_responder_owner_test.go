@@ -48,7 +48,7 @@ func TestStopWaitsForTheBDXResponder(t *testing.T) {
 		peer.setBridge(dev.addr(t))
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()
-		if _, err := dev.br.ConnectOtaProvider(ctx, resumeFabricIndex, resumeCtrlNode); err != nil {
+		if _, err := connectPeerForTest(ctx, dev.br, resumeFabricIndex, resumeCtrlNode); err != nil {
 			t.Fatalf("CASE to the peer: %v", err)
 		}
 		init, err := bdx.Init{

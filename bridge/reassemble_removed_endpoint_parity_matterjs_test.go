@@ -43,12 +43,12 @@ func TestReassembleRemovingAnEndpointEndsNoSubscription(t *testing.T) {
 		}
 		b := newStartedBridgeWithSnapshotter(t, snap)
 		var reported []im.ConcreteAttributePath
-		mgr := subscription.NewManager(subscription.Config{}, func(_ context.Context, _ *subscription.Subscription, paths []im.ConcreteAttributePath) {
+		mgr := newSpiedManager(subscription.Config{}, func(_ context.Context, _ *subscription.Subscription, paths []im.ConcreteAttributePath) {
 			mu.Lock()
 			defer mu.Unlock()
 			reported = append(reported, paths...)
 		}, nil)
-		b.AttachSubscriptionManager(mgr)
+		attachSpied(b, mgr)
 		onOff := func(ep uint16) im.ConcreteAttributePath {
 			return im.ConcreteAttributePath{Endpoint: ep, Cluster: 0x0006, Attribute: 0x0000, HasEndpoint: true, HasCluster: true, HasAttribute: true}
 		}

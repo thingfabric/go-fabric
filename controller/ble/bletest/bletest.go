@@ -7,8 +7,8 @@
 // peripheral session. Writes and indications travel asynchronously, in
 // order, on goroutines of their own, as a radio delivers them. A
 // peripheral's [Peripheral.Radio] is the same peripheral as a node's
-// contract.BLEPeripheral: the centrals then reach the node's own BTP
-// server (bridge.Config.BLE), its production path.
+// contract.GATTPeripheral: the centrals then reach the node's own BTP
+// server (bridge.Config.GATT), its production path.
 //
 // The peripheral's GATT behaviour follows matter.js's BLE server
 // (packages/nodejs-ble/src/BlenoBleServer.ts at db91886c): the handshake

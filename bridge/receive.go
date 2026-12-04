@@ -405,13 +405,6 @@ func (t *unsecuredWindowTable) len() int {
 	return len(t.entries)
 }
 
-// unsecuredWindow returns the per-source duplicate-detection window for id,
-// creating one on first use, without marking it in use: the bridgetest seam
-// anchors a window through it.
-func (b *Bridge) unsecuredWindow(id uint64) *mrp.Window {
-	return b.acquireUnsecuredWindow(id, false)
-}
-
 // acquireUnsecuredWindow returns the window for id, creating one on first
 // use, and with use set counts one more message of id in dispatch
 // ([Bridge.releaseUnsecuredWindow] ends it). Before it creates a window it

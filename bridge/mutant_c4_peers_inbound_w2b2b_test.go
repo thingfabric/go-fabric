@@ -127,7 +127,7 @@ func TestReestablishStopsAtABlockMidwayW2B2b(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		b := newStartedBridge(t)
-		mgr := subscription.NewManager(subscription.Config{}, nil, nil)
+		mgr := subscription.NewManager(subscription.Config{}, nil)
 		b.AttachSubscriptionManager(mgr)
 		var mu sync.Mutex
 		var closed []uint32

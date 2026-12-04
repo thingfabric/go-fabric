@@ -52,7 +52,7 @@ func TestReportOfAClosedSubscriptionLeavesNoRecords(t *testing.T) {
 			b.reportSubscription(context.Background(), sub, paths)
 		}},
 		{"events", func(b *Bridge, sub *subscription.Subscription, _ []im.ConcreteAttributePath) {
-			b.reportSubscriptionEvents(context.Background(), sub, oneEventReport())
+			b.reportEventsWith(context.Background(), sub, oneEventReport(), noDuePaths)
 		}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -61,7 +61,7 @@ func TestReportOfAClosedSubscriptionLeavesNoRecords(t *testing.T) {
 				const sessionID uint16 = 94
 				b, nw := newStartedBridgeNet(t)
 				b.AttachAckTracker(mrp.NewAckTracker(0))
-				mgr := subscription.NewManager(subscription.Config{}, nil, nil)
+				mgr := subscription.NewManager(subscription.Config{}, nil)
 				b.AttachSubscriptionManager(mgr)
 				peerConn, peerSess, peerAddr := chunkTestPeer(t, b, nw, sessionID)
 

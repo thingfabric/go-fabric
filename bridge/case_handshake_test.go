@@ -208,7 +208,8 @@ func TestCaseAdapter_FullHandshake_HappyPath(t *testing.T) {
 	var gotKeys sigma.SessionKeys
 	var gotPeerSessionID uint16
 	cbCalls := 0
-	a.SetOnSessionEstablished(func(keys sigma.SessionKeys, peerSessionID uint16) error {
+	a.SetOnEstablished(func(est sigma.Established) error {
+		keys, peerSessionID := est.Keys, est.PeerSessionID
 		cbCalls++
 		gotKeys = keys
 		gotPeerSessionID = peerSessionID
@@ -286,14 +287,14 @@ func TestCaseAdapter_FullHandshake_HappyPath(t *testing.T) {
 // idempotent-retransmit guard: Apple Home's MRP layer resends Sigma3
 // when our StatusReport ACK is in flight. The responder treats the
 // second invocation as a no-op success — the adapter MUST NOT fire
-// onEstablished again, otherwise opMgr.OpenFromSigmaWithID would
+// onEstablished again, otherwise opMgr.OpenFromSigmaWithStake would
 // register the same session id twice.
 func TestCaseAdapter_ProcessSigma3_OnEstablishedFiresExactlyOnce(t *testing.T) {
 	t.Parallel()
 	a, initiator, responder := pairedCaseAdapter(t)
 
 	calls := 0
-	a.SetOnSessionEstablished(func(_ sigma.SessionKeys, _ uint16) error {
+	a.SetOnEstablished(func(sigma.Established) error {
 		calls++
 		return nil
 	})
@@ -344,7 +345,7 @@ func TestCaseAdapter_ProcessSigma3_CallbackErrorBubbles(t *testing.T) {
 	a, initiator, responder := pairedCaseAdapter(t)
 
 	cbErr := errors.New("opmgr: session table full")
-	a.SetOnSessionEstablished(func(_ sigma.SessionKeys, _ uint16) error {
+	a.SetOnEstablished(func(sigma.Established) error {
 		return cbErr
 	})
 
@@ -494,7 +495,8 @@ func TestCaseAdapter_ProcessSigma1_ResumeFastPath(t *testing.T) {
 	a := NewCaseAdapter(responder)
 	cbCalls := 0
 	var gotKeys sigma.SessionKeys
-	a.SetOnSessionEstablished(func(keys sigma.SessionKeys, peerSessionID uint16) error {
+	a.SetOnEstablished(func(est sigma.Established) error {
+		keys, peerSessionID := est.Keys, est.PeerSessionID
 		cbCalls++
 		gotKeys = keys
 		// The resume branch must hand back the INITIATOR's session id
@@ -544,7 +546,7 @@ func TestCaseAdapter_ProcessSigma1_ResumeFastPath_CallbackErrorBubbles(t *testin
 
 	a := NewCaseAdapter(responder)
 	cbErr := errors.New("opmgr: resume session table full")
-	a.SetOnSessionEstablished(func(_ sigma.SessionKeys, _ uint16) error {
+	a.SetOnEstablished(func(sigma.Established) error {
 		return cbErr
 	})
 
@@ -571,7 +573,7 @@ func TestCaseAdapter_FreshSigma1_AfterPriorEstablishResetsGuard(t *testing.T) {
 
 	// Run handshake #1 to completion to flip established=true.
 	calls := 0
-	a.SetOnSessionEstablished(func(_ sigma.SessionKeys, _ uint16) error {
+	a.SetOnEstablished(func(sigma.Established) error {
 		calls++
 		return nil
 	})
@@ -624,7 +626,7 @@ func TestCaseAdapter_FreshSigma1_AfterPriorEstablishResetsGuard(t *testing.T) {
 // The callback is the only place that holds every fact about a resume at
 // once — the fabric it landed on, the peer, and the session id it is
 // about to register. It lifts the resumption record off the responder
-// through [CaseAdapter.SnapshotResponder]; if the record were only
+// through [CaseAdapter.snapshotResponder]; if the record were only
 // stamped after the callback returned, the resume would be logged as a
 // full handshake and the one question this observability exists to
 // answer would stay unanswerable.
@@ -639,8 +641,8 @@ func TestCaseAdapter_ProcessSigma1_ResumeInfoReadableInsideOnEstablished(t *test
 
 	a := NewCaseAdapter(responder)
 	var seen sigma.ResumeInfo
-	a.SetOnSessionEstablished(func(_ sigma.SessionKeys, _ uint16) error {
-		if resp := a.SnapshotResponder(); resp != nil {
+	a.SetOnEstablished(func(sigma.Established) error {
+		if resp := a.snapshotResponder(); resp != nil {
 			seen = resp.ResumeInfo()
 		}
 		return nil

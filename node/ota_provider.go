@@ -32,8 +32,8 @@ type OTAProviderConfig struct {
 	// queries and applies the provider takes
 	// (mattercore.OTAProviderConfig.Manager); nil is the provider's
 	// default manager, which queues no update. [Node.OnOTAProviderStatus]
-	// learns the statuses with either; with a Manager, RebootQuery,
-	// TransferBlockSize and DelegateConsentToRequestor fail [New].
+	// learns the statuses with either; with a Manager,
+	// DelegateConsentToRequestor fails [New].
 	Manager OTAUpdateManager
 	// DelegateConsentToRequestor lets the default manager offer a
 	// requestor that says it can consent an image that needs a consent
@@ -47,28 +47,9 @@ type OTAProviderConfig struct {
 	// (mattercore.OTAProviderConfig.ApplyDelay, matter.js
 	// State.applyDelay); zero applies at once.
 	ApplyDelay time.Duration
-	// ApplyPolicy decides an apply before the manager's apply table; nil
-	// leaves it to the table.
-	//
-	// Deprecated: the delay is ApplyDelay and the apply is the Manager's
-	// to decide; removable in v0.26.0.
-	ApplyPolicy OTAApplyPolicy
 	// BDXMaxBlockSize, when set, caps the block size of the image
 	// transfers.
 	BDXMaxBlockSize uint16
-	// RebootQuery learns a QueryImage taken for the requestor's restart
-	// (mattercore.OTAProviderConfig.RebootQuery); nil ignores it.
-	//
-	// Deprecated: the restart is the Manager's to judge; removable in
-	// v0.26.0.
-	RebootQuery func(peer OTAPeer, sessionID uint16)
-	// TransferBlockSize caps one peer's transfer block size in place of
-	// BDXMaxBlockSize (mattercore.OTAProviderConfig.TransferBlockSize);
-	// nil uses BDXMaxBlockSize.
-	//
-	// Deprecated: the Manager's BDXTransferOptionsFor names a peer's
-	// transfer options; removable in v0.26.0.
-	TransferBlockSize func(peer OTAPeer) uint16
 	// GrantFabric decides, per fabric of the node, whether the provider
 	// writes its ACL entry into that fabric's ACL: Operate for CASE, no
 	// subject, the provider's endpoint and cluster — every node of the
@@ -126,13 +107,8 @@ func (n *Node) buildOTAProvider() error {
 	}
 	pcfg := mattercore.OTAProviderConfig{
 		ImageSource: cfg.ImageSource, Consent: cfg.Consent, Manager: cfg.Manager, ApplyDelay: cfg.ApplyDelay,
-		ApplyPolicy: cfg.ApplyPolicy, //nolint:staticcheck // the deprecated policy is honoured for its window
-		BDX:         n.bdx, BDXMaxBlockSize: cfg.BDXMaxBlockSize,
+		BDX: n.bdx, BDXMaxBlockSize: cfg.BDXMaxBlockSize,
 		DelegateConsentToRequestor: cfg.DelegateConsentToRequestor,
-		// The host's deprecated hooks go to the provider as given: beside a
-		// Manager it refuses them rather than drop them.
-		RebootQuery:       cfg.RebootQuery,       //nolint:staticcheck // honoured for the deprecation window
-		TransferBlockSize: cfg.TransferBlockSize, //nolint:staticcheck // honoured for the deprecation window
 		// The URI names this node on the requestor's fabric
 		// (OtaSoftwareUpdateProviderServer.ts:300 at db91886c).
 		NodeID: func(fabricIndex uint8) (uint64, bool) {

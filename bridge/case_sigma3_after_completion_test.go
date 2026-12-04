@@ -88,7 +88,7 @@ func beginCASE(t *testing.T, r *unsecuredRig, clk clock.Clock, viaProvider bool)
 		responder := sigma.NewResponder(ours, caseTestVerifier{}, completedCaseSessionID)
 		responder.SetIdentityResolver(oneFabricResolver{ours: ours, rootPub: rootPub})
 		a := NewCaseAdapter(responder)
-		a.SetOnSessionEstablished(func(sigma.SessionKeys, uint16) error { sessions.Add(1); return nil })
+		a.SetOnEstablished(func(sigma.Established) error { sessions.Add(1); return nil })
 		return a
 	}
 	c := &completedCase{r: r, ring: ring, sessions: sessions}
@@ -98,7 +98,7 @@ func beginCASE(t *testing.T, r *unsecuredRig, clk clock.Clock, viaProvider bool)
 		c.provider.SetOnEvict(r.b.ForgetSigma1Replied)
 		r.b.AttachCaseHandlerProvider(c.provider.Resolve)
 	} else {
-		r.b.AttachCaseHandler(newAdapter())
+		r.b.attachCaseHandler(newAdapter())
 	}
 
 	c.controller = newPipelinePeer(t, r.b, r.net, completedCaseInitiator)
@@ -483,7 +483,7 @@ func TestSingletonCompletedRecordEndsWithItsHandler(t *testing.T) {
 			t.Fatal("the completed handshake's record did not outlive the refused retransmission")
 		}
 
-		c.r.b.AttachCaseHandler(nil)
+		c.r.b.attachCaseHandler(nil)
 		if ok := c.r.b.handshakeCompleted(HandshakeKey{InitiatorNodeID: completedCaseInitiator, ExchangeID: completedCaseExchange}); ok {
 			t.Fatal("the completed handshake's record outlived the handler that completed it")
 		}
@@ -659,8 +659,8 @@ func TestSingletonCompletedHandshakesHoldNoWindows(t *testing.T) {
 		responder.SetIdentityResolver(oneFabricResolver{ours: ours, rootPub: rootPub})
 		a := NewCaseAdapter(responder)
 		established := 0
-		a.SetOnSessionEstablished(func(sigma.SessionKeys, uint16) error { established++; return nil })
-		r.b.AttachCaseHandler(a)
+		a.SetOnEstablished(func(sigma.Established) error { established++; return nil })
+		r.b.attachCaseHandler(a)
 		peerID := newCaseTestIdentity(t, 0xAAAA, 1, ipk)
 		n := maxUnsecuredWindows + 4
 		for i := range n {
@@ -729,7 +729,7 @@ func TestAttachCaseHandlerEndsTheReplacedHandlersHandshakes(t *testing.T) {
 		ours := newCaseTestIdentity(t, 0xBBBB, 1, ipk)
 		responder := sigma.NewResponder(ours, caseTestVerifier{}, completedCaseSessionID)
 		responder.SetIdentityResolver(oneFabricResolver{ours: ours, rootPub: rootPub})
-		r.b.AttachCaseHandler(NewCaseAdapter(responder))
+		r.b.attachCaseHandler(NewCaseAdapter(responder))
 		p := newPipelinePeer(t, r.b, r.net, completedCaseInitiator)
 		ini, err := sigma.NewPeerInitiator(sigma.InitiatorConfig{
 			Identity: newCaseTestIdentity(t, 0xAAAA, 1, ipk), Verifier: caseTestVerifier{},
@@ -752,7 +752,7 @@ func TestAttachCaseHandlerEndsTheReplacedHandlersHandshakes(t *testing.T) {
 		}
 
 		replacement := &recordingCaseHandler{}
-		r.b.AttachCaseHandler(replacement)
+		r.b.attachCaseHandler(replacement)
 		if got := pendingOnUnsecuredExchange(r.b, completedCaseExchange); got != 0 {
 			t.Fatalf("%d replies of the replaced handler's handshake wait for an acknowledgement, want 0", got)
 		}

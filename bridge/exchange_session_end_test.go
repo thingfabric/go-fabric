@@ -13,6 +13,7 @@ import (
 
 	"thingfabric.dev/go-fabric/bdx"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/sessionseam"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/secure/operational"
@@ -65,7 +66,7 @@ func newExchangeSessionRig(t *testing.T) *exchangeSessionRig {
 	peer.setBridge(dev.addr(t))
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	s, err := dev.br.ConnectPeer(ctx, resumeFabricIndex, resumeCtrlNode)
+	s, err := connectPeerForTest(ctx, dev.br, resumeFabricIndex, resumeCtrlNode)
 	if err != nil {
 		t.Fatalf("CASE to the peer: %v", err)
 	}
@@ -89,15 +90,13 @@ func newExchangeSessionRig(t *testing.T) *exchangeSessionRig {
 	return r
 }
 
-// reuseSessionID installs a new session under the closed session's id, as
-// the id allocator hands it out again once it walked the id space.
+// reuseSessionID installs a new session of another peer under the closed
+// session's id, as the id allocator hands it out again once it walked the
+// id space. No stake install takes a chosen id (decision 159), so the
+// session goes in through the test seam.
 func (r *exchangeSessionRig) reuseSessionID(t *testing.T) {
 	t.Helper()
-	secret := make([]byte, 32)
-	for i := range secret {
-		secret[i] = byte(i + 1)
-	}
-	if _, err := r.dev.sessions.OpenFromPaseWithID(r.sid, 0, 0x9999, 0x0777, secret); err != nil { //nolint:staticcheck // SA1019: the session reuses a chosen id, which no stake install takes (decision 159)
+	if _, err := sessionseam.OpenAt(r.dev.sessions, r.sid, false, 0, 0, 0x9999, 0x0777, nil, peerLossKeys(t)); err != nil {
 		t.Fatalf("a new session under id %d: %v", r.sid, err)
 	}
 }

@@ -4,7 +4,7 @@
 package bridge
 
 // White-box tests for the CaseAdapter and OperationalSessionLookup methods
-// not covered by the existing handlers_test.go: SetResponder, SnapshotResponder,
+// not covered by the existing handlers_test.go: SetResponder, snapshotResponder,
 // WithFabricResolver, FabricFor.
 // Lives in package bridge to access unexported types.
 
@@ -15,14 +15,14 @@ import (
 	"thingfabric.dev/go-fabric/secure/sigma"
 )
 
-// ─── CaseAdapter.SetResponder / SnapshotResponder ────────────────────────────
+// ─── CaseAdapter.SetResponder / snapshotResponder ────────────────────────────
 
 func TestCaseAdapter_SetResponder_Nil(t *testing.T) {
 	t.Parallel()
 	a := NewCaseAdapter(nil)
 	a.SetResponder(nil)
-	if a.SnapshotResponder() != nil {
-		t.Error("SnapshotResponder: expected nil after SetResponder(nil)")
+	if a.snapshotResponder() != nil {
+		t.Error("snapshotResponder: expected nil after SetResponder(nil)")
 	}
 }
 
@@ -31,8 +31,8 @@ func TestCaseAdapter_SetResponder_RoundTrip(t *testing.T) {
 	r := &sigma.Responder{}
 	a := NewCaseAdapter(nil)
 	a.SetResponder(r)
-	if got := a.SnapshotResponder(); got != r {
-		t.Errorf("SnapshotResponder: want %p, got %p", r, got)
+	if got := a.snapshotResponder(); got != r {
+		t.Errorf("snapshotResponder: want %p, got %p", r, got)
 	}
 }
 
@@ -42,8 +42,8 @@ func TestCaseAdapter_SetResponder_Replaces(t *testing.T) {
 	r2 := &sigma.Responder{}
 	a := NewCaseAdapter(r1)
 	a.SetResponder(r2)
-	if got := a.SnapshotResponder(); got != r2 {
-		t.Errorf("SnapshotResponder after replace: want r2, got %p", got)
+	if got := a.snapshotResponder(); got != r2 {
+		t.Errorf("snapshotResponder after replace: want r2, got %p", got)
 	}
 }
 

@@ -13,22 +13,29 @@ import (
 	"thingfabric.dev/go-fabric/controller/ble/bletest"
 )
 
-// refusingRadio is a radio whose platform refuses the GATT service.
+// refusingRadio is a radio whose platform registers the GATT service and
+// then withdraws it: the service's Serve fails at once.
 type refusingRadio struct{ *bletest.Radio }
 
-func (refusingRadio) Serve(context.Context, []byte, func(contract.BLEConnection)) error {
-	return errors.New("bletest: service registration refused")
+func (refusingRadio) RegisterService(context.Context, []byte) (contract.GATTService, error) {
+	return refusedService{}, nil
+}
+
+type refusedService struct{}
+
+func (refusedService) Serve(context.Context, func(contract.BLEConnection)) error {
+	return errors.New("bletest: service withdrawn")
 }
 
 // TestStartBLEServiceRefusedStopsAdvertising (review II, R2-P1-req-06): a
-// GATT service the platform refuses ends the advertisement StartBLE began,
+// GATT service the platform withdraws ends the advertisement StartBLE began,
 // so the node does not announce itself as commissionable over BLE with no
 // service behind it.
 func TestStartBLEServiceRefusedStopsAdvertising(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		p := &bletest.Peripheral{Address: "C0:FF:EE:00:00:05"}
-		h := newConnHarness(t, Config{Listen: "127.0.0.1:0", BLE: refusingRadio{p.Radio()}})
+		h := newConnHarness(t, Config{Listen: "127.0.0.1:0", GATT: refusingRadio{p.Radio()}})
 		if err := h.bridge.StartBLE(t.Context(), bleWindow); err != nil {
 			t.Fatalf("StartBLE: %v", err)
 		}

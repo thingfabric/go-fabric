@@ -122,7 +122,7 @@ func TestAllocateIDLocked_Exhausted(t *testing.T) {
 	}
 }
 
-// TestAllocateID_Exhausted verifies that the public AllocateID method
+// TestAllocateID_Exhausted verifies that the public AllocateStake method
 // surfaces ErrSessionExhausted through the mu/Lock path when the id
 // space is full.
 func TestAllocateID_Exhausted(t *testing.T) {
@@ -140,9 +140,9 @@ func TestAllocateID_Exhausted(t *testing.T) {
 		m.sessions[id] = &Entry{SessionID: id}
 	}
 
-	_, err := m.AllocateID()
+	_, err := m.AllocateStake()
 	if !errors.Is(err, ErrSessionExhausted) {
-		t.Fatalf("AllocateID: err = %v, want ErrSessionExhausted", err)
+		t.Fatalf("AllocateStake: err = %v, want ErrSessionExhausted", err)
 	}
 }
 

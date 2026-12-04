@@ -19,15 +19,6 @@ import (
 	"thingfabric.dev/go-fabric/transport/mrp"
 )
 
-// ErrAckWaitTimeout named a wait for an outbound message's acknowledgement
-// that ended without it.
-//
-// Deprecated: no function of the module returns it any more — the
-// tracker's wait for an acknowledgement, which had no caller outside its
-// tests, was removed in review II. Removable in v0.25.0
-// (owner decision 174).
-var ErrAckWaitTimeout = errors.New("bridge: outbound ack wait: timeout")
-
 // outboundReliableTracker bookkeeps reliable outbound messages the
 // bridge has shipped (ongoing subscription reports today;
 // command-style IM responses tomorrow) so an inbound HasAck-bearing

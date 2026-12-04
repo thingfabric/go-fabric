@@ -429,21 +429,6 @@ func (l *EventLog) SetUTCClock(utc func() (time.Time, bool)) {
 	l.utcClock = utc
 }
 
-// SetCounterPersistence is [EventLog.SetCeilingPersistence] with a persist
-// function that cannot report a refused write: every ceiling counts as
-// stored.
-//
-// Deprecated: use [EventLog.SetCeilingPersistence], whose persist function
-// returns the store's error, so a refused ceiling is written again instead
-// of counting as stored; removable in v0.25.0.
-func (l *EventLog) SetCounterPersistence(persist func(ceiling uint64), epoch uint64) {
-	if persist == nil {
-		l.SetCeilingPersistence(nil, epoch)
-		return
-	}
-	l.SetCeilingPersistence(func(ceiling uint64) error { persist(ceiling); return nil }, epoch)
-}
-
 // SetCeilingPersistence wires the durable half of the EventNumber
 // counter: persist is invoked (with the log's lock released, at most once
 // per epoch; an Append that needs the new ceiling waits for it) with the

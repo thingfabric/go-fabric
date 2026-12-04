@@ -667,7 +667,7 @@ func wireSecurity(
 
 	// The attach installs the bridge's report sender: every report of
 	// the manager goes out through it (review II, R2-P6-api-0508).
-	subs := subscription.NewManager(limits.subscriptionConfig(br.Clock()), nil, logger)
+	subs := subscription.NewManager(limits.subscriptionConfig(br.Clock()), logger)
 	br.AttachSubscriptionManager(subs)
 	// One close hook, two observers: the session's subscriptions fall
 	// with it, and the bridge forgets its route — closing a TCP
@@ -811,10 +811,8 @@ func caseInitiatorProvider(st store.Resumption, sessions *operational.Manager, i
 				// node reaches it only to re-establish former subscriptions
 				// (bridge.reestablishPeer), whose targets are peers that
 				// connected to the node, so the record counts against the
-				// responder's cap of 16 per fabric, as theirs would. A
-				// host's call of the deprecated Bridge.ConnectPeer or
-				// Bridge.ConnectOtaProvider reaches it too and is counted
-				// the same way. Setting Initiator
+				// responder's cap of 16 per fabric, as theirs would. Setting
+				// Initiator
 				// would move it under the client's cap of 1024, which any
 				// subscriber could then fill (review II, Fable read of
 				// R2-P7-sec-01; BD-Matter-ResumptionRecordsPerFabric).

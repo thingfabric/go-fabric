@@ -93,7 +93,7 @@ func TestHandleSubscribeRequest_EmptyRequest_RejectsInvalidAction(t *testing.T) 
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		b, nw := newStartedBridgeNet(t)
-		mgr := subscription.NewManager(subscription.Config{}, nil, nil)
+		mgr := subscription.NewManager(subscription.Config{}, nil)
 		b.AttachSubscriptionManager(mgr)
 
 		hdr := &message.Header{SessionID: 0, MessageCounter: 100, HasSourceNodeID: true, SourceNodeID: 0x5A5A}
@@ -134,7 +134,7 @@ func TestHandleSubscribeRequest_NoMatchingPaths_RejectsInvalidAction(t *testing.
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		b, nw := newStartedBridgeNet(t)
-		mgr := subscription.NewManager(subscription.Config{}, nil, nil)
+		mgr := subscription.NewManager(subscription.Config{}, nil)
 		b.AttachSubscriptionManager(mgr)
 
 		hdr := &message.Header{SessionID: 0, MessageCounter: 101, HasSourceNodeID: true, SourceNodeID: 0x5A5A}
@@ -195,7 +195,7 @@ func TestHandleSubscribeRequest_ManagerRejection_SendsStatusResponse(t *testing.
 			t.Parallel()
 			inBubble(t, func(t *testing.T) {
 				b, nw := newStartedBridgeNet(t)
-				mgr := subscription.NewManager(tc.cfg, nil, nil)
+				mgr := subscription.NewManager(tc.cfg, nil)
 				b.AttachSubscriptionManager(mgr)
 
 				hdr := &message.Header{SessionID: 0, MessageCounter: 102, HasSourceNodeID: true, SourceNodeID: 0x5A5A}
@@ -225,7 +225,7 @@ func TestHandleSubscribeRequest_NoMatchingPaths_TerminatesNothing(t *testing.T) 
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		b, nw := newStartedBridgeNet(t)
-		mgr := subscription.NewManager(subscription.Config{}, nil, nil)
+		mgr := subscription.NewManager(subscription.Config{}, nil)
 		b.AttachSubscriptionManager(mgr)
 		var terminated atomic.Int32
 		mgr.SetOnSubscriptionTerminated(func(uint32, uint8) { terminated.Add(1) })

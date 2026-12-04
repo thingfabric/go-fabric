@@ -12,11 +12,11 @@ import (
 	"thingfabric.dev/go-fabric/transport/message"
 )
 
-// TestOpenFromSigmaAsInitiatorWithID_TalksToResponderSession: the same CASE
+// TestOpenFromSigmaAsInitiatorWithStake_TalksToResponderSession: the same CASE
 // keys installed once as initiator and once as responder must interoperate
 // in both directions — the initiator encrypts with I2R, the responder
 // decrypts with it (matter.js NodeSession `isInitiator` key split).
-func TestOpenFromSigmaAsInitiatorWithID_TalksToResponderSession(t *testing.T) {
+func TestOpenFromSigmaAsInitiatorWithStake_TalksToResponderSession(t *testing.T) {
 	t.Parallel()
 	var keys sigma.SessionKeys
 	for i := range keys.I2RKey {
@@ -27,15 +27,23 @@ func TestOpenFromSigmaAsInitiatorWithID_TalksToResponderSession(t *testing.T) {
 
 	device, _ := newTestManager()
 	controller, _ := newTestManager()
-	initEntry, err := device.OpenFromSigmaAsInitiatorWithID(0x100, 1, deviceNode, controllerNode, 0x200, nil, keys)
+	initStake, err := device.AllocateStake()
 	if err != nil {
 		t.Fatal(err)
 	}
-	respEntry, err := controller.OpenFromSigmaWithID(0x200, 1, controllerNode, deviceNode, 0x100, nil, keys)
+	respStake, err := controller.AllocateStake()
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := initEntry.Session.PeerSessionID(); got != 0x200 {
+	initEntry, err := device.OpenFromSigmaAsInitiatorWithStake(initStake, 1, deviceNode, controllerNode, respStake.ID, nil, keys)
+	if err != nil {
+		t.Fatal(err)
+	}
+	respEntry, err := controller.OpenFromSigmaWithStake(respStake, 1, controllerNode, deviceNode, initStake.ID, nil, keys)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := initEntry.Session.PeerSessionID(); got != respStake.ID {
 		t.Fatalf("initiator peer session id = %#x", got)
 	}
 

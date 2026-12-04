@@ -130,32 +130,6 @@ func TestValidateInvokeBatch_MaxPathsPerInvoke(t *testing.T) {
 	}
 }
 
-// TestInvokeResponse_HasCommandData pins the exported
-// [InvokeResponse.HasCommandData] contract: a response is "command data"
-// bearing iff at least one entry is a CommandDataIB (IsStatus=false). It no
-// longer gates the SuppressResponse decision (matter.js 8addfb158, #5011:
-// InteractionServer.ts:1104-1109 at b25ed960 never answers a suppressed
-// invoke); the method stays public API, nothing in the module calls it.
-func TestInvokeResponse_HasCommandData(t *testing.T) {
-	t.Parallel()
-	statusOnly := InvokeResponse{Responses: []InvokeResponseEntry{
-		{Path: concretePath(1, 0x0006, 0x01), IsStatus: true, Status: StatusIB{Status: StatusSuccess}},
-	}}
-	if statusOnly.HasCommandData() {
-		t.Error("status-only InvokeResponse must report HasCommandData()=false")
-	}
-	withData := InvokeResponse{Responses: []InvokeResponseEntry{
-		{Path: concretePath(1, 0x0006, 0x01), IsStatus: true, Status: StatusIB{Status: StatusSuccess}},
-		{Path: concretePath(1, 0x0003, 0x00), HasResponse: true, Response: struct{ X int }{X: 1}},
-	}}
-	if !withData.HasCommandData() {
-		t.Error("InvokeResponse carrying a CommandDataIB must report HasCommandData()=true")
-	}
-	if (InvokeResponse{}).HasCommandData() {
-		t.Error("empty InvokeResponse must report HasCommandData()=false")
-	}
-}
-
 // TestHandleInvokeRequest_ResponseSuppressResponseAlwaysFalse pins that the
 // InvokeResponseMessage the bridge marshals never carries SuppressResponse=true
 // even when the request set it: matter.js always emits the deprecated field as

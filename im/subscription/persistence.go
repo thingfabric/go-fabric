@@ -101,7 +101,7 @@ func (m *Manager) Restore(p PeerSubscription, sessionID uint16) (*Subscription, 
 	if err := m.validateCadence(p.MinIntervalFloor, p.MaxInterval); err != nil {
 		return nil, err
 	}
-	if m.senderFor(false) == nil {
+	if m.reportSender() == nil {
 		return nil, ErrNoReportSender
 	}
 	m.mu.Lock()
@@ -117,7 +117,7 @@ func (m *Manager) Restore(p PeerSubscription, sessionID uint16) (*Subscription, 
 		ID:                   p.SubscriptionID,
 		FabricIndex:          p.FabricIndex,
 		PeerNodeID:           p.PeerNodeID,
-		SessionID:            sessionID,
+		sessionID:            sessionID,
 		MinIntervalFloor:     p.MinIntervalFloor,
 		MaxIntervalCeiling:   p.MaxInterval,
 		KeepSubscriptions:    true,

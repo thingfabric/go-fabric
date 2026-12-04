@@ -30,7 +30,7 @@ func TestManagerStopDoesNotWaitOutAnUnansweredReportChunk(t *testing.T) {
 		b.chunkStatusResponseTimeoutOverride = 30 * time.Second
 		peerConn, peerSess, peerAddr := chunkTestPeer(t, b, nw, sessionID)
 
-		mgr := subscription.NewManager(subscription.Config{TickInterval: 10 * time.Millisecond}, b.SubscriptionReporter(), nil)
+		mgr := subscription.NewManager(subscription.Config{TickInterval: 10 * time.Millisecond}, nil)
 		b.AttachSubscriptionManager(mgr)
 		var paths []im.ConcreteAttributePath
 		for _, ep := range b.Topology().Endpoints {
@@ -88,7 +88,7 @@ func TestSubscriptionCloseEndsAnOngoingReportWait(t *testing.T) {
 		b.chunkStatusResponseTimeoutOverride = 30 * time.Second
 		peerConn, peerSess, peerAddr := chunkTestPeer(t, b, nw, sessionID)
 
-		mgr := subscription.NewManager(subscription.Config{}, b.SubscriptionReporter(), nil)
+		mgr := subscription.NewManager(subscription.Config{}, nil)
 		b.AttachSubscriptionManager(mgr)
 		var paths []im.ConcreteAttributePath
 		for _, ep := range b.Topology().Endpoints {

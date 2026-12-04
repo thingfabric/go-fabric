@@ -50,7 +50,7 @@ const securityRatchet = 0
 // securityPath reports whether rel is one of the owner-reviewed paths.
 func securityPath(rel string) bool {
 	rel = filepath.ToSlash(rel)
-	if strings.HasPrefix(rel, "secure/") || strings.HasPrefix(rel, "commissioning/") {
+	if strings.HasPrefix(rel, "secure/") {
 		return true
 	}
 	for _, f := range []string{"cluster/core/access_control", "cluster/core/operational_credentials.go", "cluster/core/group_key_management.go", "cluster/core/general_commissioning.go"} {

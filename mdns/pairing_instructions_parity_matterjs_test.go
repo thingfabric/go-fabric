@@ -21,21 +21,21 @@ import (
 // powerCycle 0, customInstruction 4, deviceManual 5, pressResetButton 6,
 // pressResetButtonForNumberOfSeconds 8, pressSetupButtonForNumberOfSeconds
 // 15. The throw for a hint object with every flag false (:110-112) has no
-// form in Go, where PairingHint 0 means "no hint given".
+// form in Go, where Hints 0 means "no hint given".
 func TestPairingInstructionsParity(t *testing.T) {
 	t.Parallel()
 	const (
-		powerCycle          uint16 = 1 << 0
-		customInstruction   uint16 = 1 << 4
-		deviceManual        uint16 = 1 << 5
-		pressResetButton    uint16 = 1 << 6
-		pressResetForNSecs  uint16 = 1 << 8
-		pressSetupForNSecs  uint16 = 1 << 15
-		noInstructionNeeded        = powerCycle | deviceManual | pressResetButton
+		powerCycle          mdns.PairingHints = 1 << 0
+		customInstruction   mdns.PairingHints = 1 << 4
+		deviceManual        mdns.PairingHints = 1 << 5
+		pressResetButton    mdns.PairingHints = 1 << 6
+		pressResetForNSecs  mdns.PairingHints = 1 << 8
+		pressSetupForNSecs  mdns.PairingHints = 1 << 15
+		noInstructionNeeded                   = powerCycle | deviceManual | pressResetButton
 	)
 	for _, tc := range []struct {
 		name        string
-		hint        uint16
+		hint        mdns.PairingHints
 		instruction string
 		wantErr     string // empty: accepted
 	}{
@@ -52,12 +52,12 @@ func TestPairingInstructionsParity(t *testing.T) {
 		{"one hint requiring instructions, with it", powerCycle | pressResetForNSecs, "5", ""},
 		{"custom instruction, with it", customInstruction, "Hold the button", ""},
 		{"hints that need no instruction", noInstructionNeeded, "", ""},
-		{"the default hint", mdns.PairingHintDefault, "", ""},
+		{"the default hint", mdns.PairingHints(mdns.PairingHintDefault), "", ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			cfg := commissionableCfg()
-			cfg.PairingHint, cfg.PairingInstruction = tc.hint, tc.instruction
+			cfg.Hints, cfg.PairingInstruction = tc.hint, tc.instruction
 			err := cfg.Validate()
 			if tc.wantErr == "" {
 				if err != nil {

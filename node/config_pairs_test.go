@@ -33,10 +33,7 @@ func TestConfigRefusesPairsOneOfWhichWouldBeDropped(t *testing.T) {
 		{"Advertiser with MDNS.HostName", func(c *node.Config) { c.Network.MDNS.HostName = "host" }, true},
 		{"Advertiser with MDNS.Interfaces", func(c *node.Config) { c.Network.MDNS.Interfaces = []string{"eth0"} }, true},
 		{"the node's own advertiser with MDNS", func(c *node.Config) { c.Advertiser = nil; c.Network.MDNS.HostName = "host" }, false},
-		{"SupportedFabrics in both places, different", func(c *node.Config) { c.SupportedFabrics, c.Limits.SupportedFabrics = 5, 6 }, true},
-		{"SupportedFabrics in both places, equal", func(c *node.Config) { c.SupportedFabrics, c.Limits.SupportedFabrics = 6, 6 }, false},
 		{"Limits.SupportedFabrics above the bound", func(c *node.Config) { c.Limits.SupportedFabrics = 255 }, true},
-		{"MaxPathsPerInvoke in both places, different", func(c *node.Config) { c.MaxPathsPerInvoke, c.Limits.MaxPathsPerInvoke = 2, 3 }, true},
 		{"Limits.MaxPathsPerInvoke alone", func(c *node.Config) { c.Limits.MaxPathsPerInvoke = 3 }, false},
 		{"ProductDescription.Name of 32 bytes", func(c *node.Config) { c.ProductDescription.Name = strings.Repeat("n", 32) }, false},
 		{"ProductDescription.Name of 33 bytes", func(c *node.Config) { c.ProductDescription.Name = strings.Repeat("n", 33) }, true},
@@ -58,7 +55,7 @@ func TestConfigRefusesPairsOneOfWhichWouldBeDropped(t *testing.T) {
 }
 
 // TestLimitsFieldsReachTheNode: a limit set on Limits is the one the node
-// serves, as the deprecated Config field was.
+// serves.
 func TestLimitsFieldsReachTheNode(t *testing.T) {
 	t.Parallel()
 	cfg := minimalConfig(openDB(t, t.TempDir()+"/node.db"))

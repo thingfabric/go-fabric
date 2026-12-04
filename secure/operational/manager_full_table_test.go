@@ -17,28 +17,32 @@ func TestAllocateIDAtAFullTableTakesTheOldestPlaceholderWithoutAWalk(t *testing.
 	t.Parallel()
 	m := NewManager(newMinimalFakeStore())
 	order := make([]uint16, 0, SessionIDSpace)
-	for range SessionIDSpace {
-		id, err := m.AllocateID()
+	var first Stake
+	for i := range SessionIDSpace {
+		stake, err := m.AllocateStake()
 		if err != nil {
-			t.Fatalf("AllocateID: %v", err)
+			t.Fatalf("AllocateStake: %v", err)
 		}
-		order = append(order, id)
+		if i == 0 {
+			first = stake
+		}
+		order = append(order, stake.ID)
 	}
 	// A released placeholder leaves the queue as it leaves the table.
-	m.ReleaseID(order[0])
-	if id, err := m.AllocateID(); err != nil || id != order[0] {
-		t.Fatalf("AllocateID with one free id = (%d, %v), want (%d, nil)", id, err, order[0])
+	m.ReleaseStake(first)
+	if stake, err := m.AllocateStake(); err != nil || stake.ID != order[0] {
+		t.Fatalf("AllocateStake with one free id = (%d, %v), want (%d, nil)", stake.ID, err, order[0])
 	}
 	order = append(order[1:], order[0])
 
 	start := time.Now()
 	for i, want := range order {
-		id, err := m.AllocateID()
+		stake, err := m.AllocateStake()
 		if err != nil {
-			t.Fatalf("AllocateID at a full table: %v", err)
+			t.Fatalf("AllocateStake at a full table: %v", err)
 		}
-		if id != want {
-			t.Fatalf("allocation %d at a full table took id %d, want the oldest placeholder %d", i, id, want)
+		if stake.ID != want {
+			t.Fatalf("allocation %d at a full table took id %d, want the oldest placeholder %d", i, stake.ID, want)
 		}
 	}
 	elapsed := time.Since(start)

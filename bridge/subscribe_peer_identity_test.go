@@ -76,7 +76,7 @@ func TestSubscribeAttributesToTheSessionPeerNotTheHeader(t *testing.T) {
 			fabric:  map[uint16]uint8{sessA: 1, sessB: 1},
 			subject: map[uint16]uint64{sessA: nodeA, sessB: nodeB},
 		})
-		mgr := subscription.NewManager(subscription.Config{}, nil, nil)
+		mgr := subscription.NewManager(subscription.Config{}, nil)
 		b.AttachSubscriptionManager(mgr)
 		path := []im.ConcreteAttributePath{{HasEndpoint: true, Endpoint: 0, HasCluster: true, Cluster: 0x001D, HasAttribute: true, Attribute: 0}}
 		victim, err := mgr.Subscribe(subscription.SubscribeArgs{FabricIndex: 1, PeerNodeID: nodeB, SessionID: sessB, MaxIntervalCeiling: 60, AttributePaths: path})

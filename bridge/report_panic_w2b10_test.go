@@ -90,7 +90,7 @@ func TestHostEncoderPanicInOngoingReportKeepsTheNodeW2B10(t *testing.T) {
 			t.Fatalf("Reassemble: %v", err)
 		}
 		logs := &logSinkW2B10{}
-		mgr := subscription.NewManager(subscription.Config{}, nil,
+		mgr := subscription.NewManager(subscription.Config{},
 			slog.New(slog.NewTextHandler(logs, &slog.HandlerOptions{Level: slog.LevelDebug})))
 		b.AttachSubscriptionManager(mgr)
 		attachPASETestPeer(t, b)

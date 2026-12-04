@@ -4,7 +4,7 @@
 package operational
 
 // White-box tests for the session-id lifecycle: the placeholder slots
-// [Manager.AllocateID] stakes for in-flight CASE handshakes, their
+// [Manager.AllocateStake] stakes for in-flight CASE handshakes, their
 // reclamation, and what happens when a pre-allocated id is claimed for
 // a peer while a live session still occupies it.
 
@@ -29,7 +29,8 @@ func lifecycleKeys(seed byte) sigma.SessionKeys {
 }
 
 // TestOpenFromSigmaWithID_ClosesForeignSessionOccupyingTheID pins that a
-// session established under a pre-allocated id never silently displaces
+// session installed under a bare id (openFromSigma with no stake, the
+// install the test seam sessionseam.OpenAt runs) never silently displaces
 // a live session of a DIFFERENT peer that occupies the same slot: the
 // displaced session must go through the full teardown so its keys are
 // zeroised and the subscription manager (wired to onSessionClose) drops
@@ -42,62 +43,63 @@ func TestOpenFromSigmaWithID_ClosesForeignSessionOccupyingTheID(t *testing.T) {
 	rec := &closeRecorder{}
 	rec.wire(m)
 
-	id, err := m.AllocateID()
+	stake, err := m.AllocateStake()
 	if err != nil {
-		t.Fatalf("AllocateID: %v", err)
+		t.Fatalf("AllocateStake: %v", err)
 	}
-	first, err := m.OpenFromSigmaWithID(id, 1, 0xB0B, 0xA11CE, 0x1111, nil, lifecycleKeys(0x10))
+	first, err := m.OpenFromSigmaWithStake(stake, 1, 0xB0B, 0xA11CE, 0x1111, nil, lifecycleKeys(0x10))
 	if err != nil {
-		t.Fatalf("OpenFromSigmaWithID first peer: %v", err)
+		t.Fatalf("OpenFromSigmaWithStake first peer: %v", err)
 	}
 
 	// A second, DIFFERENT peer grafts onto the same exchange and lands
 	// on the same pre-allocated id.
-	second, err := m.OpenFromSigmaWithID(id, 2, 0xB0B, 0xB0B0B, 0x2222, nil, lifecycleKeys(0x50))
+	second, err := m.openFromSigma(stake.ID, nil, 2, 0xB0B, 0xB0B0B, 0x2222, nil, lifecycleKeys(0x50), false, false)
 	if err != nil {
-		t.Fatalf("OpenFromSigmaWithID second peer: %v", err)
+		t.Fatalf("openFromSigma second peer: %v", err)
 	}
 
 	_, closed, _, _ := rec.snapshot()
-	if len(closed) != 1 || closed[0] != id {
-		t.Fatalf("onSessionClose calls = %v, want [%d] — the displaced session never fired the close cascade", closed, id)
+	if len(closed) != 1 || closed[0] != stake.ID {
+		t.Fatalf("onSessionClose calls = %v, want [%d] — the displaced session never fired the close cascade", closed, stake.ID)
 	}
 	if _, err := first.Session.Encrypt(&message.Header{}, 0, []byte{0x01}); err == nil {
 		t.Error("displaced session still encrypts — its key material was never zeroised")
 	}
-	got, err := m.Get(id)
+	got, err := m.Get(stake.ID)
 	if err != nil {
-		t.Fatalf("Get(%d): %v", id, err)
+		t.Fatalf("Get(%d): %v", stake.ID, err)
 	}
 	if got != second {
-		t.Errorf("Get(%d) returned the stale entry, want the newly opened one", id)
+		t.Errorf("Get(%d) returned the stale entry, want the newly opened one", stake.ID)
 	}
 }
 
 // TestOpenFromPaseWithID_ClosesSessionOccupyingTheID pins the same
 // contract on the PASE opener: a commissioning session installed under
-// a pre-allocated id must not displace a live session silently either.
+// a bare id (openFromPase with no stake) must not displace a live session
+// silently either.
 func TestOpenFromPaseWithID_ClosesSessionOccupyingTheID(t *testing.T) {
 	t.Parallel()
 	m := NewManager(newMinimalFakeStore())
 	rec := &closeRecorder{}
 	rec.wire(m)
 
-	id, err := m.AllocateID()
+	stake, err := m.AllocateStake()
 	if err != nil {
-		t.Fatalf("AllocateID: %v", err)
+		t.Fatalf("AllocateStake: %v", err)
 	}
-	occupant, err := m.OpenFromSigmaWithID(id, 1, 0xB0B, 0xA11CE, 0x1111, nil, lifecycleKeys(0x10))
+	occupant, err := m.OpenFromSigmaWithStake(stake, 1, 0xB0B, 0xA11CE, 0x1111, nil, lifecycleKeys(0x10))
 	if err != nil {
-		t.Fatalf("OpenFromSigmaWithID: %v", err)
+		t.Fatalf("OpenFromSigmaWithStake: %v", err)
 	}
-	if _, err := m.OpenFromPaseWithID(id, 0xB0B, 0xB0B0B, 0x2222, []byte("shared-secret")); err != nil {
-		t.Fatalf("OpenFromPaseWithID: %v", err)
+	if _, err := m.openFromPase(stake.ID, nil, 0xB0B, 0xB0B0B, 0x2222, []byte("shared-secret")); err != nil {
+		t.Fatalf("openFromPase: %v", err)
 	}
 
 	_, closed, _, _ := rec.snapshot()
-	if len(closed) != 1 || closed[0] != id {
-		t.Fatalf("onSessionClose calls = %v, want [%d]", closed, id)
+	if len(closed) != 1 || closed[0] != stake.ID {
+		t.Fatalf("onSessionClose calls = %v, want [%d]", closed, stake.ID)
 	}
 	if _, err := occupant.Session.Encrypt(&message.Header{}, 0, []byte{0x01}); err == nil {
 		t.Error("displaced session still encrypts — its key material was never zeroised")
@@ -105,7 +107,7 @@ func TestOpenFromPaseWithID_ClosesSessionOccupyingTheID(t *testing.T) {
 }
 
 // TestReapIdle_ReclaimsAbandonedPlaceholderIDs pins that the id a CASE
-// handshake staked via AllocateID comes back when the handshake never
+// handshake staked via AllocateStake comes back when the handshake never
 // reaches Sigma3. The per-exchange CASE adapter is dropped 60 s after
 // its last datagram, so past that point nothing can ever claim the
 // placeholder — without reclamation every aborted Sigma1 burns one of
@@ -118,8 +120,8 @@ func TestReapIdle_ReclaimsAbandonedPlaceholderIDs(t *testing.T) {
 
 	const aborted = 32
 	for range aborted {
-		if _, err := m.AllocateID(); err != nil {
-			t.Fatalf("AllocateID: %v", err)
+		if _, err := m.AllocateStake(); err != nil {
+			t.Fatalf("AllocateStake: %v", err)
 		}
 	}
 	if n := m.Active(); n != aborted {
@@ -172,7 +174,7 @@ func TestAllocateID_EvictsOldestPlaceholderWhenExhausted(t *testing.T) {
 		}
 		e := &Entry{SessionID: id, allocatedAt: age}
 		m.sessions[id] = e
-		// AllocateID queues each placeholder in allocation order
+		// AllocateStake queues each placeholder in allocation order
 		// (Manager.placeholders): the oldest first.
 		if id == 7 {
 			m.placeholders = append([]placeholderRef{{id: id, e: e}}, m.placeholders...)
@@ -182,12 +184,12 @@ func TestAllocateID_EvictsOldestPlaceholderWhenExhausted(t *testing.T) {
 	}
 	m.mu.Unlock()
 
-	id, err := m.AllocateID()
+	stake, err := m.AllocateStake()
 	if err != nil {
-		t.Fatalf("AllocateID with a full table: %v, want the oldest placeholder's id", err)
+		t.Fatalf("AllocateStake with a full table: %v, want the oldest placeholder's id", err)
 	}
-	if id != 7 {
-		t.Fatalf("AllocateID = %d, want 7 (the oldest placeholder)", id)
+	if stake.ID != 7 {
+		t.Fatalf("AllocateStake = %d, want 7 (the oldest placeholder)", stake.ID)
 	}
 	if n := m.Active(); n != int(maxID) {
 		t.Errorf("Active() = %d, want %d — the evicted slot was not reused", n, maxID)

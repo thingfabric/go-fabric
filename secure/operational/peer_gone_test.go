@@ -49,8 +49,7 @@ const (
 // close sweep leaves without a live session, with the cause of the close
 // — PeerGoneLost only for the peer-loss sweep (closePeerLost, an exchange
 // this node opened went unanswered); the idle reaper, the peer's
-// CloseSession and a TCP eviction ([Manager.Close]) and ClosePeer are
-// PeerGoneClosed, and a fabric's removal fires nothing.
+// CloseSession and a TCP eviction ([Manager.Close]) are PeerGoneClosed, and a fabric's removal fires nothing.
 func TestPeerGoneHookCarriesTheCause(t *testing.T) {
 	t.Parallel()
 	t.Run("peer loss leaving no session is PeerGoneLost", func(t *testing.T) {
@@ -93,18 +92,6 @@ func TestPeerGoneHookCarriesTheCause(t *testing.T) {
 		if err := m.Close(e.SessionID); err != nil {
 			t.Fatal(err)
 		}
-		want := []peerGoneCall{{sessionManagerFabric, peerGoneA, PeerGoneClosed}}
-		if got := rec.snapshot(); !slices.Equal(got, want) {
-			t.Fatalf("hook calls %v, want %v", got, want)
-		}
-	})
-	t.Run("ClosePeer is PeerGoneClosed", func(t *testing.T) {
-		t.Parallel()
-		m := NewManager(nil)
-		rec := &peerGoneRecorder{}
-		rec.wire(m)
-		sessionManagerOpen(t, m, 0x0100, peerGoneA, 0x0100, false)
-		m.ClosePeer(sessionManagerFabric, peerGoneA)
 		want := []peerGoneCall{{sessionManagerFabric, peerGoneA, PeerGoneClosed}}
 		if got := rec.snapshot(); !slices.Equal(got, want) {
 			t.Fatalf("hook calls %v, want %v", got, want)

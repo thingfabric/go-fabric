@@ -9,6 +9,8 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"testing"
+
+	"thingfabric.dev/go-fabric/dcl"
 )
 
 // TestCertificateStorePromotionTakesTheProductionBytes (review II,
@@ -107,7 +109,7 @@ func TestCertificateStoreHealsAnOldPromotion(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	mem := &MemoryStore{}
+	mem := &dcl.MemoryStore{}
 	_ = mem.Save(context.Background(), old)
 	prod := newFakeDCL(t)
 	prod.addRoot(genuine)

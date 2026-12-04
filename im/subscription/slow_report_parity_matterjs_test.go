@@ -44,7 +44,7 @@ func newSlowReports(t *testing.T, sendInterval time.Duration, held ...int) *slow
 	for _, i := range held {
 		r.release[i] = make(chan struct{})
 	}
-	r.m = NewManager(Config{}, func(_ context.Context, _ *Subscription, paths []im.ConcreteAttributePath) {
+	r.m = NewHookedManager(Config{}, func(_ context.Context, _ *Subscription, paths []im.ConcreteAttributePath) {
 		r.mu.Lock()
 		i := len(r.sends)
 		r.sends = append(r.sends, r.now)

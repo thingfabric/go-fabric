@@ -55,56 +55,6 @@ func TestDiagnoseReportsARecordWithOnlyNilAddresses(t *testing.T) {
 	}
 }
 
-// TestDeriveUniqueIDFromIdentityIsStableAndDistinct pins the two
-// properties the rotating-device-id derivation depends on. The UniqueID
-// feeds [GenerateRotatingID], whose output ships in the `RI` TXT key of
-// the commissionable record (Matter §4.3.1.6): if it moved between
-// restarts a controller would see a different device each boot, and if
-// two bridges collided they would be indistinguishable in the same
-// commissioning browse.
-//
-// The length is the one the spec fixes — chip
-// `setup_payload/AdditionalDataPayloadGenerator.h`
-// kRotatingDeviceIDUniqueIDLength, mirrored here as
-// [RotatingIDUniqueIDLength].
-func TestDeriveUniqueIDFromIdentityIsStableAndDistinct(t *testing.T) {
-	t.Parallel()
-
-	base := DeriveUniqueIDFromIdentity(0xFFF1, 0x8000, "SN-0001", "Kitchen")
-	if len(base) != RotatingIDUniqueIDLength {
-		t.Fatalf("UniqueID length = %d, want %d", len(base), RotatingIDUniqueIDLength)
-	}
-
-	// Stable: the same identity tuple derives the same UniqueID, which
-	// is what makes the RI key survive a restart without persistence.
-	again := DeriveUniqueIDFromIdentity(0xFFF1, 0x8000, "SN-0001", "Kitchen")
-	if !bytes.Equal(base, again) {
-		t.Error("the same identity tuple derived two different UniqueIDs")
-	}
-
-	// Distinct: every field of the tuple must reach the digest. A field
-	// that did not would let two bridges differing only in that field
-	// advertise the same rotating id.
-	variants := map[string][]byte{
-		"vendor":  DeriveUniqueIDFromIdentity(0xFFF2, 0x8000, "SN-0001", "Kitchen"),
-		"product": DeriveUniqueIDFromIdentity(0xFFF1, 0x8001, "SN-0001", "Kitchen"),
-		"serial":  DeriveUniqueIDFromIdentity(0xFFF1, 0x8000, "SN-0002", "Kitchen"),
-		"label":   DeriveUniqueIDFromIdentity(0xFFF1, 0x8000, "SN-0001", "Hallway"),
-	}
-	for field, got := range variants {
-		if bytes.Equal(got, base) {
-			t.Errorf("changing %s left the UniqueID unchanged; that field does not reach the digest", field)
-		}
-	}
-
-	// The serial / label boundary is separated by a delimiter byte, so
-	// splitting the same characters differently must not collide.
-	if a, b := DeriveUniqueIDFromIdentity(0xFFF1, 0x8000, "AB", "C"),
-		DeriveUniqueIDFromIdentity(0xFFF1, 0x8000, "A", "BC"); bytes.Equal(a, b) {
-		t.Error(`("AB","C") and ("A","BC") derived the same UniqueID; the field delimiter is missing`)
-	}
-}
-
 // TestMustGenerateRotatingIDMatchesGenerateRotatingID pins the
 // non-panicking path of the Must wrapper. It exists so first-boot wiring
 // fails loudly on a short UniqueID; on a valid one it must return
@@ -112,7 +62,7 @@ func TestDeriveUniqueIDFromIdentityIsStableAndDistinct(t *testing.T) {
 func TestMustGenerateRotatingIDMatchesGenerateRotatingID(t *testing.T) {
 	t.Parallel()
 
-	uniqueID := DeriveUniqueIDFromIdentity(0xFFF1, 0x8000, "SN-0001", "Kitchen")
+	uniqueID := bytes.Repeat([]byte{0x5A}, RotatingIDUniqueIDLength)
 	const counter uint16 = 7
 
 	got := MustGenerateRotatingID(uniqueID, counter)

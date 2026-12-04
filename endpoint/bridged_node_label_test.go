@@ -16,7 +16,7 @@ import (
 // TestBridgedNodeLabelWriteSticks pins a written
 // BridgedDeviceBasicInformation NodeLabel: it reads back (the server is
 // rebuilt per dispatch, so the label lives in the endpoint's state), it
-// survives a reassembly, it reaches the host through OnNodeLabelWritten,
+// survives a reassembly, it reaches the host through Persistence.SaveNodeLabel,
 // and a label the host restores through Spec.NodeLabel is served after a
 // restart. matter.js keeps a written nodeLabel in the endpoint's persisted
 // state. Found by the CHIP Python harness: TC-IDM-4.3 writes NodeLabel on
@@ -27,9 +27,9 @@ func TestBridgedNodeLabelWriteSticks(t *testing.T) {
 	var written []string
 	cfg := endpoint.Config{
 		VendorID: 0xFFF1, ProductID: 0x8001,
-		OnNodeLabelWritten: func(key endpoint.SourceKey, label string) {
+		Persistence: labelPersistence(func(key endpoint.SourceKey, label string) {
 			written = append(written, string(key.(endpoint.StringKey))+"="+label)
-		},
+		}),
 	}
 	store := endpointtest.NewFakeStore()
 	a, err := endpoint.New(store, cfg, nil)
@@ -72,7 +72,7 @@ func TestBridgedNodeLabelWriteSticks(t *testing.T) {
 		t.Errorf("NodeLabel after the write = %v, want Garden", got)
 	}
 	if len(written) != 1 || written[0] != "k1=Garden" {
-		t.Errorf("OnNodeLabelWritten saw %v", written)
+		t.Errorf("SaveNodeLabel saw %v", written)
 	}
 	if d2, ep2 := assemble(a, spec); label(d2, ep2) != "Garden" {
 		t.Error("the written label did not survive a reassembly")
@@ -95,3 +95,18 @@ type labelFlow struct{}
 
 func (labelFlow) MatterMeasurementClass() contract.MeasurementClass { return contract.MeasurementFlow }
 func (labelFlow) MatterFloatValue() (float64, bool)                 { return 1.5, true }
+
+// labelPersistence is an [endpoint.Persistence] that hands every saved
+// NodeLabel to save and keeps no scene table.
+type labelPersistence func(key endpoint.SourceKey, label string)
+
+func (f labelPersistence) SaveNodeLabel(_ context.Context, key endpoint.SourceKey, label string) error {
+	f(key, label)
+	return nil
+}
+
+func (labelPersistence) LoadScenes(context.Context, endpoint.SourceKey) ([]byte, error) {
+	return nil, nil
+}
+
+func (labelPersistence) SaveScenes(context.Context, endpoint.SourceKey, []byte) error { return nil }

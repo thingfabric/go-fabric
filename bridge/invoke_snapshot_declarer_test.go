@@ -64,12 +64,12 @@ func TestInvokeCommitSeesAChangeTheInvokerMayNotRead(t *testing.T) {
 		ep := &endpointpkg.Endpoint{ID: 7, DeviceType: 0x010A, SourceKey: endpointpkg.StringKey("f"), Scope: "s", DeviceAddress: "d", Source: fencedSource{srv: srv}}
 		b := newReachabilityBridge(t, ep)
 		spy := &reachAttrReporterSpy{}
-		mgr := subscription.NewManager(subscription.Config{}, spy.report, nil)
+		mgr := newSpiedManager(subscription.Config{}, spy.report, nil)
 		attr := im.ConcreteAttributePath{Endpoint: 7, Cluster: 0xFFF1FC08, Attribute: 0, HasEndpoint: true, HasCluster: true, HasAttribute: true}
 		if _, err := mgr.Subscribe(subscription.SubscribeArgs{PeerNodeID: 1, SessionID: 1, MaxIntervalCeiling: 60, AttributePaths: []im.ConcreteAttributePath{attr}}); err != nil {
 			t.Fatal(err)
 		}
-		b.AttachSubscriptionManager(mgr)
+		attachSpied(b, mgr)
 		topoEP := b.Topology().FindByID(7)
 		v0 := topoEP.ClusterDataVersion(0xFFF1FC08)
 		d := endpointpkg.NewTopologyDispatcher(b.Topology())

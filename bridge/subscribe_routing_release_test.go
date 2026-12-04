@@ -68,14 +68,13 @@ func TestSubscriptionCloseReleasesBridgeRouting(t *testing.T) {
 		{"ClosePeer", func(m *subscription.Manager, _ uint32) { m.ClosePeer(1, 0xBEEF) }},
 		{"CloseFabric", func(m *subscription.Manager, _ uint32) { m.CloseFabric(1) }},
 		{"CloseFabricExcept", func(m *subscription.Manager, _ uint32) { m.CloseFabricExcept(1, 0) }},
-		{"CloseEndpoint", func(m *subscription.Manager, _ uint32) { m.CloseEndpoint(4) }}, //nolint:staticcheck // deprecated, still a close path while it exists
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			inBubble(t, func(t *testing.T) {
 				b := newStartedBridge(t)
-				m := subscription.NewManager(subscription.Config{}, b.SubscriptionReporter(), nil)
+				m := subscription.NewManager(subscription.Config{}, nil)
 				b.AttachSubscriptionManager(m)
 
 				subID := subscribeAndCapture(t, b, m, 9, 4)

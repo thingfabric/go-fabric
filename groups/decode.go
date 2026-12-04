@@ -41,21 +41,6 @@ var (
 	ErrMalformed = errors.New("groups: malformed group message")
 )
 
-// NoKeyError was the [ErrNoKey] outcome with the fabric and group an
-// unmapped key set recovered.
-//
-// Deprecated: [Manager.Decode] no longer returns it — a key set that
-// GroupKeyMap maps no group to is never tried, as in matter.js
-// (GroupSession.ts:366-376 at db021da0). A message no candidate passes is
-// a [DecodeError]. Removable in v0.25.0.
-type NoKeyError struct {
-	// Authenticated reports that an unmapped key set opened the message;
-	// FabricIndex and GroupID are set only then.
-	Authenticated bool
-	FabricIndex   uint8
-	GroupID       uint16
-}
-
 // DecodeError is the outcome of a group message for which no candidate
 // key passed: none authenticated it for its destination group, or there
 // was no candidate at all. Any sender can cause it. It holds what is known
@@ -119,16 +104,6 @@ func (e *DecodeError) Event(sourceIP net.IP) GroupMessageEvent {
 	}
 	return ev
 }
-
-func (e *NoKeyError) Error() string {
-	if e.Authenticated {
-		return fmt.Sprintf("%s (an unmapped key set of fabric %d authenticated group %d)", ErrNoKey, e.FabricIndex, e.GroupID)
-	}
-	return ErrNoKey.Error()
-}
-
-// Is makes errors.Is(err, ErrNoKey) hold.
-func (e *NoKeyError) Is(target error) bool { return target == ErrNoKey }
 
 // Message is a group message that authenticated under one of this node's
 // operational group keys.

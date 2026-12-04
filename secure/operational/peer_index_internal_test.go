@@ -63,10 +63,6 @@ func TestPeerIndexDropsSessionAtRemoval(t *testing.T) {
 			m.CloseFabricExcept(sessionManagerFabric, b.SessionID)
 			return 1
 		}},
-		{"ClosePeer", func(_ *testing.T, m *Manager, _, _ *Entry) int {
-			m.ClosePeer(sessionManagerFabric, peerIndexPeer)
-			return 0
-		}},
 		{"ClosePeerLostBefore", func(_ *testing.T, m *Manager, _, b *Entry) int {
 			m.ClosePeerLostBefore(sessionManagerFabric, peerIndexPeer, b.registration)
 			return 1

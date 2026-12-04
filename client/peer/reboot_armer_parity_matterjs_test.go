@@ -571,19 +571,18 @@ func TestRebootResubscribeArmerParity(t *testing.T) {
 	})
 }
 
-// TestRebootResubscribeArmerDeprecatedTimeClose: a context that sets only
-// the deprecated ClosePeerSessionsBefore keeps its behaviour for the
-// deprecation window — the sessions created before the returning one
-// close, one created in the same instant stays (matter.js's deprecated
-// Timestamp form, SessionManager.ts:719-721 at db91886c).
-func TestRebootResubscribeArmerDeprecatedTimeClose(t *testing.T) {
+// TestRebootResubscribeArmerClosesBeforeTheReturn: the return of an
+// armed peer closes the sessions registered before the returning one,
+// which is handed over as the one to keep. The Timestamp form matter.js
+// deprecates (SessionManager.ts:719-721 at db91886c) is not served.
+func TestRebootResubscribeArmerClosesBeforeTheReturn(t *testing.T) {
 	t.Parallel()
 	clk := clocktest.New(time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC))
-	var closedBefore []time.Time
+	var kept []ArmerSession
 	armer := NewRebootResubscribeArmer(RebootArmerContext{
 		Clock: clk,
-		ClosePeerSessionsBefore: func(_ exchange.PeerAddress, before time.Time) { //nolint:staticcheck // the deprecated form, held for its window
-			closedBefore = append(closedBefore, before)
+		ClosePeerSessionsRegisteredBefore: func(_ exchange.PeerAddress, keep ArmerSession) {
+			kept = append(kept, keep)
 		},
 	})
 	t.Cleanup(armer.Close)
@@ -591,7 +590,7 @@ func TestRebootResubscribeArmerDeprecatedTimeClose(t *testing.T) {
 	clk.Advance(time.Second)
 	returned := &armerTestSession{peer: armerPeer, createdAt: clk.Now()}
 	armer.SessionAdded(returned)
-	if len(closedBefore) != 1 || !closedBefore[0].Equal(returned.createdAt) {
-		t.Fatalf("ClosePeerSessionsBefore called with %v; want once with the returning session's creation time", closedBefore)
+	if len(kept) != 1 || kept[0] != returned {
+		t.Fatalf("ClosePeerSessionsRegisteredBefore called with %v; want once with the returning session", kept)
 	}
 }

@@ -116,7 +116,7 @@ func TestWindowAcceptsBackInWindow(t *testing.T) {
 // distance as a restarted peer counter and rolls forward instead, see
 // TestRolloverWindowRollsBackOnPeerRestart.
 func TestNoRolloverWindowRejectsStale(t *testing.T) {
-	w := NewWindowNoRollover()
+	w := newWindowNoRolloverUnanchored()
 	w.Accept(100)
 	if w.Accept(50) {
 		t.Fatal("stale 50 accepted (>= windowSize behind 100)")
@@ -126,7 +126,7 @@ func TestNoRolloverWindowRejectsStale(t *testing.T) {
 // TestNoRolloverWindowResetsOnBigJump simulates a session re-key where
 // the counter trajectory restarts at a much larger value.
 func TestNoRolloverWindowResetsOnBigJump(t *testing.T) {
-	w := NewWindowNoRollover()
+	w := newWindowNoRolloverUnanchored()
 	w.Accept(10)
 	if !w.Accept(1000) {
 		t.Fatal("big jump rejected")

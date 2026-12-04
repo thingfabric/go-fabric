@@ -40,32 +40,8 @@ type ProviderConfig struct {
 	Manager mattercore.OTAUpdateManager
 	// ApplyDelay is [Config].ApplyDelay, the provider's apply delay
 	// (mattercore.OTAProviderConfig.ApplyDelay).
-	ApplyDelay time.Duration
-	// ApplyPolicy is no longer filled: the delay is ApplyDelay, and the
-	// Manager decides the apply, a scripted refusal included.
-	//
-	// Deprecated: the delay is ApplyDelay and the apply is the Manager's
-	// to decide; removable in v0.26.0.
-	ApplyPolicy     mattercore.OTAApplyPolicy //nolint:staticcheck // the deprecated field keeps its type for its window
+	ApplyDelay      time.Duration
 	BDXMaxBlockSize uint16
-	// OnStatusChange is no longer filled: the provider reports to the
-	// Manager's attempts, and beside a Manager the provider refuses it.
-	//
-	// Deprecated: the provider reports to the Manager's attempts;
-	// removable in v0.26.0.
-	OnStatusChange func(peer mattercore.OTAPeer, status mattercore.OTAUpdateStatus, version uint32)
-	// RebootQuery is no longer filled: the Manager judges a restart query
-	// itself, and beside a Manager the provider refuses it.
-	//
-	// Deprecated: the Manager judges the restart in its AdmitQuery;
-	// removable in v0.26.0.
-	RebootQuery func(peer mattercore.OTAPeer, sessionID uint16)
-	// TransferBlockSize is no longer filled: the Manager names a node's
-	// transfer options, and beside a Manager the provider refuses it.
-	//
-	// Deprecated: the Manager's BDXTransferOptionsFor names a node's
-	// transfer options; removable in v0.26.0.
-	TransferBlockSize func(peer mattercore.OTAPeer) uint16
 	// Commands wraps the provider's command handlers with [Config]'s
 	// script and exchange observer; nil without them (script.go).
 	Commands *ProviderCommands
@@ -73,10 +49,9 @@ type ProviderConfig struct {
 
 // ProviderConfig is the provider configuration that serves the manager's
 // updates. The controller builds its provider from it
-// (controller/ota_provider.go newOTAProvider). It fills Manager and none
-// of the deprecated hooks, which the provider refuses beside a Manager:
-// the manager takes the statuses, judges a restart query and names the
-// transfer options through it.
+// (controller/ota_provider.go newOTAProvider). It fills Manager, through
+// which the manager takes the statuses, judges a restart query and names
+// the transfer options.
 func (m *Manager) ProviderConfig() ProviderConfig {
 	return ProviderConfig{
 		ImageSource:     providerPorts{m},

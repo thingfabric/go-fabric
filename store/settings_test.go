@@ -147,9 +147,9 @@ func TestSettings_SetMetadataCounter_UpsertOverwrites(t *testing.T) {
 	}
 }
 
-// TestSettings_DeleteSetting removes a written key, so GetSetting misses
-// it afterwards; deleting a key that is not there is no error.
-func TestSettings_DeleteSetting(t *testing.T) {
+// TestSettings_DeleteSettingsOneKey removes a written key, so GetSetting
+// misses it afterwards; deleting a key that is not there is no error.
+func TestSettings_DeleteSettingsOneKey(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	s := store.New(openTestDB(t))
@@ -157,14 +157,14 @@ func TestSettings_DeleteSetting(t *testing.T) {
 	if err := s.SetSetting(ctx, store.SettingNodeLabel, "kitchen"); err != nil {
 		t.Fatalf("SetSetting: %v", err)
 	}
-	if err := s.DeleteSetting(ctx, store.SettingNodeLabel); err != nil {
-		t.Fatalf("DeleteSetting: %v", err)
+	if err := s.DeleteSettings(ctx, store.SettingNodeLabel); err != nil {
+		t.Fatalf("DeleteSettings: %v", err)
 	}
 	if _, ok, err := s.GetSetting(ctx, store.SettingNodeLabel); err != nil || ok {
 		t.Fatalf("GetSetting after delete: ok=%v err=%v, want a miss", ok, err)
 	}
-	if err := s.DeleteSetting(ctx, "never-written"); err != nil {
-		t.Fatalf("DeleteSetting of a missing key: %v", err)
+	if err := s.DeleteSettings(ctx, "never-written"); err != nil {
+		t.Fatalf("DeleteSettings of a missing key: %v", err)
 	}
 }
 

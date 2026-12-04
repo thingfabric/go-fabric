@@ -13,6 +13,8 @@ import (
 	"log/slog"
 	"testing"
 
+	"thingfabric.dev/go-fabric/internal/bridgeseam"
+
 	"thingfabric.dev/go-fabric/bridge"
 	"thingfabric.dev/go-fabric/secure/operational"
 	"thingfabric.dev/go-fabric/secure/sessionparams"
@@ -61,7 +63,7 @@ func TestResponderSessionParamsCarryTCP(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if got := ca.SnapshotResponder().SessionParameters(); got == nil || got.SupportedTransports != tc.want { //nolint:staticcheck // SA1019: the test reads the responder the handshake ran on, held until SnapshotResponder's removal
+			if got := bridgeseam.CaseResponder(ca).SessionParameters(); got == nil || got.SupportedTransports != tc.want {
 				t.Errorf("CASE responder parameters %+v, want transports %#x", got, tc.want)
 			}
 			// PASE: PBKDFParamResponse tag 5 (PaseServer.ts:151).

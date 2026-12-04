@@ -28,7 +28,7 @@ import (
 // DiscoveryCaps is the bitmap exposed in the QR onboarding payload
 // (Matter §5.7.4 RendezvousInformation). A node advertises ON_NETWORK
 // (bit 2), and BLE (bit 1) beside it when it has a BLE radio
-// (node.Network.BLE, ADR 0031); Soft-AP is not served.
+// (node.Network.GATT, ADR 0031); Soft-AP is not served.
 type DiscoveryCaps uint8
 
 const (

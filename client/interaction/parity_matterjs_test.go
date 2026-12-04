@@ -75,7 +75,7 @@ func TestParitySubscriptionConstants(t *testing.T) {
 func TestParitySustainRetries(t *testing.T) {
 	t.Parallel()
 	want := interaction.RetrySchedule{InitialInterval: 15 * time.Second, BackoffFactor: 2, MaximumInterval: time.Hour, JitterFactor: 0.25}
-	if interaction.DefaultSustainRetries != want {
-		t.Errorf("DefaultSustainRetries = %+v, want %+v", interaction.DefaultSustainRetries, want)
+	if got := interaction.DefaultSustainRetries(); got != want {
+		t.Errorf("the default sustain retries = %+v, want %+v", got, want)
 	}
 }

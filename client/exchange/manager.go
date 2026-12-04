@@ -1589,7 +1589,7 @@ func (m *Manager) exchangePeerLost(x *Exchange, cause error) {
 		s.handlePeerLoss(cause, x)
 		return
 	}
-	m.handlePeerLoss(PeerAddress{FabricIndex: s.fabricIndex, NodeID: s.PeerNodeID()}, cause, x.registeredBefore, time.Time{}, x)
+	m.handlePeerLoss(PeerAddress{FabricIndex: s.fabricIndex, NodeID: s.PeerNodeID()}, cause, x.registeredBefore, x)
 }
 
 // PeerAddress names a peer on one of our fabrics: our fabric index and
@@ -1623,22 +1623,6 @@ func (m *Manager) SessionsFor(peer PeerAddress) []*Session {
 	return out
 }
 
-// HandlePeerLoss gives up every secure session with peer created before
-// asOf (a zero asOf: every session registered now) — each as
-// [Session.HandlePeerLoss] does. A session created in the same instant
-// as asOf counts as newer and is kept.
-//
-// Deprecated: two sessions may have the same creation time; use
-// [Manager.HandlePeerLossBefore], which cuts by registration order.
-// Removable in v0.26.0.
-// Mirrors matter.js SessionManager.ts:722-735 at b25ed960 (handlePeerShutdown
-// with a Timestamp, which matter.js deprecates) and :832-834, and the
-// equally deprecated PeerLossContext.asOf
-// (packages/protocol/src/peer/PeerLossContext.ts:34-48).
-func (m *Manager) HandlePeerLoss(peer PeerAddress, cause error, asOf time.Time) {
-	m.handlePeerLoss(peer, cause, m.registrations.Load(), asOf, nil)
-}
-
 // HandlePeerLossBefore gives up every secure session with peer that
 // registered before keep — each as [Session.HandlePeerLoss] does; keep and
 // every session registered after it are kept, whatever their creation
@@ -1654,7 +1638,7 @@ func (m *Manager) HandlePeerLossBefore(peer PeerAddress, cause error, keep *Sess
 	if keep != nil && keep.m == m && keep.secure != nil {
 		before = keep.position
 	}
-	m.handlePeerLoss(peer, cause, before, time.Time{}, nil)
+	m.handlePeerLoss(peer, cause, before, nil)
 }
 
 // SessionsRegisteredSince returns the open secure sessions with the peer
@@ -1680,14 +1664,11 @@ func (m *Manager) SessionsRegisteredSince(session *Session) []*Session {
 }
 
 // handlePeerLoss gives up the sessions with peer registered before
-// registeredBefore and, for a non-zero asOf, created before asOf; current
-// is the exchange that observed the loss, spared until it ends.
-func (m *Manager) handlePeerLoss(peer PeerAddress, cause error, registeredBefore uint64, asOf time.Time, current *Exchange) {
+// registeredBefore; current is the exchange that observed the loss,
+// spared until it ends.
+func (m *Manager) handlePeerLoss(peer PeerAddress, cause error, registeredBefore uint64, current *Exchange) {
 	for _, s := range m.SessionsFor(peer) {
 		if s.position >= registeredBefore {
-			continue
-		}
-		if !asOf.IsZero() && !s.createdAt.Before(asOf) {
 			continue
 		}
 		s.handlePeerLoss(cause, current)

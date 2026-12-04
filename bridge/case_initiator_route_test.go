@@ -29,7 +29,7 @@ func TestInitiatedSessionKeepsItsTransport(t *testing.T) {
 		peer.setBridge(dev.addr(t))
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
-		s, err := dev.br.ConnectPeer(ctx, resumeFabricIndex, resumeCtrlNode)
+		s, err := connectPeerForTest(ctx, dev.br, resumeFabricIndex, resumeCtrlNode)
 		if err != nil {
 			t.Fatalf("CASE to the peer: %v", err)
 		}

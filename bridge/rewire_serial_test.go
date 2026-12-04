@@ -79,10 +79,10 @@ func TestRewiringsRunOneAfterTheOther(t *testing.T) {
 			}}}})
 		}
 		r.b = startOn(t, newTestNet(), r.snap, nil, Config{Listen: "127.0.0.1:0", Clock: r.clk}, nil)
-		r.mgr = subscription.NewManager(subscription.Config{Clock: r.clk}, func(_ context.Context, _ *subscription.Subscription, paths []im.ConcreteAttributePath) {
+		r.mgr = newSpiedManager(subscription.Config{Clock: r.clk}, func(_ context.Context, _ *subscription.Subscription, paths []im.ConcreteAttributePath) {
 			r.reported <- paths
 		}, nil)
-		r.b.AttachSubscriptionManager(r.mgr)
+		attachSpied(r.b, r.mgr)
 		r.path = im.ConcreteAttributePath{
 			Endpoint: r.ep().ID, Cluster: measurement.ClusterElectricalPower, Attribute: epmActivePower,
 			HasEndpoint: true, HasCluster: true, HasAttribute: true,

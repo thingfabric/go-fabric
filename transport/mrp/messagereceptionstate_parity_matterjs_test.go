@@ -9,7 +9,7 @@ package mrp
 // matter.js intercepts calculateDiff and calculateMessageCounterBitmap; the
 // Go surface is Window.diff (read before Accept, as updateMessageCounter
 // computes it) and the bitmap after Accept. The states map to
-// NewWindowNoRollover (EncryptedWithoutRollover), NewWindowEncryptedRollover
+// newWindowNoRolloverUnanchored (EncryptedWithoutRollover), NewWindowEncryptedRollover
 // (EncryptedWithRollover) and NewWindow (UnencryptedWithRollover).
 
 import "testing"
@@ -133,12 +133,12 @@ func mrsEncryptedShared(t *testing.T, newWindow func() *Window) {
 
 func TestMessageReceptionStateEncryptedWithoutRollover(t *testing.T) {
 	t.Parallel()
-	mrsShared(t, NewWindowNoRollover, 0b11111111111111111111111111111111)
-	mrsEncryptedShared(t, NewWindowNoRollover)
+	mrsShared(t, newWindowNoRolloverUnanchored, 0b11111111111111111111111111111111)
+	mrsEncryptedShared(t, newWindowNoRolloverUnanchored)
 
 	t.Run("value tests on range edges", func(t *testing.T) {
 		t.Parallel()
-		w := NewWindowNoRollover() // MessageReceptionStateTest.ts:283-291
+		w := newWindowNoRolloverUnanchored() // MessageReceptionStateTest.ts:283-291
 		mrsAccept(t, w, 103)
 		mrsDup(t, w, 0)
 		mrsAccept(t, w, mrsMax)
@@ -147,7 +147,7 @@ func TestMessageReceptionStateEncryptedWithoutRollover(t *testing.T) {
 	})
 	t.Run("accepts a peer counter of 0xFFFFFFFF (maximum valid value)", func(t *testing.T) {
 		t.Parallel()
-		mrsAccept(t, NewWindowNoRollover(), 0xffffffff)
+		mrsAccept(t, newWindowNoRolloverUnanchored(), 0xffffffff)
 	})
 }
 

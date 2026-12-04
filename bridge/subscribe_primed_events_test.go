@@ -27,12 +27,12 @@ func TestEventInThePrimingReportIsNotReportedAgain(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		b, nw := newACLTestBridgeNet(t, &aclStoreFake{})
-		mgr := subscription.NewManager(subscription.Config{}, nil, nil)
-		b.AttachSubscriptionManager(mgr)
+		mgr := subscription.NewManager(subscription.Config{}, nil)
+		attachSpied(b, mgr)
 		attachPASETestPeer(t, b)
 		var mu sync.Mutex
 		var later []im.EventReport
-		mgr.SetEventReporter(func(_ context.Context, _ *subscription.Subscription, events []im.EventReport) { //nolint:staticcheck // the deprecated hook, held for its window (R2-P6-api-0508)
+		spyEvents(mgr, func(_ context.Context, _ *subscription.Subscription, events []im.EventReport, _ []im.ConcreteAttributePath) {
 			mu.Lock()
 			later = append(later, events...)
 			mu.Unlock()
@@ -102,13 +102,13 @@ func TestReestablishedSubscriptionEventInThePrimingReportIsNotReportedAgain(t *t
 		if err := b.Reassemble(context.Background()); err != nil {
 			t.Fatalf("Reassemble: %v", err)
 		}
-		mgr := subscription.NewManager(subscription.Config{}, nil, nil)
-		b.AttachSubscriptionManager(mgr)
+		mgr := subscription.NewManager(subscription.Config{}, nil)
+		attachSpied(b, mgr)
 		lookup, peerSess := newPASETestSessions(t)
 		b.AttachSessionLookup(caseOnFabricLookup{SessionLookup: lookup, id: paseTestSessionID, fabric: fabric})
 		var mu sync.Mutex
 		var later []im.EventReport
-		mgr.SetEventReporter(func(_ context.Context, _ *subscription.Subscription, events []im.EventReport) { //nolint:staticcheck // the deprecated hook, held for its window (R2-P6-api-0508)
+		spyEvents(mgr, func(_ context.Context, _ *subscription.Subscription, events []im.EventReport, _ []im.ConcreteAttributePath) {
 			mu.Lock()
 			later = append(later, events...)
 			mu.Unlock()

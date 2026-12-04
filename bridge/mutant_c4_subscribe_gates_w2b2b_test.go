@@ -67,7 +67,7 @@ func noMatchPathsW2B2b(n int) []im.ConcreteAttributePath {
 func senderlessBridgeW2B2b(t *testing.T) (*Bridge, *subscription.Manager) {
 	t.Helper()
 	b := newStartedBridge(t)
-	mgr := subscription.NewManager(subscription.Config{}, nil, nil)
+	mgr := subscription.NewManager(subscription.Config{}, nil)
 	b.AttachSubscriptionManager(mgr)
 	mgr.SetReportSender(nil)
 	return b, mgr
@@ -241,7 +241,7 @@ func TestSubscribeAtQuotaMatchingNothingEvictsNobodyW2B2b(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		b := newStartedBridge(t)
-		mgr := subscription.NewManager(subscription.Config{MaxSubscriptionsPerFabric: 1}, nil, nil)
+		mgr := subscription.NewManager(subscription.Config{MaxSubscriptionsPerFabric: 1}, nil)
 		b.AttachSubscriptionManager(mgr)
 		oldest, err := mgr.Subscribe(subscription.SubscribeArgs{
 			FabricIndex: 0, PeerNodeID: 0x5A5A, SessionID: 0, MaxIntervalCeiling: 60,
@@ -291,7 +291,7 @@ func TestSubscribeResponseNotSentAbandonsTheSubscriptionW2B2b(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		b := newACLTestBridge(t, &aclStoreFake{})
-		mgr := subscription.NewManager(subscription.Config{}, nil, nil)
+		mgr := subscription.NewManager(subscription.Config{}, nil)
 		b.AttachSubscriptionManager(mgr)
 		attachPASETestPeer(t, b)
 		const exchange = 0x4600

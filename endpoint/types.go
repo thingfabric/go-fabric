@@ -962,10 +962,10 @@ type Topology struct {
 	// ([Config.VendorName]).
 	VendorName string
 	// CommissionsOverBLE states that the node commissions over Bluetooth
-	// LE (a node with a BLE radio, node.Network.BLE): the node condition
+	// LE (a node with a BLE radio, node.Network.GATT): the node condition
 	// CustomNetworkConfig does not hold for it, so RootNode requires
 	// NetworkCommissioning ([ValidateDeviceTypes]). The bridge sets it from
-	// its Config.BLE before it validates a topology.
+	// its Config.GATT before it validates a topology.
 	CommissionsOverBLE bool
 	// Persister, when set, stores a controller's write of an attribute
 	// whose value outlives a restart before the server takes it

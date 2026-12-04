@@ -4,7 +4,7 @@
 package bridge
 
 // White-box tests for resolveSessionFabric, SubscriptionReporter,
-// and SubscriptionEventReporter. Lives in package bridge to access
+// and reportEventsWith. Lives in package bridge to access
 // unexported methods.
 
 import (
@@ -82,61 +82,39 @@ func TestResolveSessionFabric_WithResolver_UnknownSession_ReturnsZero(t *testing
 	})
 }
 
-// ─── SubscriptionReporter / SubscriptionEventReporter ────────────────────────
+// ─── reportEventsWith ────────────────────────────────────────────────────────
 
-func TestBridge_SubscriptionReporter_NotNil(t *testing.T) {
-	t.Parallel()
-	inBubble(t, func(t *testing.T) {
-		b := newStartedBridge(t)
-		if r := b.SubscriptionReporter(); r == nil {
-			t.Error("SubscriptionReporter() returned nil")
-		}
-	})
-}
-
-func TestBridge_SubscriptionEventReporter_NotNil(t *testing.T) {
-	t.Parallel()
-	inBubble(t, func(t *testing.T) {
-		b := newStartedBridge(t)
-		if r := b.SubscriptionEventReporter(); r == nil {
-			t.Error("SubscriptionEventReporter() returned nil")
-		}
-	})
-}
-
-// ─── reportSubscriptionEvents ────────────────────────────────────────────────
-
-// TestReportSubscriptionEvents_NilSub_IsNoop verifies that calling
-// reportSubscriptionEvents with a nil subscription returns without panicking.
-func TestReportSubscriptionEvents_NilSub_IsNoop(t *testing.T) {
+// TestReportEventsWith_NilSub_IsNoop verifies that calling
+// reportEventsWith with a nil subscription returns without panicking.
+func TestReportEventsWith_NilSub_IsNoop(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		b := newStartedBridge(t)
 		// nil sub → early return
-		b.reportSubscriptionEvents(context.Background(), nil, nil)
+		b.reportEventsWith(context.Background(), nil, nil, noDuePaths)
 	})
 }
 
-// TestReportSubscriptionEvents_EmptyEvents_IsNoop verifies that an empty
+// TestReportEventsWith_EmptyEvents_IsNoop verifies that an empty
 // event list returns early without panicking.
-func TestReportSubscriptionEvents_EmptyEvents_IsNoop(t *testing.T) {
+func TestReportEventsWith_EmptyEvents_IsNoop(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		b := newStartedBridge(t)
 		// non-nil sub, empty events → early return
-		b.reportSubscriptionEvents(context.Background(), &subscription.Subscription{}, nil)
+		b.reportEventsWith(context.Background(), &subscription.Subscription{}, nil, noDuePaths)
 	})
 }
 
-// TestReportSubscriptionEvents_UnknownSubID_IsNoop verifies that when the
+// TestReportEventsWith_UnknownSubID_IsNoop verifies that when the
 // subTarget is not registered, the function returns silently.
-func TestReportSubscriptionEvents_UnknownSubID_IsNoop(t *testing.T) {
+func TestReportEventsWith_UnknownSubID_IsNoop(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		b := newStartedBridge(t)
 		// Sub ID not in subTargets → Load returns ok=false → return
-		b.reportSubscriptionEvents(context.Background(), &subscription.Subscription{ID: 99999},
-			[]im.EventReport{{Path: im.ConcreteEventPath{Endpoint: 1}}})
+		b.reportEventsWith(context.Background(), &subscription.Subscription{ID: 99999},
+			[]im.EventReport{{Path: im.ConcreteEventPath{Endpoint: 1}}}, noDuePaths)
 	})
 }
 
@@ -225,3 +203,6 @@ func TestReleaseReportCounter_NonZeroDeletesEntry(t *testing.T) {
 		}
 	})
 }
+
+// noDuePaths hands no attribute path to [Bridge.reportEventsWith].
+func noDuePaths() []im.ConcreteAttributePath { return nil }

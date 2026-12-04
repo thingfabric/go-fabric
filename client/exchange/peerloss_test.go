@@ -90,32 +90,6 @@ func TestSessionHandlePeerLoss(t *testing.T) {
 	conn.none(t)
 }
 
-// TestManagerHandlePeerLossAsOf: only the peer's sessions created before
-// asOf are lost; a zero asOf takes all (SessionManager.ts:677-696).
-func TestManagerHandlePeerLossAsOf(t *testing.T) {
-	t.Parallel()
-	m, _, clock := newTestManager(t, Config{})
-	old := newFabricSession(t, m, 0x0341)
-	clock.Advance(time.Second)
-	asOf := clock.Now()
-	fresh := newFabricSession(t, m, 0x0342)
-	other, _ := newSecurePair(t, m, 0x0343, false)
-	if got := m.SessionsFor(PeerAddress{FabricIndex: 1, NodeID: 0x2222}); len(got) != 2 || got[0] != old || got[1] != fresh {
-		t.Fatalf("SessionsFor = %v", got)
-	}
-	if !fresh.CreatedAt().Equal(asOf) || !old.CreatedAt().Before(asOf) {
-		t.Fatalf("CreatedAt: old %v fresh %v asOf %v", old.CreatedAt(), fresh.CreatedAt(), asOf)
-	}
-	m.HandlePeerLoss(PeerAddress{FabricIndex: 1, NodeID: 0x2222}, errors.New("x"), fresh.CreatedAt())
-	if !old.IsPeerLost() || fresh.IsPeerLost() || other.IsPeerLost() {
-		t.Fatalf("lost: old %v fresh %v other %v", old.IsPeerLost(), fresh.IsPeerLost(), other.IsPeerLost())
-	}
-	m.HandlePeerLoss(PeerAddress{FabricIndex: 1, NodeID: 0x2222}, errors.New("x"), time.Time{})
-	if !fresh.IsPeerLost() || other.IsPeerLost() {
-		t.Fatal("a zero asOf did not take the fresh session, or took a foreign one")
-	}
-}
-
 // TestExchangePeerLossClosesThePeersSessions: a send that shows the peer
 // gone loses every session of the peer created before the exchange; the
 // session of the failing exchange closes once that exchange does

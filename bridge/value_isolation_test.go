@@ -247,7 +247,7 @@ func TestHostEncoderFailureCostsItsPathOnSubscribeW625(t *testing.T) {
 				srv := &failingServerW625{}
 				srv.set(kind)
 				b, logs, nw := newLoggedBridgeW625(t, srv)
-				mgr := subscription.NewManager(subscription.Config{}, nil, nil)
+				mgr := subscription.NewManager(subscription.Config{}, nil)
 				b.AttachSubscriptionManager(mgr)
 				path := im.ConcreteAttributePath{Endpoint: 0, HasEndpoint: true, Cluster: 0x0006, HasCluster: true, Attribute: 0, HasAttribute: true}
 				other := path

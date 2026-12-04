@@ -74,7 +74,7 @@ func TestStartChecksDataModelTest(t *testing.T) {
 		log := &infoLog{}
 		cfg.Logger = slog.New(log)
 		cfg.GeneralDiagnosticsFeatures = features
-		cfg.MaxPathsPerInvoke = maxPaths
+		cfg.Limits.MaxPathsPerInvoke = maxPaths
 		n := newNode(t, cfg)
 		err := n.Start(context.Background())
 		return n, log, err
@@ -128,7 +128,7 @@ func TestMaxPathsPerInvokeIsEnforced(t *testing.T) {
 			Bridged: []node.Endpoint{light},
 			Configure: func(cfg *node.Config) {
 				cfg.GeneralDiagnosticsFeatures = &mattercore.GeneralDiagnosticsFeatures{DataModelTest: maxPaths != 1}
-				cfg.MaxPathsPerInvoke = maxPaths
+				cfg.Limits.MaxPathsPerInvoke = maxPaths
 			},
 		}})
 		ep, _ := p.Device.EndpointOf("light:1")

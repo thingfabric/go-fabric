@@ -53,10 +53,10 @@ func TestSubscriptionNamingThisNodeReportsChanges(t *testing.T) {
 		b, nw := newStartedBridgeNet(t)
 		b.AttachSessionLookup(fabricSessionLookup{id: sessionID, sess: sess})
 		reported := make(chan []im.ConcreteAttributePath, 4)
-		mgr := subscription.NewManager(subscription.Config{}, func(_ context.Context, _ *subscription.Subscription, paths []im.ConcreteAttributePath) {
+		mgr := newSpiedManager(subscription.Config{}, func(_ context.Context, _ *subscription.Subscription, paths []im.ConcreteAttributePath) {
 			reported <- paths
 		}, nil)
-		b.AttachSubscriptionManager(mgr)
+		attachSpied(b, mgr)
 
 		_, peerAddr := newSubscribeTestPeer(t, nw)
 		hdr := &message.Header{SessionID: sessionID, MessageCounter: 7}
@@ -116,10 +116,10 @@ func TestSubscriptionNamingAnotherNodeReportsNoChange(t *testing.T) {
 		b, nw := newStartedBridgeNet(t)
 		b.AttachSessionLookup(fabricSessionLookup{id: sessionID, sess: sess})
 		reported := make(chan []im.ConcreteAttributePath, 4)
-		mgr := subscription.NewManager(subscription.Config{}, func(_ context.Context, _ *subscription.Subscription, paths []im.ConcreteAttributePath) {
+		mgr := newSpiedManager(subscription.Config{}, func(_ context.Context, _ *subscription.Subscription, paths []im.ConcreteAttributePath) {
 			reported <- paths
 		}, nil)
-		b.AttachSubscriptionManager(mgr)
+		attachSpied(b, mgr)
 
 		_, peerAddr := newSubscribeTestPeer(t, nw)
 		hdr := &message.Header{SessionID: sessionID, MessageCounter: 7}

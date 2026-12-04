@@ -17,14 +17,14 @@ import (
 // sum is clamped to the hour; the zero configuration is 1 s, ×2.
 func TestRetries(t *testing.T) {
 	t.Parallel()
-	r := newRetries(DefaultSustainRetries, func() float64 { return 0 })
+	r := newRetries(defaultSustainRetries, func() float64 { return 0 })
 	want := []time.Duration{15 * time.Second, 30 * time.Second, time.Minute, 2 * time.Minute, 4 * time.Minute, 8 * time.Minute, 16 * time.Minute, 32 * time.Minute, time.Hour, time.Hour}
 	for i, w := range want {
 		if got := r.next(); got != w {
 			t.Fatalf("interval %d = %v, want %v", i, got, w)
 		}
 	}
-	j := newRetries(DefaultSustainRetries, func() float64 { return 0.9999 })
+	j := newRetries(defaultSustainRetries, func() float64 { return 0.9999 })
 	if got := j.next(); got != 15*time.Second+3749*time.Millisecond {
 		t.Fatalf("jittered first interval %v", got)
 	}
@@ -185,7 +185,7 @@ func TestSustainRetriesMergeOverTheDefault(t *testing.T) {
 		in   RetrySchedule
 		want RetrySchedule
 	}{
-		{"zero", RetrySchedule{}, DefaultSustainRetries},
+		{"zero", RetrySchedule{}, defaultSustainRetries},
 		{"initial only", RetrySchedule{InitialInterval: 5 * time.Second}, RetrySchedule{InitialInterval: 5 * time.Second, BackoffFactor: 2, MaximumInterval: time.Hour, JitterFactor: 0.25}},
 		{"maximum only", RetrySchedule{MaximumInterval: 10 * time.Minute}, RetrySchedule{InitialInterval: 15 * time.Second, BackoffFactor: 2, MaximumInterval: 10 * time.Minute, JitterFactor: 0.25}},
 		{"backoff and jitter", RetrySchedule{BackoffFactor: 3, JitterFactor: 0.5}, RetrySchedule{InitialInterval: 15 * time.Second, BackoffFactor: 3, MaximumInterval: time.Hour, JitterFactor: 0.5}},

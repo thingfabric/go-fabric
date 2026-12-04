@@ -63,28 +63,32 @@ type eventReportBench struct {
 func newEventReportBench(t *testing.T, args subscription.SubscribeArgs, takePaths bool) *eventReportBench {
 	t.Helper()
 	b := &eventReportBench{t: t, log: im.NewEventLog(), start: time.Unix(1_800_000_000, 0)}
-	b.m = subscription.NewManager(subscription.Config{}, func(_ context.Context, _ *subscription.Subscription, paths []im.ConcreteAttributePath) {
+	b.m = subscription.NewHookedManager(subscription.Config{}, func(_ context.Context, _ *subscription.Subscription, paths []im.ConcreteAttributePath) {
 		b.mu.Lock()
 		defer b.mu.Unlock()
 		b.reports = append(b.reports, reportCall{at: b.now, hook: "attribute", paths: paths})
 	}, nil)
 	b.m.SetEventSource(b.log)
-	b.m.SetEventReporter(func(_ context.Context, sub *subscription.Subscription, events []im.EventReport) {
+	subscription.HooksOf(b.m).SetEventsWithPaths(func(_ context.Context, sub *subscription.Subscription, events []im.EventReport, paths []im.ConcreteAttributePath) subscription.ReportOutcome {
 		call := reportCall{hook: "event"}
 		for _, ev := range events {
 			call.events = append(call.events, ev.Number)
 		}
 		if takePaths {
-			call.paths = sub.TakeDuePaths()
+			call.paths = paths
+		} else {
+			subscription.OweAgain(sub, paths)
 		}
 		b.mu.Lock()
 		defer b.mu.Unlock()
 		call.at = b.now
+		outcome := subscription.Sent
 		if b.filtered {
 			call.hook = "event, nothing sent"
-			sub.NothingSent()
+			outcome = subscription.NothingForSubscriber
 		}
 		b.reports = append(b.reports, call)
+		return outcome
 	})
 	sub, err := b.m.Subscribe(args)
 	if err != nil {

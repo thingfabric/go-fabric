@@ -77,8 +77,8 @@ func TestRestore_KeepsIDAndNegotiatedIntervals(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if sub.ID != p.SubscriptionID || sub.SessionID != 0x4242 {
-		t.Fatalf("restored id/session = %#x/%#x", sub.ID, sub.SessionID)
+	if sub.ID != p.SubscriptionID || sub.CurrentSessionID() != 0x4242 {
+		t.Fatalf("restored id/session = %#x/%#x", sub.ID, sub.CurrentSessionID())
 	}
 	if sub.MaxIntervalCeiling != 600 {
 		t.Fatalf("max interval re-negotiated to %d, want the stored 600 (no clamp on restore)", sub.MaxIntervalCeiling)
@@ -169,13 +169,12 @@ func TestTerminatedHook_SeparatesTerminationFromClose(t *testing.T) {
 		{"Close", func(m *Manager, s *Subscription) { _ = m.Close(s.ID) }, true},
 		{"Release", func(m *Manager, s *Subscription) { _ = m.Release(s.ID) }, false},
 		{"ClosePeer", func(m *Manager, s *Subscription) { m.ClosePeer(s.FabricIndex, s.PeerNodeID) }, true},
-		{"CloseEndpoint", func(m *Manager, _ *Subscription) { m.CloseEndpoint(ep) }, true},
 		{"CloseFabric", func(m *Manager, s *Subscription) { m.CloseFabric(s.FabricIndex) }, true},
-		{"CloseSession", func(m *Manager, s *Subscription) { m.CloseSession(s.SessionID) }, false},
+		{"CloseSession", func(m *Manager, s *Subscription) { m.CloseSession(s.CurrentSessionID()) }, false},
 		{"CloseFabricExcept", func(m *Manager, s *Subscription) { m.CloseFabricExcept(s.FabricIndex, 0) }, false},
 		{"ReplaceSessionDuplicate", func(m *Manager, s *Subscription) {
 			if _, err := m.Subscribe(SubscribeArgs{
-				FabricIndex: s.FabricIndex, PeerNodeID: s.PeerNodeID, SessionID: s.SessionID,
+				FabricIndex: s.FabricIndex, PeerNodeID: s.PeerNodeID, SessionID: s.CurrentSessionID(),
 				MinIntervalFloor: 1, MaxIntervalCeiling: 10,
 				AttributePaths: []im.ConcreteAttributePath{{}}, ReplaceSessionDuplicate: true,
 			}); err != nil {

@@ -29,7 +29,7 @@ var bleWindow = CommissioningAdvertisement{Discriminator: 3840, VendorID: 0xFFF1
 func newBLEHarness(t *testing.T, clk clock.Clock) (*tcpHarness, *bletest.Peripheral) {
 	t.Helper()
 	p := &bletest.Peripheral{Address: "C0:FF:EE:00:00:01", Discriminator: 3840, VendorID: 0xFFF1, ProductID: 0x8001}
-	h := newConnHarness(t, Config{Listen: "127.0.0.1:0", BLE: p.Radio(), Clock: clk})
+	h := newConnHarness(t, Config{Listen: "127.0.0.1:0", GATT: p.Radio(), Clock: clk})
 	if err := h.bridge.StartBLE(context.Background(), bleWindow); err != nil {
 		t.Fatalf("StartBLE: %v", err)
 	}
@@ -254,13 +254,13 @@ func TestStartBLERefusals(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		h := newConnHarness(t, Config{Listen: "127.0.0.1:0"})
 		if err := h.bridge.StartBLE(context.Background(), bleWindow); !errors.Is(err, errNoBLE) {
-			t.Fatalf("without Config.BLE: %v", err)
+			t.Fatalf("without Config.GATT: %v", err)
 		}
 		if err := h.bridge.StopBLE(context.Background()); err != nil {
 			t.Fatalf("StopBLE without BLE: %v", err)
 		}
 		p := &bletest.Peripheral{Address: "C0:FF:EE:00:00:02"}
-		b, err := New(wbEmptySnapshotter, newFakeAdvertiser(), Config{Listen: "127.0.0.1:0", BLE: p.Radio()}, nil)
+		b, err := New(wbEmptySnapshotter, newFakeAdvertiser(), Config{Listen: "127.0.0.1:0", GATT: p.Radio()}, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -408,21 +408,35 @@ func TestWithdrawBLE(t *testing.T) {
 	})
 }
 
-// hookedRadio is a radio whose Serve, once its own returned, waits for
-// release and then runs after.
+// hookedRadio is a radio whose service's Serve, once its own returned,
+// waits for release and then runs after.
 type hookedRadio struct {
 	*bletest.Radio
 	release chan struct{}
 	after   func()
 }
 
-func (r *hookedRadio) Serve(ctx context.Context, c3 []byte, accept func(contract.BLEConnection)) error {
-	err := r.Radio.Serve(ctx, c3, accept)
-	if r.release != nil {
-		<-r.release
+func (r *hookedRadio) RegisterService(ctx context.Context, c3 []byte) (contract.GATTService, error) {
+	svc, err := r.Radio.RegisterService(ctx, c3)
+	if err != nil {
+		return nil, err
 	}
-	if r.after != nil {
-		r.after()
+	return hookedService{svc: svc, r: r}, nil
+}
+
+// hookedService is a [hookedRadio] registration.
+type hookedService struct {
+	svc contract.GATTService
+	r   *hookedRadio
+}
+
+func (s hookedService) Serve(ctx context.Context, accept func(contract.BLEConnection)) error {
+	err := s.svc.Serve(ctx, accept)
+	if s.r.release != nil {
+		<-s.r.release
+	}
+	if s.r.after != nil {
+		s.r.after()
 	}
 	return err
 }
@@ -435,7 +449,7 @@ func TestStartBLERefusedOnceStopping(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		p := &bletest.Peripheral{Address: "C0:FF:EE:00:00:03"}
 		hr := &hookedRadio{Radio: p.Radio()}
-		h := newConnHarness(t, Config{Listen: "127.0.0.1:0", BLE: hr})
+		h := newConnHarness(t, Config{Listen: "127.0.0.1:0", GATT: hr})
 		var during error
 		hr.after = func() { during = h.bridge.StartBLE(context.Background(), bleWindow) }
 		if err := h.bridge.StartBLE(context.Background(), bleWindow); err != nil {
@@ -467,7 +481,7 @@ func TestStartBLEWaitsForALateServe(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		p := &bletest.Peripheral{Address: "C0:FF:EE:00:00:04"}
 		hr := &hookedRadio{Radio: p.Radio(), release: make(chan struct{})}
-		h := newConnHarness(t, Config{Listen: "127.0.0.1:0", BLE: hr})
+		h := newConnHarness(t, Config{Listen: "127.0.0.1:0", GATT: hr})
 		if err := h.bridge.StartBLE(context.Background(), bleWindow); err != nil {
 			t.Fatal(err)
 		}

@@ -43,17 +43,12 @@ type Subscription struct {
 	FabricIndex uint8
 	// PeerNodeID is the commissioner node that owns the subscription.
 	PeerNodeID uint64
-	// SessionID is the operational session id this subscription
-	// reports on. [Manager.CloseSession] tears down every subscription
-	// with a matching SessionID. It changes when a newer session of the
-	// subscriber supersedes it ([Manager.MoveSession]); it is written
-	// under the manager's and the subscription's lock.
-	//
-	// Deprecated: Read [Subscription.CurrentSessionID]: since the session
-	// can change while the subscription lives, a direct read races with
-	// [Manager.MoveSession]. The field stays for the deprecation window,
-	// removable in v0.26.0.
-	SessionID uint16
+	// sessionID is the operational session id this subscription reports
+	// on ([Subscription.CurrentSessionID]). [Manager.CloseSession] tears
+	// down every subscription with a matching id. It changes when a newer
+	// session of the subscriber supersedes it ([Manager.MoveSession]); it
+	// is written under the manager's and the subscription's lock.
+	sessionID uint16
 
 	// MinIntervalFloor / MaxIntervalCeiling come from the request
 	// (Matter §10.6.9). The negotiated cadence the bridge advertises
@@ -131,16 +126,7 @@ type Subscription struct {
 	// primingEventsMax is the highest event number queued while the
 	// subscription was priming ([Subscription.PrimedEvents]).
 	primingEventsMax uint64
-	// duePaths are the dirty attribute paths the engine drained together
-	// with the events it is handing to a deprecated [EventReporter], until
-	// the reporter takes them ([Subscription.TakeDuePaths]).
-	duePaths []im.ConcreteAttributePath
-	// sentNothing is a deprecated [EventReporter]'s word that the report
-	// the engine handed it was not sent because nothing of it was left for
-	// the subscriber ([Subscription.NothingSent]), until the adapter
-	// ([legacyHooks.sender]) reads it.
-	sentNothing bool
-	closed      bool
+	closed           bool
 	// leftSessionRequeue is set when the data of a report sent on a session
 	// the subscription has left since ([Manager.MoveSession]) is owed again
 	// uncounted ([Subscription.RequeueAbortedAttributes],
@@ -162,47 +148,7 @@ type Subscription struct {
 func (s *Subscription) CurrentSessionID() uint16 {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.SessionID
-}
-
-// NothingSent tells the engine that the report it is handing to the
-// [EventReporter] was not sent, because nothing of it was left for this
-// subscriber: every event, and every attribute change due with them, was
-// filtered — by the access check, or as a fabric-sensitive event of
-// another fabric. A reporter that sends nothing for such a pass calls it;
-// the bridge's does not since owner decision 169 — it sends the empty
-// report, as matter.js
-// (packages/node/src/node/server/ServerSubscription.ts:549-551 and
-// :921-936, packages/protocol/src/interaction/InteractionMessenger.ts:794-796
-// at db021da0) and connectedhomeip (src/app/reporting/Engine.cpp:818-853,
-// src/app/ReadHandler.cpp:352-362 at 6170af84). When it is called, the
-// engine sends the keep-alive when the pass was the send interval's, and
-// otherwise does
-// not count the pass as a report: the time of the last report stays, so
-// the next keep-alive is due a send interval after the last report that
-// reached the subscriber.
-//
-// A reporter that never calls it is taken to have sent what it was
-// handed.
-//
-// It acts only inside a deprecated [EventReporter]'s call; a
-// [ReportSender] returns [NothingForSubscriber] instead.
-//
-// Deprecated: Use [ReportSender] and return [NothingForSubscriber].
-// Removable in v0.25.0.
-func (s *Subscription) NothingSent() {
-	s.mu.Lock()
-	s.sentNothing = true
-	s.mu.Unlock()
-}
-
-// takeSentNothing reads and clears the reporter's [Subscription.NothingSent].
-func (s *Subscription) takeSentNothing() bool {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	sent := s.sentNothing
-	s.sentNothing = false
-	return sent
+	return s.sessionID
 }
 
 // revokeReport undoes the report time work's pass stamped: the pass sent
@@ -213,31 +159,6 @@ func (s *Subscription) revokeReport(work dueWork) {
 	if s.lastReport.Equal(work.stamped) {
 		s.lastReport = work.prev
 	}
-}
-
-// TakeDuePaths returns the changed attribute paths that are due in the
-// same report as the events the engine is handing to the [EventReporter],
-// and hands them over: the reporter that takes them sends them with the
-// events in one ReportData, and marks them dirty again
-// ([Subscription.RequeueAttributes]) when that report cannot be sent. Nil
-// outside an [EventReporter] call and when no attribute change is due.
-//
-// Mirrors matter.js packages/node/src/node/server/ServerSubscription.ts
-// :539-555 at db021da0: #sendUpdate takes #outstandingAttributeUpdates and
-// #outstandingEventsMinNumber together and calls #sendUpdateMessage once.
-// An [EventReporter] that does not call it sends its events alone; the
-// engine then marks the paths dirty again, and they follow in an attribute
-// report of their own once MinIntervalFloor has elapsed. A [ReportSender]
-// gets the paths in its [Report]; for it this returns nil.
-//
-// Deprecated: Use [ReportSender]: [Report.Paths] carries the paths due with
-// the events. Removable in v0.25.0.
-func (s *Subscription) TakeDuePaths() []im.ConcreteAttributePath {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	paths := s.duePaths
-	s.duePaths = nil
-	return paths
 }
 
 // markDirty records that an attribute path has a pending change. The
@@ -574,7 +495,7 @@ func (s *Subscription) drainLocked(now time.Time, src EventSource, flush, resend
 	// A requeue counts as the left session's only for the report in
 	// flight (takeLeftSessionResend): one this pass starts.
 	s.leftSessionRequeue = false
-	work.sentOn = s.SessionID
+	work.sentOn = s.sessionID
 	work.stamped, work.prev = now, s.lastReport
 	s.lastReport = now
 	return work, true
@@ -598,7 +519,7 @@ func (s *Subscription) takeLeftSessionResend(sent dueWork, now time.Time, src Ev
 	defer s.mu.Unlock()
 	left := s.leftSessionRequeue
 	s.leftSessionRequeue = false
-	if !left || s.closed || s.SessionID == sent.sentOn {
+	if !left || s.closed || s.sessionID == sent.sentOn {
 		return dueWork{}, false
 	}
 	if sent.keepAlive {
@@ -625,7 +546,7 @@ func (s *Subscription) takeLeftSessionResend(sent dueWork, now time.Time, src Ev
 // keep-alive owed by it too.
 func (s *Subscription) moveTo(sessionID uint16) {
 	s.mu.Lock()
-	s.SessionID = sessionID
+	s.sessionID = sessionID
 	s.mu.Unlock()
 }
 
@@ -687,15 +608,6 @@ func (s *Subscription) requestPathIndex(p im.ConcreteAttributePath) int {
 		}
 	}
 	return len(s.AttributePaths)
-}
-
-// offerDuePaths holds paths for the deprecated [EventReporter] the
-// adapter is about to call ([Subscription.TakeDuePaths]).
-func (s *Subscription) offerDuePaths(paths []im.ConcreteAttributePath) {
-	s.mu.Lock()
-	s.duePaths = paths
-	s.sentNothing = false
-	s.mu.Unlock()
 }
 
 // queueEvent records that the event numbered number is owed to the

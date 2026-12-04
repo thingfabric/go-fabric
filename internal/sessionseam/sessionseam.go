@@ -16,9 +16,9 @@
 // hooks. A hook handed another type reports an error or false.
 //
 // The public install takes a Stake (Manager.OpenFromSigmaWithStake and
-// its siblings), and the bare-id installs are deprecated (review II,
+// its siblings), and no public install takes a bare id (review II,
 // N3-findev-1, decisions 153, 159, 160): a production install under an id
-// nobody staked is the defect they close. A fixture that must name its
+// nobody staked is the defect the stake closes. A fixture that must name its
 // session ids — a parity case that mirrors matter.js's ids, a test that
 // keys an exchange by a known id — has no stake to hand over, so the
 // install under a chosen id lives here, out of every consumer's reach.
@@ -27,12 +27,12 @@ package sessionseam
 import "thingfabric.dev/go-fabric/secure/sigma"
 
 // OpenAt installs a CASE session under id in m (a
-// *operational.Manager) exactly as the deprecated
-// Manager.OpenFromSigmaWithID (initiator false) or
-// Manager.OpenFromSigmaAsInitiatorWithID (initiator true) does — a
-// placeholder under id is overwritten, a live session under it closed — and
-// returns the *operational.Entry. TEST SUPPORT ONLY: production code
-// installs under a Stake.
+// *operational.Manager) as Manager.OpenFromSigmaWithStake (initiator
+// false) or Manager.OpenFromSigmaAsInitiatorWithStake (initiator true)
+// does, but under the bare id, without checking a stake — a placeholder
+// under id is overwritten, a live session under it closed — and returns
+// the *operational.Entry. TEST SUPPORT ONLY: production code installs
+// under a Stake.
 var OpenAt func(m any, id uint16, initiator bool, fabricIndex uint8, localNodeID, peerNodeID uint64, peerSessionID uint16, peerCATs []uint32, keys sigma.SessionKeys) (entry any, err error)
 
 // CloseEntry closes e (an *operational.Entry) in m (a
