@@ -56,7 +56,6 @@ type WiFiNetworkCommissioning struct {
 	// onConnected is WiFiNetworkCommissioningConfig.OnConnected.
 	onConnected   func(ctx context.Context)
 	failSafe      func() (fabricIndex uint8, armed bool)
-	failSafeArmed func() bool
 	setBreadcrumb func(uint64)
 	maxNetworks   uint8
 	scanMax       uint8
@@ -67,9 +66,6 @@ type WiFiNetworkCommissioning struct {
 	loadErr error
 	logger  *slog.Logger
 	clk     clock.Clock
-	// blindWarned logs, once, that only the deprecated fabric-blind port
-	// answers the gate (armedFor).
-	blindWarned sync.Once
 
 	interfaceEnabled bool
 	// networks is the staged list, committed the list a CommissioningComplete
@@ -141,18 +137,6 @@ type WiFiNetworkCommissioningConfig struct {
 	// NetworkCommissioningCluster.cpp:155-172, :380, :568, :609, :644 at
 	// 6170af84; by_design BD-chip-FailSafeOfTheAccessingFabric).
 	FailSafe func() (fabricIndex uint8, armed bool)
-	// IsFailSafeArmed is the fabric-blind port (armed for any fabric,
-	// GeneralCommissioning.FailSafeArmed); consulted only while FailSafe
-	// is nil. Both nil reads as disarmed. While it alone answers,
-	// AddOrUpdateWiFiNetwork, RemoveNetwork and ConnectNetwork pass in any
-	// fabric's fail-safe window, and the server logs that once
-	// (netcomm.failsafe_blind_port).
-	//
-	// Deprecated: wire FailSafe, the fabric-aware port
-	// ([GeneralCommissioning.FailSafeFabric]), instead; this field keeps
-	// its behaviour until it goes and is removable in v0.28.0
-	// (review II, R2-C2-sec-1006).
-	IsFailSafeArmed func() bool
 	// SetBreadcrumb writes GeneralCommissioning's Breadcrumb
 	// (UpdateBreadcrumb, :589-593); nil writes none.
 	SetBreadcrumb func(uint64)
@@ -223,7 +207,7 @@ func NewWiFiNetworkCommissioning(cfg WiFiNetworkCommissioningConfig) (*WiFiNetwo
 		return nil, errors.New("core: Wi-Fi NetworkCommissioning needs a driver")
 	}
 	w := &WiFiNetworkCommissioning{
-		driver: cfg.Driver, onConnected: cfg.OnConnected, failSafe: cfg.FailSafe, failSafeArmed: cfg.IsFailSafeArmed, setBreadcrumb: cfg.SetBreadcrumb,
+		driver: cfg.Driver, onConnected: cfg.OnConnected, failSafe: cfg.FailSafe, setBreadcrumb: cfg.SetBreadcrumb,
 		maxNetworks: cfg.MaxNetworks, scanMax: cfg.ScanMaxTimeSeconds, connectMax: cfg.ConnectMaxTimeSeconds,
 		store: cfg.Store, logger: cfg.Logger, clk: clock.Or(cfg.Clock), interfaceEnabled: true,
 		life: context.Background(),
@@ -721,11 +705,11 @@ func (w *WiFiNetworkCommissioning) rejoin() {
 
 // anyFailSafeArmed reports whether a fail-safe is armed, for any fabric.
 func (w *WiFiNetworkCommissioning) anyFailSafeArmed() bool {
-	if w.failSafe != nil {
-		_, armed := w.failSafe()
-		return armed
+	if w.failSafe == nil {
+		return false
 	}
-	return w.failSafeArmed != nil && w.failSafeArmed()
+	_, armed := w.failSafe()
+	return armed
 }
 
 var (
@@ -1240,19 +1224,11 @@ func validCredentials(c []byte) bool {
 // armedFor is connectedhomeip's EnsureFailsafeIsArmed(failSafeContext,
 // handler.GetAccessingFabricIndex()) (NetworkCommissioningCluster.cpp:155-172,
 // :380, :568, :609, :644 at 6170af84): the window must be armed, and armed
-// for the accessing fabric (FailSafeContext.h:76-79). A fabric-blind port
-// ([WiFiNetworkCommissioningConfig.IsFailSafeArmed]) answers for any
-// fabric, as before, and is logged once (R2-C2-sec-1006).
+// for the accessing fabric (FailSafeContext.h:76-79). Without the
+// FailSafe port it reads as disarmed.
 func (w *WiFiNetworkCommissioning) armedFor(ctx context.Context) bool {
-	if w.failSafe != nil {
-		_, accessing := im.FabricFilterFromContext(ctx)
-		return FailSafeArmedFor(w.failSafe, accessing)
-	}
-	if w.failSafeArmed == nil {
-		return false
-	}
-	w.blindWarned.Do(func() { warnBlindFailSafePort(w.log(), "wifi") })
-	return w.failSafeArmed()
+	_, accessing := im.FabricFilterFromContext(ctx)
+	return FailSafeArmedFor(w.failSafe, accessing)
 }
 
 // expiryWindow is the count of fail-safe expiries, read before the gate
@@ -1265,17 +1241,6 @@ func (w *WiFiNetworkCommissioning) expiryWindow() uint64 {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	return w.expiries
-}
-
-// warnBlindFailSafePort logs that a NetworkCommissioning server gates its
-// network commands on the deprecated fabric-blind fail-safe port alone
-// (R2-C2-sec-1006, decision 515).
-func warnBlindFailSafePort(l *slog.Logger, server string) {
-	l.Warn("netcomm.failsafe_blind_port",
-		slog.String("kind", server),
-		slog.String("detail", "only the deprecated fabric-blind IsFailSafeArmed port is wired: "+
-			"the network commands pass in any fabric's fail-safe window; wire FailSafe "+
-			"(GeneralCommissioning.FailSafeFabric)"))
 }
 
 // addOrUpdate is HandleAddOrUpdateWiFiNetwork (:373-451) over the Linux

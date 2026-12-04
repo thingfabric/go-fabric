@@ -14,7 +14,6 @@ import (
 	"thingfabric.dev/go-fabric/internal/deepcopy"
 
 	"thingfabric.dev/go-fabric/clock"
-	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	padef "thingfabric.dev/go-fabric/cluster/spec/pushavstreamtransport"
 	"thingfabric.dev/go-fabric/contract"
@@ -106,13 +105,6 @@ type PushTransportConfig struct {
 	MaxPerFabric int
 	// Clock runs the expiry timers; nil is the system clock.
 	Clock clock.Clock
-	// DataVersion is an optional host-owned tracker.
-	//
-	// Deprecated: a host-owned tracker adds nothing — the wire carries the
-	// endpoint's DataVersion for the cluster, or the server's own where it
-	// serves one (decision 165, F-db021da0-46); leave it nil. Removable in
-	// v0.25.0.
-	DataVersion *cluster.DataVersionTracker
 }
 
 // PushTransport implements [contract.ClusterServer] for
@@ -194,7 +186,7 @@ func NewPushTransport(cfg PushTransportConfig) (*PushTransport, error) {
 		padef.CmdManuallyTriggerTransport: serial(&p.op, p.trigger),
 		padef.CmdFindTransport:            serial(&p.op, p.find),
 	}
-	srv, err := spec.NewServer(padef.Definition, spec.Options{Features: uint32(cfg.Features)}, spec.ServerConfig{Handlers: handlers, DataVersion: cfg.DataVersion}) //nolint:staticcheck // the deprecated tracker is passed on for its window (decision 165)
+	srv, err := spec.NewServer(padef.Definition, spec.Options{Features: uint32(cfg.Features)}, spec.ServerConfig{Handlers: handlers})
 	if err != nil {
 		return nil, fmt.Errorf("camera: %w", err)
 	}

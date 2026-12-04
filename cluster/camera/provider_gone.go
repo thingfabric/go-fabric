@@ -12,18 +12,6 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 )
 
-// PeerGone is [Provider.EndLostPeer] without the count of the sessions
-// it ended.
-//
-// Deprecated: use [Provider.EndLostPeer], which also reports how many of
-// the pair's sessions it ended, so a caller reports an end only when one
-// happened; PeerGone keeps its behaviour until it goes and is removable in
-// v0.29.0 (review II, R5-doc-5304, decision 679).
-func (p *Provider) PeerGone(ctx context.Context, fabricIndex uint8, peerNodeID uint64, reason uint8, gone func() bool) (ran bool, err error) {
-	_, ran, err = p.EndLostPeer(ctx, fabricIndex, peerNodeID, reason, gone)
-	return ran, err
-}
-
 // EndLostPeer ends every session of the requestor (fabricIndex,
 // peerNodeID): the port's EndSession with reason for each, and the session
 // leaves CurrentSessions whatever the port answers; the error is the

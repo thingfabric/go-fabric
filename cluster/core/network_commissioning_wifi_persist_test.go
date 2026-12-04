@@ -30,7 +30,7 @@ import (
 func wifiOn(t *testing.T, st store.Settings, d *simDriver) *WiFiNetworkCommissioning {
 	t.Helper()
 	w, err := NewWiFiNetworkCommissioning(WiFiNetworkCommissioningConfig{
-		Driver: d, IsFailSafeArmed: func() bool { return true }, Store: st,
+		Driver: d, FailSafe: func() (uint8, bool) { return 0, true }, Store: st,
 		SetBreadcrumb: func(v uint64) { t.Errorf("breadcrumb %d written outside a command", v) },
 		// A held clock: a rejoin the server arms stays armed.
 		Clock: clocktest.New(time.Unix(0, 0)),

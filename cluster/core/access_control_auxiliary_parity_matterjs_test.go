@@ -133,7 +133,7 @@ func auxEntry(fabric uint8, endpoints []uint16, groups ...uint64) mstore.ACLEntr
 // (AccessControlServer.ts #syncAuxAcl :505-543).
 func TestAccessControlAuxiliaryEventsPerChangedFabric(t *testing.T) {
 	t.Parallel()
-	acl, err := core.NewAccessControl(newFakeStore())
+	acl, err := core.NewAccessControlWith(context.Background(), core.AccessControlConfig{Store: newFakeStore()})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -166,7 +166,7 @@ func TestAccessControlAuxiliaryEventsPerChangedFabric(t *testing.T) {
 // auxiliaryAcl state.
 func TestAccessControlAuxiliarySplitsProviderEntries(t *testing.T) {
 	t.Parallel()
-	acl, err := core.NewAccessControl(newFakeStore())
+	acl, err := core.NewAccessControlWith(context.Background(), core.AccessControlConfig{Store: newFakeStore()})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -215,11 +215,13 @@ func TestAccessControlAuxiliarySplitsProviderEntries(t *testing.T) {
 // #auxiliaryAclFor splits by them (:671, :681-682).
 func TestAccessControlAuxiliarySplitsByTheConfiguredLimits(t *testing.T) {
 	t.Parallel()
-	acl, err := core.NewAccessControl(newFakeStore())
+	acl, err := core.NewAccessControlWith(context.Background(), core.AccessControlConfig{
+		Store:  newFakeStore(),
+		Limits: core.AccessControlLimits{SubjectsPerEntry: 8, TargetsPerEntry: 8},
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	acl.SetLimits(core.AccessControlLimits{SubjectsPerEntry: 8, TargetsPerEntry: 8})
 	src := &auxSource{fabrics: []uint8{1}}
 	acl.RegisterAuxiliaryProvider(context.Background(), src)
 

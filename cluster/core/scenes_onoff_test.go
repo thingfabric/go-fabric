@@ -30,9 +30,9 @@ func TestScenesManagementGlobalSceneWithOnOff(t *testing.T) {
 	st := core.NewScenesState(nil)
 	var light *onoff.Server
 	sm, err := core.NewScenesManagement(core.ScenesConfig{
-		State:    st,
-		Siblings: func() []contract.ClusterServer { return []contract.ClusterServer{light} },
-		Fabrics:  func(context.Context) []uint8 { return []uint8{1} },
+		State:       st,
+		Siblings:    func() []contract.ClusterServer { return []contract.ClusterServer{light} },
+		ListFabrics: func(context.Context) ([]uint8, error) { return []uint8{1}, nil },
 	})
 	if err != nil {
 		t.Fatal(err)

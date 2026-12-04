@@ -55,7 +55,7 @@ func newWiFiNC(t *testing.T, armed *bool, crumbs *[]uint64) (*WiFiNetworkCommiss
 	t.Helper()
 	d := &simDriver{}
 	w, err := NewWiFiNetworkCommissioning(WiFiNetworkCommissioningConfig{
-		Driver: d, IsFailSafeArmed: func() bool { return *armed },
+		Driver: d, FailSafe: func() (uint8, bool) { return 0, *armed },
 		SetBreadcrumb: func(v uint64) { *crumbs = append(*crumbs, v) },
 		// A held clock: the rejoin a revert arms stays armed, so the
 		// commands below meet no join of their own.

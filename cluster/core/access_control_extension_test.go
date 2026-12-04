@@ -185,30 +185,30 @@ func TestAccessControl_ExtensionWriteEmitsExtensionChanged(t *testing.T) {
 	t.Parallel()
 
 	ac := newAccessControl(t)
-	ac.SetCurrentFabric(1)
 	ac.SetEndpoint(0)
 
 	emitter := &fakeEmitter{}
 	ac.SetMatterEventEmitter(emitter)
 
 	data := encodeExtensionTLV(t)
+	fab1 := im.WithFabricFilter(context.Background(), false, 1)
 
 	// First write: 0 -> 1 entry => Added.
-	if err := ac.MatterWrite(context.Background(), 0x0001, []core.AccessControlExtensionEntry{{Data: data}}); err != nil {
+	if err := ac.MatterWrite(fab1, 0x0001, []core.AccessControlExtensionEntry{{Data: data}}); err != nil {
 		t.Fatalf("first MatterWrite: unexpected error: %v", err)
 	}
 	// Rewriting the same list changes nothing and reports nothing — matter.js
 	// emits on extension$Changed only.
-	if err := ac.MatterWrite(context.Background(), 0x0001, []core.AccessControlExtensionEntry{{Data: data}}); err != nil {
+	if err := ac.MatterWrite(fab1, 0x0001, []core.AccessControlExtensionEntry{{Data: data}}); err != nil {
 		t.Fatalf("identical MatterWrite: unexpected error: %v", err)
 	}
 	// Second write: 1 -> 1 different entry => Changed.
 	other := []byte{0x17, 0x24, 0x01, 0x07, 0x18} // a list holding context tag 1 = 7
-	if err := ac.MatterWrite(context.Background(), 0x0001, []core.AccessControlExtensionEntry{{Data: other}}); err != nil {
+	if err := ac.MatterWrite(fab1, 0x0001, []core.AccessControlExtensionEntry{{Data: other}}); err != nil {
 		t.Fatalf("second MatterWrite: unexpected error: %v", err)
 	}
 	// Third write: 1 -> 0 entries => Removed.
-	if err := ac.MatterWrite(context.Background(), 0x0001, []core.AccessControlExtensionEntry{}); err != nil {
+	if err := ac.MatterWrite(fab1, 0x0001, []core.AccessControlExtensionEntry{}); err != nil {
 		t.Fatalf("third MatterWrite: unexpected error: %v", err)
 	}
 
@@ -376,7 +376,7 @@ func (s *settingsACLStore) SetSetting(_ context.Context, key, value string) erro
 func TestAccessControl_ExtensionSurvivesARestart(t *testing.T) {
 	t.Parallel()
 	st := &settingsACLStore{settings: map[string]string{}}
-	ac, err := core.NewAccessControl(st)
+	ac, err := core.NewAccessControlWith(context.Background(), core.AccessControlConfig{Store: st})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -386,7 +386,7 @@ func TestAccessControl_ExtensionSurvivesARestart(t *testing.T) {
 		t.Fatalf("MatterWrite Extension: %v", err)
 	}
 
-	rebooted, err := core.NewAccessControl(st)
+	rebooted, err := core.NewAccessControlWith(context.Background(), core.AccessControlConfig{Store: st})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -397,7 +397,7 @@ func TestAccessControl_ExtensionSurvivesARestart(t *testing.T) {
 	}
 
 	rebooted.RemoveFabricExtension(2)
-	again, _ := core.NewAccessControl(st)
+	again, _ := core.NewAccessControlWith(context.Background(), core.AccessControlConfig{Store: st})
 	v, _ = again.MatterReadFiltered(ctx, 0x0001)
 	if got, _ := v.([]core.AccessControlExtensionEntry); len(got) != 0 {
 		t.Fatalf("a removed fabric's extension came back after a restart: %+v", got)

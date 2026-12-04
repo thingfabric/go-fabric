@@ -55,8 +55,8 @@ func TestScenesDropFabricForgetsTheSceneInfo(t *testing.T) {
 	ctx := context.Background()
 	state := core.NewScenesState(nil)
 	srv, err := core.NewScenesManagement(core.ScenesConfig{
-		State:   state,
-		Fabrics: func(context.Context) []uint8 { return []uint8{1, 2} },
+		State:       state,
+		ListFabrics: func(context.Context) ([]uint8, error) { return []uint8{1, 2}, nil },
 	})
 	if err != nil {
 		t.Fatal(err)

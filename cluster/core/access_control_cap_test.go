@@ -23,7 +23,6 @@ import (
 func TestAccessControl_ACLCapCountsEveryEntryWhateverFabricIndexItCarries(t *testing.T) {
 	t.Parallel()
 	ac := newAccessControl(t)
-	ac.SetCurrentFabric(1)
 
 	entries := make([]core.AccessControlEntryStruct, 5)
 	for i := range entries {

@@ -63,8 +63,6 @@ type AppBasicConfig struct {
 	Attributes []uint32
 	// Initial is the state the server starts with.
 	Initial AppBasicState
-	// DataVersion is an optional host-owned tracker.
-	DataVersion dataVersion
 }
 
 // AppBasicServer is an ApplicationBasic (0x050D) server.
@@ -76,7 +74,7 @@ type AppBasicServer struct {
 // NewAppBasic builds an ApplicationBasic server.
 func NewAppBasic(cfg AppBasicConfig) (*AppBasicServer, error) {
 	srv, err := spec.NewServer(basicdef.Definition, spec.Options{Attributes: cfg.Attributes},
-		spec.ServerConfig{DataVersion: cfg.DataVersion}) //nolint:staticcheck // the deprecated tracker is passed on for its window (decision 165)
+		spec.ServerConfig{})
 	if err != nil {
 		return nil, fmt.Errorf("media: ApplicationBasic: %w", err)
 	}

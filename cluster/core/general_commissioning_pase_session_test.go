@@ -42,7 +42,7 @@ func TestGencomm_PASESessionIsCoveredOrClosed(t *testing.T) {
 		}
 		named := make(chan struct{})
 		release := make(chan struct{})
-		gc.SetOnFailSafeRolledBack(func(context.Context) {
+		gc.SetFailSafeSessionCloser(closeNamingNone(func(context.Context) {
 			mu.Lock()
 			ids := make([]int, 0, len(open))
 			for id := range open {
@@ -54,8 +54,8 @@ func TestGencomm_PASESessionIsCoveredOrClosed(t *testing.T) {
 			for _, id := range ids {
 				closeSession(id)
 			}
-		})
-		if err := gc.ArmOnPaseEstablished(context.Background()); err != nil {
+		}))
+		if err := gc.ArmOnPaseSession(context.Background(), 0); err != nil {
 			t.Fatalf("session 1's arm: %v", err)
 		}
 		// The fail-safe ends (RevokeCommissioning's ExpireFailSafe; the
@@ -67,7 +67,7 @@ func TestGencomm_PASESessionIsCoveredOrClosed(t *testing.T) {
 		open[2] = true
 		mu.Unlock()
 		armed := make(chan error, 1)
-		go func() { armed <- gc.ArmOnPaseEstablished(context.Background()) }()
+		go func() { armed <- gc.ArmOnPaseSession(context.Background(), 0) }()
 		synctest.Wait() // the arm waits for the rollback in flight
 		close(release)
 		<-expired

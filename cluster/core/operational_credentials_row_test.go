@@ -825,6 +825,6 @@ func TestRow_TermsAcceptanceIsNotCommittedWithoutTheFabric(t *testing.T) {
 // hooks.
 func wireFailSafeRig(gc *core.GeneralCommissioning, oc *core.OperationalCredentials) {
 	gc.SetOnFailSafeStarting(oc.PrepareFreshFailSafe)
-	gc.SetOnFailSafeExpired(oc.OnFailSafeExpiry)
+	gc.SetOnFailSafeExpiredForTest(oc.OnFailSafeExpiry)
 	gc.SetFailSafeCommit(oc.CommitFailSafe)
 }

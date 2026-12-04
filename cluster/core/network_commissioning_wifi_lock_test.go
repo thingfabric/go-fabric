@@ -37,7 +37,7 @@ func TestWiFiNetworkCommissioningBreadcrumbOutsideTheLock(t *testing.T) {
 	}
 	var err error
 	w, err = NewWiFiNetworkCommissioning(WiFiNetworkCommissioningConfig{
-		Driver: &simDriver{}, IsFailSafeArmed: func() bool { return true }, SetBreadcrumb: readsBack,
+		Driver: &simDriver{}, FailSafe: func() (uint8, bool) { return 0, true }, SetBreadcrumb: readsBack,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -92,7 +92,7 @@ func TestWiFiNetworkCommissioningConnectAfterExpiryIsDropped(t *testing.T) {
 	var crumbs []uint64
 	d := &stallingWiFiDriver{entered: make(chan struct{}), release: make(chan struct{})}
 	w, err := NewWiFiNetworkCommissioning(WiFiNetworkCommissioningConfig{
-		Driver: d, IsFailSafeArmed: func() bool { return armed },
+		Driver: d, FailSafe: func() (uint8, bool) { return 0, armed },
 		SetBreadcrumb: func(v uint64) { crumbs = append(crumbs, v) },
 		// A held clock: the rejoin the expiry arms stays armed.
 		Clock: clocktest.New(time.Unix(0, 0)),

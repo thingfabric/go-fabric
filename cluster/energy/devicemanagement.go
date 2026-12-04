@@ -25,7 +25,6 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/clock"
-	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	dem "thingfabric.dev/go-fabric/cluster/spec/deviceenergymanagement"
 	"thingfabric.dev/go-fabric/contract"
@@ -200,13 +199,6 @@ type DeviceEnergyConfig struct {
 	// Clock is the wall clock the epoch-s times are read from and the
 	// PowerAdjust and Pause timers run on. Nil is [clock.System].
 	Clock clock.Clock
-	// DataVersion is an optional host-owned tracker.
-	//
-	// Deprecated: a host-owned tracker adds nothing — the wire carries the
-	// endpoint's DataVersion for the cluster, or the server's own where it
-	// serves one (decision 165, F-db021da0-46); leave it nil. Removable in
-	// v0.25.0.
-	DataVersion *cluster.DataVersionTracker
 }
 
 // ErrNoDemManager is a DeviceEnergyConfig without a Manager.
@@ -296,7 +288,7 @@ func NewDeviceEnergyManagement(cfg DeviceEnergyConfig) (*DeviceEnergyManagementS
 	for id, fn := range handlers {
 		handlers[id] = s.command(fn)
 	}
-	srv, err := spec.NewServer(dem.Definition, spec.Options{Features: uint32(cfg.Features)}, spec.ServerConfig{Handlers: handlers, DataVersion: cfg.DataVersion}) //nolint:staticcheck // the deprecated tracker is passed on for its window (decision 165)
+	srv, err := spec.NewServer(dem.Definition, spec.Options{Features: uint32(cfg.Features)}, spec.ServerConfig{Handlers: handlers})
 	if err != nil {
 		return nil, fmt.Errorf("energy: %w", err)
 	}

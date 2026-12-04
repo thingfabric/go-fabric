@@ -200,7 +200,7 @@ func TestFailSafeExpiryRejoinsTheCommittedNetworkAfterAFailedJoin(t *testing.T) 
 	t.Parallel()
 	var armed atomic.Bool
 	d := newLinkDriver("home")
-	w, err := NewWiFiNetworkCommissioning(WiFiNetworkCommissioningConfig{Driver: d, IsFailSafeArmed: armed.Load})
+	w, err := NewWiFiNetworkCommissioning(WiFiNetworkCommissioningConfig{Driver: d, FailSafe: func() (uint8, bool) { return 0, armed.Load() }})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -240,7 +240,7 @@ func TestFailSafeExpiryLeavesNoUncommittedNetworkJoined(t *testing.T) {
 	t.Parallel()
 	var armed atomic.Bool
 	d := newLinkDriver("home", "new")
-	w, err := NewWiFiNetworkCommissioning(WiFiNetworkCommissioningConfig{Driver: d, IsFailSafeArmed: armed.Load})
+	w, err := NewWiFiNetworkCommissioning(WiFiNetworkCommissioningConfig{Driver: d, FailSafe: func() (uint8, bool) { return 0, armed.Load() }})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -271,7 +271,7 @@ func TestFailedRejoinAtStartIsRetriedWithABackoff(t *testing.T) {
 	st := memstore.New()
 	var armed atomic.Bool
 	d := newLinkDriver("home")
-	seed, err := NewWiFiNetworkCommissioning(WiFiNetworkCommissioningConfig{Driver: d, IsFailSafeArmed: armed.Load, Store: st})
+	seed, err := NewWiFiNetworkCommissioning(WiFiNetworkCommissioningConfig{Driver: d, FailSafe: func() (uint8, bool) { return 0, armed.Load() }, Store: st})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -281,7 +281,7 @@ func TestFailedRejoinAtStartIsRetriedWithABackoff(t *testing.T) {
 	d.mu.Lock()
 	d.link, d.failFirst = nil, 3
 	d.mu.Unlock()
-	w, err := NewWiFiNetworkCommissioning(WiFiNetworkCommissioningConfig{Driver: d, IsFailSafeArmed: armed.Load, Store: st, Clock: clk})
+	w, err := NewWiFiNetworkCommissioning(WiFiNetworkCommissioningConfig{Driver: d, FailSafe: func() (uint8, bool) { return 0, armed.Load() }, Store: st, Clock: clk})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -331,7 +331,7 @@ func TestRejoinBackoffIsCappedWaitsForAFailSafeAndEndsWithItsLifetime(t *testing
 	st := memstore.New()
 	var armed atomic.Bool
 	d := newLinkDriver("home")
-	seed, err := NewWiFiNetworkCommissioning(WiFiNetworkCommissioningConfig{Driver: d, IsFailSafeArmed: armed.Load, Store: st})
+	seed, err := NewWiFiNetworkCommissioning(WiFiNetworkCommissioningConfig{Driver: d, FailSafe: func() (uint8, bool) { return 0, armed.Load() }, Store: st})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -341,7 +341,7 @@ func TestRejoinBackoffIsCappedWaitsForAFailSafeAndEndsWithItsLifetime(t *testing
 	d.mu.Unlock()
 	d.setReachable("home", false)
 
-	w, err := NewWiFiNetworkCommissioning(WiFiNetworkCommissioningConfig{Driver: d, IsFailSafeArmed: armed.Load, Store: st, Clock: clk})
+	w, err := NewWiFiNetworkCommissioning(WiFiNetworkCommissioningConfig{Driver: d, FailSafe: func() (uint8, bool) { return 0, armed.Load() }, Store: st, Clock: clk})
 	if err != nil {
 		t.Fatal(err)
 	}

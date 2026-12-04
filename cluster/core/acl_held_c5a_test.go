@@ -46,7 +46,7 @@ func TestAccessControlReadMarkDoesNotOutliveADropA1(t *testing.T) {
 		entered:      make(chan struct{}),
 		release:      make(chan struct{}),
 	}
-	a, err := NewAccessControl(st)
+	a, err := NewAccessControlWith(context.Background(), AccessControlConfig{Store: st})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -94,7 +94,7 @@ func TestAccessControlLocalEntryMarksItsFabricA1(t *testing.T) {
 	ctx := context.Background()
 	const f uint8 = 3
 	st := &dropACLStore{acl: map[uint8][]store.ACLEntry{1: {dropAdmin(1)}}, fabrics: []uint8{1, f}}
-	a, err := NewAccessControl(st)
+	a, err := NewAccessControlWith(context.Background(), AccessControlConfig{Store: st})
 	if err != nil {
 		t.Fatal(err)
 	}

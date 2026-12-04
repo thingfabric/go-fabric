@@ -459,7 +459,7 @@ func TestGencomm_SetOnFailSafeExpired_OverridesConstructorHook(t *testing.T) {
 				original <- idx
 			},
 		})
-		gc.SetOnFailSafeExpired(func(_ context.Context, idx uint8) {
+		gc.SetOnFailSafeExpiredForTest(func(_ context.Context, idx uint8) {
 			override <- idx
 		})
 
@@ -494,7 +494,7 @@ func TestGencomm_SetOnFailSafeExpired_NilAtConstruction(t *testing.T) {
 			LocationCapability: core.RegulatoryIndoor,
 			FailSafeMaxSeconds: 600,
 		})
-		gc.SetOnFailSafeExpired(func(_ context.Context, idx uint8) {
+		gc.SetOnFailSafeExpiredForTest(func(_ context.Context, idx uint8) {
 			fired <- idx
 		})
 
@@ -954,24 +954,24 @@ func TestGencomm_Concurrent_Race(t *testing.T) {
 	wg.Wait()
 }
 
-// TestAutoArmOnPaseEstablished_ArmsWhenNotAlreadyArmed verifies that
-// AutoArmOnPaseEstablished arms the fail-safe when no prior arm exists.
-func TestAutoArmOnPaseEstablished_ArmsWhenNotAlreadyArmed(t *testing.T) {
+// TestArmOnPaseSession_ArmsWhenNotAlreadyArmed verifies that
+// ArmOnPaseSession arms the fail-safe when no prior arm exists.
+func TestArmOnPaseSession_ArmsWhenNotAlreadyArmed(t *testing.T) {
 	t.Parallel()
 	gc := defaultGencomm(t)
 	if gc.FailSafeArmed() {
 		t.Fatal("precondition: FailSafe should not be armed")
 	}
-	gc.AutoArmOnPaseEstablished(context.Background())
+	_ = gc.ArmOnPaseSession(context.Background(), 0)
 	if !gc.FailSafeArmed() {
-		t.Fatal("FailSafe should be armed after AutoArmOnPaseEstablished")
+		t.Fatal("FailSafe should be armed after ArmOnPaseSession")
 	}
 }
 
-// TestAutoArmOnPaseEstablished_DoesNotOverwriteExistingArm verifies
-// that AutoArmOnPaseEstablished is a no-op when the fail-safe is
+// TestArmOnPaseSession_DoesNotOverwriteExistingArm verifies
+// that ArmOnPaseSession is a no-op when the fail-safe is
 // already armed by an explicit ArmFailSafe command from the commissioner.
-func TestAutoArmOnPaseEstablished_DoesNotOverwriteExistingArm(t *testing.T) {
+func TestArmOnPaseSession_DoesNotOverwriteExistingArm(t *testing.T) {
 	t.Parallel()
 	gc := newGencomm(t, core.GeneralCommissioningConfig{
 		LocationCapability:           core.RegulatoryIndoorOutdoor,
@@ -984,20 +984,20 @@ func TestAutoArmOnPaseEstablished_DoesNotOverwriteExistingArm(t *testing.T) {
 		t.Fatalf("ArmFailSafeFor: %v", err)
 	}
 	// AutoArm must not overwrite the existing 900-s window.
-	gc.AutoArmOnPaseEstablished(ctx)
+	_ = gc.ArmOnPaseSession(ctx, 0)
 	// Fail-safe must still be armed (unchanged).
 	if !gc.FailSafeArmed() {
-		t.Fatal("FailSafe should remain armed after AutoArmOnPaseEstablished no-op")
+		t.Fatal("FailSafe should remain armed after ArmOnPaseSession no-op")
 	}
 }
 
-// TestAutoArmOnPaseEstablished_KeepsTheBreadcrumb is R2-P2-rr-dev-07: a new
+// TestArmOnPaseSession_KeepsTheBreadcrumb is R2-P2-rr-dev-07: a new
 // PASE session arms the fail-safe with the current Breadcrumb, fresh or
 // not, as matter.js does (GeneralCommissioningServer.ts:65 `breadcrumb:
 // this.state.breadcrumb`, written back at :117-119, at db021da0) — a value
 // written while the fail-safe was disarmed stays, and nothing moved that
 // a subscriber would miss.
-func TestAutoArmOnPaseEstablished_KeepsTheBreadcrumb(t *testing.T) {
+func TestArmOnPaseSession_KeepsTheBreadcrumb(t *testing.T) {
 	t.Parallel()
 	gc := defaultGencomm(t)
 	ctx := context.Background()
@@ -1005,7 +1005,7 @@ func TestAutoArmOnPaseEstablished_KeepsTheBreadcrumb(t *testing.T) {
 	if err := gc.MatterWrite(ctx, 0x0000, uint64(5)); err != nil {
 		t.Fatal(err)
 	}
-	gc.AutoArmOnPaseEstablished(ctx)
+	_ = gc.ArmOnPaseSession(ctx, 0)
 	if !gc.FailSafeArmed() {
 		t.Fatal("the fresh auto-arm armed nothing")
 	}
@@ -1117,7 +1117,7 @@ func TestGencomm_ArmFailSafeFor_ZeroSecondsDoesNotSelfLoop(t *testing.T) {
 			LocationCapability: core.RegulatoryIndoor,
 			FailSafeMaxSeconds: 600,
 		})
-		gc.SetOnFailSafeExpired(func(ctx context.Context, _ uint8) {
+		gc.SetOnFailSafeExpiredForTest(func(ctx context.Context, _ uint8) {
 			// Mirror bridge.RevokeWindow, which disarms via ArmFailSafeFor(0)
 			// from inside this very hook. Cap the re-entry so a regression fails
 			// the assertion rather than spinning forever.
@@ -1172,7 +1172,7 @@ func TestArmFailSafe_ReArmExtendsWithoutResettingState(t *testing.T) {
 	// The internal arms follow the same rule: the PASE auto-arm on a
 	// disarmed fail-safe starts a new context, on an armed one nothing.
 	arm(0)
-	gc.AutoArmOnPaseEstablished(ctx)
+	_ = gc.ArmOnPaseSession(ctx, 0)
 	if fresh != 3 {
 		t.Fatalf("armed hook ran %d times after the PASE auto-arm, want 3", fresh)
 	}
@@ -1189,7 +1189,7 @@ func TestExpireFailSafe(t *testing.T) {
 	t.Parallel()
 	gc := newGencomm(t, core.GeneralCommissioningConfig{})
 	var expired []uint8
-	gc.SetOnFailSafeExpired(func(ctx context.Context, fabric uint8) {
+	gc.SetOnFailSafeExpiredForTest(func(ctx context.Context, fabric uint8) {
 		expired = append(expired, fabric)
 		gc.ExpireFailSafe(ctx)
 	})

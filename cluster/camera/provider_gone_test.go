@@ -440,21 +440,6 @@ func TestProviderEndLostPeerCountsOnlyWhatItRemoved(t *testing.T) {
 	}
 }
 
-// TestProviderPeerGoneKeepsItsBehaviour: the deprecated PeerGone is
-// EndLostPeer without the count, for its window (decision 679).
-func TestProviderPeerGoneKeepsItsBehaviour(t *testing.T) {
-	t.Parallel()
-	p, _ := newProvider(t, nil)
-	p.AttachPeerConnector(&fakePeers{})
-	goneSessions(t, p)
-	if ran, err := p.PeerGone(context.Background(), 1, 7, unknownReason, nil); err != nil || !ran { //nolint:staticcheck // the deprecated method's own test
-		t.Fatalf("PeerGone = %v, %v; want ran", ran, err)
-	}
-	if got := sessionIDs(p); !slices.Equal(got, []uint16{2, 4}) {
-		t.Errorf("sessions after PeerGone %v, want [2 4]", got)
-	}
-}
-
 // TestProviderEndLostPeerCountsOnlyRemoved (review II, P10S-err-7404): a
 // session whose removal the table refuses stays and is not counted as
 // ended; an id the host removed and registered again for another

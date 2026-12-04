@@ -11,7 +11,6 @@ import (
 	"sync"
 	"testing"
 
-	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	valvedef "thingfabric.dev/go-fabric/cluster/spec/valveconfigurationandcontrol"
 	"thingfabric.dev/go-fabric/cluster/valve"
@@ -270,19 +269,18 @@ func TestOpenReadsTheTagMapsDurations(t *testing.T) {
 	}
 }
 
-// TestHostOwnedDataVersion: a host's tracker is the one the server
-// advances.
-func TestHostOwnedDataVersion(t *testing.T) {
+// TestCommandAdvancesTheDataVersion: a Close advances the server's own
+// data version.
+func TestCommandAdvancesTheDataVersion(t *testing.T) {
 	t.Parallel()
 
-	dv := &cluster.DataVersionTracker{}
-	srv := valve.NewServer(valve.Config{Source: fullyObservedHost(), DataVersion: dv})
-	before := dv.Current()
+	srv := valve.NewServer(valve.Config{Source: fullyObservedHost()})
+	before := srv.MatterDataVersion()
 	if _, err := srv.MatterInvoke(context.Background(), valve.CmdClose, nil); err != nil {
 		t.Fatal(err)
 	}
-	if dv.Current() == before || srv.MatterDataVersion() != dv.Current() {
-		t.Errorf("host tracker %d (was %d), server %d", dv.Current(), before, srv.MatterDataVersion())
+	if srv.MatterDataVersion() == before {
+		t.Errorf("server version %d (was %d)", srv.MatterDataVersion(), before)
 	}
 }
 

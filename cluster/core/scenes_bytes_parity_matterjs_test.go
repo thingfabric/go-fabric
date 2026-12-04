@@ -35,7 +35,7 @@ func TestScenesManagementServerParityMatterJS(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		srv, err := core.NewScenesManagement(core.ScenesConfig{State: st, Fabrics: func(context.Context) []uint8 { return []uint8{1, 2} }})
+		srv, err := core.NewScenesManagement(core.ScenesConfig{State: st, ListFabrics: func(context.Context) ([]uint8, error) { return []uint8{1, 2}, nil }})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -99,7 +99,7 @@ func TestScenesRestoreCutsANameOverSixteenBytes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	srv, err := core.NewScenesManagement(core.ScenesConfig{State: st, Fabrics: func(context.Context) []uint8 { return []uint8{1} }})
+	srv, err := core.NewScenesManagement(core.ScenesConfig{State: st, ListFabrics: func(context.Context) ([]uint8, error) { return []uint8{1}, nil }})
 	if err != nil {
 		t.Fatal(err)
 	}

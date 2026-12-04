@@ -43,32 +43,3 @@ func TestFabricSceneInfoFailsOnAFabricListError(t *testing.T) {
 		t.Errorf("FabricSceneInfo with fabrics 1 and 2 = %+v, %v; want both entries", v, ok)
 	}
 }
-
-// TestDeprecatedFabricsKeepsItsBehaviour: the deprecated ScenesConfig.Fabrics
-// serves as before for its window (README §The deprecation window, rule 2),
-// and ListFabrics wins when both are set.
-func TestDeprecatedFabricsKeepsItsBehaviour(t *testing.T) {
-	t.Parallel()
-	ctx := im.WithFabricFilter(context.Background(), false, 1)
-	old, err := core.NewScenesManagement(core.ScenesConfig{
-		State:   core.NewScenesState(nil),
-		Fabrics: func(context.Context) []uint8 { return []uint8{1, 2} }, //nolint:staticcheck // the deprecated field's own test
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if v, ok := old.MatterReadFiltered(ctx, 0x0002); !ok || len(v.([]core.SceneInfoStruct)) != 2 {
-		t.Errorf("FabricSceneInfo through the deprecated Fabrics = %+v, %v; want both entries", v, ok)
-	}
-	both, err := core.NewScenesManagement(core.ScenesConfig{
-		State:       core.NewScenesState(nil),
-		Fabrics:     func(context.Context) []uint8 { return []uint8{1, 2} }, //nolint:staticcheck // the deprecated field's own test
-		ListFabrics: func(context.Context) ([]uint8, error) { return nil, errors.New("fault") },
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if v, ok := both.MatterReadFiltered(ctx, 0x0002); ok {
-		t.Errorf("with both set, a ListFabrics error = %+v, Success; want FAILURE (ListFabrics wins)", v)
-	}
-}

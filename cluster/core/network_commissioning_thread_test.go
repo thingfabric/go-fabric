@@ -117,7 +117,7 @@ func threadStatusOf(t *testing.T, err error) im.StatusCode {
 func newThreadNC(t *testing.T, br *simBorderRouter, armed *bool, crumbs *[]uint64) *ThreadNetworkCommissioning {
 	t.Helper()
 	n, err := NewThreadNetworkCommissioning(context.Background(), ThreadNetworkCommissioningConfig{
-		BorderRouter: br, IsFailSafeArmed: func() bool { return *armed },
+		BorderRouter: br, FailSafe: func() (uint8, bool) { return 0, *armed },
 		SetBreadcrumb: func(v uint64) { *crumbs = append(*crumbs, v) },
 	})
 	if err != nil {
@@ -410,12 +410,5 @@ func TestThreadNetworkCommissioningFailSafeOfAnotherFabric(t *testing.T) {
 	}
 	if st := resp.(netcommdef.NetworkConfigResponse).NetworkingStatus; st != netcommdef.NetworkCommissioningStatusSuccess {
 		t.Errorf("AddOrUpdateThreadNetwork from the arming fabric = %v", st)
-	}
-	// The fabric-blind port, armed, answers for every fabric (the config
-	// port of a host without a fabric-aware fail-safe).
-	blind := newThreadNC(t, &simBorderRouter{}, &armed, &crumbs)
-	armed = true
-	if _, err := blind.MatterInvoke(im.WithFabricFilter(context.Background(), false, 1), netcommdef.CmdAddOrUpdateThreadNetwork, add); err != nil {
-		t.Errorf("fabric-blind port: %v", err)
 	}
 }

@@ -346,7 +346,7 @@ func TestAddNOC_VersionedCASEAuthTagSubjectIsAccepted(t *testing.T) {
 	// The persisted subject must survive a controller round-trip through
 	// the ACL attribute — the write path is the same validator the
 	// AddNOC guard now uses.
-	ac, err := core.NewAccessControl(store)
+	ac, err := core.NewAccessControlWith(context.Background(), core.AccessControlConfig{Store: store})
 	if err != nil {
 		t.Fatalf("NewAccessControl: %v", err)
 	}

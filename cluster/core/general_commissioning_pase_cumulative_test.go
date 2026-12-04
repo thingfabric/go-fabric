@@ -33,13 +33,13 @@ func TestGencomm_PASEAutoArmStartsTheCumulativeLimit(t *testing.T) {
 		clk := clocktest.New(time.Date(2026, 11, 14, 12, 0, 0, 0, time.UTC))
 		gc := newGencomm(t, core.GeneralCommissioningConfig{Clock: clk})
 		ctx := context.Background()
-		gc.AutoArmOnPaseEstablished(ctx)
+		_ = gc.ArmOnPaseSession(ctx, 0)
 		// A further PASE session every 50 s re-arms to 60 s from then,
 		// the last at 850 s.
 		const step = 50 * time.Second
 		for elapsed := step; elapsed < limit; elapsed += step {
 			clk.StepWall(step)
-			gc.AutoArmOnPaseEstablished(ctx)
+			_ = gc.ArmOnPaseSession(ctx, 0)
 			if _, armed := gc.FailSafeFabric(); !armed {
 				t.Fatalf("the auto-arm %v after the first armed nothing", elapsed)
 			}
@@ -54,7 +54,7 @@ func TestGencomm_PASEAutoArmStartsTheCumulativeLimit(t *testing.T) {
 		clk := clocktest.New(time.Date(2026, 11, 14, 12, 0, 0, 0, time.UTC))
 		gc := newGencomm(t, core.GeneralCommissioningConfig{Clock: clk})
 		ctx := im.WithAuthModePASE(context.Background())
-		gc.AutoArmOnPaseEstablished(ctx)
+		_ = gc.ArmOnPaseSession(ctx, 0)
 		clk.StepWall(50 * time.Second)
 		resp, err := gc.MatterInvoke(ctx, 0x00, core.ArmFailSafeRequest{ExpiryLengthSeconds: 900})
 		if err != nil || resp.(core.ArmFailSafeResponse).ErrorCode != core.CommissioningErrorOK {

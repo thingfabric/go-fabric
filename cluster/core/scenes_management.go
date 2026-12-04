@@ -103,14 +103,6 @@ type SceneInfoStruct struct {
 	SceneValid        bool
 	RemainingCapacity uint8
 	FabricIndex       uint8
-	// Redacted, when set, makes the bridge's writer send the entry
-	// without CurrentScene, CurrentGroup and SceneValid.
-	//
-	// Deprecated: the dispatcher scopes every fabric-scoped attribute of
-	// the model from the schema, whatever the server returns; no server of
-	// this module sets it any more. Return the entry whole. Removable in
-	// v0.25.0.
-	Redacted bool
 }
 
 // ScenesState is an endpoint's scene table and scene info: the server is
@@ -654,21 +646,11 @@ type ScenesConfig struct {
 	// GroupKnown reports whether the fabric has a GroupKeyMap entry for
 	// the group — matter.js #groupExistentInFabric. Nil accepts only group 0.
 	GroupKnown func(ctx context.Context, fabric uint8, groupID uint16) bool
-	// Fabrics lists the node's fabrics, for FabricSceneInfo; nil serves the
-	// accessing fabric's entry alone. Consulted only while ListFabrics is
-	// nil. It cannot report a fabric list it failed to read: a store error
-	// becomes whatever list it returns.
-	//
-	// Deprecated: set ListFabrics, which reports the error, instead; this
-	// field keeps its behaviour until it goes and is removable in v0.28.0
-	// (review II, R2-C2-err-0455).
-	Fabrics func(ctx context.Context) []uint8
 	// ListFabrics lists the node's fabrics, for FabricSceneInfo. An error
 	// answers the FabricSceneInfo read FAILURE, as a scene table the store
 	// cannot load does: a fabric list that cannot be read is not a node
-	// without fabrics (R2-C2-err-0455, decision 527). Set, it is used and
-	// Fabrics is not; with both nil the accessing fabric's entry is served
-	// alone.
+	// without fabrics (R2-C2-err-0455, decision 527). Nil serves the
+	// accessing fabric's entry alone.
 	ListFabrics func(ctx context.Context) ([]uint8, error)
 }
 
@@ -863,8 +845,6 @@ func (s *ScenesManagement) MatterReadFiltered(ctx context.Context, attrID uint32
 				return nil, false
 			}
 			fabrics = f
-		case s.cfg.Fabrics != nil: //nolint:staticcheck // the deprecated port is served for its window (R2-C2-err-0455)
-			fabrics = s.cfg.Fabrics(ctx) //nolint:staticcheck // as above
 		case fabric != 0:
 			fabrics = []uint8{fabric}
 		}

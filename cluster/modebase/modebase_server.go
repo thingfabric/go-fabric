@@ -263,13 +263,6 @@ type Config struct {
 	CurrentMode uint8
 	// Features: FeatureDirectModeChange on RvcRunMode / RvcCleanMode.
 	Features Feature
-	// DataVersion is an optional host-owned tracker.
-	//
-	// Deprecated: no controller reads this tracker — the wire carries the
-	// endpoint's DataVersion for the cluster, which the bridge keeps
-	// (decision 165, F-db021da0-46); leave it nil. Removable in
-	// v0.25.0.
-	DataVersion *cluster.DataVersionTracker
 }
 
 // Configuration and setter errors.
@@ -466,7 +459,6 @@ type Server struct {
 	inst     *spec.Instance
 	srv      *spec.Server
 	embedded cluster.DataVersionTracker
-	ext      *cluster.DataVersionTracker
 	changer  ModeChanger
 	modes    []ModeOption
 
@@ -525,36 +517,6 @@ func (s *Server) SetBeforeWrite(fn func(ctx context.Context, attrID uint32, valu
 	s.Hooks.SetBeforeWrite(fn) //nolint:staticcheck // mirrored into the deprecated field
 }
 
-// Init binds the deprecated [Server.Hooks] to inst, as before; the server
-// binds it at construction.
-//
-// Deprecated: the server's command path needs no binding (decision 154).
-// Removable in v0.25.0.
-func (s *Server) Init(inst *spec.Instance) {
-	s.Hooks.Init(inst) //nolint:staticcheck // the deprecated field
-}
-
-// Invoke admits the request against the instance [Server.Init] bound and
-// runs the host's handler of cmdID, as before ([spec.Hooks.Invoke]);
-// handled is false without one.
-//
-// Deprecated: use [Server.MatterInvoke], which admits the request and
-// checks the response with the server's values as peers (decision 154).
-// Removable in v0.25.0.
-func (s *Server) Invoke(ctx context.Context, cmdID uint32, fields any) (resp any, handled bool, err error) {
-	return s.Hooks.Invoke(ctx, cmdID, fields) //nolint:staticcheck // the deprecated field
-}
-
-// CheckWrite runs the host's write veto ([Server.SetBeforeWrite]) on a
-// value, as before ([spec.Hooks.CheckWrite]).
-//
-// Deprecated: the served attributes are read-only, so no controller write
-// reaches a veto; the server has no write path that calls it. Removable in
-// v0.25.0.
-func (s *Server) CheckWrite(ctx context.Context, attrID uint32, value any) error {
-	return s.Hooks.CheckWrite(ctx, attrID, value) //nolint:staticcheck // the deprecated field
-}
-
 // modeSource answers the store's reads from the server's own state.
 type modeSource struct{ s *Server }
 
@@ -570,7 +532,6 @@ func (m modeSource) MatterAttribute(attrID uint32) (any, bool) {
 // Compile-time assertions.
 var (
 	_ contract.ClusterServer           = (*Server)(nil)
-	_ contract.ClusterDataVersion      = (*Server)(nil)
 	_ contract.ClusterAttributeLister  = (*Server)(nil)
 	_ contract.ClusterCommandLister    = (*Server)(nil)
 	_ contract.ClusterEventLister      = (*Server)(nil)
@@ -632,8 +593,8 @@ func newServer(k kind, cfg Config) (*Server, error) {
 	for i, m := range cfg.SupportedModes {
 		modes[i] = ModeOption{Label: m.Label, Mode: m.Mode, Tags: slices.Clone(m.Tags)}
 	}
-	s := &Server{k: k, ext: cfg.DataVersion, changer: cfg.Changer, modes: modes, current: cfg.CurrentMode}
-	sc := spec.ServerConfig{DataVersion: s.tracker(), Source: modeSource{s}} //nolint:staticcheck // the deprecated tracker is passed on for its window (decision 165)
+	s := &Server{k: k, changer: cfg.Changer, modes: modes, current: cfg.CurrentMode}
+	sc := spec.ServerConfig{Source: modeSource{s}}
 	if accepts {
 		sc.Handlers = map[uint32]spec.CommandHandler{CmdChangeToMode: s.changeToMode}
 	}
@@ -742,9 +703,6 @@ func (s *Server) supports(mode uint8) bool {
 }
 
 func (s *Server) tracker() *cluster.DataVersionTracker {
-	if s.ext != nil {
-		return s.ext
-	}
 	return &s.embedded
 }
 
@@ -753,14 +711,6 @@ func (s *Server) Revision() uint16 { return s.inst.Revision() }
 
 // MatterClusterID returns the derivation's cluster id.
 func (s *Server) MatterClusterID() uint32 { return s.inst.MatterClusterID() }
-
-// MatterDataVersion implements [contract.ClusterDataVersion]: the
-// server's own tracker, the host's when it supplied one.
-//
-// Deprecated: no controller reads this version — the wire carries the
-// endpoint's DataVersion for the cluster, which the bridge keeps
-// (decision 165, F-db021da0-46). Removable in v0.25.0.
-func (s *Server) MatterDataVersion() uint32 { return s.tracker().Current() }
 
 // MatterAttributes implements [contract.ClusterAttributeLister].
 func (s *Server) MatterAttributes() []uint32 { return s.inst.MatterAttributes() }

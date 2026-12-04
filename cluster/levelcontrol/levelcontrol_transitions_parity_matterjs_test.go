@@ -291,7 +291,7 @@ func TestEveryLevelChangeAdvancesTheDataVersionOnce(t *testing.T) {
 		d := newDevice(50, true)
 		srv := engineServer(d, nil)
 		r := observe(t, srv)
-		before := srv.MatterDataVersion()
+		before := levelcontrol.DataVersionOf(srv)
 		if err := invoke(t, srv, levelcontrol.CmdMoveToLevel, wire.MoveToLevelRequest{Level: 200, TransitionTime: u16(300)}); err != nil {
 			t.Fatal(err)
 		}
@@ -303,16 +303,16 @@ func TestEveryLevelChangeAdvancesTheDataVersionOnce(t *testing.T) {
 		if len(times) == 0 {
 			t.Fatal("the transition reported no RemainingTime")
 		}
-		if got := srv.MatterDataVersion() - before; got != uint32(len(levels)+len(times)) { //nolint:gosec // a test's count of reports
+		if got := levelcontrol.DataVersionOf(srv) - before; got != uint32(len(levels)+len(times)) { //nolint:gosec // a test's count of reports
 			t.Errorf("%d level changes and %d RemainingTime reports advanced the DataVersion by %d, want one each", len(levels), len(times), got)
 		}
 
-		before = srv.MatterDataVersion()
+		before = levelcontrol.DataVersionOf(srv)
 		if err := invoke(t, srv, levelcontrol.CmdMoveToLevel, wire.MoveToLevelRequest{Level: 100, TransitionTime: u16(0)}); err != nil {
 			t.Fatal(err)
 		}
 		synctest.Wait()
-		if got := srv.MatterDataVersion() - before; got != 1 || level(t, srv) != 100 {
+		if got := levelcontrol.DataVersionOf(srv) - before; got != 1 || level(t, srv) != 100 {
 			t.Errorf("a MoveToLevel applied at once advanced the DataVersion by %d (level %d), want 1", got, level(t, srv))
 		}
 	})
@@ -332,7 +332,7 @@ func TestRemainingTimeReportAdvancesTheDataVersion(t *testing.T) {
 		d := newDevice(10, true)
 		srv := engineServer(d, nil)
 		r := observe(t, srv)
-		before := srv.MatterDataVersion()
+		before := levelcontrol.DataVersionOf(srv)
 		if err := invoke(t, srv, levelcontrol.CmdMoveToLevel, wire.MoveToLevelRequest{Level: 11, TransitionTime: u16(60000)}); err != nil {
 			t.Fatal(err)
 		}
@@ -341,11 +341,11 @@ func TestRemainingTimeReportAdvancesTheDataVersion(t *testing.T) {
 		if len(times) == 0 || remaining(t, srv) == 0 {
 			t.Fatalf("the transition's start reported RemainingTime %v (now %d), want a report of a non-zero value", times, remaining(t, srv))
 		}
-		if got := srv.MatterDataVersion() - before; got != uint32(len(levels)+len(times)) { //nolint:gosec // a test's count of reports
+		if got := levelcontrol.DataVersionOf(srv) - before; got != uint32(len(levels)+len(times)) { //nolint:gosec // a test's count of reports
 			t.Errorf("the start reported %d levels and %d RemainingTime values and advanced the DataVersion by %d, want one each", len(levels), len(times), got)
 		}
 
-		before = srv.MatterDataVersion()
+		before = levelcontrol.DataVersionOf(srv)
 		if err := invoke(t, srv, levelcontrol.CmdStop, wire.StopRequest{}); err != nil {
 			t.Fatal(err)
 		}
@@ -355,7 +355,7 @@ func TestRemainingTimeReportAdvancesTheDataVersion(t *testing.T) {
 		if newTimes == 0 || remaining(t, srv) != 0 {
 			t.Fatalf("the Stop reported %d RemainingTime values (now %d), want a report of 0", newTimes, remaining(t, srv))
 		}
-		if got := srv.MatterDataVersion() - before; got != uint32(newLevels+newTimes) { //nolint:gosec // a test's count of reports
+		if got := levelcontrol.DataVersionOf(srv) - before; got != uint32(newLevels+newTimes) { //nolint:gosec // a test's count of reports
 			t.Errorf("the Stop reported %d levels and %d RemainingTime values and advanced the DataVersion by %d, want one each", newLevels, newTimes, got)
 		}
 	})

@@ -164,13 +164,6 @@ type EvseConfig struct {
 	// Clock is the wall clock the epoch-s times are read from and the
 	// enable timer runs on. Nil is [clock.System].
 	Clock clock.Clock
-	// DataVersion is an optional host-owned tracker.
-	//
-	// Deprecated: a host-owned tracker adds nothing — the wire carries the
-	// endpoint's DataVersion for the cluster, or the server's own where it
-	// serves one (decision 165, F-db021da0-46); leave it nil. Removable in
-	// v0.25.0.
-	DataVersion *cluster.DataVersionTracker
 }
 
 // evseSession is EvseSession (EvseDelegate.cpp:1747-1846).
@@ -260,11 +253,9 @@ func NewEnergyEvse(cfg EvseConfig) (*EvseServer, error) {
 	if cfg.StartDiagnostics {
 		opts.Commands = append(opts.Commands, evse.CmdStartDiagnostics)
 	}
-	s := &EvseServer{host: cfg.Host, clock: clock.Or(cfg.Clock), version: cfg.DataVersion, nominalVoltage: evseDefaultMainsVoltage}
+	s := &EvseServer{host: cfg.Host, clock: clock.Or(cfg.Clock), nominalVoltage: evseDefaultMainsVoltage}
 	s.now = s.clock.Now
-	if s.version == nil {
-		s.version = &s.own
-	}
+	s.version = &s.own
 	handlers := map[uint32]spec.CommandHandler{
 		evse.CmdDisable:           s.disable,
 		evse.CmdEnableCharging:    s.enableCharging,

@@ -132,24 +132,6 @@ type OTAConsent interface {
 	RequestConsent(ctx context.Context, peer OTAPeer, req provdef.QueryImageRequest, img OTAImage) (OTAConsentState, time.Duration, error)
 }
 
-// OTAApplyPolicy decides an ApplyUpdateRequest before the
-// [OTAUpdateManager]'s apply table: Proceed and how long the requestor
-// waits before it applies (matter.js State.applyDelay, OP:426-435), or
-// AwaitNextAction or Discontinue with the delay before it asks again
-// (Matter Core §11.20.6.5.4). Proceed leaves the decision to the table,
-// which may still refuse, and its delay replaces [OTAProviderConfig].ApplyDelay;
-// any other action answers at once, and Discontinue cancels the update the
-// token names. A nil policy is matter.js's default: the table decides,
-// after ApplyDelay.
-//
-// Deprecated: matter.js decides an apply in its SoftwareUpdateManager
-// only, after the provider's State.applyDelay: set
-// [OTAProviderConfig].ApplyDelay for the delay, and decide the apply
-// through [OTAProviderConfig].Manager. Removable in v0.26.0.
-type OTAApplyPolicy interface {
-	ApplyUpdate(ctx context.Context, peer OTAPeer, req provdef.ApplyUpdateRequestRequest) (provdef.ApplyUpdateActionEnum, time.Duration, error)
-}
-
 // OTAUpdateStatus is matter.js OtaUpdateStatus (OtaProgress.ts:16-25 at
 // db91886c): where a requestor's update stands.
 type OTAUpdateStatus uint8
@@ -195,10 +177,7 @@ type OTAProviderConfig struct {
 	Consent OTAConsent
 	// Manager owns the requestors' update attempts and decides the queries
 	// and applies the provider takes ([OTAUpdateManager]); nil is
-	// [NewOTAStandaloneManager] over this configuration. A Manager is
-	// exclusive with the deprecated hooks only the default manager runs
-	// (OnStatusChange, RebootQuery, TransferBlockSize, SessionActivity):
-	// [NewOTAProvider] refuses the two together.
+	// [NewOTAStandaloneManager] over this configuration.
 	Manager OTAUpdateManager
 	// ApplyDelay is how long a requestor allowed to apply an update waits
 	// before it applies: the DelayedActionTime of the Proceed answer and
@@ -208,13 +187,6 @@ type OTAProviderConfig struct {
 	// Mirrors matter.js packages/node/src/behaviors/ota-software-update-provider/OtaSoftwareUpdateProviderServer.ts:426-435 at b25ed960
 	// (State.applyDelay, default 0; rounded at :346-351).
 	ApplyDelay time.Duration
-	// ApplyPolicy decides an apply before the manager's apply table; nil
-	// leaves it to the table.
-	//
-	// Deprecated: the delay is ApplyDelay and the apply is the Manager's
-	// to decide (matter.js's SoftwareUpdateManager.applyUpdate); removable
-	// in v0.26.0.
-	ApplyPolicy OTAApplyPolicy
 	// DelegateConsentToRequestor lets the default manager delegate the
 	// consent of an image that needs one to a requestor whose QueryImage
 	// says it can consent (RequestorCanConsent): it gets the offer without
@@ -250,43 +222,6 @@ type OTAProviderConfig struct {
 	// not block. matter.js's provider has no observer: its
 	// SoftwareUpdateManager emits the queue's events.
 	OnAttemptStatus func(peer OTAPeer, status OTAUpdateStatus, version uint32)
-	// OnStatusChange is told, by the default manager, every status a
-	// requestor's update attempt takes, with the version it offers, and
-	// Done with the reported version at every NotifyUpdateApplied; nil
-	// observes nothing. It runs with no lock held, and the WaitForApply of
-	// a transfer runs on the receive path — the final BlockAckEof finishes
-	// the download at its arrival — so it must not block.
-	//
-	// Deprecated: OnAttemptStatus observes the same statuses for every
-	// manager; removable in v0.26.0.
-	OnStatusChange func(peer OTAPeer, status OTAUpdateStatus, version uint32)
-	// RebootQuery, when set, learns from the default manager a QueryImage
-	// it admitted for the requestor's restart — another session than the
-	// transfer's, which it cancelled — with the query's session: a queue
-	// suppresses the StartUp event that follows on that session
-	// (SoftwareUpdateManager.ts:1873-1879 at db91886c, which suppresses it
-	// only while the peer has a queued update).
-	//
-	// Deprecated: the restart is the Manager's to judge (AdmitQuery);
-	// removable in v0.26.0.
-	RebootQuery func(peer OTAPeer, sessionID uint16)
-	// TransferBlockSize, when set, caps the block size of one peer's
-	// transfer in place of BDXMaxBlockSize; 0 falls back to it.
-	//
-	// Deprecated: the Manager's BDXTransferOptionsFor names a peer's
-	// transfer options; removable in v0.26.0.
-	TransferBlockSize func(peer OTAPeer) uint16
-	// SessionActivity, when set, reports when the peer last sent on the
-	// secure session of the id, false for a session it does not know. The
-	// default manager's admission compares a running transfer's session
-	// with the query's by it (SoftwareUpdateManager.ts:1852 at db91886c
-	// compares their activeTimestamp); without it, or when it knows either
-	// session not, the transfer's last block stands in for its session's
-	// activity and the query's session is active now.
-	//
-	// Deprecated: the admission is the Manager's (AdmitQuery); removable
-	// in v0.26.0.
-	SessionActivity func(sessionID uint16) (time.Time, bool)
 	// Clock is the provider's clock. Nil is [clock.System].
 	Clock clock.Clock
 	// Rand stands in for crypto/rand in tests.
@@ -334,10 +269,9 @@ var (
 // 167), held by its manager.
 var _ contract.FabricScopedState = (*OTAProvider)(nil)
 
-// errOTAManagerHooks refuses a Manager beside the hooks only the default
-// manager runs.
-var errOTAManagerHooks = errors.New("core: OTA provider with a Manager takes none of OnStatusChange, RebootQuery, " +
-	"TransferBlockSize, SessionActivity and DelegateConsentToRequestor: they configure the default manager")
+// errOTAManagerHooks refuses a Manager beside the delegation only the
+// default manager runs (DelegateConsentToRequestor).
+var errOTAManagerHooks = errors.New("core: OTA provider with a Manager takes no DelegateConsentToRequestor: it configures the default manager")
 
 // otaProviderInst is the definition the provider serves: no attribute but
 // the globals, the three commands and their responses.
@@ -351,8 +285,7 @@ func NewOTAProvider(cfg OTAProviderConfig) (*OTAProvider, error) {
 	if cfg.BDX != nil && cfg.NodeID == nil {
 		return nil, ErrNoNodeID
 	}
-	if cfg.Manager != nil && (cfg.OnStatusChange != nil || cfg.RebootQuery != nil || cfg.TransferBlockSize != nil || cfg.SessionActivity != nil ||
-		cfg.DelegateConsentToRequestor) {
+	if cfg.Manager != nil && cfg.DelegateConsentToRequestor {
 		return nil, errOTAManagerHooks
 	}
 	cfg.Clock = clock.Or(cfg.Clock)
@@ -713,13 +646,6 @@ func (p *OTAProvider) ApplyUpdateRequest(ctx context.Context, req provdef.ApplyU
 		p.scopeMu.Unlock()
 	}
 	delay := p.cfg.ApplyDelay
-	if p.cfg.ApplyPolicy != nil {
-		resp, answered, d, err := p.applyPolicy(ctx, peer, req, attempt)
-		if answered || err != nil {
-			return resp, err
-		}
-		delay = d
-	}
 	// OP:346-351: whole seconds rounded up, at most a day.
 	delayed := min(*seconds(delay), otaMaxDelayedActionTime)
 	version := req.NewVersion
@@ -734,31 +660,6 @@ func (p *OTAProvider) ApplyUpdateRequest(ctx context.Context, req provdef.ApplyU
 	}
 	p.observe(peer, OTAUpdateApplying, version)
 	return provdef.ApplyUpdateResponse{Action: provdef.ApplyUpdateActionProceed, DelayedActionTime: delayed}, nil
-}
-
-// applyPolicy asks the deprecated [OTAApplyPolicy] before the manager's
-// table: Proceed hands the decision to the table with the policy's delay,
-// in place of ApplyDelay;
-// any other action answers at once — Discontinue cancels the update the
-// token names, as the table's own refusal does — so the policy only adds
-// a refusal. The policy sees version 0 as the token's version.
-func (p *OTAProvider) applyPolicy(ctx context.Context, peer OTAPeer, req provdef.ApplyUpdateRequestRequest, attempt *OTAUpdateAttempt) (provdef.ApplyUpdateResponse, bool, time.Duration, error) {
-	if req.NewVersion == 0 && attempt != nil {
-		if v, ok := attempt.Version(); ok {
-			req.NewVersion = v
-		}
-	}
-	action, delay, err := p.cfg.ApplyPolicy.ApplyUpdate(ctx, peer, req)
-	if err != nil {
-		return provdef.ApplyUpdateResponse{}, true, 0, err
-	}
-	if action == provdef.ApplyUpdateActionProceed {
-		return provdef.ApplyUpdateResponse{}, false, delay, nil
-	}
-	if action == provdef.ApplyUpdateActionDiscontinue && attempt != nil {
-		p.reportStatus(attempt, OTAUpdateCancelled)
-	}
-	return provdef.ApplyUpdateResponse{Action: action, DelayedActionTime: min(*seconds(delay), otaMaxDelayedActionTime)}, true, 0, nil
 }
 
 // NotifyUpdateApplied hands the requestor's NotifyUpdateApplied to the

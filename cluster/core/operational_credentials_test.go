@@ -559,20 +559,6 @@ func TestOpcreds_Invoke_UnknownCmd(t *testing.T) {
 	}
 }
 
-func TestOpcreds_SetCurrentFabric(t *testing.T) {
-	t.Parallel()
-	oc := newOpcreds(t)
-	oc.SetCurrentFabric(7)
-
-	v, ok := oc.MatterRead(0x0005)
-	if !ok {
-		t.Fatal("CurrentFabricIndex: ok=false")
-	}
-	if v.(uint8) != 7 {
-		t.Fatalf("CurrentFabricIndex = %d, want 7 after SetCurrentFabric(7)", v.(uint8))
-	}
-}
-
 // TestOpcreds_AddTrustedRoot_Accepts verifies that a well-formed
 // Matter root CA certificate is accepted via AddTrustedRootCertificate
 // (cmd 0x0B). The handler decodes the cert, verifies IsRoot, and

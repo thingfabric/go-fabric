@@ -23,7 +23,7 @@ func heldExtensionStore(t *testing.T) (*p7ExtStore, *core.AccessControl) {
 		settingsACLStore: settingsACLStore{settings: map[string]string{key: hex.EncodeToString(encodeExtensionTLV(t))}},
 		fabrics:          []mstore.FabricRecord{{FabricIndex: 2}},
 	}
-	ac, err := core.NewAccessControl(st)
+	ac, err := core.NewAccessControlWith(context.Background(), core.AccessControlConfig{Store: st})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -57,7 +57,7 @@ func TestDropFabricOwesAFailedClearOfAHeldExtension(t *testing.T) {
 		if v := st.settings[key]; v != "" {
 			t.Errorf("the setting still holds %q", v)
 		}
-		again, err := core.NewAccessControl(st)
+		again, err := core.NewAccessControlWith(context.Background(), core.AccessControlConfig{Store: st})
 		if err != nil {
 			t.Fatal(err)
 		}

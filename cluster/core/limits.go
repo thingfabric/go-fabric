@@ -69,17 +69,6 @@ func (l AccessControlLimits) check() error {
 	return nil
 }
 
-// SetLimits sets the capacity attributes and the limits an ACL write is held
-// to. Call it before the node serves; the attributes are fixed (quality F)
-// and a later change would advertise one capacity and enforce another.
-//
-// Deprecated: pass the limits in [AccessControlConfig.Limits] to
-// [NewAccessControlWith], which refuses a limit outside its range at
-// construction; SetLimits assigns any value, keeps that behaviour until
-// it goes and is removable in v0.29.0 (review II, R4-api-4157, decision
-// 669).
-func (a *AccessControl) SetLimits(l AccessControlLimits) { a.limits = l }
-
 func (a *AccessControl) entriesPerFabric() uint16 {
 	return orUint16(a.limits.EntriesPerFabric, accessControlEntriesPerFabricLimit)
 }

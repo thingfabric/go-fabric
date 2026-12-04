@@ -9,7 +9,6 @@ import (
 	"strings"
 	"testing"
 
-	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/opstate"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	opdef "thingfabric.dev/go-fabric/cluster/spec/operationalstate"
@@ -190,18 +189,17 @@ func TestAHandlerReplyOutsideTheErrorStatesIsAFailure(t *testing.T) {
 	}
 }
 
-// TestHostOwnedDataVersion: a host's tracker is the one the server
-// advances.
-func TestHostOwnedDataVersion(t *testing.T) {
+// TestStateChangeAdvancesTheDataVersion: a host-set state advances the
+// server's own data version.
+func TestStateChangeAdvancesTheDataVersion(t *testing.T) {
 	t.Parallel()
 
-	dv := &cluster.DataVersionTracker{}
-	srv := newWasher(t, &device{}, func(cfg *opstate.Config) { cfg.DataVersion = dv })
-	before := dv.Current()
+	srv := newWasher(t, &device{}, nil)
+	before := srv.MatterDataVersion()
 	if err := srv.SetOperationalState(opstate.StateRunning); err != nil {
 		t.Fatal(err)
 	}
-	if dv.Current() == before || srv.MatterDataVersion() != dv.Current() {
-		t.Errorf("host tracker %d (was %d), server %d", dv.Current(), before, srv.MatterDataVersion())
+	if srv.MatterDataVersion() == before {
+		t.Errorf("server version %d (was %d)", srv.MatterDataVersion(), before)
 	}
 }

@@ -16,7 +16,6 @@ import (
 	"thingfabric.dev/go-fabric/internal/deepcopy"
 
 	"thingfabric.dev/go-fabric/clock"
-	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	wpdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportprovider"
 	"thingfabric.dev/go-fabric/contract"
@@ -141,13 +140,6 @@ type ProviderConfig struct {
 	// the fabric ends at most one view of another fabric per EvictIdle.
 	// Inert without EvictIdle > 0 and MaxSessions > 0.
 	EvictAcrossFabrics bool
-	// DataVersion is an optional host-owned tracker.
-	//
-	// Deprecated: a host-owned tracker adds nothing — the wire carries the
-	// endpoint's DataVersion for the cluster, or the server's own where it
-	// serves one (decision 165, F-db021da0-46); leave it nil. Removable in
-	// v0.25.0.
-	DataVersion *cluster.DataVersionTracker
 	// Logger receives the Debug lines of the camera's signals to the
 	// requestor (provider_peer.go: reaching the requestor and invoking
 	// the command, with their duration and error) and the lines of an
@@ -257,7 +249,7 @@ func NewProvider(cfg ProviderConfig) (*Provider, error) {
 		wpdef.CmdProvideIceCandidates: serial(&p.op, p.provideIceCandidates),
 		wpdef.CmdEndSession:           serial(&p.op, p.endSession),
 	}
-	srv, err := spec.NewServer(wpdef.Definition, spec.Options{}, spec.ServerConfig{Handlers: handlers, DataVersion: cfg.DataVersion}) //nolint:staticcheck // the deprecated tracker is passed on for its window (decision 165)
+	srv, err := spec.NewServer(wpdef.Definition, spec.Options{}, spec.ServerConfig{Handlers: handlers})
 	if err != nil {
 		return nil, fmt.Errorf("camera: %w", err)
 	}

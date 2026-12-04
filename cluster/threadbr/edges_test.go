@@ -88,7 +88,7 @@ func TestDiagnosticsEdges(t *testing.T) {
 	if v := read(t, s, tnd.AttrNetworkName); v != nil {
 		t.Errorf("NetworkName over 16 bytes = %v", v)
 	}
-	if _, err := threadbr.NewDiagnostics(context.Background(), threadbr.DiagnosticsConfig{BorderRouter: br, Features: tnd.FeatureMleCounts, DataVersion: nil}); err != nil {
+	if _, err := threadbr.NewDiagnostics(context.Background(), threadbr.DiagnosticsConfig{BorderRouter: br, Features: tnd.FeatureMleCounts}); err != nil {
 		t.Errorf("MleCounts alone = %v", err)
 	}
 }

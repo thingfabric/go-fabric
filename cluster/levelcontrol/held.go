@@ -13,7 +13,6 @@ import (
 	"thingfabric.dev/go-fabric/cluster/wire"
 
 	"thingfabric.dev/go-fabric/clock"
-	"thingfabric.dev/go-fabric/cluster"
 	gddef "thingfabric.dev/go-fabric/cluster/spec/generaldiagnostics"
 	"thingfabric.dev/go-fabric/contract"
 )
@@ -49,13 +48,6 @@ type HeldConfig struct {
 	// (`!this.endpoint.ownerOfType(AggregatorEndpoint)`, :224); the device
 	// layer sets it, as it sets onoff.Config.Bridged.
 	Bridged bool
-	// DataVersion is an optional host-owned tracker, as [Config.DataVersion].
-	//
-	// Deprecated: no controller reads this tracker — the wire carries the
-	// endpoint's DataVersion for the cluster, which the bridge keeps
-	// (decision 165, F-db021da0-46); leave it nil. Removable in
-	// v0.25.0.
-	DataVersion *cluster.DataVersionTracker
 	// ManageTransitions runs the commands as gradual transitions, stepping
 	// the level every StepInterval and reporting RemainingTime (matter.js
 	// managedTransitionTimeHandling). Without it every command applies
@@ -93,7 +85,7 @@ func New(cfg HeldConfig) (*Server, error) {
 	h := &heldLevel{options: cfg.Options}
 	h.level, h.levelKnown = levelOf(cfg.CurrentLevel)
 	h.onLevel = clonePtr(cfg.OnLevel)
-	s := newServer(h, cfg.DataVersion, cfg.Features)
+	s := newServer(h, cfg.Features)
 	s.held = h
 	if s.lighting {
 		s.startUp = clonePtr(cfg.StartUpCurrentLevel)

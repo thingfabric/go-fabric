@@ -38,7 +38,7 @@ func TestGencomm_ReArmKeepsOneExpiryWatcher(t *testing.T) {
 			Clock:              clk,
 		})
 		var fired atomic.Int32
-		gc.SetOnFailSafeExpired(func(context.Context, uint8) { fired.Add(1) })
+		gc.SetOnFailSafeExpiredForTest(func(context.Context, uint8) { fired.Add(1) })
 
 		arm := func(seconds uint16) {
 			t.Helper()

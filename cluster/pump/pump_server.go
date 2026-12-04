@@ -268,13 +268,6 @@ type Config struct {
 	// Events lists the optional events the host raises through
 	// [Server.Emit]; they make up EventList.
 	Events []uint32
-	// DataVersion is an optional host-owned tracker.
-	//
-	// Deprecated: a host-owned tracker adds nothing — the wire carries the
-	// endpoint's DataVersion for the cluster, or the server's own where it
-	// serves one (decision 165, F-db021da0-46); leave it nil. Removable in
-	// v0.25.0.
-	DataVersion *cluster.DataVersionTracker
 }
 
 // Configuration errors.
@@ -292,7 +285,6 @@ var (
 // PumpConfigurationAndControl.
 type Server struct {
 	embedded cluster.DataVersionTracker
-	ext      *cluster.DataVersionTracker
 	src      StateSource
 	cfg      Config
 	inst     *spec.Instance
@@ -371,7 +363,7 @@ func NewServer(cfg Config) (*Server, error) {
 	if err != nil {
 		return nil, fmt.Errorf("pump: %w", err)
 	}
-	s := &Server{src: cfg.Source, ext: cfg.DataVersion, cfg: cfg, inst: inst, admitted: map[uint32]*atomic.Uint32{}}
+	s := &Server{src: cfg.Source, cfg: cfg, inst: inst, admitted: map[uint32]*atomic.Uint32{}}
 	for id, def := range modeEnums {
 		s.admitted[id] = new(atomic.Uint32)
 		for i := range def.Values {
@@ -393,9 +385,6 @@ func implements[T any](v any) bool {
 func Revision() uint16 { return pumpdef.Revision }
 
 func (s *Server) tracker() *cluster.DataVersionTracker {
-	if s.ext != nil {
-		return s.ext
-	}
 	return &s.embedded
 }
 

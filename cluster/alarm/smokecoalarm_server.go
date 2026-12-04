@@ -334,20 +334,11 @@ type Config struct {
 	// ExpressedStatePriority overrides [DefaultExpressedStatePriority].
 	// Every entry must be a condition the server can evaluate.
 	ExpressedStatePriority []ExpressedState
-	// DataVersion is an optional host-owned tracker, as on every server
-	// here; nil uses an embedded one.
-	//
-	// Deprecated: a host-owned tracker adds nothing — the wire carries the
-	// endpoint's DataVersion for the cluster, or the server's own where it
-	// serves one (decision 165, F-db021da0-46); leave it nil. Removable in
-	// v0.25.0.
-	DataVersion *cluster.DataVersionTracker
 }
 
 // Server implements [contract.ClusterServer] for SmokeCoAlarm.
 type Server struct {
 	embedded cluster.DataVersionTracker
-	ext      *cluster.DataVersionTracker
 
 	src      StateSource
 	features Feature
@@ -438,7 +429,6 @@ func NewServer(cfg Config) (*Server, error) {
 	s := &Server{
 		refresh:  make(chan struct{}, 1),
 		src:      cfg.Source,
-		ext:      cfg.DataVersion,
 		features: cfg.Features,
 		optional: cfg.Optional,
 		priority: DefaultExpressedStatePriority,
@@ -535,9 +525,6 @@ func instanceOptions(cfg Config) spec.Options {
 func Revision() uint16 { return sdef.Revision }
 
 func (s *Server) tracker() *cluster.DataVersionTracker {
-	if s.ext != nil {
-		return s.ext
-	}
 	return &s.embedded
 }
 

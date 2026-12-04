@@ -206,17 +206,6 @@ type DoorLockConfig struct {
 	// Source provides live lock state and command dispatch. nil makes the
 	// server keep LockState itself and move the lock through Hardware.
 	Source StateSource
-	// DataVersion is an optional pointer to a [cluster.DataVersionTracker]
-	// owned by the model layer. When non-nil, the server uses the caller's
-	// tracker for [MatterDataVersion] and [MatterInvoke] bumps so the
-	// counter survives server reconstruction across [MatterClusterServers]
-	// calls. When nil, an embedded tracker is used (prior behaviour).
-	//
-	// Deprecated: a host-owned tracker adds nothing — the wire carries the
-	// endpoint's DataVersion for the cluster, or the server's own where it
-	// serves one (decision 165, F-db021da0-46); leave it nil. Removable in
-	// v0.25.0.
-	DataVersion *cluster.DataVersionTracker
 
 	// Features is the FeatureMap selection; zero is none, matter.js's
 	// DoorLockServer without features. The server accepts
@@ -440,7 +429,6 @@ func New(cfg DoorLockConfig) (*DoorLockServer, error) {
 	s := &DoorLockServer{
 		src:          cfg.Source,
 		hardware:     cfg.Hardware,
-		tracker:      cfg.DataVersion,
 		clock:        clock.Or(cfg.Clock),
 		loc:          cfg.Location,
 		auth:         cfg.Auth,
@@ -459,9 +447,7 @@ func New(cfg DoorLockConfig) (*DoorLockServer, error) {
 		base:         context.Background(),
 	}
 	s.idle.L = &s.mu
-	if s.tracker == nil {
-		s.tracker = &cluster.DataVersionTracker{}
-	}
+	s.tracker = &cluster.DataVersionTracker{}
 	if s.loc == nil {
 		s.loc = time.Local
 	}

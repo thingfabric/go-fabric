@@ -23,8 +23,6 @@ type ContentAppObserver interface {
 type ContentAppObserverConfig struct {
 	// Port answers ContentAppMessage; required.
 	Port ContentAppObserver
-	// DataVersion is an optional host-owned tracker.
-	DataVersion dataVersion
 }
 
 // ContentAppObserverServer is a ContentAppObserver (0x0510) server.
@@ -42,7 +40,7 @@ func NewContentAppObserver(cfg ContentAppObserverConfig) (*ContentAppObserverSer
 	handle(h, observerdef.CmdContentAppMessage, func(ctx context.Context, req observerdef.ContentAppMessageRequest) (any, error) {
 		return port.ContentAppMessage(ctx, req)
 	})
-	srv, err := newServer(observerdef.Definition, spec.Options{}, spec.ServerConfig{Handlers: h, DataVersion: cfg.DataVersion}) //nolint:staticcheck // the deprecated tracker is passed on for its window (decision 165)
+	srv, err := newServer(observerdef.Definition, spec.Options{}, spec.ServerConfig{Handlers: h})
 	if err != nil {
 		return nil, fmt.Errorf("media: ContentAppObserver: %w", err)
 	}

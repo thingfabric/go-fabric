@@ -42,7 +42,7 @@ func newScenes(t *testing.T, onoff *sceneOnOff, persist func([]byte)) (*core.Sce
 		GroupKnown: func(_ context.Context, _ uint8, g uint16) bool {
 			return g == 0x0101
 		},
-		Fabrics: func(context.Context) []uint8 { return []uint8{1, 2} },
+		ListFabrics: func(context.Context) ([]uint8, error) { return []uint8{1, 2}, nil },
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -183,7 +183,7 @@ func TestScenesStateRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	s2, err := core.NewScenesManagement(core.ScenesConfig{State: restored, Fabrics: func(context.Context) []uint8 { return []uint8{1} }})
+	s2, err := core.NewScenesManagement(core.ScenesConfig{State: restored, ListFabrics: func(context.Context) ([]uint8, error) { return []uint8{1}, nil }})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -202,8 +202,8 @@ func TestScenesRemainingCapacityIsBoundByTheTable(t *testing.T) {
 	t.Parallel()
 	st := core.NewScenesState(nil)
 	srv, err := core.NewScenesManagement(core.ScenesConfig{
-		State:   st,
-		Fabrics: func(context.Context) []uint8 { return []uint8{1, 2, 3} },
+		State:       st,
+		ListFabrics: func(context.Context) ([]uint8, error) { return []uint8{1, 2, 3}, nil },
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -303,10 +303,10 @@ func TestScenesRefusedStoreRestoresSceneInfo(t *testing.T) {
 			return nil
 		})
 	s, err := core.NewScenesManagement(core.ScenesConfig{
-		State:      st,
-		Siblings:   func() []contract.ClusterServer { return []contract.ClusterServer{light} },
-		GroupKnown: func(_ context.Context, _ uint8, g uint16) bool { return g == 0x0101 },
-		Fabrics:    func(context.Context) []uint8 { return []uint8{1, 2} },
+		State:       st,
+		Siblings:    func() []contract.ClusterServer { return []contract.ClusterServer{light} },
+		GroupKnown:  func(_ context.Context, _ uint8, g uint16) bool { return g == 0x0101 },
+		ListFabrics: func(context.Context) ([]uint8, error) { return []uint8{1, 2}, nil },
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -352,10 +352,10 @@ func TestScenesRefusedFirstStoreLeavesNoSceneInfo(t *testing.T) {
 		func(context.Context) ([]byte, error) { return nil, nil },
 		func(context.Context, []byte) error { return errors.New("the store refuses") })
 	s, err := core.NewScenesManagement(core.ScenesConfig{
-		State:      st,
-		Siblings:   func() []contract.ClusterServer { return []contract.ClusterServer{&sceneOnOff{on: true}} },
-		GroupKnown: func(_ context.Context, _ uint8, g uint16) bool { return g == 0x0101 },
-		Fabrics:    func(context.Context) []uint8 { return []uint8{1} },
+		State:       st,
+		Siblings:    func() []contract.ClusterServer { return []contract.ClusterServer{&sceneOnOff{on: true}} },
+		GroupKnown:  func(_ context.Context, _ uint8, g uint16) bool { return g == 0x0101 },
+		ListFabrics: func(context.Context) ([]uint8, error) { return []uint8{1}, nil },
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -388,10 +388,10 @@ func TestScenesInfoReadFailsWhileTheTableDoesNotLoad(t *testing.T) {
 		},
 		func(context.Context, []byte) error { return nil })
 	s, err := core.NewScenesManagement(core.ScenesConfig{
-		State:      st,
-		Siblings:   func() []contract.ClusterServer { return nil },
-		GroupKnown: func(context.Context, uint8, uint16) bool { return true },
-		Fabrics:    func(context.Context) []uint8 { return []uint8{1} },
+		State:       st,
+		Siblings:    func() []contract.ClusterServer { return nil },
+		GroupKnown:  func(context.Context, uint8, uint16) bool { return true },
+		ListFabrics: func(context.Context) ([]uint8, error) { return []uint8{1}, nil },
 	})
 	if err != nil {
 		t.Fatal(err)

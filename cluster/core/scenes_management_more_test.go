@@ -84,10 +84,10 @@ func scenesWith(t *testing.T, siblings ...contract.ClusterServer) (*core.ScenesM
 	t.Helper()
 	st := core.NewScenesState(nil)
 	srv, err := core.NewScenesManagement(core.ScenesConfig{
-		State:      st,
-		Siblings:   func() []contract.ClusterServer { return siblings },
-		GroupKnown: func(_ context.Context, _ uint8, g uint16) bool { return g == 0x0101 || g == 0x0202 },
-		Fabrics:    func(context.Context) []uint8 { return []uint8{1, 2} },
+		State:       st,
+		Siblings:    func() []contract.ClusterServer { return siblings },
+		GroupKnown:  func(_ context.Context, _ uint8, g uint16) bool { return g == 0x0101 || g == 0x0202 },
+		ListFabrics: func(context.Context) ([]uint8, error) { return []uint8{1, 2}, nil },
 	})
 	if err != nil {
 		t.Fatal(err)
