@@ -123,14 +123,14 @@ already draws that line for itself: `internal/` holds three kinds of
 package, and Go makes all of them unimportable from outside — the one-way
 seams through which the facade, the test-support packages, the reference
 programs and the module's own tests reach package internals (`bridgeseam`,
-`channelseam`, `coreseam`, `dclseam`, `deviceseam`, `exchangeseam`, `facadeseam`, `fabrictestseam`,
+`coreseam`, `dclseam`, `deviceseam`, `exchangeseam`, `facadeseam`, `fabrictestseam`,
 `nodeseam`, `sealseam`, `sessionseam`, `specseam`, `surfaceseam`, `udpseam`, `inflight`, `clockvar`); shared
 internals behind them (`serialqueue`, `forward`, `netwatch`, `memnet`, `valuejson`, `attestids`, `reportchunk`, `valueenc`, `caseauth`, `deepcopy`, `commissionbound`);
 and test support (`paritytest`, `chipdm`, the chip-tool suite `chiptool`). Nothing else is private by convention, so nothing
 else may be changed as if it were.
 
 Depend freely on `bdx/`, `binding/`, `bootid/`, `bridge/`, `client/…`, `clock/`, `cluster/…`,
-`commissioning/`, `contract/`, `controller/…`, `dcl/`, `device/`, `diag/`, `diagevent/`,
+`contract/`, `controller/…`, `dcl/`, `device/`, `diag/`, `diagevent/`,
 `eligibility/`, `endpoint/` (including `endpoint/sqlitestore`), `groups/`,
 `icd/`, `im/`, `im/subscription`, `logring/`, `mdns/`, `node/`,
 `parity/`, `schema/`, `secure/…`, `store/`, `surface/`, `thread/`, `tlv/` and `transport/…`. The
@@ -190,82 +190,15 @@ identifier still marked `Deprecated:`. The window above applies again from
 `v1.0.0`. History: suspended from 2026-10-21 while the reference consumer
 was the only one, in force from 2026-11-18 (owner decision 259 of review II).
 
-Currently deprecated, each with its replacement and the release its removal
-becomes permissible in:
+Currently deprecated: nothing. The cleanup wave of issue 682 removed every
+identifier that was marked `Deprecated:`, each listed with its migration
+under `### Removed` in [`CHANGELOG.md`](./CHANGELOG.md); under the pre-1.0
+policy above no identifier is marked again before `v1.0.0`. The table stays
+for the window that applies from then, each row with its replacement and the
+release its removal becomes permissible in:
 
 | Deprecated | Replacement | Removable in |
 | --- | --- | --- |
-| `im.EventLog.SetCounterPersistence` | `EventLog.SetCeilingPersistence`, whose persist function returns the store's error | `v0.25.0` |
-| `secure/operational.Manager.ReleaseID` | `Manager.AllocateStake` and `Manager.ReleaseStake`, which free the caller's own stake only | `v0.25.0` |
-| `secure/operational.Manager.ClosePeer` | none with the CloseSession farewell; `Manager.Close` on each id `Manager.SessionIDsForPeer` returns closes without it | `v0.25.0` |
-| `transport/mrp.NewWindowNoRollover` | `transport/mrp.NewWindowNoRolloverAt(0)` | `v0.25.0` |
-| `bridge.FailSafeArmer` | none; the fail-safe comes with the commissioner's ArmFailSafe or the arm of its PASE session | `v0.25.0` |
-| `bridge.CommissioningWindow.SetFailSafeArmer` | `CommissioningWindow.SetFailSafeExpirer` | `v0.25.0` |
-| `cluster/core.GeneralCommissioning.AutoArmOnPaseEstablished` | `GeneralCommissioning.ArmOnPaseSession`, which returns the refusal of the arm and takes the session's id | `v0.25.0` |
-| `im/subscription.Manager.CloseEndpoint` | `Manager.Close` on each subscription to end; a Reassemble that removes an endpoint ends none | `v0.25.0` |
-| `bridge.MRPAckAdapter`, `bridge.NewMRPAckAdapter` | none; `Bridge.AttachAckTracker` wires the tracker, which a peer's acknowledgement does not discharge | `v0.25.0` |
-| `groups.NoKeyError` | `groups.DecodeError`, the outcome of a group message no candidate key passed; `Manager.Decode` no longer returns `NoKeyError` | `v0.25.0` |
-| `store.Store.DeleteSetting` | `Store.DeleteSettings`, which every `store.Settings` backend implements | `v0.25.0` |
-| `endpoint.Config.OnNodeLabelWritten`, `endpoint.Config.Scenes`, `endpoint.ScenesStore` | `endpoint.Config.Persistence` (`endpoint.Persistence`), whose saves and loads report the store's error | `v0.25.0` |
-| `node.EndpointPersistence`, `node.Config.EndpointPersistence`, `node.NewEndpointPersistence` | `node.EndpointState`, `node.Config.EndpointState`, `node.NewEndpointState` | `v0.25.0` |
-| `cluster/core.AccessControlEntryStruct.Redacted`, `cluster/core.AccessControlAuxiliaryEntryStruct.Redacted`, `cluster/core.AccessControlExtensionEntry.Redacted`, `cluster/core.SceneInfoStruct.Redacted` | none: return the entry whole; the dispatcher scopes every fabric-scoped attribute of the model | `v0.25.0` |
-| `node.Node.Persistence` | `Node.EndpointState`, which returns the new port | `v0.25.0` |
-| `cluster/spec.ServerConfig.BeforeWrite` | `ServerConfig.WriteRule` for a server's own rule (no host veto replaces it); `Server.SetBeforeWrite` / the typed `OnWrite` for the host's veto | `v0.25.0` |
-| `cluster/spec.Server.Notify`, `cluster/spec.Server.NotifyFrom`, `cluster/spec.Server.ChangedFrom`, `cluster/spec.Server.ReportFrom` | `Server.Set` for a held value, `Server.MarkChanged` (or `MarkQuietChanged` for a quieter attribute) for one the host computes on read | `v0.25.0` |
-| `cluster/spec.Server.Emit`, `cluster/spec.EmitOn`, `cluster/spec/<cluster>.Server.Emit<Event>` (the generated typed emits) | `Server.EmitEvent`, `<cluster>def.Server.Record<Event>`: the event goes out on the endpoint the server is mounted on (`spec.ErrNotMounted` before) | `v0.25.0` |
-| `cluster/spec/<cluster>.Feature` of the 39 generated clusters without features (Binding, Identify, …; the type's doc says so) | none: the cluster has no FeatureMap bit, so no value has the type | `v0.28.0` |
-| `im.InvokeResponse.HasCommandData` | none; range over `InvokeResponse.Responses` and test `IsStatus` | `v0.26.0` |
-| `client/exchange.Manager.HandlePeerLoss` | `Manager.HandlePeerLossBefore`, which cuts by registration order | `v0.26.0` |
-| `cluster/spec.RequestCheck.Unchecked` | none; a command with its own refusal states `RequestCheck.Refusal` | `v0.26.0` |
-| `im/subscription.Subscription.SessionID` (reading the field) | `Subscription.CurrentSessionID`, read under the subscription's lock: the session changes when a newer one supersedes it | `v0.26.0` |
-| `client/peer.RebootArmerContext.ClosePeerSessionsBefore` | `RebootArmerContext.ClosePeerSessionsRegisteredBefore`, which cuts by registration order | `v0.26.0` |
-| `secure/operational.Manager.ClosePeerLost`, `secure/operational.Manager.ClosePeerLostSince` | `Manager.ClosePeerLostBefore` with the `Manager.RegistrationCount` read when the exchange began, which cuts by registration order | `v0.26.0` |
-| `cluster/core.OTAApplyPolicy`, `cluster/core.OTAProviderConfig.ApplyPolicy`, `node.OTAApplyPolicy`, `node.OTAProviderConfig.ApplyPolicy`, `controller/softwareupdate.ProviderConfig.ApplyPolicy` | `OTAProviderConfig.ApplyDelay` for the delay; `OTAProviderConfig.Manager` (`OTAUpdateManager.ApplyUpdate`) for the decision | `v0.26.0` |
-| `cluster/core.OTAProviderConfig.OnStatusChange` | `OTAProviderConfig.OnAttemptStatus` (every manager) | `v0.26.0` |
-| `cluster/core.OTAProviderConfig.RebootQuery`, `cluster/core.OTAProviderConfig.TransferBlockSize`, `cluster/core.OTAProviderConfig.SessionActivity`, `node.OTAProviderConfig.RebootQuery`, `node.OTAProviderConfig.TransferBlockSize`, `controller/softwareupdate.ProviderConfig.OnStatusChange`, `controller/softwareupdate.ProviderConfig.RebootQuery`, `controller/softwareupdate.ProviderConfig.TransferBlockSize` | `OTAProviderConfig.Manager` (`OTAUpdateManager`): admission and transfer options are the manager's | `v0.26.0` |
-| `controller/softwareupdate.Manager.OnStatusChange`, `controller/softwareupdate.Manager.SuppressNextStartUp` | `ProviderConfig.Manager`, through which the provider reports to the manager's attempts and the manager judges a restart query | `v0.26.0` |
-| `cluster/wire.ScenesManagement` | `cluster/core.ScenesManagement` (`core.NewScenesManagement`) | `v0.25.0` |
-| `cluster/wire.Schedules*` (the server and source types, the attribute, cluster and revision constants), `cluster/wire.NewSchedulesServer`, `cluster/wire.ScheduleEntry`, `cluster/wire.ScheduleStruct`, `cluster/wire.ErrSchedulesReadOnly` | the Thermostat server's schedules (`cluster/thermo`, `docs/guides/thermostat.md`) | `v0.25.0` |
-| `bridge.Bridge.ConnectPeer`, `bridge.Bridge.ConnectOtaProvider` | none to call: a node reaches its OTA provider and its camera's requestor over its own peer path (ADR 0032); `Bridge.LivePeerSession` reuses a live session without a handshake | `v0.25.0` |
-| `node.ErrCommissioningWindowAlreadyOpen`, `node.ErrCommissioningWindowNotConfigured` | none; `bridge.CommissioningWindowOpener` returns the `bridge` values | `v0.25.0` |
-| `node.Config.SupportedFabrics`, `node.Config.MaxPathsPerInvoke` | `Config.Limits.SupportedFabrics`, `Config.Limits.MaxPathsPerInvoke` | `v0.25.0` |
-| `mdns.CommissionableServiceConfig.PairingHint`, `bridge.CommissioningAdvertisement.PairingHint` | `Hints` (`mdns.PairingHints`) | `v0.25.0` |
-| `bridge.Bridge.AttachPaseHandler`, `bridge.Bridge.AttachCaseHandler` | `AttachPaseHandlerProvider`, `AttachCaseHandlerProvider` | `v0.25.0` |
-| `bridge.Bridge.SubscriptionPersistenceEnabled`, `bridge.Bridge.FormerSubscriptionCount` | `bridgetest.SubscriptionPersistence` | `v0.25.0` |
-| `contract.BLEPeripheral`, `node.Network.BLE`, `bridge.Config.BLE` | `contract.GATTPeripheral`, `node.Network.GATT`, `bridge.Config.GATT` | `v0.25.0` |
-| `cluster/core.GeneralCommissioning.SetOnFailSafeExpired` | `GeneralCommissioning.SetOnFailSafeExpiry` | `v0.25.0` |
-| `cluster/core.GeneralCommissioning.SetOnFailSafeRolledBack` | `GeneralCommissioning.SetFailSafeSessionCloser` | `v0.25.0` |
-| `cluster/core.GeneralCommissioning.ArmOnPaseEstablished` | `GeneralCommissioning.ArmOnPaseSession` | `v0.25.0` |
-| `device.NewRootNode` | none; the root endpoint is the node's (`node.Node.Root`) | `v0.25.0` |
-| `endpoint.WriteChanges`, `endpoint.WithWriteChanges`, `endpoint.WriteChanges.Unchanged`, `endpoint.WriteChanges.Changed`, `endpoint.WriteChanges.ChangedAttributes` | `im.HandleWrite`, whose results carry each write's verdict in `im.WriteResult.Commit` | `v0.25.0` |
-| `commissioning.PASEConfig`, `commissioning.PASEResponder`, `commissioning.NewPASEResponder`, `commissioning.ErrPASEInvalidIterations`, `commissioning.ErrPASEInvalidPasscode`, `commissioning.ErrPASEStateMismatch`, `commissioning.BuildAttestation`, `commissioning.AttestationInput`, `commissioning.AttestationResult`, `commissioning.ErrAttestationChallenge`, `commissioning.ErrAttestationNonce`, `commissioning.BuildCSR`, `commissioning.CSRInput`, `commissioning.CSRResult`, `commissioning.ErrCSRNonce`, `commissioning.DACChain`, `commissioning.VerifyChain`, `commissioning.LoadPAAPoolFromPEM`, `commissioning.ErrDACChainBroken`, `commissioning.ErrDACExpired`, `commissioning.ErrDACMalformed` | the node's commissioning window (`node.Node.OpenBasicWindow`, `OpenOwnWindow`) and `cluster/core.OperationalCredentials`; `secure/spake2` and `secure/mattercert.CreateCSR` for the pieces; `controller/attestation.Validate` for the DAC chain | `v0.25.0` |
-| `mdns.DeriveUniqueIDFromIdentity` | `node.Commissioning.RotatingDeviceID`, or 16 random bytes drawn once and persisted, passed to `mdns.GenerateRotatingID` | `v0.25.0` |
-| `cluster/core.OperationalCredentials.SetCurrentFabric`, `cluster/core.GroupKeyManagement.SetCurrentFabric`, `cluster/core.AccessControl.SetCurrentFabric` | none: a fabric-scoped command or write takes its fabric from the request (`im.WithFabricFilter`) | `v0.25.0` |
-| `secure/operational.Manager.OpenFromSigmaWithID`, `secure/operational.Manager.OpenFromSigmaAsInitiatorWithID`, `secure/operational.Manager.OpenFromPaseWithID` | `Manager.AllocateStake` with `OpenFromSigmaWithStake`, `OpenFromSigmaAsInitiatorWithStake`, `OpenFromPaseWithStake`, which install only while the handshake still holds its id (`ErrStakeLost` otherwise) | `v0.25.0` |
-| `secure/operational.Manager.AllocateID` | `Manager.AllocateStake` (`Stake.ID` where the id is announced) | `v0.25.0` |
-| `cluster/spec.Hooks` | a `spec.Server` over the server's own state, MatterInvoke routed through `spec.InvokeHeld` over `spec.NewSelfHeld`; events `spec.Events`, veto `spec.WriteVeto` | `v0.25.0` |
-| `cluster/closure.ControlServer.Hooks` (the embedded field) | `ControlServer.Handle`, `Emit`, `EmitEvent`, `SetBeforeWrite` | `v0.25.0` |
-| `cluster/modebase.Server.Hooks`, `cluster/modebase.Server.Init`, `cluster/modebase.Server.Invoke`, `cluster/modebase.Server.CheckWrite` | `Server.Handle` for a host handler, `Server.MatterInvoke` for the checked command path; `Init` needs none, `CheckWrite` none (no controller write reaches a veto) | `v0.25.0` |
-| `cluster/wire.Color*`, `cluster/wire.FanControl*`, `cluster/wire.MatterEvent*`, `cluster/wire.OperationalState*`, `cluster/wire.RvcOperationalState*`, `cluster/wire.ThermostatCmdSetpointRaiseLower`, `cluster/wire.ThermostatSetpointMode*`, `cluster/wire.WindowCoveringAttr*`, `cluster/wire.WindowCoveringClusterID`, `cluster/wire.WindowCoveringCmdDownOrClose`, `cluster/wire.WindowCoveringCmdGoToLiftPercentage`, `cluster/wire.WindowCoveringCmdGoToTiltPercentage`, `cluster/wire.WindowCoveringCmdStopMotion`, `cluster/wire.WindowCoveringCmdUpOrOpen` (ids that duplicate a generated constant; CHANGELOG names each) | the `ClusterID` / `Attr…` / `Cmd…` / `Event…` / enum constant of `cluster/spec/<cluster>` | `v0.25.0` |
-| `cluster/wire.ThermostatCmdSetWeeklySchedule`, `cluster/wire.ThermostatCmdGetWeeklySchedule`, `cluster/wire.ThermostatCmdClearWeeklySchedule`, `cluster/wire.WindowCoveringCmdGoToLiftValue`, `cluster/wire.WindowCoveringCmdGoToTiltValue`, `cluster/wire.GoToLiftValueRequest`, `cluster/wire.GoToTiltValueRequest`, `cluster/wire.DecodeGoToLiftValue`, `cluster/wire.DecodeGoToTiltValue`, `cluster/wire.ErrWindowCoveringMalformed` | none: the commands are not in the model the module serves | `v0.25.0` |
-| `cluster/<package>.<Config>.DataVersion` (the field of every server config, the ServerConfig of cluster/spec and the HeldConfig of levelcontrol among them), `cluster/<package>.Server.MatterDataVersion` (of levelcontrol, modeselect and modebase) | none: leave the field nil; the wire carries the endpoint's DataVersion for the cluster, or the server's own where it serves one | `v0.25.0` |
-| `im/subscription.Reporter`, `im/subscription.EventReporter`, `im/subscription.FlushReporter`, `im/subscription.Manager.SetEventReporter`, `im/subscription.Manager.SetFlushReporter` | `ReportSender` set with `Manager.SetReportSender`; a flush is a `Report` with `Flush` set | `v0.25.0` |
-| `im/subscription.Subscription.TakeDuePaths`, `im/subscription.Subscription.NothingSent` | `Report.Paths`; a `ReportSender` with nothing for the subscriber returns `NothingForSubscriber` | `v0.25.0` |
-| `bridge.Bridge.SubscriptionReporter`, `bridge.Bridge.SubscriptionEventReporter`, `bridge.Bridge.SubscriptionFlushReporter` | none needed: `Bridge.AttachSubscriptionManager` installs the bridge's sender; pass nil as `subscription.NewManager`'s reporter | `v0.25.0` |
-| `bridge/bridgetest.EstablishSubscriptionTarget`, `bridge/bridgetest.SubscriptionTarget`, `bridge/bridgetest.SubscriptionTarget.PeerCounter`, `bridge/bridgetest.ErrNoPeerCounter`, `bridge/bridgetest.ErrNoSubscriptionID`, `bridge/bridgetest.ErrNoPeer`, `bridge/bridgetest.ErrPeerCounterNotAnchored`, `bridge/bridgetest.ErrNotEstablished` | `bridgetest.Session.Subscribe` of the test `Commissioner` | `v0.25.0` |
-| `bridge.ErrAckWaitTimeout` | none: no function returns it | `v0.25.0` |
-| `client/peer.Descriptor.DataModelRevision` | `Descriptor.ReportedSessionParameters.DataModelRevision`, the revision the peer's session parameters report | `v0.25.0` |
-| `schema.ClusterCommandLevels` | `schema.ClusterRequestCommandLevels` for an accepted command, `schema.ClusterResponseCommandLevels` for a generated one | `v0.25.0` |
-| `client/interaction.DefaultSustainRetries` | `SubscribeRequest.Retries`, a schedule of the subscription's own; while the variable is kept, the field's zero fields read it | `v0.28.0` |
-| `controller/dcl.*` (every name of the package, each forwarding unchanged) | the same name in `dcl`, the role-neutral package the ledger client moved to | `v0.28.0` |
-| `cluster/core.WiFiNetworkCommissioningConfig.IsFailSafeArmed`, `cluster/core.ThreadNetworkCommissioningConfig.IsFailSafeArmed` | `FailSafe`, the fabric-aware port (`GeneralCommissioning.FailSafeFabric`); on Thread also `ThreadNetworkCommissioning.AttachFailSafe` | `v0.28.0` |
-| `cluster/core.ScenesConfig.Fabrics` | `ScenesConfig.ListFabrics`, which reports the error | `v0.28.0` |
-| `bridge.CaseSessionEstablished`, `bridge.CaseAdapter.SetOnSessionEstablished` | `bridge.CaseEstablished`, `CaseAdapter.SetOnEstablished`, whose callback receives the session the handshake step established (`sigma.Established`) | `v0.28.0` |
-| `bridge.CaseAdapter.SnapshotResponder` | the `sigma.Established` value `CaseAdapter.SetOnEstablished`'s callback receives | `v0.28.0` |
-| `cluster/core.NewAccessControl`, `cluster/core.AccessControl.SetLimits` | `cluster/core.NewAccessControlWith` with `AccessControlConfig{Store, Limits}`, which refuses a limit outside its range at construction | `v0.29.0` |
-| `cluster/core.ARLClusterID` | none: ARL is AccessControl's MNGD feature, `cluster/spec/accesscontrol.ClusterID` (0x001F); 0x002B is LocalizationConfiguration | `v0.29.0` |
-| `cluster/camera.Provider.PeerGone` | `Provider.EndLostPeer`, the same call, which also returns how many of the pair's sessions it ended | `v0.29.0` |
-| `cluster/core.AccessControl.NotifyLocalEntryInstalled` | `AccessControl.NotifyLocalEntryInstalledOn`, which names the fabric the entry was appended to and marks it, so the fabric's removal is reported as the Acl shrinking | `v0.29.0` |
 
 **Retired register IDs.** An *Ahead of matter.js* register ID
 (`surface.Policies.Extensions`) is a public value too. When matter.js

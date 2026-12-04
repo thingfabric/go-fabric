@@ -92,11 +92,8 @@ advertises, so a service the platform refuses keeps the node off the air
 instead of advertising a service that is not there. It calls `Serve` on
 another goroutine, so a central that connects between `RegisterService` and
 `Serve` must be held by the platform and accepted once `Serve` runs
-(`contract.GATTService.Serve`; `ble/bluez` and `bletest` do). The older
-`contract.BLEPeripheral` (`Network.BLE`) is deprecated and still works: it
-registers inside `Serve`, which reports a refusal only in the log. On Linux
-the radio is `ble/bluez`, a nested module a host without BLE never pulls;
-until its next release it implements the older port:
+(`contract.GATTService.Serve`; `ble/bluez` and `bletest` do). On Linux
+the radio is `ble/bluez`, a nested module a host without BLE never pulls:
 
 ```go
 radio, err := bluez.NewPeripheral("hci0") // "" is hci0
@@ -104,7 +101,7 @@ if err != nil {
 	return err // an *bluez.Error names the D-Bus error
 }
 defer radio.(io.Closer).Close()
-cfg.Network.BLE = radio
+cfg.Network.GATT = radio
 ```
 
 | When | On the radio |

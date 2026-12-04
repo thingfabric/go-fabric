@@ -11,9 +11,8 @@ application configure a value, the host can set it here, either as a field
 of `node.Config.Limits` (`node.Limits`) or as a field of `node.Config`.
 Where matter.js keeps a constant, the value is a constant here too.
 `SupportedFabrics` and `MaxPathsPerInvoke` were on `node.Config` before
-`node.Limits` existed; they are `node.Limits` fields now, and the
-`node.Config` fields are deprecated and still honoured (both set and
-different fail `Config.Validate`). One `node.Limits`
+`node.Limits` existed; they are `node.Limits` fields only (issue 682
+removed the `node.Config` fields). One `node.Limits`
 field is a margin, not a bound, and has no row:
 `node.Limits.BDXAdditionalMrpDelay`, which the node adds to a peer's MRP
 base interval on the exchange of every inbound BDX transfer (none by

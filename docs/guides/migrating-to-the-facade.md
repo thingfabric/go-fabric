@@ -42,6 +42,16 @@ still held there. Each row names the facade route, or the section of
 | `cluster/core` | `SoftwareVersionFromString` (`daemon_matter.go:527`) | `node.SoftwareVersionFromString` |
 | `cluster/core` | `RegulatoryIndoorOutdoor` (`daemon_matter.go:506`) | `node.RegulatoryIndoorOutdoor` for `Commissioning.LocationCapability` |
 
+## Removed after v0.33.0: every deprecated identifier
+
+The cleanup wave (issue 682) removed every identifier that carried a
+`Deprecated:` paragraph, without an alias or a forwarding name: before
+`v1.0.0` a replaced name goes in the release that replaces it. The
+`[Unreleased]` section of the [CHANGELOG](../../CHANGELOG.md) lists each
+removed group under `### Removed` with its migration, the route its
+`Deprecated:` paragraph named; the sections below that announced a
+deprecation keep their tables as the route.
+
 ## Retired in v0.29.0, removable in v0.31.0: the extension `BD-chip-Thermostat-Schedules`
 
 matter.js released MatterScheduleConfiguration (#5044, pin `db91886c`), so
@@ -74,15 +84,17 @@ The reference daemon's `--thermostat-schedules` keeps its meaning (MSCH on
 the demo thermostat, off by default); `--extensions
 BD-chip-Thermostat-Schedules` is accepted with a warning and does nothing.
 
-## Deprecated in v0.24.0, removable in v0.26.0: the OTA provider's hooks
+## Deprecated in v0.24.0, removed after v0.33.0: the OTA provider's hooks
 
 The OTA provider's requestors now have update attempts, owned by the
 provider's manager: `OTAProviderConfig.Manager` (`cluster/core`, `node`,
 `controller/softwareupdate.ProviderConfig`), an `OTAUpdateManager`. A
 provider without one runs the default manager
 (`core.NewOTAStandaloneManager`), which queues no update. The hooks that
-stood in for the manager are deprecated and still honoured by the default
-manager; beside a `Manager` they are refused.
+stood in for the manager are removed; the default manager takes the
+peers' session activity at construction
+(`core.OTAStandaloneManagerConfig.SessionActivity`), which a node supplies
+itself.
 
 | Symbol | Route |
 | --- | --- |
@@ -93,7 +105,7 @@ manager; beside a `Manager` they are refused.
 
 A host with its own OTA update logic implements `OTAUpdateManager`
 (embedding `OTAUpdateAttempts` keeps the Matter rules) and sets
-`OTAProviderConfig.Manager`; the deprecated provider hooks go,
+`OTAProviderConfig.Manager`; the removed provider hooks go,
 `ApplyPolicy`'s delay becomes `ApplyDelay`, and `OnAttemptStatus` (or the
 node's `OnOTAProviderStatus`) observes the statuses. A host without one
 sets nothing: the default manager runs the rules; it delegates consent
@@ -139,7 +151,7 @@ is new and additive; while it runs, a `Commission` or `Decommission` of the
 same node answers `ErrFabricOperationInProgress`, whose text now names the
 certificate update — a caller that tests it with `errors.Is` is unaffected.
 
-## Deprecated in v0.23.0, removable in v0.25.0: `Bridge.ConnectPeer` and `Bridge.ConnectOtaProvider`
+## Deprecated in v0.23.0, removed after v0.33.0: `Bridge.ConnectPeer` and `Bridge.ConnectOtaProvider`
 
 A node reaches the peers its device-side servers talk to — the OTA
 requestor's provider, the camera's WebRTC requestor — over its own peer

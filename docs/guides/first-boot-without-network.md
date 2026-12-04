@@ -12,7 +12,7 @@ composes them.
 
 | Port | Field | Linux implementation | What it does |
 | --- | --- | --- | --- |
-| `contract.BLEPeripheral` | `node.Config.Network.BLE` | `ble/bluez` (nested module) | the Matter GATT service and the advertisement on the host's adapter, through bluetoothd |
+| `contract.GATTPeripheral` | `node.Config.Network.GATT` | `ble/bluez` (nested module) | the Matter GATT service and the advertisement on the host's adapter, through bluetoothd |
 | `contract.WiFiDriver` | `node.Config.Network.WiFi.Driver` | `wifi/wpasupplicant` (nested module) | scan and join through wpa_supplicant's D-Bus interface; the node then serves NetworkCommissioning with the Wi-Fi feature |
 
 Both are nested modules: a host without a radio never pulls godbus. The
