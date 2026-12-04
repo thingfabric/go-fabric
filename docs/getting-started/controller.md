@@ -293,7 +293,12 @@ after the search on its own (its end is an error that is
    addresses, then the commissioning flow: ArmFailSafe, device
    attestation, CSR, NOC, the operational CASE connection, and
    CommissioningComplete. The record and settings are saved, and the node
-   starts.
+   starts. `client.CommissionOptions.CommissionTimeout` bounds this step
+   as `PairOptions.CommissionTimeout` bounds `Pair`'s commissioning: on
+   the controller's clock, ended as a cancellation with an error that is
+   `context.DeadlineExceeded`, and without effect once
+   CommissioningComplete was sent: the node's start that follows runs
+   under the context alone.
 
 `Controller.PairDiscovered(ctx, dev, passcode, controller.PairOptions{})`
 commissions a device a discovery found (`Controller.Discover`, a

@@ -16,6 +16,7 @@ import (
 	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/client/peer"
 	"thingfabric.dev/go-fabric/controller/commissioner"
+	"thingfabric.dev/go-fabric/internal/commissionbound"
 )
 
 // Fabric operations: commission and decommission through the registry.
@@ -165,6 +166,21 @@ type CommissionOptions struct {
 	// and the stored value is a [SecretCode]. This module's; matter.js
 	// keeps no pairing code.
 	OnboardingCode string
+	// CommissionTimeout, when positive, bounds the commissioning — PASE
+	// and the commissioning flow — on the registry's clock, whether or not
+	// ctx has a deadline. A commissioning that outlasts it is given up as
+	// a caller's cancellation is — the fail-safe's expiry waited for at
+	// most 2 s (matter.js CANCELED_EXPIRY_WAIT) — and ends with an error
+	// that is context.DeadlineExceeded; once CommissioningComplete was
+	// sent it no longer ends the commissioning (matter.js's commit
+	// cut-off), which a ctx deadline would, and the node's start that
+	// follows runs under ctx alone, as matter.js's node.start() takes no
+	// abort signal (CommissioningClient.ts:375 at db91886c). Zero (or less) sets none, as
+	// matter.js's commissionNode sets no overall deadline
+	// (CommissioningController.ts:465-511 at db91886c). It is the bound of
+	// controller.PairOptions.CommissionTimeout, one implementation
+	// (go-fabric#675).
+	CommissionTimeout time.Duration
 }
 
 // defaultCASEConnectionTiming is the timing of the operational CASE
@@ -230,9 +246,16 @@ func (r *Registry) commission(ctx context.Context, n *Node, o CommissionOptions)
 		t := defaultCASEConnectionTiming
 		opts.CASEConnectionTiming = &t
 	}
-	res, err := r.cfg.Commissioner.Commission(ctx, opts)
+	// CommissionTimeout bounds the commissioner's flow alone: past the
+	// commit cut-off the flow no longer hears it, and the node's start
+	// below runs under ctx, as matter.js starts the node without the
+	// commissioning's abort signal (CommissioningClient.ts:308, :375 at
+	// db91886c).
+	bctx, cancel, ended := commissionbound.Context(ctx, r.clock, o.CommissionTimeout, "CommissionOptions.CommissionTimeout")
+	res, err := r.cfg.Commissioner.Commission(bctx, opts)
+	cancel()
 	if err != nil {
-		return err
+		return ended(err)
 	}
 	// The device carries our fabric now: the record takes its address
 	// before the peer is looked up, so a lookup that fails leaves a node

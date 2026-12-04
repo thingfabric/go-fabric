@@ -93,35 +93,45 @@ func (c *Controller) pairDiscovered(ctx context.Context, st stack, pc PairingCod
 func (c *Controller) pairAttempt(actx, pairCtx context.Context, reg *client.Registry, cand discovery.Candidate, win func() bool, bsc *ble.Scanner, passcode uint32, opts PairOptions, r *pairRace) (*client.Node, error) {
 	actx, stop := bothContexts(actx, pairCtx)
 	defer stop()
-	actx, cancel, ended := opts.commissionContext(actx, c.clock)
+	bctx, cancel, ended, remaining := opts.commissionContext(actx, c.clock)
 	defer cancel()
-	n, err := c.commissionCandidate(actx, reg, cand, bsc, passcode, opts, r, win)
+	n, commissioned, err := c.commissionCandidate(bctx, actx, remaining, reg, cand, bsc, passcode, opts, r, win)
+	if commissioned {
+		// Registry.Commission bounded and named its own end.
+		return n, err
+	}
 	return n, ended(err)
 }
 
 // commissionCandidate dials the candidate over BLE when it was found
 // there, and commissions it.
-func (c *Controller) commissionCandidate(actx context.Context, reg *client.Registry, cand discovery.Candidate, bsc *ble.Scanner, passcode uint32, opts PairOptions, r *pairRace, win func() bool) (*client.Node, error) {
+//
+// actx is bounded by [PairOptions].CommissionTimeout for the BLE
+// connection and the node's lookup; Registry.Commission runs under
+// unbounded and takes the bound's rest as its own option, so that the
+// node's start past the commit cut-off is not bounded. commissioned
+// reports that Registry.Commission ran and err is its own.
+func (c *Controller) commissionCandidate(actx, unbounded context.Context, remaining func() time.Duration, reg *client.Registry, cand discovery.Candidate, bsc *ble.Scanner, passcode uint32, opts PairOptions, r *pairRace, win func() bool) (n *client.Node, commissioned bool, err error) {
 	r.attemptStarted()
 	dev := cand.Device
 	var channel commissioner.Channel
 	if cand.Transport == discovery.TransportBLE {
 		bd, err := bsc.Device(dev.InstanceID)
 		if err != nil {
-			return nil, err
+			return nil, false, err
 		}
 		ch, err := ble.Dial(actx, opts.BLE, bd.Peripheral, ble.DialOptions{Clock: c.clock, Logger: c.log})
 		if err != nil {
-			return nil, err
+			return nil, false, err
 		}
 		defer func() { _ = ch.Close() }()
 		channel = ch
 		// The peripheral answered once it accepted the connection:
 		// ble.Dial marks the attempt (N3-rwrace-2).
 	}
-	n, err := reg.ForDevice(actx, dev, "")
+	n, err = reg.ForDevice(actx, dev, "")
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
 	o := c.pairOptions(passcode, channel, opts, r.attemptProgress)
 	claim, nodeID := o.ClaimNodeIDAfterPASE, o.NodeID
@@ -135,7 +145,7 @@ func (c *Controller) commissionCandidate(actx context.Context, reg *client.Regis
 		}
 		return nodeID, true
 	}
-	return n, reg.Commission(actx, n, client.CommissionOptions{Options: o, AutoSubscribe: opts.AutoSubscribe, OnboardingCode: opts.keptCode(o, passcode)})
+	return n, true, reg.Commission(unbounded, n, client.CommissionOptions{Options: o, AutoSubscribe: opts.AutoSubscribe, OnboardingCode: opts.keptCode(o, passcode), CommissionTimeout: remaining()})
 }
 
 // serialProgress is progress called one report at a time; nil stays nil.
