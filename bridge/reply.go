@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net"
+	"reflect"
 	"sync"
 
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
@@ -1262,8 +1263,15 @@ var unencodableTypes sync.Map
 // served as null, or a non-empty []any served as an empty list. The
 // value types a server may return are [contract.ClusterServer]'s
 // MatterRead contract.
+//
+// Only the type's name is logged, never the value: the value may be a
+// credential (a PassphraseSurrogate, a key), and the name is taken from
+// the type alone (reflect.TypeOf), not formatted from the value.
 func warnUnencodableValue(v any) {
-	typ := fmt.Sprintf("%T", v)
+	typ := "<nil>"
+	if t := reflect.TypeOf(v); t != nil {
+		typ = t.String()
+	}
 	if _, seen := unencodableTypes.LoadOrStore(typ, struct{}{}); seen {
 		return
 	}

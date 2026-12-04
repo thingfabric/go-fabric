@@ -331,7 +331,7 @@
   },
   {
     "file": "bridge/reply.go",
-    "line": 87,
+    "line": 88,
     "citation": "packages/protocol/src/session/NodeSession.ts:398-412",
     "resolved": "packages/protocol/src/session/NodeSession.ts",
     "identifier": "#scheduleRolloverClose",

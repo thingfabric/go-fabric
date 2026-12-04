@@ -79,7 +79,10 @@ func relaxedInteger(n Node, signed bool) Node {
 	switch {
 	case !signed && el.Type <= tlv.TypeSignedInt8 && el.Int >= 0:
 		n.El.Type, n.El.Uint = tlv.TypeUnsignedInt8, uint64(el.Int)
-	case signed && el.Type >= tlv.TypeUnsignedInt1 && el.Type <= tlv.TypeUnsignedInt8 && el.Uint <= math.MaxInt64:
+	case signed && el.Type >= tlv.TypeUnsignedInt1 && el.Type <= tlv.TypeUnsignedInt8:
+		if el.Uint > math.MaxInt64 {
+			break // beyond int64: left for the strict decoder to refuse
+		}
 		n.El.Type, n.El.Int = tlv.TypeSignedInt8, int64(el.Uint)
 	}
 	return n
