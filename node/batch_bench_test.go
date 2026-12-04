@@ -35,12 +35,13 @@ func benchBatchKey(i int) string {
 }
 
 func BenchmarkAggregatorBatchDeclare(b *testing.B) {
-	for _, n := range []int{256, 512, 1024, 2048, 8192} {
+	sizes := []int{256, 512, 1024, 2048, 8192}
+	if testing.Short() {
+		// make bench-smoke: the smallest size proves the sweep runs.
+		sizes = sizes[:1]
+	}
+	for _, n := range sizes {
 		b.Run(fmt.Sprintf("devices=%d", n), func(b *testing.B) {
-			if testing.Short() && n > 256 {
-				// make bench-smoke: the smallest size proves it runs.
-				b.Skip("-short: the smallest size only")
-			}
 			ctx := context.Background()
 			for b.Loop() {
 				b.StopTimer()
