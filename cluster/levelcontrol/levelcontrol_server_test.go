@@ -748,8 +748,8 @@ func TestWritesReachThePort(t *testing.T) {
 		if !reflect.DeepEqual(host.optionSets, []uint8{0}) {
 			t.Errorf("port saw %v, want [0]", host.optionSets)
 		}
-		if e.version() == before {
-			t.Error("the endpoint's DataVersion stayed put across an accepted Options write")
+		if got := e.version(); got != before+1 {
+			t.Errorf("an accepted Options write advanced the endpoint's DataVersion %d -> %d, want one advance", before, got)
 		}
 	})
 
