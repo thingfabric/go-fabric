@@ -157,7 +157,7 @@ func (c *caseOverConn) send(t *testing.T, opcode uint8, payload []byte) {
 
 // last returns the opcode and payload of the last message the bridge wrote
 // to the connection.
-func (c *caseOverConn) last(t *testing.T) (uint8, []byte) {
+func (c *caseOverConn) last(t *testing.T) (opcode uint8, payload []byte) {
 	t.Helper()
 	c.conn.mu.Lock()
 	defer c.conn.mu.Unlock()
@@ -294,7 +294,8 @@ func TestCASEUnfinishedRecordEndsAtItsDeadline(t *testing.T) {
 		if err := c.controller.send(mrp.StandaloneAckOpcode, completedCaseExchange, nil, &c.sigma2Counter); err != nil {
 			t.Fatal(err)
 		}
-		return c, clk, clk.Now()
+		at := clk.Now()
+		return c, clk, at
 	}
 	t.Run("the Sigma2 acknowledged, a Sigma3 one instant before", func(t *testing.T) {
 		t.Parallel()
@@ -711,11 +712,13 @@ func TestCASERecordEndsLeaveNoTimer(t *testing.T) {
 			c.r.b.boundSigma1Records(last)
 		}},
 		{"the abort of the fabric's handshakes", func(t *testing.T, c *completedCase, _ *clocktest.Fake) {
+			t.Helper()
 			if n := c.r.b.abortFabricHandshakes(completedCaseFabricIndex); n != 1 {
 				t.Fatalf("aborted %d handshakes, want 1", n)
 			}
 		}},
 		{"Stop", func(t *testing.T, c *completedCase, _ *clocktest.Fake) {
+			t.Helper()
 			if err := c.r.b.Stop(t.Context()); err != nil {
 				t.Fatal(err)
 			}
