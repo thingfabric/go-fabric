@@ -45,9 +45,16 @@ type AttributeValue struct {
 // definitions): a struct keyed by its camelCase field names, a list an
 // array, bytes base64, null for a null. A value of a cluster or attribute
 // without a definition renders untyped, a struct keyed by its context
-// tags.
+// tags. A value of the attribute's definition is taken in its stored form
+// first (spec.Stored, which leaves a stored value as it is), so a
+// generated enum or bitmap renders as its number, as the node serves it,
+// not as null (go-fabric#674).
 func (v AttributeValue) JSON() (json.RawMessage, error) {
-	return renderJSON(attributeField(v.Cluster, v.Attribute), v.Value)
+	f, val := attributeField(v.Cluster, v.Attribute), v.Value
+	if f != nil && val != nil {
+		val = spec.Stored(f.Type, val)
+	}
+	return renderJSON(f, val)
 }
 
 // ReadAttribute returns the value one attribute of the node serves, read

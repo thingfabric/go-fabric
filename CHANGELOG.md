@@ -19,6 +19,10 @@ pseudo-version of `main`.
 
 - `controller`: `PairOptions.CommissionTimeout` ends at the commit cut-off: once CommissioningComplete was sent, the node's start and its initial read run under ctx alone, as matter.js starts the node without the commissioning's abort signal (issue 675). Before, a bound that passed after the commit ended the start, and `Pair` returned `context.DeadlineExceeded` for a device that was commissioned. `Pair` hands the rest of its bound to `CommissionOptions.CommissionTimeout`; the bound covers the BLE connection and the node's lookup before that as before. `notes/parity/by_design.md` `BD-Matter-Controller-CommissionTimeout`.
 
+### Fixed
+
+- `node`: `AttributeValue.JSON` renders a generated enum or bitmap value as its number. Before, it rendered `null`, for example `onoff.StartUpOnOffOn` for StartUpOnOff (issue 674). The value is taken in its stored form (`spec.Stored`) by the attribute's definition first, so a host no longer converts it itself; a value already in its stored form renders as before.
+
 ## [0.33.0] — 2026-12-03
 
 After v0.32.0: `cluster/spec/specjson`, one JSON form for the values of the generated definitions (issue 664); `Node.WindowCodes` (issue 665); `PairOptions.SearchTimeout` (issue 666) and `controller.Trust` (issue 667), all in #670; `controller.DefaultPairTimeout` is three minutes instead of one, matter.js's discovery default (#671, **a behavioural change for a caller of `Pair` without a ctx deadline**); `Aggregator.Retained` and `Partition.Retained` list the stored endpoint numbers no served endpoint claims, and a released reservation deletes its settings rows (issue 668); the discovery scanner's cached commissionable instance follows a changed TXT record (issue 669), both in #672. `make apidiff` reports one incompatible change against `v0.32.0`, the value of `controller.DefaultPairTimeout` (announced under Changed), and none in the nested modules against their `v0.30.0` tags. The root `go.mod` did not change since `v0.32.0`; the nested modules did not change since their `v0.30.0` tags and are not tagged again.
