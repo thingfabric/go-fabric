@@ -2608,6 +2608,10 @@ func (b *Bridge) Stop(ctx context.Context) error {
 	// Node.stop (:193-196), which takes the node offline and disposes none.
 	b.reconcileQuiescers(b.Topology())
 
+	// A CASE handshake answered in the run is over with it: its record's
+	// deadline does not outlive Stop ([Bridge.endSigma1RecordsForStop]).
+	b.endSigma1RecordsForStop()
+
 	b.stopCommissioningWindow()
 
 	return nil

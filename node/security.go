@@ -549,6 +549,8 @@ type security struct {
 	pase   *bridge.PerExchangePaseProvider
 	salts  *windowSalt
 	casep  *bridge.PerExchangeCaseProvider
+	// caseTTL is the CASE provider's reaper TTL ([caseAdapterTTL]).
+	caseTTL time.Duration
 	// responderParams is what every PASE and CASE responder advertises.
 	responderParams *sessionparams.Parameters
 	// peerGone is the queue that ends a lost requestor's WebRTC sessions
@@ -725,7 +727,7 @@ func wireSecurity(
 	br.AttachOperationalResolver(operationalResolver(logger, br.Clock()))
 	br.AttachCaseInitiatorProvider(caseInitiatorProvider(st, sessions, ids, logger, events.opened))
 
-	return &security{sessions: sessions, lookup: lookup, subs: subs, pase: paseProvider, salts: pase.salts, casep: caseProvider, responderParams: responderParams}
+	return &security{sessions: sessions, lookup: lookup, subs: subs, pase: paseProvider, salts: pase.salts, casep: caseProvider, caseTTL: caseAdapterTTL(br), responderParams: responderParams}
 }
 
 // start runs the subscription engine and the session, PASE and CASE
@@ -736,7 +738,7 @@ func (s *security) start(ctx context.Context) {
 	s.subs.Start(ctx)
 	s.sessions.StartReaper(ctx, operational.SessionIdleTimeout, time.Minute)
 	s.pase.StartReaper(ctx, handshakeReapInterval, handshakeAdapterTTL)
-	s.casep.StartReaper(ctx, handshakeReapInterval, handshakeAdapterTTL)
+	s.casep.StartReaper(ctx, handshakeReapInterval, s.caseTTL)
 }
 
 // caseInitiatorProvider prepares the CASE handshakes the bridge opens to
@@ -1613,6 +1615,21 @@ const (
 	handshakeAdapterTTL   = time.Minute
 	handshakeReapInterval = handshakeAdapterTTL / 4
 )
+
+// caseAdapterTTL is the CASE provider's reaper TTL: a backstop, never the
+// end of a handshake. The bridge ends a CASE handshake and its adapter by
+// the handshake's own events, at the latest the bridge's own bound after
+// the Sigma1 that began it (internal/bridgeseam CaseHandshakeLifetime); the
+// TTL lies one reap interval above that bound, so the reaper takes only
+// adapters no event ends — one whose Sigma1 is still judged, one a host
+// keeps without its bridge — and it is never below the PASE adapters' TTL.
+func caseAdapterTTL(br *bridge.Bridge) time.Duration {
+	life, ok := bridgeseam.CaseHandshakeLifetime(br)
+	if !ok {
+		return handshakeAdapterTTL
+	}
+	return max(handshakeAdapterTTL, life+handshakeReapInterval)
+}
 
 // wireSupersession hands a newer CASE session of the same subscriber the
 // subscriptions of the sessions it supersedes, before the eviction its

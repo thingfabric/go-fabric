@@ -342,8 +342,9 @@ type sessionsEndedNoter interface {
 // liveHandshakesLocked counts the handshakes in flight on r, dropping a
 // PASE hold older than [pasePairingTimeout], the bound after which the
 // single-active-PASE claim expires too (matter.js PaseServer.ts:33
-// PASE_PAIRING_TIMEOUT). A CASE hold ends with its handshake or with the
-// per-exchange CASE state's eviction ([Bridge.ForgetSigma1Replied]). The
+// PASE_PAIRING_TIMEOUT). A CASE hold ends with its handshake — at the
+// latest at its record's deadline ([Bridge.sigma1DeadlineExpired]) — or with
+// the per-exchange CASE state's eviction ([Bridge.ForgetSigma1Replied]). The
 // caller holds b.routeBindMu.
 func (r *connRoute) liveHandshakesLocked(now time.Time) int {
 	for xid, h := range r.handshakes {

@@ -51,6 +51,11 @@ type completedCase struct {
 	report   uint32
 	ring     *diagevent.Ring
 	sessions *atomic.Int32
+	// released counts the staked ids the adapters returned
+	// ([CaseAdapter.SetOnUnfinished]).
+	released *atomic.Int32
+	// initiator is the controller's side of the handshake.
+	initiator *sigma.Initiator
 }
 
 // completeCASE runs one CASE handshake to completion, through a
@@ -73,6 +78,22 @@ func completeCASE(t *testing.T, clk clock.Clock) *completedCase {
 // receipt of the Sigma2: the handshake is in progress, its Sigma3 not sent.
 func beginCASE(t *testing.T, r *unsecuredRig, clk clock.Clock) *completedCase {
 	t.Helper()
+	c := prepareCASE(t, r, clk)
+	if err := c.controller.send(mrp.SCOpcodeSigma1, completedCaseExchange, c.sigma1, nil); err != nil {
+		t.Fatal(err)
+	}
+	var err error
+	c.sigma2, c.sigma2Counter, _ = c.controller.recv(mrp.SCOpcodeSigma2, "Sigma2")
+	if c.sigma3, err = c.initiator.ProcessSigma2Bytes(c.sigma2); err != nil {
+		t.Fatal(err)
+	}
+	return c
+}
+
+// prepareCASE wires [completeCASE]'s provider on r and builds the
+// controller's Sigma1, sending nothing.
+func prepareCASE(t *testing.T, r *unsecuredRig, clk clock.Clock) *completedCase {
+	t.Helper()
 	ring := diagevent.NewRing(64)
 	r.b.AttachDiagnosticEvents(ring)
 	root, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
@@ -83,36 +104,29 @@ func beginCASE(t *testing.T, r *unsecuredRig, clk clock.Clock) *completedCase {
 	ipk := newCaseTestIPK(t)
 	ours := newCaseTestIdentity(t, 0xBBBB, 1, ipk)
 	ours.FabricIndex = completedCaseFabricIndex
-	sessions := new(atomic.Int32)
+	sessions, released := new(atomic.Int32), new(atomic.Int32)
 	newAdapter := func() *CaseAdapter {
 		responder := sigma.NewResponder(ours, caseTestVerifier{}, completedCaseSessionID)
 		responder.SetIdentityResolver(oneFabricResolver{ours: ours, rootPub: rootPub})
 		a := NewCaseAdapter(responder)
 		a.SetOnEstablished(func(sigma.Established) error { sessions.Add(1); return nil })
+		a.SetOnUnfinished(func(uint16) { released.Add(1) })
 		return a
 	}
-	c := &completedCase{r: r, ring: ring, sessions: sessions}
+	c := &completedCase{r: r, ring: ring, sessions: sessions, released: released}
 	c.provider = NewPerExchangeCaseProvider(newAdapter)
 	c.provider.SetClock(clk)
 	c.provider.SetOnEvict(r.b.ForgetSigma1Replied)
 	r.b.AttachCaseHandlerProvider(c.provider.Resolve)
 
 	c.controller = newPipelinePeer(t, r.b, r.net, completedCaseInitiator)
-	initiator, err := sigma.NewPeerInitiator(sigma.InitiatorConfig{
+	if c.initiator, err = sigma.NewPeerInitiator(sigma.InitiatorConfig{
 		Identity: newCaseTestIdentity(t, 0xAAAA, 1, ipk), Verifier: caseTestVerifier{},
 		SessionID: 0x1002, PeerNodeID: 0xBBBB, RootPublicKey: rootPub,
-	})
-	if err != nil {
+	}); err != nil {
 		t.Fatal(err)
 	}
-	if c.sigma1, err = initiator.GenerateSigma1(); err != nil {
-		t.Fatal(err)
-	}
-	if err := c.controller.send(mrp.SCOpcodeSigma1, completedCaseExchange, c.sigma1, nil); err != nil {
-		t.Fatal(err)
-	}
-	c.sigma2, c.sigma2Counter, _ = c.controller.recv(mrp.SCOpcodeSigma2, "Sigma2")
-	if c.sigma3, err = initiator.ProcessSigma2Bytes(c.sigma2); err != nil {
+	if c.sigma1, err = c.initiator.GenerateSigma1(); err != nil {
 		t.Fatal(err)
 	}
 	return c
@@ -279,8 +293,9 @@ func TestSigma3AfterCompletionChangesNothingAboutTheSession(t *testing.T) {
 // handshake completed and its success report was acknowledged, a Sigma3
 // under its initiator and exchange — other bytes, the completing bytes from
 // another address, and the initiator's retransmission of the completing
-// Sigma3 over its route — is acknowledged and not answered while the
-// provider still holds the handshake, and installs no second session; it
+// Sigma3 over its route — is acknowledged and not answered once the
+// acknowledgement ended the handshake's record and adapter, and installs no
+// second session; it
 // was answered with the success report again until review II, phase 7,
 // decision 284 (R2-P3-dr-dev-02, R2-P3-rr-dev-01, R2-P4-nv-03). While the
 // report waits for its acknowledgement the retransmission, which
@@ -296,63 +311,46 @@ func TestSigma3AfterCompletionChangesNothingAboutTheSession(t *testing.T) {
 // 6170af84) and acknowledges the rest (src/messaging/ExchangeMgr.cpp:437).
 func TestSigma3OfACompletedHandshakeIsAcknowledgedOnly(t *testing.T) {
 	t.Parallel()
-	for _, tc := range []struct {
-		name   string
-		reaped bool
-	}{
-		{"through a provider, its record standing", false},
-		{"through a provider, its adapter reaped", true},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			t.Parallel()
-			inBubble(t, func(t *testing.T) {
-				clk := clocktest.New(time.Unix(1_700_000_000, 0))
-				c := completeCASE(t, clk)
+	inBubble(t, func(t *testing.T) {
+		c := completeCASE(t, clocktest.New(time.Unix(1_700_000_000, 0)))
 
-				err := c.controller.send(mrp.SCOpcodeSigma3, completedCaseExchange, c.sigma3, &c.sigma2Counter)
-				c.expectRefused(t, err, errIncorrectAck, 1, "the retransmission while the success report waits for its acknowledgement")
-				c.acknowledgeReport(t)
-				if tc.reaped {
-					const ttl = 30 * time.Second
-					clk.Advance(ttl + time.Second)
-					c.provider.reapLocked(ttl)
-				}
-				if got := c.recordHeld(); got != !tc.reaped {
-					t.Fatalf("after the report's acknowledgement the record is held: %v, want %v", got, !tc.reaped)
-				}
+		err := c.controller.send(mrp.SCOpcodeSigma3, completedCaseExchange, c.sigma3, &c.sigma2Counter)
+		c.expectRefused(t, err, errIncorrectAck, 1, "the retransmission while the success report waits for its acknowledgement")
+		c.acknowledgeReport(t)
+		if c.recordHeld() || c.provider.Active() != 0 {
+			t.Fatalf("after the report's acknowledgement: record held %v, %d adapters; want neither", c.recordHeld(), c.provider.Active())
+		}
 
-				pending := pendingOnUnsecuredExchange(c.r.b, completedCaseExchange)
-				if err := c.controller.send(mrp.SCOpcodeSigma3, completedCaseExchange, append([]byte(nil), c.sigma3[:len(c.sigma3)-1]...), nil); err != nil {
-					t.Fatal(err)
-				}
-				c.expectAcknowledgedOnly(t, pending, "other bytes over the completing route")
+		pending := pendingOnUnsecuredExchange(c.r.b, completedCaseExchange)
+		if err := c.controller.send(mrp.SCOpcodeSigma3, completedCaseExchange, append([]byte(nil), c.sigma3[:len(c.sigma3)-1]...), nil); err != nil {
+			t.Fatal(err)
+		}
+		c.expectAcknowledgedOnly(t, pending, "other bytes over the completing route")
 
-				other := c.otherPeer(t)
-				if err := other.send(mrp.SCOpcodeSigma3, completedCaseExchange, c.sigma3, nil); err != nil {
-					t.Fatal(err)
-				}
-				c.expectAcknowledgedOnly(t, pending, "the same bytes from another address")
+		other := c.otherPeer(t)
+		if err := other.send(mrp.SCOpcodeSigma3, completedCaseExchange, c.sigma3, nil); err != nil {
+			t.Fatal(err)
+		}
+		c.expectAcknowledgedOnly(t, pending, "the same bytes from another address")
 
-				if err := c.controller.send(mrp.SCOpcodeSigma3, completedCaseExchange, c.sigma3, &c.sigma2Counter); err != nil {
-					t.Fatal(err)
-				}
-				c.expectAcknowledgedOnly(t, pending, "the retransmission over the completing route")
-				if got := c.recordHeld(); got != !tc.reaped {
-					t.Fatalf("after the Sigma3s the record is held: %v, want %v", got, !tc.reaped)
-				}
-				if got := c.sessions.Load(); got != 1 {
-					t.Fatalf("the handshake installed %d sessions, want 1", got)
-				}
-			})
-		})
-	}
+		if err := c.controller.send(mrp.SCOpcodeSigma3, completedCaseExchange, c.sigma3, &c.sigma2Counter); err != nil {
+			t.Fatal(err)
+		}
+		c.expectAcknowledgedOnly(t, pending, "the retransmission over the completing route")
+		if c.recordHeld() || c.provider.Active() != 0 {
+			t.Fatalf("after the Sigma3s: record held %v, %d adapters; want neither", c.recordHeld(), c.provider.Active())
+		}
+		if got := c.sessions.Load(); got != 1 {
+			t.Fatalf("the handshake installed %d sessions, want 1", got)
+		}
+	})
 }
 
 // TestSigma3RetransmissionKeepsNoRecordAlive: the Sigma3 retransmissions of
-// a completed handshake do not keep its adapter or its record past the
-// provider's TTL: the reaper takes the adapter at the TTL after the
-// handshake's own last step, and its record goes with it (review II,
-// R2-P3-rr-dev-01).
+// a completed handshake do not keep its adapter or its record alive: both
+// end at the success report's acknowledgement, and a retransmission after
+// it reaches no handler and brings neither back, nor does the provider's
+// reaper find anything left (review II, R2-P3-rr-dev-01; #692).
 func TestSigma3RetransmissionKeepsNoRecordAlive(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -368,7 +366,10 @@ func TestSigma3RetransmissionKeepsNoRecordAlive(t *testing.T) {
 		if err := c.controller.send(mrp.SCOpcodeSigma3, completedCaseExchange, c.sigma3, &c.sigma2Counter); err != nil {
 			t.Fatal(err)
 		}
-		c.expectAcknowledgedOnly(t, pending, "the retransmission before the TTL")
+		c.expectAcknowledgedOnly(t, pending, "the retransmission after the acknowledgement")
+		if c.recordHeld() || c.provider.Active() != 0 {
+			t.Fatalf("after the retransmission: record held %v, %d adapters; want neither", c.recordHeld(), c.provider.Active())
+		}
 		clk.Advance(2 * time.Second)
 		c.provider.reapLocked(ttl)
 		if got := c.provider.Active(); got != 0 {
@@ -460,9 +461,9 @@ func TestSigma3AfterCompletionKeepsTheSuccessReportPending(t *testing.T) {
 // and not answered (review II, phase 7, decision 277), and leaves the
 // completed handshake as it was: its record stands, and the success report
 // waiting for the initiator's acknowledgement stays in retransmission;
-// once that is acknowledged, the provider's record still stands, and the
-// retransmission of the completing Sigma3 over its route is acknowledged
-// and not answered (decision 284). Through a PerExchangeCaseProvider
+// once that is acknowledged the record ends (#692), and the retransmission
+// of the completing Sigma3 over its route is acknowledged and not answered
+// (decision 284). Through a PerExchangeCaseProvider
 // (review II, R2-P4-rr-sec-04; l1 item 3). In matter.js a message on the
 // handshake's live exchange that does not acknowledge the pending report
 // fails before the retransmission timer is touched
@@ -490,8 +491,8 @@ func TestSigma1ThatBeginsNothingKeepsACompletedHandshake(t *testing.T) {
 			t.Fatal(err)
 		}
 		c.expectAcknowledgedOnly(t, pending, "the retransmission of the completing Sigma3 over its route")
-		if !c.recordHeld() {
-			t.Fatal("the retransmission of the completing Sigma3 ended the provider's record")
+		if c.recordHeld() {
+			t.Fatal("the retransmission of the completing Sigma3 brought the ended record back")
 		}
 		if got := c.sessions.Load(); got != 1 {
 			t.Fatalf("the handshake installed %d sessions, want 1", got)
@@ -517,38 +518,6 @@ func (c *completedCase) recordHeld() bool {
 	return held
 }
 
-// TestProviderCompletedRecordEndsWithItsAdapter: the record of a CASE
-// handshake a PerExchangeCaseProvider's adapter completed outlives the
-// acknowledgement of its success report and ends with the adapter, at the
-// provider's TTL; the unsecured window goes with it (review II,
-// R2-P3-rr-dev-01, R2-P4-rr-sec-02).
-func TestProviderCompletedRecordEndsWithItsAdapter(t *testing.T) {
-	t.Parallel()
-	t.Run("acknowledged, through a provider", func(t *testing.T) {
-		t.Parallel()
-		inBubble(t, func(t *testing.T) {
-			clk := clocktest.New(time.Unix(1_700_000_000, 0))
-			c := completeCASE(t, clk)
-			if err := c.controller.send(mrp.StandaloneAckOpcode, completedCaseExchange, nil, &c.report); err != nil {
-				t.Fatal(err)
-			}
-			if !c.recordHeld() {
-				t.Fatal("the record of a handshake a provider completed ended before its adapter")
-			}
-			const ttl = 30 * time.Second
-			clk.Advance(ttl + time.Second)
-			c.provider.reapLocked(ttl)
-			if c.recordHeld() {
-				t.Fatal("the completed handshake's record outlived its adapter")
-			}
-			c.r.b.sweepUnsecuredWindows()
-			if got := c.r.b.unsecuredWindows.len(); got != 0 {
-				t.Fatalf("%d unsecured windows held after the adapter went, want 0", got)
-			}
-		})
-	})
-}
-
 // handshakeState is what the bridge holds of the unsecured session's
 // handshakes: its Sigma1 records, its duplicate windows and the replies
 // that wait for an acknowledgement.
@@ -569,9 +538,9 @@ func expectNoHandshakeState(t *testing.T, b *Bridge, when string) {
 }
 
 // TestSigma1AgainAfterCompletionBeginsAfresh: once a CASE handshake
-// completed and its record is gone — the record lost its place at the
-// bound while the provider still holds the finished adapter — the same
-// Sigma1 again is
+// completed and its record is gone — ended with its adapter at the success
+// report's acknowledgement (#692), or lost its place at the bound while the
+// provider still holds the finished adapter — the same Sigma1 again is
 // taken as any other Sigma1: it is answered with a fresh Sigma2, not the
 // finished handshake's, and the finished handshake's Sigma3 fails against
 // it with a failure report, which ends the handshake. The established
@@ -593,11 +562,8 @@ func TestSigma1AgainAfterCompletionBeginsAfresh(t *testing.T) {
 		if err := c.controller.send(mrp.StandaloneAckOpcode, completedCaseExchange, nil, &c.report); err != nil {
 			t.Fatal(err)
 		}
-		// The record loses its place at the bound
-		// ([Bridge.boundSigma1Records]); the adapter stays.
-		c.r.b.forgetSigma1Replied(key)
-		if c.recordHeld() {
-			t.Fatal("the completed handshake's record is still held")
+		if c.recordHeld() || c.provider.Active() != 0 {
+			t.Fatalf("after the report's acknowledgement: record held %v, %d adapters; want neither", c.recordHeld(), c.provider.Active())
 		}
 		if err := c.controller.send(mrp.SCOpcodeSigma1, completedCaseExchange, c.sigma1, nil); err != nil {
 			t.Fatal(err)

@@ -708,8 +708,9 @@ func (b *Bridge) tickOutboundReliable(outbound *outboundReliableTracker, now tim
 		if r.SessionID == 0 && (givenUp || errors.Is(r.Err, errUnsecuredEntryExpired)) {
 			// A handshake reply given up, or dropped after
 			// [unsecuredEntryLifetime]: a resumed session waiting for
-			// its Success fails here ([Bridge.unsecuredReplyGivenUp]).
-			b.unsecuredReplyGivenUp(HandshakeKey{InitiatorNodeID: r.Initiator, ExchangeID: r.ExchangeID})
+			// its Success fails here, and a Sigma2's final wait begins
+			// ([Bridge.unsecuredReplyGivenUp]).
+			b.unsecuredReplyGivenUp(HandshakeKey{InitiatorNodeID: r.Initiator, ExchangeID: r.ExchangeID}, r.LastInterval)
 			if r.Installed != 0 {
 				b.closeUnacknowledgedResume(r.Installed)
 			}

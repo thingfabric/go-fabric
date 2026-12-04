@@ -27,19 +27,28 @@ import (
 // verifier, SetOnEstablished callback wired). Operators rotate
 // the underlying identity by replacing the factory closure.
 //
-// Memory model: an entry is stamped when it is made and when a Sigma1
-// begins a handshake on it, and entries not stamped within `ttl` get
-// reaped by the optional [PerExchangeCaseProvider.StartReaper] background
-// goroutine.
-// Daemons handling many concurrent commissioners over time should
-// always wire the reaper; without it the adapters map grows
-// unboundedly.
+// Memory model: one adapter per handshake, for the handshake's lifetime.
+// The bridge ends an adapter whose Sigma1 began a handshake with the
+// handshake, by its own events — the success report acknowledged or given
+// up, the wait for Sigma3 run out, a resumption's wait for the initiator's
+// Success ended — through the adapter's provider hook, as one CASE server
+// run ends in matter.js: the run's state is its locals, the server object
+// holds only #sessions and #fabrics, and every end goes through
+// the run's finally (packages/protocol/src/session/case/CaseServer.ts:54-55,
+// :62-102, :97-100 at db91886c). An entry is stamped when it is made and
+// when a Sigma1 begins a handshake on it, and entries not stamped within
+// `ttl` are reaped by the optional [PerExchangeCaseProvider.StartReaper]
+// background goroutine: the backstop for an adapter no event ends, its TTL
+// set above the bridge's longest event deadline (node does so). Daemons
+// should always wire the reaper; without it an adapter whose handshake no
+// event ends stays.
 //
 // The optional onEvict callback (set via [PerExchangeCaseProvider.SetOnEvict])
-// is called on TTL-eviction of each stale entry — the bridge wires
-// [Bridge.forgetSigma1Replied] here so aborted CASE exchanges
-// (Sigma1 arrived, Sigma3 never came) do not leak entries in the
-// sigma1Replied dedupe map — see [Bridge.forgetSigma1Replied].
+// is called for every entry the provider lets go — the bridge wires
+// [Bridge.ForgetSigma1Replied] here, so the handshake's state outside the
+// provider (the router's record, a connection's hold, the replies it still
+// retransmits) goes with an adapter the reaper, Forget, Reset or the bound
+// take.
 type PerExchangeCaseProvider struct {
 	clock clockvar.Var // see SetClock
 	// mu guards cancel, entries and onEvict.
@@ -208,15 +217,15 @@ func dropped(entries []*caseEntry) {
 	}
 }
 
-// SetOnEvict wires the TTL-eviction callback. The bridge sets this to
-// [Bridge.forgetSigma1Replied] so aborted CASE exchanges (Sigma1
-// arrived, Sigma3 never completed) do not leak entries in the
-// sigma1Replied dedupe map.
-// Mirrors matter.js packages/protocol/src/session/case/CaseServer.ts
-// per-exchange handler GC: TypeScript's GC reclaims the per-exchange
-// handler automatically on exchange.close(); Go needs an explicit hook
-// because the dedupe map is Bridge-owned, not handler-owned.
-// Pass nil to detach.
+// SetOnEvict wires the eviction callback, called for every entry the
+// provider lets go. The bridge sets this to [Bridge.ForgetSigma1Replied],
+// so the router's record of the handshake, which the bridge owns, ends with
+// the adapter: in matter.js the handshake's state is the CASE server run's
+// own, and the run's finally releases it whichever way the run ended
+// (packages/protocol/src/session/case/CaseServer.ts:54-55, :97-100 at
+// db91886c); here the record and the adapter are two objects, and this hook
+// and the adapter's end by the bridge ([CaseAdapter.endHandshake]) keep
+// them one lifetime. Pass nil to detach.
 func (p *PerExchangeCaseProvider) SetOnEvict(fn func(key HandshakeKey)) {
 	p.mu.Lock()
 	p.onEvict = fn
@@ -224,9 +233,9 @@ func (p *PerExchangeCaseProvider) SetOnEvict(fn func(key HandshakeKey)) {
 }
 
 // Forget removes the adapter for key so the next [Resolve]
-// allocates a fresh one. Operators wire this from a post-Sigma3
-// hook for immediate cleanup; production daemons typically rely on
-// the TTL reaper instead. The eviction hook runs as for a reaped adapter,
+// allocates a fresh one. The bridge ends a handshake's adapter by the
+// handshake's own events already; Forget ends one from outside, as the
+// reaper does. The eviction hook runs as for a reaped adapter,
 // so the handshake's state outside the provider — the router's record, its
 // unsecured window, a connection's hold — goes with it (review II,
 // N3-findev-2).

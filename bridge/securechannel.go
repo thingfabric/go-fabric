@@ -617,7 +617,7 @@ func (b *Bridge) dispatchSigma3(src net.Addr, requestHdr *message.Header, proto 
 		if outcome == sigma3Established {
 			b.abandonHandshakeReplies(key)
 		}
-		if outcome == sigma3OfCompleted {
+		if outcome == sigma3OfCompleted || outcome == sigma3OfEnded {
 			// The handler had established a session before this Sigma3
 			// reached it — another handshake's, which took over a
 			// handler the provider shares between keys by resumption:
@@ -636,6 +636,10 @@ func (b *Bridge) dispatchSigma3(src net.Addr, requestHdr *message.Header, proto 
 	// R2-P4-fr-sec-02); a Sigma3 that established the session is recorded
 	// as completed even when its report could not be sent.
 	b.sigma3Handled(key, step.outcome)
+	// A success report that is not waiting for its acknowledgement — sent
+	// over TCP, or not sent at all — ends the completed handshake here
+	// ([Bridge.endSigma1RecordIfOver]).
+	b.endSigma1RecordIfOver(key)
 	if err != nil {
 		return err
 	}
@@ -1657,6 +1661,8 @@ func (b *Bridge) settleAwaitedResume(key HandshakeKey, payload []byte) {
 			slog.Int("session_id", int(id)),
 			slog.Int("general_code", int(general)))
 	}
+	// The wait was what held the resumption's record.
+	b.endSigma1RecordIfOver(key)
 }
 
 // endsAwaitedResume reports whether a message of opcode on the unsecured
@@ -1719,6 +1725,7 @@ func (b *Bridge) armResumeDeadline(a *CaseAdapter, key HandshakeKey, overConn, a
 		b.logger.Info("matter.rx.sc.resume_success_timeout",
 			slog.Int("session_id", int(id)))
 		b.failResume(a, id)
+		b.endSigma1RecordIfOver(key)
 	})
 }
 
@@ -1737,7 +1744,10 @@ func (b *Bridge) endAwaitedResume(key HandshakeKey) (sessionID uint16, byEntry b
 	if !ok {
 		return 0, false
 	}
-	return id, b.failResume(a, id)
+	byEntry = b.failResume(a, id)
+	// The wait was what held the resumption's record.
+	b.endSigma1RecordIfOver(key)
+	return id, byEntry
 }
 
 // failResume closes the resumed session id, a's, whose handshake failed
@@ -1947,16 +1957,41 @@ func (b *Bridge) markSigma1Replied(key HandshakeKey, hash [32]byte) (replay, ove
 
 // sigma1BeganHandshake follows a Sigma1 of hash that began a handshake on
 // key: over the record of another handshake ([Bridge.markSigma1Replied]) its
-// record is made now, replacing that one; otherwise [Bridge.markSigma1Replied]
-// made it already.
-func (b *Bridge) sigma1BeganHandshake(key HandshakeKey, hash [32]byte, overRecord bool) {
-	if !overRecord {
-		return
-	}
+// record is made now, replacing that one, whose deadline stops; otherwise
+// [Bridge.markSigma1Replied] made it already. The record takes the adapter
+// the Sigma1's own step ran on (adapter, nil for another handler) — its end
+// acts on that one, never on what the provider answers then
+// ([Bridge.endSigma1Record]) — and its deadline: the Sigma3 wait counted
+// from the Sigma2's send, which over UDP first covers the Sigma2's whole
+// time on the unsecured session ([unsecuredEntryLifetime]), so a Sigma2
+// evicted from the retransmission table, which tells nothing, still ends
+// the handshake ([Bridge.armSigma1DeadlineLocked]). A deadline armed already
+// — at the Sigma2's acknowledgement, which can overtake this — stays.
+func (b *Bridge) sigma1BeganHandshake(key HandshakeKey, hash [32]byte, overRecord bool, adapter *CaseAdapter, overConn bool) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	b.sigma1Seq++
-	b.sigma1Replied[key] = sigma1Record{hash: hash, seq: b.sigma1Seq}
+	if overRecord {
+		if old, ok := b.sigma1Replied[key]; ok {
+			stopSigma1Deadline(&old)
+		}
+		b.sigma1Seq++
+		b.sigma1Replied[key] = sigma1Record{hash: hash, seq: b.sigma1Seq}
+	}
+	rec, ok := b.sigma1Replied[key]
+	if !ok {
+		// Ended while the Sigma1 was judged (the provider let its adapter
+		// go): there is no record to hold.
+		return
+	}
+	rec.adapter, rec.overConn = adapter, overConn
+	if rec.deadline == nil && !rec.completed {
+		d := b.caseSigma3Wait(overConn)
+		if !overConn {
+			d += unsecuredEntryLifetime
+		}
+		b.armSigma1DeadlineLocked(key, &rec, d)
+	}
+	b.sigma1Replied[key] = rec
 }
 
 // abortFabricHandshakes ends every CASE handshake this node answers whose
@@ -1995,7 +2030,7 @@ func (b *Bridge) abortFabricHandshakes(fabricIndex uint8) int {
 		rec, held := b.sigma1Replied[c.key]
 		gone := held && rec.seq == c.seq && !rec.completed
 		if gone {
-			delete(b.sigma1Replied, c.key)
+			b.deleteSigma1RecordLocked(c.key)
 		}
 		b.mu.Unlock()
 		if !gone {
@@ -2036,7 +2071,7 @@ func (b *Bridge) boundSigma1Records(key HandshakeKey) {
 		if !found {
 			break
 		}
-		delete(b.sigma1Replied, oldest)
+		b.deleteSigma1RecordLocked(oldest)
 		evicted = append(evicted, oldest)
 	}
 	b.mu.Unlock()
@@ -2057,6 +2092,20 @@ type sigma1Record struct {
 	// judged is the hash of a Sigma1 of other bytes while it is judged
 	// over this record ([Bridge.markSigma1Replied]), else nil.
 	judged *[32]byte
+	// adapter is the [CaseAdapter] the Sigma1 that began the handshake ran
+	// on, as its step took it ([Bridge.sigma1BeganHandshake]); nil for
+	// another handler and while the Sigma1 is judged.
+	adapter *CaseAdapter
+	// overConn is set when that Sigma1 arrived over a connection.
+	overConn bool
+	// sigma2Acked is set once the Sigma2's acknowledgement re-armed the
+	// deadline ([Bridge.unsecuredReplyAcknowledged]), which happens once.
+	sigma2Acked bool
+	// deadline is the record's one armed deadline
+	// ([Bridge.armSigma1DeadlineLocked]); nil until the Sigma1 began a
+	// handshake or its Sigma2 was acknowledged. It stops with the record
+	// ([Bridge.deleteSigma1RecordLocked]).
+	deadline clock.Timer
 }
 
 // oldestSigma1Record returns the key of the record made first, other than
@@ -2124,13 +2173,17 @@ func (b *Bridge) handleSigma1(src net.Addr, requestHdr *message.Header, proto me
 	if overRecord {
 		b.holdHandshake(src, key, false)
 	}
-	b.sigma1BeganHandshake(key, hash, overRecord)
+	b.sigma1BeganHandshake(key, hash, overRecord, caseAdapterOf(step), isConnRoute(src))
 	if established {
 		// The reply established the session — a Sigma2_Resume: the
 		// handshake is complete, and its record is kept as a
 		// Sigma3-completed one is ([Bridge.sigma3Handled]; review II,
-		// R2-P4-fr-sec-02).
+		// R2-P4-fr-sec-02), until no reply of it waits for its
+		// acknowledgement and no session for the initiator's Success
+		// ([Bridge.endSigma1RecordIfOver]) — at once when the
+		// Sigma2_Resume could not be sent.
 		b.sigma3Handled(key, sigma3Established)
+		b.endSigma1RecordIfOver(key)
 	}
 	b.boundSigma1Records(key)
 	return err
@@ -2157,34 +2210,43 @@ func sigma1Began(respOpcode uint8, respPayload []byte, err error) bool {
 // keeps its record, marked completed: a Sigma3 of it
 // that arrives again is acknowledged by the router and reaches no handler
 // ([Bridge.dispatchSigma3]; review II, R2-P4-nw-01, phase 7, decision 284).
-// The record ends when the provider lets its adapter go
+// The record ends by the handshake's own events
+// ([Bridge.endSigma1RecordIfOver]): once its success report was
+// acknowledged or given up, at once when that report is not waiting for an
+// acknowledgement (sent over TCP, or not sent), and for a report evicted
+// from the retransmission table, which tells nothing, at the deadline armed
+// here, [unsecuredEntryLifetime] — the longest the table would have kept
+// it. It ends too when the provider lets its adapter go
 // ([Bridge.ForgetSigma1Replied]), when another Sigma1 on the key begins a
 // handshake and replaces it ([Bridge.markSigma1Replied]; one that begins
 // nothing leaves it), and when it loses its place past [maxCaseHandshakes]
 // ([Bridge.boundSigma1Records]). A Sigma3 of a handshake that had completed
-// already leaves the record as it is. A resumption completes a handshake at
-// its Sigma1 ([Bridge.handleSigma1]) and records it here too.
+// already, or whose handshake the router had ended, leaves the record as it
+// is. A resumption completes a handshake at its Sigma1
+// ([Bridge.handleSigma1]) and records it here too.
 func (b *Bridge) sigma3Handled(key HandshakeKey, outcome sigma3Outcome) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	switch outcome {
-	case sigma3OfCompleted:
+	case sigma3OfCompleted, sigma3OfEnded:
 	case sigma3Established:
 		if rec, ok := b.sigma1Replied[key]; ok {
 			rec.completed = true
+			b.armSigma1DeadlineLocked(key, &rec, unsecuredEntryLifetime)
 			b.sigma1Replied[key] = rec
 		}
 	default:
-		delete(b.sigma1Replied, key)
+		b.deleteSigma1RecordLocked(key)
 	}
 }
 
 // sigma1RecordHeld reports whether the router holds a Sigma1 record of the
 // handshake key names, which holds that handshake's state on the unsecured
 // session ([Bridge.unsecuredExchangeLive]). The record ends with a failed
-// Sigma3 ([Bridge.sigma3Handled]), at the provider's eviction of its adapter
-// ([Bridge.ForgetSigma1Replied]), and past [maxCaseHandshakes]
-// ([Bridge.boundSigma1Records]).
+// Sigma3 ([Bridge.sigma3Handled]), by the handshake's own events
+// ([Bridge.endSigma1RecordIfOver], [Bridge.sigma1DeadlineExpired]), at the
+// provider's eviction of its adapter ([Bridge.ForgetSigma1Replied]), and
+// past [maxCaseHandshakes] ([Bridge.boundSigma1Records]).
 func (b *Bridge) sigma1RecordHeld(key HandshakeKey) bool {
 	b.mu.RLock()
 	defer b.mu.RUnlock()
@@ -2195,22 +2257,228 @@ func (b *Bridge) sigma1RecordHeld(key HandshakeKey) bool {
 // unsecuredReplyGivenUp follows the give-up of a reply of the handshake key
 // names — its retransmissions spent, or its [unsecuredEntryLifetime] over —
 // in the sweep of the retransmission table that gave it up
-// ([Bridge.tickOutboundReliable]). The handshake's record stays; it ends
-// with the provider's adapter ([Bridge.ForgetSigma1Replied]).
-func (b *Bridge) unsecuredReplyGivenUp(key HandshakeKey) {
-	// A resumed session whose Sigma2_Resume was given up never establishes;
-	// it is closed by entry.
+// ([Bridge.tickOutboundReliable]); lastInterval is the interval the last
+// retransmission waited, zero for an expired reply. A resumed session whose
+// Sigma2_Resume was given up never establishes; it is closed by entry, and
+// the record goes with the wait ([Bridge.endAwaitedResume]). A Sigma2 given
+// up does not end its handshake here: the record's deadline becomes the
+// final wait, the Sigma3 wait less lastInterval, and a Sigma3 inside it
+// still completes the handshake. Mirrors matter.js: after the last
+// retransmission the exchange waits the peer's maximum response time less
+// the interval it already waited, and a Sigma3 or an acknowledgement inside
+// that wait still completes the send; only then does the send fail and the
+// CASE server's run end (packages/protocol/src/protocol/MessageExchange.ts:965-992,
+// :549-555, packages/protocol/src/session/case/CaseServer.ts:265, :97-100
+// at db91886c). An expired Sigma2 waits the whole Sigma3 wait. A completed
+// handshake's record ends once nothing of it waits
+// ([Bridge.endSigma1RecordIfOver]).
+func (b *Bridge) unsecuredReplyGivenUp(key HandshakeKey, lastInterval time.Duration) {
 	b.endAwaitedResume(key)
+	b.mu.Lock()
+	if rec, ok := b.sigma1Replied[key]; ok && !rec.completed && !rec.sigma2Acked {
+		if wait := b.caseSigma3Wait(false) - lastInterval; wait > 0 {
+			b.armSigma1DeadlineLocked(key, &rec, wait)
+			b.sigma1Replied[key] = rec
+		} else {
+			b.mu.Unlock()
+			b.endSigma1Record(key, rec)
+			return
+		}
+	}
+	b.mu.Unlock()
+	b.endSigma1RecordIfOver(key)
 }
 
 // unsecuredReplyAcknowledged follows the acknowledgement of a reply of the
 // handshake key names, at the message that carried it ([Bridge.dispatch]).
+// The Sigma2's acknowledgement re-arms its record's deadline, once, to the
+// Sigma3 wait from now ([Bridge.caseSigma3Wait]): matter.js's CASE server
+// reads Sigma3 once sendSigma2 returned, at the acknowledgement, and that
+// read times out after the peer's maximum response time, which ends the
+// run without a report (packages/protocol/src/session/case/CaseServer.ts:265,
+// :277, :94, packages/protocol/src/protocol/MessageExchange.ts:895-917 at
+// db91886c). A completed handshake's record ends here once nothing of it
+// waits ([Bridge.endSigma1RecordIfOver]).
 func (b *Bridge) unsecuredReplyAcknowledged(key HandshakeKey) {
 	// A resumed session's wait for the initiator's Success runs from its
 	// Sigma2_Resume's acknowledgement ([Bridge.armResumeDeadline]).
 	if a := b.awaitingResumeAdapter(key); a != nil {
 		b.armResumeDeadline(a, key, false, false)
 	}
+	b.mu.Lock()
+	if rec, ok := b.sigma1Replied[key]; ok && !rec.completed && !rec.sigma2Acked {
+		rec.sigma2Acked = true
+		b.armSigma1DeadlineLocked(key, &rec, b.caseSigma3Wait(false))
+		b.sigma1Replied[key] = rec
+	}
+	b.mu.Unlock()
+	b.endSigma1RecordIfOver(key)
+}
+
+// armSigma1DeadlineLocked (re)arms rec's one deadline, d from now on the
+// bridge's clock: a deadline armed before stops. The expiry names the
+// record by key and seq, so it ends nothing once the record was replaced
+// or ended ([Bridge.sigma1DeadlineExpired]). The caller holds b.mu and
+// writes rec back.
+func (b *Bridge) armSigma1DeadlineLocked(key HandshakeKey, rec *sigma1Record, d time.Duration) {
+	stopSigma1Deadline(rec)
+	seq := rec.seq
+	rec.deadline = b.clk().AfterFunc(d, func() { b.sigma1DeadlineExpired(key, seq) })
+}
+
+// stopSigma1Deadline stops rec's deadline, if one is armed.
+func stopSigma1Deadline(rec *sigma1Record) {
+	if rec.deadline != nil {
+		rec.deadline.Stop()
+		rec.deadline = nil
+	}
+}
+
+// deleteSigma1RecordLocked deletes key's record and stops its deadline:
+// every site that deletes a record goes through here, so no deadline
+// outlives its record. The caller holds b.mu.
+func (b *Bridge) deleteSigma1RecordLocked(key HandshakeKey) {
+	if rec, ok := b.sigma1Replied[key]; ok {
+		stopSigma1Deadline(&rec)
+		delete(b.sigma1Replied, key)
+	}
+}
+
+// sigma1DeadlineExpired follows the deadline of the record seq of key. A
+// handshake in progress ends: its Sigma3 wait ran out, and it ends as
+// matter.js's run ends on that timeout — without a report
+// (packages/protocol/src/session/case/CaseServer.ts:94, :97-100 at
+// db91886c). A completed one's deadline is the bound for a success report
+// or Sigma2_Resume the retransmission table evicted, which tells nothing: it
+// ends unless a reply of it still waits for its acknowledgement — whose own
+// give-up follows — or a resumed session still waits for the initiator's
+// Success, whose own deadline ends that wait and the record with it
+// ([Bridge.armResumeDeadline]).
+func (b *Bridge) sigma1DeadlineExpired(key HandshakeKey, seq uint64) {
+	b.mu.RLock()
+	rec, ok := b.sigma1Replied[key]
+	b.mu.RUnlock()
+	if !ok || rec.seq != seq {
+		return
+	}
+	if rec.completed {
+		b.endSigma1RecordIfOver(key)
+		return
+	}
+	if b.endSigma1Record(key, rec) {
+		b.logger.Debug("matter.rx.sc.case_sigma3_timeout",
+			slog.Int("exchange_id", int(key.ExchangeID)))
+	}
+}
+
+// endSigma1RecordIfOver ends key's record when its handshake completed and
+// nothing of it waits any more: no reply of it waits for its
+// acknowledgement ([outboundReliableTracker.holdsUnsecuredExchange]), and
+// no resumed session waits on it for the initiator's Success
+// ([CaseAdapter.awaitsResume]; a host that installs established has no such
+// wait). A handshake in progress ends only at its deadline
+// ([Bridge.sigma1DeadlineExpired]). Mirrors matter.js: the CASE server's
+// run ends when the success report was acknowledged or its wait given up —
+// over a channel without MRP at the send — and for a resumption once the
+// initiator's Success was read, the read timed out or failed; its finally
+// then closes the handshake's unsecured session
+// (packages/protocol/src/session/case/CaseServer.ts:332-343, :356, :197-216,
+// :97-100, packages/protocol/src/protocol/MessageExchange.ts:706, :799,
+// packages/protocol/src/session/Session.ts:368-370 at db91886c).
+func (b *Bridge) endSigma1RecordIfOver(key HandshakeKey) {
+	b.mu.RLock()
+	rec, ok := b.sigma1Replied[key]
+	tracker := b.outboundReliable
+	b.mu.RUnlock()
+	if !ok || !rec.completed {
+		return
+	}
+	if tracker != nil && tracker.holdsUnsecuredExchange(key) {
+		return
+	}
+	if rec.adapter != nil && rec.adapter.awaitsResume(key) {
+		return
+	}
+	b.endSigma1Record(key, rec)
+}
+
+// endSigma1Record ends rec, the record of key, unless it changed since it
+// was read — replaced by another Sigma1's, or completed since — and reports
+// whether it did. The shape of [Bridge.abortFabricHandshakes]: a handshake
+// that did not complete releases its hold on a connection and drops what it
+// still retransmits; the adapter its Sigma1 ran on ends with it and leaves
+// its provider ([CaseAdapter.endHandshake]) — returning its staked id unless
+// the handshake completed — so a Sigma1 again on the key begins afresh, as
+// matter.js begins a fresh run once the last one ended
+// (packages/protocol/src/protocol/ExchangeManager.ts:311-326, :455-489 at
+// db91886c); and the source's duplicate window goes once no other exchange
+// of it holds state ([Bridge.sweepUnsecuredWindows]). The provider's
+// eviction hook ([Bridge.ForgetSigma1Replied]) then finds the record gone.
+func (b *Bridge) endSigma1Record(key HandshakeKey, rec sigma1Record) bool {
+	b.mu.Lock()
+	cur, held := b.sigma1Replied[key]
+	ended := held && cur.seq == rec.seq && cur.completed == rec.completed
+	if ended {
+		b.deleteSigma1RecordLocked(key)
+	}
+	b.mu.Unlock()
+	if !ended {
+		return false
+	}
+	if !cur.completed {
+		b.releaseCASEHandshakeEverywhere(key)
+		b.abandonHandshakeReplies(key)
+	}
+	if cur.adapter != nil {
+		cur.adapter.endHandshake(cur.completed)
+	}
+	b.sweepUnsecuredWindows()
+	return true
+}
+
+// endSigma1RecordsForStop ends every record as [Bridge.endSigma1Record]
+// does, so no record's deadline stays armed on the clock after
+// [Bridge.Stop] — but the record of a resumption whose session still waits
+// for the initiator's Success: that wait outlives Stop and fails the
+// session at its own deadline, which ends the record then
+// ([Bridge.armResumeDeadline]); only the record's deadline stops.
+func (b *Bridge) endSigma1RecordsForStop() {
+	type candidate struct {
+		key HandshakeKey
+		rec sigma1Record
+	}
+	b.mu.RLock()
+	candidates := make([]candidate, 0, len(b.sigma1Replied))
+	for key, rec := range b.sigma1Replied {
+		candidates = append(candidates, candidate{key, rec})
+	}
+	b.mu.RUnlock()
+	for _, c := range candidates {
+		if !c.rec.completed || c.rec.adapter == nil || !c.rec.adapter.awaitsResume(c.key) {
+			b.endSigma1Record(c.key, c.rec)
+			continue
+		}
+		b.mu.Lock()
+		if cur, ok := b.sigma1Replied[c.key]; ok && cur.seq == c.rec.seq {
+			stopSigma1Deadline(&cur)
+			b.sigma1Replied[c.key] = cur
+		}
+		b.mu.Unlock()
+	}
+}
+
+// caseHandshakeLifetime is the longest a CASE handshake's record lives by
+// its own events, counted from the Sigma1 that began it: in progress, the
+// deadline at the Sigma2's send — the Sigma3 wait after the Sigma2's whole
+// time on the unsecured session ([Bridge.sigma1BeganHandshake]), which no
+// acknowledgement, give-up or expiry of that Sigma2 outlasts — then,
+// completed by a Sigma3 that arrives at its last instant, the bound of its
+// success report ([Bridge.sigma3Handled]). A resumption's record ends with
+// its wait for the initiator's Success, within the first term. A host's
+// reaper of the adapters is a backstop above it (node, through
+// internal/bridgeseam).
+func (b *Bridge) caseHandshakeLifetime() time.Duration {
+	return b.caseSigma3Wait(false) + 2*unsecuredEntryLifetime
 }
 
 // caseExpectedCryptoProcessingTime, caseReliablePeerResponseTime and
@@ -2226,9 +2494,10 @@ const (
 )
 
 // caseSigma3Wait is the timeout of the responder's read of Sigma3 once its
-// Sigma2 was acknowledged — over TCP (overConn) once it was sent; its caller
-// is the wait for a resumed session's Success ([Bridge.armResumeDeadline]),
-// which runs for the same timeout. Mirrors matter.js
+// Sigma2 was acknowledged — over TCP (overConn) once it was sent: the
+// deadline of a handshake's record ([Bridge.unsecuredReplyAcknowledged],
+// [Bridge.sigma1BeganHandshake]) and the wait for a resumed session's
+// Success ([Bridge.armResumeDeadline]), which runs for the same timeout. Mirrors matter.js
 // MRP.maxPeerResponseTimeOf (packages/protocol/src/protocol/MRP.ts:79-120 at
 // db021da0) as MessageExchange.nextMessage calls it for the CASE server's
 // read of Sigma3 (MessageExchange.ts:872-886, MessageChannel.ts:231-249,
@@ -2390,17 +2659,17 @@ func processSigma3With(h CaseHandler, payload []byte, step *sigma3Step) (opcode 
 func (b *Bridge) forgetSigma1Replied(key HandshakeKey) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	delete(b.sigma1Replied, key)
+	b.deleteSigma1RecordLocked(key)
 }
 
 // ForgetSigma1Replied is the exported entry point the daemon wires into
-// [PerExchangeCaseProvider.SetOnEvict]. It ends the record of a handshake
-// a provider completed ([Bridge.sigma3Handled]); an ABORTED handshake (Sigma1 received,
-// Sigma3 never) leaves its dedupe entry orphaned forever because the
-// successful-path cleanup never runs. Routing the TTL reaper's eviction
-// through here lets a per-exchange provider clean up aborted handshakes
-// so the sigma1Replied map cannot grow without bound on a daemon that
-// sees many half-completed CASE attempts.
+// [PerExchangeCaseProvider.SetOnEvict]: when the provider lets a
+// handshake's adapter go — its reaper, Forget, Reset, its bound — the
+// handshake's record ends with it, by key. The record ends by the
+// handshake's own events before that ([Bridge.endSigma1RecordIfOver],
+// [Bridge.sigma1DeadlineExpired]), and the adapter's leaving its provider
+// then calls this again on the record already gone; the reaper is the
+// backstop for adapters no event reaches.
 //
 // The eviction also ends the handshake's hold on a TCP connection it ran
 // on ([Bridge.holdHandshake]): the handshake can no longer complete.

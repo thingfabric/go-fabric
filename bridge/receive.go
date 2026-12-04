@@ -576,8 +576,9 @@ func (b *Bridge) sweepUnsecuredWindows() {
 // handshake key names on the unsecured session — that initiator's, on that
 // exchange: a reply that waits for its acknowledgement, the
 // single-active-PASE claim within [pasePairingTimeout], or the CASE
-// responder's Sigma1 record that ends with a failed Sigma3 or the host's
-// reaper ([Bridge.ForgetSigma1Replied]).
+// responder's Sigma1 record, which ends with a failed Sigma3, by the
+// handshake's own events ([Bridge.endSigma1Record]) or at the host's
+// eviction of its adapter ([Bridge.ForgetSigma1Replied]).
 func (b *Bridge) unsecuredExchangeLive(key HandshakeKey) bool {
 	if b.sigma1RecordHeld(key) {
 		return true
