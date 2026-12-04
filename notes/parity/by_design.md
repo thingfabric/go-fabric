@@ -4677,17 +4677,20 @@ register.
 
 ### BD-Matter-MonotonicClockTests — session and peer-loss time runs on the monotonic clock
 
-matter.js stamps a session's creation and a peer-loss `asOf` on
-`Time.nowUs`, "not a wall-clock time" (`session/Session.ts:59-60`,
-`session/SessionManager.ts:671-672`, `:678`, at `db021da0`), and its tests step the wall
-clock apart from it to prove that. Go's `time.Time` comparisons use the
-monotonic reading, and `clocktest.Fake` has one reading, so a wall-clock
-step is not expressible; the step cases of SessionManagerTest,
-ExchangeManagerTest and BleScannerTest are `missing` with this entry as
-the reason. Report BH (phase 16, 2026-10-18).
+matter.js stamps a session's creation on `Time.nowUs` (`session/Session.ts:59-60`
+at `db91886c`) and compares session activity on it (`:150-152`); its tests
+step the wall clock apart from it to prove that (`SessionManagerTest.ts:1242-1371`,
+describe "wall-clock steps"). The peer-loss cut is by registration order
+(`session/SessionManager.ts:825-830`); the timestamp form `asOf` is deprecated
+(`peer/PeerLossContext.ts:42-48`, applied at `session/SessionManager.ts:832-834`)
+and the module does not offer it since issue 682 removed `ClosePeerLostSince`
+(BD-Matter-PeerLoss-NoAsOfForm). Since phase 32 `clocktest.Fake` has a wall
+reading to step (`StepWall`), and the SessionManagerTest step cases are ported
+(`secure/operational:TestSessionManagerWallClockSteps`); no register entry
+names this entry as its reason any more. Report BH (phase 16, 2026-10-18).
 
-By design. The guarantee matter.js tests for is the one Go's clock gives;
-a second reading in `clocktest` would test the fake, not the module.
+By design. Go's `time.Time` comparisons use the monotonic reading, the
+guarantee matter.js tests for; the ported step cases hold it.
 
 ### BD-Matter-EventNumberEpoch — the event-number epoch is chip's 0x10000
 

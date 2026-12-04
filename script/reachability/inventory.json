@@ -40155,7 +40155,7 @@
       "identifier": "TestCreatedAtMonotonic",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "secure/operational/peer_loss_registration_parity_matterjs_test.go",
-      "line": 198
+      "line": 199
     },
     {
       "package": "secure/operational",
@@ -40365,7 +40365,7 @@
       "identifier": "TestRegistrationAtEveryKeyedInsert",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "secure/operational/peer_loss_registration_parity_matterjs_test.go",
-      "line": 158
+      "line": 159
     },
     {
       "package": "secure/operational",
@@ -40414,7 +40414,7 @@
       "identifier": "TestSessionManagerPeerLossByRegistrationOrder",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "secure/operational/peer_loss_registration_parity_matterjs_test.go",
-      "line": 31
+      "line": 32
     },
     {
       "package": "secure/operational",

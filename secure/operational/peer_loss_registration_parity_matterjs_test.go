@@ -4,7 +4,7 @@
 package operational
 
 // A port of matter.js packages/protocol/test/session/SessionManagerTest.ts
-// :1128-1235 at db91886c, describe "peer loss by registration order", on the
+// :1128-1240 at db91886c, describe "peer loss by registration order", on the
 // device side's session table. matter.js's handlePeerShutdown(peer, keep)
 // and sessionsRegisteredSince(session) have no device-side subject (the
 // device never shuts a peer down by a session it keeps); their cases run by
@@ -15,7 +15,8 @@ package operational
 //
 // :1208, "keeps the sessions created at or after a deprecated timestamp
 // given to peer shutdown", is not ported: the module does not offer
-// matter.js's deprecated asOf form (PeerLossContext.ts:42-48 at db91886c;
+// matter.js's deprecated asOf form
+// (packages/protocol/src/peer/PeerLossContext.ts:42-48 at db91886c;
 // matter.js still implements it, SessionManager.ts:832-834). See
 // notes/parity/by_design.md.
 
