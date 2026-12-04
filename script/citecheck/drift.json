@@ -157,7 +157,7 @@
   },
   {
     "file": "bridge/bridge.go",
-    "line": 1684,
+    "line": 1685,
     "citation": "packages/node/src/node/integration/ProtocolService.ts:290-296",
     "resolved": "packages/node/src/node/integration/ProtocolService.ts",
     "at": "db91886c",
@@ -167,7 +167,7 @@
   },
   {
     "file": "bridge/bridge.go",
-    "line": 1950,
+    "line": 1951,
     "citation": "NodeSession.ts:367-377",
     "resolved": "packages/protocol/src/session/NodeSession.ts",
     "at": "db021da0",
@@ -177,7 +177,7 @@
   },
   {
     "file": "bridge/bridge.go",
-    "line": 1957,
+    "line": 1958,
     "citation": "NodeSession.ts:379-382",
     "resolved": "packages/protocol/src/session/NodeSession.ts",
     "identifier": "initiateForceClose",
@@ -186,7 +186,7 @@
   },
   {
     "file": "bridge/bridge.go",
-    "line": 1996,
+    "line": 1997,
     "citation": "NodeSession.ts:367-377",
     "resolved": "packages/protocol/src/session/NodeSession.ts",
     "at": "db021da0",
@@ -196,7 +196,7 @@
   },
   {
     "file": "bridge/bridge.go",
-    "line": 2911,
+    "line": 2912,
     "citation": "packages/node/src/behavior/system/network/ServerNetworkRuntime.ts:243",
     "resolved": "packages/node/src/behavior/system/network/ServerNetworkRuntime.ts",
     "at": "db91886c",
@@ -3583,33 +3583,6 @@
     "identifier": "isInitiator",
     "nearest": 519,
     "occurrences": 5
-  },
-  {
-    "file": "secure/operational/sessionmanager_parity_matterjs_test.go",
-    "line": 259,
-    "citation": "SessionManagerTest.ts:882-890",
-    "resolved": "packages/protocol/test/session/SessionManagerTest.ts",
-    "identifier": "handlePeerShutdown",
-    "nearest": 1166,
-    "occurrences": 4
-  },
-  {
-    "file": "secure/operational/sessionmanager_parity_matterjs_test.go",
-    "line": 264,
-    "citation": "SessionManager.ts:630-642",
-    "resolved": "packages/protocol/src/session/SessionManager.ts",
-    "identifier": "handlePeerShutdown",
-    "nearest": 722,
-    "occurrences": 2
-  },
-  {
-    "file": "secure/operational/sessionmanager_parity_matterjs_test.go",
-    "line": 280,
-    "citation": "SessionManager.ts:688",
-    "resolved": "packages/protocol/src/session/SessionManager.ts",
-    "identifier": "asOf",
-    "nearest": 730,
-    "occurrences": 4
   },
   {
     "file": "secure/sessionparams/sessionparams.go",

@@ -187,8 +187,10 @@ import (
 // test) and four out of it; the P1 units that touch those files re-read
 // them (measured by make cite-report).
 // Phase 9 P1-G re-cuts cluster/camera's requestor citations to db91886c: 415.
-// Issue 682 removes the deprecated surface and the citations on it: 411.
-const citecheckDriftRatchet = 411
+// Issue 682 removes the deprecated surface and the citations on it: 411;
+// its follow-up re-cuts secure/operational's peer-loss parity comments to
+// db91886c: 408.
+const citecheckDriftRatchet = 408
 
 // citecheckOffPinRatchet is the number of line citations checked at a
 // matter.js commit other than the pin: their sentence names that commit
