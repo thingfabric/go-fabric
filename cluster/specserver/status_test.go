@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 SukramJ.
 
-package spec_test
+package specserver_test
 
 import (
 	"errors"
@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
 )
@@ -38,10 +39,10 @@ func TestCarriesStatusAndStatusOf(t *testing.T) {
 		{"nil host status pointer", (*contract.StatusError)(nil), false, im.StatusFailure},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			if got := spec.CarriesStatus(tc.err); got != tc.carries {
+			if got := specserver.CarriesStatus(tc.err); got != tc.carries {
 				t.Fatalf("CarriesStatus(%v) = %v, want %v", tc.err, got, tc.carries)
 			}
-			if got := spec.StatusOf(tc.err); got != tc.status {
+			if got := specserver.StatusOf(tc.err); got != tc.status {
 				t.Fatalf("StatusOf(%v) = %s, want %s", tc.err, got, tc.status)
 			}
 		})

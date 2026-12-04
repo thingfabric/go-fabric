@@ -23,6 +23,7 @@ import (
 	wpdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportprovider"
 	wrdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportrequestor"
 	zmdef "thingfabric.dev/go-fabric/cluster/spec/zonemanagement"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/surface"
@@ -105,12 +106,12 @@ func simPeer() context.Context {
 // and status.
 func simInvoke(srv contract.ClusterServer, cmdID uint32, req any) (any, im.StatusCode) {
 	resp, err := srv.MatterInvoke(simPeer(), cmdID, req)
-	return resp, spec.StatusOf(err)
+	return resp, specserver.StatusOf(err)
 }
 
 func wantStatus(t *testing.T, what string, err error, want im.StatusCode) {
 	t.Helper()
-	if got := spec.StatusOf(err); got != want {
+	if got := specserver.StatusOf(err); got != want {
 		t.Fatalf("%s: status %v (%v), want %v", what, got, err, want)
 	}
 }

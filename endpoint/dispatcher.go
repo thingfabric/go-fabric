@@ -1440,7 +1440,7 @@ func writtenHeld(srv contract.ClusterServer, attrID uint32, value im.AttributeVa
 		v = nil
 	}
 	if err := specserver.CheckWrite(def, features, attrID, v, srv.MatterRead); err != nil {
-		return spec.StatusOf(err)
+		return specserver.StatusOf(err)
 	}
 	return im.StatusSuccess
 }

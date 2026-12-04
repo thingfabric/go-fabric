@@ -13,7 +13,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/core"
-	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
 )
@@ -177,8 +177,8 @@ func TestBridgedBasicInfo_WriteNodeLabelWrongType(t *testing.T) {
 	t.Parallel()
 	b := newValidBridged(t)
 	err := b.MatterWrite(context.Background(), 0x0005, 42)
-	if spec.StatusOf(err) != im.StatusFailure {
-		t.Fatalf("NodeLabel of the wrong type: status %v (%v), want %v", spec.StatusOf(err), err, im.StatusFailure)
+	if specserver.StatusOf(err) != im.StatusFailure {
+		t.Fatalf("NodeLabel of the wrong type: status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusFailure)
 	}
 }
 
@@ -191,8 +191,8 @@ func TestBridgedBasicInfo_WriteReadOnlyAttrReturnsError(t *testing.T) {
 		0x0011: im.StatusUnsupportedWrite, 0x0012: im.StatusUnsupportedWrite,
 	} {
 		err := b.MatterWrite(ctx, attrID, "x")
-		if spec.StatusOf(err) != want {
-			t.Errorf("MatterWrite(0x%04X): status %v (%v), want %v", attrID, spec.StatusOf(err), err, want)
+		if specserver.StatusOf(err) != want {
+			t.Errorf("MatterWrite(0x%04X): status %v (%v), want %v", attrID, specserver.StatusOf(err), err, want)
 		}
 		// errBridgedBasicInfoUnknown is unexported; verify a wrapped error is present.
 		if unwrapped := errors.Unwrap(err); unwrapped == nil {
@@ -390,8 +390,8 @@ func TestBridgedBasicInfo_InvokeReturnsError(t *testing.T) {
 	ctx := context.Background()
 	for _, cmdID := range []uint32{0x00, 0xFF} {
 		_, err := b.MatterInvoke(ctx, cmdID, nil)
-		if spec.StatusOf(err) != im.StatusUnsupportedCommand {
-			t.Errorf("MatterInvoke(0x%02X): status %v (%v), want %v", cmdID, spec.StatusOf(err), err, im.StatusUnsupportedCommand)
+		if specserver.StatusOf(err) != im.StatusUnsupportedCommand {
+			t.Errorf("MatterInvoke(0x%02X): status %v (%v), want %v", cmdID, specserver.StatusOf(err), err, im.StatusUnsupportedCommand)
 		}
 	}
 }

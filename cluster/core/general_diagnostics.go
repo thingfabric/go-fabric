@@ -846,7 +846,7 @@ func (g *GeneralDiagnostics) testEventTrigger(ctx context.Context, fields any) e
 		return gendiagStatusErr{im.StatusInvalidCommand, fmt.Sprintf("TestEventTrigger: unsupported test event trigger 0x%016X", trigger)}
 	}
 	if err := handler(ctx, trigger); err != nil {
-		if spec.CarriesStatus(err) { // a host's contract.StatusError or an im.StatusCodeError
+		if specserver.CarriesStatus(err) { // a host's contract.StatusError or an im.StatusCodeError
 			return err
 		}
 		return gendiagStatusErr{im.StatusInvalidCommand, fmt.Sprintf("TestEventTrigger 0x%016X: %v", trigger, err)}

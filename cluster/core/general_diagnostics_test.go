@@ -16,7 +16,7 @@ import (
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/core"
-	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
 )
@@ -166,8 +166,8 @@ func TestGenDiag_WriteReturnsError(t *testing.T) {
 	g := core.NewGeneralDiagnostics(core.BootReasonPowerOnReboot)
 	ctx := context.Background()
 	err := g.MatterWrite(ctx, 0x0001, uint16(0))
-	if spec.StatusOf(err) != im.StatusUnsupportedWrite {
-		t.Fatalf("RebootCount write: status %v (%v), want %v", spec.StatusOf(err), err, im.StatusUnsupportedWrite)
+	if specserver.StatusOf(err) != im.StatusUnsupportedWrite {
+		t.Fatalf("RebootCount write: status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusUnsupportedWrite)
 	}
 }
 

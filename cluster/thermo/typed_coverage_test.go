@@ -10,7 +10,6 @@ import (
 	"slices"
 	"testing"
 
-	"thingfabric.dev/go-fabric/cluster/spec"
 	tc "thingfabric.dev/go-fabric/cluster/spec/temperaturecontrol"
 	tdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
 	"thingfabric.dev/go-fabric/cluster/specserver"
@@ -219,8 +218,8 @@ func TestThermostatSetAttributesHoldsTheLimits(t *testing.T) {
 			srv := thermostatServer(t, nil)
 			before := tdef.Wrap(srv).Get()
 			err := srv.SetAttributes(c.values)
-			if spec.StatusOf(err) != im.StatusConstraintError {
-				t.Fatalf("SetAttributes: status %v (%v), want %v", spec.StatusOf(err), err, im.StatusConstraintError)
+			if specserver.StatusOf(err) != im.StatusConstraintError {
+				t.Fatalf("SetAttributes: status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusConstraintError)
 			}
 			if c.want != nil && !errors.Is(err, c.want) {
 				t.Errorf("SetAttributes = %v, want %v", err, c.want)

@@ -566,7 +566,7 @@ func (a *Administrator) icacCSRRequest(ctx context.Context, _ any) (any, error) 
 		// The status a host's contract.StatusError or an
 		// im.StatusCodeError names, FAILURE for any other error
 		// (docs/guides/ports.md).
-		if spec.CarriesStatus(err) {
+		if specserver.CarriesStatus(err) {
 			return nil, err
 		}
 		return nil, statusErr(im.StatusFailure, "IcacCsr: %v", err)

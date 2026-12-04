@@ -34,7 +34,7 @@
 //     command payloads through.
 //   - The value forms (decoded → [Stored] → typed: [DecodeAttribute],
 //     [Convert], [Assign]) and the status a server answers with
-//     ([StatusError], [Errorf], [StatusOf]).
+//     ([StatusError], [Errorf]; the status an error answers, StatusOf, is the runtime's).
 //
 // A server author writes only what matter.js writes by hand: the host port
 // and the cluster's rules. See docs/adr/0013-generated-cluster-definitions.md

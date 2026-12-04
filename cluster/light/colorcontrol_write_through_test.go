@@ -9,8 +9,8 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/light"
-	"thingfabric.dev/go-fabric/cluster/spec"
 	ccdef "thingfabric.dev/go-fabric/cluster/spec/colorcontrol"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -94,8 +94,8 @@ func TestColorControl_WriteThrough_WriterError(t *testing.T) {
 	_, err := srv.MatterInvoke(context.Background(), ccdef.CmdMoveToColorTemperature,
 		ccdef.MoveToColorTemperatureRequest{ColorTemperatureMireds: 300})
 
-	if spec.StatusOf(err) != im.StatusFailure {
-		t.Fatalf("MatterInvoke when the writer fails: status %v (%v), want %v", spec.StatusOf(err), err, im.StatusFailure)
+	if specserver.StatusOf(err) != im.StatusFailure {
+		t.Fatalf("MatterInvoke when the writer fails: status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusFailure)
 	}
 	if !errors.Is(err, sentinel) {
 		t.Errorf("error = %v, want wrapped sentinel %v", err, sentinel)

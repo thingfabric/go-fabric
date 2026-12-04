@@ -18,6 +18,7 @@ import (
 	cp "thingfabric.dev/go-fabric/cluster/spec/commodityprice"
 	ct "thingfabric.dev/go-fabric/cluster/spec/commoditytariff"
 	egc "thingfabric.dev/go-fabric/cluster/spec/electricalgridconditions"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
 )
@@ -155,8 +156,8 @@ func TestCommodityPrice(t *testing.T) {
 	_, err = srv.MatterInvoke(context.Background(), cp.CmdGetDetailedForecastRequest, "junk")
 	wantStatus(t, err, im.StatusInvalidCommand)
 	wantStatus(t, srv.SetForecast(make([]energy.CommodityPrice, 57)), im.StatusConstraintError)
-	if err := srv.SetForecast([]energy.CommodityPrice{{}}); spec.StatusOf(err) != im.StatusConstraintError {
-		t.Errorf("a forecast entry without price: status %v (%v), want %v", spec.StatusOf(err), err, im.StatusConstraintError)
+	if err := srv.SetForecast([]energy.CommodityPrice{{}}); specserver.StatusOf(err) != im.StatusConstraintError {
+		t.Errorf("a forecast entry without price: status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusConstraintError)
 	}
 
 	plain, err := energy.NewCommodityPrice(energy.CommodityPriceConfig{})

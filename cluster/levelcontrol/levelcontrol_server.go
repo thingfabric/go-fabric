@@ -1171,7 +1171,7 @@ func moveToLevelRequestFrom(name string, fields any) (wire.MoveToLevelRequest, e
 		if err != nil {
 			// A field of the wrong type or out of range carries its
 			// status (INVALID_ACTION / CONSTRAINT_ERROR, W3-clucore-08).
-			if spec.CarriesStatus(err) {
+			if specserver.CarriesStatus(err) {
 				return req, err
 			}
 			return req, invalidCommandErr{fmt.Sprintf("levelcontrol: %s: %v", name, err)}
@@ -1259,7 +1259,7 @@ func moveRequestFrom(name string, fields any) (wire.MoveRequest, error) {
 		if err != nil {
 			// A field of the wrong type or out of range carries its
 			// status (INVALID_ACTION / CONSTRAINT_ERROR, W3-clucore-08).
-			if spec.CarriesStatus(err) {
+			if specserver.CarriesStatus(err) {
 				return req, err
 			}
 			return req, invalidCommandErr{fmt.Sprintf("levelcontrol: %s: %v", name, err)}
@@ -1319,7 +1319,7 @@ func stepRequestFrom(name string, fields any) (wire.StepRequest, error) {
 		if err != nil {
 			// A field of the wrong type or out of range carries its
 			// status, as MoveToLevel's and Move's (R2-P6-wire-1416).
-			if spec.CarriesStatus(err) {
+			if specserver.CarriesStatus(err) {
 				return req, err
 			}
 			return req, invalidCommandErr{fmt.Sprintf("levelcontrol: %s: %v", name, err)}
@@ -1376,7 +1376,7 @@ func stopRequestFrom(name string, fields any) (wire.StopRequest, error) {
 		if err != nil {
 			// A field of the wrong type or out of range carries its
 			// status, as MoveToLevel's and Move's (R2-P6-wire-1416).
-			if spec.CarriesStatus(err) {
+			if specserver.CarriesStatus(err) {
 				return req, err
 			}
 			return req, invalidCommandErr{fmt.Sprintf("levelcontrol: %s: %v", name, err)}

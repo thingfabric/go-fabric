@@ -61,6 +61,7 @@ devices, reads values or uses a client is not affected.
 | `spec.OnChangedOf`, `spec.OnChangedAsyncOf`, `spec.OnWriteOf`, `spec.HandleOn`, `spec.ChangesOf`, `spec.MarkChangedOf` | `specserver.OnChanged`, `specserver.OnChangedAsync`, `specserver.OnWrite`, `specserver.Handle`, `specserver.Changes`, `specserver.MarkChanged` |
 | `spec.AdmitRequest`, `spec.CheckWritten` | `specserver.CheckRequest`, `specserver.CheckWrite` |
 | the promoted field `srv.Instance` of a server embedding `*spec.Instance` (`Instance:` in a composite literal) | `srv.Elements` (`Elements:`); promoted methods are unaffected |
+| `spec.StatusOf`, `spec.CarriesStatus` | `specserver.StatusOf`, `specserver.CarriesStatus` (they recognise a host's `contract.StatusError`) |
 | every other runtime identifier — `Server`, `Source`, `Sink`, `CommandHandler`, `SelfHeld`, `NewSelfHeld`, `InvokeHeld`, `RequestOf`, `HostHandlers`, `Events`, `WriteVeto`, `Wrapper`, `NewWrapper`, `NewWrapperOn`, `Queue`, `SetPatch`, `StateOf`, `HandlerOf`, `AttributeSetter`, `BeforeWriteSetter`, `ChangeMarker`, `CommandRegistrar`, `EventEmitting`, `CheckResponse`, `CheckResponseAsWritten`, `HandForm`, `SplitHandForm`, `MapFields`, `FieldMap`, `VerifyFieldMaps`, `DefinitionFormer`, `ClusterDeclaration`, `HookError` and the 20 `Err…` of the server, the element set, the typed forms and field conformance | the same name in `specserver` |
 | an error text starting `"spec: "` from one of those | `"specserver: "`; match the error with `errors.Is`, not by its text |
 
@@ -68,7 +69,7 @@ What stays in `cluster/spec`: the definition types, conformance
 (`Context`, `CheckFeatures`, `EnumSupported`, `ErrUnknownFeature`,
 `ErrFeatureSelection`), the codecs, `Attr…`, the value forms (`Stored`,
 `Convert`, `Assign`, `DecodeAttribute`, `StateReader`, `EmptyListDefault`)
-and the status (`StatusError`, `Errorf`, `StatusOf`, `CarriesStatus`).
+and the status type (`StatusError`, `Errorf`).
 
 ## Removed after v0.33.0: every deprecated identifier
 

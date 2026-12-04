@@ -534,7 +534,7 @@ func demFailure(format string, args ...any) error {
 // a host's contract.StatusError or an im.StatusCodeError names, FAILURE
 // for any other error (docs/guides/ports.md).
 func demRefusal(cmd string, err error) error {
-	if spec.CarriesStatus(err) {
+	if specserver.CarriesStatus(err) {
 		return err
 	}
 	return demFailure("%s: %v", cmd, err)

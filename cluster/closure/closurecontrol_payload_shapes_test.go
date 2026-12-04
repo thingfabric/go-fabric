@@ -10,8 +10,8 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/closure"
-	"thingfabric.dev/go-fabric/cluster/spec"
 	closuredef "thingfabric.dev/go-fabric/cluster/spec/closurecontrol"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	clusterwire "thingfabric.dev/go-fabric/cluster/wire"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
@@ -182,8 +182,8 @@ func TestClosureControlMoveToAndStopFailWithoutAHandler(t *testing.T) {
 	if _, err := srv.MatterInvoke(
 		context.Background(), clusterwire.ClosureControlCmdMoveTo,
 		closuredef.MoveToRequest{Position: (*closuredef.TargetPositionEnum)(&pos)},
-	); spec.StatusOf(err) != im.StatusInvalidInState {
-		t.Errorf("MoveTo on an unready closure without a handler: status %v (%v), want %v", spec.StatusOf(err), err, im.StatusInvalidInState)
+	); specserver.StatusOf(err) != im.StatusInvalidInState {
+		t.Errorf("MoveTo on an unready closure without a handler: status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusInvalidInState)
 	}
 	// The state must not claim a move that never left the process.
 	if raw, ok := srv.MatterRead(clusterwire.ClosureControlAttrMainState); !ok ||
@@ -198,8 +198,8 @@ func TestClosureControlMoveToAndStopFailWithoutAHandler(t *testing.T) {
 	srv.SetMainState(clusterwire.ClosureMainStateMoving)
 	if _, err := srv.MatterInvoke(
 		context.Background(), clusterwire.ClosureControlCmdStop, nil,
-	); spec.StatusOf(err) != im.StatusFailure {
-		t.Errorf("Stop of a moving closure without a handler: status %v (%v), want %v", spec.StatusOf(err), err, im.StatusFailure)
+	); specserver.StatusOf(err) != im.StatusFailure {
+		t.Errorf("Stop of a moving closure without a handler: status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusFailure)
 	}
 }
 

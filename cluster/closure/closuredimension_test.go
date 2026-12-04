@@ -15,6 +15,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/closure"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	cd "thingfabric.dev/go-fabric/cluster/spec/closuredimension"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
 )
@@ -512,10 +513,10 @@ func TestHandlerStatusPassesThrough(t *testing.T) {
 	cfg.CurrentState.Latch = latch(false)
 	srv := newDimension(t, cfg)
 	ctx := context.Background()
-	if _, err := srv.MatterInvoke(ctx, cd.CmdSetTarget, cd.SetTargetRequest{Position: ptr[uint16](3000)}); spec.StatusOf(err) != im.StatusBusy {
+	if _, err := srv.MatterInvoke(ctx, cd.CmdSetTarget, cd.SetTargetRequest{Position: ptr[uint16](3000)}); specserver.StatusOf(err) != im.StatusBusy {
 		t.Errorf("SetTarget refused with a host status answered %v, want BUSY", err)
 	}
-	if _, err := srv.MatterInvoke(ctx, cd.CmdStep, cd.StepRequest{Direction: cd.StepDirectionEnum(0), NumberOfSteps: 1}); spec.StatusOf(err) != im.StatusBusy {
+	if _, err := srv.MatterInvoke(ctx, cd.CmdStep, cd.StepRequest{Direction: cd.StepDirectionEnum(0), NumberOfSteps: 1}); specserver.StatusOf(err) != im.StatusBusy {
 		t.Errorf("Step refused with a host status answered %v, want BUSY", err)
 	}
 }

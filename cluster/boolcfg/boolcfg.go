@@ -418,7 +418,7 @@ func statusErr(status im.StatusCode, format string, args ...any) error {
 // status a host's contract.StatusError or an im.StatusCodeError names,
 // FAILURE for any other error (docs/guides/ports.md).
 func delegateError(what string, err error) error {
-	if spec.CarriesStatus(err) {
+	if specserver.CarriesStatus(err) {
 		return err
 	}
 	return statusErr(im.StatusFailure, "%s refused: %v", what, err)

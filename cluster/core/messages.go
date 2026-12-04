@@ -564,7 +564,7 @@ func (m *Messages) cancel(ctx context.Context, fabric uint8, ids [][]byte) error
 // host's contract.StatusError or an im.StatusCodeError names, FAILURE for
 // any other error (docs/guides/ports.md).
 func messagesStatus(err error) error {
-	if spec.CarriesStatus(err) {
+	if specserver.CarriesStatus(err) {
 		return err
 	}
 	return bindingStatusError{code: im.StatusFailure, msg: "core: Messages: " + err.Error()}

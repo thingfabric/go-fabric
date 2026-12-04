@@ -15,6 +15,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/servicearea"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	sa "thingfabric.dev/go-fabric/cluster/spec/servicearea"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
 )
@@ -313,10 +314,10 @@ func TestInvokeRefusals(t *testing.T) {
 	if sce, ok := errors.AsType[im.StatusCodeError](err); !ok || sce.MatterStatusCode() != im.StatusInvalidCommand {
 		t.Errorf("SkipArea with SelectAreas fields: %v", err)
 	}
-	if err := full.MatterWrite(ctx, sa.AttrSelectedAreas, []uint32{}); spec.StatusOf(err) != im.StatusUnsupportedWrite {
-		t.Errorf("a write to SelectedAreas: status %v (%v), want %v", spec.StatusOf(err), err, im.StatusUnsupportedWrite)
+	if err := full.MatterWrite(ctx, sa.AttrSelectedAreas, []uint32{}); specserver.StatusOf(err) != im.StatusUnsupportedWrite {
+		t.Errorf("a write to SelectedAreas: status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusUnsupportedWrite)
 	}
-	if changed, err := full.MatterWriteChanged(ctx, sa.AttrSelectedAreas, []uint32{}); changed || spec.StatusOf(err) != im.StatusUnsupportedWrite {
+	if changed, err := full.MatterWriteChanged(ctx, sa.AttrSelectedAreas, []uint32{}); changed || specserver.StatusOf(err) != im.StatusUnsupportedWrite {
 		t.Errorf("MatterWriteChanged of SelectedAreas: %v, %v; want unchanged and %v", changed, err, im.StatusUnsupportedWrite)
 	}
 }

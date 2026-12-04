@@ -9,8 +9,8 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/closure"
-	"thingfabric.dev/go-fabric/cluster/spec"
 	closuredef "thingfabric.dev/go-fabric/cluster/spec/closurecontrol"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	clusterwire "thingfabric.dev/go-fabric/cluster/wire"
 	"thingfabric.dev/go-fabric/im"
 )
@@ -168,8 +168,8 @@ func TestClosureControlMoveToKeepsTheTargetUnchangedWhenTheDeviceRefuses(t *test
 
 	_, err := s.MatterInvoke(context.Background(), clusterwire.ClosureControlCmdMoveTo,
 		closuredef.MoveToRequest{Position: (*closuredef.TargetPositionEnum)(new(clusterwire.ClosureTargetPositionMoveToFullyOpen))})
-	if spec.StatusOf(err) != im.StatusFailure {
-		t.Fatalf("MoveTo the device refused: status %v (%v), want %v", spec.StatusOf(err), err, im.StatusFailure)
+	if specserver.StatusOf(err) != im.StatusFailure {
+		t.Fatalf("MoveTo the device refused: status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusFailure)
 	}
 	if got := readOverallTarget(t, s); got.Position != nil {
 		t.Errorf("OverallTargetState.Position = %v after a refused move, want null", *got.Position)
@@ -186,8 +186,8 @@ func TestClosureControlMoveToWithoutAPositionIsRefused(t *testing.T) {
 
 	_, err := s.MatterInvoke(context.Background(), clusterwire.ClosureControlCmdMoveTo,
 		closuredef.MoveToRequest{})
-	if spec.StatusOf(err) != im.StatusInvalidCommand {
-		t.Fatalf("MoveTo carrying no supported field: status %v (%v), want %v", spec.StatusOf(err), err, im.StatusInvalidCommand)
+	if specserver.StatusOf(err) != im.StatusInvalidCommand {
+		t.Fatalf("MoveTo carrying no supported field: status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusInvalidCommand)
 	}
 	if len(h.moved) != 0 {
 		t.Errorf("a refused MoveTo must not reach the device, handler saw %v", h.moved)

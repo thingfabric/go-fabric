@@ -412,7 +412,7 @@ func (s *MicrowaveServer) addMoreTime(ctx context.Context, fields any) (any, err
 // host's contract.StatusError or an im.StatusCodeError names, FAILURE for
 // any other error (docs/guides/ports.md).
 func hostError(cmd string, err error) error {
-	if spec.CarriesStatus(err) {
+	if specserver.CarriesStatus(err) {
 		return err
 	}
 	return spec.Errorf(im.StatusFailure, "appliance: %s: %v", cmd, err)

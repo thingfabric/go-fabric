@@ -79,7 +79,7 @@ func TestCheckWrittenHoldsTheValueToTheDefinition(t *testing.T) {
 	} {
 		err := specserver.CheckWrite(c.def, 0, c.attrID, c.value, c.peers)
 		switch {
-		case c.refuse && spec.StatusOf(err) != im.StatusConstraintError:
+		case c.refuse && specserver.StatusOf(err) != im.StatusConstraintError:
 			t.Errorf("%s: %v, want CONSTRAINT_ERROR", c.name, err)
 		case !c.refuse && err != nil:
 			t.Errorf("%s: %v, want no refusal", c.name, err)
@@ -125,7 +125,7 @@ func TestServerWriteHoldsAStructToItsFieldConformance(t *testing.T) {
 	one := any(uint64(1))
 	v0 := srv.MatterDataVersion()
 	changed, err := srv.MatterWriteChanged(ctx, 0, conformedRecord{B: &one})
-	if changed || !errors.Is(err, specserver.ErrConformance) || spec.StatusOf(err) != im.StatusConstraintError {
+	if changed || !errors.Is(err, specserver.ErrConformance) || specserver.StatusOf(err) != im.StatusConstraintError {
 		t.Errorf("a Record without A: changed %v, %v; want unchanged and CONSTRAINT_ERROR (ErrConformance)", changed, err)
 	}
 	if werr := srv.MatterWrite(ctx, 0, conformedRecord{B: &one}); !errors.Is(werr, specserver.ErrConformance) {

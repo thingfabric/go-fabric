@@ -8,7 +8,6 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/appliance"
-	"thingfabric.dev/go-fabric/cluster/spec"
 	ldc "thingfabric.dev/go-fabric/cluster/spec/laundrydryercontrols"
 	lwc "thingfabric.dev/go-fabric/cluster/spec/laundrywashercontrols"
 	"thingfabric.dev/go-fabric/cluster/specserver"
@@ -68,8 +67,8 @@ func TestTypedWasherConfiguredLists(t *testing.T) {
 	if err := s.Set(lwc.Patch{SupportedRinses: ptrTo([]lwc.NumberOfRinsesEnum{lwc.NumberOfRinsesExtra})}); !errors.Is(err, specserver.ErrNotHeld) {
 		t.Errorf("other SupportedRinses: %v", err)
 	}
-	if err := s.Set(lwc.Patch{NumberOfRinses: ptrTo(lwc.NumberOfRinsesExtra)}); spec.StatusOf(err) != im.StatusInvalidInState {
-		t.Errorf("a NumberOfRinses outside SupportedRinses: status %v (%v), want %v", spec.StatusOf(err), err, im.StatusInvalidInState)
+	if err := s.Set(lwc.Patch{NumberOfRinses: ptrTo(lwc.NumberOfRinsesExtra)}); specserver.StatusOf(err) != im.StatusInvalidInState {
+		t.Errorf("a NumberOfRinses outside SupportedRinses: status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusInvalidInState)
 	}
 	// The stored list form compares as the configured list too.
 	stored, _ := washer.MatterRead(lwc.AttrSupportedRinses)

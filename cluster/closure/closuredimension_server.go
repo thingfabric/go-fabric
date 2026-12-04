@@ -666,7 +666,7 @@ func (s *DimensionServer) mergeTarget(set DimensionState) error {
 // a host's contract.StatusError or an im.StatusCodeError names, FAILURE
 // for any other error (docs/guides/ports.md).
 func handlerRefusal(cmd string, err error) error {
-	if spec.CarriesStatus(err) {
+	if specserver.CarriesStatus(err) {
 		return err
 	}
 	return spec.Errorf(im.StatusFailure, "closure: %s: %v", cmd, err)

@@ -15,7 +15,7 @@ import (
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/core"
-	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
 )
@@ -231,8 +231,8 @@ func TestGencomm_WriteBreadcrumbWrongType(t *testing.T) {
 	// A written value of the wrong Go type answers INVALID_DATA_TYPE for
 	// the path (owner decision 234; review II, W6-test-17, R2-P6-err-3112).
 	err := gc.MatterWrite(context.Background(), 0x0000, "not-a-uint64")
-	if spec.StatusOf(err) != im.StatusInvalidDataType {
-		t.Fatalf("Breadcrumb of the wrong type: status %v (%v), want %v", spec.StatusOf(err), err, im.StatusInvalidDataType)
+	if specserver.StatusOf(err) != im.StatusInvalidDataType {
+		t.Fatalf("Breadcrumb of the wrong type: status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusInvalidDataType)
 	}
 }
 
@@ -241,8 +241,8 @@ func TestGencomm_WriteReadOnlyAttr(t *testing.T) {
 	gc := defaultGencomm(t)
 	// RegulatoryConfig (0x0002) is read-only via MatterWrite.
 	err := gc.MatterWrite(context.Background(), 0x0002, uint8(1))
-	if spec.StatusOf(err) != im.StatusUnsupportedWrite {
-		t.Fatalf("write to read-only RegulatoryConfig: status %v (%v), want %v", spec.StatusOf(err), err, im.StatusUnsupportedWrite)
+	if specserver.StatusOf(err) != im.StatusUnsupportedWrite {
+		t.Fatalf("write to read-only RegulatoryConfig: status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusUnsupportedWrite)
 	}
 }
 
@@ -906,8 +906,8 @@ func TestGencomm_Invoke_UnknownCmd(t *testing.T) {
 	t.Parallel()
 	gc := defaultGencomm(t)
 	_, err := gc.MatterInvoke(context.Background(), 0xFF, nil)
-	if spec.StatusOf(err) != im.StatusUnsupportedCommand {
-		t.Fatalf("unknown command: status %v (%v), want %v", spec.StatusOf(err), err, im.StatusUnsupportedCommand)
+	if specserver.StatusOf(err) != im.StatusUnsupportedCommand {
+		t.Fatalf("unknown command: status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusUnsupportedCommand)
 	}
 }
 

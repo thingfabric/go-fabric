@@ -15,7 +15,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/core"
-	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/im"
 	mstore "thingfabric.dev/go-fabric/store"
 )
@@ -523,8 +523,8 @@ func TestOpcreds_AddTrustedRoot_MalformedCert(t *testing.T) {
 	_, err := oc.MatterInvoke(context.Background(), 0x0B, core.AddTrustedRootCertificateRequest{
 		RootCACertificate: []byte{0xDE, 0xAD},
 	})
-	if spec.StatusOf(err) != im.StatusInvalidCommand {
-		t.Fatalf("malformed root cert: status %v (%v), want %v", spec.StatusOf(err), err, im.StatusInvalidCommand)
+	if specserver.StatusOf(err) != im.StatusInvalidCommand {
+		t.Fatalf("malformed root cert: status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusInvalidCommand)
 	}
 }
 
@@ -545,8 +545,8 @@ func TestOpcreds_Write_ReadOnly(t *testing.T) {
 	t.Parallel()
 	oc := newOpcreds(t)
 	err := oc.MatterWrite(context.Background(), 0x0002, uint8(10))
-	if spec.StatusOf(err) != im.StatusUnsupportedWrite {
-		t.Fatalf("write to read-only attr: status %v (%v), want %v", spec.StatusOf(err), err, im.StatusUnsupportedWrite)
+	if specserver.StatusOf(err) != im.StatusUnsupportedWrite {
+		t.Fatalf("write to read-only attr: status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusUnsupportedWrite)
 	}
 }
 
@@ -554,8 +554,8 @@ func TestOpcreds_Invoke_UnknownCmd(t *testing.T) {
 	t.Parallel()
 	oc := newOpcreds(t)
 	_, err := oc.MatterInvoke(context.Background(), 0xFF, nil)
-	if spec.StatusOf(err) != im.StatusUnsupportedCommand {
-		t.Fatalf("unknown command: status %v (%v), want %v", spec.StatusOf(err), err, im.StatusUnsupportedCommand)
+	if specserver.StatusOf(err) != im.StatusUnsupportedCommand {
+		t.Fatalf("unknown command: status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusUnsupportedCommand)
 	}
 }
 
@@ -862,8 +862,8 @@ func TestAddTrustedRoot_DuplicateRootInSameFailSafe(t *testing.T) {
 	_, err := oc.MatterInvoke(ctx, 0x0B, core.AddTrustedRootCertificateRequest{
 		RootCACertificate: rootRaw,
 	})
-	if spec.StatusOf(err) != im.StatusConstraintError {
-		t.Fatalf("second AddTrustedRootCertificate (duplicate-root guard): status %v (%v), want %v", spec.StatusOf(err), err, im.StatusConstraintError)
+	if specserver.StatusOf(err) != im.StatusConstraintError {
+		t.Fatalf("second AddTrustedRootCertificate (duplicate-root guard): status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusConstraintError)
 	}
 }
 
@@ -891,8 +891,8 @@ func TestAddTrustedRoot_AfterNOCCommandRejected(t *testing.T) {
 	_, err = oc.MatterInvoke(ctx, 0x0B, core.AddTrustedRootCertificateRequest{
 		RootCACertificate: rootRaw2,
 	})
-	if spec.StatusOf(err) != im.StatusConstraintError {
-		t.Fatalf("AddTrustedRootCertificate after AddNOC (nocWasInvoked guard): status %v (%v), want %v", spec.StatusOf(err), err, im.StatusConstraintError)
+	if specserver.StatusOf(err) != im.StatusConstraintError {
+		t.Fatalf("AddTrustedRootCertificate after AddNOC (nocWasInvoked guard): status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusConstraintError)
 	}
 }
 

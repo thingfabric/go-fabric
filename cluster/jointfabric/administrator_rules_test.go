@@ -13,8 +13,8 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/client/jcm"
-	"thingfabric.dev/go-fabric/cluster/spec"
 	jfadef "thingfabric.dev/go-fabric/cluster/spec/jointfabricadministrator"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/store"
@@ -183,7 +183,7 @@ func TestICACCSRRequestStatuses(t *testing.T) {
 	// contract.StatusError — answers it (docs/guides/ports.md; review II
 	// R2-P0-err-D01).
 	fx.a.port = &fakePort{err: contract.StatusError{Status: uint8(im.StatusBusy), Message: "key store locked"}}
-	if _, err := call(ctx); spec.StatusOf(err) != im.StatusBusy {
+	if _, err := call(ctx); specserver.StatusOf(err) != im.StatusBusy {
 		t.Errorf("port refusal with a host status answered %v, want BUSY", err)
 	}
 }

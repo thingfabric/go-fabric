@@ -10,6 +10,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	admdef "thingfabric.dev/go-fabric/cluster/spec/administratorcommissioning"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/cluster/wire"
 	"thingfabric.dev/go-fabric/im"
 )
@@ -79,21 +80,21 @@ func TestAdmComm_Basic_OpenBasicWindow_GatesLikeTheEnhancedCommand(t *testing.T)
 	ac = newBasicAdmComm()
 	ac.SetController(&fakeWindowController{})
 	ac.SetIsFailSafeArmed(func() bool { return true })
-	if _, err := ac.MatterInvoke(im.WithFabricFilter(context.Background(), true, 1), admCommCmdOpenBasicWindow, req); spec.StatusOf(err) != im.StatusFailure {
+	if _, err := ac.MatterInvoke(im.WithFabricFilter(context.Background(), true, 1), admCommCmdOpenBasicWindow, req); specserver.StatusOf(err) != im.StatusFailure {
 		t.Errorf("fail-safe armed: %v, want the Busy failure", err)
 	}
 	// No controller: Busy.
-	if _, err := newBasicAdmComm().MatterInvoke(im.WithFabricFilter(context.Background(), true, 1), admCommCmdOpenBasicWindow, req); spec.StatusOf(err) != im.StatusFailure {
+	if _, err := newBasicAdmComm().MatterInvoke(im.WithFabricFilter(context.Background(), true, 1), admCommCmdOpenBasicWindow, req); specserver.StatusOf(err) != im.StatusFailure {
 		t.Errorf("no controller: %v, want the Busy failure", err)
 	}
 	// Malformed fields: InvalidCommand.
 	ac = newBasicAdmComm()
 	ac.SetController(&fakeWindowController{})
-	if _, err := ac.MatterInvoke(im.WithFabricFilter(context.Background(), true, 1), admCommCmdOpenBasicWindow, "not a request"); spec.StatusOf(err) != im.StatusInvalidCommand {
+	if _, err := ac.MatterInvoke(im.WithFabricFilter(context.Background(), true, 1), admCommCmdOpenBasicWindow, "not a request"); specserver.StatusOf(err) != im.StatusInvalidCommand {
 		t.Errorf("malformed fields: %v, want InvalidCommand", err)
 	}
 	// Without the feature the command stays unsupported.
-	if _, err := newAdmComm().MatterInvoke(im.WithFabricFilter(context.Background(), true, 1), admCommCmdOpenBasicWindow, req); spec.StatusOf(err) != im.StatusUnsupportedCommand {
+	if _, err := newAdmComm().MatterInvoke(im.WithFabricFilter(context.Background(), true, 1), admCommCmdOpenBasicWindow, req); specserver.StatusOf(err) != im.StatusUnsupportedCommand {
 		t.Errorf("without BC: %v, want UnsupportedCommand", err)
 	}
 }

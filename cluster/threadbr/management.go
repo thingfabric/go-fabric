@@ -305,8 +305,8 @@ func (s *ManagementServer) failSafeArmedFor(ctx context.Context) bool {
 
 // statusOf is chip's StatusIB(error).mStatus for a port's error: Success
 // for nil, the IM status an error carries (a host's contract.StatusError
-// or an im.StatusCodeError, [spec.StatusOf]), FAILURE otherwise.
-func statusOf(err error) im.StatusCode { return spec.StatusOf(err) }
+// or an im.StatusCodeError, [specserver.StatusOf]), FAILURE otherwise.
+func statusOf(err error) im.StatusCode { return specserver.StatusOf(err) }
 
 // answer is a command's error for status, nil for Success.
 func answer(status im.StatusCode, format string, args ...any) error {

@@ -56,7 +56,7 @@ func errorClass(err error) string {
 		return "EnumValueConformanceError"
 	case errors.Is(err, specserver.ErrConformance):
 		return "ConformanceError"
-	case spec.StatusOf(err) == im.StatusConstraintError:
+	case specserver.StatusOf(err) == im.StatusConstraintError:
 		return "ConstraintError"
 	default:
 		return err.Error()
@@ -172,7 +172,7 @@ func TestRequestGateParityMatterJS(t *testing.T) {
 				t.Fatal(err)
 			}
 			_, err = wireInvoke(context.Background(), srv, c.cmd, c.req)
-			if got := spec.StatusOf(err); got != c.status {
+			if got := specserver.StatusOf(err); got != c.status {
 				t.Errorf("status %v (%v), want %v", got, err, c.status)
 			}
 			if ran != (c.status == im.StatusSuccess) {
@@ -199,7 +199,7 @@ func TestEnumWithoutMembersAcceptsEveryValue(t *testing.T) {
 	if err := inst.CheckConformance(0, uint8(7), nil); err != nil {
 		t.Errorf("Free 7 (conformance): %v, want accepted", err)
 	}
-	if _, err := inst.ValidateWrite(0, uint64(256), nil); spec.StatusOf(err) != im.StatusConstraintError {
+	if _, err := inst.ValidateWrite(0, uint64(256), nil); specserver.StatusOf(err) != im.StatusConstraintError {
 		t.Errorf("Free 256: %v, want CONSTRAINT_ERROR", err)
 	}
 }

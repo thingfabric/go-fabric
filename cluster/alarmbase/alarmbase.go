@@ -562,7 +562,7 @@ type statusError struct {
 // a host's contract.StatusError or an im.StatusCodeError names, FAILURE
 // for any other error (docs/guides/ports.md).
 func delegateError(cmd string, err error) error {
-	if spec.CarriesStatus(err) {
+	if specserver.CarriesStatus(err) {
 		return err
 	}
 	return statusError{im.StatusFailure, fmt.Sprintf("alarmbase: %s refused: %v", cmd, err)}

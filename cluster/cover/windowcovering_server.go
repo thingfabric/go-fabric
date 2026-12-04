@@ -846,7 +846,7 @@ func (s *WindowCoveringServer) invokeMover(ctx context.Context, cmdID uint32, c 
 		s.tilt.target, s.tilt.targetNull = prevTilt, prevTiltNull
 	}
 	s.mu.Unlock()
-	if spec.CarriesStatus(err) { // a host's contract.StatusError or an im.StatusCodeError
+	if specserver.CarriesStatus(err) { // a host's contract.StatusError or an im.StatusCodeError
 		return err
 	}
 	return spec.Errorf(im.StatusFailure, "cover: command 0x%02X refused: %v", cmdID, err)

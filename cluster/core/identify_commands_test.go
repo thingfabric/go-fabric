@@ -11,8 +11,8 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/core"
-	"thingfabric.dev/go-fabric/cluster/spec"
 	identifydef "thingfabric.dev/go-fabric/cluster/spec/identify"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
 )
@@ -206,8 +206,8 @@ func TestIdentify_WriteIdentifyTimeUnsupportedTypeReturnsError(t *testing.T) {
 	t.Parallel()
 	id := core.NewIdentify()
 	err := id.MatterWrite(context.Background(), 0x0000, "bad")
-	if spec.StatusOf(err) != im.StatusInvalidAction {
-		t.Fatalf("IdentifyTime of an unsupported type: status %v (%v), want %v", spec.StatusOf(err), err, im.StatusInvalidAction)
+	if specserver.StatusOf(err) != im.StatusInvalidAction {
+		t.Fatalf("IdentifyTime of an unsupported type: status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusInvalidAction)
 	}
 }
 
@@ -215,8 +215,8 @@ func TestIdentify_WriteReadOnlyAttrReturnsError(t *testing.T) {
 	t.Parallel()
 	id := core.NewIdentify()
 	err := id.MatterWrite(context.Background(), 0x0001 /* IdentifyType, read-only */, uint8(0))
-	if spec.StatusOf(err) != im.StatusUnsupportedWrite {
-		t.Fatalf("read-only IdentifyType write: status %v (%v), want %v", spec.StatusOf(err), err, im.StatusUnsupportedWrite)
+	if specserver.StatusOf(err) != im.StatusUnsupportedWrite {
+		t.Fatalf("read-only IdentifyType write: status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusUnsupportedWrite)
 	}
 }
 

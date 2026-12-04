@@ -51,7 +51,7 @@ func decodeRequest(t *testing.T, clusterID, cmdID uint32, req spec.Encodable) (a
 // commands are held to the schema as every command is.
 func TestRequestCheckParityMatterJS(t *testing.T) {
 	t.Parallel()
-	status := spec.StatusOf
+	status := specserver.StatusOf
 
 	// A server held to the model: OnOff's OnTime "max 65534".
 	if _, err := decodeRequest(t, onoffdef.ClusterID, onoffdef.CmdOnWithTimedOff, onoffdef.OnWithTimedOffRequest{OnTime: 65535}); status(err) != im.StatusConstraintError {
@@ -141,8 +141,8 @@ func assertInvalidCommand(t *testing.T, kinds []refusalKind) {
 	for _, c := range kinds {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
-			if _, err := decodeRequest(t, lockdef.ClusterID, c.cmd, c.req); spec.StatusOf(err) != im.StatusInvalidCommand {
-				t.Errorf("%v (status %v), want INVALID_COMMAND", err, spec.StatusOf(err))
+			if _, err := decodeRequest(t, lockdef.ClusterID, c.cmd, c.req); specserver.StatusOf(err) != im.StatusInvalidCommand {
+				t.Errorf("%v (status %v), want INVALID_COMMAND", err, specserver.StatusOf(err))
 			}
 		})
 	}
@@ -284,7 +284,7 @@ func TestRelaxedAttributeIsHeldToItsWidth(t *testing.T) {
 	if _, err := inst.ValidateWrite(lwc.AttrNumberOfRinses, uint64(4), nil); err != nil {
 		t.Errorf("NumberOfRinses 4: %v, want it to reach the server", err)
 	}
-	if _, err := inst.ValidateWrite(lwc.AttrNumberOfRinses, uint64(256), nil); spec.StatusOf(err) != im.StatusConstraintError {
+	if _, err := inst.ValidateWrite(lwc.AttrNumberOfRinses, uint64(256), nil); specserver.StatusOf(err) != im.StatusConstraintError {
 		t.Errorf("NumberOfRinses 256: %v, want CONSTRAINT_ERROR", err)
 	}
 }

@@ -15,7 +15,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/core"
-	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
@@ -327,8 +327,8 @@ func TestBasicInfo_WriteNodeLabelTooLong(t *testing.T) {
 	b := newValidBasicInfo(t)
 	long := strings.Repeat("x", 33)
 	err := b.MatterWrite(context.Background(), 0x0005, long)
-	if spec.StatusOf(err) != im.StatusConstraintError {
-		t.Fatalf("NodeLabel > 32 bytes: status %v (%v), want %v", spec.StatusOf(err), err, im.StatusConstraintError)
+	if specserver.StatusOf(err) != im.StatusConstraintError {
+		t.Fatalf("NodeLabel > 32 bytes: status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusConstraintError)
 	}
 }
 
@@ -336,8 +336,8 @@ func TestBasicInfo_WriteNodeLabelWrongType(t *testing.T) {
 	t.Parallel()
 	b := newValidBasicInfo(t)
 	err := b.MatterWrite(context.Background(), 0x0005, 42)
-	if spec.StatusOf(err) != im.StatusConstraintError {
-		t.Fatalf("NodeLabel of the wrong type: status %v (%v), want %v", spec.StatusOf(err), err, im.StatusConstraintError)
+	if specserver.StatusOf(err) != im.StatusConstraintError {
+		t.Fatalf("NodeLabel of the wrong type: status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusConstraintError)
 	}
 }
 
@@ -359,8 +359,8 @@ func TestBasicInfo_WriteLocationWrongLength(t *testing.T) {
 	b := newValidBasicInfo(t)
 	for _, s := range []string{"", "D", "DEU", "DEUU"} {
 		err := b.MatterWrite(context.Background(), 0x0006, s)
-		if spec.StatusOf(err) != im.StatusConstraintError {
-			t.Errorf("Location=%q (len=%d): status %v (%v), want %v", s, len(s), spec.StatusOf(err), err, im.StatusConstraintError)
+		if specserver.StatusOf(err) != im.StatusConstraintError {
+			t.Errorf("Location=%q (len=%d): status %v (%v), want %v", s, len(s), specserver.StatusOf(err), err, im.StatusConstraintError)
 		}
 	}
 }
@@ -371,8 +371,8 @@ func TestBasicInfo_WriteReadOnlyAttrReturnsErrBasicInfoUnknown(t *testing.T) {
 	ctx := context.Background()
 	// VendorID (0x0002) is read-only.
 	err := b.MatterWrite(ctx, 0x0002, uint16(0x9999))
-	if spec.StatusOf(err) != im.StatusUnsupportedWrite {
-		t.Fatalf("read-only VendorID: status %v (%v), want %v", spec.StatusOf(err), err, im.StatusUnsupportedWrite)
+	if specserver.StatusOf(err) != im.StatusUnsupportedWrite {
+		t.Fatalf("read-only VendorID: status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusUnsupportedWrite)
 	}
 	// errBasicInfoUnknown is unexported; verify the error chain contains a non-nil wrapped err.
 	// We can only check that errors.Is doesn't panic and that err is non-nil (already checked).
@@ -383,8 +383,8 @@ func TestBasicInfo_WriteReadOnlyAttrSentinelViaIs(t *testing.T) {
 	t.Parallel()
 	b := newValidBasicInfo(t)
 	err := b.MatterWrite(context.Background(), 0x0004, uint16(1))
-	if spec.StatusOf(err) != im.StatusUnsupportedWrite {
-		t.Fatalf("read-only ProductID: status %v (%v), want %v", spec.StatusOf(err), err, im.StatusUnsupportedWrite)
+	if specserver.StatusOf(err) != im.StatusUnsupportedWrite {
+		t.Fatalf("read-only ProductID: status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusUnsupportedWrite)
 	}
 	// errBasicInfoUnknown is unexported, but we can check it is wrapped via errors.Unwrap.
 	unwrapped := errors.Unwrap(err)
@@ -467,8 +467,8 @@ func TestBasicInfo_InvokeReturnsError(t *testing.T) {
 	ctx := context.Background()
 	for _, cmdID := range []uint32{0x00, 0x01, 0xFF} {
 		_, err := b.MatterInvoke(ctx, cmdID, nil)
-		if spec.StatusOf(err) != im.StatusUnsupportedCommand {
-			t.Errorf("MatterInvoke(0x%02X): status %v (%v), want %v", cmdID, spec.StatusOf(err), err, im.StatusUnsupportedCommand)
+		if specserver.StatusOf(err) != im.StatusUnsupportedCommand {
+			t.Errorf("MatterInvoke(0x%02X): status %v (%v), want %v", cmdID, specserver.StatusOf(err), err, im.StatusUnsupportedCommand)
 		}
 	}
 }
@@ -1041,8 +1041,8 @@ func TestBasicInfo_MatterWrite_LocationTypeMismatch(t *testing.T) {
 	bi := newValidBasicInfo(t)
 	const attrLocation = 0x0006
 	err := bi.MatterWrite(context.Background(), attrLocation, uint32(42))
-	if spec.StatusOf(err) != im.StatusConstraintError {
-		t.Fatalf("MatterWrite(Location, uint32): status %v (%v), want %v", spec.StatusOf(err), err, im.StatusConstraintError)
+	if specserver.StatusOf(err) != im.StatusConstraintError {
+		t.Fatalf("MatterWrite(Location, uint32): status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusConstraintError)
 	}
 }
 

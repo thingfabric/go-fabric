@@ -144,7 +144,7 @@ func TestRequestGateReachesEveryServer(t *testing.T) {
 			srv := c.srv()
 			judged, _ := specserver.SplitHandForm(c.fields)
 			err := requestHeld(context.Background(), srv, c.cmd, judged)
-			if got := spec.StatusOf(err); got != c.status {
+			if got := specserver.StatusOf(err); got != c.status {
 				t.Errorf("gate: %v (%v), want %v", got, err, c.status)
 			}
 			warned := strings.Contains(logged.String(), "request validation error")

@@ -7,8 +7,8 @@ import (
 	"context"
 	"testing"
 
-	"thingfabric.dev/go-fabric/cluster/spec"
 	admdef "thingfabric.dev/go-fabric/cluster/spec/administratorcommissioning"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/cluster/wire"
 	"thingfabric.dev/go-fabric/im"
 )
@@ -43,7 +43,7 @@ func TestAdmComm_Basic_OpenBasicWindow_FieldShapes(t *testing.T) {
 	} {
 		ac := newBasicAdmComm()
 		ac.SetController(&fakeWindowController{})
-		if _, err := ac.MatterInvoke(ctx, admCommCmdOpenBasicWindow, fields); spec.StatusOf(err) != im.StatusInvalidCommand {
+		if _, err := ac.MatterInvoke(ctx, admCommCmdOpenBasicWindow, fields); specserver.StatusOf(err) != im.StatusInvalidCommand {
 			t.Errorf("%s: %v, want InvalidCommand", name, err)
 		}
 	}

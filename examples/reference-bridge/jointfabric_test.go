@@ -12,8 +12,8 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/jointfabric"
-	"thingfabric.dev/go-fabric/cluster/spec"
 	jfdsdef "thingfabric.dev/go-fabric/cluster/spec/jointfabricdatastore"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/node"
 	"thingfabric.dev/go-fabric/store"
@@ -136,7 +136,7 @@ func TestJointFabricSimSyncReachesNoNode(t *testing.T) {
 	}
 	invoke := func(cmdID uint32, req any) im.StatusCode {
 		_, err := ds.MatterInvoke(im.WithFabricFilter(ctx, true, 1), cmdID, req)
-		return spec.StatusOf(err)
+		return specserver.StatusOf(err)
 	}
 	if s := invoke(jfdsdef.CmdAddPendingNode, jfdsdef.AddPendingNodeRequest{NodeId: 7, FriendlyName: "member"}); s != im.StatusSuccess {
 		t.Fatalf("AddPendingNode: %v", s)

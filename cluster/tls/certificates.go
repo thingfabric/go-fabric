@@ -930,10 +930,10 @@ func (c *CertificateManagement) MatterInvoke(ctx context.Context, cmdID uint32, 
 }
 
 // portError is a port's refusal: its status when it names one by type
-// ([spec.CarriesStatus] — a host's contract.StatusError or an
+// ([specserver.CarriesStatus] — a host's contract.StatusError or an
 // im.StatusCodeError), FAILURE otherwise.
 func portError(what string, err error) error {
-	if spec.CarriesStatus(err) {
+	if specserver.CarriesStatus(err) {
 		return err
 	}
 	return spec.Errorf(im.StatusFailure, "tls: %s refused: %v", what, err)

@@ -14,6 +14,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/energy"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	dem "thingfabric.dev/go-fabric/cluster/spec/deviceenergymanagement"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
 )
@@ -228,7 +229,7 @@ func TestDEMPowerAdjustLifecycle(t *testing.T) {
 		// A refusal that names its status — a host's contract.StatusError
 		// — answers it (docs/guides/ports.md; review II R2-P0-err-D01).
 		host.fail = contract.StatusError{Status: uint8(im.StatusBusy), Message: "defrosting"}
-		if err := demInvoke(srv, dem.CmdPowerAdjustRequest, req); spec.StatusOf(err) != im.StatusBusy {
+		if err := demInvoke(srv, dem.CmdPowerAdjustRequest, req); specserver.StatusOf(err) != im.StatusBusy {
 			t.Errorf("PowerAdjustRequest refused with a host status answered %v, want BUSY", err)
 		}
 		if srv.EsaState() != energy.EsaStateOnline {
