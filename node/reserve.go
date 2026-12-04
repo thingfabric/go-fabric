@@ -902,7 +902,7 @@ func (a *Aggregator) holdBack(keys []heldKey) (restore func() bool) {
 			continue
 		}
 		held = append(held, heldEndpoint{scope: hk.scope, key: hk.key, at: i, ep: part.eps[i], detach: a.detach[hk.key]})
-		part.eps = slices.Delete(part.eps, i, i+1)
+		a.deleteLocked(part, i)
 	}
 	a.mu.Unlock()
 	if len(held) == 0 {
@@ -926,6 +926,7 @@ func (a *Aggregator) holdBack(keys []heldKey) (restore func() bool) {
 				continue
 			}
 			part.eps = slices.Insert(part.eps, min(h.at, len(part.eps)), h.ep)
+			a.dropIndexLocked()
 			put = true
 		}
 		a.mu.Unlock()

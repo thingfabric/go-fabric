@@ -44,7 +44,9 @@ FUZZ_TIMEOUT ?= 120s
 # benchmark still builds, still finds its fixture and still completes — a
 # benchmark nobody runs rots exactly like a test nobody runs, except that it
 # fails silently at the moment somebody finally needs a number from it.
-BENCHTIME        ?= 1s
+# The smoke runs in -short mode: a benchmark of a size sweep runs its
+# small sizes only (node's BenchmarkAggregatorBatchDeclare).
+BENCHTIME       ?= 1s
 BENCH_SMOKE_TIME ?= 10x
 
 # Where `make cover` / `make cover-check` leave the per-package coverage
@@ -178,8 +180,8 @@ bench: ## run every benchmark at $(BENCHTIME)
 	$(GO) test -run '^$$' -bench . -benchtime $(BENCHTIME) ./...
 
 .PHONY: bench-smoke
-bench-smoke: ## run every benchmark for $(BENCH_SMOKE_TIME) iterations — a build-and-run check, not a measurement
-	$(GO) test -run '^$$' -bench . -benchtime $(BENCH_SMOKE_TIME) ./...
+bench-smoke: ## run every benchmark for $(BENCH_SMOKE_TIME) iterations in -short mode — a build-and-run check, not a measurement
+	$(GO) test -short -run '^$$' -bench . -benchtime $(BENCH_SMOKE_TIME) ./...
 
 .PHONY: fuzz
 fuzz: ## run every fuzz target for $(FUZZTIME) executions as a smoke test
