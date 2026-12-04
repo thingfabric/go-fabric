@@ -5,6 +5,7 @@ package handshake
 
 import (
 	"bytes"
+	"context"
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
@@ -53,7 +54,7 @@ func TestWarnNonCanonicalPeerNOCSerial(t *testing.T) {
 			t.Parallel()
 			var buf bytes.Buffer
 			cc := &caseClient{peer: 0x42, log: slog.New(slog.NewTextHandler(&buf, nil))}
-			cc.warnNonCanonicalSerial(tc.noc)
+			cc.warnNonCanonicalSerial(context.Background(), tc.noc)
 			out := buf.String()
 			if got := strings.Contains(out, "matter.controller.case.peer_noc_serial_not_canonical"); got != tc.warn {
 				t.Fatalf("warned = %v, want %v: %q", got, tc.warn, out)
@@ -95,7 +96,7 @@ func TestWarnNonCanonicalPeerNOCSerialOnce(t *testing.T) {
 	logAt := func(peer uint64) string {
 		var buf bytes.Buffer
 		cc := &caseClient{peer: peer, log: slog.New(slog.NewTextHandler(&buf, &slog.HandlerOptions{Level: slog.LevelDebug}))}
-		cc.warnNonCanonicalSerial(legacy)
+		cc.warnNonCanonicalSerial(context.Background(), legacy)
 		return buf.String()
 	}
 	const event = "matter.controller.case.peer_noc_serial_not_canonical"

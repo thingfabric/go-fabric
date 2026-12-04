@@ -190,7 +190,7 @@ import (
 // Issue 682 removes the deprecated surface and the citations on it: 411;
 // its follow-up re-cuts secure/operational's peer-loss parity comments to
 // db91886c: 408.
-const citecheckDriftRatchet = 408
+const citecheckDriftRatchet = 406
 
 // citecheckOffPinRatchet is the number of line citations checked at a
 // matter.js commit other than the pin: their sentence names that commit

@@ -300,7 +300,7 @@ func (c *caseClient) full(ctx context.Context, init *sigma.Initiator, sessionID 
 	// The keys are final once Sigma2 is processed
 	// (secure/sigma/initiator.go processSigma2 ends in the finished state).
 	res, _ := init.Result()
-	c.warnNonCanonicalSerial(res.PeerNOC)
+	c.warnNonCanonicalSerial(ctx, res.PeerNOC)
 	// The peer's CATs from its NOC are the session's (CaseClient.ts:285,
 	// :355 at db021da0); a configured set is not applied (:396-404).
 	cats := res.PeerCATs
@@ -375,7 +375,7 @@ func ptr[T any](v T) *T { return &v }
 // given once per node id and serial per process ([peerSerialWarnings]);
 // repeats are logged at Debug.
 // BD-Matter-CertSerialIsDERIntegerContent.
-func (c *caseClient) warnNonCanonicalSerial(noc []byte) {
+func (c *caseClient) warnNonCanonicalSerial(ctx context.Context, noc []byte) {
 	if len(noc) == 0 {
 		return
 	}
@@ -388,7 +388,7 @@ func (c *caseClient) warnNonCanonicalSerial(noc []byte) {
 	if peerSerialWarnings.first(c.peer, serial) {
 		level = slog.LevelWarn
 	}
-	c.log.Log(context.Background(), level, "matter.controller.case.peer_noc_serial_not_canonical",
+	c.log.Log(ctx, level, "matter.controller.case.peer_noc_serial_not_canonical",
 		slog.Uint64("node_id", c.peer),
 		slog.String("serial", serial),
 		slog.String("action", "re-issue the node's NOC (UpdateOperationalCertificate); CHIP-SDK nodes reject this one"))
