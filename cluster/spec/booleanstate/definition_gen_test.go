@@ -107,8 +107,7 @@ func TestTypedServer(t *testing.T) {
 		t.Error(err)
 	}
 	bare := Wrap(struct{ contract.ClusterServer }{srv}) // no EmitEvent
-	_ = s.EmitStateChange(0, StateChangeEvent{})        // not in the empty definition's EventList: refused
-	_ = s.RecordStateChange(StateChangeEvent{})         // the same, through EmitEvent
+	_ = s.RecordStateChange(StateChangeEvent{})         // not in the empty definition's EventList: refused
 	if err := bare.RecordStateChange(StateChangeEvent{}); err != spec.ErrNoEvents {
 		t.Errorf("RecordStateChange on a server without EmitEvent: %v", err)
 	}

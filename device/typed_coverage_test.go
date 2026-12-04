@@ -33,7 +33,7 @@ func hostServerOf(id uint32) contract.ClusterServer { return bareServer{id: id} 
 func TestRootNodeAccessorsWrapTheMountedServers(t *testing.T) {
 	t.Parallel()
 
-	root, err := NewRootNode(testOptions("root"),
+	root, err := newRootNode(testOptions("root"),
 		bidef.Declare{HostServer: hostServerOf(bidef.ClusterID)},
 		gcdef.Declare{HostServer: hostServerOf(gcdef.ClusterID)},
 		gddef.Declare{HostServer: hostServerOf(gddef.ClusterID)},
@@ -43,7 +43,7 @@ func TestRootNodeAccessorsWrapTheMountedServers(t *testing.T) {
 		mountServer(hostServerOf(groupKeyManagementID)),
 	)
 	if err != nil {
-		t.Fatalf("NewRootNode: %v", err)
+		t.Fatalf("newRootNode: %v", err)
 	}
 	if root.Type().ID != RootNodeID {
 		t.Errorf("type %v", root.Type().Name)

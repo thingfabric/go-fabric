@@ -145,9 +145,8 @@ func TestTypedServer(t *testing.T) {
 	if err := s.HandleGroupcastTesting(func(context.Context, GroupcastTestingRequest) (struct{}, error) { return struct{}{}, nil }); err == nil {
 		t.Error("HandleGroupcastTesting: a command the server does not accept was registered")
 	}
-	bare := Wrap(struct{ contract.ClusterServer }{srv})    // no EmitEvent
-	_ = s.EmitGroupcastTesting(0, GroupcastTestingEvent{}) // not in the empty definition's EventList: refused
-	_ = s.RecordGroupcastTesting(GroupcastTestingEvent{})  // the same, through EmitEvent
+	bare := Wrap(struct{ contract.ClusterServer }{srv})   // no EmitEvent
+	_ = s.RecordGroupcastTesting(GroupcastTestingEvent{}) // not in the empty definition's EventList: refused
 	if err := bare.RecordGroupcastTesting(GroupcastTestingEvent{}); err != spec.ErrNoEvents {
 		t.Errorf("RecordGroupcastTesting on a server without EmitEvent: %v", err)
 	}

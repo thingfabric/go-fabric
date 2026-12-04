@@ -235,7 +235,7 @@ func (s *Server) OnChangedAsync(fn func(state State, change contract.Change)) (u
 }
 
 // OnWrite installs fn as the host's veto of a controller's write
-// (spec.ServerConfig.BeforeWrite): next is the state with the written
+// (spec.Server.SetBeforeWrite): next is the state with the written
 // value in place, attrID the attribute written. It runs behind the
 // server's own rules and its comparison with the held value, so a
 // write of the held value never reaches it. An error refuses the
@@ -275,95 +275,51 @@ func (s *Server) HandlePayloadTestRequest(fn func(ctx context.Context, req Paylo
 }
 
 // RecordHardwareFaultChange records the HardwareFaultChange event on the endpoint the server is mounted
-// on, through its EmitEvent (spec.Server.EmitEvent):
+// on, through its EmitEvent (spec.EventEmitting):
 // spec.ErrNotMounted before the server knows its endpoint,
 // spec.ErrNoEvents for a server without EmitEvent.
 func (s *Server) RecordHardwareFaultChange(data HardwareFaultChangeEvent) error {
-	em, ok := s.Underlying().(interface {
-		EmitEvent(eventID uint32, data any) error
-	})
+	em, ok := s.Underlying().(spec.EventEmitting)
 	if !ok {
 		return spec.ErrNoEvents
 	}
 	return em.EmitEvent(EventHardwareFaultChange, data)
 }
 
-// EmitHardwareFaultChange emits the HardwareFaultChange event on endpoint through the server's Emit;
-// spec.ErrNoEvents for a server without one.
-//
-// Deprecated: use RecordHardwareFaultChange, which emits on the endpoint the server is
-// mounted on instead of one its caller names. Removable in v0.25.0.
-func (s *Server) EmitHardwareFaultChange(endpoint uint16, data HardwareFaultChangeEvent) error {
-	return spec.EmitOn(s.Underlying(), endpoint, EventHardwareFaultChange, data) //nolint:staticcheck // the deprecated typed emit keeps its behaviour
-}
-
 // RecordRadioFaultChange records the RadioFaultChange event on the endpoint the server is mounted
-// on, through its EmitEvent (spec.Server.EmitEvent):
+// on, through its EmitEvent (spec.EventEmitting):
 // spec.ErrNotMounted before the server knows its endpoint,
 // spec.ErrNoEvents for a server without EmitEvent.
 func (s *Server) RecordRadioFaultChange(data RadioFaultChangeEvent) error {
-	em, ok := s.Underlying().(interface {
-		EmitEvent(eventID uint32, data any) error
-	})
+	em, ok := s.Underlying().(spec.EventEmitting)
 	if !ok {
 		return spec.ErrNoEvents
 	}
 	return em.EmitEvent(EventRadioFaultChange, data)
 }
 
-// EmitRadioFaultChange emits the RadioFaultChange event on endpoint through the server's Emit;
-// spec.ErrNoEvents for a server without one.
-//
-// Deprecated: use RecordRadioFaultChange, which emits on the endpoint the server is
-// mounted on instead of one its caller names. Removable in v0.25.0.
-func (s *Server) EmitRadioFaultChange(endpoint uint16, data RadioFaultChangeEvent) error {
-	return spec.EmitOn(s.Underlying(), endpoint, EventRadioFaultChange, data) //nolint:staticcheck // the deprecated typed emit keeps its behaviour
-}
-
 // RecordNetworkFaultChange records the NetworkFaultChange event on the endpoint the server is mounted
-// on, through its EmitEvent (spec.Server.EmitEvent):
+// on, through its EmitEvent (spec.EventEmitting):
 // spec.ErrNotMounted before the server knows its endpoint,
 // spec.ErrNoEvents for a server without EmitEvent.
 func (s *Server) RecordNetworkFaultChange(data NetworkFaultChangeEvent) error {
-	em, ok := s.Underlying().(interface {
-		EmitEvent(eventID uint32, data any) error
-	})
+	em, ok := s.Underlying().(spec.EventEmitting)
 	if !ok {
 		return spec.ErrNoEvents
 	}
 	return em.EmitEvent(EventNetworkFaultChange, data)
 }
 
-// EmitNetworkFaultChange emits the NetworkFaultChange event on endpoint through the server's Emit;
-// spec.ErrNoEvents for a server without one.
-//
-// Deprecated: use RecordNetworkFaultChange, which emits on the endpoint the server is
-// mounted on instead of one its caller names. Removable in v0.25.0.
-func (s *Server) EmitNetworkFaultChange(endpoint uint16, data NetworkFaultChangeEvent) error {
-	return spec.EmitOn(s.Underlying(), endpoint, EventNetworkFaultChange, data) //nolint:staticcheck // the deprecated typed emit keeps its behaviour
-}
-
 // RecordBootReason records the BootReason event on the endpoint the server is mounted
-// on, through its EmitEvent (spec.Server.EmitEvent):
+// on, through its EmitEvent (spec.EventEmitting):
 // spec.ErrNotMounted before the server knows its endpoint,
 // spec.ErrNoEvents for a server without EmitEvent.
 func (s *Server) RecordBootReason(data BootReasonEvent) error {
-	em, ok := s.Underlying().(interface {
-		EmitEvent(eventID uint32, data any) error
-	})
+	em, ok := s.Underlying().(spec.EventEmitting)
 	if !ok {
 		return spec.ErrNoEvents
 	}
 	return em.EmitEvent(EventBootReason, data)
-}
-
-// EmitBootReason emits the BootReason event on endpoint through the server's Emit;
-// spec.ErrNoEvents for a server without one.
-//
-// Deprecated: use RecordBootReason, which emits on the endpoint the server is
-// mounted on instead of one its caller names. Removable in v0.25.0.
-func (s *Server) EmitBootReason(endpoint uint16, data BootReasonEvent) error {
-	return spec.EmitOn(s.Underlying(), endpoint, EventBootReason, data) //nolint:staticcheck // the deprecated typed emit keeps its behaviour
 }
 
 // Declare is the declaration of the GeneralDiagnostics cluster on a device:

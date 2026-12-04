@@ -129,18 +129,15 @@ func TestTypedServer(t *testing.T) {
 		t.Error("HandleCancelMessagesRequest: a command the server does not accept was registered")
 	}
 	bare := Wrap(struct{ contract.ClusterServer }{srv}) // no EmitEvent
-	_ = s.EmitMessageQueued(0, MessageQueuedEvent{})    // not in the empty definition's EventList: refused
-	_ = s.RecordMessageQueued(MessageQueuedEvent{})     // the same, through EmitEvent
+	_ = s.RecordMessageQueued(MessageQueuedEvent{})     // not in the empty definition's EventList: refused
 	if err := bare.RecordMessageQueued(MessageQueuedEvent{}); err != spec.ErrNoEvents {
 		t.Errorf("RecordMessageQueued on a server without EmitEvent: %v", err)
 	}
-	_ = s.EmitMessagePresented(0, MessagePresentedEvent{}) // not in the empty definition's EventList: refused
-	_ = s.RecordMessagePresented(MessagePresentedEvent{})  // the same, through EmitEvent
+	_ = s.RecordMessagePresented(MessagePresentedEvent{}) // not in the empty definition's EventList: refused
 	if err := bare.RecordMessagePresented(MessagePresentedEvent{}); err != spec.ErrNoEvents {
 		t.Errorf("RecordMessagePresented on a server without EmitEvent: %v", err)
 	}
-	_ = s.EmitMessageComplete(0, MessageCompleteEvent{}) // not in the empty definition's EventList: refused
-	_ = s.RecordMessageComplete(MessageCompleteEvent{})  // the same, through EmitEvent
+	_ = s.RecordMessageComplete(MessageCompleteEvent{}) // not in the empty definition's EventList: refused
 	if err := bare.RecordMessageComplete(MessageCompleteEvent{}); err != spec.ErrNoEvents {
 		t.Errorf("RecordMessageComplete on a server without EmitEvent: %v", err)
 	}

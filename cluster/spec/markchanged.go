@@ -69,7 +69,7 @@ func (s *Server) MarkChanged(attrIDs ...uint32) error {
 		}
 	}
 	ids := slices.Compact(slices.Sorted(slices.Values(attrIDs)))
-	notify := func() { s.NotifyFrom(contract.OriginHostSet, ids...) }
+	notify := func() { s.changes.NotifyFrom(contract.OriginHostSet, ids...) }
 	// Inside an open commit — a controller write's veto or Sink — the
 	// change joins that commit as a Set there does ([Server.storeWith]):
 	// the write advances the version once for the union and tells it once

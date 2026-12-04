@@ -38,12 +38,6 @@ const (
 	EventLoggedOut uint32 = 0x00 // critical, O
 )
 
-// Feature is a AccountLogin FeatureMap bit.
-//
-// Deprecated: the AccountLogin cluster has no features, so no value has this
-// type and nothing takes one. No replacement. Removable in v0.28.0.
-type Feature uint32
-
 // GetSetupPinRequest is the GetSetupPin command payload.
 type GetSetupPinRequest struct {
 	TempAccountIdentifier string // 0: string, M, 16 to 100

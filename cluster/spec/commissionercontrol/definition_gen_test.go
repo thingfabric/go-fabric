@@ -27,7 +27,7 @@ func TestDefinitionMatchesSnapshot(t *testing.T) {
 // against the definition and the datatype descriptors.
 func TestConstantsMatchTheDefinition(t *testing.T) {
 	t.Parallel()
-	spectest.CheckFeatures[Feature](t, Definition)
+	spectest.CheckFeatures[uint32](t, Definition)
 	spectest.CheckBitmap[SupportedDeviceCategoryBitmap](t, SupportedDeviceCategoryBitmapDef, SupportedDeviceCategoryFabricSynchronization)
 	spectest.CheckEnum[Status](t, StatusDef, StatusSuccess, StatusFailure, StatusInvalidSubscription, StatusUnsupportedAccess, StatusUnsupportedEndpoint, StatusInvalidAction, StatusUnsupportedCommand, StatusInvalidCommand, StatusUnsupportedAttribute, StatusConstraintError, StatusUnsupportedWrite, StatusResourceExhausted, StatusNotFound, StatusInvalidDataType, StatusUnsupportedRead, StatusDataVersionMismatch, StatusTimeout, StatusUnsupportedNode, StatusBusy, StatusAccessRestricted, StatusUnsupportedCluster, StatusNeedsTimedInteraction, StatusUnsupportedEvent, StatusPathsExhausted, StatusTimedRequestMismatch, StatusFailsafeRequired, StatusInvalidInState, StatusNoCommandResponse, StatusTermsAndConditionsChanged, StatusMaintenanceRequired, StatusDynamicConstraintError, StatusAlreadyExists, StatusInvalidTransportType)
 }
@@ -121,9 +121,8 @@ func TestTypedServer(t *testing.T) {
 	}); err == nil {
 		t.Error("HandleCommissionNode: a command the server does not accept was registered")
 	}
-	bare := Wrap(struct{ contract.ClusterServer }{srv})                        // no EmitEvent
-	_ = s.EmitCommissioningRequestResult(0, CommissioningRequestResultEvent{}) // not in the empty definition's EventList: refused
-	_ = s.RecordCommissioningRequestResult(CommissioningRequestResultEvent{})  // the same, through EmitEvent
+	bare := Wrap(struct{ contract.ClusterServer }{srv})                       // no EmitEvent
+	_ = s.RecordCommissioningRequestResult(CommissioningRequestResultEvent{}) // not in the empty definition's EventList: refused
 	if err := bare.RecordCommissioningRequestResult(CommissioningRequestResultEvent{}); err != spec.ErrNoEvents {
 		t.Errorf("RecordCommissioningRequestResult on a server without EmitEvent: %v", err)
 	}

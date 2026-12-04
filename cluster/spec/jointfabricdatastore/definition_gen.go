@@ -67,12 +67,6 @@ const (
 	CmdRemoveAclFromNode                uint32 = 0x13 // request → status, M
 )
 
-// Feature is a JointFabricDatastore FeatureMap bit.
-//
-// Deprecated: the JointFabricDatastore cluster has no features, so no value has this
-// type and nothing takes one. No replacement. Removable in v0.28.0.
-type Feature uint32
-
 // DatastoreAccessControlEntryAuthModeEnum is the DatastoreAccessControlEntryAuthModeEnum enum8.
 type DatastoreAccessControlEntryAuthModeEnum uint8
 

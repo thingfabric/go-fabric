@@ -27,7 +27,7 @@ func TestDefinitionMatchesSnapshot(t *testing.T) {
 // against the definition and the datatype descriptors.
 func TestConstantsMatchTheDefinition(t *testing.T) {
 	t.Parallel()
-	spectest.CheckFeatures[Feature](t, Definition)
+	spectest.CheckFeatures[uint32](t, Definition)
 	spectest.CheckEnum[AnnouncementReasonEnum](t, AnnouncementReasonEnumDef, AnnouncementReasonSimpleAnnouncement, AnnouncementReasonUpdateAvailable, AnnouncementReasonUrgentUpdateAvailable)
 	spectest.CheckEnum[ChangeReasonEnum](t, ChangeReasonEnumDef, ChangeReasonUnknown, ChangeReasonSuccess, ChangeReasonFailure, ChangeReasonTimeOut, ChangeReasonDelayByProvider)
 	spectest.CheckEnum[UpdateStateEnum](t, UpdateStateEnumDef, UpdateStateUnknown, UpdateStateIdle, UpdateStateQuerying, UpdateStateDelayedOnQuery, UpdateStateDownloading, UpdateStateApplying, UpdateStateDelayedOnApply, UpdateStateRollingBack, UpdateStateDelayedOnUserConsent)
@@ -123,19 +123,16 @@ func TestTypedServer(t *testing.T) {
 	if err := s.HandleAnnounceOtaProvider(func(context.Context, AnnounceOtaProviderRequest) (struct{}, error) { return struct{}{}, nil }); err == nil {
 		t.Error("HandleAnnounceOtaProvider: a command the server does not accept was registered")
 	}
-	bare := Wrap(struct{ contract.ClusterServer }{srv})  // no EmitEvent
-	_ = s.EmitStateTransition(0, StateTransitionEvent{}) // not in the empty definition's EventList: refused
-	_ = s.RecordStateTransition(StateTransitionEvent{})  // the same, through EmitEvent
+	bare := Wrap(struct{ contract.ClusterServer }{srv}) // no EmitEvent
+	_ = s.RecordStateTransition(StateTransitionEvent{}) // not in the empty definition's EventList: refused
 	if err := bare.RecordStateTransition(StateTransitionEvent{}); err != spec.ErrNoEvents {
 		t.Errorf("RecordStateTransition on a server without EmitEvent: %v", err)
 	}
-	_ = s.EmitVersionApplied(0, VersionAppliedEvent{}) // not in the empty definition's EventList: refused
-	_ = s.RecordVersionApplied(VersionAppliedEvent{})  // the same, through EmitEvent
+	_ = s.RecordVersionApplied(VersionAppliedEvent{}) // not in the empty definition's EventList: refused
 	if err := bare.RecordVersionApplied(VersionAppliedEvent{}); err != spec.ErrNoEvents {
 		t.Errorf("RecordVersionApplied on a server without EmitEvent: %v", err)
 	}
-	_ = s.EmitDownloadError(0, DownloadErrorEvent{}) // not in the empty definition's EventList: refused
-	_ = s.RecordDownloadError(DownloadErrorEvent{})  // the same, through EmitEvent
+	_ = s.RecordDownloadError(DownloadErrorEvent{}) // not in the empty definition's EventList: refused
 	if err := bare.RecordDownloadError(DownloadErrorEvent{}); err != spec.ErrNoEvents {
 		t.Errorf("RecordDownloadError on a server without EmitEvent: %v", err)
 	}

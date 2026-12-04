@@ -135,14 +135,12 @@ func TestTypedServer(t *testing.T) {
 	if err := s.OnWrite(func(context.Context, State, uint32) error { return nil }); err != nil {
 		t.Error(err)
 	}
-	bare := Wrap(struct{ contract.ClusterServer }{srv})                    // no EmitEvent
-	_ = s.EmitCumulativeEnergyMeasured(0, CumulativeEnergyMeasuredEvent{}) // not in the empty definition's EventList: refused
-	_ = s.RecordCumulativeEnergyMeasured(CumulativeEnergyMeasuredEvent{})  // the same, through EmitEvent
+	bare := Wrap(struct{ contract.ClusterServer }{srv})                   // no EmitEvent
+	_ = s.RecordCumulativeEnergyMeasured(CumulativeEnergyMeasuredEvent{}) // not in the empty definition's EventList: refused
 	if err := bare.RecordCumulativeEnergyMeasured(CumulativeEnergyMeasuredEvent{}); err != spec.ErrNoEvents {
 		t.Errorf("RecordCumulativeEnergyMeasured on a server without EmitEvent: %v", err)
 	}
-	_ = s.EmitPeriodicEnergyMeasured(0, PeriodicEnergyMeasuredEvent{}) // not in the empty definition's EventList: refused
-	_ = s.RecordPeriodicEnergyMeasured(PeriodicEnergyMeasuredEvent{})  // the same, through EmitEvent
+	_ = s.RecordPeriodicEnergyMeasured(PeriodicEnergyMeasuredEvent{}) // not in the empty definition's EventList: refused
 	if err := bare.RecordPeriodicEnergyMeasured(PeriodicEnergyMeasuredEvent{}); err != spec.ErrNoEvents {
 		t.Errorf("RecordPeriodicEnergyMeasured on a server without EmitEvent: %v", err)
 	}

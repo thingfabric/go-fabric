@@ -977,7 +977,7 @@ Conditions: ElectricalEnergy.
 
 ## RootNode
 
-`device.NewRootNode` · id `0x0016` · revision 5 · node · matter.js `packages/node/src/endpoints/root.ts`
+`device.RootNodeType` · id `0x0016` · revision 5 · node · matter.js `packages/node/src/endpoints/root.ts`
 
 Conditions: CustomNetworkConfig, ManagedAclAllowed, TimeSyncCond, TimeSyncWithClientCond, TimeSyncWithNtpcCond, TimeSyncWithTzCond, TlsCertificatesCond, TlsClientCond, PowerSourceCond, AclExtensionCond, GroupcastListenerCond, GroupcastSenderCond.
 

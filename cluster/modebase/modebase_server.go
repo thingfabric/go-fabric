@@ -448,20 +448,6 @@ func checkDeviceEnergyManagement(modes []ModeOption) error {
 type Server struct {
 	cluster.AttributeChanges
 	spec.SelfHeld
-	// Hooks is the command path the server had before decision 154, kept
-	// for the deprecation window: the server binds it to its instance and
-	// mirrors into it every host handler ([Server.Handle]), write veto
-	// ([Server.SetBeforeWrite]), endpoint and emitter, so its promoted
-	// methods behave as before. MatterInvoke runs through [spec.InvokeHeld];
-	// a handler registered on the field itself (srv.Hooks.Handle) answers
-	// ChangeToMode when Handle registered none (decision 177).
-	//
-	// Deprecated: the command path is [spec.SelfHeld] with
-	// [spec.InvokeHeld] (decision 154): register a host handler with
-	// [Server.Handle] and invoke with [Server.MatterInvoke]. Removable in
-	// v0.25.0.
-	spec.Hooks //nolint:staticcheck // the deprecated field kept for its window
-
 	k        kind
 	inst     *spec.Instance
 	srv      *spec.Server

@@ -118,9 +118,8 @@ func TestTypedServer(t *testing.T) {
 	if err := s.OnWrite(func(context.Context, State, uint32) error { return nil }); err != nil {
 		t.Error(err)
 	}
-	bare := Wrap(struct{ contract.ClusterServer }{srv})                    // no EmitEvent
-	_ = s.EmitCurrentConditionsChanged(0, CurrentConditionsChangedEvent{}) // not in the empty definition's EventList: refused
-	_ = s.RecordCurrentConditionsChanged(CurrentConditionsChangedEvent{})  // the same, through EmitEvent
+	bare := Wrap(struct{ contract.ClusterServer }{srv})                   // no EmitEvent
+	_ = s.RecordCurrentConditionsChanged(CurrentConditionsChangedEvent{}) // not in the empty definition's EventList: refused
 	if err := bare.RecordCurrentConditionsChanged(CurrentConditionsChangedEvent{}); err != spec.ErrNoEvents {
 		t.Errorf("RecordCurrentConditionsChanged on a server without EmitEvent: %v", err)
 	}

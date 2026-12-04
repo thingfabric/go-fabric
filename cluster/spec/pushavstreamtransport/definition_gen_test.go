@@ -181,14 +181,12 @@ func TestTypedServer(t *testing.T) {
 	}); err == nil {
 		t.Error("HandleFindTransport: a command the server does not accept was registered")
 	}
-	bare := Wrap(struct{ contract.ClusterServer }{srv})        // no EmitEvent
-	_ = s.EmitPushTransportBegin(0, PushTransportBeginEvent{}) // not in the empty definition's EventList: refused
-	_ = s.RecordPushTransportBegin(PushTransportBeginEvent{})  // the same, through EmitEvent
+	bare := Wrap(struct{ contract.ClusterServer }{srv})       // no EmitEvent
+	_ = s.RecordPushTransportBegin(PushTransportBeginEvent{}) // not in the empty definition's EventList: refused
 	if err := bare.RecordPushTransportBegin(PushTransportBeginEvent{}); err != spec.ErrNoEvents {
 		t.Errorf("RecordPushTransportBegin on a server without EmitEvent: %v", err)
 	}
-	_ = s.EmitPushTransportEnd(0, PushTransportEndEvent{}) // not in the empty definition's EventList: refused
-	_ = s.RecordPushTransportEnd(PushTransportEndEvent{})  // the same, through EmitEvent
+	_ = s.RecordPushTransportEnd(PushTransportEndEvent{}) // not in the empty definition's EventList: refused
 	if err := bare.RecordPushTransportEnd(PushTransportEndEvent{}); err != spec.ErrNoEvents {
 		t.Errorf("RecordPushTransportEnd on a server without EmitEvent: %v", err)
 	}

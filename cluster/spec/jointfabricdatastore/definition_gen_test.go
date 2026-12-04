@@ -27,7 +27,7 @@ func TestDefinitionMatchesSnapshot(t *testing.T) {
 // against the definition and the datatype descriptors.
 func TestConstantsMatchTheDefinition(t *testing.T) {
 	t.Parallel()
-	spectest.CheckFeatures[Feature](t, Definition)
+	spectest.CheckFeatures[uint32](t, Definition)
 	spectest.CheckEnum[DatastoreAccessControlEntryAuthModeEnum](t, DatastoreAccessControlEntryAuthModeEnumDef, DatastoreAccessControlEntryAuthModePase, DatastoreAccessControlEntryAuthModeCase, DatastoreAccessControlEntryAuthModeGroup)
 	spectest.CheckEnum[DatastoreAccessControlEntryPrivilegeEnum](t, DatastoreAccessControlEntryPrivilegeEnumDef, DatastoreAccessControlEntryPrivilegeView, DatastoreAccessControlEntryPrivilegeOperate, DatastoreAccessControlEntryPrivilegeManage, DatastoreAccessControlEntryPrivilegeAdminister)
 	spectest.CheckEnum[DatastoreStateEnum](t, DatastoreStateEnumDef, DatastoreStatePending, DatastoreStateCommitted, DatastoreStateDeletePending, DatastoreStateCommitFailed)

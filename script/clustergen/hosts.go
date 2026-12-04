@@ -12,7 +12,7 @@ import "slices"
 // the ports, so that every cluster whose kit server has some gets a Host
 // interface in its <cluster>def package and a Server.Host accessor, and
 // the kit server implements the interface. What Set, Get, OnChanged,
-// OnWrite, MarkChanged, Handle<Command> and Emit<Event> already reach
+// OnWrite, MarkChanged, Handle<Command> and Record<Event> already reach
 // stays out, as does the bridge's wiring (SetEndpoint). A Host may embed
 // a contract interface the kit server implements for host inputs (the
 // switch's contract.SwitchPositionSink and contract.SwitchEventEmitter):

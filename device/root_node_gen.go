@@ -148,23 +148,6 @@ var typeRootNode = Type{
 // RootNode is an endpoint of the RootNode device type.
 type RootNode struct{ *Device }
 
-// NewRootNode returns a RootNode device: its mandatory server clusters and the
-// optional ones declared, each with its default server or the host's —
-// [FromSpec] with Type RootNodeID (see [New]).
-//
-// Deprecated: the root endpoint is the node's (node.Node.Root), not a
-// device: NewRootNode always refuses, its root clusters have no
-// committed definitions. RootNodeType stays for [Lookup]. Removable in
-// v0.25.0.
-func NewRootNode(opts Options, decls ...Declaration) (*RootNode, error) {
-	d, err := FromSpec(Spec{Type: RootNodeID, Options: opts, Declarations: decls})
-	if d == nil {
-		return nil, err
-	}
-	// A device the specification level withheld comes with its error ([New]).
-	return &RootNode{d}, err
-}
-
 // BasicInformation is the device's typed BasicInformation server; the type mandates it.
 func (d *RootNode) BasicInformation() *basicinformationdef.Server {
 	return basicinformationdef.WrapOn(d.Server(0x0028), d.queue)

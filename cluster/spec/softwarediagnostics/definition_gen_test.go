@@ -124,8 +124,7 @@ func TestTypedServer(t *testing.T) {
 		t.Error("HandleResetWatermarks: a command the server does not accept was registered")
 	}
 	bare := Wrap(struct{ contract.ClusterServer }{srv}) // no EmitEvent
-	_ = s.EmitSoftwareFault(0, SoftwareFaultEvent{})    // not in the empty definition's EventList: refused
-	_ = s.RecordSoftwareFault(SoftwareFaultEvent{})     // the same, through EmitEvent
+	_ = s.RecordSoftwareFault(SoftwareFaultEvent{})     // not in the empty definition's EventList: refused
 	if err := bare.RecordSoftwareFault(SoftwareFaultEvent{}); err != spec.ErrNoEvents {
 		t.Errorf("RecordSoftwareFault on a server without EmitEvent: %v", err)
 	}

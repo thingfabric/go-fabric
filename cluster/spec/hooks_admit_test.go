@@ -25,23 +25,23 @@ func hooksAdmitDefinition() *spec.Cluster {
 	}
 }
 
-// TestHooksInvokeAdmitsTheRequestFirst: a spec.Hooks server's command is
-// held by the one request gate in front of every server
+// TestHostHandlersInvokeAdmitsTheRequestFirst: a self-held server's
+// command is held by the one request gate in front of every server
 // ([spec.AdmitRequest], decision 339): a request its definition refuses
 // answers the command's Refusal there, so neither the host's handler nor
-// the server's own logic runs; Hooks.Invoke itself is a local call and
-// does not validate (matter.js validates only the commands its interaction
-// layer invokes, ProtocolService.ts:347-350 at db91886c). Before decision
-// 339 the gate sat in Hooks.Invoke (review II, DR5b-c2-06, R2-P6-api-1307).
-func TestHooksInvokeAdmitsTheRequestFirst(t *testing.T) {
+// the server's own logic runs; HostHandlers.Invoke itself is a local call
+// and does not validate (matter.js validates only the commands its
+// interaction layer invokes, ProtocolService.ts:347-350 at db91886c).
+// Before decision 339 the gate sat in the removed Hooks.Invoke (review II,
+// DR5b-c2-06, R2-P6-api-1307).
+func TestHostHandlersInvokeAdmitsTheRequestFirst(t *testing.T) {
 	t.Parallel()
 	def := hooksAdmitDefinition()
 	inst, err := spec.New(def, spec.Options{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	var h spec.Hooks
-	h.Init(inst)
+	var h spec.HostHandlers
 	yes := true
 	ctx := context.Background()
 
@@ -54,13 +54,13 @@ func TestHooksInvokeAdmitsTheRequestFirst(t *testing.T) {
 		t.Errorf("fit at the gate: %v", err)
 	}
 
-	// Hooks.Invoke on its own: no host handler leaves the server's own
+	// HostHandlers.Invoke on its own: no host handler leaves the server's own
 	// logic to run; a host handler runs, misfit or not (a local call).
 	if _, handled, err := h.Invoke(ctx, 1, ctReq{}); handled || err != nil {
 		t.Errorf("misfit, no handler: handled %v, %v; want the server's own logic", handled, err)
 	}
 	ran := 0
-	if err := h.Handle(1, func(context.Context, any) (any, error) { ran++; return nil, nil }); err != nil {
+	if err := h.Register(inst, 1, func(context.Context, any) (any, error) { ran++; return nil, nil }); err != nil {
 		t.Fatal(err)
 	}
 	if _, handled, err := h.Invoke(ctx, 1, ctReq{}); !handled || err != nil || ran != 1 {

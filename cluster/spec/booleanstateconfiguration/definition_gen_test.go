@@ -135,14 +135,12 @@ func TestTypedServer(t *testing.T) {
 	if err := s.HandleEnableDisableAlarm(func(context.Context, EnableDisableAlarmRequest) (struct{}, error) { return struct{}{}, nil }); err == nil {
 		t.Error("HandleEnableDisableAlarm: a command the server does not accept was registered")
 	}
-	bare := Wrap(struct{ contract.ClusterServer }{srv})        // no EmitEvent
-	_ = s.EmitAlarmsStateChanged(0, AlarmsStateChangedEvent{}) // not in the empty definition's EventList: refused
-	_ = s.RecordAlarmsStateChanged(AlarmsStateChangedEvent{})  // the same, through EmitEvent
+	bare := Wrap(struct{ contract.ClusterServer }{srv})       // no EmitEvent
+	_ = s.RecordAlarmsStateChanged(AlarmsStateChangedEvent{}) // not in the empty definition's EventList: refused
 	if err := bare.RecordAlarmsStateChanged(AlarmsStateChangedEvent{}); err != spec.ErrNoEvents {
 		t.Errorf("RecordAlarmsStateChanged on a server without EmitEvent: %v", err)
 	}
-	_ = s.EmitSensorFault(0, SensorFaultEvent{}) // not in the empty definition's EventList: refused
-	_ = s.RecordSensorFault(SensorFaultEvent{})  // the same, through EmitEvent
+	_ = s.RecordSensorFault(SensorFaultEvent{}) // not in the empty definition's EventList: refused
 	if err := bare.RecordSensorFault(SensorFaultEvent{}); err != spec.ErrNoEvents {
 		t.Errorf("RecordSensorFault on a server without EmitEvent: %v", err)
 	}

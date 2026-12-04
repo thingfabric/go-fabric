@@ -52,12 +52,6 @@ const (
 	EventOperationCompletion uint32 = 0x01 // info, O
 )
 
-// Feature is a OperationalState FeatureMap bit.
-//
-// Deprecated: the OperationalState cluster has no features, so no value has this
-// type and nothing takes one. No replacement. Removable in v0.28.0.
-type Feature uint32
-
 // ErrorStateEnum is the ErrorStateEnum enum8.
 type ErrorStateEnum uint8
 

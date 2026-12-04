@@ -154,7 +154,7 @@ func (s *Server) OnChangedAsync(fn func(state State, change contract.Change)) (u
 }
 
 // OnWrite installs fn as the host's veto of a controller's write
-// (spec.ServerConfig.BeforeWrite): next is the state with the written
+// (spec.Server.SetBeforeWrite): next is the state with the written
 // value in place, attrID the attribute written. It runs behind the
 // server's own rules and its comparison with the held value, so a
 // write of the held value never reaches it. An error refuses the
@@ -221,49 +221,27 @@ func (s *Server) HandleFindTransport(fn func(ctx context.Context, req FindTransp
 }
 
 // RecordPushTransportBegin records the PushTransportBegin event on the endpoint the server is mounted
-// on, through its EmitEvent (spec.Server.EmitEvent):
+// on, through its EmitEvent (spec.EventEmitting):
 // spec.ErrNotMounted before the server knows its endpoint,
 // spec.ErrNoEvents for a server without EmitEvent.
 func (s *Server) RecordPushTransportBegin(data PushTransportBeginEvent) error {
-	em, ok := s.Underlying().(interface {
-		EmitEvent(eventID uint32, data any) error
-	})
+	em, ok := s.Underlying().(spec.EventEmitting)
 	if !ok {
 		return spec.ErrNoEvents
 	}
 	return em.EmitEvent(EventPushTransportBegin, data)
 }
 
-// EmitPushTransportBegin emits the PushTransportBegin event on endpoint through the server's Emit;
-// spec.ErrNoEvents for a server without one.
-//
-// Deprecated: use RecordPushTransportBegin, which emits on the endpoint the server is
-// mounted on instead of one its caller names. Removable in v0.25.0.
-func (s *Server) EmitPushTransportBegin(endpoint uint16, data PushTransportBeginEvent) error {
-	return spec.EmitOn(s.Underlying(), endpoint, EventPushTransportBegin, data) //nolint:staticcheck // the deprecated typed emit keeps its behaviour
-}
-
 // RecordPushTransportEnd records the PushTransportEnd event on the endpoint the server is mounted
-// on, through its EmitEvent (spec.Server.EmitEvent):
+// on, through its EmitEvent (spec.EventEmitting):
 // spec.ErrNotMounted before the server knows its endpoint,
 // spec.ErrNoEvents for a server without EmitEvent.
 func (s *Server) RecordPushTransportEnd(data PushTransportEndEvent) error {
-	em, ok := s.Underlying().(interface {
-		EmitEvent(eventID uint32, data any) error
-	})
+	em, ok := s.Underlying().(spec.EventEmitting)
 	if !ok {
 		return spec.ErrNoEvents
 	}
 	return em.EmitEvent(EventPushTransportEnd, data)
-}
-
-// EmitPushTransportEnd emits the PushTransportEnd event on endpoint through the server's Emit;
-// spec.ErrNoEvents for a server without one.
-//
-// Deprecated: use RecordPushTransportEnd, which emits on the endpoint the server is
-// mounted on instead of one its caller names. Removable in v0.25.0.
-func (s *Server) EmitPushTransportEnd(endpoint uint16, data PushTransportEndEvent) error {
-	return spec.EmitOn(s.Underlying(), endpoint, EventPushTransportEnd, data) //nolint:staticcheck // the deprecated typed emit keeps its behaviour
 }
 
 // Host is the PushAvStreamTransport kit server's host methods: the ones Set, Get and

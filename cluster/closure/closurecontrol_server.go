@@ -155,20 +155,6 @@ type ControlServer struct {
 	// change the drive reports between commands (an arrival, an error)
 	// reaches subscribers for exactly those attributes.
 	cluster.AttributeChanges
-	// Hooks was the server's command, event and veto path. It is kept for
-	// the deprecation window: bound to the server's instance, endpoint and
-	// emitter, with every handler [ControlServer.Handle] registers and
-	// the veto [ControlServer.SetBeforeWrite] installs mirrored into it,
-	// so its promoted Invoke and CheckWrite behave as before; and a
-	// handler registered on the field itself (srv.Hooks.Handle) answers
-	// its command when Handle registered none for it (decision 177).
-	//
-	// Deprecated: the server routes its commands through [spec.InvokeHeld]
-	// and declares Handle, Emit, EmitEvent and SetBeforeWrite itself
-	// (review II, decision 154): register a host handler with
-	// [ControlServer.Handle]. Removable in v0.25.0.
-	spec.Hooks //nolint:staticcheck // the deprecated field keeps its exact shape for the deprecation window
-
 	// held routes MatterInvoke through [spec.InvokeHeld] — the request
 	// admitted and the response checked with the server's attributes, a
 	// host handler ([ControlServer.Handle]) ahead of the server's own

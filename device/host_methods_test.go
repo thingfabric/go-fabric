@@ -126,7 +126,7 @@ import (
 // hostCase is one kit server of the device's defaults and the decision on
 // each of its exported methods (brief CK-2): the ones in its cluster's
 // Host, and covered — the ones Set, Get, MarkChanged, OnWrite,
-// Handle<Command> or Emit<Event> reach, a derivation of what Get reads,
+// Handle<Command> or Record<Event> reach, a derivation of what Get reads,
 // or the kit's own wiring — and deferred, the host methods whose types
 // live only in the kit's package so far or that the facade does not reach
 // yet. A method in none fails the test:

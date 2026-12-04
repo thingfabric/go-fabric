@@ -39,9 +39,9 @@ func TestHostServerMountsAListOfServers(t *testing.T) {
 		servers = append(servers, srv)
 		decls = append(decls, HostServer(srv))
 	}
-	root, err := NewRootNode(testOptions("root"), decls...)
+	root, err := newRootNode(testOptions("root"), decls...)
 	if err != nil {
-		t.Fatalf("NewRootNode over HostServer: %v", err)
+		t.Fatalf("newRootNode over HostServer: %v", err)
 	}
 	for _, srv := range servers {
 		if got := root.Server(srv.MatterClusterID()); got != srv {

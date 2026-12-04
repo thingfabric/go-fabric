@@ -27,7 +27,7 @@ func TestDefinitionMatchesSnapshot(t *testing.T) {
 // against the definition and the datatype descriptors.
 func TestConstantsMatchTheDefinition(t *testing.T) {
 	t.Parallel()
-	spectest.CheckFeatures[Feature](t, Definition)
+	spectest.CheckFeatures[uint32](t, Definition)
 	spectest.CheckEnum[MeasurementTypeEnum](t, MeasurementTypeEnumDef, MeasurementTypeUnspecified, MeasurementTypeVoltage, MeasurementTypeActiveCurrent, MeasurementTypeReactiveCurrent, MeasurementTypeApparentCurrent, MeasurementTypeActivePower, MeasurementTypeReactivePower, MeasurementTypeApparentPower, MeasurementTypeRmsVoltage, MeasurementTypeRmsCurrent, MeasurementTypeRmsPower, MeasurementTypeFrequency, MeasurementTypePowerFactor, MeasurementTypeNeutralCurrent, MeasurementTypeElectricalEnergy, MeasurementTypeReactiveEnergy, MeasurementTypeApparentEnergy, MeasurementTypeSoilMoisture)
 }
 

@@ -147,7 +147,7 @@ func enumListAdmits(t Type, c Constraint, v uint64) bool {
 // one request gate of the module: the endpoint dispatcher runs it on every
 // command that reaches a server over the wire, with the FeatureMap and
 // the attributes (peers) read from that server. A direct call of a
-// server's MatterInvoke, [InvokeHeld] or [Hooks.Invoke] is a local call
+// server's MatterInvoke, [InvokeHeld] or [HostHandlers.Invoke] is a local call
 // and is not validated, as matter.js validates only the commands its
 // interaction layer invokes. The decision is [Instance]'s gate: a command
 // that states a [RequestCheck.Refusal] answers the first error with it;
@@ -175,8 +175,7 @@ func AdmitRequest(ctx context.Context, def *Cluster, features, cmdID uint32, fie
 // the first: a command that states a [RequestCheck.Refusal] answers the
 // first error with it; else a value an enum does not define anywhere in
 // the request is refused with CONSTRAINT_ERROR ([ErrUnknownEnumValue]);
-// else the errors are logged and the command runs. A command whose
-// [RequestCheck] is Unchecked (deprecated) is not judged. The request's
+// else the errors are logged and the command runs. The request's
 // types and constraints are its decoder's to refuse, before the server
 // runs: a generated definition's decoder holds them (decision 64), a
 // hand-written one holds what its author's decoder holds, and a
@@ -189,7 +188,7 @@ func AdmitRequest(ctx context.Context, def *Cluster, features, cmdID uint32, fie
 // :692, :695-696, else a warning :697-702).
 func (i *Instance) admitRequest(ctx context.Context, cmdID uint32, fields any, peers Peers) error {
 	cmd := i.def.Command(cmdID, Request)
-	if cmd == nil || cmd.Check.Unchecked {
+	if cmd == nil {
 		return nil
 	}
 	errs := i.requestErrors(cmdID, fields, peers, true)

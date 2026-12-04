@@ -9,7 +9,6 @@ import (
 	"slices"
 	"testing"
 
-	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/cluster/spec/binding"
 	hepa "thingfabric.dev/go-fabric/cluster/spec/hepafiltermonitoring"
@@ -192,13 +191,6 @@ func TestServerWrite(t *testing.T) {
 			t.Errorf("write 0x%04X = %v: %v", c.attr, c.value, err)
 		}
 	}
-
-	var tracker cluster.DataVersionTracker
-	ext := hepaServer(t, spec.ServerConfig{DataVersion: &tracker})
-	before := tracker.Current()
-	if err := ext.MatterWrite(ctx, hepa.AttrLastChangedTime, uint32(9)); err != nil || tracker.Current() == before || ext.MatterDataVersion() != tracker.Current() {
-		t.Errorf("host tracker: %v", err)
-	}
 }
 
 func TestServerSet(t *testing.T) {
@@ -321,8 +313,9 @@ func TestServerInvoke(t *testing.T) {
 	}
 }
 
-// TestServerEvents runs a definition with a command and events: an event
-// carries the definition's priority, one outside EventList is refused.
+// TestServerEvents runs a definition with a command and events, emitted on
+// a named endpoint ([spec.SelfHeld.Emit]): an event carries the
+// definition's priority, one outside EventList is refused.
 func TestServerEvents(t *testing.T) {
 	t.Parallel()
 	srv, err := spec.NewServer(smokecoalarm.Definition, spec.Options{
@@ -332,16 +325,17 @@ func TestServerEvents(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := srv.Emit(1, smokecoalarm.EventLowBattery, smokecoalarm.LowBatteryEvent{}); err != nil {
+	held := spec.NewSelfHeld(srv)
+	if err := held.Emit(1, smokecoalarm.EventLowBattery, smokecoalarm.LowBatteryEvent{}); err != nil {
 		t.Errorf("without an emitter the event is dropped: %v", err)
 	}
 	em := &emitter{}
 	srv.SetMatterEventEmitter(em)
 	ev := smokecoalarm.SmokeAlarmEvent{AlarmSeverityLevel: smokecoalarm.AlarmStateCritical}
-	if err := srv.Emit(3, smokecoalarm.EventSmokeAlarm, ev); err != nil {
+	if err := held.Emit(3, smokecoalarm.EventSmokeAlarm, ev); err != nil {
 		t.Fatal(err)
 	}
-	if err := srv.Emit(3, smokecoalarm.EventAllClear, smokecoalarm.AllClearEvent{}); err != nil {
+	if err := held.Emit(3, smokecoalarm.EventAllClear, smokecoalarm.AllClearEvent{}); err != nil {
 		t.Fatal(err)
 	}
 	want := []emitted{
@@ -352,7 +346,7 @@ func TestServerEvents(t *testing.T) {
 		t.Errorf("emitted %+v", em.events)
 	}
 	for _, id := range []uint32{smokecoalarm.EventCoAlarm, smokecoalarm.EventAlarmMuted, 0x20} {
-		if err := srv.Emit(3, id, nil); !errors.Is(err, spec.ErrNotEmitted) {
+		if err := held.Emit(3, id, nil); !errors.Is(err, spec.ErrNotEmitted) {
 			t.Errorf("event 0x%02X: %v", id, err)
 		}
 	}

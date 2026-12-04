@@ -369,16 +369,6 @@ type Command struct {
 // ProtocolService.ts:671-705, at db91886c). Written by script/clustergen
 // from its relaxation table.
 type RequestCheck struct {
-	// Unchecked: the request is not judged by the gate, and a generated
-	// decoder holds no request field to its constraint; the type's width
-	// still is.
-	//
-	// Deprecated: matter.js no longer skips a cluster's request validation
-	// (db021da0's skipCommandValidation is gone at b25ed960) and no
-	// generated definition states it; a command with its own refusal
-	// states a Refusal. A host-written definition that sets it keeps its
-	// behaviour until the field is removed. Removable in v0.26.0.
-	Unchecked bool
 	// Refusal is the status a request the definition refuses answers in
 	// place of the schema's own — every error of its request, the
 	// decoder's and the gate's; zero keeps the schema's. matter.js's

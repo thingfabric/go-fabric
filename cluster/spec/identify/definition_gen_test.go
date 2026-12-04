@@ -27,7 +27,7 @@ func TestDefinitionMatchesSnapshot(t *testing.T) {
 // against the definition and the datatype descriptors.
 func TestConstantsMatchTheDefinition(t *testing.T) {
 	t.Parallel()
-	spectest.CheckFeatures[Feature](t, Definition)
+	spectest.CheckFeatures[uint32](t, Definition)
 	spectest.CheckEnum[EffectIdentifierEnum](t, EffectIdentifierEnumDef, EffectIdentifierBlink, EffectIdentifierBreathe, EffectIdentifierOkay, EffectIdentifierChannelChange, EffectIdentifierFinishEffect, EffectIdentifierStopEffect)
 	spectest.CheckEnum[EffectVariantEnum](t, EffectVariantEnumDef, EffectVariantDefault)
 	spectest.CheckEnum[IdentifyTypeEnum](t, IdentifyTypeEnumDef, IdentifyTypeNone, IdentifyTypeLightOutput, IdentifyTypeVisibleIndicator, IdentifyTypeAudibleBeep, IdentifyTypeDisplay, IdentifyTypeActuator)

@@ -231,14 +231,12 @@ func TestTypedServer(t *testing.T) {
 	if err := s.HandleRemoveBlockContentTimeWindow(func(context.Context, RemoveBlockContentTimeWindowRequest) (struct{}, error) { return struct{}{}, nil }); err == nil {
 		t.Error("HandleRemoveBlockContentTimeWindow: a command the server does not accept was registered")
 	}
-	bare := Wrap(struct{ contract.ClusterServer }{srv})                        // no EmitEvent
-	_ = s.EmitRemainingScreenTimeExpired(0, RemainingScreenTimeExpiredEvent{}) // not in the empty definition's EventList: refused
-	_ = s.RecordRemainingScreenTimeExpired(RemainingScreenTimeExpiredEvent{})  // the same, through EmitEvent
+	bare := Wrap(struct{ contract.ClusterServer }{srv})                       // no EmitEvent
+	_ = s.RecordRemainingScreenTimeExpired(RemainingScreenTimeExpiredEvent{}) // not in the empty definition's EventList: refused
 	if err := bare.RecordRemainingScreenTimeExpired(RemainingScreenTimeExpiredEvent{}); err != spec.ErrNoEvents {
 		t.Errorf("RecordRemainingScreenTimeExpired on a server without EmitEvent: %v", err)
 	}
-	_ = s.EmitEnteringBlockContentTimeWindow(0, EnteringBlockContentTimeWindowEvent{}) // not in the empty definition's EventList: refused
-	_ = s.RecordEnteringBlockContentTimeWindow(EnteringBlockContentTimeWindowEvent{})  // the same, through EmitEvent
+	_ = s.RecordEnteringBlockContentTimeWindow(EnteringBlockContentTimeWindowEvent{}) // not in the empty definition's EventList: refused
 	if err := bare.RecordEnteringBlockContentTimeWindow(EnteringBlockContentTimeWindowEvent{}); err != spec.ErrNoEvents {
 		t.Errorf("RecordEnteringBlockContentTimeWindow on a server without EmitEvent: %v", err)
 	}

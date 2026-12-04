@@ -273,7 +273,7 @@ func (s *Server) OnChangedAsync(fn func(state State, change contract.Change)) (u
 }
 
 // OnWrite installs fn as the host's veto of a controller's write
-// (spec.ServerConfig.BeforeWrite): next is the state with the written
+// (spec.Server.SetBeforeWrite): next is the state with the written
 // value in place, attrID the attribute written. It runs behind the
 // server's own rules and its comparison with the held value, so a
 // write of the held value never reaches it. An error refuses the
@@ -331,118 +331,63 @@ func (s *Server) HandleSetDefaultNtp(fn func(ctx context.Context, req SetDefault
 }
 
 // RecordDstTableEmpty records the DstTableEmpty event on the endpoint the server is mounted
-// on, through its EmitEvent (spec.Server.EmitEvent):
+// on, through its EmitEvent (spec.EventEmitting):
 // spec.ErrNotMounted before the server knows its endpoint,
 // spec.ErrNoEvents for a server without EmitEvent.
 func (s *Server) RecordDstTableEmpty(data DstTableEmptyEvent) error {
-	em, ok := s.Underlying().(interface {
-		EmitEvent(eventID uint32, data any) error
-	})
+	em, ok := s.Underlying().(spec.EventEmitting)
 	if !ok {
 		return spec.ErrNoEvents
 	}
 	return em.EmitEvent(EventDstTableEmpty, data)
 }
 
-// EmitDstTableEmpty emits the DstTableEmpty event on endpoint through the server's Emit;
-// spec.ErrNoEvents for a server without one.
-//
-// Deprecated: use RecordDstTableEmpty, which emits on the endpoint the server is
-// mounted on instead of one its caller names. Removable in v0.25.0.
-func (s *Server) EmitDstTableEmpty(endpoint uint16, data DstTableEmptyEvent) error {
-	return spec.EmitOn(s.Underlying(), endpoint, EventDstTableEmpty, data) //nolint:staticcheck // the deprecated typed emit keeps its behaviour
-}
-
 // RecordDstStatus records the DstStatus event on the endpoint the server is mounted
-// on, through its EmitEvent (spec.Server.EmitEvent):
+// on, through its EmitEvent (spec.EventEmitting):
 // spec.ErrNotMounted before the server knows its endpoint,
 // spec.ErrNoEvents for a server without EmitEvent.
 func (s *Server) RecordDstStatus(data DstStatusEvent) error {
-	em, ok := s.Underlying().(interface {
-		EmitEvent(eventID uint32, data any) error
-	})
+	em, ok := s.Underlying().(spec.EventEmitting)
 	if !ok {
 		return spec.ErrNoEvents
 	}
 	return em.EmitEvent(EventDstStatus, data)
 }
 
-// EmitDstStatus emits the DstStatus event on endpoint through the server's Emit;
-// spec.ErrNoEvents for a server without one.
-//
-// Deprecated: use RecordDstStatus, which emits on the endpoint the server is
-// mounted on instead of one its caller names. Removable in v0.25.0.
-func (s *Server) EmitDstStatus(endpoint uint16, data DstStatusEvent) error {
-	return spec.EmitOn(s.Underlying(), endpoint, EventDstStatus, data) //nolint:staticcheck // the deprecated typed emit keeps its behaviour
-}
-
 // RecordTimeZoneStatus records the TimeZoneStatus event on the endpoint the server is mounted
-// on, through its EmitEvent (spec.Server.EmitEvent):
+// on, through its EmitEvent (spec.EventEmitting):
 // spec.ErrNotMounted before the server knows its endpoint,
 // spec.ErrNoEvents for a server without EmitEvent.
 func (s *Server) RecordTimeZoneStatus(data TimeZoneStatusEvent) error {
-	em, ok := s.Underlying().(interface {
-		EmitEvent(eventID uint32, data any) error
-	})
+	em, ok := s.Underlying().(spec.EventEmitting)
 	if !ok {
 		return spec.ErrNoEvents
 	}
 	return em.EmitEvent(EventTimeZoneStatus, data)
 }
 
-// EmitTimeZoneStatus emits the TimeZoneStatus event on endpoint through the server's Emit;
-// spec.ErrNoEvents for a server without one.
-//
-// Deprecated: use RecordTimeZoneStatus, which emits on the endpoint the server is
-// mounted on instead of one its caller names. Removable in v0.25.0.
-func (s *Server) EmitTimeZoneStatus(endpoint uint16, data TimeZoneStatusEvent) error {
-	return spec.EmitOn(s.Underlying(), endpoint, EventTimeZoneStatus, data) //nolint:staticcheck // the deprecated typed emit keeps its behaviour
-}
-
 // RecordTimeFailure records the TimeFailure event on the endpoint the server is mounted
-// on, through its EmitEvent (spec.Server.EmitEvent):
+// on, through its EmitEvent (spec.EventEmitting):
 // spec.ErrNotMounted before the server knows its endpoint,
 // spec.ErrNoEvents for a server without EmitEvent.
 func (s *Server) RecordTimeFailure(data TimeFailureEvent) error {
-	em, ok := s.Underlying().(interface {
-		EmitEvent(eventID uint32, data any) error
-	})
+	em, ok := s.Underlying().(spec.EventEmitting)
 	if !ok {
 		return spec.ErrNoEvents
 	}
 	return em.EmitEvent(EventTimeFailure, data)
 }
 
-// EmitTimeFailure emits the TimeFailure event on endpoint through the server's Emit;
-// spec.ErrNoEvents for a server without one.
-//
-// Deprecated: use RecordTimeFailure, which emits on the endpoint the server is
-// mounted on instead of one its caller names. Removable in v0.25.0.
-func (s *Server) EmitTimeFailure(endpoint uint16, data TimeFailureEvent) error {
-	return spec.EmitOn(s.Underlying(), endpoint, EventTimeFailure, data) //nolint:staticcheck // the deprecated typed emit keeps its behaviour
-}
-
 // RecordMissingTrustedTimeSource records the MissingTrustedTimeSource event on the endpoint the server is mounted
-// on, through its EmitEvent (spec.Server.EmitEvent):
+// on, through its EmitEvent (spec.EventEmitting):
 // spec.ErrNotMounted before the server knows its endpoint,
 // spec.ErrNoEvents for a server without EmitEvent.
 func (s *Server) RecordMissingTrustedTimeSource(data MissingTrustedTimeSourceEvent) error {
-	em, ok := s.Underlying().(interface {
-		EmitEvent(eventID uint32, data any) error
-	})
+	em, ok := s.Underlying().(spec.EventEmitting)
 	if !ok {
 		return spec.ErrNoEvents
 	}
 	return em.EmitEvent(EventMissingTrustedTimeSource, data)
-}
-
-// EmitMissingTrustedTimeSource emits the MissingTrustedTimeSource event on endpoint through the server's Emit;
-// spec.ErrNoEvents for a server without one.
-//
-// Deprecated: use RecordMissingTrustedTimeSource, which emits on the endpoint the server is
-// mounted on instead of one its caller names. Removable in v0.25.0.
-func (s *Server) EmitMissingTrustedTimeSource(endpoint uint16, data MissingTrustedTimeSourceEvent) error {
-	return spec.EmitOn(s.Underlying(), endpoint, EventMissingTrustedTimeSource, data) //nolint:staticcheck // the deprecated typed emit keeps its behaviour
 }
 
 // Declare is the declaration of the TimeSynchronization cluster on a device:

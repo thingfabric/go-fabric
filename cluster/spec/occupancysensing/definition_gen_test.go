@@ -137,9 +137,8 @@ func TestTypedServer(t *testing.T) {
 	if err := s.OnWrite(func(context.Context, State, uint32) error { return nil }); err != nil {
 		t.Error(err)
 	}
-	bare := Wrap(struct{ contract.ClusterServer }{srv})    // no EmitEvent
-	_ = s.EmitOccupancyChanged(0, OccupancyChangedEvent{}) // not in the empty definition's EventList: refused
-	_ = s.RecordOccupancyChanged(OccupancyChangedEvent{})  // the same, through EmitEvent
+	bare := Wrap(struct{ contract.ClusterServer }{srv})   // no EmitEvent
+	_ = s.RecordOccupancyChanged(OccupancyChangedEvent{}) // not in the empty definition's EventList: refused
 	if err := bare.RecordOccupancyChanged(OccupancyChangedEvent{}); err != spec.ErrNoEvents {
 		t.Errorf("RecordOccupancyChanged on a server without EmitEvent: %v", err)
 	}

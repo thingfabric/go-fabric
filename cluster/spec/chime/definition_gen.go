@@ -42,12 +42,6 @@ const (
 	EventChimeStartedPlaying uint32 = 0x00 // info, Rev >= v2
 )
 
-// Feature is a Chime FeatureMap bit.
-//
-// Deprecated: the Chime cluster has no features, so no value has this
-// type and nothing takes one. No replacement. Removable in v0.28.0.
-type Feature uint32
-
 // ChimeSoundStruct is the ChimeSoundStruct struct.
 type ChimeSoundStruct struct {
 	ChimeId uint8  // 0: uint8, M

@@ -164,24 +164,20 @@ func TestTypedServer(t *testing.T) {
 	}); err == nil {
 		t.Error("HandlePayloadTestRequest: a command the server does not accept was registered")
 	}
-	bare := Wrap(struct{ contract.ClusterServer }{srv})          // no EmitEvent
-	_ = s.EmitHardwareFaultChange(0, HardwareFaultChangeEvent{}) // not in the empty definition's EventList: refused
-	_ = s.RecordHardwareFaultChange(HardwareFaultChangeEvent{})  // the same, through EmitEvent
+	bare := Wrap(struct{ contract.ClusterServer }{srv})         // no EmitEvent
+	_ = s.RecordHardwareFaultChange(HardwareFaultChangeEvent{}) // not in the empty definition's EventList: refused
 	if err := bare.RecordHardwareFaultChange(HardwareFaultChangeEvent{}); err != spec.ErrNoEvents {
 		t.Errorf("RecordHardwareFaultChange on a server without EmitEvent: %v", err)
 	}
-	_ = s.EmitRadioFaultChange(0, RadioFaultChangeEvent{}) // not in the empty definition's EventList: refused
-	_ = s.RecordRadioFaultChange(RadioFaultChangeEvent{})  // the same, through EmitEvent
+	_ = s.RecordRadioFaultChange(RadioFaultChangeEvent{}) // not in the empty definition's EventList: refused
 	if err := bare.RecordRadioFaultChange(RadioFaultChangeEvent{}); err != spec.ErrNoEvents {
 		t.Errorf("RecordRadioFaultChange on a server without EmitEvent: %v", err)
 	}
-	_ = s.EmitNetworkFaultChange(0, NetworkFaultChangeEvent{}) // not in the empty definition's EventList: refused
-	_ = s.RecordNetworkFaultChange(NetworkFaultChangeEvent{})  // the same, through EmitEvent
+	_ = s.RecordNetworkFaultChange(NetworkFaultChangeEvent{}) // not in the empty definition's EventList: refused
 	if err := bare.RecordNetworkFaultChange(NetworkFaultChangeEvent{}); err != spec.ErrNoEvents {
 		t.Errorf("RecordNetworkFaultChange on a server without EmitEvent: %v", err)
 	}
-	_ = s.EmitBootReason(0, BootReasonEvent{}) // not in the empty definition's EventList: refused
-	_ = s.RecordBootReason(BootReasonEvent{})  // the same, through EmitEvent
+	_ = s.RecordBootReason(BootReasonEvent{}) // not in the empty definition's EventList: refused
 	if err := bare.RecordBootReason(BootReasonEvent{}); err != spec.ErrNoEvents {
 		t.Errorf("RecordBootReason on a server without EmitEvent: %v", err)
 	}

@@ -166,7 +166,7 @@ func (s *Server) OnChangedAsync(fn func(state State, change contract.Change)) (u
 }
 
 // OnWrite installs fn as the host's veto of a controller's write
-// (spec.ServerConfig.BeforeWrite): next is the state with the written
+// (spec.Server.SetBeforeWrite): next is the state with the written
 // value in place, attrID the attribute written. It runs behind the
 // server's own rules and its comparison with the held value, so a
 // write of the held value never reaches it. An error refuses the
@@ -197,49 +197,27 @@ func (s *Server) HandleCancelBoost(fn func(ctx context.Context, req CancelBoostR
 }
 
 // RecordBoostStarted records the BoostStarted event on the endpoint the server is mounted
-// on, through its EmitEvent (spec.Server.EmitEvent):
+// on, through its EmitEvent (spec.EventEmitting):
 // spec.ErrNotMounted before the server knows its endpoint,
 // spec.ErrNoEvents for a server without EmitEvent.
 func (s *Server) RecordBoostStarted(data BoostStartedEvent) error {
-	em, ok := s.Underlying().(interface {
-		EmitEvent(eventID uint32, data any) error
-	})
+	em, ok := s.Underlying().(spec.EventEmitting)
 	if !ok {
 		return spec.ErrNoEvents
 	}
 	return em.EmitEvent(EventBoostStarted, data)
 }
 
-// EmitBoostStarted emits the BoostStarted event on endpoint through the server's Emit;
-// spec.ErrNoEvents for a server without one.
-//
-// Deprecated: use RecordBoostStarted, which emits on the endpoint the server is
-// mounted on instead of one its caller names. Removable in v0.25.0.
-func (s *Server) EmitBoostStarted(endpoint uint16, data BoostStartedEvent) error {
-	return spec.EmitOn(s.Underlying(), endpoint, EventBoostStarted, data) //nolint:staticcheck // the deprecated typed emit keeps its behaviour
-}
-
 // RecordBoostEnded records the BoostEnded event on the endpoint the server is mounted
-// on, through its EmitEvent (spec.Server.EmitEvent):
+// on, through its EmitEvent (spec.EventEmitting):
 // spec.ErrNotMounted before the server knows its endpoint,
 // spec.ErrNoEvents for a server without EmitEvent.
 func (s *Server) RecordBoostEnded(data BoostEndedEvent) error {
-	em, ok := s.Underlying().(interface {
-		EmitEvent(eventID uint32, data any) error
-	})
+	em, ok := s.Underlying().(spec.EventEmitting)
 	if !ok {
 		return spec.ErrNoEvents
 	}
 	return em.EmitEvent(EventBoostEnded, data)
-}
-
-// EmitBoostEnded emits the BoostEnded event on endpoint through the server's Emit;
-// spec.ErrNoEvents for a server without one.
-//
-// Deprecated: use RecordBoostEnded, which emits on the endpoint the server is
-// mounted on instead of one its caller names. Removable in v0.25.0.
-func (s *Server) EmitBoostEnded(endpoint uint16, data BoostEndedEvent) error {
-	return spec.EmitOn(s.Underlying(), endpoint, EventBoostEnded, data) //nolint:staticcheck // the deprecated typed emit keeps its behaviour
 }
 
 // Booster starts and cancels a boost the kit's server admitted;

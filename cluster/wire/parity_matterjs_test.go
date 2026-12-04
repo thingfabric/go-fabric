@@ -7,12 +7,13 @@ import (
 	"encoding/json"
 	"testing"
 
+	scenesdef "thingfabric.dev/go-fabric/cluster/spec/scenesmanagement"
 	matterparity "thingfabric.dev/go-fabric/parity"
 )
 
 // matter.js's MatterDefinition is the wire-level reference. The wire
 // package implements Switch / GenericSwitch / AdministratorCommissioning
-// / Schedules cluster servers; we pin every cluster ID + revision
+// cluster servers; we pin every cluster ID + revision
 // against matter.js HEAD here so a stale revision does not pass review.
 
 type matterCluster struct {
@@ -62,13 +63,14 @@ func TestParityMatterJS_WireClusterRevisions(t *testing.T) {
 	}{
 		{matterClusterAdminCommissioning, "AdministratorCommissioning", admCommClusterRevision},
 		{matterClusterGenericSwitch, "Switch", switchClusterRevision},
-		// ScenesManagement (0x0062) is a mandatory stub on every OnOff
-		// device type. Its revision is pinned here so a matter.js HEAD bump
-		// is caught automatically on the next schema regeneration run.
-		// (The Groups stub that sat beside it was removed in v0.3.0; the
-		// real Groups server lives in cluster/core.)
+		// ScenesManagement (0x0062) is mandatory on every OnOff device
+		// type; its server is cluster/core's, over the generated
+		// definition, whose revision is pinned here so a matter.js HEAD
+		// bump is caught on the next schema regeneration run. (The wire
+		// stubs for Groups and ScenesManagement were removed; the real
+		// servers live in cluster/core.)
 		// matter.js packages/model/src/standard/elements/scenes-management.element.ts
-		{scenesManagementClusterID, "ScenesManagement", scenesManagementClusterRevision},
+		{scenesdef.ClusterID, "ScenesManagement", scenesdef.Revision},
 	}
 	for _, c := range cases {
 		js, ok := clusterByID(schema, c.id)
@@ -96,8 +98,10 @@ func TestParityMatterJS_WireClusterRevisions(t *testing.T) {
 func TestParityMatterJS_SchedulesClusterIsNotShipped(t *testing.T) {
 	t.Parallel()
 	schema := loadMatterSchemaT(t)
-	if _, ok := clusterByID(schema, SchedulesClusterID); ok {
-		t.Errorf("matter.js HEAD now defines a cluster at 0x%04X — re-attach the Schedules server in climate.MatterClusterServers and update this test",
-			SchedulesClusterID)
+	// schedulesClusterID is the id the removed Schedules stub served.
+	const schedulesClusterID uint32 = 0x0024
+	if _, ok := clusterByID(schema, schedulesClusterID); ok {
+		t.Errorf("matter.js HEAD now defines a cluster at 0x%04X — a Schedules server may be served again; update this test",
+			schedulesClusterID)
 	}
 }

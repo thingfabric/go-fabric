@@ -311,7 +311,7 @@ func (s *Server) OnChangedAsync(fn func(state State, change contract.Change)) (u
 }
 
 // OnWrite installs fn as the host's veto of a controller's write
-// (spec.ServerConfig.BeforeWrite): next is the state with the written
+// (spec.Server.SetBeforeWrite): next is the state with the written
 // value in place, attrID the attribute written. It runs behind the
 // server's own rules and its comparison with the held value, so a
 // write of the held value never reaches it. An error refuses the
@@ -333,118 +333,63 @@ func (s *Server) HandleKeepActive(fn func(ctx context.Context, req KeepActiveReq
 }
 
 // RecordStartUp records the StartUp event on the endpoint the server is mounted
-// on, through its EmitEvent (spec.Server.EmitEvent):
+// on, through its EmitEvent (spec.EventEmitting):
 // spec.ErrNotMounted before the server knows its endpoint,
 // spec.ErrNoEvents for a server without EmitEvent.
 func (s *Server) RecordStartUp(data StartUpEvent) error {
-	em, ok := s.Underlying().(interface {
-		EmitEvent(eventID uint32, data any) error
-	})
+	em, ok := s.Underlying().(spec.EventEmitting)
 	if !ok {
 		return spec.ErrNoEvents
 	}
 	return em.EmitEvent(EventStartUp, data)
 }
 
-// EmitStartUp emits the StartUp event on endpoint through the server's Emit;
-// spec.ErrNoEvents for a server without one.
-//
-// Deprecated: use RecordStartUp, which emits on the endpoint the server is
-// mounted on instead of one its caller names. Removable in v0.25.0.
-func (s *Server) EmitStartUp(endpoint uint16, data StartUpEvent) error {
-	return spec.EmitOn(s.Underlying(), endpoint, EventStartUp, data) //nolint:staticcheck // the deprecated typed emit keeps its behaviour
-}
-
 // RecordShutDown records the ShutDown event on the endpoint the server is mounted
-// on, through its EmitEvent (spec.Server.EmitEvent):
+// on, through its EmitEvent (spec.EventEmitting):
 // spec.ErrNotMounted before the server knows its endpoint,
 // spec.ErrNoEvents for a server without EmitEvent.
 func (s *Server) RecordShutDown(data ShutDownEvent) error {
-	em, ok := s.Underlying().(interface {
-		EmitEvent(eventID uint32, data any) error
-	})
+	em, ok := s.Underlying().(spec.EventEmitting)
 	if !ok {
 		return spec.ErrNoEvents
 	}
 	return em.EmitEvent(EventShutDown, data)
 }
 
-// EmitShutDown emits the ShutDown event on endpoint through the server's Emit;
-// spec.ErrNoEvents for a server without one.
-//
-// Deprecated: use RecordShutDown, which emits on the endpoint the server is
-// mounted on instead of one its caller names. Removable in v0.25.0.
-func (s *Server) EmitShutDown(endpoint uint16, data ShutDownEvent) error {
-	return spec.EmitOn(s.Underlying(), endpoint, EventShutDown, data) //nolint:staticcheck // the deprecated typed emit keeps its behaviour
-}
-
 // RecordLeave records the Leave event on the endpoint the server is mounted
-// on, through its EmitEvent (spec.Server.EmitEvent):
+// on, through its EmitEvent (spec.EventEmitting):
 // spec.ErrNotMounted before the server knows its endpoint,
 // spec.ErrNoEvents for a server without EmitEvent.
 func (s *Server) RecordLeave(data LeaveEvent) error {
-	em, ok := s.Underlying().(interface {
-		EmitEvent(eventID uint32, data any) error
-	})
+	em, ok := s.Underlying().(spec.EventEmitting)
 	if !ok {
 		return spec.ErrNoEvents
 	}
 	return em.EmitEvent(EventLeave, data)
 }
 
-// EmitLeave emits the Leave event on endpoint through the server's Emit;
-// spec.ErrNoEvents for a server without one.
-//
-// Deprecated: use RecordLeave, which emits on the endpoint the server is
-// mounted on instead of one its caller names. Removable in v0.25.0.
-func (s *Server) EmitLeave(endpoint uint16, data LeaveEvent) error {
-	return spec.EmitOn(s.Underlying(), endpoint, EventLeave, data) //nolint:staticcheck // the deprecated typed emit keeps its behaviour
-}
-
 // RecordReachableChanged records the ReachableChanged event on the endpoint the server is mounted
-// on, through its EmitEvent (spec.Server.EmitEvent):
+// on, through its EmitEvent (spec.EventEmitting):
 // spec.ErrNotMounted before the server knows its endpoint,
 // spec.ErrNoEvents for a server without EmitEvent.
 func (s *Server) RecordReachableChanged(data ReachableChangedEvent) error {
-	em, ok := s.Underlying().(interface {
-		EmitEvent(eventID uint32, data any) error
-	})
+	em, ok := s.Underlying().(spec.EventEmitting)
 	if !ok {
 		return spec.ErrNoEvents
 	}
 	return em.EmitEvent(EventReachableChanged, data)
 }
 
-// EmitReachableChanged emits the ReachableChanged event on endpoint through the server's Emit;
-// spec.ErrNoEvents for a server without one.
-//
-// Deprecated: use RecordReachableChanged, which emits on the endpoint the server is
-// mounted on instead of one its caller names. Removable in v0.25.0.
-func (s *Server) EmitReachableChanged(endpoint uint16, data ReachableChangedEvent) error {
-	return spec.EmitOn(s.Underlying(), endpoint, EventReachableChanged, data) //nolint:staticcheck // the deprecated typed emit keeps its behaviour
-}
-
 // RecordActiveChanged records the ActiveChanged event on the endpoint the server is mounted
-// on, through its EmitEvent (spec.Server.EmitEvent):
+// on, through its EmitEvent (spec.EventEmitting):
 // spec.ErrNotMounted before the server knows its endpoint,
 // spec.ErrNoEvents for a server without EmitEvent.
 func (s *Server) RecordActiveChanged(data ActiveChangedEvent) error {
-	em, ok := s.Underlying().(interface {
-		EmitEvent(eventID uint32, data any) error
-	})
+	em, ok := s.Underlying().(spec.EventEmitting)
 	if !ok {
 		return spec.ErrNoEvents
 	}
 	return em.EmitEvent(EventActiveChanged, data)
-}
-
-// EmitActiveChanged emits the ActiveChanged event on endpoint through the server's Emit;
-// spec.ErrNoEvents for a server without one.
-//
-// Deprecated: use RecordActiveChanged, which emits on the endpoint the server is
-// mounted on instead of one its caller names. Removable in v0.25.0.
-func (s *Server) EmitActiveChanged(endpoint uint16, data ActiveChangedEvent) error {
-	return spec.EmitOn(s.Underlying(), endpoint, EventActiveChanged, data) //nolint:staticcheck // the deprecated typed emit keeps its behaviour
 }
 
 // Declare is the declaration of the BridgedDeviceBasicInformation cluster on a device:

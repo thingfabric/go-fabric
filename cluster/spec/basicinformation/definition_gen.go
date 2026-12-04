@@ -61,12 +61,6 @@ const (
 	EventReachableChanged uint32 = 0x03 // info, Reachable
 )
 
-// Feature is a BasicInformation FeatureMap bit.
-//
-// Deprecated: the BasicInformation cluster has no features, so no value has this
-// type and nothing takes one. No replacement. Removable in v0.28.0.
-type Feature uint32
-
 // CapabilityMinimaStruct is the CapabilityMinimaStruct struct.
 type CapabilityMinimaStruct struct {
 	CaseSessionsPerFabric            uint16  // 0: uint16, M, 3 to 10000

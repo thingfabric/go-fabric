@@ -325,7 +325,7 @@ func (s *Server) OnChangedAsync(fn func(state State, change contract.Change)) (u
 }
 
 // OnWrite installs fn as the host's veto of a controller's write
-// (spec.ServerConfig.BeforeWrite): next is the state with the written
+// (spec.Server.SetBeforeWrite): next is the state with the written
 // value in place, attrID the attribute written. It runs behind the
 // server's own rules and its comparison with the held value, so a
 // write of the held value never reaches it. An error refuses the
@@ -347,72 +347,39 @@ func (s *Server) HandleResetCounts(fn func(ctx context.Context, req ResetCountsR
 }
 
 // RecordDisconnection records the Disconnection event on the endpoint the server is mounted
-// on, through its EmitEvent (spec.Server.EmitEvent):
+// on, through its EmitEvent (spec.EventEmitting):
 // spec.ErrNotMounted before the server knows its endpoint,
 // spec.ErrNoEvents for a server without EmitEvent.
 func (s *Server) RecordDisconnection(data DisconnectionEvent) error {
-	em, ok := s.Underlying().(interface {
-		EmitEvent(eventID uint32, data any) error
-	})
+	em, ok := s.Underlying().(spec.EventEmitting)
 	if !ok {
 		return spec.ErrNoEvents
 	}
 	return em.EmitEvent(EventDisconnection, data)
 }
 
-// EmitDisconnection emits the Disconnection event on endpoint through the server's Emit;
-// spec.ErrNoEvents for a server without one.
-//
-// Deprecated: use RecordDisconnection, which emits on the endpoint the server is
-// mounted on instead of one its caller names. Removable in v0.25.0.
-func (s *Server) EmitDisconnection(endpoint uint16, data DisconnectionEvent) error {
-	return spec.EmitOn(s.Underlying(), endpoint, EventDisconnection, data) //nolint:staticcheck // the deprecated typed emit keeps its behaviour
-}
-
 // RecordAssociationFailure records the AssociationFailure event on the endpoint the server is mounted
-// on, through its EmitEvent (spec.Server.EmitEvent):
+// on, through its EmitEvent (spec.EventEmitting):
 // spec.ErrNotMounted before the server knows its endpoint,
 // spec.ErrNoEvents for a server without EmitEvent.
 func (s *Server) RecordAssociationFailure(data AssociationFailureEvent) error {
-	em, ok := s.Underlying().(interface {
-		EmitEvent(eventID uint32, data any) error
-	})
+	em, ok := s.Underlying().(spec.EventEmitting)
 	if !ok {
 		return spec.ErrNoEvents
 	}
 	return em.EmitEvent(EventAssociationFailure, data)
 }
 
-// EmitAssociationFailure emits the AssociationFailure event on endpoint through the server's Emit;
-// spec.ErrNoEvents for a server without one.
-//
-// Deprecated: use RecordAssociationFailure, which emits on the endpoint the server is
-// mounted on instead of one its caller names. Removable in v0.25.0.
-func (s *Server) EmitAssociationFailure(endpoint uint16, data AssociationFailureEvent) error {
-	return spec.EmitOn(s.Underlying(), endpoint, EventAssociationFailure, data) //nolint:staticcheck // the deprecated typed emit keeps its behaviour
-}
-
 // RecordConnectionStatus records the ConnectionStatus event on the endpoint the server is mounted
-// on, through its EmitEvent (spec.Server.EmitEvent):
+// on, through its EmitEvent (spec.EventEmitting):
 // spec.ErrNotMounted before the server knows its endpoint,
 // spec.ErrNoEvents for a server without EmitEvent.
 func (s *Server) RecordConnectionStatus(data ConnectionStatusEvent) error {
-	em, ok := s.Underlying().(interface {
-		EmitEvent(eventID uint32, data any) error
-	})
+	em, ok := s.Underlying().(spec.EventEmitting)
 	if !ok {
 		return spec.ErrNoEvents
 	}
 	return em.EmitEvent(EventConnectionStatus, data)
-}
-
-// EmitConnectionStatus emits the ConnectionStatus event on endpoint through the server's Emit;
-// spec.ErrNoEvents for a server without one.
-//
-// Deprecated: use RecordConnectionStatus, which emits on the endpoint the server is
-// mounted on instead of one its caller names. Removable in v0.25.0.
-func (s *Server) EmitConnectionStatus(endpoint uint16, data ConnectionStatusEvent) error {
-	return spec.EmitOn(s.Underlying(), endpoint, EventConnectionStatus, data) //nolint:staticcheck // the deprecated typed emit keeps its behaviour
 }
 
 // Declare is the declaration of the WiFiNetworkDiagnostics cluster on a device:

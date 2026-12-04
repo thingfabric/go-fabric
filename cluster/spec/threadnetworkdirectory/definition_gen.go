@@ -40,12 +40,6 @@ const (
 	CmdOperationalDatasetResponse uint32 = 0x03 // response, M
 )
 
-// Feature is a ThreadNetworkDirectory FeatureMap bit.
-//
-// Deprecated: the ThreadNetworkDirectory cluster has no features, so no value has this
-// type and nothing takes one. No replacement. Removable in v0.28.0.
-type Feature uint32
-
 // ThreadNetworkStruct is the ThreadNetworkStruct struct.
 type ThreadNetworkStruct struct {
 	ExtendedPanId   []byte // 0: octstr, M, 8

@@ -60,7 +60,7 @@ func (s *Server) quietReport(attrID uint32, qa *quietAttr) {
 	if computed {
 		s.tracker().Bump()
 	}
-	s.AttributeChanges.ReportFrom(origin, attrID)
+	s.changes.ReportFrom(origin, attrID)
 }
 
 // MarkQuietChanged reports a change of a quieter ("Q") attribute the host
@@ -85,7 +85,7 @@ func (s *Server) MarkQuietChanged(attrID uint32) error {
 	wasNull := qa.null
 	qa.null, qa.origin, qa.computed = v == nil, contract.OriginHostSet, true
 	notify := func() {
-		s.AttributeChanges.ChangedFrom(contract.OriginHostSet, attrID)
+		s.changes.ChangedFrom(contract.OriginHostSet, attrID)
 		qa.q.Changed(wasNull, v == nil)
 	}
 	// Inside an open commit the change listeners learn of it once the

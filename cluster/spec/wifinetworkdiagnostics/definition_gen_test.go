@@ -142,18 +142,15 @@ func TestTypedServer(t *testing.T) {
 		t.Error("HandleResetCounts: a command the server does not accept was registered")
 	}
 	bare := Wrap(struct{ contract.ClusterServer }{srv}) // no EmitEvent
-	_ = s.EmitDisconnection(0, DisconnectionEvent{})    // not in the empty definition's EventList: refused
-	_ = s.RecordDisconnection(DisconnectionEvent{})     // the same, through EmitEvent
+	_ = s.RecordDisconnection(DisconnectionEvent{})     // not in the empty definition's EventList: refused
 	if err := bare.RecordDisconnection(DisconnectionEvent{}); err != spec.ErrNoEvents {
 		t.Errorf("RecordDisconnection on a server without EmitEvent: %v", err)
 	}
-	_ = s.EmitAssociationFailure(0, AssociationFailureEvent{}) // not in the empty definition's EventList: refused
-	_ = s.RecordAssociationFailure(AssociationFailureEvent{})  // the same, through EmitEvent
+	_ = s.RecordAssociationFailure(AssociationFailureEvent{}) // not in the empty definition's EventList: refused
 	if err := bare.RecordAssociationFailure(AssociationFailureEvent{}); err != spec.ErrNoEvents {
 		t.Errorf("RecordAssociationFailure on a server without EmitEvent: %v", err)
 	}
-	_ = s.EmitConnectionStatus(0, ConnectionStatusEvent{}) // not in the empty definition's EventList: refused
-	_ = s.RecordConnectionStatus(ConnectionStatusEvent{})  // the same, through EmitEvent
+	_ = s.RecordConnectionStatus(ConnectionStatusEvent{}) // not in the empty definition's EventList: refused
 	if err := bare.RecordConnectionStatus(ConnectionStatusEvent{}); err != spec.ErrNoEvents {
 		t.Errorf("RecordConnectionStatus on a server without EmitEvent: %v", err)
 	}

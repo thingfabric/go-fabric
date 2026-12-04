@@ -12,8 +12,7 @@ import (
 // The typed server ("the hull", concept v6 A.3 step 1): server_gen.go
 // beside each definition declares State, Patch and Server, a typed view of
 // any contract.ClusterServer of the cluster (brief BT and its addendum) that
-// adds no behavior, with Record<Event> per event (and the deprecated
-// Emit<Event>, which takes the endpoint from its caller). The runtime half is
+// adds no behavior, with Record<Event> per event. The runtime half is
 // cluster/spec/typed.go and cluster/spec/wrapper.go.
 //
 // Server.Set takes a Patch: the fields set, the others left. Mirrors
@@ -244,7 +243,7 @@ func (g *generator) server() ([]byte, error) {
 	w.p("}")
 	w.p("")
 	w.p("// OnWrite installs fn as the host's veto of a controller's write")
-	w.p("// (spec.ServerConfig.BeforeWrite): next is the state with the written")
+	w.p("// (spec.Server.SetBeforeWrite): next is the state with the written")
 	w.p("// value in place, attrID the attribute written. It runs behind the")
 	w.p("// server's own rules and its comparison with the held value, so a")
 	w.p("// write of the held value never reaches it. An error refuses the")
@@ -270,26 +269,15 @@ func (g *generator) server() ([]byte, error) {
 		name := strings.TrimPrefix(he.eventID, "Event")
 		w.p("")
 		w.p("// %s records the %s event on the endpoint the server is mounted", he.record, name)
-		w.p("// on, through its EmitEvent (spec.Server.EmitEvent):")
+		w.p("// on, through its EmitEvent (spec.EventEmitting):")
 		w.p("// spec.ErrNotMounted before the server knows its endpoint,")
 		w.p("// spec.ErrNoEvents for a server without EmitEvent.")
 		w.p("func (s *Server) %s(data %s) error {", he.record, he.payload)
-		w.p("\tem, ok := s.Underlying().(interface {")
-		w.p("\t\tEmitEvent(eventID uint32, data any) error")
-		w.p("\t})")
+		w.p("\tem, ok := s.Underlying().(spec.EventEmitting)")
 		w.p("\tif !ok {")
 		w.p("\t\treturn spec.ErrNoEvents")
 		w.p("\t}")
 		w.p("\treturn em.EmitEvent(%s, data)", he.eventID)
-		w.p("}")
-		w.p("")
-		w.p("// %s emits the %s event on endpoint through the server's Emit;", he.method, name)
-		w.p("// spec.ErrNoEvents for a server without one.")
-		w.p("//")
-		w.p("// Deprecated: use %s, which emits on the endpoint the server is", he.record)
-		w.p("// mounted on instead of one its caller names. Removable in v0.25.0.")
-		w.p("func (s *Server) %s(endpoint uint16, data %s) error {", he.method, he.payload)
-		w.p("\treturn spec.EmitOn(s.Underlying(), endpoint, %s, data) //nolint:staticcheck // the deprecated typed emit keeps its behaviour", he.eventID)
 		w.p("}")
 	}
 	g.hostInterface(w)
@@ -466,8 +454,7 @@ func (g *generator) serverTest(w *writer) { //nolint:funlen // one generated tes
 		w.p("\tbare := Wrap(struct{ contract.ClusterServer }{srv}) // no EmitEvent")
 	}
 	for _, he := range g.hullEvents() {
-		w.p("\t_ = s.%s(0, %s{}) // not in the empty definition's EventList: refused", he.method, he.payload)
-		w.p("\t_ = s.%s(%s{})      // the same, through EmitEvent", he.record, he.payload)
+		w.p("\t_ = s.%s(%s{}) // not in the empty definition's EventList: refused", he.record, he.payload)
 		w.p("\tif err := bare.%s(%s{}); err != spec.ErrNoEvents {", he.record, he.payload)
 		w.p("\t\tt.Errorf(\"%s on a server without EmitEvent: %%v\", err)", he.record)
 		w.p("\t}")
@@ -516,10 +503,9 @@ func (g *generator) serverTest(w *writer) { //nolint:funlen // one generated tes
 	w.p("}")
 }
 
-// hullEvent is one event's typed emitter: method the deprecated
-// Emit<Event>, record its replacement Record<Event>.
+// hullEvent is one event's typed emitter, Record<Event>.
 type hullEvent struct {
-	method, record, eventID, payload string
+	record, eventID, payload string
 }
 
 // hullEvents are the definition's events with their payload types (the
@@ -529,7 +515,7 @@ func (g *generator) hullEvents() []hullEvent {
 	for _, p := range g.payloads {
 		if p.event != nil {
 			n := exportName(p.event.Name)
-			out = append(out, hullEvent{method: "Emit" + n, record: "Record" + n, eventID: "Event" + n, payload: p.goName})
+			out = append(out, hullEvent{record: "Record" + n, eventID: "Event" + n, payload: p.goName})
 		}
 	}
 	return out

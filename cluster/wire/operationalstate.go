@@ -9,68 +9,6 @@ import (
 	"thingfabric.dev/go-fabric/tlv"
 )
 
-// OperationalState (0x0060) and its derived RvcOperationalState (0x0061)
-// share every wire shape below; RvcOperationalState adds GoHome and its
-// own enum values (matter.js
-// packages/model/src/standard/elements/operational-state.element.ts,
-// rvc-operational-state.element.ts).
-const (
-	// OperationalStateClusterID duplicates a generated constant.
-	//
-	// Deprecated: use ClusterID of cluster/spec/operationalstate, the
-	// generated id: one source of ids (review II, R2-P6-par-1262,
-	// decision 140). Removable in v0.25.0.
-	OperationalStateClusterID uint32 = 0x0060
-	// RvcOperationalStateClusterID duplicates a generated constant.
-	//
-	// Deprecated: use ClusterID of cluster/spec/rvcoperationalstate, the
-	// generated id: one source of ids (review II, R2-P6-par-1262,
-	// decision 140). Removable in v0.25.0.
-	RvcOperationalStateClusterID uint32 = 0x0061
-)
-
-// OperationalState command ids (operational-state.element.ts:57-80,
-// rvc-operational-state.element.ts:21-30). Every request is fieldless and
-// answered by OperationalCommandResponse.
-const (
-	// OperationalStateCmdPause duplicates a generated constant.
-	//
-	// Deprecated: use CmdPause of cluster/spec/operationalstate, the
-	// generated id: one source of ids (review II, R2-P6-par-1262,
-	// decision 140). Removable in v0.25.0.
-	OperationalStateCmdPause uint32 = 0x00
-	// OperationalStateCmdStop duplicates a generated constant.
-	//
-	// Deprecated: use CmdStop of cluster/spec/operationalstate, the
-	// generated id: one source of ids (review II, R2-P6-par-1262,
-	// decision 140). Removable in v0.25.0.
-	OperationalStateCmdStop uint32 = 0x01
-	// OperationalStateCmdStart duplicates a generated constant.
-	//
-	// Deprecated: use CmdStart of cluster/spec/operationalstate, the
-	// generated id: one source of ids (review II, R2-P6-par-1262,
-	// decision 140). Removable in v0.25.0.
-	OperationalStateCmdStart uint32 = 0x02
-	// OperationalStateCmdResume duplicates a generated constant.
-	//
-	// Deprecated: use CmdResume of cluster/spec/operationalstate, the
-	// generated id: one source of ids (review II, R2-P6-par-1262,
-	// decision 140). Removable in v0.25.0.
-	OperationalStateCmdResume uint32 = 0x03
-	// OperationalStateCmdOperationalCommandResponse duplicates a generated constant.
-	//
-	// Deprecated: use CmdOperationalCommandResponse of cluster/spec/operationalstate, the
-	// generated id: one source of ids (review II, R2-P6-par-1262,
-	// decision 140). Removable in v0.25.0.
-	OperationalStateCmdOperationalCommandResponse uint32 = 0x04
-	// RvcOperationalStateCmdGoHome duplicates a generated constant.
-	//
-	// Deprecated: use CmdGoHome of cluster/spec/rvcoperationalstate, the
-	// generated id: one source of ids (review II, R2-P6-par-1262,
-	// decision 140). Removable in v0.25.0.
-	RvcOperationalStateCmdGoHome uint32 = 0x80
-)
-
 // Manufacturer-specific operational state and error state ids carry a
 // label: the OperationalStateLabel / ErrorStateLabel conformance is
 // "OperationalStateID >= 128 & OperationalStateID <= 191"

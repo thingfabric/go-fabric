@@ -31,12 +31,6 @@ const (
 	AttrSoilMoistureMeasuredValue     uint32 = 0x0001 // percent, M, R V, X
 )
 
-// Feature is a SoilMeasurement FeatureMap bit.
-//
-// Deprecated: the SoilMeasurement cluster has no features, so no value has this
-// type and nothing takes one. No replacement. Removable in v0.28.0.
-type Feature uint32
-
 // MeasurementAccuracyStruct is the MeasurementAccuracyStruct struct.
 type MeasurementAccuracyStruct struct {
 	MeasurementType  MeasurementTypeEnum              // 0: MeasurementTypeEnum, M

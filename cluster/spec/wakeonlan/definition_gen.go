@@ -28,12 +28,6 @@ const (
 	AttrLinkLocalAddress uint32 = 0x0001 // ipv6adr, O, R V, F
 )
 
-// Feature is a WakeOnLan FeatureMap bit.
-//
-// Deprecated: the WakeOnLan cluster has no features, so no value has this
-// type and nothing takes one. No replacement. Removable in v0.28.0.
-type Feature uint32
-
 // Definition is the WakeOnLan cluster definition.
 var Definition = &spec.Cluster{
 	ID: ClusterID, Name: Name, Revision: Revision,

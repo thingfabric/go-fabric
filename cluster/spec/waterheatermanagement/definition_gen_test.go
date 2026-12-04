@@ -132,13 +132,11 @@ func TestTypedServer(t *testing.T) {
 		t.Error("HandleCancelBoost: a command the server does not accept was registered")
 	}
 	bare := Wrap(struct{ contract.ClusterServer }{srv}) // no EmitEvent
-	_ = s.EmitBoostStarted(0, BoostStartedEvent{})      // not in the empty definition's EventList: refused
-	_ = s.RecordBoostStarted(BoostStartedEvent{})       // the same, through EmitEvent
+	_ = s.RecordBoostStarted(BoostStartedEvent{})       // not in the empty definition's EventList: refused
 	if err := bare.RecordBoostStarted(BoostStartedEvent{}); err != spec.ErrNoEvents {
 		t.Errorf("RecordBoostStarted on a server without EmitEvent: %v", err)
 	}
-	_ = s.EmitBoostEnded(0, BoostEndedEvent{}) // not in the empty definition's EventList: refused
-	_ = s.RecordBoostEnded(BoostEndedEvent{})  // the same, through EmitEvent
+	_ = s.RecordBoostEnded(BoostEndedEvent{}) // not in the empty definition's EventList: refused
 	if err := bare.RecordBoostEnded(BoostEndedEvent{}); err != spec.ErrNoEvents {
 		t.Errorf("RecordBoostEnded on a server without EmitEvent: %v", err)
 	}

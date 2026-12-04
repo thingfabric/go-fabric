@@ -73,6 +73,17 @@ type fixture struct {
 	tolerate map[string]string // "<kind> <requirement>" → reason
 }
 
+// newRootNode builds a RootNode the way FromSpec does: the type has no
+// generated constructor (the root endpoint is the node's), but a host's
+// servers still mount on it and its typed accessors reach them.
+func newRootNode(opts Options, decls ...Declaration) (*RootNode, error) {
+	d, err := FromSpec(Spec{Type: RootNodeID, Options: opts, Declarations: decls})
+	if d == nil {
+		return nil, err
+	}
+	return &RootNode{d}, err
+}
+
 // testWith returns the options a host gives a device of the named type:
 // the fixture's, and the values of the attributes New requires
 // (initialFor).

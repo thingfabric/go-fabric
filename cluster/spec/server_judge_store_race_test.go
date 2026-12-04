@@ -66,17 +66,17 @@ func TestWriteJudgedAgainstTheStateItEnters(t *testing.T) {
 	var first atomic.Bool
 	s, err := spec.NewServer(bsc.Definition, spec.Options{Features: uint32(bsc.FeatureSensitivityLevel)}, spec.ServerConfig{
 		Initial: map[uint32]any{bsc.AttrSupportedSensitivityLevels: uint8(10), bsc.AttrCurrentSensitivityLevel: uint8(0)},
-		BeforeWrite: func(context.Context, uint32, any) error {
-			if first.CompareAndSwap(false, true) {
-				close(entered)
-				<-release
-			}
-			return nil
-		},
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
+	s.SetBeforeWrite(func(context.Context, uint32, any) error {
+		if first.CompareAndSwap(false, true) {
+			close(entered)
+			<-release
+		}
+		return nil
+	})
 	done := make(chan error, 1)
 	go func() { done <- s.MatterWrite(context.Background(), bsc.AttrCurrentSensitivityLevel, uint8(4)) }()
 	<-entered

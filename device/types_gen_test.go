@@ -1822,10 +1822,10 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 	} else if !refusesFixture("RoomAirConditioner") {
 		t.Errorf("RoomAirConditioner: %v", err)
 	}
-	if _, err := NewRootNode(Options{}); err == nil {
+	if _, err := newRootNode(Options{}); err == nil {
 		t.Error("RootNode: constructed without a StableKey")
 	}
-	if d, err := NewRootNode(testOptions("RootNode"), testWith(t, "RootNode")...); err == nil {
+	if d, err := newRootNode(testOptions("RootNode"), testWith(t, "RootNode")...); err == nil {
 		if d.Type().ID != RootNodeType().ID {
 			t.Errorf("RootNode: type %v", d.Type().Name)
 		}
@@ -1892,7 +1892,7 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 			sameDevice(t, "RootNode", s, d.Device)
 		}
 	} else if _, serr := FromSpec(Spec{Type: RootNodeID, Options: testOptions("RootNode"), Declarations: testWith(t, "RootNode")}); serr == nil || serr.Error() != err.Error() {
-		t.Errorf("RootNode: FromSpec refuses with %v, NewRootNode with %v", serr, err)
+		t.Errorf("RootNode: FromSpec refuses with %v, newRootNode with %v", serr, err)
 	} else if !refusesFixture("RootNode") {
 		t.Errorf("RootNode: %v", err)
 	}

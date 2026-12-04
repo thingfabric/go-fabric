@@ -27,7 +27,7 @@ func TestDefinitionMatchesSnapshot(t *testing.T) {
 // against the definition and the datatype descriptors.
 func TestConstantsMatchTheDefinition(t *testing.T) {
 	t.Parallel()
-	spectest.CheckFeatures[Feature](t, Definition)
+	spectest.CheckFeatures[uint32](t, Definition)
 	spectest.CheckEnum[KeypadLockoutEnum](t, KeypadLockoutEnumDef, KeypadLockoutNoLockout, KeypadLockoutLockout1, KeypadLockoutLockout2, KeypadLockoutLockout3, KeypadLockoutLockout4, KeypadLockoutLockout5)
 	spectest.CheckEnum[ScheduleProgrammingVisibilityEnum](t, ScheduleProgrammingVisibilityEnumDef, ScheduleProgrammingVisibilityScheduleProgrammingPermitted, ScheduleProgrammingVisibilityScheduleProgrammingDenied)
 	spectest.CheckEnum[TemperatureDisplayModeEnum](t, TemperatureDisplayModeEnumDef, TemperatureDisplayModeCelsius, TemperatureDisplayModeFahrenheit)

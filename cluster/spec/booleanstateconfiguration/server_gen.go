@@ -182,7 +182,7 @@ func (s *Server) OnChangedAsync(fn func(state State, change contract.Change)) (u
 }
 
 // OnWrite installs fn as the host's veto of a controller's write
-// (spec.ServerConfig.BeforeWrite): next is the state with the written
+// (spec.Server.SetBeforeWrite): next is the state with the written
 // value in place, attrID the attribute written. It runs behind the
 // server's own rules and its comparison with the held value, so a
 // write of the held value never reaches it. An error refuses the
@@ -213,49 +213,27 @@ func (s *Server) HandleEnableDisableAlarm(fn func(ctx context.Context, req Enabl
 }
 
 // RecordAlarmsStateChanged records the AlarmsStateChanged event on the endpoint the server is mounted
-// on, through its EmitEvent (spec.Server.EmitEvent):
+// on, through its EmitEvent (spec.EventEmitting):
 // spec.ErrNotMounted before the server knows its endpoint,
 // spec.ErrNoEvents for a server without EmitEvent.
 func (s *Server) RecordAlarmsStateChanged(data AlarmsStateChangedEvent) error {
-	em, ok := s.Underlying().(interface {
-		EmitEvent(eventID uint32, data any) error
-	})
+	em, ok := s.Underlying().(spec.EventEmitting)
 	if !ok {
 		return spec.ErrNoEvents
 	}
 	return em.EmitEvent(EventAlarmsStateChanged, data)
 }
 
-// EmitAlarmsStateChanged emits the AlarmsStateChanged event on endpoint through the server's Emit;
-// spec.ErrNoEvents for a server without one.
-//
-// Deprecated: use RecordAlarmsStateChanged, which emits on the endpoint the server is
-// mounted on instead of one its caller names. Removable in v0.25.0.
-func (s *Server) EmitAlarmsStateChanged(endpoint uint16, data AlarmsStateChangedEvent) error {
-	return spec.EmitOn(s.Underlying(), endpoint, EventAlarmsStateChanged, data) //nolint:staticcheck // the deprecated typed emit keeps its behaviour
-}
-
 // RecordSensorFault records the SensorFault event on the endpoint the server is mounted
-// on, through its EmitEvent (spec.Server.EmitEvent):
+// on, through its EmitEvent (spec.EventEmitting):
 // spec.ErrNotMounted before the server knows its endpoint,
 // spec.ErrNoEvents for a server without EmitEvent.
 func (s *Server) RecordSensorFault(data SensorFaultEvent) error {
-	em, ok := s.Underlying().(interface {
-		EmitEvent(eventID uint32, data any) error
-	})
+	em, ok := s.Underlying().(spec.EventEmitting)
 	if !ok {
 		return spec.ErrNoEvents
 	}
 	return em.EmitEvent(EventSensorFault, data)
-}
-
-// EmitSensorFault emits the SensorFault event on endpoint through the server's Emit;
-// spec.ErrNoEvents for a server without one.
-//
-// Deprecated: use RecordSensorFault, which emits on the endpoint the server is
-// mounted on instead of one its caller names. Removable in v0.25.0.
-func (s *Server) EmitSensorFault(endpoint uint16, data SensorFaultEvent) error {
-	return spec.EmitOn(s.Underlying(), endpoint, EventSensorFault, data) //nolint:staticcheck // the deprecated typed emit keeps its behaviour
 }
 
 // Host is the BooleanStateConfiguration kit server's host methods: the ones Set, Get and

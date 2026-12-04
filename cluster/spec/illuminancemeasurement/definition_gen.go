@@ -31,12 +31,6 @@ const (
 	AttrLightSensorType  uint32 = 0x0004 // LightSensorTypeEnum, O, R V, X F
 )
 
-// Feature is a IlluminanceMeasurement FeatureMap bit.
-//
-// Deprecated: the IlluminanceMeasurement cluster has no features, so no value has this
-// type and nothing takes one. No replacement. Removable in v0.28.0.
-type Feature uint32
-
 // LightSensorTypeEnum is the LightSensorTypeEnum enum8.
 type LightSensorTypeEnum uint8
 

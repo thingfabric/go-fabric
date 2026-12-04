@@ -49,10 +49,11 @@ type (
 	CommandRegistrar interface {
 		Handle(cmdID uint32, fn CommandHandler) error
 	}
-	// EventEmitting is a server that emits its cluster's events
-	// ([Server.Emit]).
+	// EventEmitting is a server that emits its cluster's events on the
+	// endpoint it is mounted on ([Server.EmitEvent]): the call the
+	// generated typed server's Record<Event> makes.
 	EventEmitting interface {
-		Emit(endpoint uint16, eventID uint32, data any) error
+		EmitEvent(eventID uint32, data any) error
 	}
 	// BeforeWriteSetter is a server that takes the host's write veto
 	// ([Server.SetBeforeWrite]): consulted behind the server's own rules
@@ -208,7 +209,7 @@ func OnChangedAsyncOf[S any, P interface {
 	})
 }
 
-// OnWriteOf installs a typed write veto on srv ([ServerConfig.BeforeWrite]):
+// OnWriteOf installs a typed write veto on srv ([Server.SetBeforeWrite]):
 // fn receives the State S of srv with the written value in place of the
 // attribute's, and the attribute id; nil removes the veto. The server's own
 // rule ([ServerConfig.WriteRule]) stays in place either way.
@@ -242,20 +243,6 @@ func HandleOn[Req, Resp any](srv contract.ClusterServer, cmdID uint32, fn func(c
 		return fmt.Errorf("%w: %T", ErrNoHandlers, srv)
 	}
 	return reg.Handle(cmdID, HandlerOf(fn))
-}
-
-// EmitOn emits the event eventID with data on endpoint through srv's own
-// Emit; [ErrNoEvents] for a server that is no [EventEmitting].
-//
-// Deprecated: use the server's EmitEvent ([Server.EmitEvent]) — the
-// generated typed server's Record<Event> — which emits on the endpoint the
-// server is mounted on. Removable in v0.25.0.
-func EmitOn(srv contract.ClusterServer, endpoint uint16, eventID uint32, data any) error {
-	em, ok := srv.(EventEmitting)
-	if !ok {
-		return fmt.Errorf("%w: %T", ErrNoEvents, srv)
-	}
-	return em.Emit(endpoint, eventID, data)
 }
 
 // HandlerOf adapts a typed command handler to [CommandHandler]: the

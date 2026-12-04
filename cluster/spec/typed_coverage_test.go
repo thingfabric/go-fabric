@@ -35,24 +35,29 @@ func (c *countingEmitter) MatterEmitEvent(_ uint16, _, event uint32, _ any, _ co
 	c.events = append(c.events, event)
 }
 
-// TestHooksOverAnInstance: the hooks a typed server embeds hand commands
-// to the host, refuse the events and the commands the instance does not
-// have, and run the write veto after the server's own checks.
-func TestHooksOverAnInstance(t *testing.T) {
+// TestSelfHeldPartsOverAnInstance: the parts a self-held server holds over
+// its instance hand commands to the host ([spec.HostHandlers]), refuse the
+// events and the commands the instance does not have ([spec.Events]), and
+// run the write veto after the server's own checks ([spec.WriteVeto]).
+func TestSelfHeldPartsOverAnInstance(t *testing.T) {
 	t.Parallel()
 
 	ctx := context.Background()
-	var h spec.Hooks
-	h.Init(hepaInstance(t))
+	inst := hepaInstance(t)
+	var (
+		h  spec.HostHandlers
+		ev spec.Events
+		v  spec.WriteVeto
+	)
 
 	if _, handled, _ := h.Invoke(ctx, hepa.CmdResetCondition, nil); handled {
 		t.Fatal("handled without a handler")
 	}
-	if err := h.Handle(0x7F, func(context.Context, any) (any, error) { return nil, nil }); !errors.Is(err, spec.ErrNotAccepted) {
-		t.Errorf("Handle(0x7F) = %v, want ErrNotAccepted", err)
+	if err := h.Register(inst, 0x7F, func(context.Context, any) (any, error) { return nil, nil }); !errors.Is(err, spec.ErrNotAccepted) {
+		t.Errorf("Register(0x7F) = %v, want ErrNotAccepted", err)
 	}
-	if err := h.Handle(hepa.CmdResetCondition, func(_ context.Context, fields any) (any, error) { return fields, nil }); err != nil {
-		t.Fatalf("Handle: %v", err)
+	if err := h.Register(inst, hepa.CmdResetCondition, func(_ context.Context, fields any) (any, error) { return fields, nil }); err != nil {
+		t.Fatalf("Register: %v", err)
 	}
 	if resp, handled, err := h.Invoke(ctx, hepa.CmdResetCondition, "x"); !handled || resp != "x" || err != nil {
 		t.Errorf("Invoke = %v, %v, %v", resp, handled, err)
@@ -60,30 +65,30 @@ func TestHooksOverAnInstance(t *testing.T) {
 
 	// The instance has no event: the emit is refused, with or without an
 	// emitter.
-	if err := h.Emit(1, 0, nil); !errors.Is(err, spec.ErrNotEmitted) {
+	if err := ev.Emit(inst, 1, 0, nil); !errors.Is(err, spec.ErrNotEmitted) {
 		t.Errorf("Emit = %v, want ErrNotEmitted", err)
 	}
-	h.SetMatterEventEmitter(&countingEmitter{})
-	if err := h.Emit(1, 0, nil); !errors.Is(err, spec.ErrNotEmitted) {
+	ev.SetEmitter(&countingEmitter{})
+	if err := ev.Emit(inst, 1, 0, nil); !errors.Is(err, spec.ErrNotEmitted) {
 		t.Errorf("Emit with an emitter = %v, want ErrNotEmitted", err)
 	}
 
-	if err := h.CheckWrite(ctx, hepa.AttrCondition, uint8(1)); err != nil {
-		t.Errorf("CheckWrite without a veto = %v", err)
+	if err := v.Check(ctx, hepa.AttrCondition, uint8(1)); err != nil {
+		t.Errorf("Check without a veto = %v", err)
 	}
 	veto := errors.New("vetoed")
-	h.SetBeforeWrite(func(_ context.Context, attrID uint32, value any) error {
+	v.Set(func(_ context.Context, attrID uint32, value any) error {
 		if attrID != hepa.AttrCondition || value != uint8(1) {
 			t.Errorf("the veto saw 0x%04X %v", attrID, value)
 		}
 		return veto
 	})
-	if err := h.CheckWrite(ctx, hepa.AttrCondition, uint8(1)); !errors.Is(err, veto) {
-		t.Errorf("CheckWrite = %v, want the veto", err)
+	if err := v.Check(ctx, hepa.AttrCondition, uint8(1)); !errors.Is(err, veto) {
+		t.Errorf("Check = %v, want the veto", err)
 	}
-	h.SetBeforeWrite(nil)
-	if err := h.CheckWrite(ctx, hepa.AttrCondition, uint8(1)); err != nil {
-		t.Errorf("CheckWrite after removing the veto = %v", err)
+	v.Set(nil)
+	if err := v.Check(ctx, hepa.AttrCondition, uint8(1)); err != nil {
+		t.Errorf("Check after removing the veto = %v", err)
 	}
 }
 
