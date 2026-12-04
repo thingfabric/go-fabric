@@ -6,6 +6,7 @@ package core
 import (
 	"context"
 	"slices"
+	"sync"
 	"testing"
 	"time"
 
@@ -305,10 +306,19 @@ func TestParityMatterJS_OTAProviderAdmission(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
+			var reboots []uint16
+			var mu sync.Mutex
 			start := time.Date(2026, 10, 14, 12, 0, 0, 0, time.UTC)
-			m := &activityManager{activity: activity(start, tc.transfer, tc.query)}
 			f := newOTAFixture(t, func(c *OTAProviderConfig) {
-				m.otaStandaloneManager = NewOTAStandaloneManager(*c).(*otaStandaloneManager)
+				m := NewOTAStandaloneManager(OTAStandaloneManagerConfig{
+					BDX: c.BDX, Clock: c.Clock, Logger: c.Logger,
+					SessionActivity: activity(start, tc.transfer, tc.query),
+				}).(*otaStandaloneManager)
+				m.restartedForTests = func(sessionID uint16) {
+					mu.Lock()
+					reboots = append(reboots, sessionID)
+					mu.Unlock()
+				}
 				c.Manager = m
 			})
 			r := f.query(t, 7, bdxQuery())
@@ -330,11 +340,11 @@ func TestParityMatterJS_OTAProviderAdmission(t *testing.T) {
 			if first.Ended() != tc.ended {
 				t.Errorf("first attempt ended %v, want %v", first.Ended(), tc.ended)
 			}
-			m.mu.Lock()
-			if len(m.reboots) != tc.rebootQueries || (tc.rebootQueries > 0 && m.reboots[0] != tc.querySession) {
-				t.Errorf("reboot queries %v, want %d on session %d", m.reboots, tc.rebootQueries, tc.querySession)
+			mu.Lock()
+			if len(reboots) != tc.rebootQueries || (tc.rebootQueries > 0 && reboots[0] != tc.querySession) {
+				t.Errorf("reboot queries %v, want %d on session %d", reboots, tc.rebootQueries, tc.querySession)
 			}
-			m.mu.Unlock()
+			mu.Unlock()
 			if done != nil {
 				if tc.transferCancelled {
 					limit, stop := context.WithTimeout(context.Background(), 5*time.Second)
@@ -351,27 +361,6 @@ func TestParityMatterJS_OTAProviderAdmission(t *testing.T) {
 			}
 		})
 	}
-}
-
-// activityManager is the default manager with the sessions' activity the
-// admission compares (matter.js SoftwareUpdateManager.ts:1852 at db91886c
-// compares their activeTimestamp), recording each query it admitted for
-// the requestor's restart.
-type activityManager struct {
-	*otaStandaloneManager
-	activity func(uint16) (time.Time, bool)
-	reboots  []uint16
-}
-
-// AdmitQuery implements [OTAUpdateManager].
-func (a *activityManager) AdmitQuery(_ context.Context, peer OTAPeer, sessionID uint16, _ uint32) bool {
-	admitted, restarted := a.admitQuery(peer, sessionID, a.activity)
-	if restarted {
-		a.mu.Lock()
-		a.reboots = append(a.reboots, sessionID)
-		a.mu.Unlock()
-	}
-	return admitted
 }
 
 // TestParityMatterJS_OTAProviderConsentWhileQuerying ports OtaTest.ts

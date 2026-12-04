@@ -573,7 +573,8 @@ func TestOTAProvider_ClosedTransferCancelsOnlyUnsettled(t *testing.T) {
 }
 
 // TestOTAProvider_RebootJudgedBySessionActivity: with the sessions'
-// activity at hand (a manager's admission, here [activityManager]), a query on
+// activity at hand (the default manager's
+// [OTAStandaloneManagerConfig].SessionActivity), a query on
 // another session cancels the running transfer only when the transfer's
 // session was last active before the query's — matter.js compares the two
 // sessions' activeTimestamp (OtaSoftwareUpdateProviderServer.ts:197-201
@@ -584,13 +585,13 @@ func TestOTAProvider_RebootJudgedBySessionActivity(t *testing.T) {
 	base := time.Date(2026, 10, 14, 12, 0, 0, 0, time.UTC)
 	activity := map[uint16]time.Time{7: base.Add(2 * time.Second), 8: base.Add(time.Second)}
 	f := newOTAFixture(t, func(cfg *OTAProviderConfig) {
-		cfg.Manager = &activityManager{
-			otaStandaloneManager: NewOTAStandaloneManager(*cfg).(*otaStandaloneManager),
-			activity: func(id uint16) (time.Time, bool) {
+		cfg.Manager = NewOTAStandaloneManager(OTAStandaloneManagerConfig{
+			BDX: cfg.BDX, Clock: cfg.Clock, Logger: cfg.Logger,
+			SessionActivity: func(id uint16) (time.Time, bool) {
 				at, ok := activity[id]
 				return at, ok
 			},
-		}
+		})
 	})
 	r := f.query(t, 7, bdxQuery())
 	_, done := f.startDownload(t, 7, *r.ImageUri)
@@ -674,7 +675,7 @@ func TestOTAUpdateAttemptZeroValue(t *testing.T) {
 // default manager reads is refused beside a Manager, never dropped.
 func TestOTAProviderRefusesDefaultManagerSettingsBesideAManager(t *testing.T) {
 	t.Parallel()
-	mgr := NewOTAStandaloneManager(OTAProviderConfig{})
+	mgr := NewOTAStandaloneManager(OTAStandaloneManagerConfig{})
 	for name, set := range map[string]func(*OTAProviderConfig){
 		"DelegateConsentToRequestor": func(c *OTAProviderConfig) { c.DelegateConsentToRequestor = true },
 	} {
@@ -709,7 +710,7 @@ func TestOTAProviderAttemptStatusObserver(t *testing.T) {
 	}
 	withManager := &otaStatusLog{}
 	g := newOTAFixture(t, func(c *OTAProviderConfig) {
-		c.Manager = NewOTAStandaloneManager(OTAProviderConfig{BDX: c.BDX, Clock: c.Clock})
+		c.Manager = NewOTAStandaloneManager(OTAStandaloneManagerConfig{BDX: c.BDX, Clock: c.Clock})
 		c.OnAttemptStatus = withManager.add
 	})
 	flow(g)

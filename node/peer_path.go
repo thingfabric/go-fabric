@@ -208,7 +208,7 @@ func (e peerStatusError) Unwrap() error { return e.StatusError }
 
 // peerActivity is the server stack's session activity, for the OTA
 // provider's check of a transfer's session against a query's
-// ([mattercore.OTAProviderConfig].SessionActivity).
+// ([mattercore.OTAStandaloneManagerConfig].SessionActivity).
 func (n *Node) peerActivity(sessionID uint16) (time.Time, bool) {
 	e, err := n.sec.sessions.Get(sessionID)
 	if err != nil || e == nil {

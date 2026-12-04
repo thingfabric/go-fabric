@@ -105,10 +105,13 @@ func (n *Node) buildOTAProvider() error {
 	if d := n.cfg.Limits.BDXAdditionalMrpDelay; d > 0 {
 		n.bdx.SetAdditionalMrpDelay(d)
 	}
+	mgr := cfg.Manager
+	if mgr == nil {
+		mgr = mattercore.NewOTAStandaloneManager(n.defaultOTAManagerConfig(cfg))
+	}
 	pcfg := mattercore.OTAProviderConfig{
-		ImageSource: cfg.ImageSource, Consent: cfg.Consent, Manager: cfg.Manager, ApplyDelay: cfg.ApplyDelay,
-		BDX: n.bdx, BDXMaxBlockSize: cfg.BDXMaxBlockSize,
-		DelegateConsentToRequestor: cfg.DelegateConsentToRequestor,
+		ImageSource: cfg.ImageSource, Consent: cfg.Consent, Manager: mgr, ApplyDelay: cfg.ApplyDelay,
+		BDX: n.bdx,
 		// The URI names this node on the requestor's fabric
 		// (OtaSoftwareUpdateProviderServer.ts:300 at db91886c).
 		NodeID: func(fabricIndex uint8) (uint64, bool) {
@@ -123,11 +126,10 @@ func (n *Node) buildOTAProvider() error {
 			n.otaStatusListeners.emit(n.logger, "ota_provider_status", otaProviderStatus{peer, status, version})
 		},
 	}
-	if cfg.Manager == nil {
-		// The default manager compares a transfer's session with a
-		// query's by the peer's last activity on each (review II,
-		// F-db021da0-27).
-		pcfg.SessionActivity = n.peerActivity //nolint:staticcheck // the default manager's admission input, until the node has its own port
+	if cfg.Manager != nil {
+		// Beside a host's Manager the provider refuses the delegation
+		// only the default manager runs.
+		pcfg.DelegateConsentToRequestor = cfg.DelegateConsentToRequestor
 	}
 	p, err := mattercore.NewOTAProvider(pcfg)
 	if err != nil {
@@ -172,6 +174,19 @@ func (n *Node) OnOTAProviderStatusAsync(fn func(peer OTAPeer, status OTAUpdateSt
 	return n.otaStatusListeners.add(func(s otaProviderStatus) {
 		n.queued("ota_provider_status", func() { fn(s.peer, s.status, s.version) })
 	})
+}
+
+// defaultOTAManagerConfig is the configuration of the default manager the
+// node builds when cfg names none. The node builds it itself: the manager
+// compares a transfer's session with a query's by the peer's last activity
+// on each (review II, F-db021da0-27), which only the node knows.
+func (n *Node) defaultOTAManagerConfig(cfg *OTAProviderConfig) mattercore.OTAStandaloneManagerConfig {
+	return mattercore.OTAStandaloneManagerConfig{
+		BDX: n.bdx, BDXMaxBlockSize: cfg.BDXMaxBlockSize,
+		DelegateConsentToRequestor: cfg.DelegateConsentToRequestor,
+		SessionActivity:            n.peerActivity,
+		Clock:                      n.cfg.Clock, Logger: n.logger,
+	}
 }
 
 // OTAProvider returns the OTA Software Update Provider — nil unless

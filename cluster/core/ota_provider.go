@@ -177,7 +177,11 @@ type OTAProviderConfig struct {
 	Consent OTAConsent
 	// Manager owns the requestors' update attempts and decides the queries
 	// and applies the provider takes ([OTAUpdateManager]); nil is
-	// [NewOTAStandaloneManager] over this configuration.
+	// [NewOTAStandaloneManager] over this configuration's BDX,
+	// BDXMaxBlockSize, DelegateConsentToRequestor, Clock and Logger,
+	// without the sessions' activity
+	// ([OTAStandaloneManagerConfig].SessionActivity): a host that knows it
+	// builds the manager itself.
 	Manager OTAUpdateManager
 	// ApplyDelay is how long a requestor allowed to apply an update waits
 	// before it applies: the DelayedActionTime of the Proceed answer and
@@ -298,7 +302,10 @@ func NewOTAProvider(cfg OTAProviderConfig) (*OTAProvider, error) {
 	}
 	mgr := cfg.Manager
 	if mgr == nil {
-		mgr = NewOTAStandaloneManager(cfg)
+		mgr = NewOTAStandaloneManager(OTAStandaloneManagerConfig{
+			BDX: cfg.BDX, BDXMaxBlockSize: cfg.BDXMaxBlockSize, DelegateConsentToRequestor: cfg.DelegateConsentToRequestor,
+			Clock: cfg.Clock, Logger: cfg.Logger,
+		})
 	}
 	p := &OTAProvider{cfg: cfg, mgr: mgr, logger: logger, storage: &otaImageStorage{source: cfg.ImageSource}}
 	srv, err := spec.NewServer(provdef.Definition, spec.Options{}, spec.ServerConfig{Handlers: map[uint32]spec.CommandHandler{
