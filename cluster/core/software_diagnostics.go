@@ -7,8 +7,8 @@ import (
 	"context"
 	"fmt"
 
-	"thingfabric.dev/go-fabric/cluster/spec"
 	swdiagdef "thingfabric.dev/go-fabric/cluster/spec/softwarediagnostics"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 )
 
 // HeapReporter is the host port for SoftwareDiagnostics' heap attributes,
@@ -58,8 +58,8 @@ type SoftwareDiagnosticsConfig struct {
 // with no logic of its own. The values are the host's: its reporters
 // answer every read (SoftwareDiagnosticsCluster.cpp ReadAttribute
 // :54-83). ThreadMetrics and the SoftwareFault event are not served.
-func NewSoftwareDiagnostics(cfg SoftwareDiagnosticsConfig) (*spec.Server, error) {
-	var opts spec.Options
+func NewSoftwareDiagnostics(cfg SoftwareDiagnosticsConfig) (*specserver.Server, error) {
+	var opts specserver.Selection
 	if cfg.Heap != nil {
 		opts.Attributes = []uint32{swdiagdef.AttrCurrentHeapFree, swdiagdef.AttrCurrentHeapUsed}
 	}
@@ -67,16 +67,16 @@ func NewSoftwareDiagnostics(cfg SoftwareDiagnosticsConfig) (*spec.Server, error)
 		opts.Features = uint32(swdiagdef.FeatureWatermarks)
 	}
 	src := softwareDiagnosticsSource{heap: cfg.Heap, marks: cfg.Watermarks}
-	sc := spec.ServerConfig{Source: src}
+	sc := specserver.Config{Source: src}
 	if cfg.Watermarks != nil {
-		sc.Handlers = map[uint32]spec.CommandHandler{swdiagdef.CmdResetWatermarks: func(ctx context.Context, _ any) (any, error) {
+		sc.Handlers = map[uint32]specserver.CommandHandler{swdiagdef.CmdResetWatermarks: func(ctx context.Context, _ any) (any, error) {
 			if err := cfg.Watermarks.ResetWatermarks(ctx); err != nil {
 				return nil, fmt.Errorf("core: SoftwareDiagnostics: ResetWatermarks: %w", err)
 			}
 			return nil, nil
 		}}
 	}
-	srv, err := spec.NewServer(swdiagdef.Definition, opts, sc)
+	srv, err := specserver.New(swdiagdef.Definition, opts, sc)
 	if err != nil {
 		return nil, fmt.Errorf("core: SoftwareDiagnostics: %w", err)
 	}
@@ -89,7 +89,7 @@ type softwareDiagnosticsSource struct {
 	marks WatermarkReporter
 }
 
-// MatterAttribute implements [spec.Source]; the server asks only for the
+// MatterAttribute implements [specserver.Source]; the server asks only for the
 // attributes it serves.
 func (s softwareDiagnosticsSource) MatterAttribute(attrID uint32) (any, bool) {
 	var (

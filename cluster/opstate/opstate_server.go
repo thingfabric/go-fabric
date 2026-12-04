@@ -74,6 +74,7 @@ import (
 	opdef "thingfabric.dev/go-fabric/cluster/spec/operationalstate"
 	ovendef "thingfabric.dev/go-fabric/cluster/spec/ovencavityoperationalstate"
 	rvcdef "thingfabric.dev/go-fabric/cluster/spec/rvcoperationalstate"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	clusterwire "thingfabric.dev/go-fabric/cluster/wire"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
@@ -197,7 +198,7 @@ const (
 // StateEntry is one OperationalStateList entry. Label belongs to a
 // manufacturer-specific id (0x80-0xBF): it is sent for one, an empty one
 // as an empty string, and refused for any other id at construction with
-// [spec.ErrInvalidValue] — the OperationalStateLabel conformance
+// [specserver.ErrInvalidValue] — the OperationalStateLabel conformance
 // "OperationalStateID >= 128 & OperationalStateID <= 191" (matter.js
 // operational-state.element.ts:94-97 at db91886c), where it was dropped
 // silently (R2-P6-par-1567).
@@ -435,15 +436,15 @@ type Server struct {
 	cluster.AttributeChanges
 
 	v        variant
-	inst     *spec.Instance
+	inst     *specserver.Elements
 	embedded cluster.DataVersionTracker
 	handler  CommandHandler
 	commands Command
 	states   []StateEntry
 	countOn  bool
 	quiet    *cluster.Quieter
-	hooks    spec.HostHandlers
-	veto     spec.WriteVeto
+	hooks    specserver.HostHandlers
+	veto     specserver.WriteVeto
 	// running counts the commands whose handlers run: the changes made
 	// meanwhile are OriginCommand — the handler moves the state through
 	// the host setters, which take no context. A count, not a flag, so a
@@ -523,7 +524,7 @@ func newServer(v variant, cfg Config) (*Server, error) {
 			cfg.CountdownTime = true
 		}
 	}
-	opts := spec.Options{}
+	opts := specserver.Selection{}
 	if cfg.OperationCompletion || required {
 		opts.Events = []uint32{EventOperationCompletion}
 	}
@@ -538,7 +539,7 @@ func newServer(v variant, cfg Config) (*Server, error) {
 	// checkCommands has refused every command the derivation disallows
 	// (Start and Stop are "X" on RvcOperationalState, Pause and Resume on
 	// OvenCavityOperationalState); nothing else is left for New to refuse.
-	inst, _ := spec.New(v.def, opts)
+	inst, _ := specserver.NewElements(v.def, opts)
 	s := &Server{
 		v: v, inst: inst, handler: cfg.Handler, commands: cfg.Commands,
 		states: slices.Clone(cfg.States), countOn: cfg.CountdownTime,
@@ -582,7 +583,7 @@ func checkStates(v variant, cfg Config) error {
 			return fmt.Errorf("%w: label of state 0x%02X", ErrTooLong, uint8(e.ID))
 		}
 		if e.Label != "" && (e.ID < 0x80 || e.ID > 0xBF) {
-			return fmt.Errorf("%w: opstate: a label for the standard state 0x%02X", spec.ErrInvalidValue, uint8(e.ID))
+			return fmt.Errorf("%w: opstate: a label for the standard state 0x%02X", specserver.ErrInvalidValue, uint8(e.ID))
 		}
 		seen[e.ID] = true
 	}
@@ -1040,17 +1041,17 @@ func (s *Server) SetEndpoint(endpoint uint16) {
 
 // EmitEvent emits eventID on the endpoint the server is mounted on — the
 // call the typed Record<Event> makes — with the checks of the host's own
-// event (an event outside the EventList is [spec.ErrNotEmitted], an
+// event (an event outside the EventList is [specserver.ErrNotEmitted], an
 // OperationCompletion's CompletionErrorCode must be one of the cluster's
 // error states); one
 // while the server is not in the topology (no endpoint or no emitter) is
-// [spec.ErrNotMounted].
+// [specserver.ErrNotMounted].
 func (s *Server) EmitEvent(eventID uint32, data any) error {
 	s.mu.Lock()
 	endpoint, mounted := s.endpoint, s.mounted && s.emitter != nil
 	s.mu.Unlock()
 	if s.inst.Emits(eventID) && !mounted {
-		return fmt.Errorf("%w: %s event 0x%02X", spec.ErrNotMounted, s.v.def.Name, eventID)
+		return fmt.Errorf("%w: %s event 0x%02X", specserver.ErrNotMounted, s.v.def.Name, eventID)
 	}
 	return s.emit(endpoint, eventID, data)
 }

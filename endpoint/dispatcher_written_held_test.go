@@ -9,12 +9,12 @@ import (
 	"testing"
 
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
-	"thingfabric.dev/go-fabric/cluster/spec"
 	acldef "thingfabric.dev/go-fabric/cluster/spec/accesscontrol"
 	basicdef "thingfabric.dev/go-fabric/cluster/spec/basicinformation"
 	gkmdef "thingfabric.dev/go-fabric/cluster/spec/groupkeymanagement"
 	occdef "thingfabric.dev/go-fabric/cluster/spec/occupancysensing"
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
 )
@@ -54,7 +54,7 @@ var _ contract.ClusterAttributeLister = (*heldStub)(nil)
 // db021da0; the enum validator
 // packages/node/src/behavior/state/validation/ValueValidator.ts:167-179,
 // the constraint validator's ConstraintError). A hand-written server's own write form is
-// read through its declared field map (spec.MapFields).
+// read through its declared field map (specserver.MapFields).
 func TestWrittenValueIsHeldByTheDefinition(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
@@ -127,9 +127,9 @@ func TestWrittenValueIsHeldByTheDefinition(t *testing.T) {
 // same check.
 func TestWrittenValueIsHeldOnAGenericServer(t *testing.T) {
 	t.Parallel()
-	srv, err := spec.NewServer(occdef.Definition, spec.Options{
+	srv, err := specserver.New(occdef.Definition, specserver.Selection{
 		Features: uint32(occdef.FeaturePassiveInfrared), Attributes: []uint32{occdef.AttrHoldTime, occdef.AttrPirOccupiedToUnoccupiedDelay, occdef.AttrPirUnoccupiedToOccupiedDelay, occdef.AttrPirUnoccupiedToOccupiedThreshold},
-	}, spec.ServerConfig{})
+	}, specserver.Config{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -142,11 +142,11 @@ func TestWrittenValueIsHeldOnAGenericServer(t *testing.T) {
 }
 
 // TestHandWrittenFormsMapEveryDefinitionField: every hand-written write
-// form a server declares (spec.MapFields) names a Go field for every field
+// form a server declares (specserver.MapFields) names a Go field for every field
 // of its definition struct.
 func TestHandWrittenFormsMapEveryDefinitionField(t *testing.T) {
 	t.Parallel()
-	if err := spec.VerifyFieldMaps(); err != nil {
+	if err := specserver.VerifyFieldMaps(); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -158,7 +158,7 @@ func (s heldSource) MatterClusterServers() []contract.ClusterServer {
 	return []contract.ClusterServer{s.srv}
 }
 
-type genericSource struct{ srv *spec.Server }
+type genericSource struct{ srv *specserver.Server }
 
 func (genericSource) MatterDeviceType() uint16 { return 0x0107 }
 func (s genericSource) MatterClusterServers() []contract.ClusterServer {

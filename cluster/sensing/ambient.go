@@ -18,6 +18,7 @@ import (
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	def "thingfabric.dev/go-fabric/cluster/spec/ambientcontextsensing"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
 )
@@ -192,10 +193,10 @@ type event struct {
 // activity — chip's AmbientContextSensingCluster.cpp at 6170af84. HoldTime
 // and ObjectCountConfig accept a controller's write.
 type AmbientContext struct {
-	*spec.Instance
-	spec.SelfHeld
+	*specserver.Elements
+	specserver.SelfHeld
 
-	srv   *spec.Server
+	srv   *specserver.Server
 	clock clock.Clock
 	boot  time.Time // the systime epoch of EventStartTimeSys
 
@@ -217,8 +218,8 @@ var (
 	_ contract.ClusterAttributeWritePrivilege = (*AmbientContext)(nil)
 	_ contract.AttributeChangeNotifier        = (*AmbientContext)(nil)
 	_ contract.EventReceiver                  = (*AmbientContext)(nil)
-	_ spec.AttributeSetter                    = (*AmbientContext)(nil)
-	_ spec.EventEmitting                      = (*AmbientContext)(nil)
+	_ specserver.AttributeSetter              = (*AmbientContext)(nil)
+	_ specserver.EventEmitting                = (*AmbientContext)(nil)
 	_ def.Host                                = (*AmbientContext)(nil)
 )
 
@@ -240,7 +241,7 @@ func NewAmbientContext(cfg AmbientContextConfig) (*AmbientContext, error) {
 	if f&(FeatureHumanActivity|FeatureObjectCounting|FeatureObjectIdentification|FeatureSoundIdentification) == 0 { // :52-54
 		return nil, fmt.Errorf("%w: none of HA, OC, OI, AUD", ErrAmbientContextConfig)
 	}
-	opts := spec.Options{Features: uint32(f), Attributes: servedAttributes(f, cfg.ServeObjectCount)}
+	opts := specserver.Selection{Features: uint32(f), Attributes: servedAttributes(f, cfg.ServeObjectCount)}
 	counting := f&FeatureObjectCounting != 0 && f&FeatureObjectIdentification != 0
 	if f&(FeatureHumanActivity|FeatureObjectIdentification|FeatureSoundIdentification) != 0 || counting {
 		opts.Events = []uint32{def.EventAmbientContextDetectStarted, def.EventAmbientContextDetectEnded}
@@ -263,11 +264,11 @@ func NewAmbientContext(cfg AmbientContextConfig) (*AmbientContext, error) {
 		st.sdl = cfg.SimultaneousDetectionLimit
 	}
 	c.st = st
-	srv, err := spec.NewServer(def.Definition, opts, spec.ServerConfig{Source: acSource{c}, Sink: acSink{c}})
+	srv, err := specserver.New(def.Definition, opts, specserver.Config{Source: acSource{c}, Sink: acSink{c}})
 	if err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrAmbientContextConfig, err)
 	}
-	c.srv, c.Instance, c.SelfHeld = srv, srv.Instance, spec.NewSelfHeld(srv)
+	c.srv, c.Elements, c.SelfHeld = srv, srv.Elements, specserver.NewSelfHeld(srv)
 	if cfg.AmbientContextTypeSupported != nil {
 		if err := c.checkSupported(cfg.AmbientContextTypeSupported); err != nil {
 			return nil, fmt.Errorf("%w: %w", ErrAmbientContextConfig, err)
@@ -398,7 +399,7 @@ func attr(st *acState, id uint32) any {
 // acSource answers the sourced attributes from the state.
 type acSource struct{ c *AmbientContext }
 
-// MatterAttribute implements [spec.Source].
+// MatterAttribute implements [specserver.Source].
 func (s acSource) MatterAttribute(attrID uint32) (any, bool) {
 	if !slices.Contains(sourced, attrID) {
 		return nil, false
@@ -413,7 +414,7 @@ func (s acSource) MatterAttribute(attrID uint32) (any, bool) {
 // value and reports it. Mirrors chip WriteAttribute (.cpp:140-159).
 type acSink struct{ c *AmbientContext }
 
-// MatterWriteAttribute implements [spec.Sink].
+// MatterWriteAttribute implements [specserver.Sink].
 func (k acSink) MatterWriteAttribute(_ context.Context, attrID uint32, value any) error {
 	c := k.c
 	c.mu.Lock()
@@ -495,7 +496,7 @@ func checkSDL(n uint8) error {
 
 // invalid is chip's CHIP_ERROR_INVALID_ARGUMENT for a host input.
 func invalid(format string, args ...any) error {
-	return fmt.Errorf("%w: sensing: "+format, append([]any{spec.ErrInvalidValue}, args...)...)
+	return fmt.Errorf("%w: sensing: "+format, append([]any{specserver.ErrInvalidValue}, args...)...)
 }
 
 // checkSupported is chip's SetAmbientContextTypeSupported check
@@ -791,7 +792,7 @@ func (c *AmbientContext) SetObjectCount(count uint16) error {
 	})
 }
 
-// SetAttributes implements [spec.AttributeSetter]: the host's change of
+// SetAttributes implements [specserver.AttributeSetter]: the host's change of
 // the configuration attributes, each under chip's rule — HoldTimeLimits
 // sanitised and HoldTime reset to its default when outside them
 // (SetHoldTimeLimits, .cpp:438-466), HoldTime within the limits
@@ -799,18 +800,18 @@ func (c *AmbientContext) SetObjectCount(count uint16) error {
 // ObjectCountConfig (:303-367), SimultaneousDetectionLimit with the
 // newest detections kept (:387-418) and PredictedActivity
 // (:468-478). The detections and the attributes derived from them are the
-// server's ([spec.ErrNotHeld]); ObjectCount is [AmbientContext.SetObjectCount].
+// server's ([specserver.ErrNotHeld]); ObjectCount is [AmbientContext.SetObjectCount].
 // All or nothing, in that order.
 func (c *AmbientContext) SetAttributes(values map[uint32]any) error {
 	for _, id := range slices.Sorted(maps.Keys(values)) {
 		if !c.Serves(id) {
-			return fmt.Errorf("%w: AmbientContextSensing 0x%04X", spec.ErrNotServed, id)
+			return fmt.Errorf("%w: AmbientContextSensing 0x%04X", specserver.ErrNotServed, id)
 		}
 		switch id {
 		case def.AttrHoldTimeLimits, def.AttrHoldTime, def.AttrAmbientContextTypeSupported,
 			def.AttrObjectCountConfig, def.AttrSimultaneousDetectionLimit, def.AttrPredictedActivity:
 		default:
-			return fmt.Errorf("%w: sensing: AmbientContextSensing 0x%04X is the server's", spec.ErrNotHeld, id)
+			return fmt.Errorf("%w: sensing: AmbientContextSensing 0x%04X is the server's", specserver.ErrNotHeld, id)
 		}
 	}
 	return c.mutate(func(st *acState, _ *[]event) error {
@@ -832,7 +833,7 @@ func (c *AmbientContext) SetAttributes(values map[uint32]any) error {
 
 // set applies one configuration attribute to st.
 func (c *AmbientContext) set(st *acState, id uint32, v any) error {
-	host := func(err error) error { return fmt.Errorf("%w: %w", spec.ErrInvalidValue, err) }
+	host := func(err error) error { return fmt.Errorf("%w: %w", specserver.ErrInvalidValue, err) }
 	switch id {
 	case def.AttrHoldTimeLimits:
 		l, ok := v.(HoldTimeLimits)
@@ -946,7 +947,7 @@ func (c *AmbientContext) MatterWriteChanged(ctx context.Context, attrID uint32, 
 
 // MatterInvoke answers every command: the cluster has none.
 func (c *AmbientContext) MatterInvoke(ctx context.Context, cmdID uint32, fields any) (any, error) {
-	return spec.InvokeHeld(ctx, &c.SelfHeld, cmdID, fields)
+	return specserver.InvokeHeld(ctx, &c.SelfHeld, cmdID, fields)
 }
 
 // SetMatterEventEmitter implements [contract.EventReceiver].

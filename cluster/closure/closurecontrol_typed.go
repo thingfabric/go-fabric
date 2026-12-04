@@ -8,22 +8,22 @@ import (
 	"maps"
 	"slices"
 
-	"thingfabric.dev/go-fabric/cluster/spec"
 	closuredef "thingfabric.dev/go-fabric/cluster/spec/closurecontrol"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/cluster/wire"
 )
 
-// The typed server's optional interfaces: Handle ([spec.SelfHeld]), Emit
-// and EmitEvent ([spec.Events]) and SetBeforeWrite ([spec.WriteVeto]);
+// The typed server's optional interfaces: Handle ([specserver.SelfHeld]), Emit
+// and EmitEvent ([specserver.Events]) and SetBeforeWrite ([specserver.WriteVeto]);
 // SetAttributes is the setters'.
 var (
-	_ spec.AttributeSetter   = (*ControlServer)(nil)
-	_ spec.CommandRegistrar  = (*ControlServer)(nil)
-	_ spec.EventEmitting     = (*ControlServer)(nil)
-	_ spec.BeforeWriteSetter = (*ControlServer)(nil)
+	_ specserver.AttributeSetter   = (*ControlServer)(nil)
+	_ specserver.CommandRegistrar  = (*ControlServer)(nil)
+	_ specserver.EventEmitting     = (*ControlServer)(nil)
+	_ specserver.BeforeWriteSetter = (*ControlServer)(nil)
 )
 
-// SetAttributes implements [spec.AttributeSetter]: the drive's own report,
+// SetAttributes implements [specserver.AttributeSetter]: the drive's own report,
 // all or nothing — every value is checked against the definition first.
 //   - OverallCurrentState's Position follows
 //     [ControlServer.SetCurrentPosition] (null between the stops; the
@@ -40,7 +40,7 @@ var (
 //     (Moving to Stopped emits MovementCompleted).
 //   - CurrentErrorList alone is [ControlServer.SetErrorList].
 //
-// OverallTargetState is the commands' ([spec.ErrNotHeld]).
+// OverallTargetState is the commands' ([specserver.ErrNotHeld]).
 func (s *ControlServer) SetAttributes(values map[uint32]any) error {
 	var (
 		pos              *wire.ClosureCurrentPosition
@@ -62,7 +62,7 @@ func (s *ControlServer) SetAttributes(values map[uint32]any) error {
 		case closuredef.AttrCurrentErrorList:
 			list, ok := v.([]closuredef.ClosureErrorEnum)
 			if !ok && v != nil {
-				return fmt.Errorf("%w: closure: CurrentErrorList %T", spec.ErrInvalidValue, v)
+				return fmt.Errorf("%w: closure: CurrentErrorList %T", specserver.ErrInvalidValue, v)
 			}
 			errs = make(wire.ClosureErrorList, 0, len(list))
 			for _, e := range list {
@@ -72,7 +72,7 @@ func (s *ControlServer) SetAttributes(values map[uint32]any) error {
 		case closuredef.AttrOverallCurrentState:
 			st, ok := structValue[closuredef.OverallCurrentStateStruct](v)
 			if !ok {
-				return fmt.Errorf("%w: closure: OverallCurrentState %T", spec.ErrInvalidValue, v)
+				return fmt.Errorf("%w: closure: OverallCurrentState %T", specserver.ErrInvalidValue, v)
 			}
 			if p := st.Position; p != nil && !p.Null {
 				cp := wire.ClosureCurrentPosition(p.Value)
@@ -81,7 +81,7 @@ func (s *ControlServer) SetAttributes(values map[uint32]any) error {
 			setPos = true
 			if l := st.Latch; l != nil {
 				if !s.has(wire.ClosureControlFeatureMotionLatching) {
-					return fmt.Errorf("%w: closure: OverallCurrentState Latch without MotionLatching", spec.ErrInvalidValue)
+					return fmt.Errorf("%w: closure: OverallCurrentState Latch without MotionLatching", specserver.ErrInvalidValue)
 				}
 				cur.setLatch = true
 				if !l.Null {
@@ -90,12 +90,12 @@ func (s *ControlServer) SetAttributes(values map[uint32]any) error {
 			}
 			if sp := st.Speed; sp != nil {
 				if !s.has(wire.ClosureControlFeatureSpeed) {
-					return fmt.Errorf("%w: closure: OverallCurrentState Speed without Speed", spec.ErrInvalidValue)
+					return fmt.Errorf("%w: closure: OverallCurrentState Speed without Speed", specserver.ErrInvalidValue)
 				}
 				cur.speed = sp
 			}
 		default:
-			return fmt.Errorf("%w: closure: attribute 0x%04X is the commands'", spec.ErrNotHeld, id)
+			return fmt.Errorf("%w: closure: attribute 0x%04X is the commands'", specserver.ErrNotHeld, id)
 		}
 	}
 	if setPos {

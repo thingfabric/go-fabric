@@ -10,27 +10,27 @@ import (
 	"maps"
 	"slices"
 
-	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 )
 
-// The typed server's optional interfaces ([spec.AttributeSetter],
-// [spec.CommandRegistrar], [spec.EventEmitting], [spec.BeforeWriteSetter]).
+// The typed server's optional interfaces ([specserver.AttributeSetter],
+// [specserver.CommandRegistrar], [specserver.EventEmitting], [specserver.BeforeWriteSetter]).
 var (
-	_ spec.AttributeSetter   = (*Server)(nil)
-	_ spec.CommandRegistrar  = (*Server)(nil)
-	_ spec.EventEmitting     = (*Server)(nil)
-	_ spec.BeforeWriteSetter = (*Server)(nil)
-	_ contract.EventReceiver = (*Server)(nil)
+	_ specserver.AttributeSetter   = (*Server)(nil)
+	_ specserver.CommandRegistrar  = (*Server)(nil)
+	_ specserver.EventEmitting     = (*Server)(nil)
+	_ specserver.BeforeWriteSetter = (*Server)(nil)
+	_ contract.EventReceiver       = (*Server)(nil)
 )
 
-// SetAttributes implements [spec.AttributeSetter]: the host's own change,
+// SetAttributes implements [specserver.AttributeSetter]: the host's own change,
 // all or nothing, checked against each attribute's type and constraint and
 // reported — no write veto, no port write refusal. An attribute set to the
 // value it holds is no change and is not reported; the set advances the
 // DataVersion once, or not at all when it changed nothing. CurrentLevel is set
 // directly ([New]'s level; a server over a [LevelSource] reads the level
-// from the port, so it is not the server's to set: [spec.ErrNotHeld]); a
+// from the port, so it is not the server's to set: [specserver.ErrNotHeld]); a
 // running transition is not stopped — its next step overwrites the value,
 // as matter.js's next step overwrites a state write
 // (packages/node/src/behavior/Transitions.ts:455-534, :537-574); matter.js
@@ -40,7 +40,7 @@ var (
 // port refuses undoes the port's writes before it, so the set stays all or
 // nothing —, StartUpCurrentLevel is the server's, and MinLevel and
 // MaxLevel accept their fixed values only.
-// RemainingTime is derived: [spec.ErrNotHeld].
+// RemainingTime is derived: [specserver.ErrNotHeld].
 func (s *Server) SetAttributes(values map[uint32]any) error {
 	ids := slices.Sorted(maps.Keys(values))
 	checked := make([]attrSet, 0, len(ids))
@@ -52,13 +52,13 @@ func (s *Server) SetAttributes(values map[uint32]any) error {
 		switch id {
 		case AttrCurrentLevel:
 			if s.held == nil {
-				return fmt.Errorf("%w: levelcontrol: CurrentLevel is the LevelSource's", spec.ErrNotHeld)
+				return fmt.Errorf("%w: levelcontrol: CurrentLevel is the LevelSource's", specserver.ErrNotHeld)
 			}
 		case AttrRemainingTime:
-			return fmt.Errorf("%w: levelcontrol: RemainingTime is derived from the running transition", spec.ErrNotHeld)
+			return fmt.Errorf("%w: levelcontrol: RemainingTime is derived from the running transition", specserver.ErrNotHeld)
 		case AttrMinLevel, AttrMaxLevel:
 			if fixed, _ := s.MatterRead(id); v != fixed {
-				return fmt.Errorf("%w: levelcontrol: attribute 0x%04X is fixed at %v", spec.ErrNotHeld, id, fixed)
+				return fmt.Errorf("%w: levelcontrol: attribute 0x%04X is fixed at %v", specserver.ErrNotHeld, id, fixed)
 			}
 			continue
 		case AttrOnLevel, AttrOptions:
@@ -178,16 +178,16 @@ func setUint8(v any) *uint8 {
 	return &b
 }
 
-// Handle implements [spec.CommandRegistrar]. A scene recall reaches the
+// Handle implements [specserver.CommandRegistrar]. A scene recall reaches the
 // server's own logic, never fn ([Server.MatterApplySceneValues]); a host
 // that keeps the server's gate, transition and scene invalidation
 // implements the [LevelSource] port instead.
-func (s *Server) Handle(cmdID uint32, fn spec.CommandHandler) error {
+func (s *Server) Handle(cmdID uint32, fn specserver.CommandHandler) error {
 	return s.host.Register(s.inst, cmdID, fn)
 }
 
-// EmitEvent implements [spec.EventEmitting]. LevelControl defines no event, so
-// every event is refused with [spec.ErrNotEmitted].
+// EmitEvent implements [specserver.EventEmitting]. LevelControl defines no event, so
+// every event is refused with [specserver.ErrNotEmitted].
 func (s *Server) EmitEvent(eventID uint32, data any) error {
 	return s.events.EmitEvent(s.inst, eventID, data)
 }
@@ -195,7 +195,7 @@ func (s *Server) EmitEvent(eventID uint32, data any) error {
 // SetMatterEventEmitter implements [contract.EventReceiver].
 func (s *Server) SetMatterEventEmitter(emitter contract.EventEmitter) { s.events.SetEmitter(emitter) }
 
-// SetBeforeWrite implements [spec.BeforeWriteSetter]: fn vetoes a
+// SetBeforeWrite implements [specserver.BeforeWriteSetter]: fn vetoes a
 // controller's write after the definition's checks and before it reaches
 // the port, with the value in its stored form.
 func (s *Server) SetBeforeWrite(fn func(ctx context.Context, attrID uint32, value any) error) {

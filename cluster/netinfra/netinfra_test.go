@@ -13,6 +13,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	tdir "thingfabric.dev/go-fabric/cluster/spec/threadnetworkdirectory"
 	wdef "thingfabric.dev/go-fabric/cluster/spec/wifinetworkmanagement"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -125,12 +126,12 @@ func TestThreadDirectoryReloadAndSet(t *testing.T) {
 		t.Errorf("non-octet preferred: %v, want CONSTRAINT_ERROR", err)
 	}
 	mustT(t, s.SetAttributes(map[uint32]any{tdir.AttrThreadNetworkTableSize: uint8(netinfra.DefaultThreadNetworkCapacity)}))
-	if err := s.SetAttributes(map[uint32]any{tdir.AttrThreadNetworkTableSize: uint8(1)}); !errors.Is(err, spec.ErrNotHeld) {
+	if err := s.SetAttributes(map[uint32]any{tdir.AttrThreadNetworkTableSize: uint8(1)}); !errors.Is(err, specserver.ErrNotHeld) {
 		t.Errorf("TableSize: %v, want ErrNotHeld", err)
 	}
 	cur, _ := s.MatterRead(tdir.AttrThreadNetworks)
 	mustT(t, s.SetAttributes(map[uint32]any{tdir.AttrThreadNetworks: cur}))
-	if err := s.SetAttributes(map[uint32]any{tdir.AttrThreadNetworks: spec.List[netinfra.ThreadNetwork]{}}); !errors.Is(err, spec.ErrNotHeld) {
+	if err := s.SetAttributes(map[uint32]any{tdir.AttrThreadNetworks: spec.List[netinfra.ThreadNetwork]{}}); !errors.Is(err, specserver.ErrNotHeld) {
 		t.Errorf("ThreadNetworks: %v, want ErrNotHeld", err)
 	}
 	mustT(t, s.SetAttributes(map[uint32]any{}))
@@ -178,7 +179,7 @@ func TestWiFiManagementPlumbing(t *testing.T) {
 	if err := s.SetAttributes(map[uint32]any{wdef.AttrSsid: testSSID}); err != nil {
 		t.Errorf("the served Ssid again: %v", err)
 	}
-	if err := s.SetAttributes(map[uint32]any{wdef.AttrPassphraseSurrogate: []byte("x")}); !errors.Is(err, spec.ErrNotHeld) {
+	if err := s.SetAttributes(map[uint32]any{wdef.AttrPassphraseSurrogate: []byte("x")}); !errors.Is(err, specserver.ErrNotHeld) {
 		t.Errorf("PassphraseSurrogate as bytes: %v, want ErrNotHeld", err)
 	}
 }

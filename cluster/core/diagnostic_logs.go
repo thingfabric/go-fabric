@@ -15,8 +15,8 @@ import (
 	"thingfabric.dev/go-fabric/bdx"
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/cluster"
-	"thingfabric.dev/go-fabric/cluster/spec"
 	diaglogsdef "thingfabric.dev/go-fabric/cluster/spec/diagnosticlogs"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
@@ -411,7 +411,7 @@ func (d *DiagnosticLogs) MatterWriteChanged(ctx context.Context, attrID uint32, 
 
 // diaglogsInst is the definition bound to what the server serves: no
 // attribute but the globals, RetrieveLogsRequest and its response.
-var diaglogsInst = mustInstance(diaglogsdef.Definition, spec.Options{})
+var diaglogsInst = mustInstance(diaglogsdef.Definition, specserver.Selection{})
 
 // diagLogsError is an IM status answer to the command.
 type diagLogsError struct {

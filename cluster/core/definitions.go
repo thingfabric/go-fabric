@@ -8,6 +8,7 @@ import (
 	"fmt"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -15,8 +16,8 @@ import (
 // 0013) to the fixed selection a server of this package serves. The
 // selections are constants of the package, so an error is a programming
 // error its tests catch at init.
-func mustInstance(def *spec.Cluster, opts spec.Options) *spec.Instance {
-	inst, err := spec.New(def, opts)
+func mustInstance(def *spec.Cluster, opts specserver.Selection) *specserver.Elements {
+	inst, err := specserver.NewElements(def, opts)
 	if err != nil {
 		panic(fmt.Sprintf("core: %v", err))
 	}

@@ -13,6 +13,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	actionsdef "thingfabric.dev/go-fabric/cluster/spec/actions"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
 )
@@ -105,7 +106,7 @@ type ActionsConfig struct {
 //     ([Actions.EmitStateChanged], [Actions.EmitActionFailed]), as the
 //     delegate generates them (:38-48).
 type Actions struct {
-	*spec.Server
+	*specserver.Server
 
 	host ActionsHost
 
@@ -119,18 +120,18 @@ func NewActions(cfg ActionsConfig) (*Actions, error) {
 	if cfg.Host == nil {
 		return nil, fmt.Errorf("core: Actions: %w", errNilActionsHost)
 	}
-	opts := spec.Options{Commands: actionsCommands}
+	opts := specserver.Selection{Commands: actionsCommands}
 	initial := map[uint32]any{}
 	if cfg.SetupURL != nil {
 		opts.Attributes = []uint32{actionsdef.AttrSetupUrl}
 		initial[actionsdef.AttrSetupUrl] = *cfg.SetupURL
 	}
 	a := &Actions{host: cfg.Host}
-	handlers := make(map[uint32]spec.CommandHandler, len(actionsCommands))
+	handlers := make(map[uint32]specserver.CommandHandler, len(actionsCommands))
 	for _, cmd := range actionsCommands {
 		handlers[cmd] = func(ctx context.Context, fields any) (any, error) { return nil, a.invoke(ctx, cmd, fields) }
 	}
-	srv, err := spec.NewServer(actionsdef.Definition, opts, spec.ServerConfig{
+	srv, err := specserver.New(actionsdef.Definition, opts, specserver.Config{
 		Handlers: handlers,
 		Source:   actionsSource{cfg.Host},
 		Initial:  initial,
@@ -266,7 +267,7 @@ func boundActionList(l []actionsdef.ActionStruct) []actionsdef.ActionStruct {
 // actionsSource answers the two lists from the host.
 type actionsSource struct{ host ActionsHost }
 
-// MatterAttribute implements [spec.Source].
+// MatterAttribute implements [specserver.Source].
 func (s actionsSource) MatterAttribute(attrID uint32) (any, bool) {
 	switch attrID {
 	case actionsdef.AttrActionList:

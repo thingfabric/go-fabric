@@ -13,6 +13,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	tnd "thingfabric.dev/go-fabric/cluster/spec/threadnetworkdiagnostics"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/cluster/threadbr"
 	"thingfabric.dev/go-fabric/thread"
 )
@@ -263,7 +264,7 @@ func TestDiagnosticsCounters(t *testing.T) {
 	if _, err := threadbr.NewDiagnostics(context.Background(), threadbr.DiagnosticsConfig{}); !errors.Is(err, threadbr.ErrNoBorderRouter) {
 		t.Errorf("no border router = %v", err)
 	}
-	if err := s.SetAttributes(map[uint32]any{tnd.AttrRxUnicastCount: uint32(5)}); !errors.Is(err, spec.ErrNotHeld) {
+	if err := s.SetAttributes(map[uint32]any{tnd.AttrRxUnicastCount: uint32(5)}); !errors.Is(err, specserver.ErrNotHeld) {
 		t.Errorf("Set = %v, want ErrNotHeld", err)
 	}
 }

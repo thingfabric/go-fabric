@@ -15,6 +15,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	cd "thingfabric.dev/go-fabric/cluster/spec/closuredimension"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
 )
@@ -186,17 +187,17 @@ var (
 
 // DimensionServer implements [contract.ClusterServer] for
 // ClosureDimension. The lists, globals and privileges are the embedded
-// [spec.Instance]'s.
+// [specserver.Elements]'s.
 type DimensionServer struct {
-	*spec.Instance
+	*specserver.Elements
 	cluster.AttributeChanges
-	// held routes MatterInvoke through [spec.InvokeHeld] — the request
+	// held routes MatterInvoke through [specserver.InvokeHeld] — the request
 	// admitted and the response checked with the server's attributes, a
 	// host handler ([DimensionServer.Handle]) ahead of the server's own
 	// logic (decision 154); events and veto are the server's.
-	held   spec.SelfHeld
-	events spec.Events
-	veto   spec.WriteVeto
+	held   specserver.SelfHeld
+	events specserver.Events
+	veto   specserver.WriteVeto
 	// commands counts the commands whose handlers run: the changes made
 	// meanwhile are OriginCommand — the handler moves the state through
 	// the host setters, which take no context. A count, not a flag, so a
@@ -236,11 +237,11 @@ func NewDimension(cfg DimensionConfig) (*DimensionServer, error) {
 	}
 	cfg.Clock = clock.Or(cfg.Clock)
 	s := &DimensionServer{cfg: cfg}
-	srv, err := newHeld(cd.Definition, spec.Options{Features: uint32(cfg.Features)}, s.MatterRead, s.invoke)
+	srv, err := newHeld(cd.Definition, specserver.Selection{Features: uint32(cfg.Features)}, s.MatterRead, s.invoke)
 	if err != nil {
 		return nil, fmt.Errorf("closure: %w", err)
 	}
-	s.Instance, s.held = srv.Instance, spec.NewSelfHeld(srv)
+	s.Elements, s.held = srv.Elements, specserver.NewSelfHeld(srv)
 	if err := s.checkFixed(); err != nil {
 		return nil, err
 	}
@@ -413,18 +414,18 @@ func (s *DimensionServer) origin() contract.Origin {
 	return contract.OriginHostSet
 }
 
-// Handle implements [spec.CommandRegistrar] ([spec.SelfHeld.Handle]).
-func (s *DimensionServer) Handle(cmdID uint32, fn spec.CommandHandler) error {
+// Handle implements [specserver.CommandRegistrar] ([specserver.SelfHeld.Handle]).
+func (s *DimensionServer) Handle(cmdID uint32, fn specserver.CommandHandler) error {
 	return s.held.Handle(cmdID, fn)
 }
 
-// EmitEvent implements [spec.EventEmitting]. ClosureDimension defines no event, so
-// every event is refused with [spec.ErrNotEmitted].
+// EmitEvent implements [specserver.EventEmitting]. ClosureDimension defines no event, so
+// every event is refused with [specserver.ErrNotEmitted].
 func (s *DimensionServer) EmitEvent(eventID uint32, data any) error {
-	return s.events.EmitEvent(s.Instance, eventID, data)
+	return s.events.EmitEvent(s.Elements, eventID, data)
 }
 
-// SetBeforeWrite implements [spec.BeforeWriteSetter] ([spec.WriteVeto]).
+// SetBeforeWrite implements [specserver.BeforeWriteSetter] ([specserver.WriteVeto]).
 func (s *DimensionServer) SetBeforeWrite(fn func(ctx context.Context, attrID uint32, value any) error) {
 	s.veto.Set(fn)
 }
@@ -519,10 +520,10 @@ func (s *DimensionServer) MatterInvoke(ctx context.Context, cmdID uint32, fields
 	if !s.Accepts(cmdID) {
 		return nil, im.UnsupportedCommandf("closure: command 0x%02X is not supported", cmdID)
 	}
-	return spec.InvokeHeld(ctx, &s.held, cmdID, fields)
+	return specserver.InvokeHeld(ctx, &s.held, cmdID, fields)
 }
 
-// invoke is the server's own SetTarget and Step, which [spec.InvokeHeld]
+// invoke is the server's own SetTarget and Step, which [specserver.InvokeHeld]
 // runs when the host registered no handler.
 func (s *DimensionServer) invoke(ctx context.Context, cmdID uint32, fields any) (any, error) {
 	s.commands.Add(1)

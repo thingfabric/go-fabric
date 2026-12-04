@@ -12,6 +12,7 @@ import (
 	commtr "thingfabric.dev/go-fabric/cluster/spec/commoditymetering"
 	cp "thingfabric.dev/go-fabric/cluster/spec/commodityprice"
 	egc "thingfabric.dev/go-fabric/cluster/spec/electricalgridconditions"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -34,7 +35,7 @@ func TestTypedCommodityPriceSetRules(t *testing.T) {
 		t.Fatal(err)
 	}
 	s := cp.Wrap(srv)
-	if err := srv.SetAttributes(map[uint32]any{0x7F: uint8(1)}); !errors.Is(err, spec.ErrNotServed) {
+	if err := srv.SetAttributes(map[uint32]any{0x7F: uint8(1)}); !errors.Is(err, specserver.ErrNotServed) {
 		t.Errorf("an unserved attribute: %v", err)
 	}
 	eur := cp.Currency{Currency: 978, DecimalPoints: 2}
@@ -83,7 +84,7 @@ func TestTypedGridConditionsForecast(t *testing.T) {
 		t.Fatal(err)
 	}
 	s := egc.Wrap(srv)
-	if err := srv.SetAttributes(map[uint32]any{0x7F: uint8(1)}); !errors.Is(err, spec.ErrNotServed) {
+	if err := srv.SetAttributes(map[uint32]any{0x7F: uint8(1)}); !errors.Is(err, specserver.ErrNotServed) {
 		t.Errorf("an unserved attribute: %v", err)
 	}
 	f := []egc.ElectricalGridConditionsStruct{{PeriodStart: 1, PeriodEnd: spec.ValueOf(uint32(2)), GridCarbonLevel: egc.ThreeLevelLow}}
@@ -108,10 +109,10 @@ func TestTypedCommodityMeteringRules(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := srv.SetAttributes(map[uint32]any{0x7F: uint8(1)}); !errors.Is(err, spec.ErrNotServed) {
+	if err := srv.SetAttributes(map[uint32]any{0x7F: uint8(1)}); !errors.Is(err, specserver.ErrNotServed) {
 		t.Errorf("an unserved attribute: %v", err)
 	}
-	if err := srv.Set(commtr.AttrMaximumMeteredQuantities, uint16(0)); !errors.Is(err, spec.ErrInvalidValue) {
+	if err := srv.Set(commtr.AttrMaximumMeteredQuantities, uint16(0)); !errors.Is(err, specserver.ErrInvalidValue) {
 		t.Errorf("a maximum of 0: %v", err)
 	}
 	if err := srv.Set(commtr.AttrMaximumMeteredQuantities, uint16(2)); err != nil {
@@ -121,7 +122,7 @@ func TestTypedCommodityMeteringRules(t *testing.T) {
 		t.Errorf("a null MeteredQuantity: %v", err)
 	}
 	long := []commtr.MeteredQuantityStruct{{TariffComponentIds: make([]uint32, 130), Quantity: 1}}
-	if err := commtr.Wrap(srv).Set(commtr.Patch{MeteredQuantity: &long}); !errors.Is(err, spec.ErrInvalidValue) {
+	if err := commtr.Wrap(srv).Set(commtr.Patch{MeteredQuantity: &long}); !errors.Is(err, specserver.ErrInvalidValue) {
 		t.Errorf("130 tariff component ids: %v", err)
 	}
 	full := []commtr.MeteredQuantityStruct{{TariffComponentIds: make([]uint32, 128), Quantity: 1}}
@@ -131,7 +132,7 @@ func TestTypedCommodityMeteringRules(t *testing.T) {
 	if q := commtr.Wrap(srv).Get().MeteredQuantity; q == nil || len(*q) != 1 || len((*q)[0].TariffComponentIds) != 128 {
 		t.Errorf("MeteredQuantity %+v", q)
 	}
-	if err := srv.Set(commtr.AttrTariffUnit, uint8(7)); statusOf(err) != im.StatusConstraintError && !errors.Is(err, spec.ErrInvalidValue) {
+	if err := srv.Set(commtr.AttrTariffUnit, uint8(7)); statusOf(err) != im.StatusConstraintError && !errors.Is(err, specserver.ErrInvalidValue) {
 		t.Errorf("TariffUnit 7: %v", err)
 	}
 }

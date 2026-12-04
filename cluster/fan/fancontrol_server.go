@@ -50,6 +50,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	fandef "thingfabric.dev/go-fabric/cluster/spec/fancontrol"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	clusterwire "thingfabric.dev/go-fabric/cluster/wire"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
@@ -306,10 +307,10 @@ type Server struct {
 	embedded cluster.DataVersionTracker
 	src      source
 	cfg      Config
-	inst     *spec.Instance
-	host     spec.HostHandlers
-	events   spec.Events
-	veto     spec.WriteVeto
+	inst     *specserver.Elements
+	host     specserver.HostHandlers
+	events   specserver.Events
+	veto     specserver.WriteVeto
 
 	// fanMode and airflow are the last FanMode and AirflowDirection the
 	// host reported that the selection admits, served in place of one it
@@ -324,10 +325,10 @@ var (
 	_ contract.ClusterAttributeLister = (*Server)(nil)
 	_ contract.ClusterCommandLister   = (*Server)(nil)
 	_ contract.EventReceiver          = (*Server)(nil)
-	_ spec.AttributeSetter            = (*Server)(nil)
-	_ spec.CommandRegistrar           = (*Server)(nil)
-	_ spec.EventEmitting              = (*Server)(nil)
-	_ spec.BeforeWriteSetter          = (*Server)(nil)
+	_ specserver.AttributeSetter      = (*Server)(nil)
+	_ specserver.CommandRegistrar     = (*Server)(nil)
+	_ specserver.EventEmitting        = (*Server)(nil)
+	_ specserver.BeforeWriteSetter    = (*Server)(nil)
 )
 
 // NewServer validates cfg against the cluster's conformance and
@@ -362,7 +363,7 @@ func NewServer(cfg Config) (*Server, error) {
 	}
 	// Without declared optionals the feature check above is the only
 	// refusal New can make.
-	inst, _ := spec.New(fandef.Definition, spec.Options{Features: uint32(cfg.Features)})
+	inst, _ := specserver.NewElements(fandef.Definition, specserver.Selection{Features: uint32(cfg.Features)})
 	return &Server{src: sourceOf(cfg.Source, cfg.Stepper), cfg: cfg, inst: inst}, nil
 }
 
@@ -560,7 +561,7 @@ func (s *Server) writeChecked(ctx context.Context, attrID uint32, value any) (se
 		return settings{}, false, err
 	}
 	// The host's veto hears a change only: each case below compares with
-	// the held value first ([spec.WriteVeto.Check]).
+	// the held value first ([specserver.WriteVeto.Check]).
 	veto := func() error {
 		return s.veto.Check(ctx, attrID, spec.Stored(fandef.Definition.Attribute(attrID).Type, v))
 	}
@@ -943,7 +944,7 @@ func (s *Server) stepMode(current FanMode, req clusterwire.FanStepRequest) FanMo
 // must be a StepDirectionEnum value.
 func stepRequestFrom(fields any) (clusterwire.FanStepRequest, error) {
 	req := clusterwire.FanStepRequest{LowestOff: true}
-	if v, ok := spec.RequestOf[fandef.StepRequest](fields); ok {
+	if v, ok := specserver.RequestOf[fandef.StepRequest](fields); ok {
 		req = fromStepRequest(v)
 		return req, checkDirection(req)
 	}
@@ -993,13 +994,13 @@ func fromStepRequest(v fandef.StepRequest) clusterwire.FanStepRequest {
 	return req
 }
 
-// SetAttributes implements [spec.AttributeSetter]. The values are checked
+// SetAttributes implements [specserver.AttributeSetter]. The values are checked
 // against the attributes' types and constraints first, all or nothing;
 // none is then the server's to set: FanMode, PercentSetting,
 // PercentCurrent, SpeedSetting, SpeedCurrent, RockSetting, WindSetting and
 // AirflowDirection are the [source]'s — the host reports a change
 // through it — and FanModeSequence, SpeedMax, RockSupport and WindSupport
-// are fixed by the [Config]. Each refuses with [spec.ErrNotHeld]; an
+// are fixed by the [Config]. Each refuses with [specserver.ErrNotHeld]; an
 // empty map changes nothing.
 func (s *Server) SetAttributes(values map[uint32]any) error {
 	ids := slices.Sorted(maps.Keys(values))
@@ -1009,21 +1010,21 @@ func (s *Server) SetAttributes(values map[uint32]any) error {
 		}
 	}
 	if len(ids) > 0 {
-		return fmt.Errorf("%w: fan: attribute 0x%04X is the source's or the Config's", spec.ErrNotHeld, ids[0])
+		return fmt.Errorf("%w: fan: attribute 0x%04X is the source's or the Config's", specserver.ErrNotHeld, ids[0])
 	}
 	return nil
 }
 
-// Handle implements [spec.CommandRegistrar]: fn replaces the server's own
+// Handle implements [specserver.CommandRegistrar]: fn replaces the server's own
 // handling of Step — its checks, the [Stepper] and the default step
 // included; nil hands it back. Step is accepted with the Step feature
-// only; any other command is refused with [spec.ErrNotAccepted].
-func (s *Server) Handle(cmdID uint32, fn spec.CommandHandler) error {
+// only; any other command is refused with [specserver.ErrNotAccepted].
+func (s *Server) Handle(cmdID uint32, fn specserver.CommandHandler) error {
 	return s.host.Register(s.inst, cmdID, fn)
 }
 
-// EmitEvent implements [spec.EventEmitting]. FanControl defines no event, so
-// every event is refused with [spec.ErrNotEmitted].
+// EmitEvent implements [specserver.EventEmitting]. FanControl defines no event, so
+// every event is refused with [specserver.ErrNotEmitted].
 func (s *Server) EmitEvent(eventID uint32, data any) error {
 	return s.events.EmitEvent(s.inst, eventID, data)
 }
@@ -1031,7 +1032,7 @@ func (s *Server) EmitEvent(eventID uint32, data any) error {
 // SetMatterEventEmitter implements [contract.EventReceiver].
 func (s *Server) SetMatterEventEmitter(emitter contract.EventEmitter) { s.events.SetEmitter(emitter) }
 
-// SetBeforeWrite implements [spec.BeforeWriteSetter]: fn vetoes a
+// SetBeforeWrite implements [specserver.BeforeWriteSetter]: fn vetoes a
 // controller's write after the definition's (and FanMode's) checks and
 // before it reaches the [source], with the value in its stored form
 // (a uint8, nil for null; FanMode as the resolved [FanMode]).

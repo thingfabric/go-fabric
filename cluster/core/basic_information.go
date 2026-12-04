@@ -19,6 +19,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	bidef "thingfabric.dev/go-fabric/cluster/spec/basicinformation"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
@@ -54,7 +55,7 @@ type BasicInformation struct {
 
 	// def is the generated definition bound to the optional attributes
 	// this instance serves (see instanceOptions).
-	def *spec.Instance
+	def *specserver.Elements
 
 	dataModelRevision uint16
 	specVersion       uint32
@@ -384,8 +385,8 @@ func NewBasicInformation(cfg Config) (*BasicInformation, error) {
 // ReachableChanged events the server emits. LocalConfigDisabled is not
 // listed — matter.js's bridge sample does not emit it — so a write to it is
 // refused with the definition's status, UNSUPPORTED_ATTRIBUTE.
-func (b *BasicInformation) instanceOptions() spec.Options {
-	opts := spec.Options{
+func (b *BasicInformation) instanceOptions() specserver.Selection {
+	opts := specserver.Selection{
 		// UniqueID ("Rev >= v4, O"), SpecificationVersion and
 		// MaxPathsPerInvoke ("Rev >= v3") and ConfigurationVersion
 		// ("Rev >= v6") are mandatory at the revision served, which
@@ -417,7 +418,7 @@ func (b *BasicInformation) instanceOptions() spec.Options {
 
 // inst returns the bound definition; an instance not built by
 // NewBasicInformation binds it on first use.
-func (b *BasicInformation) inst() *spec.Instance {
+func (b *BasicInformation) inst() *specserver.Elements {
 	if b.def == nil {
 		return mustInstance(bidef.Definition, b.instanceOptions())
 	}

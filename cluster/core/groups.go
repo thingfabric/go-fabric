@@ -12,6 +12,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	groupsdef "thingfabric.dev/go-fabric/cluster/spec/groups"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/groups"
 	"thingfabric.dev/go-fabric/im"
@@ -151,7 +152,7 @@ func NewGroups(endpoint uint16, m *groups.Manager, identifyTime func() uint16) (
 
 // groupsInst is the definition bound to GN, the feature the default
 // GroupsServer enables.
-var groupsInst = mustInstance(groupsdef.Definition, spec.Options{Features: groupsFeatureGroupNames})
+var groupsInst = mustInstance(groupsdef.Definition, specserver.Selection{Features: groupsFeatureGroupNames})
 
 // Compile-time assertions.
 var (

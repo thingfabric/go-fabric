@@ -29,8 +29,8 @@ import (
 	"strings"
 	"testing"
 
-	"thingfabric.dev/go-fabric/cluster/spec"
 	tcdef "thingfabric.dev/go-fabric/cluster/spec/temperaturecontrol"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/schema"
 )
 
@@ -278,7 +278,7 @@ func TestConstructionValidationParityMatterJS(t *testing.T) {
 		t.Run("of a cluster server whose mandatory command throws unimplemented", func(t *testing.T) {
 			// The generated server with SetTemperature left unimplemented:
 			// what it lists and what it reports.
-			srv, err := spec.NewServer(tcdef.Definition, spec.Options{Features: uint32(tcdef.FeatureTemperatureNumber)}, spec.ServerConfig{Unimplemented: true})
+			srv, err := specserver.New(tcdef.Definition, specserver.Selection{Features: uint32(tcdef.FeatureTemperatureNumber)}, specserver.Config{Unimplemented: true})
 			if err != nil {
 				t.Fatal(err)
 			}

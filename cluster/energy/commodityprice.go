@@ -7,7 +7,7 @@
 // (0x0095), ElectricalGridConditions (0x00A0), CommodityMetering (0x0B07)
 // and CommodityTariff (0x0700). Each is built on a generated cluster
 // definition (ADR 0013; cluster/spec/commodityprice, …) and the generated
-// server ([spec.Server]). matter.js's servers add nothing to the generated
+// server ([specserver.Server]). matter.js's servers add nothing to the generated
 // behaviors (packages/node/src/behaviors/commodity-price/
 // CommodityPriceServer.ts:14, electrical-grid-conditions/
 // ElectricalGridConditionsServer.ts:14, commodity-metering/
@@ -25,6 +25,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	cp "thingfabric.dev/go-fabric/cluster/spec/commodityprice"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
 )
@@ -81,12 +82,12 @@ type CommodityPriceConfig struct {
 // the generated server's; the price storage, the detail filter and the
 // PriceChange event are chip's.
 type CommodityPriceServer struct {
-	*spec.Instance
+	*specserver.Elements
 	// SelfHeld is the typed server's command handlers, event path and
 	// write veto over srv (typed.go).
-	spec.SelfHeld
+	specserver.SelfHeld
 
-	srv *spec.Server
+	srv *specserver.Server
 
 	// mu guards the full prices — the attributes are served without
 	// their descriptions and components, the detailed requests with them
@@ -115,7 +116,7 @@ var (
 // emitted: chip generates it on every CurrentPrice change
 // (CommodityPriceCluster.cpp:434).
 func NewCommodityPrice(cfg CommodityPriceConfig) (*CommodityPriceServer, error) {
-	opts := spec.Options{Features: uint32(cfg.Features), Events: []uint32{cp.EventPriceChange}}
+	opts := specserver.Selection{Features: uint32(cfg.Features), Events: []uint32{cp.EventPriceChange}}
 	if cfg.DetailedPrice {
 		opts.Commands = append(opts.Commands, cp.CmdGetDetailedPriceRequest)
 	}
@@ -131,15 +132,15 @@ func NewCommodityPrice(cfg CommodityPriceConfig) (*CommodityPriceServer, error) 
 		initial[cp.AttrPriceForecast] = []CommodityPrice{}
 	}
 	s := &CommodityPriceServer{}
-	handlers := map[uint32]spec.CommandHandler{
+	handlers := map[uint32]specserver.CommandHandler{
 		cp.CmdGetDetailedPriceRequest:    s.getDetailedPrice,
 		cp.CmdGetDetailedForecastRequest: s.getDetailedForecast,
 	}
-	srv, err := spec.NewServer(cp.Definition, opts, spec.ServerConfig{Handlers: handlers, Initial: initial})
+	srv, err := specserver.New(cp.Definition, opts, specserver.Config{Handlers: handlers, Initial: initial})
 	if err != nil {
 		return nil, fmt.Errorf("energy: %w", err)
 	}
-	s.Instance, s.srv, s.SelfHeld = srv.Instance, srv, spec.NewSelfHeld(srv)
+	s.Elements, s.srv, s.SelfHeld = srv.Elements, srv, specserver.NewSelfHeld(srv)
 	return s, nil
 }
 
@@ -239,9 +240,9 @@ func (s *CommodityPriceServer) SetCurrentPrice(p *CommodityPrice) error {
 		return err
 	}
 	s.current = current
-	// A server not in the topology (spec.ErrNotMounted) has no event log
+	// A server not in the topology (specserver.ErrNotMounted) has no event log
 	// to record in: the state change stands, the event is dropped.
-	if err := s.srv.EmitEvent(cp.EventPriceChange, event); !errors.Is(err, spec.ErrNotMounted) {
+	if err := s.srv.EmitEvent(cp.EventPriceChange, event); !errors.Is(err, specserver.ErrNotMounted) {
 		return err
 	}
 	return nil
@@ -392,5 +393,5 @@ func (s *CommodityPriceServer) MatterWriteChanged(ctx context.Context, attrID ui
 
 // MatterInvoke dispatches the two detailed requests.
 func (s *CommodityPriceServer) MatterInvoke(ctx context.Context, cmdID uint32, fields any) (any, error) {
-	return spec.InvokeHeld(ctx, &s.SelfHeld, cmdID, fields) // a host's handler first ([spec.SelfHeld.Handle])
+	return specserver.InvokeHeld(ctx, &s.SelfHeld, cmdID, fields) // a host's handler first ([specserver.SelfHeld.Handle])
 }

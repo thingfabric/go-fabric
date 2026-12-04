@@ -9,7 +9,7 @@
 //
 // It is built on the generated definition
 // (cluster/spec/booleanstateconfiguration, ADR 0013) and the generated
-// server ([spec.Server]): ids, the feature-dependent element lists,
+// server ([specserver.Server]): ids, the feature-dependent element lists,
 // FeatureMap, ClusterRevision, privileges, the codecs and the write checks
 // the definition carries come from there. matter.js adds no logic to the
 // generated behavior (BooleanStateConfigurationServer is an empty
@@ -28,6 +28,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	def "thingfabric.dev/go-fabric/cluster/spec/booleanstateconfiguration"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
 )
@@ -138,12 +139,12 @@ var ErrInvalidConfig = errors.New("boolcfg: configuration outside the cluster's 
 // attributes are served (chip keeps mAlarmsEnabled the same way,
 // BooleanStateConfigurationCluster.h:128-132).
 type Server struct {
-	*spec.Instance
+	*specserver.Elements
 	// SelfHeld is the typed server's command handlers, event path and
 	// write veto over srv (typed.go).
-	spec.SelfHeld
+	specserver.SelfHeld
 
-	srv       *spec.Server
+	srv       *specserver.Server
 	delegate  Delegate
 	supported uint8 // SupportedSensitivityLevels after the clamp
 	alarmsSup AlarmMode
@@ -206,7 +207,7 @@ func New(cfg Config) (*Server, error) {
 	if cfg.Features&FeatureAlarmSuppress != 0 && !alarms {
 		return nil, fmt.Errorf("%w: SPRS without VIS or AUD", ErrInvalidConfig)
 	}
-	var opts spec.Options
+	var opts specserver.Selection
 	opts.Features = features
 	if cfg.Optional&OptionalDefaultSensitivityLevel != 0 && cfg.Features&FeatureSensitivityLevel != 0 {
 		opts.Attributes = append(opts.Attributes, def.AttrDefaultSensitivityLevel)
@@ -242,15 +243,15 @@ func New(cfg Config) (*Server, error) {
 		return nil, fmt.Errorf("%w: AlarmsSupported 0x%02X / AlarmsEnabled 0x%02X", ErrInvalidConfig, cfg.AlarmsSupported, cfg.AlarmsEnabled)
 	}
 
-	handlers := map[uint32]spec.CommandHandler{
+	handlers := map[uint32]specserver.CommandHandler{
 		def.CmdEnableDisableAlarm: s.enableDisableAlarm,
 		def.CmdSuppressAlarm:      s.suppressAlarm,
 	}
-	srv, err := spec.NewServer(def.Definition, opts, spec.ServerConfig{Handlers: handlers, Sink: sensitivitySink{s}})
+	srv, err := specserver.New(def.Definition, opts, specserver.Config{Handlers: handlers, Sink: sensitivitySink{s}})
 	if err != nil {
 		return nil, fmt.Errorf("boolcfg: %w", err)
 	}
-	s.srv, s.Instance, s.SelfHeld = srv, srv.Instance, spec.NewSelfHeld(srv)
+	s.srv, s.Elements, s.SelfHeld = srv, srv.Elements, specserver.NewSelfHeld(srv)
 	initial := s.served(map[uint32]any{
 		def.AttrCurrentSensitivityLevel:    s.current,
 		def.AttrSupportedSensitivityLevels: s.supported,
@@ -369,7 +370,7 @@ func (s *Server) MatterWriteChanged(ctx context.Context, attrID uint32, value an
 // and EnableDisableAlarm without VIS or AUD, as chip's AcceptedCommands
 // (.cpp:119-134) and SuppressAlarms (.cpp:405-407) answer them.
 func (s *Server) MatterInvoke(ctx context.Context, cmdID uint32, fields any) (any, error) {
-	return spec.InvokeHeld(ctx, &s.SelfHeld, cmdID, fields) // a host's handler first ([spec.SelfHeld.Handle])
+	return specserver.InvokeHeld(ctx, &s.SelfHeld, cmdID, fields) // a host's handler first ([specserver.SelfHeld.Handle])
 }
 
 // SetMatterEventEmitter implements [contract.EventReceiver].
@@ -430,12 +431,12 @@ func (s *Server) hasAlarms() bool { return s.HasFeature("VIS") || s.HasFeature("
 // after the definition's checks: chip's SetCurrentSensitivityLevel
 // (.cpp:321-337). The definition's bound "max supportedSensitivityLevels -
 // 1" (chip .cpp:324) is computed by the generated checks against the
-// served SupportedSensitivityLevels (cluster/spec/bound_expr.go, matter.js
+// served SupportedSensitivityLevels (cluster/specserver/bound_expr.go, matter.js
 // Constraint.ts:969-1096 at db91886c) and answers CONSTRAINT_ERROR before
 // the sink runs.
 type sensitivitySink struct{ s *Server }
 
-// MatterWriteAttribute implements [spec.Sink].
+// MatterWriteAttribute implements [specserver.Sink].
 func (k sensitivitySink) MatterWriteAttribute(ctx context.Context, _ uint32, value any) error {
 	level, _ := value.(uint8)
 	s := k.s
@@ -483,7 +484,7 @@ func (s *Server) SetCurrentSensitivityLevel(level uint8) error {
 // out is cleared from AlarmsActive and AlarmsSuppressed, and a cleared bit
 // emits AlarmsStateChanged.
 func (s *Server) enableDisableAlarm(ctx context.Context, fields any) (any, error) {
-	req, ok := spec.RequestOf[def.EnableDisableAlarmRequest](fields)
+	req, ok := specserver.RequestOf[def.EnableDisableAlarmRequest](fields)
 	if !ok {
 		return nil, statusErr(im.StatusInvalidCommand, "EnableDisableAlarm payload %T", fields)
 	}
@@ -568,7 +569,7 @@ func (s *Server) enableDisableAlarm(ctx context.Context, fields any) (any, error
 // that changes nothing; otherwise the modes join AlarmsSuppressed and
 // AlarmsStateChanged is emitted.
 func (s *Server) suppressAlarm(ctx context.Context, fields any) (any, error) {
-	req, ok := spec.RequestOf[def.SuppressAlarmRequest](fields)
+	req, ok := specserver.RequestOf[def.SuppressAlarmRequest](fields)
 	if !ok {
 		return nil, statusErr(im.StatusInvalidCommand, "SuppressAlarm payload %T", fields)
 	}

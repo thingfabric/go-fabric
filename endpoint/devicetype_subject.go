@@ -69,7 +69,7 @@ type ClusterShape struct {
 
 	// UnimplementedCommands are the request commands the cluster's
 	// conformance requires that its server leaves unimplemented
-	// (spec.Server.UnimplementedMandatoryCommands, matter.js
+	// (specserver.Server.UnimplementedMandatoryCommands, matter.js
 	// Behavior.unimplemented): each is a [ViolationUnimplemented].
 	UnimplementedCommands []uint32
 }

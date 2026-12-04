@@ -19,6 +19,7 @@ import (
 	opcredsdef "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
 	opdef "thingfabric.dev/go-fabric/cluster/spec/operationalstate"
 	scenesdef "thingfabric.dev/go-fabric/cluster/spec/scenesmanagement"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/cluster/wire"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
@@ -98,7 +99,7 @@ func handReader(path im.ConcreteCommandPath) (*spec.Cluster, handRead) {
 // (packages/protocol/src/action/server/CommandInvokeResponse.ts:474-487 at
 // db91886c; [spec.Command.DecodeRequest]) — and hands the same fields to
 // the hand-written reader. A command with fields the reader decodes is
-// handed on as a [spec.HandForm]: the generated form the definition
+// handed on as a [specserver.HandForm]: the generated form the definition
 // decoded, which the endpoint dispatcher's model gate judges, beside the
 // reader's, which the server takes. A command the reader does not decode goes on to
 // the definition's decoder, else is salvaged as a tag map, as before. The
@@ -144,9 +145,9 @@ func heldByDefinition(def *spec.Cluster, path im.ConcreteCommandPath, dec *tlv.D
 			}
 			// The model gate judges the generated form the definition
 			// decoded from these bytes; the server takes its own
-			// (spec.HandForm, decision 339 — no mapping between the two
+			// (specserver.HandForm, decision 339 — no mapping between the two
 			// Go types is consulted).
-			return spec.HandForm{Generated: generated, Hand: fields}, nil
+			return specserver.HandForm{Generated: generated, Hand: fields}, nil
 		}
 		if err != nil {
 			return nil, consumed(err)

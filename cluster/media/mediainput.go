@@ -7,8 +7,8 @@ import (
 	"context"
 	"fmt"
 
-	"thingfabric.dev/go-fabric/cluster/spec"
 	inputdef "thingfabric.dev/go-fabric/cluster/spec/mediainput"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 )
 
 // InputState is the MediaInput attribute state (media-input.element.ts:
@@ -44,7 +44,7 @@ type InputsConfig struct {
 
 // InputsServer is a MediaInput (0x0507) server.
 type InputsServer struct {
-	*spec.Server
+	*specserver.Server
 	stateful[InputState]
 }
 
@@ -73,8 +73,8 @@ func NewInputs(cfg InputsConfig) (*InputsServer, error) {
 	if canRename {
 		handleState(h, &s.stateful, inputdef.CmdRenameInput, statusOnly(renamer.RenameInput))
 	}
-	srv, err := newServer(inputdef.Definition, spec.Options{Features: uint32(cfg.Features)},
-		spec.ServerConfig{Handlers: h})
+	srv, err := newServer(inputdef.Definition, specserver.Selection{Features: uint32(cfg.Features)},
+		specserver.Config{Handlers: h})
 	if err != nil {
 		return nil, fmt.Errorf("media: MediaInput: %w", err)
 	}
@@ -91,5 +91,5 @@ func NewInputs(cfg InputsConfig) (*InputsServer, error) {
 	return s, nil
 }
 
-// SetAttributes implements [spec.AttributeSetter] ([stateful.setAttributes]).
+// SetAttributes implements [specserver.AttributeSetter] ([stateful.setAttributes]).
 func (s *InputsServer) SetAttributes(values map[uint32]any) error { return s.setAttributes(values) }

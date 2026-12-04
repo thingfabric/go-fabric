@@ -7,8 +7,8 @@ import (
 	"context"
 	"fmt"
 
-	"thingfabric.dev/go-fabric/cluster/spec"
 	targetdef "thingfabric.dev/go-fabric/cluster/spec/targetnavigator"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 )
 
 // TargetState is the TargetNavigator attribute state
@@ -47,7 +47,7 @@ type TargetsConfig struct {
 
 // TargetsServer is a TargetNavigator (0x0505) server.
 type TargetsServer struct {
-	*spec.Server
+	*specserver.Server
 	stateful[TargetState]
 }
 
@@ -62,8 +62,8 @@ func NewTargets(cfg TargetsConfig) (*TargetsServer, error) {
 	handleState(h, &s.stateful, targetdef.CmdNavigateTarget, func(ctx context.Context, st *TargetState, req targetdef.NavigateTargetRequest) (any, error) {
 		return port.NavigateTarget(ctx, st, req)
 	})
-	srv, err := newServer(targetdef.Definition, spec.Options{Attributes: cfg.Attributes, Events: cfg.Events},
-		spec.ServerConfig{Handlers: h})
+	srv, err := newServer(targetdef.Definition, specserver.Selection{Attributes: cfg.Attributes, Events: cfg.Events},
+		specserver.Config{Handlers: h})
 	if err != nil {
 		return nil, fmt.Errorf("media: TargetNavigator: %w", err)
 	}
@@ -77,7 +77,7 @@ func NewTargets(cfg TargetsConfig) (*TargetsServer, error) {
 	return s, nil
 }
 
-// SetAttributes implements [spec.AttributeSetter] ([stateful.setAttributes]).
+// SetAttributes implements [specserver.AttributeSetter] ([stateful.setAttributes]).
 func (s *TargetsServer) SetAttributes(values map[uint32]any) error { return s.setAttributes(values) }
 
 // EmitTargetUpdated emits TargetUpdated (event 0x00, info; :31-39), which
@@ -87,5 +87,5 @@ func (s *TargetsServer) EmitTargetUpdated(ev targetdef.TargetUpdatedEvent) error
 }
 
 // SetEndpoint implements [contract.EndpointReceiver]: the endpoint the
-// server's events are addressed to, the store's ([spec.Server.EmitEvent]).
+// server's events are addressed to, the store's ([specserver.Server.EmitEvent]).
 func (s *TargetsServer) SetEndpoint(endpoint uint16) { s.Server.SetEndpoint(endpoint) }

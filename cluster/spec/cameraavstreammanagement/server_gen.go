@@ -10,6 +10,7 @@ import (
 	"errors"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 )
 
@@ -325,7 +326,7 @@ func StateFrom(values spec.Values) (state State, absent []uint32) {
 	return spec.StateFrom[State](Definition, values)
 }
 
-// AttributeValues implements spec.PatchValuer: the attributes p sets,
+// AttributeValues implements specserver.Patch: the attributes p sets,
 // by id, in their stored form — a list of a structure as its
 // spec.List — and nil for each id in Null.
 func (p Patch) AttributeValues() map[uint32]any {
@@ -460,12 +461,12 @@ func (p Patch) AttributeValues() map[uint32]any {
 }
 
 // Server is the typed CameraAvStreamManagement server over the cluster's server — the
-// generated spec.Server or a self-held one (Underlying) — with a typed
+// generated specserver.Server or a self-held one (Underlying) — with a typed
 // state, typed change reports, a write veto, typed command handlers and
 // typed events. It adds no behavior: each method reaches the server's
 // own. It is not a contract.ClusterServer: mount the underlying server,
 // not this one.
-type Server struct{ spec.Wrapper }
+type Server struct{ specserver.Wrapper }
 
 // Wrap returns srv as the typed server; nil for nil. A typed server is
 // no contract.ClusterServer, so it is never wrapped twice. Its
@@ -475,20 +476,20 @@ func Wrap(srv contract.ClusterServer) *Server { return WrapOn(srv, nil) }
 // WrapOn is Wrap with the queue the typed server's asynchronous
 // callbacks (OnChangedAsync) run on — a device's, which its typed
 // accessors pass; nil for a nil srv.
-func WrapOn(srv contract.ClusterServer, q spec.Queue) *Server {
+func WrapOn(srv contract.ClusterServer, q specserver.Queue) *Server {
 	if srv == nil {
 		return nil
 	}
-	return &Server{spec.NewWrapperOn(srv, q)}
+	return &Server{specserver.NewWrapperOn(srv, q)}
 }
 
 // Set applies p through the server's SetAttributes: every value is
-// checked, and all of them are stored or none; spec.ErrNotSettable for
+// checked, and all of them are stored or none; specserver.ErrNotSettable for
 // a server without one.
-func (s *Server) Set(p Patch) error { return spec.SetPatch(s.Underlying(), p) }
+func (s *Server) Set(p Patch) error { return specserver.SetPatch(s.Underlying(), p) }
 
 // Get returns the state, each attribute as the server reads it.
-func (s *Server) Get() State { return spec.StateOf[State](s.Underlying()) }
+func (s *Server) Get() State { return specserver.StateOf[State](s.Underlying()) }
 
 // OnChanged calls fn with the state and the change — the attributes
 // that changed and its origin (contract.Origin) — after each change the
@@ -496,16 +497,16 @@ func (s *Server) Get() State { return spec.StateOf[State](s.Underlying()) }
 // the write, command or Set that made it returns. It returns the
 // unsubscribe function.
 func (s *Server) OnChanged(fn func(state State, change contract.Change)) (unsubscribe func()) {
-	return spec.OnChangedOf(s.Underlying(), fn)
+	return specserver.OnChanged(s.Underlying(), fn)
 }
 
 // MarkChanged reports attributes the host computes on read (served from
-// a spec.Source, so no Set sees them change): the data version advances
-// and the change is reported (spec.Server.MarkChanged, which refuses an
+// a specserver.Source, so no Set sees them change): the data version advances
+// and the change is reported (specserver.Server.MarkChanged, which refuses an
 // empty list, an attribute not served and a changes-omitted or quieter
-// one); spec.ErrNoMarkChanged for a server that is no spec.ChangeMarker.
+// one); specserver.ErrNoMarkChanged for a server that is no specserver.ChangeMarker.
 func (s *Server) MarkChanged(attrIDs ...uint32) error {
-	return spec.MarkChangedOf(s.Underlying(), attrIDs...)
+	return specserver.MarkChanged(s.Underlying(), attrIDs...)
 }
 
 // OnChangedAsync is OnChanged with fn queued: the state and the change
@@ -515,110 +516,110 @@ func (s *Server) MarkChanged(attrIDs ...uint32) error {
 // device not added delivers nothing. It returns the unsubscribe
 // function.
 func (s *Server) OnChangedAsync(fn func(state State, change contract.Change)) (unsubscribe func()) {
-	return spec.OnChangedAsyncOf(s.Wrapper, fn)
+	return specserver.OnChangedAsync(s.Wrapper, fn)
 }
 
 // OnWrite installs fn as the host's veto of a controller's write
-// (spec.Server.SetBeforeWrite): next is the state with the written
+// (specserver.Server.SetBeforeWrite): next is the state with the written
 // value in place, attrID the attribute written. It runs behind the
 // server's own rules and its comparison with the held value, so a
 // write of the held value never reaches it. An error refuses the
 // write — with the IM status it carries, FAILURE otherwise — and nothing
 // is stored. nil removes the veto, never the server's own rule;
-// spec.ErrNoWriteVeto for a server that takes none. Declare.OnWrite is
+// specserver.ErrNoWriteVeto for a server that takes none. Declare.OnWrite is
 // the veto at construction; this setter changes it at run time.
 func (s *Server) OnWrite(fn func(ctx context.Context, next State, attrID uint32) error) error {
-	return spec.OnWriteOf(s.Underlying(), fn)
+	return specserver.OnWrite(s.Underlying(), fn)
 }
 
-// HandleAudioStreamAllocate registers fn for the AudioStreamAllocate command (spec.CommandRegistrar); nil
+// HandleAudioStreamAllocate registers fn for the AudioStreamAllocate command (specserver.CommandRegistrar); nil
 // hands the command back to the server — the generated server restores
 // the handler it was built with, a self-held one its own logic;
-// spec.ErrNoHandlers for a server that takes none. Declare.HandleAudioStreamAllocate is
+// specserver.ErrNoHandlers for a server that takes none. Declare.HandleAudioStreamAllocate is
 // the handler at construction; this setter changes it at run time.
 func (s *Server) HandleAudioStreamAllocate(fn func(ctx context.Context, req AudioStreamAllocateRequest) (AudioStreamAllocateResponse, error)) error {
-	return spec.HandleOn(s.Underlying(), CmdAudioStreamAllocate, fn)
+	return specserver.Handle(s.Underlying(), CmdAudioStreamAllocate, fn)
 }
 
-// HandleAudioStreamDeallocate registers fn for the AudioStreamDeallocate command (spec.CommandRegistrar); nil
+// HandleAudioStreamDeallocate registers fn for the AudioStreamDeallocate command (specserver.CommandRegistrar); nil
 // hands the command back to the server — the generated server restores
 // the handler it was built with, a self-held one its own logic;
-// spec.ErrNoHandlers for a server that takes none. Declare.HandleAudioStreamDeallocate is
+// specserver.ErrNoHandlers for a server that takes none. Declare.HandleAudioStreamDeallocate is
 // the handler at construction; this setter changes it at run time.
 func (s *Server) HandleAudioStreamDeallocate(fn func(ctx context.Context, req AudioStreamDeallocateRequest) (struct{}, error)) error {
-	return spec.HandleOn(s.Underlying(), CmdAudioStreamDeallocate, fn)
+	return specserver.Handle(s.Underlying(), CmdAudioStreamDeallocate, fn)
 }
 
-// HandleVideoStreamAllocate registers fn for the VideoStreamAllocate command (spec.CommandRegistrar); nil
+// HandleVideoStreamAllocate registers fn for the VideoStreamAllocate command (specserver.CommandRegistrar); nil
 // hands the command back to the server — the generated server restores
 // the handler it was built with, a self-held one its own logic;
-// spec.ErrNoHandlers for a server that takes none. Declare.HandleVideoStreamAllocate is
+// specserver.ErrNoHandlers for a server that takes none. Declare.HandleVideoStreamAllocate is
 // the handler at construction; this setter changes it at run time.
 func (s *Server) HandleVideoStreamAllocate(fn func(ctx context.Context, req VideoStreamAllocateRequest) (VideoStreamAllocateResponse, error)) error {
-	return spec.HandleOn(s.Underlying(), CmdVideoStreamAllocate, fn)
+	return specserver.Handle(s.Underlying(), CmdVideoStreamAllocate, fn)
 }
 
-// HandleVideoStreamModify registers fn for the VideoStreamModify command (spec.CommandRegistrar); nil
+// HandleVideoStreamModify registers fn for the VideoStreamModify command (specserver.CommandRegistrar); nil
 // hands the command back to the server — the generated server restores
 // the handler it was built with, a self-held one its own logic;
-// spec.ErrNoHandlers for a server that takes none. Declare.HandleVideoStreamModify is
+// specserver.ErrNoHandlers for a server that takes none. Declare.HandleVideoStreamModify is
 // the handler at construction; this setter changes it at run time.
 func (s *Server) HandleVideoStreamModify(fn func(ctx context.Context, req VideoStreamModifyRequest) (struct{}, error)) error {
-	return spec.HandleOn(s.Underlying(), CmdVideoStreamModify, fn)
+	return specserver.Handle(s.Underlying(), CmdVideoStreamModify, fn)
 }
 
-// HandleVideoStreamDeallocate registers fn for the VideoStreamDeallocate command (spec.CommandRegistrar); nil
+// HandleVideoStreamDeallocate registers fn for the VideoStreamDeallocate command (specserver.CommandRegistrar); nil
 // hands the command back to the server — the generated server restores
 // the handler it was built with, a self-held one its own logic;
-// spec.ErrNoHandlers for a server that takes none. Declare.HandleVideoStreamDeallocate is
+// specserver.ErrNoHandlers for a server that takes none. Declare.HandleVideoStreamDeallocate is
 // the handler at construction; this setter changes it at run time.
 func (s *Server) HandleVideoStreamDeallocate(fn func(ctx context.Context, req VideoStreamDeallocateRequest) (struct{}, error)) error {
-	return spec.HandleOn(s.Underlying(), CmdVideoStreamDeallocate, fn)
+	return specserver.Handle(s.Underlying(), CmdVideoStreamDeallocate, fn)
 }
 
-// HandleSnapshotStreamAllocate registers fn for the SnapshotStreamAllocate command (spec.CommandRegistrar); nil
+// HandleSnapshotStreamAllocate registers fn for the SnapshotStreamAllocate command (specserver.CommandRegistrar); nil
 // hands the command back to the server — the generated server restores
 // the handler it was built with, a self-held one its own logic;
-// spec.ErrNoHandlers for a server that takes none. Declare.HandleSnapshotStreamAllocate is
+// specserver.ErrNoHandlers for a server that takes none. Declare.HandleSnapshotStreamAllocate is
 // the handler at construction; this setter changes it at run time.
 func (s *Server) HandleSnapshotStreamAllocate(fn func(ctx context.Context, req SnapshotStreamAllocateRequest) (SnapshotStreamAllocateResponse, error)) error {
-	return spec.HandleOn(s.Underlying(), CmdSnapshotStreamAllocate, fn)
+	return specserver.Handle(s.Underlying(), CmdSnapshotStreamAllocate, fn)
 }
 
-// HandleSnapshotStreamModify registers fn for the SnapshotStreamModify command (spec.CommandRegistrar); nil
+// HandleSnapshotStreamModify registers fn for the SnapshotStreamModify command (specserver.CommandRegistrar); nil
 // hands the command back to the server — the generated server restores
 // the handler it was built with, a self-held one its own logic;
-// spec.ErrNoHandlers for a server that takes none. Declare.HandleSnapshotStreamModify is
+// specserver.ErrNoHandlers for a server that takes none. Declare.HandleSnapshotStreamModify is
 // the handler at construction; this setter changes it at run time.
 func (s *Server) HandleSnapshotStreamModify(fn func(ctx context.Context, req SnapshotStreamModifyRequest) (struct{}, error)) error {
-	return spec.HandleOn(s.Underlying(), CmdSnapshotStreamModify, fn)
+	return specserver.Handle(s.Underlying(), CmdSnapshotStreamModify, fn)
 }
 
-// HandleSnapshotStreamDeallocate registers fn for the SnapshotStreamDeallocate command (spec.CommandRegistrar); nil
+// HandleSnapshotStreamDeallocate registers fn for the SnapshotStreamDeallocate command (specserver.CommandRegistrar); nil
 // hands the command back to the server — the generated server restores
 // the handler it was built with, a self-held one its own logic;
-// spec.ErrNoHandlers for a server that takes none. Declare.HandleSnapshotStreamDeallocate is
+// specserver.ErrNoHandlers for a server that takes none. Declare.HandleSnapshotStreamDeallocate is
 // the handler at construction; this setter changes it at run time.
 func (s *Server) HandleSnapshotStreamDeallocate(fn func(ctx context.Context, req SnapshotStreamDeallocateRequest) (struct{}, error)) error {
-	return spec.HandleOn(s.Underlying(), CmdSnapshotStreamDeallocate, fn)
+	return specserver.Handle(s.Underlying(), CmdSnapshotStreamDeallocate, fn)
 }
 
-// HandleSetStreamPriorities registers fn for the SetStreamPriorities command (spec.CommandRegistrar); nil
+// HandleSetStreamPriorities registers fn for the SetStreamPriorities command (specserver.CommandRegistrar); nil
 // hands the command back to the server — the generated server restores
 // the handler it was built with, a self-held one its own logic;
-// spec.ErrNoHandlers for a server that takes none. Declare.HandleSetStreamPriorities is
+// specserver.ErrNoHandlers for a server that takes none. Declare.HandleSetStreamPriorities is
 // the handler at construction; this setter changes it at run time.
 func (s *Server) HandleSetStreamPriorities(fn func(ctx context.Context, req SetStreamPrioritiesRequest) (struct{}, error)) error {
-	return spec.HandleOn(s.Underlying(), CmdSetStreamPriorities, fn)
+	return specserver.Handle(s.Underlying(), CmdSetStreamPriorities, fn)
 }
 
-// HandleCaptureSnapshot registers fn for the CaptureSnapshot command (spec.CommandRegistrar); nil
+// HandleCaptureSnapshot registers fn for the CaptureSnapshot command (specserver.CommandRegistrar); nil
 // hands the command back to the server — the generated server restores
 // the handler it was built with, a self-held one its own logic;
-// spec.ErrNoHandlers for a server that takes none. Declare.HandleCaptureSnapshot is
+// specserver.ErrNoHandlers for a server that takes none. Declare.HandleCaptureSnapshot is
 // the handler at construction; this setter changes it at run time.
 func (s *Server) HandleCaptureSnapshot(fn func(ctx context.Context, req CaptureSnapshotRequest) (CaptureSnapshotResponse, error)) error {
-	return spec.HandleOn(s.Underlying(), CmdCaptureSnapshot, fn)
+	return specserver.Handle(s.Underlying(), CmdCaptureSnapshot, fn)
 }
 
 // Host is the CameraAvStreamManagement kit server's host methods: the ones Set, Get and
@@ -797,8 +798,8 @@ func (Declare) ClusterID() uint32 { return ClusterID }
 
 // ClusterDeclaration implements device.Declaration: the declaration in
 // the form the device kit applies it.
-func (d Declare) ClusterDeclaration() spec.ClusterDeclaration {
-	decl := spec.ClusterDeclaration{Cluster: ClusterID, Initial: d.Initial.AttributeValues(), Server: d.HostServer, Ports: d}
+func (d Declare) ClusterDeclaration() specserver.ClusterDeclaration {
+	decl := specserver.ClusterDeclaration{Cluster: ClusterID, Initial: d.Initial.AttributeValues(), Server: d.HostServer, Ports: d}
 	if d.OnWrite != nil {
 		decl.Attach = d.attach
 	}
@@ -858,37 +859,37 @@ func (d Declare) attach(srv contract.ClusterServer) error {
 	s := Wrap(srv)
 	var errs []error
 	if d.OnWrite != nil {
-		errs = append(errs, spec.HookError(Name, "OnWrite", s.OnWrite(d.OnWrite)))
+		errs = append(errs, specserver.HookError(Name, "OnWrite", s.OnWrite(d.OnWrite)))
 	}
 	if d.HandleAudioStreamAllocate != nil {
-		errs = append(errs, spec.HookError(Name, "HandleAudioStreamAllocate", s.HandleAudioStreamAllocate(d.HandleAudioStreamAllocate)))
+		errs = append(errs, specserver.HookError(Name, "HandleAudioStreamAllocate", s.HandleAudioStreamAllocate(d.HandleAudioStreamAllocate)))
 	}
 	if d.HandleAudioStreamDeallocate != nil {
-		errs = append(errs, spec.HookError(Name, "HandleAudioStreamDeallocate", s.HandleAudioStreamDeallocate(d.HandleAudioStreamDeallocate)))
+		errs = append(errs, specserver.HookError(Name, "HandleAudioStreamDeallocate", s.HandleAudioStreamDeallocate(d.HandleAudioStreamDeallocate)))
 	}
 	if d.HandleVideoStreamAllocate != nil {
-		errs = append(errs, spec.HookError(Name, "HandleVideoStreamAllocate", s.HandleVideoStreamAllocate(d.HandleVideoStreamAllocate)))
+		errs = append(errs, specserver.HookError(Name, "HandleVideoStreamAllocate", s.HandleVideoStreamAllocate(d.HandleVideoStreamAllocate)))
 	}
 	if d.HandleVideoStreamModify != nil {
-		errs = append(errs, spec.HookError(Name, "HandleVideoStreamModify", s.HandleVideoStreamModify(d.HandleVideoStreamModify)))
+		errs = append(errs, specserver.HookError(Name, "HandleVideoStreamModify", s.HandleVideoStreamModify(d.HandleVideoStreamModify)))
 	}
 	if d.HandleVideoStreamDeallocate != nil {
-		errs = append(errs, spec.HookError(Name, "HandleVideoStreamDeallocate", s.HandleVideoStreamDeallocate(d.HandleVideoStreamDeallocate)))
+		errs = append(errs, specserver.HookError(Name, "HandleVideoStreamDeallocate", s.HandleVideoStreamDeallocate(d.HandleVideoStreamDeallocate)))
 	}
 	if d.HandleSnapshotStreamAllocate != nil {
-		errs = append(errs, spec.HookError(Name, "HandleSnapshotStreamAllocate", s.HandleSnapshotStreamAllocate(d.HandleSnapshotStreamAllocate)))
+		errs = append(errs, specserver.HookError(Name, "HandleSnapshotStreamAllocate", s.HandleSnapshotStreamAllocate(d.HandleSnapshotStreamAllocate)))
 	}
 	if d.HandleSnapshotStreamModify != nil {
-		errs = append(errs, spec.HookError(Name, "HandleSnapshotStreamModify", s.HandleSnapshotStreamModify(d.HandleSnapshotStreamModify)))
+		errs = append(errs, specserver.HookError(Name, "HandleSnapshotStreamModify", s.HandleSnapshotStreamModify(d.HandleSnapshotStreamModify)))
 	}
 	if d.HandleSnapshotStreamDeallocate != nil {
-		errs = append(errs, spec.HookError(Name, "HandleSnapshotStreamDeallocate", s.HandleSnapshotStreamDeallocate(d.HandleSnapshotStreamDeallocate)))
+		errs = append(errs, specserver.HookError(Name, "HandleSnapshotStreamDeallocate", s.HandleSnapshotStreamDeallocate(d.HandleSnapshotStreamDeallocate)))
 	}
 	if d.HandleSetStreamPriorities != nil {
-		errs = append(errs, spec.HookError(Name, "HandleSetStreamPriorities", s.HandleSetStreamPriorities(d.HandleSetStreamPriorities)))
+		errs = append(errs, specserver.HookError(Name, "HandleSetStreamPriorities", s.HandleSetStreamPriorities(d.HandleSetStreamPriorities)))
 	}
 	if d.HandleCaptureSnapshot != nil {
-		errs = append(errs, spec.HookError(Name, "HandleCaptureSnapshot", s.HandleCaptureSnapshot(d.HandleCaptureSnapshot)))
+		errs = append(errs, specserver.HookError(Name, "HandleCaptureSnapshot", s.HandleCaptureSnapshot(d.HandleCaptureSnapshot)))
 	}
 	return errors.Join(errs...)
 }

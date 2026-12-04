@@ -10,7 +10,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/modeselect"
-	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -25,7 +25,7 @@ func TestSetAttributesRefusesEveryAttribute(t *testing.T) {
 		t.Errorf("SetAttributes(nil) = %v, want nil", err)
 	}
 	err := srv.SetAttributes(map[uint32]any{modeselect.AttrCurrentMode: uint8(1)})
-	if !errors.Is(err, spec.ErrNotHeld) {
+	if !errors.Is(err, specserver.ErrNotHeld) {
 		t.Fatalf("SetAttributes(CurrentMode) = %v, want ErrNotHeld", err)
 	}
 	if !strings.Contains(err.Error(), "0x0003") {
@@ -65,7 +65,7 @@ func TestHandleReplacesChangeToMode(t *testing.T) {
 		t.Error("after nil the server's own check should refuse mode 42")
 	}
 
-	if err := srv.Handle(0x07, func(context.Context, any) (any, error) { return nil, nil }); !errors.Is(err, spec.ErrNotAccepted) {
+	if err := srv.Handle(0x07, func(context.Context, any) (any, error) { return nil, nil }); !errors.Is(err, specserver.ErrNotAccepted) {
 		t.Errorf("Handle(0x07) = %v, want ErrNotAccepted", err)
 	}
 }
@@ -75,7 +75,7 @@ func TestEmitRefusesEveryEvent(t *testing.T) {
 	t.Parallel()
 
 	srv := modeselect.NewServer(modeselect.Config{Source: coffeeSource()})
-	if err := srv.EmitEvent(0, nil); !errors.Is(err, spec.ErrNotEmitted) {
+	if err := srv.EmitEvent(0, nil); !errors.Is(err, specserver.ErrNotEmitted) {
 		t.Errorf("EmitEvent = %v, want ErrNotEmitted", err)
 	}
 }

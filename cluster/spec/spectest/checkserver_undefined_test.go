@@ -9,14 +9,14 @@ import (
 	"strings"
 	"testing"
 
-	"thingfabric.dev/go-fabric/cluster/spec"
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 )
 
 // extraElements is an OnOff server that also accepts command 0x77 and
 // lists event 0x55, neither of which OnOff defines.
-type extraElements struct{ *spec.Server }
+type extraElements struct{ *specserver.Server }
 
 func (e extraElements) MatterAcceptedCommands() []uint32 {
 	return append(slices.Clone(e.Server.MatterAcceptedCommands()), 0x77)
@@ -45,7 +45,7 @@ func (r *recordingTB) Errorf(format string, args ...any) {
 // passed (review II, R2-P6-test-1363).
 func TestCheckServerFlagsUndefinedCommandsAndEvents(t *testing.T) {
 	t.Parallel()
-	srv, err := spec.NewServer(onoffdef.Definition, spec.Options{}, spec.ServerConfig{Unimplemented: true})
+	srv, err := specserver.New(onoffdef.Definition, specserver.Selection{}, specserver.Config{Unimplemented: true})
 	if err != nil {
 		t.Fatal(err)
 	}

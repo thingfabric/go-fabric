@@ -273,7 +273,8 @@ var floors = []packageFloor{
 		why:          "declaration-only seam: an interface and function variables store and controller/client/sqlstore install from their init, so the package holds no statement a test could execute",
 	},
 	{pkg: "thingfabric.dev/go-fabric/internal/sessionseam", min: 0, unmeasurable: true, why: "function variables only: secure/operational installs them, node and the module's test fixtures call them (review II, decisions 159, 160)"},
-	{pkg: "thingfabric.dev/go-fabric/internal/specseam", min: 0, unmeasurable: true, why: "declaration-only seam: a function variable cluster/spec installs from its init, the camera servers call it (PR 1 review M1, decision 682)"},
+	{pkg: "thingfabric.dev/go-fabric/internal/specseam", min: 0, unmeasurable: true, why: "declaration-only seam: a function variable cluster/specserver installs from its init, the camera servers call it (PR 1 review M1, decision 682)"},
+	{pkg: "thingfabric.dev/go-fabric/internal/vocabseam", min: 0, unmeasurable: true, why: "declaration-only seam: function variables cluster/spec installs from its init, cluster/specserver reads at its initialisation (ADR 0033 decision 6)"},
 	{
 		pkg:          "thingfabric.dev/go-fabric/internal/surfaceseam",
 		min:          0,
@@ -406,16 +407,19 @@ var floors = []packageFloor{
 	// and holds the definition against the snapshot, which covers it fully.
 	{pkg: "thingfabric.dev/go-fabric/cluster/filter", min: 100},
 	// The two unreachable error returns of boolcfg.New (a definition
-	// spec.NewServer refuses, an initial value SetAttributes refuses).
+	// specserver.New refuses, an initial value SetAttributes refuses).
 	{pkg: "thingfabric.dev/go-fabric/cluster/boolcfg", min: 98},
 	// The unreachable construction errors of the two netinfra servers (a
-	// definition spec.NewServer refuses, a store-held value Set refuses).
+	// definition specserver.New refuses, a store-held value Set refuses).
 	{pkg: "thingfabric.dev/go-fabric/cluster/netinfra", min: 97},
 	// The unreachable construction errors of the two threadbr servers (a
-	// definition spec.NewServer refuses) and a value the definition
+	// definition specserver.New refuses) and a value the definition
 	// refuses at a refresh.
 	{pkg: "thingfabric.dev/go-fabric/cluster/threadbr", min: 97},
 	{pkg: "thingfabric.dev/go-fabric/cluster/spec", min: 97},
+	// ADR 0033: the server runtime moved out of cluster/spec with its tests;
+	// measured 96.9 at the move.
+	{pkg: "thingfabric.dev/go-fabric/cluster/specserver", min: 96},
 	{pkg: "thingfabric.dev/go-fabric/cluster/spec/activatedcarbonfiltermonitoring", min: 100},
 	{pkg: "thingfabric.dev/go-fabric/cluster/spec/closurecontrol", min: 100},
 	{pkg: "thingfabric.dev/go-fabric/cluster/spec/colorcontrol", min: 100},

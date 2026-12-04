@@ -17,6 +17,7 @@ import (
 	lvldef "thingfabric.dev/go-fabric/cluster/spec/levelcontrol"
 	"thingfabric.dev/go-fabric/cluster/spec/rvccleanmode"
 	"thingfabric.dev/go-fabric/cluster/spec/rvcrunmode"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -94,7 +95,7 @@ func TestCommandFieldsReader_DefinitionFirst(t *testing.T) {
 	dec := tlv.NewDecoder(raw)
 	opener, _ := dec.Next()
 	got, err := commandFieldsReader(im.ConcreteCommandPath{Cluster: 0x0030, Command: 0x00}, dec, opener)
-	_, got = spec.SplitHandForm(got) // the server's form
+	_, got = specserver.SplitHandForm(got) // the server's form
 	if _, ok := got.(mattercore.ArmFailSafeRequest); err != nil || !ok {
 		t.Errorf("ArmFailSafe: %T, %v; want the cluster/core request of the hand-written reader", got, err)
 	}

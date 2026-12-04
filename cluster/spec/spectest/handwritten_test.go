@@ -8,6 +8,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 )
 
@@ -28,11 +29,11 @@ func (s *featureMapOverride) MatterRead(id uint32) (any, bool) {
 
 func newGenerated(tb testing.TB, features uint32) contract.ClusterServer {
 	tb.Helper()
-	inst, err := spec.New(serverDef, spec.Options{Features: features})
+	inst, err := specserver.NewElements(serverDef, specserver.Selection{Features: features})
 	if err != nil {
 		tb.Fatal(err)
 	}
-	return &fake{Instance: inst}
+	return &fake{Elements: inst}
 }
 
 // TestCheckHandWrittenServerAcceptsAServerOnItsDefinition: a server whose

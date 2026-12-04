@@ -9,6 +9,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	fixedlabeldef "thingfabric.dev/go-fabric/cluster/spec/fixedlabel"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 )
 
 // NewFixedLabel builds a FixedLabel (0x0040) server whose LabelList holds
@@ -17,8 +18,8 @@ import (
 // Mirrors matter.js packages/node/src/behaviors/fixed-label/FixedLabelServer.ts,
 // `export class FixedLabelServer extends FixedLabelBehavior {}`: the
 // behavior generated from the model, with no server logic of its own.
-func NewFixedLabel(labels []fixedlabeldef.LabelStruct) (*spec.Server, error) {
-	srv, err := spec.NewServer(fixedlabeldef.Definition, spec.Options{}, spec.ServerConfig{
+func NewFixedLabel(labels []fixedlabeldef.LabelStruct) (*specserver.Server, error) {
+	srv, err := specserver.New(fixedlabeldef.Definition, specserver.Selection{}, specserver.Config{
 		Initial: map[uint32]any{
 			fixedlabeldef.AttrLabelList: spec.List[fixedlabeldef.LabelStruct](slices.Clone(labels)),
 		},

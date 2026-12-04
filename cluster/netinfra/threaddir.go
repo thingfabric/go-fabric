@@ -15,6 +15,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	tdir "thingfabric.dev/go-fabric/cluster/spec/threadnetworkdirectory"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/thread"
@@ -188,12 +189,12 @@ type directoryEntry struct {
 // (LoadPreferred, SavePreferred), as chip keeps it in attribute storage
 // (:113, :150).
 type ThreadDirectoryServer struct {
-	*spec.Instance
+	*specserver.Elements
 	// SelfHeld is the typed server's command handlers, write veto and
 	// SetAttributes over srv.
-	spec.SelfHeld
+	specserver.SelfHeld
 
-	srv    *spec.Server
+	srv    *specserver.Server
 	store  ThreadNetworkStore
 	logger *slog.Logger
 
@@ -239,13 +240,13 @@ func NewThreadDirectory(ctx context.Context, cfg ThreadDirectoryConfig) (*Thread
 	if err != nil {
 		return nil, err
 	}
-	srv, err := spec.NewServer(tdir.Definition, spec.Options{}, spec.ServerConfig{
+	srv, err := specserver.New(tdir.Definition, specserver.Selection{}, specserver.Config{
 		Initial: map[uint32]any{
 			tdir.AttrPreferredExtendedPanId: preferred,
 			tdir.AttrThreadNetworkTableSize: s.store.Capacity(),
 			tdir.AttrThreadNetworks:         s.networksLocked(),
 		},
-		Handlers: map[uint32]spec.CommandHandler{
+		Handlers: map[uint32]specserver.CommandHandler{
 			tdir.CmdAddNetwork:            s.addNetwork,
 			tdir.CmdRemoveNetwork:         s.removeNetwork,
 			tdir.CmdGetOperationalDataset: s.getOperationalDataset,
@@ -254,7 +255,7 @@ func NewThreadDirectory(ctx context.Context, cfg ThreadDirectoryConfig) (*Thread
 	if err != nil {
 		return nil, fmt.Errorf("netinfra: %w", err)
 	}
-	s.Instance, s.SelfHeld, s.srv = srv.Instance, spec.NewSelfHeld(srv), srv
+	s.Elements, s.SelfHeld, s.srv = srv.Elements, specserver.NewSelfHeld(srv), srv
 	return s, nil
 }
 
@@ -473,7 +474,7 @@ func parseDataset(blob []byte) (directoryEntry, error) {
 // network beyond the capacity RESOURCE_EXHAUSTED (:275), a store's error
 // FAILURE; a stored one reports ThreadNetworks (:270).
 func (s *ThreadDirectoryServer) addNetwork(ctx context.Context, fields any) (any, error) {
-	req, ok := spec.RequestOf[tdir.AddNetworkRequest](fields)
+	req, ok := specserver.RequestOf[tdir.AddNetworkRequest](fields)
 	if !ok {
 		return nil, spec.Errorf(im.StatusInvalidCommand, "netinfra: AddNetwork payload")
 	}
@@ -512,7 +513,7 @@ func (s *ThreadDirectoryServer) addNetwork(ctx context.Context, fields any) (any
 // network CONSTRAINT_ERROR (:293-297), one not stored NOT_FOUND (:306), a
 // store's error FAILURE; a removal reports ThreadNetworks (:301).
 func (s *ThreadDirectoryServer) removeNetwork(ctx context.Context, fields any) (any, error) {
-	req, ok := spec.RequestOf[tdir.RemoveNetworkRequest](fields)
+	req, ok := specserver.RequestOf[tdir.RemoveNetworkRequest](fields)
 	if !ok {
 		return nil, spec.Errorf(im.StatusInvalidCommand, "netinfra: RemoveNetwork payload")
 	}
@@ -547,7 +548,7 @@ func (s *ThreadDirectoryServer) getOperationalDataset(ctx context.Context, field
 	if !isCASE(ctx) {
 		return nil, spec.Errorf(im.StatusUnsupportedAccess, "netinfra: GetOperationalDataset needs a CASE session")
 	}
-	req, ok := spec.RequestOf[tdir.GetOperationalDatasetRequest](fields)
+	req, ok := specserver.RequestOf[tdir.GetOperationalDatasetRequest](fields)
 	if !ok {
 		return nil, spec.Errorf(im.StatusInvalidCommand, "netinfra: GetOperationalDataset payload")
 	}
@@ -593,9 +594,9 @@ func (s *ThreadDirectoryServer) SetPreferredExtendedPanID(extendedPanID []byte) 
 	return s.SetAttributes(map[uint32]any{tdir.AttrPreferredExtendedPanId: extendedPanID})
 }
 
-// SetAttributes implements [spec.AttributeSetter]: PreferredExtendedPanID
+// SetAttributes implements [specserver.AttributeSetter]: PreferredExtendedPanID
 // under the write's rule, saved through the store; ThreadNetworks and
-// ThreadNetworkTableSize are the store's ([spec.ErrNotHeld] for a value
+// ThreadNetworkTableSize are the store's ([specserver.ErrNotHeld] for a value
 // other than the one served).
 func (s *ThreadDirectoryServer) SetAttributes(values map[uint32]any) error {
 	s.mu.Lock()
@@ -621,13 +622,13 @@ func (s *ThreadDirectoryServer) SetAttributes(values map[uint32]any) error {
 				}
 			}
 			undo()
-			return fmt.Errorf("%w: netinfra: ThreadNetworks follows the store (ReloadNetworks)", spec.ErrNotHeld)
+			return fmt.Errorf("%w: netinfra: ThreadNetworks follows the store (ReloadNetworks)", specserver.ErrNotHeld)
 		case tdir.AttrThreadNetworkTableSize:
 			if c, ok := v.(uint8); ok && c == s.store.Capacity() {
 				continue
 			}
 			undo()
-			return fmt.Errorf("%w: netinfra: ThreadNetworkTableSize is the store's capacity", spec.ErrNotHeld)
+			return fmt.Errorf("%w: netinfra: ThreadNetworkTableSize is the store's capacity", specserver.ErrNotHeld)
 		default:
 			set[id] = v
 		}
@@ -693,9 +694,9 @@ func (s *ThreadDirectoryServer) MatterWriteChanged(ctx context.Context, attrID u
 }
 
 // MatterInvoke implements [contract.ClusterServer]: a host's handler
-// first ([spec.SelfHeld.Handle]), then the server's own.
+// first ([specserver.SelfHeld.Handle]), then the server's own.
 func (s *ThreadDirectoryServer) MatterInvoke(ctx context.Context, cmdID uint32, fields any) (any, error) {
-	return spec.InvokeHeld(ctx, &s.SelfHeld, cmdID, fields)
+	return specserver.InvokeHeld(ctx, &s.SelfHeld, cmdID, fields)
 }
 
 // MatterAcceptedCommands implements [contract.ClusterCommandLister].

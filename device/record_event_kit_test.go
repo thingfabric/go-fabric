@@ -8,7 +8,7 @@ import (
 	"log/slog"
 	"testing"
 
-	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/device"
 )
@@ -22,7 +22,7 @@ func (e *countingEmitter) MatterEmitEvent(uint16, uint32, uint32, any, contract.
 // defaults that lists an event, mounted as the bridge mounts it (its
 // emitter, then its endpoint), emits through EmitEvent — the call the
 // typed Record<Event> makes — on its endpoint: no server answers
-// spec.ErrNoEvents (no EmitEvent) or spec.ErrNotMounted.
+// specserver.ErrNoEvents (no EmitEvent) or specserver.ErrNotMounted.
 func TestRecordEventWorksOnEveryMountedKitServer(t *testing.T) {
 	t.Parallel()
 	checked, built := 0, 0
@@ -49,10 +49,10 @@ func TestRecordEventWorksOnEveryMountedKitServer(t *testing.T) {
 				EmitEvent(eventID uint32, data any) error
 			})
 			if !ok {
-				t.Errorf("%s: %T (cluster 0x%04X) has no EmitEvent: Record<Event> answers spec.ErrNoEvents", ty.Name, srv, srv.MatterClusterID())
+				t.Errorf("%s: %T (cluster 0x%04X) has no EmitEvent: Record<Event> answers specserver.ErrNoEvents", ty.Name, srv, srv.MatterClusterID())
 				continue
 			}
-			if err := emitter.EmitEvent(lister.MatterEvents()[0], nil); errors.Is(err, spec.ErrNotMounted) || errors.Is(err, spec.ErrNoEvents) {
+			if err := emitter.EmitEvent(lister.MatterEvents()[0], nil); errors.Is(err, specserver.ErrNotMounted) || errors.Is(err, specserver.ErrNoEvents) {
 				t.Errorf("%s: %T (cluster 0x%04X) mounted: EmitEvent %v", ty.Name, srv, srv.MatterClusterID(), err)
 			}
 		}

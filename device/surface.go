@@ -15,6 +15,7 @@ import (
 	ccldef "thingfabric.dev/go-fabric/cluster/spec/closurecontrol"
 	thermostatdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
 	valvedef "thingfabric.dev/go-fabric/cluster/spec/valveconfigurationandcontrol"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/cluster/thermo"
 	"thingfabric.dev/go-fabric/cluster/valve"
 	"thingfabric.dev/go-fabric/contract"
@@ -255,7 +256,7 @@ func defaultCandidates(r *ClusterRequirement, s *settings, key string) []surface
 			elements[elementID{kind, id}] = el
 		}
 	}
-	for _, extra := range []spec.Options{s.elements[r.ID], s.implied[r.ID]} {
+	for _, extra := range []specserver.Selection{s.elements[r.ID], s.implied[r.ID]} {
 		declared(surface.KindAttribute, extra.Attributes)
 		declared(surface.KindCommand, extra.Commands)
 		declared(surface.KindEvent, extra.Events)
@@ -350,7 +351,7 @@ func cutOf(candidates, kept []surface.Element) surfaceCut {
 
 // trim returns opts without the attributes, commands and events the cut
 // removes from cluster.
-func (c surfaceCut) trim(cluster uint32, opts spec.Options) spec.Options {
+func (c surfaceCut) trim(cluster uint32, opts specserver.Selection) specserver.Selection {
 	opts.Attributes = c.keep(cluster, surface.KindAttribute, opts.Attributes)
 	opts.Commands = c.keep(cluster, surface.KindCommand, opts.Commands)
 	opts.Events = c.keep(cluster, surface.KindEvent, opts.Events)

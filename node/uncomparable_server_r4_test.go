@@ -6,8 +6,8 @@ package node_test
 import (
 	"testing"
 
-	"thingfabric.dev/go-fabric/cluster/spec"
 	fancontroldef "thingfabric.dev/go-fabric/cluster/spec/fancontrol"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	epmem "thingfabric.dev/go-fabric/endpoint/memstore"
 	"thingfabric.dev/go-fabric/im"
@@ -18,7 +18,7 @@ import (
 // valueServer is a host cluster server of an uncomparable value type:
 // it cannot be a map key or compared with ==.
 type valueServer struct {
-	*spec.Server
+	*specserver.Server
 	tags []string
 }
 
@@ -26,7 +26,7 @@ type valueServer struct {
 // value is not when meta holds a slice: a map key or == on it panics
 // (review II, R4-api-4753, the Fable diff read's B1).
 type ifaceServer struct {
-	*spec.Server
+	*specserver.Server
 	meta any
 }
 
@@ -38,21 +38,25 @@ type ifaceServer struct {
 func TestUncomparableRootServerIsServed(t *testing.T) {
 	for _, tc := range []struct {
 		name string
-		mk   func(*spec.Server) contract.ClusterServer
+		mk   func(*specserver.Server) contract.ClusterServer
 	}{
-		{"uncomparable type", func(s *spec.Server) contract.ClusterServer { return valueServer{Server: s, tags: []string{"host"}} }},
-		{"interface field holding a slice", func(s *spec.Server) contract.ClusterServer { return ifaceServer{Server: s, meta: []string{"host"}} }},
+		{"uncomparable type", func(s *specserver.Server) contract.ClusterServer {
+			return valueServer{Server: s, tags: []string{"host"}}
+		}},
+		{"interface field holding a slice", func(s *specserver.Server) contract.ClusterServer {
+			return ifaceServer{Server: s, meta: []string{"host"}}
+		}},
 	} {
 		t.Run(tc.name, func(t *testing.T) { testUncomparableRootServer(t, tc.mk) })
 	}
 }
 
-func testUncomparableRootServer(t *testing.T, mk func(*spec.Server) contract.ClusterServer) {
+func testUncomparableRootServer(t *testing.T, mk func(*specserver.Server) contract.ClusterServer) {
 	t.Helper()
 	mem := memstore.New()
 	cfg := minimalConfig(nil)
 	cfg.Store = node.Store{Credentials: mem, Endpoints: epmem.New()}
-	srv, err := spec.NewServer(fancontroldef.Definition, spec.Options{}, spec.ServerConfig{Initial: fancontroldef.Patch{
+	srv, err := specserver.New(fancontroldef.Definition, specserver.Selection{}, specserver.Config{Initial: fancontroldef.Patch{
 		FanMode: new(fancontroldef.FanModeEnum), FanModeSequence: new(fancontroldef.FanModeSequenceEnum),
 		PercentCurrent: new(uint8), Null: []uint32{fancontroldef.AttrPercentSetting},
 	}.AttributeValues()})

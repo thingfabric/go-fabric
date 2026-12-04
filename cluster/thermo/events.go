@@ -15,6 +15,7 @@ import (
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	tdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
 )
@@ -23,7 +24,7 @@ import (
 // emits them behind its forward feature thermostat-events (the Ahead of
 // matter.js register keeps that gate as the marker; here TEVT serves every
 // event its conformance admits, as the selection's EventList, and
-// [spec.Events.Emit] answers [spec.ErrNotEmitted] for one outside it).
+// [specserver.Events.Emit] answers [specserver.ErrNotEmitted] for one outside it).
 // Every event reacts to a committed change of its attribute, never to a
 // write that could still be refused, and none to a value that did not
 // change. Mirrors matter.js
@@ -264,7 +265,7 @@ func (s *ThermostatServer) emit(ctx context.Context, eventID uint32, data any) {
 	if path, ok := im.CommandPathFromContext(ctx); ok {
 		ep = path.Endpoint
 	}
-	if err := s.events.Emit(s.inst, ep, eventID, data); err != nil && !errors.Is(err, spec.ErrNotEmitted) {
+	if err := s.events.Emit(s.inst, ep, eventID, data); err != nil && !errors.Is(err, specserver.ErrNotEmitted) {
 		s.logger().Warn("matter.thermostat.event_failed", slog.String("reason", err.Error()))
 	}
 }

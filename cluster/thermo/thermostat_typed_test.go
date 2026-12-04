@@ -11,6 +11,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	tdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/cluster/thermo"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
@@ -66,13 +67,13 @@ func TestThermostatTypedSetGetOnChanged(t *testing.T) {
 	}
 
 	// Above MaxHeatSetpointLimit: nothing of the patch is stored.
-	if err := s.Set(tdef.Patch{OccupiedHeatingSetpoint: ptrOf(int16(3500)), SystemMode: ptrOf(tdef.SystemModeCool)}); !errors.Is(err, spec.ErrInvalidValue) {
+	if err := s.Set(tdef.Patch{OccupiedHeatingSetpoint: ptrOf(int16(3500)), SystemMode: ptrOf(tdef.SystemModeCool)}); !errors.Is(err, specserver.ErrInvalidValue) {
 		t.Errorf("a setpoint above its limit: %v", err)
 	}
 	if got := s.Get(); got.OccupiedHeatingSetpoint != 2500 || got.SystemMode != tdef.SystemModeHeat {
 		t.Errorf("a refused patch stored %+v", got)
 	}
-	if err := s.Set(tdef.Patch{ControlSequenceOfOperation: ptrOf(tdef.ControlSequenceOfOperationEnum(0))}); !errors.Is(err, spec.ErrNotHeld) {
+	if err := s.Set(tdef.Patch{ControlSequenceOfOperation: ptrOf(tdef.ControlSequenceOfOperationEnum(0))}); !errors.Is(err, specserver.ErrNotHeld) {
 		t.Errorf("ControlSequenceOfOperation: %v", err)
 	}
 }
@@ -107,7 +108,7 @@ func TestThermostatTypedHandleReplacesTheCommand(t *testing.T) {
 	// SetActivePresetRequest needs the Presets feature.
 	if err := s.HandleSetActivePresetRequest(func(context.Context, tdef.SetActivePresetRequestRequest) (struct{}, error) {
 		return struct{}{}, nil
-	}); !errors.Is(err, spec.ErrNotAccepted) {
+	}); !errors.Is(err, specserver.ErrNotAccepted) {
 		t.Errorf("a command the selection does not accept: %v", err)
 	}
 }
@@ -117,7 +118,7 @@ func TestThermostatTypedEmitAndOnWrite(t *testing.T) {
 	ctx := context.Background()
 	s := typedThermostat(t)
 	// The server serves none of the event feature TEVT's events.
-	if err := s.RecordSystemModeChange(tdef.SystemModeChangeEvent{}); !errors.Is(err, spec.ErrNotEmitted) {
+	if err := s.RecordSystemModeChange(tdef.SystemModeChangeEvent{}); !errors.Is(err, specserver.ErrNotEmitted) {
 		t.Errorf("an event outside EventList: %v", err)
 	}
 	refusal := errors.New("the boiler is in service")
@@ -178,7 +179,7 @@ func TestThermostatTypedSetPresets(t *testing.T) {
 		t.Errorf("ActivePresetHandle %v, want %v", got, handle)
 	}
 	// The configuration's lists stay refused.
-	if err := s.Set(tdef.Patch{NumberOfPresets: ptrOf(uint8(9))}); !errors.Is(err, spec.ErrNotHeld) {
+	if err := s.Set(tdef.Patch{NumberOfPresets: ptrOf(uint8(9))}); !errors.Is(err, specserver.ErrNotHeld) {
 		t.Errorf("NumberOfPresets: %v", err)
 	}
 }

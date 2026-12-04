@@ -322,7 +322,7 @@ func (e clusterStatusError) MatterClusterStatus() uint8      { return e.cluster 
 
 // chimeSpec is matter.js's ChimeDevice without a PlayChimeSound handler.
 // The module's generated server refuses to be built without a handler for
-// a mandatory command (cluster/spec/server.go NewServer), so a
+// a mandatory command (cluster/specserver/server.go New), so a
 // hand-written server that accepts no command stands in: the state the
 // case tests — a mandatory command the server does not implement — is the
 // one a host's own server can still produce.

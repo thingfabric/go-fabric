@@ -43,6 +43,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	wcdef "thingfabric.dev/go-fabric/cluster/spec/windowcovering"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
 )
@@ -251,7 +252,7 @@ type WindowCoveringServer struct {
 
 	mover Mover
 
-	inst           *spec.Instance
+	inst           *specserver.Elements
 	features       uint32
 	wcType         uint8
 	endProductType uint8
@@ -271,9 +272,9 @@ type WindowCoveringServer struct {
 
 	// host, events and veto are the typed server's command handlers,
 	// event path and write veto (windowcovering_typed.go).
-	host   spec.HostHandlers
-	events spec.Events
-	veto   spec.WriteVeto
+	host   specserver.HostHandlers
+	events specserver.Events
+	veto   specserver.WriteVeto
 }
 
 // axis is one axis of the covering: its positions, its attribute ids and
@@ -363,7 +364,7 @@ func (s *WindowCoveringServer) OnAttributeChange(cb func(change contract.Change)
 // a non-zero MoveStep is refused with [ErrMoverWithMoveStep], a Type or
 // EndProductType the FeatureMap disallows with [ErrEnumValue], and an
 // initial position of a position-aware axis above 10000 with
-// [spec.ErrInvalidValue] (R2-P6-err-1562), as a host's report is held to
+// [specserver.ErrInvalidValue] (R2-P6-err-1562), as a host's report is held to
 // the attribute's "max 10000".
 func New(cfg Config) (*WindowCoveringServer, error) {
 	features := cfg.FeatureMap
@@ -380,8 +381,8 @@ func New(cfg Config) (*WindowCoveringServer, error) {
 		return nil, fmt.Errorf("%w: MoveStep %s", ErrMoverWithMoveStep, cfg.MoveStep)
 	}
 	// Each served selection satisfies "O.a+" and "[LF]" / "[TL]", and its
-	// optional attributes are allowed under it, so spec.New cannot refuse it.
-	inst, _ := spec.New(wcdef.Definition, spec.Options{Features: features, Attributes: servedOptional(features), Commands: servedOptionalCommands(features)})
+	// optional attributes are allowed under it, so specserver.New cannot refuse it.
+	inst, _ := specserver.NewElements(wcdef.Definition, specserver.Selection{Features: features, Attributes: servedOptional(features), Commands: servedOptionalCommands(features)})
 	// The initial state conforms to the schema or the server is not built:
 	// a TypeEnum or EndProductTypeEnum member whose conformance the features
 	// disallow is refused (window-covering-cluster.element.ts:150-192).
@@ -410,7 +411,7 @@ func New(cfg Config) (*WindowCoveringServer, error) {
 			continue
 		}
 		if _, err := inst.CheckValue(p.attr, uint64(p.value), nil); err != nil {
-			return nil, fmt.Errorf("%w: cover: initial position: %w", spec.ErrInvalidValue, err)
+			return nil, fmt.Errorf("%w: cover: initial position: %w", specserver.ErrInvalidValue, err)
 		}
 	}
 	s := &WindowCoveringServer{
@@ -623,7 +624,7 @@ func (s *WindowCoveringServer) MatterWriteCommit(ctx context.Context, attrID uin
 		return nil, windowCoveringConstraintErr{"cover: Mode CalibrationMode: calibration not supported"}
 	}
 	// A write of the Mode in effect changes nothing and reaches no veto;
-	// the host's veto ([spec.WriteVeto.Check]) hears a change only.
+	// the host's veto ([specserver.WriteVeto.Check]) hears a change only.
 	s.mu.Lock()
 	held := s.wcMode == mode
 	s.mu.Unlock()

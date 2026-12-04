@@ -18,6 +18,7 @@ import (
 	evsedef "thingfabric.dev/go-fabric/cluster/spec/energyevse"
 	ep "thingfabric.dev/go-fabric/cluster/spec/energypreference"
 	whm "thingfabric.dev/go-fabric/cluster/spec/waterheatermanagement"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -42,7 +43,7 @@ func tariffValues(tb testing.TB, t energy.Tariff) map[uint32]any {
 
 // TestTariffSetAttributes: the host's tariff is one update (all of it or
 // none), every attribute null clears it, the derived attributes are the
-// tariff's and the clock's ([spec.ErrNotHeld]), and a bad value is refused.
+// tariff's and the clock's ([specserver.ErrNotHeld]), and a bad value is refused.
 func TestTariffSetAttributes(t *testing.T) {
 	t.Parallel()
 
@@ -57,13 +58,13 @@ func TestTariffSetAttributes(t *testing.T) {
 		t.Errorf("TariffUnit = %v after the update", v)
 	}
 
-	if err := srv.SetAttributes(map[uint32]any{ct.AttrCurrentDay: nil}); !errors.Is(err, spec.ErrNotHeld) {
+	if err := srv.SetAttributes(map[uint32]any{ct.AttrCurrentDay: nil}); !errors.Is(err, specserver.ErrNotHeld) {
 		t.Errorf("CurrentDay = %v, want ErrNotHeld", err)
 	}
-	if err := srv.SetAttributes(map[uint32]any{ct.AttrTariffUnit: "kWh"}); !errors.Is(err, spec.ErrInvalidValue) {
+	if err := srv.SetAttributes(map[uint32]any{ct.AttrTariffUnit: "kWh"}); !errors.Is(err, specserver.ErrInvalidValue) {
 		t.Errorf("TariffUnit of the wrong type = %v, want ErrInvalidValue", err)
 	}
-	if err := srv.SetAttributes(map[uint32]any{0x7F: uint8(1)}); !errors.Is(err, spec.ErrNotServed) {
+	if err := srv.SetAttributes(map[uint32]any{0x7F: uint8(1)}); !errors.Is(err, specserver.ErrNotServed) {
 		t.Errorf("unserved attribute = %v, want ErrNotServed", err)
 	}
 	// A partial update with a null list in it is one update, refused as a
@@ -174,13 +175,13 @@ func TestDemSetAttributes(t *testing.T) {
 		t.Errorf("AbsMaxPower = %v", v)
 	}
 
-	if err := srv.SetAttributes(map[uint32]any{dem.AttrEsaType: uint8(0)}); !errors.Is(err, spec.ErrNotHeld) {
+	if err := srv.SetAttributes(map[uint32]any{dem.AttrEsaType: uint8(0)}); !errors.Is(err, specserver.ErrNotHeld) {
 		t.Errorf("EsaType = %v, want ErrNotHeld", err)
 	}
-	if err := srv.SetAttributes(map[uint32]any{dem.AttrEsaState: "online"}); !errors.Is(err, spec.ErrInvalidValue) {
+	if err := srv.SetAttributes(map[uint32]any{dem.AttrEsaState: "online"}); !errors.Is(err, specserver.ErrInvalidValue) {
 		t.Errorf("EsaState of the wrong type = %v, want ErrInvalidValue", err)
 	}
-	if err := srv.SetAttributes(map[uint32]any{0x7F: uint8(1)}); !errors.Is(err, spec.ErrNotServed) {
+	if err := srv.SetAttributes(map[uint32]any{0x7F: uint8(1)}); !errors.Is(err, specserver.ErrNotServed) {
 		t.Errorf("unserved attribute = %v, want ErrNotServed", err)
 	}
 }
@@ -218,11 +219,11 @@ func TestEvseSetAttributes(t *testing.T) {
 		values map[uint32]any
 		is     error
 	}{
-		{"derived attribute", map[uint32]any{evsedef.AttrMaximumChargeCurrent: int64(5000)}, spec.ErrNotHeld},
-		{"negative circuit capacity", map[uint32]any{evsedef.AttrCircuitCapacity: int64(-1)}, spec.ErrInvalidValue},
-		{"negative user maximum", map[uint32]any{evsedef.AttrUserMaximumChargeCurrent: int64(-1)}, spec.ErrInvalidValue},
-		{"vehicle id too long", map[uint32]any{evsedef.AttrVehicleId: strings.Repeat("x", 33)}, spec.ErrInvalidValue},
-		{"unserved attribute", map[uint32]any{0x7F: uint8(1)}, spec.ErrNotServed},
+		{"derived attribute", map[uint32]any{evsedef.AttrMaximumChargeCurrent: int64(5000)}, specserver.ErrNotHeld},
+		{"negative circuit capacity", map[uint32]any{evsedef.AttrCircuitCapacity: int64(-1)}, specserver.ErrInvalidValue},
+		{"negative user maximum", map[uint32]any{evsedef.AttrUserMaximumChargeCurrent: int64(-1)}, specserver.ErrInvalidValue},
+		{"vehicle id too long", map[uint32]any{evsedef.AttrVehicleId: strings.Repeat("x", 33)}, specserver.ErrInvalidValue},
+		{"unserved attribute", map[uint32]any{0x7F: uint8(1)}, specserver.ErrNotServed},
 	}
 	for _, tt := range tests {
 		err := srv.SetAttributes(tt.values)
@@ -288,10 +289,10 @@ func TestWaterHeaterSetAttributes(t *testing.T) {
 		values map[uint32]any
 		is     error
 	}{
-		{"BoostState Active", map[uint32]any{whm.AttrBoostState: uint8(energy.BoostStateActive)}, spec.ErrNotHeld},
-		{"HeaterTypes", map[uint32]any{whm.AttrHeaterTypes: uint8(energy.HeatSourceBoiler)}, spec.ErrNotHeld},
-		{"BoostState of the wrong type", map[uint32]any{whm.AttrBoostState: "off"}, spec.ErrInvalidValue},
-		{"TankPercentage of the wrong type", map[uint32]any{whm.AttrTankPercentage: "full"}, spec.ErrInvalidValue},
+		{"BoostState Active", map[uint32]any{whm.AttrBoostState: uint8(energy.BoostStateActive)}, specserver.ErrNotHeld},
+		{"HeaterTypes", map[uint32]any{whm.AttrHeaterTypes: uint8(energy.HeatSourceBoiler)}, specserver.ErrNotHeld},
+		{"BoostState of the wrong type", map[uint32]any{whm.AttrBoostState: "off"}, specserver.ErrInvalidValue},
+		{"TankPercentage of the wrong type", map[uint32]any{whm.AttrTankPercentage: "full"}, specserver.ErrInvalidValue},
 		{"HeatDemand outside HeaterTypes", map[uint32]any{whm.AttrHeatDemand: uint8(energy.HeatSourceBoiler)}, energy.ErrInvalidValue},
 	}
 	for _, tt := range tests {

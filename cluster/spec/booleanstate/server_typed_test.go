@@ -7,8 +7,8 @@ import (
 	"errors"
 	"testing"
 
-	"thingfabric.dev/go-fabric/cluster/spec"
 	booleanstatedef "thingfabric.dev/go-fabric/cluster/spec/booleanstate"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 )
 
@@ -32,7 +32,7 @@ func (r *recorder) MatterEmitEvent(endpoint uint16, clusterID, eventID uint32, d
 // hand-written typed test, defines no event at the matter.js pin.)
 func TestTypedRecord(t *testing.T) {
 	t.Parallel()
-	srv, err := spec.NewServer(booleanstatedef.Definition, spec.Options{Features: uint32(booleanstatedef.FeatureChangeEvent)}, spec.ServerConfig{})
+	srv, err := specserver.New(booleanstatedef.Definition, specserver.Selection{Features: uint32(booleanstatedef.FeatureChangeEvent)}, specserver.Config{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -48,16 +48,16 @@ func TestTypedRecord(t *testing.T) {
 		t.Errorf("emitted %+v, want %+v", rec.events, want)
 	}
 
-	plain, err := spec.NewServer(booleanstatedef.Definition, spec.Options{}, spec.ServerConfig{})
+	plain, err := specserver.New(booleanstatedef.Definition, specserver.Selection{}, specserver.Config{})
 	if err != nil {
 		t.Fatal(err)
 	}
 	plain.SetMatterEventEmitter(rec)
 	plain.SetEndpoint(3)
-	if err := booleanstatedef.Wrap(plain).RecordStateChange(booleanstatedef.StateChangeEvent{}); !errors.Is(err, spec.ErrNotEmitted) {
+	if err := booleanstatedef.Wrap(plain).RecordStateChange(booleanstatedef.StateChangeEvent{}); !errors.Is(err, specserver.ErrNotEmitted) {
 		t.Errorf("an event outside the EventList: %v", err)
 	}
-	if err := booleanstatedef.Wrap(struct{ contract.ClusterServer }{srv}).RecordStateChange(booleanstatedef.StateChangeEvent{}); !errors.Is(err, spec.ErrNoEvents) {
+	if err := booleanstatedef.Wrap(struct{ contract.ClusterServer }{srv}).RecordStateChange(booleanstatedef.StateChangeEvent{}); !errors.Is(err, specserver.ErrNoEvents) {
 		t.Errorf("a server without EmitEvent: %v", err)
 	}
 }

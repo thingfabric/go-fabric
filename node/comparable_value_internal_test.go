@@ -6,7 +6,7 @@ package node
 import (
 	"testing"
 
-	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/endpoint"
 )
 
@@ -21,7 +21,7 @@ func (e ifaceEP) Spec() endpoint.Spec { return *e.s }
 
 // ifaceSrv is a cluster server of the same shape.
 type ifaceSrv struct {
-	*spec.Server
+	*specserver.Server
 	meta any
 }
 

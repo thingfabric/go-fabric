@@ -11,6 +11,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	lockdef "thingfabric.dev/go-fabric/cluster/spec/doorlock"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/store"
 )
@@ -508,7 +509,7 @@ func (s *DoorLockServer) checkUserRecord(u *store.DoorLockUser) error {
 // admits every value of its width. A member v is refused too when its
 // own conformance the server's features do not meet (UserType
 // RemoteOnlyUser without COTA, CredentialType Fingerprint without FGP),
-// judged by [spec.Instance.EnumSupported] as the request gate judges it.
+// judged by [specserver.Elements.EnumSupported] as the request gate judges it.
 //
 // Mirrors matter.js
 // packages/node/src/behavior/state/validation/ValueValidator.ts:162-185
@@ -543,10 +544,10 @@ func (s *DoorLockServer) checkEnumValue(field string, e *spec.Enum, v uint8) err
 		}
 	}
 	if !found {
-		return spec.Errorf(im.StatusConstraintError, "lock: %s: Matter does not define the enum value %d for %s: %w", field, v, e.Name, spec.ErrUnknownEnumValue)
+		return spec.Errorf(im.StatusConstraintError, "lock: %s: Matter does not define the enum value %d for %s: %w", field, v, e.Name, specserver.ErrUnknownEnumValue)
 	}
 	if !s.EnumSupported(e, n) {
-		return spec.Errorf(im.StatusConstraintError, "lock: %s: Conformance %q: Matter does not allow enum value %s (%s) here: %w", field, text, name, what, spec.ErrEnumValueConformance)
+		return spec.Errorf(im.StatusConstraintError, "lock: %s: Conformance %q: Matter does not allow enum value %s (%s) here: %w", field, text, name, what, specserver.ErrEnumValueConformance)
 	}
 	return nil
 }

@@ -17,7 +17,7 @@
 // matter.js application implements the commands in a subclass and changes
 // the behaviour's state from them. Here each server is the generated
 // definition (cluster/spec/<name>, ADR 0013) mounted by the standard
-// server (ADR 0017, [spec.NewServer]) and a typed host port: the host
+// server (ADR 0017, [specserver.New]) and a typed host port: the host
 // implements the commands; the server decodes the request, calls the port
 // and encodes its answer.
 //
@@ -55,12 +55,13 @@ import (
 	"sync"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
 )
 
 // Construction errors; each error a constructor returns wraps one of these
-// or one of [spec.NewServer]'s.
+// or one of [specserver.New]'s.
 var (
 	// ErrNilPort: the configuration carries no host port.
 	ErrNilPort = errors.New("media: a host port is required")
@@ -139,15 +140,15 @@ func emptyStruct(t reflect.Type) bool {
 }
 
 // handlers collects a server's command handlers before construction:
-// [spec.NewServer] refuses a mandatory command without one.
-type handlers map[uint32]spec.CommandHandler
+// [specserver.New] refuses a mandatory command without one.
+type handlers map[uint32]specserver.CommandHandler
 
-// newServer is [spec.NewServer]; a mandatory command left without a
+// newServer is [specserver.New]; a mandatory command left without a
 // handler — the port does not implement it — is [ErrNotImplemented]
 // (ValidatedElements.ts:357-371 at db91886c).
-func newServer(def *spec.Cluster, opts spec.Options, cfg spec.ServerConfig) (*spec.Server, error) {
-	srv, err := spec.NewServer(def, opts, cfg)
-	if errors.Is(err, spec.ErrMissingHandler) {
+func newServer(def *spec.Cluster, opts specserver.Selection, cfg specserver.Config) (*specserver.Server, error) {
+	srv, err := specserver.New(def, opts, cfg)
+	if errors.Is(err, specserver.ErrMissingHandler) {
 		return nil, fmt.Errorf("%w: %w", ErrNotImplemented, err)
 	}
 	return srv, err
@@ -199,7 +200,7 @@ type command struct {
 }
 
 // optionalCommands lists the commands among cmds the port implements, for
-// spec.Options.Commands: a conformance-optional command is accepted only
+// specserver.Selection.Commands: a conformance-optional command is accepted only
 // then.
 func optionalCommands(cmds []command) []uint32 {
 	var out []uint32
@@ -213,7 +214,7 @@ func optionalCommands(cmds []command) []uint32 {
 
 // checkImplemented refuses a selection that accepts a command the port
 // does not implement — a mandatory one, or one the features require.
-func checkImplemented(srv *spec.Server, cmds []command) error {
+func checkImplemented(srv *specserver.Server, cmds []command) error {
 	def := srv.Definition()
 	for _, c := range cmds {
 		if !c.implemented && srv.Accepts(c.id) {
@@ -227,7 +228,7 @@ func checkImplemented(srv *spec.Server, cmds []command) error {
 // checkState refuses a server whose selection serves a list- or
 // struct-typed attribute that has no value: the definition states no
 // default for it and the host gave none.
-func checkState(srv *spec.Server) error {
+func checkState(srv *specserver.Server) error {
 	def := srv.Definition()
 	for i := range def.Attributes {
 		a := &def.Attributes[i]
@@ -247,7 +248,7 @@ func checkState(srv *spec.Server) error {
 // served keeps the values of the attributes srv serves. An attribute the
 // state leaves unset (absent) that srv serves is refused
 // ([ErrMissingState]): it would read as nothing.
-func served(srv *spec.Server, values map[uint32]any) (map[uint32]any, error) {
+func served(srv *specserver.Server, values map[uint32]any) (map[uint32]any, error) {
 	out := make(map[uint32]any, len(values))
 	for id, v := range values {
 		if !srv.Serves(id) {
@@ -313,7 +314,7 @@ func nullOr[T any](p *T) any {
 // command or SetState at a time, the port changing a copy that is committed
 // only when the command succeeds.
 type stateful[S any] struct {
-	srv *spec.Server
+	srv *specserver.Server
 	// values maps a state to the attribute values it reports.
 	values func(S) map[uint32]any
 	// clone copies a state so a port changing it touches no committed
@@ -321,7 +322,7 @@ type stateful[S any] struct {
 	clone func(S) S
 	// read is the state the store holds: a host's SetAttributes stores
 	// values, and the state takes them from it.
-	read func(*spec.Server) S
+	read func(*specserver.Server) S
 
 	// op is the command queue: a command holds it from its copy of the
 	// state through its commit, across the port call, so commands run one
@@ -335,7 +336,7 @@ type stateful[S any] struct {
 }
 
 // init commits the initial state; the server's checks apply.
-func (s *stateful[S]) init(srv *spec.Server, st S, values func(S) map[uint32]any, clone func(S) S, read func(*spec.Server) S) error {
+func (s *stateful[S]) init(srv *specserver.Server, st S, values func(S) map[uint32]any, clone func(S) S, read func(*specserver.Server) S) error {
 	s.srv, s.values, s.clone, s.read = srv, values, clone, read
 	vals, err := served(srv, values(st))
 	if err != nil {
@@ -348,13 +349,13 @@ func (s *stateful[S]) init(srv *spec.Server, st S, values func(S) map[uint32]any
 	return nil
 }
 
-// storeState reads the generated State S from the store ([spec.StateOf]):
+// storeState reads the generated State S from the store ([specserver.StateOf]):
 // the read of a server whose state is its cluster's generated State.
 func storeState[S any, P interface {
 	*S
 	spec.StateReader
-}](srv *spec.Server) S {
-	return spec.StateOf[S, P](srv)
+}](srv *specserver.Server) S {
+	return specserver.StateOf[S, P](srv)
 }
 
 // State returns a copy of the committed state.
@@ -373,7 +374,7 @@ func (s *stateful[S]) SetState(st S) error {
 	return s.commitLocked(contract.OriginHostSet, st)
 }
 
-// setAttributes is the server's [spec.AttributeSetter]: the host's own
+// setAttributes is the server's [specserver.AttributeSetter]: the host's own
 // change, checked and stored all or nothing by the store and reported as
 // [contract.OriginHostSet]; the state then holds what the store holds, so
 // the next command is handed it.

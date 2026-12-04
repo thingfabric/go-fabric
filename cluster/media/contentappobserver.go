@@ -7,8 +7,8 @@ import (
 	"context"
 	"fmt"
 
-	"thingfabric.dev/go-fabric/cluster/spec"
 	observerdef "thingfabric.dev/go-fabric/cluster/spec/contentappobserver"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 )
 
 // ContentAppObserver is the ContentAppObserver host port: ContentAppMessage
@@ -27,7 +27,7 @@ type ContentAppObserverConfig struct {
 
 // ContentAppObserverServer is a ContentAppObserver (0x0510) server.
 type ContentAppObserverServer struct {
-	*spec.Server
+	*specserver.Server
 }
 
 // NewContentAppObserver builds a ContentAppObserver server over cfg.Port.
@@ -40,7 +40,7 @@ func NewContentAppObserver(cfg ContentAppObserverConfig) (*ContentAppObserverSer
 	handle(h, observerdef.CmdContentAppMessage, func(ctx context.Context, req observerdef.ContentAppMessageRequest) (any, error) {
 		return port.ContentAppMessage(ctx, req)
 	})
-	srv, err := newServer(observerdef.Definition, spec.Options{}, spec.ServerConfig{Handlers: h})
+	srv, err := newServer(observerdef.Definition, specserver.Selection{}, specserver.Config{Handlers: h})
 	if err != nil {
 		return nil, fmt.Errorf("media: ContentAppObserver: %w", err)
 	}

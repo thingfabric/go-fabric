@@ -13,7 +13,7 @@
 // behavior's state and expects a ConstraintError naming the constraint, the
 // Go server's Set returns a spec.StatusError of CONSTRAINT_ERROR whose
 // message names it; where matter.js fails to add the endpoint, the Go
-// server refuses to be built (spec.NewServer, through the device layer).
+// server refuses to be built (specserver.New, through the device layer).
 package node_test
 
 import (
@@ -27,6 +27,7 @@ import (
 	ambient "thingfabric.dev/go-fabric/cluster/spec/ambientcontextsensing"
 	occ "thingfabric.dev/go-fabric/cluster/spec/occupancysensing"
 	soil "thingfabric.dev/go-fabric/cluster/spec/soilmeasurement"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/endpoint"
@@ -55,7 +56,7 @@ func occupancyDevice(site *fabrictest.Site, holdTime uint16) (node.Endpoint, err
 // ambientEndpoint is AmbientContextSensingEndpoint (:36-45): device type
 // 0x0015, HumanActivity.
 func ambientEndpoint(*fabrictest.Site) (node.Endpoint, error) {
-	srv, err := spec.NewServer(ambient.Definition, spec.Options{Features: uint32(ambient.FeatureHumanActivity), Attributes: []uint32{ambient.AttrHoldTime, ambient.AttrHoldTimeLimits}}, spec.ServerConfig{Initial: map[uint32]any{
+	srv, err := specserver.New(ambient.Definition, specserver.Selection{Features: uint32(ambient.FeatureHumanActivity), Attributes: []uint32{ambient.AttrHoldTime, ambient.AttrHoldTimeLimits}}, specserver.Config{Initial: map[uint32]any{
 		ambient.AttrHoldTime:       uint64(50),
 		ambient.AttrHoldTimeLimits: ambient.HoldTimeLimitsStruct{HoldTimeMin: new(uint16(10)), HoldTimeMax: new(uint16(100)), HoldTimeDefault: new(uint16(50))},
 	}})
@@ -108,7 +109,7 @@ func TestDotQualifiedConstraintParity(t *testing.T) {
 	// SoilMoistureMeasuredValue is "R V": the bound guards the host.
 	t.Run("SoilMeasurement.SoilMoistureMeasuredValue", func(t *testing.T) {
 		t.Parallel()
-		newSoil := func(t *testing.T) *spec.Server {
+		newSoil := func(t *testing.T) *specserver.Server {
 			t.Helper()
 			pct := uint16(1000)
 			d, err := device.NewSoilSensor(device.Options{StableKey: endpoint.StringKey("soil:1"), Name: "soil"},
@@ -122,7 +123,7 @@ func TestDotQualifiedConstraintParity(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			srv, _ := d.SoilMeasurement().Underlying().(*spec.Server)
+			srv, _ := d.SoilMeasurement().Underlying().(*specserver.Server)
 			return srv
 		}
 		set := func(t *testing.T, v any) (any, error) {

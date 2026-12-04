@@ -13,6 +13,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	tc "thingfabric.dev/go-fabric/cluster/spec/temperaturecontrol"
 	tdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/cluster/thermo"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
@@ -60,13 +61,13 @@ func TestTemperatureControlSetAttributesRefusals(t *testing.T) {
 	t.Parallel()
 
 	number := newTC(t, numberConfig(&setter{}))
-	if err := number.SetAttributes(map[uint32]any{tc.AttrSelectedTemperatureLevel: uint8(0)}); !errors.Is(err, spec.ErrNotServed) {
+	if err := number.SetAttributes(map[uint32]any{tc.AttrSelectedTemperatureLevel: uint8(0)}); !errors.Is(err, specserver.ErrNotServed) {
 		t.Errorf("a level on a number server: %v, want ErrNotServed", err)
 	}
-	if err := number.SetAttributes(map[uint32]any{tc.AttrTemperatureSetpoint: "cold"}); !errors.Is(err, spec.ErrInvalidValue) {
+	if err := number.SetAttributes(map[uint32]any{tc.AttrTemperatureSetpoint: "cold"}); !errors.Is(err, specserver.ErrInvalidValue) {
 		t.Errorf("a setpoint of a string: %v, want ErrInvalidValue", err)
 	}
-	if err := number.SetAttributes(map[uint32]any{tc.AttrMinTemperature: int16(-1000)}); !errors.Is(err, spec.ErrNotHeld) {
+	if err := number.SetAttributes(map[uint32]any{tc.AttrMinTemperature: int16(-1000)}); !errors.Is(err, specserver.ErrNotHeld) {
 		t.Errorf("MinTemperature: %v, want ErrNotHeld", err)
 	}
 }
@@ -98,10 +99,10 @@ func TestTemperatureControlHandleEmitAndVeto(t *testing.T) {
 	if _, err := srv.MatterInvoke(ctx, tc.CmdSetTemperature, req); statusOf(err) != im.StatusConstraintError {
 		t.Errorf("after nil: %v, want the server's ConstraintError", err)
 	}
-	if err := srv.Handle(0x42, func(context.Context, any) (any, error) { return nil, nil }); !errors.Is(err, spec.ErrNotAccepted) {
+	if err := srv.Handle(0x42, func(context.Context, any) (any, error) { return nil, nil }); !errors.Is(err, specserver.ErrNotAccepted) {
 		t.Errorf("Handle(0x42) = %v, want ErrNotAccepted", err)
 	}
-	if err := srv.EmitEvent(0, nil); !errors.Is(err, spec.ErrNotEmitted) {
+	if err := srv.EmitEvent(0, nil); !errors.Is(err, specserver.ErrNotEmitted) {
 		t.Errorf("EmitEvent = %v, want ErrNotEmitted", err)
 	}
 
@@ -156,11 +157,11 @@ func TestThermostatSetAttributesStoresTheRemainingAttributes(t *testing.T) {
 	if err := srv.SetAttributes(map[uint32]any{tdef.AttrLocalTemperature: int16(2100)}); err != nil {
 		t.Errorf("SetAttributes(same) = %v", err)
 	}
-	if err := srv.SetAttributes(map[uint32]any{tdef.AttrOccupancy: uint8(1)}); !errors.Is(err, spec.ErrNotServed) {
+	if err := srv.SetAttributes(map[uint32]any{tdef.AttrOccupancy: uint8(1)}); !errors.Is(err, specserver.ErrNotServed) {
 		t.Errorf("Occupancy without OCC: %v, want ErrNotServed", err)
 	}
-	if err := srv.SetAttributes(map[uint32]any{tdef.AttrPresets: "none"}); !errors.Is(err, spec.ErrNotServed) {
-		t.Errorf("Presets without PRES: %v, want %v", err, spec.ErrNotServed)
+	if err := srv.SetAttributes(map[uint32]any{tdef.AttrPresets: "none"}); !errors.Is(err, specserver.ErrNotServed) {
+		t.Errorf("Presets without PRES: %v, want %v", err, specserver.ErrNotServed)
 	}
 }
 
@@ -207,9 +208,9 @@ func TestThermostatSetAttributesHoldsTheLimits(t *testing.T) {
 		values map[uint32]any
 		want   error
 	}{
-		{"a user limit below the absolute one", map[uint32]any{tdef.AttrMinHeatSetpointLimit: int16(600)}, spec.ErrInvalidValue},
-		{"a user limit above the absolute one", map[uint32]any{tdef.AttrMaxCoolSetpointLimit: int16(3300)}, spec.ErrInvalidValue},
-		{"a setpoint above its limit", map[uint32]any{tdef.AttrOccupiedCoolingSetpoint: int16(3300)}, spec.ErrInvalidValue},
+		{"a user limit below the absolute one", map[uint32]any{tdef.AttrMinHeatSetpointLimit: int16(600)}, specserver.ErrInvalidValue},
+		{"a user limit above the absolute one", map[uint32]any{tdef.AttrMaxCoolSetpointLimit: int16(3300)}, specserver.ErrInvalidValue},
+		{"a setpoint above its limit", map[uint32]any{tdef.AttrOccupiedCoolingSetpoint: int16(3300)}, specserver.ErrInvalidValue},
 		{"an absolute heating limit inside the user limits", map[uint32]any{tdef.AttrAbsMinHeatSetpointLimit: int16(900)}, nil},
 		{"an absolute cooling limit inside the user limits", map[uint32]any{tdef.AttrAbsMaxCoolSetpointLimit: int16(3000)}, nil},
 	} {

@@ -13,6 +13,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	ecodef "thingfabric.dev/go-fabric/cluster/spec/ecosysteminformation"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
 )
@@ -73,15 +74,15 @@ type EcosystemDirectory interface {
 // Reading needs Manage ("R F M"), which the embedded definition instance
 // answers through [contract.ClusterAttributeReadPrivilege].
 type EcosystemInformation struct {
-	*spec.Instance
+	*specserver.Elements
 	cluster.AttributeChanges
 
 	dv  cluster.DataVersionTracker
 	dir EcosystemDirectory
 
-	host   spec.HostHandlers
-	events spec.Events
-	veto   spec.WriteVeto
+	host   specserver.HostHandlers
+	events specserver.Events
+	veto   specserver.WriteVeto
 }
 
 // Compile-time assertions.
@@ -93,16 +94,16 @@ var (
 	_ contract.FabricScopedReader            = (*EcosystemInformation)(nil)
 	_ contract.AttributeChangeNotifier       = (*EcosystemInformation)(nil)
 	_ contract.EventReceiver                 = (*EcosystemInformation)(nil)
-	_ spec.AttributeSetter                   = (*EcosystemInformation)(nil)
-	_ spec.CommandRegistrar                  = (*EcosystemInformation)(nil)
-	_ spec.EventEmitting                     = (*EcosystemInformation)(nil)
-	_ spec.BeforeWriteSetter                 = (*EcosystemInformation)(nil)
+	_ specserver.AttributeSetter             = (*EcosystemInformation)(nil)
+	_ specserver.CommandRegistrar            = (*EcosystemInformation)(nil)
+	_ specserver.EventEmitting               = (*EcosystemInformation)(nil)
+	_ specserver.BeforeWriteSetter           = (*EcosystemInformation)(nil)
 )
 
 // ecoInst is the definition bound: no features, both attributes
 // mandatory, no commands or events.
-var ecoInst = func() *spec.Instance {
-	inst, err := spec.New(ecodef.Definition, spec.Options{})
+var ecoInst = func() *specserver.Elements {
+	inst, err := specserver.NewElements(ecodef.Definition, specserver.Selection{})
 	if err != nil {
 		panic("core: EcosystemInformation: " + err.Error())
 	}
@@ -111,7 +112,7 @@ var ecoInst = func() *spec.Instance {
 
 // NewEcosystemInformation builds the server over dir.
 func NewEcosystemInformation(dir EcosystemDirectory) *EcosystemInformation {
-	return &EcosystemInformation{Instance: ecoInst, dir: dir}
+	return &EcosystemInformation{Elements: ecoInst, dir: dir}
 }
 
 // DirectoryChanged tells the server the host's directory moved: both
@@ -269,12 +270,12 @@ func (e *EcosystemInformation) MatterInvoke(_ context.Context, cmdID uint32, _ a
 	return nil, im.UnsupportedCommandf("EcosystemInformation: command 0x%02X is not supported", cmdID)
 }
 
-// SetAttributes implements [spec.AttributeSetter]. The values are checked
+// SetAttributes implements [specserver.AttributeSetter]. The values are checked
 // against the attributes' types first, all or nothing; neither attribute
 // is then the server's to set: DeviceDirectory and LocationDirectory are
 // read from the host's [EcosystemDirectory], which tells a change with
 // [EcosystemInformation.DirectoryChanged]. Each refuses with
-// [spec.ErrNotHeld]; an empty map changes nothing.
+// [specserver.ErrNotHeld]; an empty map changes nothing.
 func (e *EcosystemInformation) SetAttributes(values map[uint32]any) error {
 	ids := slices.Sorted(maps.Keys(values))
 	for _, id := range ids {
@@ -283,21 +284,21 @@ func (e *EcosystemInformation) SetAttributes(values map[uint32]any) error {
 		}
 	}
 	if len(ids) > 0 {
-		return fmt.Errorf("%w: EcosystemInformation attribute 0x%04X is the EcosystemDirectory's", spec.ErrNotHeld, ids[0])
+		return fmt.Errorf("%w: EcosystemInformation attribute 0x%04X is the EcosystemDirectory's", specserver.ErrNotHeld, ids[0])
 	}
 	return nil
 }
 
-// Handle implements [spec.CommandRegistrar]. EcosystemInformation has no
-// command, so every handler is refused with [spec.ErrNotAccepted].
-func (e *EcosystemInformation) Handle(cmdID uint32, fn spec.CommandHandler) error {
-	return e.host.Register(e.Instance, cmdID, fn)
+// Handle implements [specserver.CommandRegistrar]. EcosystemInformation has no
+// command, so every handler is refused with [specserver.ErrNotAccepted].
+func (e *EcosystemInformation) Handle(cmdID uint32, fn specserver.CommandHandler) error {
+	return e.host.Register(e.Elements, cmdID, fn)
 }
 
-// EmitEvent implements [spec.EventEmitting]. EcosystemInformation defines no event, so
-// every event is refused with [spec.ErrNotEmitted].
+// EmitEvent implements [specserver.EventEmitting]. EcosystemInformation defines no event, so
+// every event is refused with [specserver.ErrNotEmitted].
 func (e *EcosystemInformation) EmitEvent(eventID uint32, data any) error {
-	return e.events.EmitEvent(e.Instance, eventID, data)
+	return e.events.EmitEvent(e.Elements, eventID, data)
 }
 
 // SetMatterEventEmitter implements [contract.EventReceiver].
@@ -305,7 +306,7 @@ func (e *EcosystemInformation) SetMatterEventEmitter(emitter contract.EventEmitt
 	e.events.SetEmitter(emitter)
 }
 
-// SetBeforeWrite implements [spec.BeforeWriteSetter]. Both attributes are
+// SetBeforeWrite implements [specserver.BeforeWriteSetter]. Both attributes are
 // read-only, so every controller write is refused before a veto would
 // run; fn is kept and never called.
 func (e *EcosystemInformation) SetBeforeWrite(fn func(ctx context.Context, attrID uint32, value any) error) {

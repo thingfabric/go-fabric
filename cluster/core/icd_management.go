@@ -20,6 +20,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	icddef "thingfabric.dev/go-fabric/cluster/spec/icdmanagement"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/icd"
 	"thingfabric.dev/go-fabric/im"
@@ -255,7 +256,7 @@ type icdClient struct {
 // FabricIcd's device role (fabric.icd) one icd.Registrations per fabric.
 type ICDManagement struct {
 	cfg     ICDManagementConfig
-	inst    *spec.Instance
+	inst    *specserver.Elements
 	clock   clock.Clock
 	logger  *slog.Logger
 	mode    *icd.ModeState
@@ -324,7 +325,7 @@ func NewICDManagement(cfg ICDManagementConfig) (*ICDManagement, error) {
 		return nil, err
 	}
 	cfg = cfg.withDefaults()
-	opts := spec.Options{Features: uint32(cfg.Features), Commands: []uint32{icddef.CmdStayActiveRequest}}
+	opts := specserver.Selection{Features: uint32(cfg.Features), Commands: []uint32{icddef.CmdStayActiveRequest}}
 	// UserActiveModeTriggerInstruction is served when the host gave one: its
 	// conformance is "desc" without a default, and matter.js lists an
 	// attribute whose state holds no value as no element of the endpoint
@@ -334,7 +335,7 @@ func NewICDManagement(cfg ICDManagementConfig) (*ICDManagement, error) {
 	if cfg.has(icddef.FeatureUserActiveModeTrigger) && cfg.UserActiveModeTriggerInstruction != "" {
 		opts.Attributes = []uint32{icddef.AttrUserActiveModeTriggerInstruction}
 	}
-	inst, err := spec.New(icddef.Definition, opts)
+	inst, err := specserver.NewElements(icddef.Definition, opts)
 	if err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrICDManagementConfig, err)
 	}

@@ -7,8 +7,8 @@ import (
 	"errors"
 	"fmt"
 
-	"thingfabric.dev/go-fabric/cluster/spec"
 	ethdiagdef "thingfabric.dev/go-fabric/cluster/spec/ethernetnetworkdiagnostics"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 )
 
 // EthernetReporter is the host port for EthernetNetworkDiagnostics, read
@@ -53,11 +53,11 @@ type EthernetNetworkDiagnosticsConfig struct {
 // the host's, read through its reporter on every read as connectedhomeip
 // reads its provider (EthernetDiagnosticsCluster.cpp ReadAttribute
 // :61-146), so a change is not reported to a subscriber.
-func NewEthernetNetworkDiagnostics(cfg EthernetNetworkDiagnosticsConfig) (*spec.Server, error) {
+func NewEthernetNetworkDiagnostics(cfg EthernetNetworkDiagnosticsConfig) (*specserver.Server, error) {
 	if cfg.Reporter == nil {
 		return nil, fmt.Errorf("core: EthernetNetworkDiagnostics: %w", ErrNilReporter)
 	}
-	srv, err := spec.NewServer(ethdiagdef.Definition, spec.Options{Attributes: cfg.Attributes}, spec.ServerConfig{
+	srv, err := specserver.New(ethdiagdef.Definition, specserver.Selection{Attributes: cfg.Attributes}, specserver.Config{
 		Source: ethernetSource{cfg.Reporter},
 	})
 	if err != nil {
@@ -74,7 +74,7 @@ var ErrNilReporter = errors.New("core: a reporter is required")
 // null.
 type ethernetSource struct{ r EthernetReporter }
 
-// MatterAttribute implements [spec.Source].
+// MatterAttribute implements [specserver.Source].
 func (s ethernetSource) MatterAttribute(attrID uint32) (any, bool) {
 	switch attrID {
 	case ethdiagdef.AttrPhyRate:

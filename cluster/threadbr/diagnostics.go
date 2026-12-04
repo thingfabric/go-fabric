@@ -14,6 +14,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	tnd "thingfabric.dev/go-fabric/cluster/spec/threadnetworkdiagnostics"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/thread"
 )
@@ -82,11 +83,11 @@ type DiagnosticsConfig struct {
 // OverrunCount 0 again ([DiagnosticsServer] resetCounts); it emits no
 // event.
 type DiagnosticsServer struct {
-	*spec.Instance
+	*specserver.Elements
 	// SelfHeld is the typed server's write veto and SetAttributes over srv.
-	spec.SelfHeld
+	specserver.SelfHeld
 
-	srv      *spec.Server
+	srv      *specserver.Server
 	br       BorderRouter
 	features tnd.Feature
 	logger   *slog.Logger
@@ -129,18 +130,18 @@ func NewDiagnostics(ctx context.Context, cfg DiagnosticsConfig) (*DiagnosticsSer
 	if err != nil {
 		s.logger.Warn("threadbr.diagnostics.refresh_failed", slog.Any("err", err))
 	}
-	var handlers map[uint32]spec.CommandHandler
+	var handlers map[uint32]specserver.CommandHandler
 	if cfg.Features&tnd.FeatureErrorCounts != 0 {
-		handlers = map[uint32]spec.CommandHandler{tnd.CmdResetCounts: s.resetCounts}
+		handlers = map[uint32]specserver.CommandHandler{tnd.CmdResetCounts: s.resetCounts}
 	}
-	srv, err := spec.NewServer(tnd.Definition, spec.Options{Features: uint32(cfg.Features), Attributes: optional}, spec.ServerConfig{
+	srv, err := specserver.New(tnd.Definition, specserver.Selection{Features: uint32(cfg.Features), Attributes: optional}, specserver.Config{
 		Initial:  initial,
 		Handlers: handlers,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("threadbr: %w", err)
 	}
-	s.Instance, s.SelfHeld, s.srv = srv.Instance, spec.NewSelfHeld(srv), srv
+	s.Elements, s.SelfHeld, s.srv = srv.Elements, specserver.NewSelfHeld(srv), srv
 	return s, nil
 }
 
@@ -437,14 +438,14 @@ func extAddress(b []byte) any {
 	return binary.BigEndian.Uint64(b)
 }
 
-// SetAttributes implements [spec.AttributeSetter]: every attribute is the
-// border router's ([spec.ErrNotHeld] for a value other than the one
+// SetAttributes implements [specserver.AttributeSetter]: every attribute is the
+// border router's ([specserver.ErrNotHeld] for a value other than the one
 // served); [DiagnosticsServer.Refresh] reads them again.
 func (s *DiagnosticsServer) SetAttributes(values map[uint32]any) error {
 	for _, id := range slices.Sorted(maps.Keys(values)) {
 		cur, _ := s.srv.Value(id)
 		if !sameValue(cur, values[id]) {
-			return fmt.Errorf("%w: threadbr: attribute 0x%04X follows the border router (Refresh)", spec.ErrNotHeld, id)
+			return fmt.Errorf("%w: threadbr: attribute 0x%04X follows the border router (Refresh)", specserver.ErrNotHeld, id)
 		}
 	}
 	return nil
@@ -479,9 +480,9 @@ func (s *DiagnosticsServer) MatterWriteChanged(ctx context.Context, attrID uint3
 // feature the server registers ResetCounts
 // (ThreadNetworkDiagnosticsCluster.cpp:237-250 hands it to the provider),
 // without it the definition answers; a host's handler runs in its place
-// ([spec.SelfHeld.Handle]).
+// ([specserver.SelfHeld.Handle]).
 func (s *DiagnosticsServer) MatterInvoke(ctx context.Context, cmdID uint32, fields any) (any, error) {
-	return spec.InvokeHeld(ctx, &s.SelfHeld, cmdID, fields)
+	return specserver.InvokeHeld(ctx, &s.SelfHeld, cmdID, fields)
 }
 
 // The host methods the typed server's Host returns (brief CK-2).

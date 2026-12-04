@@ -19,7 +19,7 @@ ADR calls that the **surface**.
 
 Until this decision the surface was a by-product of three sources nobody
 saw together: the device type's requirements (`device/type.go`), the
-host's declaration (`cluster/spec/declaration.go`) and the kit server's
+host's declaration (`cluster/specserver/declaration.go`) and the kit server's
 defaults (`device/device.go`, `device/defaults*.go`). A server refused
 only a feature bit it does not serve at all. Whether matter.js implements
 an element, whether a chosen specification revision knows it, whether a

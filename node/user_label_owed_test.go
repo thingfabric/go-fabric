@@ -8,6 +8,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	userlabeldef "thingfabric.dev/go-fabric/cluster/spec/userlabel"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/endpoint"
 	epmem "thingfabric.dev/go-fabric/endpoint/memstore"
@@ -34,10 +35,10 @@ func TestBridgedUserLabelHostChangeOwedUntilTheStop(t *testing.T) {
 		return d
 	}}
 	n, ep := nvRun(t, cfg, tc)
-	var setter spec.AttributeSetter
+	var setter specserver.AttributeSetter
 	for _, srv := range endpoint.ClusterServers(n.Bridge().Topology().FindByID(ep)) {
 		if srv.MatterClusterID() == userlabeldef.ClusterID {
-			setter, _ = srv.(spec.AttributeSetter)
+			setter, _ = srv.(specserver.AttributeSetter)
 		}
 	}
 	if setter == nil {

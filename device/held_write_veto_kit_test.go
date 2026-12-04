@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/device"
 )
@@ -38,7 +39,7 @@ func writeForm(v any) (any, bool) {
 
 // TestHeldValueWriteReachesNoVetoInTheKit (R2-P5-apispec-02, coordinator
 // round 2 Q2b): every server the device kit builds with its defaults that
-// takes a host veto (spec.BeforeWriteSetter) answers a controller's write
+// takes a host veto (specserver.BeforeWriteSetter) answers a controller's write
 // of the value it holds without calling the veto, for every scalar
 // writable attribute it serves — the veto sits behind the held-value
 // comparison on the generated and on every self-held server.
@@ -52,7 +53,7 @@ func TestHeldValueWriteReachesNoVetoInTheKit(t *testing.T) {
 		}
 		built++
 		for _, srv := range dev.Servers() {
-			setter, ok := srv.(spec.BeforeWriteSetter)
+			setter, ok := srv.(specserver.BeforeWriteSetter)
 			def := spec.Lookup(srv.MatterClusterID())
 			lister, lists := srv.(contract.ClusterAttributeLister)
 			if !ok || def == nil || !lists {

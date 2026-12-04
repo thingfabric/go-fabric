@@ -11,6 +11,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/fan"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	fandef "thingfabric.dev/go-fabric/cluster/spec/fancontrol"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	clusterwire "thingfabric.dev/go-fabric/cluster/wire"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
@@ -35,10 +36,10 @@ func TestTypedFanServer(t *testing.T) {
 	// Set: checked first (a percent above 100 is refused as invalid), then
 	// refused as not held.
 	mode := fandef.FanModeHigh
-	if err := s.Set(fandef.Patch{FanMode: &mode}); !errors.Is(err, spec.ErrNotHeld) {
+	if err := s.Set(fandef.Patch{FanMode: &mode}); !errors.Is(err, specserver.ErrNotHeld) {
 		t.Errorf("Set FanMode: %v, want ErrNotHeld", err)
 	}
-	if err := s.Set(fandef.Patch{PercentSetting: u8(150)}); !errors.Is(err, spec.ErrInvalidValue) {
+	if err := s.Set(fandef.Patch{PercentSetting: u8(150)}); !errors.Is(err, specserver.ErrInvalidValue) {
 		t.Errorf("Set PercentSetting 150: %v, want ErrInvalidValue", err)
 	}
 	if err := s.Set(fandef.Patch{}); err != nil {
@@ -74,7 +75,7 @@ func TestTypedFanServer(t *testing.T) {
 	if len(got) != 1 || len(d.applied) != applied+1 {
 		t.Errorf("after nil: host Step %d times, %d settings applied", len(got), len(d.applied)-applied)
 	}
-	if err := srv.Handle(0x7F, spec.HandlerOf(func(context.Context, struct{}) (struct{}, error) { return struct{}{}, nil })); !errors.Is(err, spec.ErrNotAccepted) {
+	if err := srv.Handle(0x7F, specserver.HandlerOf(func(context.Context, struct{}) (struct{}, error) { return struct{}{}, nil })); !errors.Is(err, specserver.ErrNotAccepted) {
 		t.Errorf("Handle of an unknown command: %v, want ErrNotAccepted", err)
 	}
 
@@ -104,7 +105,7 @@ func TestTypedFanServer(t *testing.T) {
 		t.Errorf("the veto saw %v", seen)
 	}
 
-	if err := s.Underlying().(*fan.Server).EmitEvent(0, nil); !errors.Is(err, spec.ErrNotEmitted) {
+	if err := s.Underlying().(*fan.Server).EmitEvent(0, nil); !errors.Is(err, specserver.ErrNotEmitted) {
 		t.Errorf("EmitEvent: %v, want ErrNotEmitted", err)
 	}
 }

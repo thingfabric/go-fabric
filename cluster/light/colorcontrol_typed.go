@@ -9,22 +9,22 @@ import (
 	"maps"
 	"slices"
 
-	"thingfabric.dev/go-fabric/cluster/spec"
 	ccdef "thingfabric.dev/go-fabric/cluster/spec/colorcontrol"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 )
 
-// The typed server's optional interfaces ([spec.AttributeSetter],
-// [spec.CommandRegistrar], [spec.EventEmitting], [spec.BeforeWriteSetter]).
+// The typed server's optional interfaces ([specserver.AttributeSetter],
+// [specserver.CommandRegistrar], [specserver.EventEmitting], [specserver.BeforeWriteSetter]).
 var (
-	_ spec.AttributeSetter   = (*ColorControlServer)(nil)
-	_ spec.CommandRegistrar  = (*ColorControlServer)(nil)
-	_ spec.EventEmitting     = (*ColorControlServer)(nil)
-	_ spec.BeforeWriteSetter = (*ColorControlServer)(nil)
-	_ contract.EventReceiver = (*ColorControlServer)(nil)
+	_ specserver.AttributeSetter   = (*ColorControlServer)(nil)
+	_ specserver.CommandRegistrar  = (*ColorControlServer)(nil)
+	_ specserver.EventEmitting     = (*ColorControlServer)(nil)
+	_ specserver.BeforeWriteSetter = (*ColorControlServer)(nil)
+	_ contract.EventReceiver       = (*ColorControlServer)(nil)
 )
 
-// SetAttributes implements [spec.AttributeSetter]: the host's own change
+// SetAttributes implements [specserver.AttributeSetter]: the host's own change
 // of the colour state, Options or StartUpColorTemperatureMireds, all or
 // nothing, each value checked against its attribute's type and
 // constraint and reported as the server reports its own changes — the
@@ -40,13 +40,13 @@ var (
 // EnhancedColorMode move together: one set alone sets the other to the
 // same mode (EnhancedColorMode's enhanced hue is ColorMode's hue and
 // saturation), as matter.js's setColorMode sets both; a mode of a feature
-// the server lacks is refused ([spec.ErrInvalidValue]).
+// the server lacks is refused ([specserver.ErrInvalidValue]).
 //
 // RemainingTime is the running transition's and NumberOfPrimaries,
 // ColorCapabilities, the physical colour temperature bounds,
 // CoupleColorTempToLevelMinMireds and the colour points are the
 // configuration's: a value other than the one they read is refused with
-// [spec.ErrNotHeld].
+// [specserver.ErrNotHeld].
 func (s *ColorControlServer) SetAttributes(values map[uint32]any) error {
 	checked, err := s.checkSet(values)
 	if err != nil || len(checked) == 0 {
@@ -101,16 +101,16 @@ func (s *ColorControlServer) checkSet(values map[uint32]any) (map[uint32]any, er
 		_, isPoint := s.points[id]
 		switch {
 		case id == ccdef.AttrRemainingTime:
-			return nil, fmt.Errorf("%w: colorcontrol: RemainingTime is derived from the running transition", spec.ErrNotHeld)
+			return nil, fmt.Errorf("%w: colorcontrol: RemainingTime is derived from the running transition", specserver.ErrNotHeld)
 		case isPoint, id == ccdef.AttrNumberOfPrimaries, id == ccdef.AttrColorCapabilities, id == ccdef.AttrColorTempPhysicalMinMireds,
 			id == ccdef.AttrColorTempPhysicalMaxMireds, id == ccdef.AttrCoupleColorTempToLevelMinMireds:
 			if cur, _ := s.MatterRead(id); v != cur {
-				return nil, fmt.Errorf("%w: colorcontrol: attribute 0x%04X is the configuration's (%v)", spec.ErrNotHeld, id, cur)
+				return nil, fmt.Errorf("%w: colorcontrol: attribute 0x%04X is the configuration's (%v)", specserver.ErrNotHeld, id, cur)
 			}
 			continue
 		case id == ccdef.AttrColorMode, id == ccdef.AttrEnhancedColorMode:
 			if m, _ := v.(uint8); !s.supportsColorMode(ColorMode(m)) {
-				return nil, fmt.Errorf("%w: colorcontrol: colour mode %d has no feature here", spec.ErrInvalidValue, m)
+				return nil, fmt.Errorf("%w: colorcontrol: colour mode %d has no feature here", specserver.ErrInvalidValue, m)
 			}
 		}
 		checked[id] = v
@@ -157,15 +157,15 @@ func equalMireds(a, b *uint16) bool {
 	return *a == *b
 }
 
-// Handle implements [spec.CommandRegistrar]; fn runs outside the server's
+// Handle implements [specserver.CommandRegistrar]; fn runs outside the server's
 // command queue. A scene recall reaches the server's own logic, never fn
 // ([ColorControlServer.MatterApplySceneValues]).
-func (s *ColorControlServer) Handle(cmdID uint32, fn spec.CommandHandler) error {
+func (s *ColorControlServer) Handle(cmdID uint32, fn specserver.CommandHandler) error {
 	return s.host.Register(s.inst, cmdID, fn)
 }
 
-// EmitEvent implements [spec.EventEmitting]. ColorControl defines no event, so
-// every event is refused with [spec.ErrNotEmitted].
+// EmitEvent implements [specserver.EventEmitting]. ColorControl defines no event, so
+// every event is refused with [specserver.ErrNotEmitted].
 func (s *ColorControlServer) EmitEvent(eventID uint32, data any) error {
 	return s.events.EmitEvent(s.inst, eventID, data)
 }
@@ -175,7 +175,7 @@ func (s *ColorControlServer) SetMatterEventEmitter(emitter contract.EventEmitter
 	s.events.SetEmitter(emitter)
 }
 
-// SetBeforeWrite implements [spec.BeforeWriteSetter]: fn vetoes a
+// SetBeforeWrite implements [specserver.BeforeWriteSetter]: fn vetoes a
 // controller's write of Options or StartUpColorTemperatureMireds after the
 // definition's checks and before it is stored, with the value in its
 // stored form.

@@ -11,8 +11,8 @@ import (
 
 	"thingfabric.dev/go-fabric/internal/deepcopy"
 
-	"thingfabric.dev/go-fabric/cluster/spec"
 	commtr "thingfabric.dev/go-fabric/cluster/spec/commoditymetering"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -58,7 +58,7 @@ type CommodityMeteringConfig struct{}
 // server, which serves the four read-only attributes, with chip's setter
 // rules in front of it. It has no command and no event.
 type CommodityMeteringServer struct {
-	*spec.Server
+	*specserver.Server
 
 	// mu serialises the setters that read an attribute before they write
 	// (SetMaximumMeteredQuantities, SetMeteredQuantity), held across the
@@ -70,7 +70,7 @@ type CommodityMeteringServer struct {
 // starts null, as chip's Instance::Init sets them
 // (commodity-metering-server.cpp:150-158).
 func NewCommodityMetering(cfg CommodityMeteringConfig) (*CommodityMeteringServer, error) {
-	srv, err := spec.NewServer(commtr.Definition, spec.Options{}, spec.ServerConfig{
+	srv, err := specserver.New(commtr.Definition, specserver.Selection{}, specserver.Config{
 		Initial: map[uint32]any{
 			commtr.AttrMeteredQuantity:          nil,
 			commtr.AttrMeteredQuantityTimestamp: nil,

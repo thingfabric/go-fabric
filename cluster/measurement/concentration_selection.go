@@ -22,6 +22,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	aqdef "thingfabric.dev/go-fabric/cluster/spec/airquality"
 	co2def "thingfabric.dev/go-fabric/cluster/spec/carbondioxideconcentrationmeasurement"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 )
 
@@ -88,19 +89,19 @@ type concInstKey struct {
 
 // concInsts holds one instance per cluster and selection; the servers are
 // rebuilt on every dispatch, their instances are not.
-var concInsts sync.Map // concInstKey → *spec.Instance
+var concInsts sync.Map // concInstKey → *specserver.Elements
 
 // concInstance is def bound to the selection's features. Every closed
 // selection is one the definition admits: MED and CRI come with LEV, PEA
 // and AVG with MEA.
-func concInstance(def *spec.Cluster, sel contract.ConcentrationSelection) *spec.Instance {
+func concInstance(def *spec.Cluster, sel contract.ConcentrationSelection) *specserver.Elements {
 	key := concInstKey{def.ID, concentrationFeatures(sel)}
 	if v, ok := concInsts.Load(key); ok {
-		if inst, isInst := v.(*spec.Instance); isInst {
+		if inst, isInst := v.(*specserver.Elements); isInst {
 			return inst
 		}
 	}
-	inst := mustInstance(def, spec.Options{Features: key.features})
+	inst := mustInstance(def, specserver.Selection{Features: key.features})
 	concInsts.Store(key, inst)
 	return inst
 }
@@ -145,10 +146,10 @@ func concentrationValue(v float64, observed bool) any {
 
 // airQualityInsts holds the AirQuality definition bound to each of the
 // sixteen grade selections.
-var airQualityInsts = func() [16]*spec.Instance {
-	var insts [16]*spec.Instance
+var airQualityInsts = func() [16]*specserver.Elements {
+	var insts [16]*specserver.Elements
 	for f := range insts {
-		insts[f] = mustInstance(aqdef.Definition, spec.Options{Features: uint32(f)}) //nolint:gosec // 0..15
+		insts[f] = mustInstance(aqdef.Definition, specserver.Selection{Features: uint32(f)}) //nolint:gosec // 0..15
 	}
 	return insts
 }()

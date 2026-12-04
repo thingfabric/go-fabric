@@ -11,28 +11,29 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	ldc "thingfabric.dev/go-fabric/cluster/spec/laundrydryercontrols"
 	lwc "thingfabric.dev/go-fabric/cluster/spec/laundrywashercontrols"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 )
 
 // The typed server's optional interfaces: Handle, Emit and SetBeforeWrite
-// come from the embedded [spec.SelfHeld]; SetAttributes holds the
+// come from the embedded [specserver.SelfHeld]; SetAttributes holds the
 // servers' rules.
 var (
-	_ spec.AttributeSetter   = (*WasherServer)(nil)
-	_ spec.CommandRegistrar  = (*WasherServer)(nil)
-	_ spec.EventEmitting     = (*WasherServer)(nil)
-	_ spec.BeforeWriteSetter = (*WasherServer)(nil)
-	_ spec.AttributeSetter   = (*DryerServer)(nil)
-	_ spec.CommandRegistrar  = (*DryerServer)(nil)
-	_ spec.EventEmitting     = (*DryerServer)(nil)
-	_ spec.BeforeWriteSetter = (*DryerServer)(nil)
+	_ specserver.AttributeSetter   = (*WasherServer)(nil)
+	_ specserver.CommandRegistrar  = (*WasherServer)(nil)
+	_ specserver.EventEmitting     = (*WasherServer)(nil)
+	_ specserver.BeforeWriteSetter = (*WasherServer)(nil)
+	_ specserver.AttributeSetter   = (*DryerServer)(nil)
+	_ specserver.CommandRegistrar  = (*DryerServer)(nil)
+	_ specserver.EventEmitting     = (*DryerServer)(nil)
+	_ specserver.BeforeWriteSetter = (*DryerServer)(nil)
 )
 
-// SetAttributes implements [spec.AttributeSetter]: the host's own change
+// SetAttributes implements [specserver.AttributeSetter]: the host's own change
 // of SpinSpeedCurrent and NumberOfRinses, all or nothing, checked as
 // [WasherServer.SetSpinSpeedCurrent] and [WasherServer.SetNumberOfRinses]
 // check them, stored and reported; the Listener is not called.
 // SpinSpeeds and SupportedRinses are the configuration's: a different
-// value is refused ([spec.ErrNotHeld]).
+// value is refused ([specserver.ErrNotHeld]).
 func (s *WasherServer) SetAttributes(values map[uint32]any) error {
 	for _, id := range slices.Sorted(maps.Keys(values)) {
 		v, err := s.CheckSet(id, values[id], nil)
@@ -42,7 +43,7 @@ func (s *WasherServer) SetAttributes(values map[uint32]any) error {
 		switch id {
 		case lwc.AttrSpinSpeeds, lwc.AttrSupportedRinses:
 			if !s.isConfigured(id, v) {
-				return fmt.Errorf("%w: laundrywashercontrols: attribute 0x%04X is the configuration's", spec.ErrNotHeld, id)
+				return fmt.Errorf("%w: laundrywashercontrols: attribute 0x%04X is the configuration's", specserver.ErrNotHeld, id)
 			}
 		case lwc.AttrSpinSpeedCurrent:
 			var spin *uint8
@@ -62,11 +63,11 @@ func (s *WasherServer) SetAttributes(values map[uint32]any) error {
 	return s.srv.SetAttributes(values)
 }
 
-// SetAttributes implements [spec.AttributeSetter]: the host's own change
+// SetAttributes implements [specserver.AttributeSetter]: the host's own change
 // of SelectedDrynessLevel, checked as [DryerServer.SetSelectedDrynessLevel]
 // checks it, stored and reported; the Listener is not called.
 // SupportedDrynessLevels is the configuration's: a different value is
-// refused ([spec.ErrNotHeld]).
+// refused ([specserver.ErrNotHeld]).
 func (s *DryerServer) SetAttributes(values map[uint32]any) error {
 	for _, id := range slices.Sorted(maps.Keys(values)) {
 		v, err := s.CheckSet(id, values[id], nil)
@@ -76,7 +77,7 @@ func (s *DryerServer) SetAttributes(values map[uint32]any) error {
 		switch id {
 		case ldc.AttrSupportedDrynessLevels:
 			if !s.isConfigured(id, v) {
-				return fmt.Errorf("%w: laundrydryercontrols: attribute 0x%04X is the configuration's", spec.ErrNotHeld, id)
+				return fmt.Errorf("%w: laundrydryercontrols: attribute 0x%04X is the configuration's", specserver.ErrNotHeld, id)
 			}
 		case ldc.AttrSelectedDrynessLevel:
 			var level *DrynessLevel
@@ -92,7 +93,7 @@ func (s *DryerServer) SetAttributes(values map[uint32]any) error {
 	return s.srv.SetAttributes(values)
 }
 
-// isConfigured reports whether v, a value [spec.Instance.CheckSet]
+// isConfigured reports whether v, a value [specserver.Elements.CheckSet]
 // returned for SpinSpeeds or SupportedRinses, is the configured list:
 // compared entry by entry, whether it arrives as the plain slice or in the
 // list form the server stores.

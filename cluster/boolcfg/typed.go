@@ -8,22 +8,22 @@ import (
 	"maps"
 	"slices"
 
-	"thingfabric.dev/go-fabric/cluster/spec"
 	def "thingfabric.dev/go-fabric/cluster/spec/booleanstateconfiguration"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 )
 
 // The typed server's optional interfaces: Handle, Emit and SetBeforeWrite
-// come from the embedded [spec.SelfHeld]; SetAttributes keeps chip's state
+// come from the embedded [specserver.SelfHeld]; SetAttributes keeps chip's state
 // machine.
 var (
-	_ spec.AttributeSetter   = (*Server)(nil)
-	_ spec.CommandRegistrar  = (*Server)(nil)
-	_ spec.EventEmitting     = (*Server)(nil)
-	_ spec.BeforeWriteSetter = (*Server)(nil)
+	_ specserver.AttributeSetter   = (*Server)(nil)
+	_ specserver.CommandRegistrar  = (*Server)(nil)
+	_ specserver.EventEmitting     = (*Server)(nil)
+	_ specserver.BeforeWriteSetter = (*Server)(nil)
 )
 
-// SetAttributes implements [spec.AttributeSetter]: the host's own change,
+// SetAttributes implements [specserver.AttributeSetter]: the host's own change,
 // all or nothing — every value is checked against its attribute's type and
 // the server's rules before any is applied — and no Delegate is asked.
 //   - CurrentSensitivityLevel is [Server.SetCurrentSensitivityLevel]'s:
@@ -39,7 +39,7 @@ var (
 //
 // A change of the alarm state emits AlarmsStateChanged. SupportedSensitivityLevels,
 // DefaultSensitivityLevel and AlarmsSupported are the configuration's: a
-// different value is refused ([spec.ErrNotHeld]).
+// different value is refused ([specserver.ErrNotHeld]).
 func (s *Server) SetAttributes(values map[uint32]any) error {
 	ids := slices.Sorted(maps.Keys(values))
 	checked := make(map[uint32]any, len(ids))
@@ -54,7 +54,7 @@ func (s *Server) SetAttributes(values map[uint32]any) error {
 		switch id {
 		case def.AttrSupportedSensitivityLevels, def.AttrDefaultSensitivityLevel, def.AttrAlarmsSupported:
 			if fixed, _ := s.srv.Value(id); !sameUint8(checked[id], fixed) {
-				return fmt.Errorf("%w: boolcfg: attribute 0x%04X is fixed at %v", spec.ErrNotHeld, id, fixed)
+				return fmt.Errorf("%w: boolcfg: attribute 0x%04X is fixed at %v", specserver.ErrNotHeld, id, fixed)
 			}
 		}
 	}

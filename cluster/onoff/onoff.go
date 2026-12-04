@@ -23,8 +23,8 @@
 package onoff
 
 import (
-	"thingfabric.dev/go-fabric/cluster/spec"
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 )
 
 // ClusterID is the OnOff cluster id.
@@ -77,7 +77,7 @@ func Revision() uint16 { return onoffdef.Revision }
 // elements of a Lighting OnOff cluster that is not OffOnly. The generated
 // definition admits LT on its own, so New has nothing to refuse;
 // TestLightingSetsAreOrderedAndComplete holds the lists it yields.
-var lighting, _ = spec.New(onoffdef.Definition, spec.Options{Features: FeatureLighting})
+var lighting, _ = specserver.NewElements(onoffdef.Definition, specserver.Selection{Features: FeatureLighting})
 
 // LightingAttributes returns the attribute ids an OnOff cluster advertising
 // [FeatureLighting] must expose, in id order.

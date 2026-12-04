@@ -8,8 +8,8 @@ import (
 	"fmt"
 	"slices"
 
-	"thingfabric.dev/go-fabric/cluster/spec"
 	unitdef "thingfabric.dev/go-fabric/cluster/spec/unitlocalization"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 )
 
 // UnitLocalizationConfig carries the construction parameters of a
@@ -55,8 +55,8 @@ type UnitLocalizationConfig struct {
 // elements/unit-localization.element.ts:24-27 at db91886c), enforced by
 // matter.js's validator (packages/node/src/behavior/state/validation/
 // constraint.ts:157-168 at db91886c) and by the generated runtime before
-// the sink sees the value (spec.Instance.ValidateWrite).
-func NewUnitLocalization(cfg UnitLocalizationConfig) (*spec.Server, error) {
+// the sink sees the value (specserver.Elements.ValidateWrite).
+func NewUnitLocalization(cfg UnitLocalizationConfig) (*specserver.Server, error) {
 	supported := slices.Clone(cfg.SupportedTemperatureUnits)
 	if len(supported) == 0 {
 		supported = []unitdef.TempUnitEnum{unitdef.TempUnitCelsius, unitdef.TempUnitFahrenheit}
@@ -82,7 +82,7 @@ func NewUnitLocalization(cfg UnitLocalizationConfig) (*spec.Server, error) {
 	default:
 		unit = supported[0]
 	}
-	srv, err := spec.NewServer(unitdef.Definition, spec.Options{Features: uint32(unitdef.FeatureTemperatureUnit)}, spec.ServerConfig{
+	srv, err := specserver.New(unitdef.Definition, specserver.Selection{Features: uint32(unitdef.FeatureTemperatureUnit)}, specserver.Config{
 		Sink: unitSink{onWrite: cfg.OnWrite},
 		Initial: map[uint32]any{
 			unitdef.AttrTemperatureUnit:           unit,
@@ -102,7 +102,7 @@ type unitSink struct {
 	onWrite func(ctx context.Context, unit unitdef.TempUnitEnum) error
 }
 
-// MatterWriteAttribute implements [spec.Sink]; TemperatureUnit, stored as
+// MatterWriteAttribute implements [specserver.Sink]; TemperatureUnit, stored as
 // a uint8, is the only writable attribute.
 func (s unitSink) MatterWriteAttribute(ctx context.Context, _ uint32, value any) error {
 	v, _ := value.(uint8)

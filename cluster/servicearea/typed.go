@@ -10,22 +10,22 @@ import (
 	"reflect"
 	"slices"
 
-	"thingfabric.dev/go-fabric/cluster/spec"
 	sa "thingfabric.dev/go-fabric/cluster/spec/servicearea"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/internal/deepcopy"
 )
 
-// The typed server's optional interfaces: Handle ([spec.SelfHeld]), Emit
-// ([spec.Events]) and SetBeforeWrite ([spec.WriteVeto]); SetAttributes
+// The typed server's optional interfaces: Handle ([specserver.SelfHeld]), Emit
+// ([specserver.Events]) and SetBeforeWrite ([specserver.WriteVeto]); SetAttributes
 // holds matter.js's assertions.
 var (
-	_ spec.AttributeSetter   = (*Server)(nil)
-	_ spec.CommandRegistrar  = (*Server)(nil)
-	_ spec.EventEmitting     = (*Server)(nil)
-	_ spec.BeforeWriteSetter = (*Server)(nil)
+	_ specserver.AttributeSetter   = (*Server)(nil)
+	_ specserver.CommandRegistrar  = (*Server)(nil)
+	_ specserver.EventEmitting     = (*Server)(nil)
+	_ specserver.BeforeWriteSetter = (*Server)(nil)
 )
 
-// SetAttributes implements [spec.AttributeSetter]: the device's own
+// SetAttributes implements [specserver.AttributeSetter]: the device's own
 // change, all or nothing. The values are held to matter.js's assertions in
 // its initialize order — SupportedMaps, SupportedAreas (against the new
 // maps), SelectedAreas, CurrentArea and Progress (against the new areas)
@@ -63,7 +63,7 @@ func (s *Server) SetAttributes(values map[uint32]any) error {
 			progress, ok = listValue[Progress](v)
 		}
 		if !ok {
-			return fmt.Errorf("%w: servicearea: attribute 0x%04X %T", spec.ErrInvalidValue, id, v)
+			return fmt.Errorf("%w: servicearea: attribute 0x%04X %T", specserver.ErrInvalidValue, id, v)
 		}
 		set[id] = true
 	}
@@ -142,16 +142,18 @@ func uint32Ptr(v any) *uint32 {
 	return nil
 }
 
-// Handle implements [spec.CommandRegistrar] ([spec.SelfHeld.Handle]).
-func (s *Server) Handle(cmdID uint32, fn spec.CommandHandler) error { return s.held.Handle(cmdID, fn) }
-
-// EmitEvent implements [spec.EventEmitting]. ServiceArea defines no event, so
-// every event is refused with [spec.ErrNotEmitted].
-func (s *Server) EmitEvent(eventID uint32, data any) error {
-	return s.events.EmitEvent(s.Instance, eventID, data)
+// Handle implements [specserver.CommandRegistrar] ([specserver.SelfHeld.Handle]).
+func (s *Server) Handle(cmdID uint32, fn specserver.CommandHandler) error {
+	return s.held.Handle(cmdID, fn)
 }
 
-// SetBeforeWrite implements [spec.BeforeWriteSetter] ([spec.WriteVeto]).
+// EmitEvent implements [specserver.EventEmitting]. ServiceArea defines no event, so
+// every event is refused with [specserver.ErrNotEmitted].
+func (s *Server) EmitEvent(eventID uint32, data any) error {
+	return s.events.EmitEvent(s.Elements, eventID, data)
+}
+
+// SetBeforeWrite implements [specserver.BeforeWriteSetter] ([specserver.WriteVeto]).
 func (s *Server) SetBeforeWrite(fn func(ctx context.Context, attrID uint32, value any) error) {
 	s.veto.Set(fn)
 }

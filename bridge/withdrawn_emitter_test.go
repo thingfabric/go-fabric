@@ -9,19 +9,19 @@ import (
 	"testing"
 	"time"
 
-	"thingfabric.dev/go-fabric/cluster/spec"
 	bsdef "thingfabric.dev/go-fabric/cluster/spec/booleanstate"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 )
 
 // TestRemovedServerEmitsIntoNoEventLog (R2-P5-apispec-07 = R2-P5-apidev-07):
-// a spec.Server mounted on endpoint 7 learns its endpoint and emits its
+// a specserver.Server mounted on endpoint 7 learns its endpoint and emits its
 // event there; after a reassembly that drops the endpoint the bridge has
 // withdrawn its emitter, so EmitEvent answers ErrNotMounted, the deprecated
 // Emit drops the event, and the event log stays as it was. A reassembly that brings it back gives the emitter back.
 func TestRemovedServerEmitsIntoNoEventLog(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
-		srv, err := spec.NewServer(bsdef.Definition, spec.Options{Features: uint32(bsdef.FeatureChangeEvent)}, spec.ServerConfig{})
+		srv, err := specserver.New(bsdef.Definition, specserver.Selection{Features: uint32(bsdef.FeatureChangeEvent)}, specserver.Config{})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -42,7 +42,7 @@ func TestRemovedServerEmitsIntoNoEventLog(t *testing.T) {
 		if err := b.Reassemble(ctx); err != nil {
 			t.Fatalf("the Reassemble removing the server: %v", err)
 		}
-		if err := srv.EmitEvent(bsdef.EventStateChange, bsdef.StateChangeEvent{StateValue: false}); !errors.Is(err, spec.ErrNotMounted) {
+		if err := srv.EmitEvent(bsdef.EventStateChange, bsdef.StateChangeEvent{StateValue: false}); !errors.Is(err, specserver.ErrNotMounted) {
 			t.Fatalf("EmitEvent on the removed server: %v, want ErrNotMounted", err)
 		}
 		if n := logged(); n != 1 {

@@ -28,6 +28,7 @@ import (
 	basicinfo "thingfabric.dev/go-fabric/cluster/spec/basicinformation"
 	"thingfabric.dev/go-fabric/cluster/spec/levelcontrol"
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/fabrictest"
@@ -106,7 +107,9 @@ func TestAttributeSubscriptionResponseParity(t *testing.T) {
 			levelcontrol.AttrCurrentLevel: uint64(50), levelcontrol.AttrRemainingTime: uint64(5), levelcontrol.AttrOptions: uint64(1),
 			levelcontrol.AttrOnLevel: uint64(100), levelcontrol.AttrStartUpCurrentLevel: uint64(7),
 		}
-		if err := s.m.pair.Device.Act(func(*node.Node) error { return s.light.LevelControl().Underlying().(*spec.Server).SetAttributes(five) }); err != nil {
+		if err := s.m.pair.Device.Act(func(*node.Node) error {
+			return s.light.LevelControl().Underlying().(*specserver.Server).SetAttributes(five)
+		}); err != nil {
 			t.Fatal(err)
 		}
 		s.flipProbe(t)
@@ -133,10 +136,10 @@ func subscribeWithProbe(t *testing.T, paths []im.ConcreteAttributePath) *subscri
 	// The generated LevelControl server, whose five attributes the host
 	// sets as matter.js's test sets the behavior's state — the kit's
 	// self-held default derives RemainingTime from its transition.
-	lvl, err := spec.NewServer(levelcontrol.Definition, spec.Options{
+	lvl, err := specserver.New(levelcontrol.Definition, specserver.Selection{
 		Features:   uint32(levelcontrol.FeatureOnOff | levelcontrol.FeatureLighting),
 		Attributes: []uint32{levelcontrol.AttrMinLevel, levelcontrol.AttrMaxLevel},
-	}, spec.ServerConfig{Unimplemented: true})
+	}, specserver.Config{Unimplemented: true})
 	if err != nil {
 		t.Fatal(err)
 	}

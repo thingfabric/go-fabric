@@ -10,26 +10,27 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	mwo "thingfabric.dev/go-fabric/cluster/spec/microwaveovencontrol"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/im"
 )
 
 // The typed server's optional interfaces: Handle, Emit and SetBeforeWrite
-// come from the embedded [spec.SelfHeld]; SetAttributes holds the
+// come from the embedded [specserver.SelfHeld]; SetAttributes holds the
 // setters' rules.
 var (
-	_ spec.AttributeSetter   = (*MicrowaveServer)(nil)
-	_ spec.CommandRegistrar  = (*MicrowaveServer)(nil)
-	_ spec.EventEmitting     = (*MicrowaveServer)(nil)
-	_ spec.BeforeWriteSetter = (*MicrowaveServer)(nil)
+	_ specserver.AttributeSetter   = (*MicrowaveServer)(nil)
+	_ specserver.CommandRegistrar  = (*MicrowaveServer)(nil)
+	_ specserver.EventEmitting     = (*MicrowaveServer)(nil)
+	_ specserver.BeforeWriteSetter = (*MicrowaveServer)(nil)
 )
 
-// SetAttributes implements [spec.AttributeSetter]: the device's own
+// SetAttributes implements [specserver.AttributeSetter]: the device's own
 // change, all or nothing, each value held to its setter's rule first —
 // CookTime 1 to MaxCookTime ([MicrowaveServer.SetCookTime]), PowerSetting
 // within the power limits (PWRNUM, [MicrowaveServer.SetPowerSetting]),
 // SelectedWattIndex an index into SupportedWatts (WATTS,
 // [MicrowaveServer.SetSelectedWattIndex]). The other attributes are the
-// configuration's ([spec.ErrNotHeld]).
+// configuration's ([specserver.ErrNotHeld]).
 func (s *MicrowaveServer) SetAttributes(values map[uint32]any) error {
 	checked := make(map[uint32]any, len(values))
 	for _, id := range slices.Sorted(maps.Keys(values)) {
@@ -53,7 +54,7 @@ func (s *MicrowaveServer) SetAttributes(values map[uint32]any) error {
 				return spec.Errorf(im.StatusConstraintError, "appliance: watt index %d above %d", n, s.maxWattIndex())
 			}
 		default:
-			return fmt.Errorf("%w: appliance: attribute 0x%04X is the configuration's", spec.ErrNotHeld, id)
+			return fmt.Errorf("%w: appliance: attribute 0x%04X is the configuration's", specserver.ErrNotHeld, id)
 		}
 		checked[id] = v
 	}

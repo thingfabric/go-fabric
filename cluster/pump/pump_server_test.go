@@ -12,7 +12,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/pump"
-	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	clusterwire "thingfabric.dev/go-fabric/cluster/wire"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
@@ -333,7 +333,7 @@ func TestLifetimeCounterWrites(t *testing.T) {
 func TestEmitRaisesDeclaredEventsAtTheirPriority(t *testing.T) {
 	t.Parallel()
 	srv := newFull(t, &device{})
-	if err := srv.EmitEvent(pump.EventDryRunning, nil); !errors.Is(err, spec.ErrNotMounted) {
+	if err := srv.EmitEvent(pump.EventDryRunning, nil); !errors.Is(err, specserver.ErrNotMounted) {
 		t.Fatalf("EmitEvent before an emitter is wired: %v, want ErrNotMounted", err)
 	}
 	rec := &recorder{}

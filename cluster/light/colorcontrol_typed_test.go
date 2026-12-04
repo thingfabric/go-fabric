@@ -10,8 +10,8 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/light"
-	"thingfabric.dev/go-fabric/cluster/spec"
 	ccdef "thingfabric.dev/go-fabric/cluster/spec/colorcontrol"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 )
 
@@ -65,17 +65,17 @@ func TestColorControlTypedSetGetOnChanged(t *testing.T) {
 	}
 
 	// Outside the physical range: nothing of the patch is stored.
-	if err := s.Set(ccdef.Patch{CurrentHue: ptrOf(uint8(7)), ColorTemperatureMireds: ptrOf(uint16(600))}); !errors.Is(err, spec.ErrInvalidValue) {
+	if err := s.Set(ccdef.Patch{CurrentHue: ptrOf(uint8(7)), ColorTemperatureMireds: ptrOf(uint16(600))}); !errors.Is(err, specserver.ErrInvalidValue) {
 		t.Errorf("a mired value outside the range: %v", err)
 	}
 	if got := s.Get(); got.CurrentHue != 100 || got.ColorTemperatureMireds != 250 {
 		t.Errorf("a refused patch stored %+v", got)
 	}
 	// Derived and configured attributes are not the server's to set.
-	if err := s.Set(ccdef.Patch{RemainingTime: ptrOf(uint16(5))}); !errors.Is(err, spec.ErrNotHeld) {
+	if err := s.Set(ccdef.Patch{RemainingTime: ptrOf(uint16(5))}); !errors.Is(err, specserver.ErrNotHeld) {
 		t.Errorf("RemainingTime: %v", err)
 	}
-	if err := s.Set(ccdef.Patch{ColorTempPhysicalMinMireds: ptrOf(uint16(200))}); !errors.Is(err, spec.ErrNotHeld) {
+	if err := s.Set(ccdef.Patch{ColorTempPhysicalMinMireds: ptrOf(uint16(200))}); !errors.Is(err, specserver.ErrNotHeld) {
 		t.Errorf("another physical minimum: %v", err)
 	}
 	if err := s.Set(ccdef.Patch{ColorTempPhysicalMinMireds: ptrOf(uint16(153))}); err != nil {
@@ -115,7 +115,7 @@ func TestColorControlTypedHandleReplacesTheCommand(t *testing.T) {
 	// MoveToColor needs XY, which this server lacks.
 	if err := s.HandleMoveToColor(func(context.Context, ccdef.MoveToColorRequest) (struct{}, error) {
 		return struct{}{}, nil
-	}); !errors.Is(err, spec.ErrNotAccepted) {
+	}); !errors.Is(err, specserver.ErrNotAccepted) {
 		t.Errorf("a command the selection does not accept: %v", err)
 	}
 }
@@ -125,7 +125,7 @@ func TestColorControlTypedEmitAndOnWrite(t *testing.T) {
 	ctx := context.Background()
 	s := typedColorControl(t)
 	// ColorControl defines no event.
-	if err := s.Underlying().(spec.EventEmitting).EmitEvent(0, nil); !errors.Is(err, spec.ErrNotEmitted) {
+	if err := s.Underlying().(specserver.EventEmitting).EmitEvent(0, nil); !errors.Is(err, specserver.ErrNotEmitted) {
 		t.Errorf("an event of a cluster without events: %v", err)
 	}
 	refusal := errors.New("the lamp stays as it is")

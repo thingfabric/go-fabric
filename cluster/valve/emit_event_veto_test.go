@@ -8,8 +8,8 @@ import (
 	"errors"
 	"testing"
 
-	"thingfabric.dev/go-fabric/cluster/spec"
 	valvedef "thingfabric.dev/go-fabric/cluster/spec/valveconfigurationandcontrol"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/cluster/valve"
 )
 
@@ -19,7 +19,7 @@ import (
 func TestEmitEventOnTheMountedEndpoint(t *testing.T) {
 	t.Parallel()
 	srv := valve.NewServer(valve.Config{Source: fullyObservedHost(), Events: []uint32{valvedef.EventValveFault}})
-	if err := srv.EmitEvent(valvedef.EventValveFault, valvedef.ValveFaultEvent{}); !errors.Is(err, spec.ErrNotMounted) {
+	if err := srv.EmitEvent(valvedef.EventValveFault, valvedef.ValveFaultEvent{}); !errors.Is(err, specserver.ErrNotMounted) {
 		t.Fatalf("EmitEvent before mounting: %v, want ErrNotMounted", err)
 	}
 	log := &eventLog{}

@@ -15,6 +15,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	dem "thingfabric.dev/go-fabric/cluster/spec/deviceenergymanagement"
 	evse "thingfabric.dev/go-fabric/cluster/spec/energyevse"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
 )
@@ -47,7 +48,7 @@ func TestDEMRefusals(t *testing.T) {
 	// R2-P6-par-1304).
 	f := triggerForecast(now)
 	f.EarliestStartTime, f.LatestEndTime = nil, nil
-	if err := srv.SetForecast(f); !errors.Is(err, spec.ErrConformance) {
+	if err := srv.SetForecast(f); !errors.Is(err, specserver.ErrConformance) {
 		t.Fatalf("a forecast without its STA fields: %v, want ErrConformance", err)
 	}
 	// A null EarliestStartTime means now (Cluster.cpp:446-456).
@@ -116,7 +117,7 @@ func TestDEMRefusals(t *testing.T) {
 	// (Cluster.cpp:562-578), cannot be stored under PAU, whose field it is
 	// (review II, R2-P6-par-1304).
 	g.Slots[0].SlotIsPausable = nil
-	if err := srv.SetForecast(g); !errors.Is(err, spec.ErrConformance) {
+	if err := srv.SetForecast(g); !errors.Is(err, specserver.ErrConformance) {
 		t.Fatalf("a slot without SlotIsPausable under PAU: %v, want ErrConformance", err)
 	}
 	if err := srv.SetEsaState(energy.EsaStateFault); err != nil {

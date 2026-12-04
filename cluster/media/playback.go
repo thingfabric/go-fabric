@@ -7,8 +7,8 @@ import (
 	"context"
 	"fmt"
 
-	"thingfabric.dev/go-fabric/cluster/spec"
 	mpdef "thingfabric.dev/go-fabric/cluster/spec/mediaplayback"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 )
 
 // PlaybackState is the MediaPlayback attribute state (matter.js
@@ -87,7 +87,7 @@ type PlaybackConfig struct {
 
 // PlaybackServer is a MediaPlayback (0x0506) server.
 type PlaybackServer struct {
-	*spec.Server
+	*specserver.Server
 	stateful[PlaybackState]
 }
 
@@ -170,11 +170,11 @@ func NewPlayback(cfg PlaybackConfig) (*PlaybackServer, error) {
 			return nil, text.DeactivateTextTrack(ctx, st)
 		})
 	}
-	srv, err := newServer(mpdef.Definition, spec.Options{
+	srv, err := newServer(mpdef.Definition, specserver.Selection{
 		Features: uint32(cfg.Features),
 		Commands: optionalCommands(cmds),
 		Events:   cfg.Events,
-	}, spec.ServerConfig{Handlers: h})
+	}, specserver.Config{Handlers: h})
 	if err != nil {
 		return nil, fmt.Errorf("media: MediaPlayback: %w", err)
 	}
@@ -191,7 +191,7 @@ func NewPlayback(cfg PlaybackConfig) (*PlaybackServer, error) {
 	return s, nil
 }
 
-// SetAttributes implements [spec.AttributeSetter] ([stateful.setAttributes]).
+// SetAttributes implements [specserver.AttributeSetter] ([stateful.setAttributes]).
 func (s *PlaybackServer) SetAttributes(values map[uint32]any) error { return s.setAttributes(values) }
 
 // EmitStateChanged emits StateChanged (event 0x00, info; :83-95), which the
@@ -201,5 +201,5 @@ func (s *PlaybackServer) EmitStateChanged(ev mpdef.StateChangedEvent) error {
 }
 
 // SetEndpoint implements [contract.EndpointReceiver]: the endpoint the
-// server's events are addressed to, the store's ([spec.Server.EmitEvent]).
+// server's events are addressed to, the store's ([specserver.Server.EmitEvent]).
 func (s *PlaybackServer) SetEndpoint(endpoint uint16) { s.Server.SetEndpoint(endpoint) }

@@ -382,7 +382,7 @@ func ElementLevels(el Element) schema.LevelSet {
 		return schema.ClusterAttributeLevels(el.Cluster, el.ID)
 	case KindCommand:
 		// A command candidate is a request: the device layer declares its
-		// commands from the accepted ones (spec.Options.Commands, read as
+		// commands from the accepted ones (specserver.Selection.Commands, read as
 		// spec.Request — device/surface.go conformanceOf).
 		return schema.ClusterRequestCommandLevels(el.Cluster, el.ID)
 	case KindEvent:

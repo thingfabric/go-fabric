@@ -9,8 +9,8 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/opstate"
-	"thingfabric.dev/go-fabric/cluster/spec"
 	opdef "thingfabric.dev/go-fabric/cluster/spec/operationalstate"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 )
 
@@ -90,7 +90,7 @@ func TestTypedServer(t *testing.T) {
 	srv.SetMatterEventEmitter(rec)
 	typed := opdef.Wrap(srv)
 	// Record<Event> before the endpoint is known: ErrNotMounted.
-	if err := typed.RecordOperationCompletion(opdef.OperationCompletionEvent{}); !errors.Is(err, spec.ErrNotMounted) {
+	if err := typed.RecordOperationCompletion(opdef.OperationCompletionEvent{}); !errors.Is(err, specserver.ErrNotMounted) {
 		t.Errorf("RecordOperationCompletion before mounting: %v, want ErrNotMounted", err)
 	}
 
@@ -119,7 +119,7 @@ func TestTypedServer(t *testing.T) {
 		t.Error("a refused Set changed OperationalState")
 	}
 	list := []opdef.OperationalStateStruct{{OperationalStateId: opdef.OperationalStateStopped}}
-	if err := typed.Set(opdef.Patch{OperationalStateList: &list}); !errors.Is(err, spec.ErrNotHeld) {
+	if err := typed.Set(opdef.Patch{OperationalStateList: &list}); !errors.Is(err, specserver.ErrNotHeld) {
 		t.Errorf("Set of OperationalStateList: %v, want ErrNotHeld", err)
 	}
 	if err := typed.Set(opdef.Patch{Null: []uint32{opdef.AttrPhaseList}}); err != nil {

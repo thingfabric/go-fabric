@@ -11,8 +11,8 @@ import (
 	"sync"
 	"testing"
 
-	"thingfabric.dev/go-fabric/cluster/spec"
 	valvedef "thingfabric.dev/go-fabric/cluster/spec/valveconfigurationandcontrol"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/cluster/valve"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
@@ -61,7 +61,7 @@ func TestSetAttributesRefusesEveryValue(t *testing.T) {
 		t.Errorf("SetAttributes(nil) = %v, want nil", err)
 	}
 	err := srv.SetAttributes(map[uint32]any{valve.AttrCurrentState: uint8(valve.StateOpen)})
-	if !errors.Is(err, spec.ErrNotHeld) {
+	if !errors.Is(err, specserver.ErrNotHeld) {
 		t.Fatalf("SetAttributes = %v, want ErrNotHeld", err)
 	}
 	if !strings.Contains(err.Error(), "0x") {
@@ -93,7 +93,7 @@ func TestHandleReplacesTheCommands(t *testing.T) {
 	if _, err := srv.MatterInvoke(ctx, valve.CmdClose, nil); err != nil || host.closeCalls != 1 {
 		t.Errorf("after nil: err %v, port closes %d; want the server's own handling", err, host.closeCalls)
 	}
-	if err := srv.Handle(0x42, func(context.Context, any) (any, error) { return nil, nil }); !errors.Is(err, spec.ErrNotAccepted) {
+	if err := srv.Handle(0x42, func(context.Context, any) (any, error) { return nil, nil }); !errors.Is(err, specserver.ErrNotAccepted) {
 		t.Errorf("Handle(0x42) = %v, want ErrNotAccepted", err)
 	}
 }
@@ -110,7 +110,7 @@ func TestEmitReachesTheEmitterOfADeclaredEvent(t *testing.T) {
 	}
 	// Without an emitter a declared event is not emitted: the server is not
 	// in the topology.
-	if err := srv.EmitEvent(valvedef.EventValveFault, nil); !errors.Is(err, spec.ErrNotMounted) {
+	if err := srv.EmitEvent(valvedef.EventValveFault, nil); !errors.Is(err, specserver.ErrNotMounted) {
 		t.Errorf("EmitEvent without an emitter = %v, want ErrNotMounted", err)
 	}
 	log := &eventLog{}
@@ -124,7 +124,7 @@ func TestEmitReachesTheEmitterOfADeclaredEvent(t *testing.T) {
 	if len(got) != 1 || got[0].endpoint != 4 || got[0].event != valvedef.EventValveFault || got[0].cluster != valve.ClusterID {
 		t.Errorf("emitted %+v, want one ValveFault of the valve cluster on endpoint 4", got)
 	}
-	if err := srv.EmitEvent(valvedef.EventValveStateChanged, nil); !errors.Is(err, spec.ErrNotEmitted) {
+	if err := srv.EmitEvent(valvedef.EventValveStateChanged, nil); !errors.Is(err, specserver.ErrNotEmitted) {
 		t.Errorf("Emit(ValveStateChanged) = %v, want ErrNotEmitted", err)
 	}
 

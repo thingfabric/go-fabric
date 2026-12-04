@@ -78,7 +78,7 @@ func TestQuieterServersReportAndQuiesce(t *testing.T) {
 	sort.Strings(names)
 	for _, typ := range names {
 		if _, ok := quieterExceptions[typ]; !ok {
-			t.Errorf("%s: %s — implement contract.AttributeReportNotifier and contract.ClusterQuiescer (forward them from the spec.Server it keeps)", typ, seen[typ])
+			t.Errorf("%s: %s — implement contract.AttributeReportNotifier and contract.ClusterQuiescer (forward them from the specserver.Server it keeps)", typ, seen[typ])
 		}
 	}
 	for typ := range quieterExceptions {

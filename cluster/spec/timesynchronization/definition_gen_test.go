@@ -11,6 +11,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 )
 
@@ -81,7 +82,7 @@ func TestTypedServer(t *testing.T) {
 	if Wrap(nil) != nil || WrapOn(nil, nil) != nil {
 		t.Error("Wrap(nil) is not nil")
 	}
-	srv, err := spec.NewServer(&spec.Cluster{ID: ClusterID, Name: Name, Revision: Revision}, spec.Options{}, spec.ServerConfig{})
+	srv, err := specserver.New(&spec.Cluster{ID: ClusterID, Name: Name, Revision: Revision}, specserver.Selection{}, specserver.Config{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -182,23 +183,23 @@ func TestTypedServer(t *testing.T) {
 	}
 	bare := Wrap(struct{ contract.ClusterServer }{srv}) // no EmitEvent
 	_ = s.RecordDstTableEmpty(DstTableEmptyEvent{})     // not in the empty definition's EventList: refused
-	if err := bare.RecordDstTableEmpty(DstTableEmptyEvent{}); err != spec.ErrNoEvents {
+	if err := bare.RecordDstTableEmpty(DstTableEmptyEvent{}); err != specserver.ErrNoEvents {
 		t.Errorf("RecordDstTableEmpty on a server without EmitEvent: %v", err)
 	}
 	_ = s.RecordDstStatus(DstStatusEvent{}) // not in the empty definition's EventList: refused
-	if err := bare.RecordDstStatus(DstStatusEvent{}); err != spec.ErrNoEvents {
+	if err := bare.RecordDstStatus(DstStatusEvent{}); err != specserver.ErrNoEvents {
 		t.Errorf("RecordDstStatus on a server without EmitEvent: %v", err)
 	}
 	_ = s.RecordTimeZoneStatus(TimeZoneStatusEvent{}) // not in the empty definition's EventList: refused
-	if err := bare.RecordTimeZoneStatus(TimeZoneStatusEvent{}); err != spec.ErrNoEvents {
+	if err := bare.RecordTimeZoneStatus(TimeZoneStatusEvent{}); err != specserver.ErrNoEvents {
 		t.Errorf("RecordTimeZoneStatus on a server without EmitEvent: %v", err)
 	}
 	_ = s.RecordTimeFailure(TimeFailureEvent{}) // not in the empty definition's EventList: refused
-	if err := bare.RecordTimeFailure(TimeFailureEvent{}); err != spec.ErrNoEvents {
+	if err := bare.RecordTimeFailure(TimeFailureEvent{}); err != specserver.ErrNoEvents {
 		t.Errorf("RecordTimeFailure on a server without EmitEvent: %v", err)
 	}
 	_ = s.RecordMissingTrustedTimeSource(MissingTrustedTimeSourceEvent{}) // not in the empty definition's EventList: refused
-	if err := bare.RecordMissingTrustedTimeSource(MissingTrustedTimeSourceEvent{}); err != spec.ErrNoEvents {
+	if err := bare.RecordMissingTrustedTimeSource(MissingTrustedTimeSourceEvent{}); err != specserver.ErrNoEvents {
 		t.Errorf("RecordMissingTrustedTimeSource on a server without EmitEvent: %v", err)
 	}
 	if decl := (Declare{NoFeatures: true}).ClusterDeclaration(); !decl.HasFeatures || decl.Features != 0 {

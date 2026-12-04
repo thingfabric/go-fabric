@@ -8,8 +8,8 @@ import (
 	"errors"
 	"testing"
 
-	"thingfabric.dev/go-fabric/cluster/spec"
 	evsedef "thingfabric.dev/go-fabric/cluster/spec/energyevse"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 )
 
@@ -32,7 +32,7 @@ func TestTypedEvseServer(t *testing.T) {
 	if st := s.Get(); st.CircuitCapacity != 16000 || st.StateOfCharge == nil || *st.StateOfCharge != 40 || changes == 0 {
 		t.Errorf("state %+v, %d changes", st, changes)
 	}
-	if err := s.Set(evsedef.Patch{MaximumChargeCurrent: typedPtr(int64(1))}); !errors.Is(err, spec.ErrNotHeld) {
+	if err := s.Set(evsedef.Patch{MaximumChargeCurrent: typedPtr(int64(1))}); !errors.Is(err, specserver.ErrNotHeld) {
 		t.Errorf("MaximumChargeCurrent: %v", err)
 	}
 

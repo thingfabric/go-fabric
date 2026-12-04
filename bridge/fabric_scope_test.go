@@ -13,6 +13,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	gcdef "thingfabric.dev/go-fabric/cluster/spec/groupcast"
 	tcldef "thingfabric.dev/go-fabric/cluster/spec/tlsclientmanagement"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	endpointpkg "thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/im"
@@ -372,7 +373,7 @@ func TestFabricScopedEntryWithoutAnOwnerFailsThePath(t *testing.T) {
 func TestDispatcherScopesTheGeneratedServersSensitiveList(t *testing.T) {
 	t.Parallel()
 	list := spec.List[tcldef.TLSEndpointStruct]{tlsEndpointOf(1), tlsEndpointOf(2)}
-	srv, err := spec.NewServer(tcldef.Definition, spec.Options{}, spec.ServerConfig{Unimplemented: true, Initial: map[uint32]any{tcldef.AttrProvisionedEndpoints: list}})
+	srv, err := specserver.New(tcldef.Definition, specserver.Selection{}, specserver.Config{Unimplemented: true, Initial: map[uint32]any{tcldef.AttrProvisionedEndpoints: list}})
 	if err != nil {
 		t.Fatal(err)
 	}

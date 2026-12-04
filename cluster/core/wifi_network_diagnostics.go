@@ -9,8 +9,8 @@ import (
 	"fmt"
 	"sync"
 
-	"thingfabric.dev/go-fabric/cluster/spec"
 	wifidiagdef "thingfabric.dev/go-fabric/cluster/spec/wifinetworkdiagnostics"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 )
 
 // WiFiReporter is the host port for WiFiNetworkDiagnostics, read on every
@@ -102,7 +102,7 @@ type WiFiNetworkDiagnosticsConfig struct {
 //     [WiFiNetworkDiagnostics.OnConnectionStatusChanged]), as the
 //     platform raises them through the cluster's delegate (:84-112).
 type WiFiNetworkDiagnostics struct {
-	*spec.Server
+	*specserver.Server
 
 	// mu guards endpoint.
 	mu       sync.Mutex
@@ -126,13 +126,13 @@ func NewWiFiNetworkDiagnostics(cfg WiFiNetworkDiagnosticsConfig) (*WiFiNetworkDi
 	// The handler is registered either way; without ERRCNT the instance
 	// does not accept the command and it is never dispatched.
 	reporter := cfg.Reporter
-	srv, err := spec.NewServer(wifidiagdef.Definition, spec.Options{
+	srv, err := specserver.New(wifidiagdef.Definition, specserver.Selection{
 		Features:   uint32(cfg.Features),
 		Attributes: cfg.Attributes,
 		Events:     wifiDiagEvents,
-	}, spec.ServerConfig{
+	}, specserver.Config{
 		Source: wifiSource{cfg.Reporter},
-		Handlers: map[uint32]spec.CommandHandler{wifidiagdef.CmdResetCounts: func(context.Context, any) (any, error) {
+		Handlers: map[uint32]specserver.CommandHandler{wifidiagdef.CmdResetCounts: func(context.Context, any) (any, error) {
 			reporter.ResetCounts()
 			return nil, nil
 		}},
@@ -174,9 +174,9 @@ func (w *WiFiNetworkDiagnostics) OnConnectionStatusChanged(status wifidiagdef.Co
 }
 
 // emit records a detected link event; a server not in the topology
-// (spec.ErrNotMounted) has no event log, and the detection is dropped.
+// (specserver.ErrNotMounted) has no event log, and the detection is dropped.
 func (w *WiFiNetworkDiagnostics) emit(eventID uint32, data any) error {
-	if err := w.EmitEvent(eventID, data); !errors.Is(err, spec.ErrNotMounted) {
+	if err := w.EmitEvent(eventID, data); !errors.Is(err, specserver.ErrNotMounted) {
 		return err
 	}
 	return nil
@@ -186,7 +186,7 @@ func (w *WiFiNetworkDiagnostics) emit(eventID uint32, data any) error {
 // form the reply encoder writes: a uint8 for an enum, nil for null.
 type wifiSource struct{ r WiFiReporter }
 
-// MatterAttribute implements [spec.Source]; the server asks only for the
+// MatterAttribute implements [specserver.Source]; the server asks only for the
 // attributes it serves.
 func (s wifiSource) MatterAttribute(attrID uint32) (any, bool) {
 	switch attrID {

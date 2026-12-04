@@ -8,8 +8,8 @@ import (
 	"errors"
 	"testing"
 
-	"thingfabric.dev/go-fabric/cluster/spec"
 	valvedef "thingfabric.dev/go-fabric/cluster/spec/valveconfigurationandcontrol"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/cluster/valve"
 )
 
@@ -28,7 +28,7 @@ func TestValveOrigins(t *testing.T) {
 	srv := valve.NewServer(valve.Config{Source: host})
 
 	seconds := uint32(60)
-	if err := valvedef.Wrap(srv).Set(valvedef.Patch{DefaultOpenDuration: &seconds}); !errors.Is(err, spec.ErrNotHeld) {
+	if err := valvedef.Wrap(srv).Set(valvedef.Patch{DefaultOpenDuration: &seconds}); !errors.Is(err, specserver.ErrNotHeld) {
 		t.Errorf("host set: %v, want ErrNotHeld", err)
 	}
 	if _, err := srv.MatterInvoke(ctx, valvedef.CmdOpen, valvedef.OpenRequest{}); err != nil || len(host.openCalls) != 1 {

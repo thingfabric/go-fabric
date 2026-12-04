@@ -3,18 +3,20 @@
 
 package media
 
-import "thingfabric.dev/go-fabric/cluster/spec"
+import (
+	"thingfabric.dev/go-fabric/cluster/specserver"
+)
 
 // typedServer is the typed server's four optional interfaces: every media
-// server embeds the generated store ([spec.Server]), which answers
+// server embeds the generated store ([specserver.Server]), which answers
 // Handle, Emit and SetBeforeWrite; a server with state answers
 // SetAttributes itself, so the host's typed Set reaches the state its
 // commands are handed ([stateful.setAttributes]).
 type typedServer interface {
-	spec.AttributeSetter
-	spec.CommandRegistrar
-	spec.EventEmitting
-	spec.BeforeWriteSetter
+	specserver.AttributeSetter
+	specserver.CommandRegistrar
+	specserver.EventEmitting
+	specserver.BeforeWriteSetter
 }
 
 var (

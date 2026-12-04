@@ -8,6 +8,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	dsdef "thingfabric.dev/go-fabric/cluster/spec/jointfabricdatastore"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -20,9 +21,9 @@ func badPayload(name string, fields any) error {
 }
 
 // handler adapts a typed command onto an operation.
-func handler[T any](name string, run func(ctx context.Context, req T) error) spec.CommandHandler {
+func handler[T any](name string, run func(ctx context.Context, req T) error) specserver.CommandHandler {
 	return func(ctx context.Context, fields any) (any, error) {
-		req, ok := spec.RequestOf[T](fields)
+		req, ok := specserver.RequestOf[T](fields)
 		if !ok {
 			return nil, badPayload(name, fields)
 		}
@@ -36,7 +37,7 @@ func handler[T any](name string, run func(ctx context.Context, req T) error) spe
 // connectedhomeip, whose joint-fabric-datastore-server.cpp asks no
 // accessing fabric). A call with no request behind it — the host's — is
 // not fenced.
-func (d *Datastore) anchorOnly(h spec.CommandHandler) spec.CommandHandler {
+func (d *Datastore) anchorOnly(h specserver.CommandHandler) specserver.CommandHandler {
 	return func(ctx context.Context, fields any) (any, error) {
 		if _, fabric, request := im.LookupFabricFilter(ctx); request && !d.admits(ctx, fabric) {
 			return nil, spec.Errorf(im.StatusUnsupportedAccess, "JointFabricDatastore: fabric %d is not the anchor fabric", fabric)
@@ -45,7 +46,7 @@ func (d *Datastore) anchorOnly(h spec.CommandHandler) spec.CommandHandler {
 	}
 }
 
-func (d *Datastore) commands() map[uint32]spec.CommandHandler {
+func (d *Datastore) commands() map[uint32]specserver.CommandHandler {
 	cmds := d.commandTable()
 	for id, h := range cmds {
 		cmds[id] = d.anchorOnly(h)
@@ -53,8 +54,8 @@ func (d *Datastore) commands() map[uint32]spec.CommandHandler {
 	return cmds
 }
 
-func (d *Datastore) commandTable() map[uint32]spec.CommandHandler {
-	return map[uint32]spec.CommandHandler{
+func (d *Datastore) commandTable() map[uint32]specserver.CommandHandler {
+	return map[uint32]specserver.CommandHandler{
 		dsdef.CmdAddKeySet: handler("AddKeySet", func(ctx context.Context, r dsdef.AddKeySetRequest) error { // :293-314
 			return d.AddGroupKeySetEntry(ctx, r.GroupKeySet)
 		}),

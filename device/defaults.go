@@ -51,6 +51,7 @@ import (
 	userlabeldef "thingfabric.dev/go-fabric/cluster/spec/userlabel"
 	wifimgmtdef "thingfabric.dev/go-fabric/cluster/spec/wifinetworkmanagement"
 	wcdef "thingfabric.dev/go-fabric/cluster/spec/windowcovering"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	switchserver "thingfabric.dev/go-fabric/cluster/switch"
 	"thingfabric.dev/go-fabric/cluster/thermo"
 	"thingfabric.dev/go-fabric/contract"
@@ -63,7 +64,7 @@ import (
 // to).
 type defaultBuild struct {
 	def     *spec.Cluster
-	opts    spec.Options
+	opts    specserver.Selection
 	clock   clock.Clock
 	sibling func(clusterID uint32) contract.ClusterServer
 	// deviceType is the device's type id; key its StableKey, which names
@@ -111,7 +112,7 @@ func notServed(err error) error { return fmt.Errorf("%w: %w", ErrSelectionNotSer
 // generated device files (packages/node/src/devices/dimmable-light.ts:
 // 103-116 mounts LevelControlServer, OnOffServer, …; ADR 0018 decision 2:
 // the self-held servers are the defaults once they hold their state). Every
-// other cluster gets the generated [spec.Server], its commands
+// other cluster gets the generated [specserver.Server], its commands
 // unimplemented until the host registers them; a self-held server that
 // needs a host port to run (a mover, an actuator, a measurement source) is
 // a default once the device's declaration carries the port
@@ -127,8 +128,8 @@ func notServed(err error) error { return fmt.Errorf("%w: %w", ErrSelectionNotSer
 // The table is hand-written: each entry maps the selection onto its
 // server's own configuration, which no generator knows.
 //
-// The fabric-scoped clusters, whose generated server [spec.NewServer]
-// refuses ([spec.ErrFabricScoped]), take the core server here where it
+// The fabric-scoped clusters, whose generated server [specserver.New]
+// refuses ([specserver.ErrFabricScoped]), take the core server here where it
 // holds its own state: Binding and EcosystemInformation.
 // OtaSoftwareUpdateRequestor has none: its server needs the node's
 // connector to reach a provider (node/ota.go), so a device that mounts it —
@@ -568,7 +569,7 @@ func newSwitchServer(b defaultBuild) (contract.ClusterServer, error) {
 
 // onOffPort is the endpoint's OnOff server as the On/Off state a
 // LevelControl or ColorControl server couples to: read through its
-// attribute, set through its [spec.AttributeSetter] (the state write
+// attribute, set through its [specserver.AttributeSetter] (the state write
 // matter.js's coupling makes, `onOff.state.onOff = …`,
 // LevelControlServer.ts:597-617), and followed through its change
 // notification. It works over any OnOff server the host mounts.
@@ -600,9 +601,9 @@ func (p onOffPort) SetOnOff(_ context.Context, on bool) error {
 	if setter, ok := p.srv.(originSetter); ok {
 		return setter.SetAttributesFrom(contract.OriginCommand, values)
 	}
-	setter, ok := p.srv.(spec.AttributeSetter)
+	setter, ok := p.srv.(specserver.AttributeSetter)
 	if !ok {
-		return fmt.Errorf("%w: %T", spec.ErrNotSettable, p.srv)
+		return fmt.Errorf("%w: %T", specserver.ErrNotSettable, p.srv)
 	}
 	return setter.SetAttributes(values)
 }
@@ -618,16 +619,16 @@ func (p onOffPort) OnAttributeChange(cb func(change contract.Change)) (unsubscri
 }
 
 // applyInitial sets the initial values on a self-held default through its
-// [spec.AttributeSetter] — the device type's defaults and the host's
+// [specserver.AttributeSetter] — the device type's defaults and the host's
 // declaration's Initial — as a matter.js endpoint starts its behaviors' state with
 // them.
 func applyInitial(name string, srv contract.ClusterServer, initial map[uint32]any) error {
 	if len(initial) == 0 {
 		return nil
 	}
-	setter, ok := srv.(spec.AttributeSetter)
+	setter, ok := srv.(specserver.AttributeSetter)
 	if !ok {
-		return fmt.Errorf("%s: %w: %T", name, spec.ErrNotSettable, srv)
+		return fmt.Errorf("%s: %w: %T", name, specserver.ErrNotSettable, srv)
 	}
 	if err := setter.SetAttributes(initial); err != nil {
 		return fmt.Errorf("%s: initial values: %w", name, err)
@@ -638,7 +639,7 @@ func applyInitial(name string, srv contract.ClusterServer, initial map[uint32]an
 // checkSelection reports a self-held default that does not advertise the
 // selection the device type and the host made: its FeatureMap, the
 // attributes, commands and events the selection mandates.
-func checkSelection(name string, srv contract.ClusterServer, opts spec.Options) error {
+func checkSelection(name string, srv contract.ClusterServer, opts specserver.Selection) error {
 	if fm, ok := srv.MatterRead(spec.AttrFeatureMap); ok {
 		if got, _ := fm.(uint32); got != opts.Features {
 			return notServed(fmt.Errorf("device: %s: the server advertises FeatureMap 0x%X, the selection is 0x%X", name, got, opts.Features))

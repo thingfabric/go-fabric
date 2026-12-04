@@ -13,6 +13,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	descdef "thingfabric.dev/go-fabric/cluster/spec/descriptor"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
 )
@@ -129,11 +130,11 @@ const (
 
 // descriptorInst is the definition bound to what the server serves: no
 // feature, so TagList (conformance TAGLIST) is not served.
-var descriptorInst = mustInstance(descdef.Definition, spec.Options{})
+var descriptorInst = mustInstance(descdef.Definition, specserver.Selection{})
 
 // descriptorInstTagList is the definition with the TagList feature, for a
 // Descriptor [Descriptor.EnableTagList] opted in.
-var descriptorInstTagList = mustInstance(descdef.Definition, spec.Options{Features: uint32(descdef.FeatureTagList)})
+var descriptorInstTagList = mustInstance(descdef.Definition, specserver.Selection{Features: uint32(descdef.FeatureTagList)})
 
 // SemanticTag is a TagList entry, the generated semtag struct.
 type SemanticTag = descdef.Semtag
@@ -270,7 +271,7 @@ func (d *Descriptor) MatterRead(attrID uint32) (any, bool) {
 }
 
 // def is the definition bound to the server's feature selection.
-func (d *Descriptor) def() *spec.Instance {
+func (d *Descriptor) def() *specserver.Elements {
 	d.mu.RLock()
 	defer d.mu.RUnlock()
 	if d.tagListOn {

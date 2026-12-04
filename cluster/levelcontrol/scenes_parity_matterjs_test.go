@@ -153,7 +153,7 @@ func TestHandOffCommandsInvalidateTheScene(t *testing.T) {
 }
 
 // TestReplacedCommandIsTheWholeCommand: a command the host replaced
-// through Handle is the host's handler alone (spec.CommandRegistrar,
+// through Handle is the host's handler alone (specserver.CommandRegistrar,
 // decision 112): neither an accepted nor a refused one invalidates the
 // scene — the server runs nothing of its own for it (R2-P5-apispec-05).
 func TestReplacedCommandIsTheWholeCommand(t *testing.T) {

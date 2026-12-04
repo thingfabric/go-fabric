@@ -67,7 +67,7 @@ var exceptions = map[string]string{
 	// rule holds instead.
 	"cluster.Quieter":                 "helper: the throttle of a quieter attribute; its holder quiesces it (Quieter.Stop)",
 	"cluster/transition.Engine":       "helper: the transition step timer; its holder quiesces it",
-	"cluster/spec.quietAttr":          "helper: holds a quieter attribute's Quieter; spec.Server.MatterQuiesce stops each (quiet.go)",
+	"cluster/specserver.quietAttr":    "helper: holds a quieter attribute's Quieter; specserver.Server.MatterQuiesce stops each (quiet.go)",
 	"cluster/thermo.atomicWriteState": "helper: an open atomic write's timeout timer; ThermostatServer.MatterQuiesce closes every one (s.atomic.closeAll)",
 	"cluster/core.otaIdleTimer":       "helper: the OTA requestor's BDX idle timer, held by otaHTTPSWriter",
 	"cluster/core.otaHTTPSWriter":     "holds otaIdleTimer: the OTA download's idle timeout",

@@ -11,6 +11,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 )
 
@@ -90,7 +91,7 @@ func TestTypedServer(t *testing.T) {
 	if Wrap(nil) != nil || WrapOn(nil, nil) != nil {
 		t.Error("Wrap(nil) is not nil")
 	}
-	srv, err := spec.NewServer(&spec.Cluster{ID: ClusterID, Name: Name, Revision: Revision}, spec.Options{}, spec.ServerConfig{})
+	srv, err := specserver.New(&spec.Cluster{ID: ClusterID, Name: Name, Revision: Revision}, specserver.Selection{}, specserver.Config{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -189,11 +190,11 @@ func TestTypedServer(t *testing.T) {
 	}
 	bare := Wrap(struct{ contract.ClusterServer }{srv}) // no EmitEvent
 	_ = s.RecordStateChanged(StateChangedEvent{})       // not in the empty definition's EventList: refused
-	if err := bare.RecordStateChanged(StateChangedEvent{}); err != spec.ErrNoEvents {
+	if err := bare.RecordStateChanged(StateChangedEvent{}); err != specserver.ErrNoEvents {
 		t.Errorf("RecordStateChanged on a server without EmitEvent: %v", err)
 	}
 	_ = s.RecordActionFailed(ActionFailedEvent{}) // not in the empty definition's EventList: refused
-	if err := bare.RecordActionFailed(ActionFailedEvent{}); err != spec.ErrNoEvents {
+	if err := bare.RecordActionFailed(ActionFailedEvent{}); err != specserver.ErrNoEvents {
 		t.Errorf("RecordActionFailed on a server without EmitEvent: %v", err)
 	}
 	// The declaration: its cluster, its kit form, its veto installed.

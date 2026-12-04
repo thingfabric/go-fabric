@@ -9,8 +9,8 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/alarmbase"
-	"thingfabric.dev/go-fabric/cluster/spec"
 	dwa "thingfabric.dev/go-fabric/cluster/spec/dishwasheralarm"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 )
 
@@ -48,7 +48,7 @@ func TestTypedAlarmBaseServer(t *testing.T) {
 	if err := s.Set(dwa.Patch{Mask: alarm(dwa.AlarmBitmap(0x1)), State: alarm(dwa.AlarmBitmap(0x2))}); !errors.Is(err, alarmbase.ErrNotSupported) || s.Get().Mask != 0x3 {
 		t.Errorf("a refused patch: %v, Mask %v", err, s.Get().Mask)
 	}
-	if err := s.Set(dwa.Patch{Supported: alarm(dwa.AlarmBitmap(0x7))}); !errors.Is(err, spec.ErrNotHeld) {
+	if err := s.Set(dwa.Patch{Supported: alarm(dwa.AlarmBitmap(0x7))}); !errors.Is(err, specserver.ErrNotHeld) {
 		t.Errorf("Supported: %v", err)
 	}
 

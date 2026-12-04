@@ -13,6 +13,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	tc "thingfabric.dev/go-fabric/cluster/spec/temperaturecontrol"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
 )
@@ -112,18 +113,18 @@ var ErrTemperatureRefused = errors.New("thermo: the device cannot accept the cha
 
 // TemperatureControlServer implements [contract.ClusterServer] for
 // TemperatureControl. The lists, globals and privileges are the embedded
-// [spec.Instance]'s.
+// [specserver.Elements]'s.
 type TemperatureControlServer struct {
-	*spec.Instance
+	*specserver.Elements
 	cluster.AttributeChanges
-	// held routes MatterInvoke through [spec.InvokeHeld] — the response
+	// held routes MatterInvoke through [specserver.InvokeHeld] — the response
 	// checked with the server's attributes (the request's model check is
-	// the endpoint dispatcher's, [spec.AdmitRequest]), a
+	// the endpoint dispatcher's, [specserver.CheckRequest]), a
 	// host handler ([TemperatureControlServer.Handle]) ahead of the
 	// server's own logic (decision 154); events and veto are the server's.
-	held   spec.SelfHeld
-	events spec.Events
-	veto   spec.WriteVeto
+	held   specserver.SelfHeld
+	events specserver.Events
+	veto   specserver.WriteVeto
 
 	embedded cluster.DataVersionTracker
 	cfg      TemperatureControlConfig
@@ -158,11 +159,11 @@ func NewTemperatureControl(cfg TemperatureControlConfig) (*TemperatureControlSer
 		return nil, ErrNoTemperatureSetter
 	}
 	s := &TemperatureControlServer{cfg: cfg, op: make(chan struct{}, 1)}
-	srv, err := newHeld(tc.Definition, spec.Options{Features: uint32(cfg.Features)}, s.MatterRead, s.invoke)
+	srv, err := newHeld(tc.Definition, specserver.Selection{Features: uint32(cfg.Features)}, s.MatterRead, s.invoke)
 	if err != nil {
 		return nil, fmt.Errorf("thermo: %w", err)
 	}
-	s.Instance, s.held = srv.Instance, spec.NewSelfHeld(srv)
+	s.Elements, s.held = srv.Elements, specserver.NewSelfHeld(srv)
 	s.cfg.SupportedTemperatureLevels = slices.Clone(cfg.SupportedTemperatureLevels)
 	if err := s.checkConfig(); err != nil {
 		return nil, err
@@ -288,13 +289,13 @@ func (s *TemperatureControlServer) MatterInvoke(ctx context.Context, cmdID uint3
 	if !s.Accepts(cmdID) {
 		return nil, im.UnsupportedCommandf("thermo: command 0x%02X is not supported", cmdID)
 	}
-	return spec.InvokeHeld(ctx, &s.held, cmdID, fields)
+	return specserver.InvokeHeld(ctx, &s.held, cmdID, fields)
 }
 
-// invoke is the server's own SetTemperature, which [spec.InvokeHeld] runs
+// invoke is the server's own SetTemperature, which [specserver.InvokeHeld] runs
 // when the host registered no handler.
 func (s *TemperatureControlServer) invoke(ctx context.Context, _ uint32, fields any) (any, error) {
-	req, ok := spec.RequestOf[tc.SetTemperatureRequest](fields)
+	req, ok := specserver.RequestOf[tc.SetTemperatureRequest](fields)
 	if !ok {
 		return nil, invalidCommand(fmt.Sprintf("thermo: SetTemperature fields %T", fields))
 	}

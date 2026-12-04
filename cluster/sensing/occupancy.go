@@ -16,6 +16,7 @@ import (
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	occdef "thingfabric.dev/go-fabric/cluster/spec/occupancysensing"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
 )
@@ -61,7 +62,7 @@ type OccupancyConfig struct {
 }
 
 // Occupancy implements [contract.ClusterServer] for OccupancySensing: the
-// generated server ([spec.Server]) with matter.js's OccupancySensingServer
+// generated server ([specserver.Server]) with matter.js's OccupancySensingServer
 // behaviour and, ahead of matter.js, chip's hold timer.
 //
 //   - The sensor type and its bitmap follow the detector features when
@@ -94,10 +95,10 @@ type OccupancyConfig struct {
 // through the server's change notification (the typed OnChanged), and
 // [OccupancyConfig].HoldTime restores it.
 type Occupancy struct {
-	*spec.Instance
-	spec.SelfHeld
+	*specserver.Elements
+	specserver.SelfHeld
 
-	srv   *spec.Server
+	srv   *specserver.Server
 	clock clock.Clock
 	event bool // OCCEVENT
 
@@ -155,8 +156,8 @@ var (
 	_ contract.ClusterAttributeWritePrivilege = (*Occupancy)(nil)
 	_ contract.AttributeChangeNotifier        = (*Occupancy)(nil)
 	_ contract.EventReceiver                  = (*Occupancy)(nil)
-	_ spec.AttributeSetter                    = (*Occupancy)(nil)
-	_ spec.EventEmitting                      = (*Occupancy)(nil)
+	_ specserver.AttributeSetter              = (*Occupancy)(nil)
+	_ specserver.EventEmitting                = (*Occupancy)(nil)
 )
 
 // holdTimeAliases are the deprecated attributes chip reads and writes as
@@ -204,19 +205,19 @@ func OccupancySensorTypeFor(features OccupancyFeature) (kind occdef.OccupancySen
 // matter.js validates it) and matter.js
 // OccupancySensingServer.ts:22-86 (initialize).
 func NewOccupancy(cfg OccupancyConfig) (*Occupancy, error) {
-	opts := spec.Options{Features: uint32(cfg.Features), Attributes: slices.Clone(cfg.Attributes), Events: slices.Clone(cfg.Events)}
+	opts := specserver.Selection{Features: uint32(cfg.Features), Attributes: slices.Clone(cfg.Attributes), Events: slices.Clone(cfg.Events)}
 	if slices.Contains(opts.Attributes, occdef.AttrHoldTime) && !slices.Contains(opts.Attributes, occdef.AttrHoldTimeLimits) {
 		// HoldTimeLimits' conformance is "HoldTime".
 		opts.Attributes = append(opts.Attributes, occdef.AttrHoldTimeLimits)
 	}
 	o := &Occupancy{clock: clock.Or(cfg.Clock), event: cfg.Features&occdef.FeatureOccupancyEvent != 0}
-	srv, err := spec.NewServer(occdef.Definition, opts, spec.ServerConfig{
+	srv, err := specserver.New(occdef.Definition, opts, specserver.Config{
 		Source: occSource{o}, Sink: occSink{o},
 	})
 	if err != nil {
 		return nil, fmt.Errorf("sensing: OccupancySensing: %w", err)
 	}
-	o.srv, o.Instance, o.SelfHeld = srv, srv.Instance, spec.NewSelfHeld(srv)
+	o.srv, o.Elements, o.SelfHeld = srv, srv.Elements, specserver.NewSelfHeld(srv)
 	o.hold = srv.Serves(occdef.AttrHoldTime)
 
 	// A type the features leave unset starts at the enum's
@@ -284,7 +285,7 @@ func (o *Occupancy) emitOccupancyChanged() {
 // (OccupancySensingCluster.cpp:151-155).
 type occSource struct{ o *Occupancy }
 
-// MatterAttribute implements [spec.Source].
+// MatterAttribute implements [specserver.Source].
 func (s occSource) MatterAttribute(attrID uint32) (any, bool) {
 	if !slices.Contains(holdTimeAliases, attrID) {
 		return nil, false
@@ -298,7 +299,7 @@ func (s occSource) MatterAttribute(attrID uint32) (any, bool) {
 // definition's checks; the generated server stores it and reports it.
 type occSink struct{ o *Occupancy }
 
-// MatterWriteAttribute implements [spec.Sink]: the hold time is changed
+// MatterWriteAttribute implements [specserver.Sink]: the hold time is changed
 // and its store queued with the decision, so the write answers
 // errHoldTimeQueued for the generated server not to store it again, or
 // errHoldTimeKept when it is the hold time held.
@@ -469,7 +470,7 @@ func (o *Occupancy) publish() {
 	}
 }
 
-// SetAttributes implements [spec.AttributeSetter], the typed Set: the
+// SetAttributes implements [specserver.AttributeSetter], the typed Set: the
 // values are checked and stored as the generated server stores them, all
 // or nothing, except that Occupancy goes through the hold timer when
 // HoldTime is served (chip SetOccupancy) and HoldTime through its limits
@@ -501,14 +502,14 @@ func (o *Occupancy) SetAttributes(values map[uint32]any) error {
 		}
 		delete(rest, id)
 		if !o.Serves(id) {
-			return fmt.Errorf("%w: OccupancySensing 0x%04X", spec.ErrNotServed, id)
+			return fmt.Errorf("%w: OccupancySensing 0x%04X", specserver.ErrNotServed, id)
 		}
 		h, ok := convertTo[uint16](v)
 		if !ok {
-			return fmt.Errorf("%w: OccupancySensing 0x%04X: %T", spec.ErrInvalidValue, id, v)
+			return fmt.Errorf("%w: OccupancySensing 0x%04X: %T", specserver.ErrInvalidValue, id, v)
 		}
 		if err := o.checkHoldTime(h); err != nil {
-			return fmt.Errorf("%w: %w", spec.ErrInvalidValue, err)
+			return fmt.Errorf("%w: %w", specserver.ErrInvalidValue, err)
 		}
 		hold = &h
 	}
@@ -519,7 +520,7 @@ func (o *Occupancy) SetAttributes(values map[uint32]any) error {
 	}
 	if hold != nil {
 		if _, err := o.setHoldTime(*hold, contract.OriginHostSet); err != nil {
-			return fmt.Errorf("%w: %w", spec.ErrInvalidValue, err)
+			return fmt.Errorf("%w: %w", specserver.ErrInvalidValue, err)
 		}
 	}
 	if occ != nil {
@@ -599,7 +600,7 @@ func (o *Occupancy) MatterWriteChanged(ctx context.Context, attrID uint32, value
 
 // MatterInvoke answers every command: the cluster has none.
 func (o *Occupancy) MatterInvoke(ctx context.Context, cmdID uint32, fields any) (any, error) {
-	return spec.InvokeHeld(ctx, &o.SelfHeld, cmdID, fields)
+	return specserver.InvokeHeld(ctx, &o.SelfHeld, cmdID, fields)
 }
 
 // SetMatterEventEmitter implements [contract.EventReceiver].

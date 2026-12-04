@@ -8,8 +8,8 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/boolcfg"
-	"thingfabric.dev/go-fabric/cluster/spec"
 	def "thingfabric.dev/go-fabric/cluster/spec/booleanstateconfiguration"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 )
 
 // TestTypedSetRules: every rule of the host's Set — the served attributes,
@@ -20,7 +20,7 @@ func TestTypedSetRules(t *testing.T) {
 	t.Parallel()
 	srv, em := newServer(t, full(nil))
 	s := def.Wrap(srv)
-	if err := srv.SetAttributes(map[uint32]any{0x7F: uint8(1)}); !errors.Is(err, spec.ErrNotServed) {
+	if err := srv.SetAttributes(map[uint32]any{0x7F: uint8(1)}); !errors.Is(err, specserver.ErrNotServed) {
 		t.Errorf("an unserved attribute: %v", err)
 	}
 	if err := s.Set(def.Patch{CurrentSensitivityLevel: pv(uint8(3))}); !errors.Is(err, boolcfg.ErrInvalidConfig) {
@@ -29,7 +29,7 @@ func TestTypedSetRules(t *testing.T) {
 	if err := s.Set(def.Patch{DefaultSensitivityLevel: pv(uint8(1)), AlarmsSupported: pv(boolcfg.AlarmVisual | boolcfg.AlarmAudible)}); err != nil {
 		t.Errorf("the fixed attributes' own values: %v", err)
 	}
-	if err := s.Set(def.Patch{DefaultSensitivityLevel: pv(uint8(2))}); !errors.Is(err, spec.ErrNotHeld) {
+	if err := s.Set(def.Patch{DefaultSensitivityLevel: pv(uint8(2))}); !errors.Is(err, specserver.ErrNotHeld) {
 		t.Errorf("DefaultSensitivityLevel 2: %v", err)
 	}
 

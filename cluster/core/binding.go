@@ -17,6 +17,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	bindingdef "thingfabric.dev/go-fabric/cluster/spec/binding"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
 )
@@ -57,9 +58,9 @@ type Binding struct {
 	obsMu     sync.Mutex
 	observers []*bindingObserver
 
-	host   spec.HostHandlers
-	events spec.Events
-	veto   spec.WriteVeto
+	host   specserver.HostHandlers
+	events specserver.Events
+	veto   specserver.WriteVeto
 	// changes tells the host's listeners (device.Device.OnChanged) and the
 	// bridge's of each change of the list, with its origin.
 	changes cluster.AttributeChanges
@@ -166,7 +167,7 @@ const bindingMaxEntriesPerFabric = bindingMaxEntries / 4
 // write to anything but Binding come from it, and a write of the
 // generated TargetStruct is checked against it. TargetStruct keeps its
 // sentinel encoding of the absent fields.
-var bindingInst = mustInstance(bindingdef.Definition, spec.Options{})
+var bindingInst = mustInstance(bindingdef.Definition, specserver.Selection{})
 
 // NewBinding returns a Binding cluster server with an empty list.
 func NewBinding() *Binding {
@@ -272,10 +273,10 @@ var (
 	_ contract.EventReceiver           = (*Binding)(nil)
 	_ contract.AttributeChangeNotifier = (*Binding)(nil)
 	_ contract.FabricScopedState       = (*Binding)(nil)
-	_ spec.AttributeSetter             = (*Binding)(nil)
-	_ spec.CommandRegistrar            = (*Binding)(nil)
-	_ spec.EventEmitting               = (*Binding)(nil)
-	_ spec.BeforeWriteSetter           = (*Binding)(nil)
+	_ specserver.AttributeSetter       = (*Binding)(nil)
+	_ specserver.CommandRegistrar      = (*Binding)(nil)
+	_ specserver.EventEmitting         = (*Binding)(nil)
+	_ specserver.BeforeWriteSetter     = (*Binding)(nil)
 )
 
 // MatterClusterID implements [contract.ClusterServer].
@@ -350,7 +351,7 @@ func (t TargetStruct) Def() bindingdef.TargetStruct {
 	return d
 }
 
-// DefinitionForm implements [spec.DefinitionFormer]: the definition's
+// DefinitionForm implements [specserver.DefinitionFormer]: the definition's
 // checks read the generated form ([TargetStruct.Def]), in which a field
 // the entry lacks is nil — the entry's own zero Node, Group, Endpoint or
 // Cluster would be judged as a field written with the value 0.
@@ -441,7 +442,7 @@ func (b *Binding) MatterWriteChanged(ctx context.Context, attrID uint32, value a
 		}
 	}
 	// The entries held already, written again, change nothing and reach no
-	// veto: the host's veto hears a change only ([spec.WriteVeto.Check]).
+	// veto: the host's veto hears a change only ([specserver.WriteVeto.Check]).
 	// The comparison is the one replace makes below.
 	held := b.entries()
 	if request {
@@ -554,7 +555,7 @@ func (b *Binding) replace(origin contract.Origin, build func(before []TargetStru
 	return true, nil
 }
 
-// SetAttributes implements [spec.AttributeSetter]: the host's own change
+// SetAttributes implements [specserver.AttributeSetter]: the host's own change
 // of the Binding list — the only attribute the server holds — replacing
 // every fabric's entries with the given ones ([]TargetStruct, or the
 // generated []bindingdef.TargetStruct checked against the definition),
@@ -563,7 +564,7 @@ func (b *Binding) replace(origin contract.Origin, build func(before []TargetStru
 // registers the entries it holds at initialize and diffs them at the end
 // of each interaction). It is saved ([Binding.Persist]) and told
 // to the [Binding.OnChange] observers like a write; there is no write
-// veto. Any other attribute is refused ([spec.ErrNotServed] or the
+// veto. Any other attribute is refused ([specserver.ErrNotServed] or the
 // definition's refusal).
 func (b *Binding) SetAttributes(values map[uint32]any) error {
 	var list []TargetStruct
@@ -573,11 +574,11 @@ func (b *Binding) SetAttributes(values map[uint32]any) error {
 			if _, err := bindingInst.CheckSet(id, values[id], nil); err != nil {
 				return err
 			}
-			return fmt.Errorf("%w: matter: Binding attribute 0x%04X", spec.ErrNotHeld, id)
+			return fmt.Errorf("%w: matter: Binding attribute 0x%04X", specserver.ErrNotHeld, id)
 		}
 		l, err := bindingWriteList(values[id], 0, false)
 		if err != nil {
-			return fmt.Errorf("%w: %w", spec.ErrInvalidValue, err)
+			return fmt.Errorf("%w: %w", specserver.ErrInvalidValue, err)
 		}
 		list, set = l, true
 	}
@@ -588,14 +589,14 @@ func (b *Binding) SetAttributes(values map[uint32]any) error {
 	return err
 }
 
-// Handle implements [spec.CommandRegistrar]. Binding has no command, so
-// every handler is refused with [spec.ErrNotAccepted].
-func (b *Binding) Handle(cmdID uint32, fn spec.CommandHandler) error {
+// Handle implements [specserver.CommandRegistrar]. Binding has no command, so
+// every handler is refused with [specserver.ErrNotAccepted].
+func (b *Binding) Handle(cmdID uint32, fn specserver.CommandHandler) error {
 	return b.host.Register(bindingInst, cmdID, fn)
 }
 
-// EmitEvent implements [spec.EventEmitting]. Binding defines no event, so
-// every event is refused with [spec.ErrNotEmitted].
+// EmitEvent implements [specserver.EventEmitting]. Binding defines no event, so
+// every event is refused with [specserver.ErrNotEmitted].
 func (b *Binding) EmitEvent(eventID uint32, data any) error {
 	return b.events.EmitEvent(bindingInst, eventID, data)
 }
@@ -603,7 +604,7 @@ func (b *Binding) EmitEvent(eventID uint32, data any) error {
 // SetMatterEventEmitter implements [contract.EventReceiver].
 func (b *Binding) SetMatterEventEmitter(emitter contract.EventEmitter) { b.events.SetEmitter(emitter) }
 
-// SetBeforeWrite implements [spec.BeforeWriteSetter]: fn vetoes a
+// SetBeforeWrite implements [specserver.BeforeWriteSetter]: fn vetoes a
 // controller's write of the Binding list after it was decoded and checked
 // and before it is saved or stored, with the written entries as they
 // would be stored ([]TargetStruct, the accessing fabric stamped).

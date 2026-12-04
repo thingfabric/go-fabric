@@ -12,25 +12,26 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	carbon "thingfabric.dev/go-fabric/cluster/spec/activatedcarbonfiltermonitoring"
 	hepa "thingfabric.dev/go-fabric/cluster/spec/hepafiltermonitoring"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 )
 
 // The typed server's optional interfaces: Handle, Emit and SetBeforeWrite
-// come from the embedded [spec.SelfHeld]; SetAttributes holds the
+// come from the embedded [specserver.SelfHeld]; SetAttributes holds the
 // configuration's attributes fixed.
 var (
-	_ spec.AttributeSetter   = (*Server)(nil)
-	_ spec.CommandRegistrar  = (*Server)(nil)
-	_ spec.EventEmitting     = (*Server)(nil)
-	_ spec.BeforeWriteSetter = (*Server)(nil)
+	_ specserver.AttributeSetter   = (*Server)(nil)
+	_ specserver.CommandRegistrar  = (*Server)(nil)
+	_ specserver.EventEmitting     = (*Server)(nil)
+	_ specserver.BeforeWriteSetter = (*Server)(nil)
 )
 
-// SetAttributes implements [spec.AttributeSetter]: the host's own change of
+// SetAttributes implements [specserver.AttributeSetter]: the host's own change of
 // Condition, ChangeIndication, InPlaceIndicator and LastChangedTime — the
 // attributes [Server.SetState] sets — all or nothing, checked against the
 // definition (a ChangeIndication its feature selection does not admit is
-// [spec.ErrInvalidValue]), stored and reported; no LastChangedTimeWriter is
+// [specserver.ErrInvalidValue]), stored and reported; no LastChangedTimeWriter is
 // called. DegradationDirection and ReplacementProductList are the
-// configuration's: a different value is refused ([spec.ErrNotHeld]).
+// configuration's: a different value is refused ([specserver.ErrNotHeld]).
 func (s *Server) SetAttributes(values map[uint32]any) error {
 	for _, id := range slices.Sorted(maps.Keys(values)) {
 		v, err := s.CheckSet(id, values[id], nil)
@@ -40,11 +41,11 @@ func (s *Server) SetAttributes(values map[uint32]any) error {
 		switch id {
 		case hepa.AttrDegradationDirection:
 			if fixed, _ := s.srv.Value(id); !reflect.DeepEqual(v, fixed) {
-				return fmt.Errorf("%w: filter: attribute 0x%04X is the configuration's", spec.ErrNotHeld, id)
+				return fmt.Errorf("%w: filter: attribute 0x%04X is the configuration's", specserver.ErrNotHeld, id)
 			}
 		case hepa.AttrReplacementProductList:
 			if got, ok := productsOf(v); !ok || !slices.Equal(got, s.cfg.ReplacementProducts) {
-				return fmt.Errorf("%w: filter: attribute 0x%04X is the configuration's", spec.ErrNotHeld, id)
+				return fmt.Errorf("%w: filter: attribute 0x%04X is the configuration's", specserver.ErrNotHeld, id)
 			}
 		}
 	}

@@ -41,6 +41,7 @@ import (
 	rhdef "thingfabric.dev/go-fabric/cluster/spec/relativehumiditymeasurement"
 	tmpdef "thingfabric.dev/go-fabric/cluster/spec/temperaturemeasurement"
 	thermostatdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
 )
@@ -835,19 +836,19 @@ func (s *OccupancySensingServer) features() uint32 {
 
 // occupancyInsts holds one instance per feature selection; the server is
 // rebuilt on every dispatch, its instance is not.
-var occupancyInsts sync.Map // uint32 → *spec.Instance
+var occupancyInsts sync.Map // uint32 → *specserver.Elements
 
 // inst is the definition bound to the source's selection.
-func (s *OccupancySensingServer) inst() *spec.Instance {
+func (s *OccupancySensingServer) inst() *specserver.Elements {
 	f := s.features()
 	if v, ok := occupancyInsts.Load(f); ok {
-		if inst, isInst := v.(*spec.Instance); isInst {
+		if inst, isInst := v.(*specserver.Elements); isInst {
 			return inst
 		}
 	}
 	// Every detector combination with at least one bit is a selection the
 	// definition's "O.a+" admits, and OCCEVENT is optional.
-	inst := mustInstance(occdef.Definition, spec.Options{Features: f})
+	inst := mustInstance(occdef.Definition, specserver.Selection{Features: f})
 	occupancyInsts.Store(f, inst)
 	return inst
 }
@@ -1002,7 +1003,7 @@ func directCurrent(src any) bool {
 }
 
 // inst is the server's instance: ALTC, or DIRC for a direct-current meter.
-func (s *ElectricalPowerServer) inst() *spec.Instance {
+func (s *ElectricalPowerServer) inst() *specserver.Elements {
 	if s.dc {
 		return electricalPowerInstDC
 	}
@@ -1401,7 +1402,7 @@ type AirQualityServer struct {
 	// levels are the optional grades the selection serves, inst the
 	// definition bound to them.
 	levels contract.AirQualityLevels
-	inst   *spec.Instance
+	inst   *specserver.Elements
 }
 
 // Compile-time assertion: AirQualityServer satisfies MatterClusterDataVersion.
@@ -1497,7 +1498,7 @@ type concentrationServer struct {
 	clusterID uint32
 	unit      uint8 // MeasurementUnit enum (PPM = 0, µg/m³ = 4)
 	sel       contract.ConcentrationSelection
-	inst      *spec.Instance
+	inst      *specserver.Elements
 }
 
 // newConcentrationServer binds def to src's selection.
@@ -1752,7 +1753,7 @@ func (s *PowerSourceServer) OnMatterValueChanged(cb func()) func() {
 
 // inst is the definition bound to what this instance serves:
 // BatPercentRemaining joins the attributes with a percentage source.
-func (s *PowerSourceServer) inst() *spec.Instance {
+func (s *PowerSourceServer) inst() *specserver.Elements {
 	if s.wired {
 		return powerSourceWiredInst
 	}

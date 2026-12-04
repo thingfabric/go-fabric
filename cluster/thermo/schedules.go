@@ -15,6 +15,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	tdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
 )
@@ -231,7 +232,7 @@ func (s *ThermostatServer) SetSchedules(schedules []Schedule) error {
 // SetActiveScheduleHandle records the schedule the device follows now
 // (nil for none), without the port: stored and reported through the change
 // notifier, and with TEVT a change emits ActiveScheduleChange. A handle
-// that names no stored schedule is refused ([spec.ErrInvalidValue]).
+// that names no stored schedule is refused ([specserver.ErrInvalidValue]).
 func (s *ThermostatServer) SetActiveScheduleHandle(handle []byte) error {
 	if s.features&ThermostatFeatureMSCH == 0 {
 		return spec.Errorf(im.StatusUnsupportedAttribute, "thermo: ActiveScheduleHandle needs the MatterScheduleConfiguration feature")
@@ -240,7 +241,7 @@ func (s *ThermostatServer) SetActiveScheduleHandle(handle []byte) error {
 	if handle != nil {
 		if _, ok := scheduleWithHandle(s.schedules, handle); !ok {
 			s.mu.Unlock()
-			return fmt.Errorf("%w: schedule handle %s names no schedule", spec.ErrInvalidValue, handleKey(handle))
+			return fmt.Errorf("%w: schedule handle %s names no schedule", specserver.ErrInvalidValue, handleKey(handle))
 		}
 	}
 	previous := s.activeScheduleHandle

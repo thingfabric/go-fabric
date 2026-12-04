@@ -15,6 +15,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	zmdef "thingfabric.dev/go-fabric/cluster/spec/zonemanagement"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
 )
@@ -110,10 +111,10 @@ type ZonesConfig struct {
 // checked as connectedhomeip's ValidateConfiguration and WriteAttribute
 // do (ZoneManagementCluster.cpp at 6170af84).
 type Zones struct {
-	*spec.Instance
-	spec.SelfHeld
+	*specserver.Elements
+	specserver.SelfHeld
 
-	srv  *spec.Server
+	srv  *specserver.Server
 	port ZonePort
 	cfg  ZonesConfig
 
@@ -145,8 +146,8 @@ var (
 	_ contract.ClusterCommandInvokePrivilege  = (*Zones)(nil)
 	_ contract.AttributeChangeNotifier        = (*Zones)(nil)
 	_ contract.EventReceiver                  = (*Zones)(nil)
-	_ spec.AttributeSetter                    = (*Zones)(nil)
-	_ spec.CommandRegistrar                   = (*Zones)(nil)
+	_ specserver.AttributeSetter              = (*Zones)(nil)
+	_ specserver.CommandRegistrar             = (*Zones)(nil)
 )
 
 // NewZones builds a ZoneManagement server on cfg.Port. The configuration
@@ -191,20 +192,20 @@ func NewZones(cfg ZonesConfig) (*Zones, error) {
 			z.lastZoneID = &last
 		}
 	}
-	handlers := map[uint32]spec.CommandHandler{
+	handlers := map[uint32]specserver.CommandHandler{
 		zmdef.CmdCreateTwoDCartesianZone: serial(&z.op, z.createTwoDCartesianZone),
 		zmdef.CmdUpdateTwoDCartesianZone: serial(&z.op, z.updateTwoDCartesianZone),
 		zmdef.CmdRemoveZone:              serial(&z.op, z.removeZone),
 		zmdef.CmdCreateOrUpdateTrigger:   serial(&z.op, z.createOrUpdateTrigger),
 		zmdef.CmdRemoveTrigger:           serial(&z.op, z.removeTrigger),
 	}
-	srv, err := spec.NewServer(zmdef.Definition, spec.Options{Features: uint32(cfg.Features)}, spec.ServerConfig{
+	srv, err := specserver.New(zmdef.Definition, specserver.Selection{Features: uint32(cfg.Features)}, specserver.Config{
 		Handlers: handlers, WriteRule: z.writeRule, Sink: zonesSink{z},
 	})
 	if err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrZonesConfig, err)
 	}
-	z.srv, z.Instance, z.SelfHeld = srv, srv.Instance, spec.NewSelfHeld(srv)
+	z.srv, z.Elements, z.SelfHeld = srv, srv.Elements, specserver.NewSelfHeld(srv)
 	values := map[uint32]any{
 		zmdef.AttrMaxUserDefinedZones: cfg.MaxUserDefinedZones,
 		zmdef.AttrMaxZones:            cfg.MaxZones,
@@ -350,7 +351,7 @@ func (z *Zones) writeRule(_ context.Context, attrID uint32, value any) error {
 // without a report (chip :264, kWriteSuccessNoOp).
 type zonesSink struct{ z *Zones }
 
-// MatterWriteAttribute implements [spec.Sink].
+// MatterWriteAttribute implements [specserver.Sink].
 func (k zonesSink) MatterWriteAttribute(_ context.Context, attrID uint32, value any) error {
 	if attrID == zmdef.AttrSensitivity {
 		v, _ := value.(uint8)
@@ -362,18 +363,18 @@ func (k zonesSink) MatterWriteAttribute(_ context.Context, attrID uint32, value 
 }
 
 // SetSensitivity is chip's SetSensitivity (:207-224): the host's change,
-// 1 to SensitivityMax ([spec.ErrInvalidValue] otherwise).
+// 1 to SensitivityMax ([specserver.ErrInvalidValue] otherwise).
 func (z *Zones) SetSensitivity(v uint8) error {
 	return z.SetAttributes(map[uint32]any{zmdef.AttrSensitivity: v})
 }
 
-// SetAttributes implements [spec.AttributeSetter]: the host's own change
+// SetAttributes implements [specserver.AttributeSetter]: the host's own change
 // of Sensitivity (1 to SensitivityMax); the limits are the
-// configuration's and Zones and Triggers the server's ([spec.ErrNotHeld]).
+// configuration's and Zones and Triggers the server's ([specserver.ErrNotHeld]).
 func (z *Zones) SetAttributes(values map[uint32]any) error {
 	for _, id := range slices.Sorted(maps.Keys(values)) {
 		if id != zmdef.AttrSensitivity {
-			return fmt.Errorf("%w: camera: ZoneManagement attribute 0x%04X is the server's", spec.ErrNotHeld, id)
+			return fmt.Errorf("%w: camera: ZoneManagement attribute 0x%04X is the server's", specserver.ErrNotHeld, id)
 		}
 	}
 	v, ok := values[zmdef.AttrSensitivity]
@@ -386,7 +387,7 @@ func (z *Zones) SetAttributes(values map[uint32]any) error {
 	}
 	s, _ := checked.(uint8)
 	if s < 1 || s > z.cfg.SensitivityMax { // :209-212
-		return fmt.Errorf("%w: camera: Sensitivity %d outside 1 to %d", spec.ErrInvalidValue, s, z.cfg.SensitivityMax)
+		return fmt.Errorf("%w: camera: Sensitivity %d outside 1 to %d", specserver.ErrInvalidValue, s, z.cfg.SensitivityMax)
 	}
 	z.mu.Lock()
 	z.sensitivity = s
@@ -487,7 +488,7 @@ func (z *Zones) zoneExists(use zmdef.ZoneUseEnum, vertices []Vertex, exclude *ui
 }
 
 func zoneRequestOf[T any](fields any, name string) (T, error) {
-	req, ok := spec.RequestOf[T](fields)
+	req, ok := specserver.RequestOf[T](fields)
 	if !ok {
 		return req, spec.Errorf(im.StatusInvalidCommand, "ZoneManagement: %s payload %T", name, fields)
 	}
@@ -769,9 +770,9 @@ func (z *Zones) MatterWriteChanged(ctx context.Context, attrID uint32, value any
 }
 
 // MatterInvoke dispatches an accepted command; a host's handler runs in
-// its place ([spec.SelfHeld.Handle]).
+// its place ([specserver.SelfHeld.Handle]).
 func (z *Zones) MatterInvoke(ctx context.Context, cmdID uint32, fields any) (any, error) {
-	return spec.InvokeHeld(ctx, &z.SelfHeld, cmdID, fields)
+	return specserver.InvokeHeld(ctx, &z.SelfHeld, cmdID, fields)
 }
 
 // SetMatterEventEmitter implements [contract.EventReceiver].

@@ -12,6 +12,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
 	userlabeldef "thingfabric.dev/go-fabric/cluster/spec/userlabel"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -96,7 +97,7 @@ func TestParityMatterJS_UserLabel(t *testing.T) {
 	if _, err := NewUserLabel(UserLabelConfig{MaxLabels: 1, Labels: labels(2)}); !errors.Is(err, ErrUserLabelConfig) {
 		t.Errorf("initial labels over the limit: %v", err)
 	}
-	if _, err := NewUserLabel(UserLabelConfig{Labels: []userlabeldef.LabelStruct{{Label: "seventeen-chars-x"}}}); !errors.Is(err, spec.ErrInvalidValue) {
+	if _, err := NewUserLabel(UserLabelConfig{Labels: []userlabeldef.LabelStruct{{Label: "seventeen-chars-x"}}}); !errors.Is(err, specserver.ErrInvalidValue) {
 		t.Errorf("initial label over max 16: %v", err)
 	}
 }

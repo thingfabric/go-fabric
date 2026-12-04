@@ -41,6 +41,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	pumpdef "thingfabric.dev/go-fabric/cluster/spec/pumpconfigurationandcontrol"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	clusterwire "thingfabric.dev/go-fabric/cluster/wire"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
@@ -287,9 +288,9 @@ type Server struct {
 	embedded cluster.DataVersionTracker
 	src      StateSource
 	cfg      Config
-	inst     *spec.Instance
-	host     spec.HostHandlers
-	veto     spec.WriteVeto
+	inst     *specserver.Elements
+	host     specserver.HostHandlers
+	veto     specserver.WriteVeto
 
 	// mu guards emitter and endpoint.
 	mu       sync.Mutex
@@ -313,10 +314,10 @@ var (
 	_ contract.ClusterEventLister             = (*Server)(nil)
 	_ contract.EventReceiver                  = (*Server)(nil)
 	_ contract.ClusterAttributeWritePrivilege = (*Server)(nil)
-	_ spec.AttributeSetter                    = (*Server)(nil)
-	_ spec.CommandRegistrar                   = (*Server)(nil)
-	_ spec.EventEmitting                      = (*Server)(nil)
-	_ spec.BeforeWriteSetter                  = (*Server)(nil)
+	_ specserver.AttributeSetter              = (*Server)(nil)
+	_ specserver.CommandRegistrar             = (*Server)(nil)
+	_ specserver.EventEmitting                = (*Server)(nil)
+	_ specserver.BeforeWriteSetter            = (*Server)(nil)
 )
 
 // NewServer validates cfg against the cluster's conformance and returns
@@ -353,13 +354,13 @@ func NewServer(cfg Config) (*Server, error) {
 			return nil, fmt.Errorf("%w: 0x%02X", ErrUnknownEvent, id)
 		}
 	}
-	opts := spec.Options{Features: uint32(cfg.Features), Events: cfg.Events}
+	opts := specserver.Selection{Features: uint32(cfg.Features), Events: cfg.Events}
 	for _, o := range optionalAttributes {
 		if cfg.Optional&o.opt != 0 {
 			opts.Attributes = append(opts.Attributes, o.attrs...)
 		}
 	}
-	inst, err := spec.New(pumpdef.Definition, opts)
+	inst, err := specserver.NewElements(pumpdef.Definition, opts)
 	if err != nil {
 		return nil, fmt.Errorf("pump: %w", err)
 	}
@@ -418,13 +419,13 @@ func (*Server) MatterInvoke(_ context.Context, cmdID uint32, _ any) (any, error)
 	return nil, im.UnsupportedCommandf("pump: unknown command 0x%02X", cmdID)
 }
 
-// SetAttributes implements [spec.AttributeSetter]. The values are checked
+// SetAttributes implements [specserver.AttributeSetter]. The values are checked
 // against the attributes' types and constraints first, all or nothing;
 // none is then the server's to set: the moving attributes (PumpStatus,
 // the effective modes, Capacity, Speed, the lifetime counters, Power,
 // OperationMode, ControlMode) are the [StateSource]'s — the host reports
 // a change through it — and the limits are fixed by [Config.Limits].
-// Each refuses with [spec.ErrNotHeld]; an empty map changes nothing.
+// Each refuses with [specserver.ErrNotHeld]; an empty map changes nothing.
 func (s *Server) SetAttributes(values map[uint32]any) error {
 	ids := slices.Sorted(maps.Keys(values))
 	for _, id := range ids {
@@ -433,18 +434,18 @@ func (s *Server) SetAttributes(values map[uint32]any) error {
 		}
 	}
 	if len(ids) > 0 {
-		return fmt.Errorf("%w: pump: attribute 0x%04X is the StateSource's or the Config's", spec.ErrNotHeld, ids[0])
+		return fmt.Errorf("%w: pump: attribute 0x%04X is the StateSource's or the Config's", specserver.ErrNotHeld, ids[0])
 	}
 	return nil
 }
 
-// Handle implements [spec.CommandRegistrar]. The cluster defines no
-// command, so every handler is refused with [spec.ErrNotAccepted].
-func (s *Server) Handle(cmdID uint32, fn spec.CommandHandler) error {
+// Handle implements [specserver.CommandRegistrar]. The cluster defines no
+// command, so every handler is refused with [specserver.ErrNotAccepted].
+func (s *Server) Handle(cmdID uint32, fn specserver.CommandHandler) error {
 	return s.host.Register(s.inst, cmdID, fn)
 }
 
-// SetBeforeWrite implements [spec.BeforeWriteSetter]: fn vetoes a
+// SetBeforeWrite implements [specserver.BeforeWriteSetter]: fn vetoes a
 // controller's write of OperationMode, ControlMode or a lifetime counter
 // after the definition's checks and before it reaches the setter, with the
 // value in its stored form (a uint8 enum, a uint32 counter, nil for null).
@@ -618,7 +619,7 @@ func (s *Server) MatterWriteChanged(ctx context.Context, attrID uint32, value an
 		return false, err
 	}
 	// The held value reaches no veto: the host's veto hears a change only
-	// ([spec.WriteVeto.Check]).
+	// ([specserver.WriteVeto.Check]).
 	if heldEquals(s.src.PumpState(), attrID, v) {
 		return false, nil
 	}
@@ -717,16 +718,16 @@ func (s *Server) SetEndpoint(endpoint uint16) {
 // empty structure. An event not in Config.Events is refused
 // ([ErrEventUndeclared]), so EventList never under-reports what the server
 // sends; one while the server is not in the topology (no endpoint or no
-// emitter) is [spec.ErrNotMounted].
+// emitter) is [specserver.ErrNotMounted].
 func (s *Server) EmitEvent(eventID uint32, _ any) error {
 	if !s.inst.Emits(eventID) {
-		return fmt.Errorf("%w: %w: 0x%02X", ErrEventUndeclared, spec.ErrNotEmitted, eventID)
+		return fmt.Errorf("%w: %w: 0x%02X", ErrEventUndeclared, specserver.ErrNotEmitted, eventID)
 	}
 	s.mu.Lock()
 	endpoint, emitter, mounted := s.endpoint, s.emitter, s.mounted
 	s.mu.Unlock()
 	if !mounted || emitter == nil {
-		return fmt.Errorf("%w: PumpConfigurationAndControl event 0x%02X", spec.ErrNotMounted, eventID)
+		return fmt.Errorf("%w: PumpConfigurationAndControl event 0x%02X", specserver.ErrNotMounted, eventID)
 	}
 	emitter.MatterEmitEvent(endpoint, ClusterID, eventID, clusterwire.FieldlessEvent{}, s.inst.EventPriority(eventID))
 	return nil

@@ -4,7 +4,7 @@
 // This file and evse.go add DeviceEnergyManagement (0x0098) and
 // EnergyEvse (0x0099); both are built on a generated cluster definition
 // (ADR 0013; cluster/spec/deviceenergymanagement, cluster/spec/energyevse)
-// and the generated server ([spec.Server]). matter.js's
+// and the generated server ([specserver.Server]). matter.js's
 // DeviceEnergyManagementServer and EvseServer
 // (packages/node/src/behaviors/device-energy-management/,
 // packages/node/src/behaviors/energy-evse/) are empty subclasses of the
@@ -27,6 +27,7 @@ import (
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	dem "thingfabric.dev/go-fabric/cluster/spec/deviceenergymanagement"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
 )
@@ -207,16 +208,16 @@ var ErrNoDemManager = errors.New("energy: DeviceEnergyManagement needs an DemMan
 // DeviceEnergyManagementServer implements [contract.ClusterServer] for
 // DeviceEnergyManagement. Reads, the data version, the change
 // notifications and the event priorities are the generated server's; the
-// lists, globals and privileges its embedded [spec.Instance]'s. What stays
+// lists, globals and privileges its embedded [specserver.Elements]'s. What stays
 // here is chip's cluster checks and its shared delegate's state machine.
 type DeviceEnergyManagementServer struct {
-	*spec.Instance
+	*specserver.Elements
 	// nodeTime is the node's Matter time the server's epoch-s times
 	// are read from (mattertime.go).
 	nodeTime
-	spec.SelfHeld
+	specserver.SelfHeld
 
-	srv     *spec.Server
+	srv     *specserver.Server
 	manager DemManager
 	now     func() time.Time
 	clock   clock.Clock // the timers' clock
@@ -275,7 +276,7 @@ func NewDeviceEnergyManagement(cfg DeviceEnergyConfig) (*DeviceEnergyManagementS
 		return nil, ErrNoDemManager
 	}
 	s := &DeviceEnergyManagementServer{manager: cfg.Manager, clock: clock.Or(cfg.Clock)}
-	handlers := map[uint32]spec.CommandHandler{
+	handlers := map[uint32]specserver.CommandHandler{
 		dem.CmdPowerAdjustRequest:             s.powerAdjustRequest,
 		dem.CmdCancelPowerAdjustRequest:       s.cancelPowerAdjustRequest,
 		dem.CmdStartTimeAdjustRequest:         s.startTimeAdjustRequest,
@@ -288,11 +289,11 @@ func NewDeviceEnergyManagement(cfg DeviceEnergyConfig) (*DeviceEnergyManagementS
 	for id, fn := range handlers {
 		handlers[id] = s.command(fn)
 	}
-	srv, err := spec.NewServer(dem.Definition, spec.Options{Features: uint32(cfg.Features)}, spec.ServerConfig{Handlers: handlers})
+	srv, err := specserver.New(dem.Definition, specserver.Selection{Features: uint32(cfg.Features)}, specserver.Config{Handlers: handlers})
 	if err != nil {
 		return nil, fmt.Errorf("energy: %w", err)
 	}
-	s.Instance, s.srv, s.SelfHeld = srv.Instance, srv, spec.NewSelfHeld(srv)
+	s.Elements, s.srv, s.SelfHeld = srv.Elements, srv, specserver.NewSelfHeld(srv)
 	s.now = s.clock.Now
 	values := map[uint32]any{
 		dem.AttrEsaType:        cfg.EsaType,
@@ -490,9 +491,9 @@ func (s *DeviceEnergyManagementServer) setCapabilityCauseLocked(reason PowerAdju
 }
 
 func (s *DeviceEnergyManagementServer) emitLocked(eventID uint32, data any) error {
-	// A server not in the topology (spec.ErrNotMounted) has no event log
+	// A server not in the topology (specserver.ErrNotMounted) has no event log
 	// to record in: the state change stands, the event is dropped.
-	if err := s.srv.EmitEvent(eventID, data); err != nil && !errors.Is(err, spec.ErrNotMounted) {
+	if err := s.srv.EmitEvent(eventID, data); err != nil && !errors.Is(err, specserver.ErrNotMounted) {
 		return fmt.Errorf("energy: %w", err)
 	}
 	return nil
@@ -1223,7 +1224,7 @@ func (s *DeviceEnergyManagementServer) OnAttributeReport(cb func(change contract
 // afterwards; their deadlines are kept for the
 // [DeviceEnergyManagementServer.SetEndpoint] of a reassembly that puts the
 // server back. A quieter attribute's held report is dropped as well
-// ([spec.Server.MatterQuiesce]). Before, only the uncalled Close stopped
+// ([specserver.Server.MatterQuiesce]). Before, only the uncalled Close stopped
 // the timers (review II, R2-P6-conc-1605).
 func (s *DeviceEnergyManagementServer) MatterQuiesce() {
 	s.mu.Lock()
@@ -1257,14 +1258,14 @@ func (s *DeviceEnergyManagementServer) MatterWriteChanged(ctx context.Context, a
 }
 
 // MatterInvoke dispatches the eight requests: the host's handler where it
-// registered one ([spec.SelfHeld]), the server's own otherwise.
+// registered one ([specserver.SelfHeld]), the server's own otherwise.
 func (s *DeviceEnergyManagementServer) MatterInvoke(ctx context.Context, cmdID uint32, fields any) (any, error) {
-	return spec.InvokeHeld(ctx, &s.SelfHeld, cmdID, fields)
+	return specserver.InvokeHeld(ctx, &s.SelfHeld, cmdID, fields)
 }
 
 // command runs fn as a command: the changes it makes report
 // [contract.OriginCommand].
-func (s *DeviceEnergyManagementServer) command(fn spec.CommandHandler) spec.CommandHandler {
+func (s *DeviceEnergyManagementServer) command(fn specserver.CommandHandler) specserver.CommandHandler {
 	return func(ctx context.Context, fields any) (any, error) {
 		s.cause.Store(uint32(contract.OriginCommand))
 		defer s.cause.Store(0)
@@ -1272,7 +1273,7 @@ func (s *DeviceEnergyManagementServer) command(fn spec.CommandHandler) spec.Comm
 	}
 }
 
-// SetAttributes implements [spec.AttributeSetter]: the device's own
+// SetAttributes implements [specserver.AttributeSetter]: the device's own
 // change. Every value is checked against the definition before any is
 // applied; the setters then run in attribute-id order, and a value the
 // store still refuses stops there with the earlier ones applied (review
@@ -1281,7 +1282,7 @@ func (s *DeviceEnergyManagementServer) command(fn spec.CommandHandler) spec.Comm
 // AbsMaxPower, PowerAdjustmentCapability and Forecast (nil for null), and
 // OptOutState ([DeviceEnergyManagementServer.SetOptOutState], which
 // cancels what it opts out of). EsaType and EsaCanGenerate are the
-// configuration's ([spec.ErrNotHeld]).
+// configuration's ([specserver.ErrNotHeld]).
 func (s *DeviceEnergyManagementServer) SetAttributes(values map[uint32]any) error {
 	var apply []func() error
 	for _, id := range slices.Sorted(maps.Keys(values)) {
@@ -1299,7 +1300,7 @@ func (s *DeviceEnergyManagementServer) SetAttributes(values map[uint32]any) erro
 			n, _ := v.(uint8)
 			apply = append(apply, func() error { return s.SetOptOutState(OptOutState(n)) })
 		default:
-			return fmt.Errorf("%w: energy: DeviceEnergyManagement attribute 0x%04X is the configuration's", spec.ErrNotHeld, id)
+			return fmt.Errorf("%w: energy: DeviceEnergyManagement attribute 0x%04X is the configuration's", specserver.ErrNotHeld, id)
 		}
 	}
 	for _, fn := range apply {

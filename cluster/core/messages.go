@@ -19,6 +19,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	messagesdef "thingfabric.dev/go-fabric/cluster/spec/messages"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
 )
@@ -67,7 +68,7 @@ const messagesMax = 8
 // Messages is a Messages (0x0097) server: the fabric-scoped queue of
 // messages controllers present to the user, held by this package because
 // the generated server refuses a fabric-scoped attribute
-// ([spec.ErrFabricScoped]; Messages is "R F V", messages.element.ts:31-34)
+// ([specserver.ErrFabricScoped]; Messages is "R F V", messages.element.ts:31-34)
 // — Binding's shape, with per-fabric read filtering.
 //
 // Mirrors matter.js packages/node/src/behaviors/messages/MessagesServer.ts,
@@ -101,7 +102,7 @@ const messagesMax = 8
 // fabric could take down another's presented message (review II,
 // R2-P6-sec-1201, decision 129).
 type Messages struct {
-	*spec.Instance
+	*specserver.Elements
 	cluster.AttributeChanges
 
 	presenter MessagePresenter
@@ -199,11 +200,11 @@ func NewMessages(cfg MessagesConfig) (*Messages, error) {
 	if cfg.Presenter == nil {
 		return nil, ErrNilPresenter
 	}
-	inst, err := spec.New(messagesdef.Definition, spec.Options{Features: uint32(cfg.Features)})
+	inst, err := specserver.NewElements(messagesdef.Definition, specserver.Selection{Features: uint32(cfg.Features)})
 	if err != nil {
 		return nil, fmt.Errorf("core: Messages: %w", err)
 	}
-	return &Messages{Instance: inst, presenter: cfg.Presenter}, nil
+	return &Messages{Elements: inst, presenter: cfg.Presenter}, nil
 }
 
 func (m *Messages) tracker() *cluster.DataVersionTracker {
@@ -639,7 +640,7 @@ func (m *Messages) emitLocked(eventID uint32, data any) {
 }
 
 // unlock releases mu, then reports the changes and emits the events the
-// critical section queued, outside the lock as [spec.Server] does.
+// critical section queued, outside the lock as [specserver.Server] does.
 func (m *Messages) unlock() {
 	attrs, evs := m.pendingAttrs, m.pendingEvents
 	m.pendingAttrs, m.pendingEvents = nil, nil

@@ -16,6 +16,7 @@ import (
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	bdbidef "thingfabric.dev/go-fabric/cluster/spec/bridgeddevicebasicinformation"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/schema"
@@ -98,7 +99,7 @@ type Declaration interface {
 	ClusterID() uint32
 	// ClusterDeclaration is the declaration in the form the kit applies
 	// it.
-	ClusterDeclaration() spec.ClusterDeclaration
+	ClusterDeclaration() specserver.ClusterDeclaration
 }
 
 // clusterOption is a per-cluster option of the kit's own ([HostServer], and
@@ -106,19 +107,21 @@ type Declaration interface {
 // mount is set; undeclared marks [HostServer]'s mount (mountServer), which
 // takes only a cluster without a generated declaration.
 type clusterOption struct {
-	decl       spec.ClusterDeclaration
+	decl       specserver.ClusterDeclaration
 	mount      bool
 	undeclared bool
 }
 
-func (o clusterOption) ClusterID() uint32                           { return o.decl.Cluster }
-func (o clusterOption) ClusterDeclaration() spec.ClusterDeclaration { return o.decl }
+func (o clusterOption) ClusterID() uint32                                 { return o.decl.Cluster }
+func (o clusterOption) ClusterDeclaration() specserver.ClusterDeclaration { return o.decl }
 
 // deviceOption is an option about the device as a whole.
 type deviceOption func(*settings)
 
-func (deviceOption) ClusterID() uint32                           { return 0 }
-func (deviceOption) ClusterDeclaration() spec.ClusterDeclaration { return spec.ClusterDeclaration{} }
+func (deviceOption) ClusterID() uint32 { return 0 }
+func (deviceOption) ClusterDeclaration() specserver.ClusterDeclaration {
+	return specserver.ClusterDeclaration{}
+}
 
 // settings is what the declarations of one New call collected.
 type settings struct {
@@ -144,7 +147,7 @@ type settings struct {
 	serverOrder []uint32
 	notifier    contract.ChangeNotifier
 	initial     map[uint32]map[uint32]any
-	elements    map[uint32]spec.Options
+	elements    map[uint32]specserver.Selection
 	// clients are the client clusters [WithClientClusters] declared, in
 	// call order.
 	clients []uint32
@@ -156,7 +159,7 @@ type settings struct {
 	// hooks once the server is built; ports and transitions what their
 	// kit servers are built with.
 	typed       map[uint32]bool
-	implied     map[uint32]spec.Options
+	implied     map[uint32]specserver.Selection
 	attach      map[uint32][]func(contract.ClusterServer) error
 	ports       map[uint32]any
 	transitions map[uint32]bool
@@ -179,19 +182,19 @@ type settings struct {
 	// measures them).
 	skipInitialCheck bool
 	// generated are the clusters served by the generated default server
-	// (defaultServer's spec.NewServer, the generated behavior), whose
+	// (defaultServer's specserver.New, the generated behavior), whose
 	// declared commands [Device.checkDeclaredCommands] holds to a handler.
-	generated map[uint32]*spec.Server
+	generated map[uint32]*specserver.Server
 }
 
 func newSettings() *settings {
 	return &settings{
 		features: map[uint32]uint32{}, optional: map[uint32]bool{},
 		servers: map[uint32]contract.ClusterServer{}, initial: map[uint32]map[uint32]any{},
-		elements: map[uint32]spec.Options{}, typed: map[uint32]bool{}, implied: map[uint32]spec.Options{},
+		elements: map[uint32]specserver.Selection{}, typed: map[uint32]bool{}, implied: map[uint32]specserver.Selection{},
 		attach: map[uint32][]func(contract.ClusterServer) error{}, ports: map[uint32]any{},
 		transitions: map[uint32]bool{}, declared: map[uint32]bool{},
-		generated: map[uint32]*spec.Server{},
+		generated: map[uint32]*specserver.Server{},
 	}
 }
 
@@ -278,7 +281,7 @@ func (s *settings) declare(d Declaration) error {
 	implied := decl.Elements
 	implied.Attributes = append(implied.Attributes, slices.Sorted(maps.Keys(decl.Initial))...)
 	s.implied[id] = implied
-	decl.Elements = spec.Options{}
+	decl.Elements = specserver.Selection{}
 	// The host's server is mounted as such; the kit's is mounted by the
 	// declaration.
 	s.merge(decl, decl.Server == nil)
@@ -322,7 +325,7 @@ var declareField = map[string]bool{
 }
 
 // merge folds one cluster declaration into the settings.
-func (s *settings) merge(decl spec.ClusterDeclaration, mount bool) {
+func (s *settings) merge(decl specserver.ClusterDeclaration, mount bool) {
 	id := decl.Cluster
 	if mount {
 		s.optional[id] = true
@@ -381,7 +384,7 @@ func mountServer(srv contract.ClusterServer) Declaration {
 	if srv == nil {
 		return clusterOption{undeclared: true}
 	}
-	return clusterOption{decl: spec.ClusterDeclaration{Cluster: srv.MatterClusterID(), Server: srv}, undeclared: true}
+	return clusterOption{decl: specserver.ClusterDeclaration{Cluster: srv.MatterClusterID(), Server: srv}, undeclared: true}
 }
 
 // checkServedIDs refuses a host server whose cluster id, or any attribute,

@@ -15,6 +15,7 @@ import (
 	groupsdef "thingfabric.dev/go-fabric/cluster/spec/groups"
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
 	wcdef "thingfabric.dev/go-fabric/cluster/spec/windowcovering"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/fabrictest"
@@ -143,7 +144,7 @@ func TestDeclareOverTheWire(t *testing.T) {
 func TestDeclareOnAnyServer(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	srv, err := spec.NewServer(onoffdef.Definition, spec.Options{Features: uint32(onoffdef.FeatureLighting)}, spec.ServerConfig{Unimplemented: true})
+	srv, err := specserver.New(onoffdef.Definition, specserver.Selection{Features: uint32(onoffdef.FeatureLighting)}, specserver.Config{Unimplemented: true})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -179,7 +180,7 @@ func TestDeclareRefusals(t *testing.T) {
 	if _, err := device.NewOnOffLight(opts, wcdef.Declare{}); !errors.Is(err, device.ErrConfiguration) {
 		t.Errorf("WindowCovering on a light: %v, want ErrConfiguration", err)
 	}
-	host, _ := spec.NewServer(onoffdef.Definition, spec.Options{Features: uint32(onoffdef.FeatureLighting)}, spec.ServerConfig{Unimplemented: true})
+	host, _ := specserver.New(onoffdef.Definition, specserver.Selection{Features: uint32(onoffdef.FeatureLighting)}, specserver.Config{Unimplemented: true})
 	if _, err := device.NewOnOffLight(opts, onoffdef.Declare{HostServer: host, Sink: &relay{}}); !errors.Is(err, device.ErrConfiguration) {
 		t.Errorf("a port beside a HostServer: %v, want ErrConfiguration", err)
 	}

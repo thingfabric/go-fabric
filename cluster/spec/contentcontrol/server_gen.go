@@ -10,6 +10,7 @@ import (
 	"errors"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 )
 
@@ -153,7 +154,7 @@ func StateFrom(values spec.Values) (state State, absent []uint32) {
 	return spec.StateFrom[State](Definition, values)
 }
 
-// AttributeValues implements spec.PatchValuer: the attributes p sets,
+// AttributeValues implements specserver.Patch: the attributes p sets,
 // by id, in their stored form — a list of a structure as its
 // spec.List — and nil for each id in Null.
 func (p Patch) AttributeValues() map[uint32]any {
@@ -195,12 +196,12 @@ func (p Patch) AttributeValues() map[uint32]any {
 }
 
 // Server is the typed ContentControl server over the cluster's server — the
-// generated spec.Server or a self-held one (Underlying) — with a typed
+// generated specserver.Server or a self-held one (Underlying) — with a typed
 // state, typed change reports, a write veto, typed command handlers and
 // typed events. It adds no behavior: each method reaches the server's
 // own. It is not a contract.ClusterServer: mount the underlying server,
 // not this one.
-type Server struct{ spec.Wrapper }
+type Server struct{ specserver.Wrapper }
 
 // Wrap returns srv as the typed server; nil for nil. A typed server is
 // no contract.ClusterServer, so it is never wrapped twice. Its
@@ -210,20 +211,20 @@ func Wrap(srv contract.ClusterServer) *Server { return WrapOn(srv, nil) }
 // WrapOn is Wrap with the queue the typed server's asynchronous
 // callbacks (OnChangedAsync) run on — a device's, which its typed
 // accessors pass; nil for a nil srv.
-func WrapOn(srv contract.ClusterServer, q spec.Queue) *Server {
+func WrapOn(srv contract.ClusterServer, q specserver.Queue) *Server {
 	if srv == nil {
 		return nil
 	}
-	return &Server{spec.NewWrapperOn(srv, q)}
+	return &Server{specserver.NewWrapperOn(srv, q)}
 }
 
 // Set applies p through the server's SetAttributes: every value is
-// checked, and all of them are stored or none; spec.ErrNotSettable for
+// checked, and all of them are stored or none; specserver.ErrNotSettable for
 // a server without one.
-func (s *Server) Set(p Patch) error { return spec.SetPatch(s.Underlying(), p) }
+func (s *Server) Set(p Patch) error { return specserver.SetPatch(s.Underlying(), p) }
 
 // Get returns the state, each attribute as the server reads it.
-func (s *Server) Get() State { return spec.StateOf[State](s.Underlying()) }
+func (s *Server) Get() State { return specserver.StateOf[State](s.Underlying()) }
 
 // OnChanged calls fn with the state and the change — the attributes
 // that changed and its origin (contract.Origin) — after each change the
@@ -231,16 +232,16 @@ func (s *Server) Get() State { return spec.StateOf[State](s.Underlying()) }
 // the write, command or Set that made it returns. It returns the
 // unsubscribe function.
 func (s *Server) OnChanged(fn func(state State, change contract.Change)) (unsubscribe func()) {
-	return spec.OnChangedOf(s.Underlying(), fn)
+	return specserver.OnChanged(s.Underlying(), fn)
 }
 
 // MarkChanged reports attributes the host computes on read (served from
-// a spec.Source, so no Set sees them change): the data version advances
-// and the change is reported (spec.Server.MarkChanged, which refuses an
+// a specserver.Source, so no Set sees them change): the data version advances
+// and the change is reported (specserver.Server.MarkChanged, which refuses an
 // empty list, an attribute not served and a changes-omitted or quieter
-// one); spec.ErrNoMarkChanged for a server that is no spec.ChangeMarker.
+// one); specserver.ErrNoMarkChanged for a server that is no specserver.ChangeMarker.
 func (s *Server) MarkChanged(attrIDs ...uint32) error {
-	return spec.MarkChangedOf(s.Underlying(), attrIDs...)
+	return specserver.MarkChanged(s.Underlying(), attrIDs...)
 }
 
 // OnChangedAsync is OnChanged with fn queued: the state and the change
@@ -250,186 +251,186 @@ func (s *Server) MarkChanged(attrIDs ...uint32) error {
 // device not added delivers nothing. It returns the unsubscribe
 // function.
 func (s *Server) OnChangedAsync(fn func(state State, change contract.Change)) (unsubscribe func()) {
-	return spec.OnChangedAsyncOf(s.Wrapper, fn)
+	return specserver.OnChangedAsync(s.Wrapper, fn)
 }
 
 // OnWrite installs fn as the host's veto of a controller's write
-// (spec.Server.SetBeforeWrite): next is the state with the written
+// (specserver.Server.SetBeforeWrite): next is the state with the written
 // value in place, attrID the attribute written. It runs behind the
 // server's own rules and its comparison with the held value, so a
 // write of the held value never reaches it. An error refuses the
 // write — with the IM status it carries, FAILURE otherwise — and nothing
 // is stored. nil removes the veto, never the server's own rule;
-// spec.ErrNoWriteVeto for a server that takes none. Declare.OnWrite is
+// specserver.ErrNoWriteVeto for a server that takes none. Declare.OnWrite is
 // the veto at construction; this setter changes it at run time.
 func (s *Server) OnWrite(fn func(ctx context.Context, next State, attrID uint32) error) error {
-	return spec.OnWriteOf(s.Underlying(), fn)
+	return specserver.OnWrite(s.Underlying(), fn)
 }
 
-// HandleUpdatePin registers fn for the UpdatePin command (spec.CommandRegistrar); nil
+// HandleUpdatePin registers fn for the UpdatePin command (specserver.CommandRegistrar); nil
 // hands the command back to the server — the generated server restores
 // the handler it was built with, a self-held one its own logic;
-// spec.ErrNoHandlers for a server that takes none. Declare.HandleUpdatePin is
+// specserver.ErrNoHandlers for a server that takes none. Declare.HandleUpdatePin is
 // the handler at construction; this setter changes it at run time.
 func (s *Server) HandleUpdatePin(fn func(ctx context.Context, req UpdatePinRequest) (struct{}, error)) error {
-	return spec.HandleOn(s.Underlying(), CmdUpdatePin, fn)
+	return specserver.Handle(s.Underlying(), CmdUpdatePin, fn)
 }
 
-// HandleResetPin registers fn for the ResetPin command (spec.CommandRegistrar); nil
+// HandleResetPin registers fn for the ResetPin command (specserver.CommandRegistrar); nil
 // hands the command back to the server — the generated server restores
 // the handler it was built with, a self-held one its own logic;
-// spec.ErrNoHandlers for a server that takes none. Declare.HandleResetPin is
+// specserver.ErrNoHandlers for a server that takes none. Declare.HandleResetPin is
 // the handler at construction; this setter changes it at run time.
 func (s *Server) HandleResetPin(fn func(ctx context.Context, req ResetPinRequest) (ResetPinResponse, error)) error {
-	return spec.HandleOn(s.Underlying(), CmdResetPin, fn)
+	return specserver.Handle(s.Underlying(), CmdResetPin, fn)
 }
 
-// HandleEnable registers fn for the Enable command (spec.CommandRegistrar); nil
+// HandleEnable registers fn for the Enable command (specserver.CommandRegistrar); nil
 // hands the command back to the server — the generated server restores
 // the handler it was built with, a self-held one its own logic;
-// spec.ErrNoHandlers for a server that takes none. Declare.HandleEnable is
+// specserver.ErrNoHandlers for a server that takes none. Declare.HandleEnable is
 // the handler at construction; this setter changes it at run time.
 func (s *Server) HandleEnable(fn func(ctx context.Context, req EnableRequest) (struct{}, error)) error {
-	return spec.HandleOn(s.Underlying(), CmdEnable, fn)
+	return specserver.Handle(s.Underlying(), CmdEnable, fn)
 }
 
-// HandleDisable registers fn for the Disable command (spec.CommandRegistrar); nil
+// HandleDisable registers fn for the Disable command (specserver.CommandRegistrar); nil
 // hands the command back to the server — the generated server restores
 // the handler it was built with, a self-held one its own logic;
-// spec.ErrNoHandlers for a server that takes none. Declare.HandleDisable is
+// specserver.ErrNoHandlers for a server that takes none. Declare.HandleDisable is
 // the handler at construction; this setter changes it at run time.
 func (s *Server) HandleDisable(fn func(ctx context.Context, req DisableRequest) (struct{}, error)) error {
-	return spec.HandleOn(s.Underlying(), CmdDisable, fn)
+	return specserver.Handle(s.Underlying(), CmdDisable, fn)
 }
 
-// HandleAddBonusTime registers fn for the AddBonusTime command (spec.CommandRegistrar); nil
+// HandleAddBonusTime registers fn for the AddBonusTime command (specserver.CommandRegistrar); nil
 // hands the command back to the server — the generated server restores
 // the handler it was built with, a self-held one its own logic;
-// spec.ErrNoHandlers for a server that takes none. Declare.HandleAddBonusTime is
+// specserver.ErrNoHandlers for a server that takes none. Declare.HandleAddBonusTime is
 // the handler at construction; this setter changes it at run time.
 func (s *Server) HandleAddBonusTime(fn func(ctx context.Context, req AddBonusTimeRequest) (struct{}, error)) error {
-	return spec.HandleOn(s.Underlying(), CmdAddBonusTime, fn)
+	return specserver.Handle(s.Underlying(), CmdAddBonusTime, fn)
 }
 
-// HandleSetScreenDailyTime registers fn for the SetScreenDailyTime command (spec.CommandRegistrar); nil
+// HandleSetScreenDailyTime registers fn for the SetScreenDailyTime command (specserver.CommandRegistrar); nil
 // hands the command back to the server — the generated server restores
 // the handler it was built with, a self-held one its own logic;
-// spec.ErrNoHandlers for a server that takes none. Declare.HandleSetScreenDailyTime is
+// specserver.ErrNoHandlers for a server that takes none. Declare.HandleSetScreenDailyTime is
 // the handler at construction; this setter changes it at run time.
 func (s *Server) HandleSetScreenDailyTime(fn func(ctx context.Context, req SetScreenDailyTimeRequest) (struct{}, error)) error {
-	return spec.HandleOn(s.Underlying(), CmdSetScreenDailyTime, fn)
+	return specserver.Handle(s.Underlying(), CmdSetScreenDailyTime, fn)
 }
 
-// HandleBlockUnratedContent registers fn for the BlockUnratedContent command (spec.CommandRegistrar); nil
+// HandleBlockUnratedContent registers fn for the BlockUnratedContent command (specserver.CommandRegistrar); nil
 // hands the command back to the server — the generated server restores
 // the handler it was built with, a self-held one its own logic;
-// spec.ErrNoHandlers for a server that takes none. Declare.HandleBlockUnratedContent is
+// specserver.ErrNoHandlers for a server that takes none. Declare.HandleBlockUnratedContent is
 // the handler at construction; this setter changes it at run time.
 func (s *Server) HandleBlockUnratedContent(fn func(ctx context.Context, req BlockUnratedContentRequest) (struct{}, error)) error {
-	return spec.HandleOn(s.Underlying(), CmdBlockUnratedContent, fn)
+	return specserver.Handle(s.Underlying(), CmdBlockUnratedContent, fn)
 }
 
-// HandleUnblockUnratedContent registers fn for the UnblockUnratedContent command (spec.CommandRegistrar); nil
+// HandleUnblockUnratedContent registers fn for the UnblockUnratedContent command (specserver.CommandRegistrar); nil
 // hands the command back to the server — the generated server restores
 // the handler it was built with, a self-held one its own logic;
-// spec.ErrNoHandlers for a server that takes none. Declare.HandleUnblockUnratedContent is
+// specserver.ErrNoHandlers for a server that takes none. Declare.HandleUnblockUnratedContent is
 // the handler at construction; this setter changes it at run time.
 func (s *Server) HandleUnblockUnratedContent(fn func(ctx context.Context, req UnblockUnratedContentRequest) (struct{}, error)) error {
-	return spec.HandleOn(s.Underlying(), CmdUnblockUnratedContent, fn)
+	return specserver.Handle(s.Underlying(), CmdUnblockUnratedContent, fn)
 }
 
-// HandleSetOnDemandRatingThreshold registers fn for the SetOnDemandRatingThreshold command (spec.CommandRegistrar); nil
+// HandleSetOnDemandRatingThreshold registers fn for the SetOnDemandRatingThreshold command (specserver.CommandRegistrar); nil
 // hands the command back to the server — the generated server restores
 // the handler it was built with, a self-held one its own logic;
-// spec.ErrNoHandlers for a server that takes none. Declare.HandleSetOnDemandRatingThreshold is
+// specserver.ErrNoHandlers for a server that takes none. Declare.HandleSetOnDemandRatingThreshold is
 // the handler at construction; this setter changes it at run time.
 func (s *Server) HandleSetOnDemandRatingThreshold(fn func(ctx context.Context, req SetOnDemandRatingThresholdRequest) (struct{}, error)) error {
-	return spec.HandleOn(s.Underlying(), CmdSetOnDemandRatingThreshold, fn)
+	return specserver.Handle(s.Underlying(), CmdSetOnDemandRatingThreshold, fn)
 }
 
-// HandleSetScheduledContentRatingThreshold registers fn for the SetScheduledContentRatingThreshold command (spec.CommandRegistrar); nil
+// HandleSetScheduledContentRatingThreshold registers fn for the SetScheduledContentRatingThreshold command (specserver.CommandRegistrar); nil
 // hands the command back to the server — the generated server restores
 // the handler it was built with, a self-held one its own logic;
-// spec.ErrNoHandlers for a server that takes none. Declare.HandleSetScheduledContentRatingThreshold is
+// specserver.ErrNoHandlers for a server that takes none. Declare.HandleSetScheduledContentRatingThreshold is
 // the handler at construction; this setter changes it at run time.
 func (s *Server) HandleSetScheduledContentRatingThreshold(fn func(ctx context.Context, req SetScheduledContentRatingThresholdRequest) (struct{}, error)) error {
-	return spec.HandleOn(s.Underlying(), CmdSetScheduledContentRatingThreshold, fn)
+	return specserver.Handle(s.Underlying(), CmdSetScheduledContentRatingThreshold, fn)
 }
 
-// HandleAddBlockChannels registers fn for the AddBlockChannels command (spec.CommandRegistrar); nil
+// HandleAddBlockChannels registers fn for the AddBlockChannels command (specserver.CommandRegistrar); nil
 // hands the command back to the server — the generated server restores
 // the handler it was built with, a self-held one its own logic;
-// spec.ErrNoHandlers for a server that takes none. Declare.HandleAddBlockChannels is
+// specserver.ErrNoHandlers for a server that takes none. Declare.HandleAddBlockChannels is
 // the handler at construction; this setter changes it at run time.
 func (s *Server) HandleAddBlockChannels(fn func(ctx context.Context, req AddBlockChannelsRequest) (struct{}, error)) error {
-	return spec.HandleOn(s.Underlying(), CmdAddBlockChannels, fn)
+	return specserver.Handle(s.Underlying(), CmdAddBlockChannels, fn)
 }
 
-// HandleRemoveBlockChannels registers fn for the RemoveBlockChannels command (spec.CommandRegistrar); nil
+// HandleRemoveBlockChannels registers fn for the RemoveBlockChannels command (specserver.CommandRegistrar); nil
 // hands the command back to the server — the generated server restores
 // the handler it was built with, a self-held one its own logic;
-// spec.ErrNoHandlers for a server that takes none. Declare.HandleRemoveBlockChannels is
+// specserver.ErrNoHandlers for a server that takes none. Declare.HandleRemoveBlockChannels is
 // the handler at construction; this setter changes it at run time.
 func (s *Server) HandleRemoveBlockChannels(fn func(ctx context.Context, req RemoveBlockChannelsRequest) (struct{}, error)) error {
-	return spec.HandleOn(s.Underlying(), CmdRemoveBlockChannels, fn)
+	return specserver.Handle(s.Underlying(), CmdRemoveBlockChannels, fn)
 }
 
-// HandleAddBlockApplications registers fn for the AddBlockApplications command (spec.CommandRegistrar); nil
+// HandleAddBlockApplications registers fn for the AddBlockApplications command (specserver.CommandRegistrar); nil
 // hands the command back to the server — the generated server restores
 // the handler it was built with, a self-held one its own logic;
-// spec.ErrNoHandlers for a server that takes none. Declare.HandleAddBlockApplications is
+// specserver.ErrNoHandlers for a server that takes none. Declare.HandleAddBlockApplications is
 // the handler at construction; this setter changes it at run time.
 func (s *Server) HandleAddBlockApplications(fn func(ctx context.Context, req AddBlockApplicationsRequest) (struct{}, error)) error {
-	return spec.HandleOn(s.Underlying(), CmdAddBlockApplications, fn)
+	return specserver.Handle(s.Underlying(), CmdAddBlockApplications, fn)
 }
 
-// HandleRemoveBlockApplications registers fn for the RemoveBlockApplications command (spec.CommandRegistrar); nil
+// HandleRemoveBlockApplications registers fn for the RemoveBlockApplications command (specserver.CommandRegistrar); nil
 // hands the command back to the server — the generated server restores
 // the handler it was built with, a self-held one its own logic;
-// spec.ErrNoHandlers for a server that takes none. Declare.HandleRemoveBlockApplications is
+// specserver.ErrNoHandlers for a server that takes none. Declare.HandleRemoveBlockApplications is
 // the handler at construction; this setter changes it at run time.
 func (s *Server) HandleRemoveBlockApplications(fn func(ctx context.Context, req RemoveBlockApplicationsRequest) (struct{}, error)) error {
-	return spec.HandleOn(s.Underlying(), CmdRemoveBlockApplications, fn)
+	return specserver.Handle(s.Underlying(), CmdRemoveBlockApplications, fn)
 }
 
-// HandleSetBlockContentTimeWindow registers fn for the SetBlockContentTimeWindow command (spec.CommandRegistrar); nil
+// HandleSetBlockContentTimeWindow registers fn for the SetBlockContentTimeWindow command (specserver.CommandRegistrar); nil
 // hands the command back to the server — the generated server restores
 // the handler it was built with, a self-held one its own logic;
-// spec.ErrNoHandlers for a server that takes none. Declare.HandleSetBlockContentTimeWindow is
+// specserver.ErrNoHandlers for a server that takes none. Declare.HandleSetBlockContentTimeWindow is
 // the handler at construction; this setter changes it at run time.
 func (s *Server) HandleSetBlockContentTimeWindow(fn func(ctx context.Context, req SetBlockContentTimeWindowRequest) (struct{}, error)) error {
-	return spec.HandleOn(s.Underlying(), CmdSetBlockContentTimeWindow, fn)
+	return specserver.Handle(s.Underlying(), CmdSetBlockContentTimeWindow, fn)
 }
 
-// HandleRemoveBlockContentTimeWindow registers fn for the RemoveBlockContentTimeWindow command (spec.CommandRegistrar); nil
+// HandleRemoveBlockContentTimeWindow registers fn for the RemoveBlockContentTimeWindow command (specserver.CommandRegistrar); nil
 // hands the command back to the server — the generated server restores
 // the handler it was built with, a self-held one its own logic;
-// spec.ErrNoHandlers for a server that takes none. Declare.HandleRemoveBlockContentTimeWindow is
+// specserver.ErrNoHandlers for a server that takes none. Declare.HandleRemoveBlockContentTimeWindow is
 // the handler at construction; this setter changes it at run time.
 func (s *Server) HandleRemoveBlockContentTimeWindow(fn func(ctx context.Context, req RemoveBlockContentTimeWindowRequest) (struct{}, error)) error {
-	return spec.HandleOn(s.Underlying(), CmdRemoveBlockContentTimeWindow, fn)
+	return specserver.Handle(s.Underlying(), CmdRemoveBlockContentTimeWindow, fn)
 }
 
 // RecordRemainingScreenTimeExpired records the RemainingScreenTimeExpired event on the endpoint the server is mounted
-// on, through its EmitEvent (spec.EventEmitting):
-// spec.ErrNotMounted before the server knows its endpoint,
-// spec.ErrNoEvents for a server without EmitEvent.
+// on, through its EmitEvent (specserver.EventEmitting):
+// specserver.ErrNotMounted before the server knows its endpoint,
+// specserver.ErrNoEvents for a server without EmitEvent.
 func (s *Server) RecordRemainingScreenTimeExpired(data RemainingScreenTimeExpiredEvent) error {
-	em, ok := s.Underlying().(spec.EventEmitting)
+	em, ok := s.Underlying().(specserver.EventEmitting)
 	if !ok {
-		return spec.ErrNoEvents
+		return specserver.ErrNoEvents
 	}
 	return em.EmitEvent(EventRemainingScreenTimeExpired, data)
 }
 
 // RecordEnteringBlockContentTimeWindow records the EnteringBlockContentTimeWindow event on the endpoint the server is mounted
-// on, through its EmitEvent (spec.EventEmitting):
-// spec.ErrNotMounted before the server knows its endpoint,
-// spec.ErrNoEvents for a server without EmitEvent.
+// on, through its EmitEvent (specserver.EventEmitting):
+// specserver.ErrNotMounted before the server knows its endpoint,
+// specserver.ErrNoEvents for a server without EmitEvent.
 func (s *Server) RecordEnteringBlockContentTimeWindow(data EnteringBlockContentTimeWindowEvent) error {
-	em, ok := s.Underlying().(spec.EventEmitting)
+	em, ok := s.Underlying().(specserver.EventEmitting)
 	if !ok {
-		return spec.ErrNoEvents
+		return specserver.ErrNoEvents
 	}
 	return em.EmitEvent(EventEnteringBlockContentTimeWindow, data)
 }
@@ -595,8 +596,8 @@ func (Declare) ClusterID() uint32 { return ClusterID }
 
 // ClusterDeclaration implements device.Declaration: the declaration in
 // the form the device kit applies it.
-func (d Declare) ClusterDeclaration() spec.ClusterDeclaration {
-	decl := spec.ClusterDeclaration{Cluster: ClusterID, Initial: d.Initial.AttributeValues(), Server: d.HostServer, Ports: d}
+func (d Declare) ClusterDeclaration() specserver.ClusterDeclaration {
+	decl := specserver.ClusterDeclaration{Cluster: ClusterID, Initial: d.Initial.AttributeValues(), Server: d.HostServer, Ports: d}
 	if d.OnWrite != nil {
 		decl.Attach = d.attach
 	}
@@ -681,55 +682,55 @@ func (d Declare) attach(srv contract.ClusterServer) error {
 	s := Wrap(srv)
 	var errs []error
 	if d.OnWrite != nil {
-		errs = append(errs, spec.HookError(Name, "OnWrite", s.OnWrite(d.OnWrite)))
+		errs = append(errs, specserver.HookError(Name, "OnWrite", s.OnWrite(d.OnWrite)))
 	}
 	if d.HandleUpdatePin != nil {
-		errs = append(errs, spec.HookError(Name, "HandleUpdatePin", s.HandleUpdatePin(d.HandleUpdatePin)))
+		errs = append(errs, specserver.HookError(Name, "HandleUpdatePin", s.HandleUpdatePin(d.HandleUpdatePin)))
 	}
 	if d.HandleResetPin != nil {
-		errs = append(errs, spec.HookError(Name, "HandleResetPin", s.HandleResetPin(d.HandleResetPin)))
+		errs = append(errs, specserver.HookError(Name, "HandleResetPin", s.HandleResetPin(d.HandleResetPin)))
 	}
 	if d.HandleEnable != nil {
-		errs = append(errs, spec.HookError(Name, "HandleEnable", s.HandleEnable(d.HandleEnable)))
+		errs = append(errs, specserver.HookError(Name, "HandleEnable", s.HandleEnable(d.HandleEnable)))
 	}
 	if d.HandleDisable != nil {
-		errs = append(errs, spec.HookError(Name, "HandleDisable", s.HandleDisable(d.HandleDisable)))
+		errs = append(errs, specserver.HookError(Name, "HandleDisable", s.HandleDisable(d.HandleDisable)))
 	}
 	if d.HandleAddBonusTime != nil {
-		errs = append(errs, spec.HookError(Name, "HandleAddBonusTime", s.HandleAddBonusTime(d.HandleAddBonusTime)))
+		errs = append(errs, specserver.HookError(Name, "HandleAddBonusTime", s.HandleAddBonusTime(d.HandleAddBonusTime)))
 	}
 	if d.HandleSetScreenDailyTime != nil {
-		errs = append(errs, spec.HookError(Name, "HandleSetScreenDailyTime", s.HandleSetScreenDailyTime(d.HandleSetScreenDailyTime)))
+		errs = append(errs, specserver.HookError(Name, "HandleSetScreenDailyTime", s.HandleSetScreenDailyTime(d.HandleSetScreenDailyTime)))
 	}
 	if d.HandleBlockUnratedContent != nil {
-		errs = append(errs, spec.HookError(Name, "HandleBlockUnratedContent", s.HandleBlockUnratedContent(d.HandleBlockUnratedContent)))
+		errs = append(errs, specserver.HookError(Name, "HandleBlockUnratedContent", s.HandleBlockUnratedContent(d.HandleBlockUnratedContent)))
 	}
 	if d.HandleUnblockUnratedContent != nil {
-		errs = append(errs, spec.HookError(Name, "HandleUnblockUnratedContent", s.HandleUnblockUnratedContent(d.HandleUnblockUnratedContent)))
+		errs = append(errs, specserver.HookError(Name, "HandleUnblockUnratedContent", s.HandleUnblockUnratedContent(d.HandleUnblockUnratedContent)))
 	}
 	if d.HandleSetOnDemandRatingThreshold != nil {
-		errs = append(errs, spec.HookError(Name, "HandleSetOnDemandRatingThreshold", s.HandleSetOnDemandRatingThreshold(d.HandleSetOnDemandRatingThreshold)))
+		errs = append(errs, specserver.HookError(Name, "HandleSetOnDemandRatingThreshold", s.HandleSetOnDemandRatingThreshold(d.HandleSetOnDemandRatingThreshold)))
 	}
 	if d.HandleSetScheduledContentRatingThreshold != nil {
-		errs = append(errs, spec.HookError(Name, "HandleSetScheduledContentRatingThreshold", s.HandleSetScheduledContentRatingThreshold(d.HandleSetScheduledContentRatingThreshold)))
+		errs = append(errs, specserver.HookError(Name, "HandleSetScheduledContentRatingThreshold", s.HandleSetScheduledContentRatingThreshold(d.HandleSetScheduledContentRatingThreshold)))
 	}
 	if d.HandleAddBlockChannels != nil {
-		errs = append(errs, spec.HookError(Name, "HandleAddBlockChannels", s.HandleAddBlockChannels(d.HandleAddBlockChannels)))
+		errs = append(errs, specserver.HookError(Name, "HandleAddBlockChannels", s.HandleAddBlockChannels(d.HandleAddBlockChannels)))
 	}
 	if d.HandleRemoveBlockChannels != nil {
-		errs = append(errs, spec.HookError(Name, "HandleRemoveBlockChannels", s.HandleRemoveBlockChannels(d.HandleRemoveBlockChannels)))
+		errs = append(errs, specserver.HookError(Name, "HandleRemoveBlockChannels", s.HandleRemoveBlockChannels(d.HandleRemoveBlockChannels)))
 	}
 	if d.HandleAddBlockApplications != nil {
-		errs = append(errs, spec.HookError(Name, "HandleAddBlockApplications", s.HandleAddBlockApplications(d.HandleAddBlockApplications)))
+		errs = append(errs, specserver.HookError(Name, "HandleAddBlockApplications", s.HandleAddBlockApplications(d.HandleAddBlockApplications)))
 	}
 	if d.HandleRemoveBlockApplications != nil {
-		errs = append(errs, spec.HookError(Name, "HandleRemoveBlockApplications", s.HandleRemoveBlockApplications(d.HandleRemoveBlockApplications)))
+		errs = append(errs, specserver.HookError(Name, "HandleRemoveBlockApplications", s.HandleRemoveBlockApplications(d.HandleRemoveBlockApplications)))
 	}
 	if d.HandleSetBlockContentTimeWindow != nil {
-		errs = append(errs, spec.HookError(Name, "HandleSetBlockContentTimeWindow", s.HandleSetBlockContentTimeWindow(d.HandleSetBlockContentTimeWindow)))
+		errs = append(errs, specserver.HookError(Name, "HandleSetBlockContentTimeWindow", s.HandleSetBlockContentTimeWindow(d.HandleSetBlockContentTimeWindow)))
 	}
 	if d.HandleRemoveBlockContentTimeWindow != nil {
-		errs = append(errs, spec.HookError(Name, "HandleRemoveBlockContentTimeWindow", s.HandleRemoveBlockContentTimeWindow(d.HandleRemoveBlockContentTimeWindow)))
+		errs = append(errs, specserver.HookError(Name, "HandleRemoveBlockContentTimeWindow", s.HandleRemoveBlockContentTimeWindow(d.HandleRemoveBlockContentTimeWindow)))
 	}
 	return errors.Join(errs...)
 }

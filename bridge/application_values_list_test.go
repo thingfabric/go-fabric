@@ -9,6 +9,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	epmdef "thingfabric.dev/go-fabric/cluster/spec/electricalpowermeasurement"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -18,7 +19,7 @@ import (
 // Patch.AttributeValues), so the attribute writer encodes it byte for byte
 // as the list, not as null.
 func TestATypedPatchListIsStoredAsItsList(t *testing.T) {
-	srv, err := spec.NewServer(epmdef.Definition, spec.Options{Features: uint32(epmdef.FeatureAlternatingCurrent)}, spec.ServerConfig{})
+	srv, err := specserver.New(epmdef.Definition, specserver.Selection{Features: uint32(epmdef.FeatureAlternatingCurrent)}, specserver.Config{})
 	if err != nil {
 		t.Fatal(err)
 	}

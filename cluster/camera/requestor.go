@@ -16,6 +16,7 @@ import (
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	wrdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportrequestor"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/specseam"
@@ -82,12 +83,12 @@ type RequestorConfig struct {
 // matter.js WebRtcTransportRequestorServer.ts:118-129 and :143-181 write
 // it into the first fabric its own controller administers).
 type Requestor struct {
-	*spec.Instance
+	*specserver.Elements
 	// SelfHeld is the typed server's command handlers, event path and
 	// write veto over srv.
-	spec.SelfHeld
+	specserver.SelfHeld
 
-	srv  *spec.Server
+	srv  *specserver.Server
 	port RequestorPort
 
 	clock clock.Clock
@@ -151,24 +152,24 @@ var (
 	_ contract.AttributeChangeNotifier        = (*Requestor)(nil)
 	_ contract.FabricScopedReader             = (*Requestor)(nil)
 	_ contract.ClusterQuiescer                = (*Requestor)(nil)
-	_ spec.AttributeSetter                    = (*Requestor)(nil)
-	_ spec.CommandRegistrar                   = (*Requestor)(nil)
+	_ specserver.AttributeSetter              = (*Requestor)(nil)
+	_ specserver.CommandRegistrar             = (*Requestor)(nil)
 )
 
 // NewRequestor builds a WebRtcTransportRequestor server with no session.
 func NewRequestor(cfg RequestorConfig) (*Requestor, error) {
 	r := &Requestor{port: cfg.Port, clock: clock.Or(cfg.Clock), holds: map[*signalHold]struct{}{}, waiters: map[*signalWaiter]struct{}{}, recheck: make(chan struct{})}
-	handlers := map[uint32]spec.CommandHandler{
+	handlers := map[uint32]specserver.CommandHandler{
 		wrdef.CmdOffer:         r.offer,
 		wrdef.CmdAnswer:        r.answer,
 		wrdef.CmdIceCandidates: r.iceCandidates,
 		wrdef.CmdEnd:           r.end,
 	}
-	srv, err := spec.NewServer(wrdef.Definition, spec.Options{}, spec.ServerConfig{Handlers: handlers})
+	srv, err := specserver.New(wrdef.Definition, specserver.Selection{}, specserver.Config{Handlers: handlers})
 	if err != nil {
 		return nil, fmt.Errorf("camera: %w", err)
 	}
-	r.srv, r.Instance, r.SelfHeld = srv, srv.Instance, spec.NewSelfHeld(srv)
+	r.srv, r.Elements, r.SelfHeld = srv, srv.Elements, specserver.NewSelfHeld(srv)
 	if err := srv.SetAttributes(map[uint32]any{wrdef.AttrCurrentSessions: spec.List[WebRTCSession]{}}); err != nil {
 		return nil, fmt.Errorf("camera: %w", err)
 	}
@@ -366,12 +367,12 @@ func (r *Requestor) change(origin contract.Origin, edit func([]WebRTCSession) ([
 	return nil
 }
 
-// SetAttributes implements [spec.AttributeSetter]: CurrentSessions
+// SetAttributes implements [specserver.AttributeSetter]: CurrentSessions
 // replaces the table, each session as [Requestor.UpsertSession] stores it.
 func (r *Requestor) SetAttributes(values map[uint32]any) error {
 	for _, id := range slices.Sorted(maps.Keys(values)) {
 		if id != wrdef.AttrCurrentSessions {
-			return fmt.Errorf("%w: camera: WebRtcTransportRequestor attribute 0x%04X", spec.ErrNotHeld, id)
+			return fmt.Errorf("%w: camera: WebRtcTransportRequestor attribute 0x%04X", specserver.ErrNotHeld, id)
 		}
 	}
 	v, ok := values[wrdef.AttrCurrentSessions]
@@ -385,7 +386,7 @@ func (r *Requestor) SetAttributes(values map[uint32]any) error {
 	case spec.List[WebRTCSession]:
 		list = l
 	default:
-		return fmt.Errorf("%w: camera: CurrentSessions %T", spec.ErrInvalidValue, v)
+		return fmt.Errorf("%w: camera: CurrentSessions %T", specserver.ErrInvalidValue, v)
 	}
 	next := make([]WebRTCSession, 0, len(list))
 	for _, s := range list {
@@ -442,15 +443,15 @@ func (r *Requestor) MatterWriteChanged(ctx context.Context, attrID uint32, value
 }
 
 // MatterInvoke dispatches a signalling command; a host's handler runs in
-// its place ([spec.SelfHeld.Handle]).
+// its place ([specserver.SelfHeld.Handle]).
 func (r *Requestor) MatterInvoke(ctx context.Context, cmdID uint32, fields any) (any, error) {
-	return spec.InvokeHeld(ctx, &r.SelfHeld, cmdID, fields)
+	return specserver.InvokeHeld(ctx, &r.SelfHeld, cmdID, fields)
 }
 
 // offer carries out Offer: the session the peer names is surfaced with the
 // request. Mirrors matter.js WebRtcTransportRequestorServer.ts:257-261.
 func (r *Requestor) offer(ctx context.Context, fields any) (any, error) {
-	req, ok := spec.RequestOf[wrdef.OfferRequest](fields)
+	req, ok := specserver.RequestOf[wrdef.OfferRequest](fields)
 	if !ok {
 		return nil, spec.Errorf(im.StatusInvalidCommand, "WebRtcTransportRequestor: Offer payload %T", fields)
 	}
@@ -473,7 +474,7 @@ func (r *Requestor) offer(ctx context.Context, fields any) (any, error) {
 // answer carries out Answer: the session is surfaced with the SDP. Mirrors
 // matter.js WebRtcTransportRequestorServer.ts:267-271.
 func (r *Requestor) answer(ctx context.Context, fields any) (any, error) {
-	req, ok := spec.RequestOf[wrdef.AnswerRequest](fields)
+	req, ok := specserver.RequestOf[wrdef.AnswerRequest](fields)
 	if !ok {
 		return nil, spec.Errorf(im.StatusInvalidCommand, "WebRtcTransportRequestor: Answer payload %T", fields)
 	}
@@ -499,7 +500,7 @@ func (r *Requestor) answer(ctx context.Context, fields any) (any, error) {
 // session is surfaced with the candidates. Mirrors matter.js
 // WebRtcTransportRequestorServer.ts:276-287.
 func (r *Requestor) iceCandidates(ctx context.Context, fields any) (any, error) {
-	req, ok := spec.RequestOf[wrdef.IceCandidatesRequest](fields)
+	req, ok := specserver.RequestOf[wrdef.IceCandidatesRequest](fields)
 	if !ok {
 		return nil, spec.Errorf(im.StatusInvalidCommand, "WebRtcTransportRequestor: IceCandidates payload %T", fields)
 	}
@@ -532,7 +533,7 @@ func (r *Requestor) iceCandidates(ctx context.Context, fields any) (any, error) 
 // WebRtcTransportRequestorServer.ts:292-297 (removeSession under the lock
 // #lockSession took, :294-296).
 func (r *Requestor) end(ctx context.Context, fields any) (any, error) {
-	req, ok := spec.RequestOf[wrdef.EndRequest](fields)
+	req, ok := specserver.RequestOf[wrdef.EndRequest](fields)
 	if !ok {
 		return nil, spec.Errorf(im.StatusInvalidCommand, "WebRtcTransportRequestor: End payload %T", fields)
 	}

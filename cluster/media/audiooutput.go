@@ -6,8 +6,8 @@ package media
 import (
 	"fmt"
 
-	"thingfabric.dev/go-fabric/cluster/spec"
 	outputdef "thingfabric.dev/go-fabric/cluster/spec/audiooutput"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 )
 
 // OutputState is the AudioOutput attribute state (audio-output.element.ts:
@@ -44,7 +44,7 @@ type OutputsConfig struct {
 
 // OutputsServer is an AudioOutput (0x050B) server.
 type OutputsServer struct {
-	*spec.Server
+	*specserver.Server
 	stateful[OutputState]
 }
 
@@ -61,8 +61,8 @@ func NewOutputs(cfg OutputsConfig) (*OutputsServer, error) {
 	if canRename {
 		handleState(h, &s.stateful, outputdef.CmdRenameOutput, statusOnly(renamer.RenameOutput))
 	}
-	srv, err := newServer(outputdef.Definition, spec.Options{Features: uint32(cfg.Features)},
-		spec.ServerConfig{Handlers: h})
+	srv, err := newServer(outputdef.Definition, specserver.Selection{Features: uint32(cfg.Features)},
+		specserver.Config{Handlers: h})
 	if err != nil {
 		return nil, fmt.Errorf("media: AudioOutput: %w", err)
 	}
@@ -79,5 +79,5 @@ func NewOutputs(cfg OutputsConfig) (*OutputsServer, error) {
 	return s, nil
 }
 
-// SetAttributes implements [spec.AttributeSetter] ([stateful.setAttributes]).
+// SetAttributes implements [specserver.AttributeSetter] ([stateful.setAttributes]).
 func (s *OutputsServer) SetAttributes(values map[uint32]any) error { return s.setAttributes(values) }

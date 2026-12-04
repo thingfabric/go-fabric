@@ -9,9 +9,9 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/filter"
-	"thingfabric.dev/go-fabric/cluster/spec"
 	carbon "thingfabric.dev/go-fabric/cluster/spec/activatedcarbonfiltermonitoring"
 	hepa "thingfabric.dev/go-fabric/cluster/spec/hepafiltermonitoring"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 )
 
 // TestTypedSetRefusalsAndFixedValues: an attribute the server does not
@@ -20,7 +20,7 @@ import (
 func TestTypedSetRefusalsAndFixedValues(t *testing.T) {
 	t.Parallel()
 	srv := full(t, &host{})
-	if err := srv.SetAttributes(map[uint32]any{0x7F: uint8(1)}); !errors.Is(err, spec.ErrNotServed) {
+	if err := srv.SetAttributes(map[uint32]any{0x7F: uint8(1)}); !errors.Is(err, specserver.ErrNotServed) {
 		t.Errorf("an unserved attribute: %v", err)
 	}
 	s := hepa.Wrap(srv)
@@ -45,7 +45,7 @@ func TestTypedChangeIndicationNeedsItsFeature(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := hepa.Wrap(srv).Set(hepa.Patch{ChangeIndication: ptrOf(hepa.ChangeIndicationWarning)}); !errors.Is(err, spec.ErrInvalidValue) {
+	if err := hepa.Wrap(srv).Set(hepa.Patch{ChangeIndication: ptrOf(hepa.ChangeIndicationWarning)}); !errors.Is(err, specserver.ErrInvalidValue) {
 		t.Errorf("Warning without WRN: %v", err)
 	}
 }
@@ -64,7 +64,7 @@ func TestTypedReplacementProductList(t *testing.T) {
 		t.Errorf("the stored list as a plain slice: %v", err)
 	}
 	other := []hepa.ReplacementProductStruct{{ProductIdentifierType: hepa.ProductIdentifierTypeUpc, ProductIdentifierValue: "000000000000"}}
-	if err := hepa.Wrap(srv).Set(hepa.Patch{ReplacementProductList: &other}); !errors.Is(err, spec.ErrNotHeld) {
+	if err := hepa.Wrap(srv).Set(hepa.Patch{ReplacementProductList: &other}); !errors.Is(err, specserver.ErrNotHeld) {
 		t.Errorf("another list: %v", err)
 	}
 

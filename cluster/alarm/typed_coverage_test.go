@@ -11,8 +11,8 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/alarm"
-	"thingfabric.dev/go-fabric/cluster/spec"
 	smokedef "thingfabric.dev/go-fabric/cluster/spec/smokecoalarm"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -63,7 +63,7 @@ func TestHostSetRefusesEveryAttribute(t *testing.T) {
 		t.Errorf("SetAttributes(nil) = %v, want nil", err)
 	}
 	err := srv.SetAttributes(map[uint32]any{alarm.AttrDeviceMuted: uint8(1)})
-	if !errors.Is(err, spec.ErrNotHeld) {
+	if !errors.Is(err, specserver.ErrNotHeld) {
 		t.Fatalf("SetAttributes = %v, want ErrNotHeld", err)
 	}
 	if !strings.Contains(err.Error(), "0x") {
@@ -103,7 +103,7 @@ func TestHandleReplacesSelfTestRequest(t *testing.T) {
 	if !strings.Contains(err.Error(), "while alarming or testing") {
 		t.Errorf("busy message = %q", err.Error())
 	}
-	if err := srv.Handle(0x42, func(context.Context, any) (any, error) { return nil, nil }); !errors.Is(err, spec.ErrNotAccepted) {
+	if err := srv.Handle(0x42, func(context.Context, any) (any, error) { return nil, nil }); !errors.Is(err, specserver.ErrNotAccepted) {
 		t.Errorf("Handle(0x42) = %v, want ErrNotAccepted", err)
 	}
 }
@@ -119,7 +119,7 @@ func TestEmitServedAndUnservedEvents(t *testing.T) {
 	}
 	// Without an emitter a served event is not emitted: the server is not
 	// in the topology.
-	if err := srv.EmitEvent(alarm.EventLowBattery, nil); !errors.Is(err, spec.ErrNotMounted) {
+	if err := srv.EmitEvent(alarm.EventLowBattery, nil); !errors.Is(err, specserver.ErrNotMounted) {
 		t.Errorf("EmitEvent without an emitter = %v, want ErrNotMounted", err)
 	}
 	rec := &recorder{}
@@ -133,7 +133,7 @@ func TestEmitServedAndUnservedEvents(t *testing.T) {
 		t.Errorf("emitted %+v, want one LowBattery on endpoint 3", got)
 	}
 	// SmokeAlarm needs the SMOKE feature, which this server lacks.
-	if err := srv.EmitEvent(alarm.EventSmokeAlarm, nil); !errors.Is(err, spec.ErrNotEmitted) {
+	if err := srv.EmitEvent(alarm.EventSmokeAlarm, nil); !errors.Is(err, specserver.ErrNotEmitted) {
 		t.Errorf("Emit(SmokeAlarm) = %v, want ErrNotEmitted", err)
 	}
 	if got := rec.take(); len(got) != 0 {

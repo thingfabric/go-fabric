@@ -14,6 +14,7 @@ import (
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	descdef "thingfabric.dev/go-fabric/cluster/spec/descriptor"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/schema"
@@ -218,7 +219,7 @@ func (d *TopologyDispatcher) SetAuxiliaryACL(l AuxiliaryACLLister) {
 // SetResponseWriter wires the encoder that puts a command's response on
 // the wire (the bridge's: Bridge sets its response writer on every
 // dispatcher it assembles). With it, the response check after the server
-// ([spec.CheckResponseAsWritten]) judges a response in a hand-written form
+// ([specserver.CheckResponseAsWritten]) judges a response in a hand-written form
 // — a cluster/core server's own response type — as write writes it: a
 // field the definition makes mandatory that the written response lacks
 // is FAILURE. Without one (nil, or a host that runs its own dispatcher
@@ -1129,7 +1130,7 @@ func readOne(ctx context.Context, ep *Endpoint, srv contract.ClusterServer, path
 // [contract.FabricScopedReader]. A cluster outside the snapshot, and a
 // manufacturer-specific attribute ([spec.VendorPrefix]) the table does not
 // hold on a cluster of the snapshot, is scoped as its server declares
-// ([contract.FabricScopeDeclarer]; spec.Instance declares its
+// ([contract.FabricScopeDeclarer]; specserver.Elements declares its
 // definition's), and not at all without a declaration.
 func fabricScopeFor(ctx context.Context, srv contract.ClusterServer, attrID uint32) *im.FabricScope {
 	filtered, fabric, request := im.LookupFabricFilter(ctx)
@@ -1347,14 +1348,14 @@ func persistedWrite(ctx context.Context, srv contract.ClusterServer, path im.Con
 // two checks, as matter.js's invokeCommand runs a command between its
 // request and its response validation: the request held first
 // ([requestHeld]), then the server, then its response ([responseHeld]).
-// A request a hand-written reader decoded arrives as a [spec.HandForm]:
+// A request a hand-written reader decoded arrives as a [specserver.HandForm]:
 // the definition judges its generated form, the server takes its own.
 //
 // Mirrors matter.js packages/node/src/node/integration/ProtocolService.ts:641-797
 // at b25ed960 (invokeCommand: the request gate :671-705, the behavior's
 // method, completeResponse :717-733).
 func invokeHeld(ctx context.Context, srv contract.ClusterServer, cmdID uint32, fields any, write im.CommandFieldsWriter) (any, error) {
-	judged, served := spec.SplitHandForm(fields)
+	judged, served := specserver.SplitHandForm(fields)
 	if err := requestHeld(ctx, srv, cmdID, judged); err != nil {
 		return nil, err
 	}
@@ -1369,7 +1370,7 @@ func invokeHeld(ctx context.Context, srv contract.ClusterServer, cmdID uint32, f
 }
 
 // responseHeld holds the response srv answered the request of cmdID with
-// to the definition of srv's cluster ([spec.CheckResponseAsWritten]): the
+// to the definition of srv's cluster ([specserver.CheckResponseAsWritten]): the
 // presence of its fields against their conformance — an absent response
 // of a command whose response has a mandatory field is FAILURE — with the
 // server's FeatureMap and attributes, request (the form the definition
@@ -1395,11 +1396,11 @@ func responseHeld(ctx context.Context, srv contract.ClusterServer, cmdID uint32,
 	if lister, ok := srv.(contract.ClusterCommandLister); ok && !slices.Contains(lister.MatterAcceptedCommands(), cmdID) {
 		return nil
 	}
-	return spec.CheckResponseAsWritten(ctx, def, featureMapOf(srv), cmdID, request, response, srv.MatterRead, write)
+	return specserver.CheckResponseAsWritten(ctx, def, featureMapOf(srv), cmdID, request, response, srv.MatterRead, write)
 }
 
 // requestHeld holds the request fields of cmdID to the definition of srv's
-// cluster before srv runs ([spec.AdmitRequest]) — the module's one request
+// cluster before srv runs ([specserver.CheckRequest]) — the module's one request
 // gate, on every command that reaches a server over the wire (a concrete,
 // wildcard-endpoint or group invoke): the server's FeatureMap selects the
 // conformance and the enum members, its attributes resolve the ones a
@@ -1420,11 +1421,11 @@ func requestHeld(ctx context.Context, srv contract.ClusterServer, cmdID uint32, 
 	if lister, ok := srv.(contract.ClusterCommandLister); ok && !slices.Contains(lister.MatterAcceptedCommands(), cmdID) {
 		return nil
 	}
-	return spec.AdmitRequest(ctx, def, featureMapOf(srv), cmdID, fields, srv.MatterRead)
+	return specserver.CheckRequest(ctx, def, featureMapOf(srv), cmdID, fields, srv.MatterRead)
 }
 
 // writtenHeld is the status the definition of srv's cluster answers a
-// controller's written value of attrID with ([spec.CheckWritten]): the
+// controller's written value of attrID with ([specserver.CheckWrite]): the
 // server's FeatureMap selects the enum values and conformance, its
 // attributes resolve the ones a constraint names. Success for a cluster
 // without a registered definition.
@@ -1438,7 +1439,7 @@ func writtenHeld(srv contract.ClusterServer, attrID uint32, value im.AttributeVa
 	if value.IsNull {
 		v = nil
 	}
-	if err := spec.CheckWritten(def, features, attrID, v, srv.MatterRead); err != nil {
+	if err := specserver.CheckWrite(def, features, attrID, v, srv.MatterRead); err != nil {
 		return spec.StatusOf(err)
 	}
 	return im.StatusSuccess
@@ -2177,7 +2178,7 @@ func appendListValue(ctx context.Context, srv contract.ClusterServer, attrID uin
 // fabric-scoped list, that fabric owns: the list a list-append write of
 // that fabric appends to. An entry's owner is the FabricIndex (field 254)
 // of its own encoding — an entry that encodes itself ([spec.Encodable], as
-// every generated struct and a [spec.Instance]'s value do) — judged as a
+// every generated struct and a [specserver.Elements]'s value do) — judged as a
 // fabric-filtered read judges it ([im.MaskFabricScoped]): an entry another
 // fabric owns is left out, and one without a valid owner answers FAILURE,
 // as the read of the list does. A list whose entries do not encode

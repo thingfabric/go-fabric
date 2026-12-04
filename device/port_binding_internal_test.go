@@ -9,9 +9,9 @@ import (
 
 	"thingfabric.dev/go-fabric/clock"
 
-	"thingfabric.dev/go-fabric/cluster/spec"
 	ccdef "thingfabric.dev/go-fabric/cluster/spec/colorcontrol"
 	ctdef "thingfabric.dev/go-fabric/cluster/spec/commoditytariff"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/internal/deviceseam"
 )
@@ -27,7 +27,7 @@ func TestTariffTimeSourceSubscriptionFollowsTheDevice(t *testing.T) {
 	decl := ctdef.Declare{Features: ctdef.FeaturePricing, TimeSource: src}
 	// A hook on a cluster the type does not mount is refused after the
 	// servers are built (attachHooks).
-	unmounted := clusterOption{decl: spec.ClusterDeclaration{Cluster: ccdef.ClusterID, Attach: func(contract.ClusterServer) error { return nil }}}
+	unmounted := clusterOption{decl: specserver.ClusterDeclaration{Cluster: ccdef.ClusterID, Attach: func(contract.ClusterServer) error { return nil }}}
 	if _, err := NewElectricalEnergyTariff(testOptions("refused"), decl, unmounted); err == nil {
 		t.Fatal("New with a hook on an unmounted cluster succeeded")
 	}

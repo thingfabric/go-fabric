@@ -8,9 +8,9 @@
 //
 // matter.js serves onOff from an accessor of the behavior's State
 // (ComputedOnOffServer, MarkChangedTest.ts:22-42); the Go counterpart of a
-// computed attribute is a spec.Server whose spec.Source answers the read
+// computed attribute is a specserver.Server whose specserver.Source answers the read
 // ahead of the stored value, so a host's change of what the Source reads
-// from moves no Set. markChanged is spec.Server.MarkChanged (the typed
+// from moves no Set. markChanged is specserver.Server.MarkChanged (the typed
 // route <cluster>def.Server.MarkChanged). matter.js's `reported` list is
 // the protocol's attrsChanged (:94-99); here it is the server's change
 // listener, and the two cases that report run on a commissioned
@@ -35,6 +35,7 @@ import (
 	gendiagdef "thingfabric.dev/go-fabric/cluster/spec/generaldiagnostics"
 	"thingfabric.dev/go-fabric/cluster/spec/identify"
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/controller/client"
 	"thingfabric.dev/go-fabric/fabrictest"
@@ -56,7 +57,7 @@ func (c *computedOnOff) MatterAttribute(attrID uint32) (any, bool) {
 // computedServer is computedNode's server (MarkChangedTest.ts:91-104)
 // and the attribute ids its change listener saw.
 type computedServer struct {
-	srv      *spec.Server
+	srv      *specserver.Server
 	computed *computedOnOff
 	mu       sync.Mutex
 	reported []uint32
@@ -71,7 +72,7 @@ func (c *computedServer) seen() []uint32 {
 func newComputedServer(t *testing.T) *computedServer {
 	t.Helper()
 	c := &computedServer{computed: &computedOnOff{}}
-	srv, err := spec.NewServer(onoffdef.Definition, spec.Options{}, spec.ServerConfig{Source: c.computed, Unimplemented: true})
+	srv, err := specserver.New(onoffdef.Definition, specserver.Selection{}, specserver.Config{Source: c.computed, Unimplemented: true})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -85,9 +86,9 @@ func newComputedServer(t *testing.T) *computedServer {
 }
 
 // serverOf is a generic server over def with its commands unimplemented.
-func serverOf(t *testing.T, def *spec.Cluster) *spec.Server {
+func serverOf(t *testing.T, def *spec.Cluster) *specserver.Server {
 	t.Helper()
-	srv, err := spec.NewServer(def, spec.Options{}, spec.ServerConfig{Unimplemented: true})
+	srv, err := specserver.New(def, specserver.Selection{}, specserver.Config{Unimplemented: true})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -185,7 +186,7 @@ func TestMarkChangedParityMatterJS(t *testing.T) {
 	t.Run("refuses a report that names no attribute", func(t *testing.T) {
 		c := newComputedServer(t)
 		before := c.srv.MatterDataVersion()
-		if err := c.srv.MarkChanged(); !errors.Is(err, spec.ErrNotReportable) || !refusedWith(err, "without naming an attribute") {
+		if err := c.srv.MarkChanged(); !errors.Is(err, specserver.ErrNotReportable) || !refusedWith(err, "without naming an attribute") {
 			t.Fatalf("MarkChanged() = %v, want ErrNotReportable without naming an attribute", err)
 		}
 		if c.srv.MatterDataVersion() != before {
@@ -196,7 +197,7 @@ func TestMarkChangedParityMatterJS(t *testing.T) {
 	t.Run("refuses an attribute the behavior does not support", func(t *testing.T) {
 		c := newComputedServer(t)
 		// OnTime is optional (LT) and not served without the Lighting feature.
-		if err := c.srv.MarkChanged(onoffdef.AttrOnTime); !errors.Is(err, spec.ErrNotServed) || !refusedWith(err, "not an attribute") {
+		if err := c.srv.MarkChanged(onoffdef.AttrOnTime); !errors.Is(err, specserver.ErrNotServed) || !refusedWith(err, "not an attribute") {
 			t.Fatalf("MarkChanged(OnTime) = %v, want ErrNotServed, not an attribute", err)
 		}
 	})
@@ -205,7 +206,7 @@ func TestMarkChangedParityMatterJS(t *testing.T) {
 		c := newComputedServer(t)
 		// The Source's own state has no attribute id; an id OnOff does not
 		// define is the nearest the Go surface can name.
-		if err := c.srv.MarkChanged(0x00F0); !errors.Is(err, spec.ErrNotServed) || !refusedWith(err, "not an attribute") {
+		if err := c.srv.MarkChanged(0x00F0); !errors.Is(err, specserver.ErrNotServed) || !refusedWith(err, "not an attribute") {
 			t.Fatalf("MarkChanged(0x00F0) = %v, want ErrNotServed, not an attribute", err)
 		}
 		if got := c.seen(); len(got) != 0 {
@@ -215,33 +216,33 @@ func TestMarkChangedParityMatterJS(t *testing.T) {
 
 	t.Run("refuses a quieter attribute, which reports through its own throttled event", func(t *testing.T) {
 		srv := serverOf(t, identify.Definition)
-		if err := srv.MarkChanged(identify.AttrIdentifyTime); !errors.Is(err, spec.ErrNotReportable) || !refusedWith(err, "so its throttle applies") {
+		if err := srv.MarkChanged(identify.AttrIdentifyTime); !errors.Is(err, specserver.ErrNotReportable) || !refusedWith(err, "so its throttle applies") {
 			t.Fatalf("MarkChanged(IdentifyTime) = %v, want ErrNotReportable, so its throttle applies", err)
 		}
 	})
 
 	t.Run("refuses an attribute the specification omits change reporting for", func(t *testing.T) {
 		srv := serverOf(t, gendiagdef.Definition)
-		if err := srv.MarkChanged(gendiagdef.AttrUpTime); !errors.Is(err, spec.ErrNotReportable) || !refusedWith(err, "omits change reporting") {
+		if err := srv.MarkChanged(gendiagdef.AttrUpTime); !errors.Is(err, specserver.ErrNotReportable) || !refusedWith(err, "omits change reporting") {
 			t.Fatalf("MarkChanged(UpTime) = %v, want ErrNotReportable, omits change reporting", err)
 		}
 	})
 
 	t.Run("carries an implementation that refuses, for backings that do not own their version", func(t *testing.T) {
-		// A self-held server owns no spec.Server's version: the typed route
+		// A self-held server owns no specserver.Server's version: the typed route
 		// refuses it, as BehaviorBacking.markChanged refuses a backing that
 		// is not a server's (BehaviorBacking.ts:440-444).
 		self, err := onoff.New(onoff.Config{})
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := spec.MarkChangedOf(self, onoffdef.AttrOnOff); !errors.Is(err, spec.ErrNoMarkChanged) || !refusedWith(err, "only a server") {
+		if err := specserver.MarkChanged(self, onoffdef.AttrOnOff); !errors.Is(err, specserver.ErrNoMarkChanged) || !refusedWith(err, "only a server") {
 			t.Fatalf("MarkChangedOf(self-held) = %v, want ErrNoMarkChanged, only a server", err)
 		}
 	})
 
 	t.Run("advances the data version when a computed quieter attribute reports through its throttle", func(t *testing.T) {
-		t.Skip("MarkChangedTest.ts:185: spec.Server has no throttled report path for a quieter attribute served from a Source; the self-held servers bump the version at the change itself")
+		t.Skip("MarkChangedTest.ts:185: specserver.Server has no throttled report path for a quieter attribute served from a Source; the self-held servers bump the version at the change itself")
 	})
 
 	t.Run("serves the attribute from the accessor rather than a stored slot", func(t *testing.T) {

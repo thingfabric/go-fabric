@@ -17,6 +17,7 @@ import (
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	ct "thingfabric.dev/go-fabric/cluster/spec/commoditytariff"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
 )
@@ -220,13 +221,13 @@ type CommodityTariffConfig struct {
 // are the generated server's; the update validation, the derived
 // attributes and the two commands are chip's.
 type CommodityTariffServer struct {
-	*spec.Instance
+	*specserver.Elements
 	// nodeTime is the node's Matter time the server's epoch-s times
 	// are read from (mattertime.go).
 	nodeTime
-	spec.SelfHeld
+	specserver.SelfHeld
 
-	srv       *spec.Server
+	srv       *specserver.Server
 	now       func() time.Time
 	clock     clock.Clock
 	syncEvery time.Duration
@@ -281,16 +282,16 @@ func NewCommodityTariff(cfg CommodityTariffConfig) (*CommodityTariffServer, erro
 	}
 	clk := clock.Or(cfg.Clock)
 	s := &CommodityTariffServer{now: clk.Now, clock: clk, syncEvery: cfg.SyncInterval, declared: cfg.ClockDeclared}
-	handlers := map[uint32]spec.CommandHandler{
+	handlers := map[uint32]specserver.CommandHandler{
 		ct.CmdGetTariffComponent: s.getTariffComponent,
 		ct.CmdGetDayEntry:        s.getDayEntry,
 	}
-	srv, err := spec.NewServer(ct.Definition, spec.Options{Features: uint32(cfg.Features)},
-		spec.ServerConfig{Handlers: handlers, Initial: initial})
+	srv, err := specserver.New(ct.Definition, specserver.Selection{Features: uint32(cfg.Features)},
+		specserver.Config{Handlers: handlers, Initial: initial})
 	if err != nil {
 		return nil, fmt.Errorf("energy: %w", err)
 	}
-	s.Instance, s.srv, s.SelfHeld = srv.Instance, srv, spec.NewSelfHeld(srv)
+	s.Elements, s.srv, s.SelfHeld = srv.Elements, srv, specserver.NewSelfHeld(srv)
 	s.mu.Lock()
 	s.startSyncLocked()
 	s.mu.Unlock()
@@ -1260,7 +1261,7 @@ func (s *CommodityTariffServer) MatterWriteChanged(ctx context.Context, attrID u
 
 // MatterInvoke dispatches GetTariffComponent and GetDayEntry.
 func (s *CommodityTariffServer) MatterInvoke(ctx context.Context, cmdID uint32, fields any) (any, error) {
-	return spec.InvokeHeld(ctx, &s.SelfHeld, cmdID, fields)
+	return specserver.InvokeHeld(ctx, &s.SelfHeld, cmdID, fields)
 }
 
 // The host methods the typed server's Host returns (brief CK-2).

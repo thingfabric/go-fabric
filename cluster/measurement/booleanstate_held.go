@@ -7,8 +7,8 @@ import (
 	"fmt"
 	"sync"
 
-	"thingfabric.dev/go-fabric/cluster/spec"
 	bsdef "thingfabric.dev/go-fabric/cluster/spec/booleanstate"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 )
 
@@ -32,7 +32,7 @@ type HeldBooleanStateConfig struct {
 // each emits, so StateChange carries the value its own set stored, also
 // when two host goroutines set StateValue at once (R2-P6-conc-1462).
 type HeldBooleanState struct {
-	*spec.Server
+	*specserver.Server
 	emits bool
 	// setMu serialises a set with the StateChange it emits.
 	setMu sync.Mutex
@@ -40,34 +40,34 @@ type HeldBooleanState struct {
 
 // Compile-time assertions.
 var (
-	_ spec.AttributeSetter   = (*HeldBooleanState)(nil)
-	_ spec.CommandRegistrar  = (*HeldBooleanState)(nil)
-	_ spec.EventEmitting     = (*HeldBooleanState)(nil)
-	_ spec.BeforeWriteSetter = (*HeldBooleanState)(nil)
-	_ contract.EventReceiver = (*HeldBooleanState)(nil)
+	_ specserver.AttributeSetter   = (*HeldBooleanState)(nil)
+	_ specserver.CommandRegistrar  = (*HeldBooleanState)(nil)
+	_ specserver.EventEmitting     = (*HeldBooleanState)(nil)
+	_ specserver.BeforeWriteSetter = (*HeldBooleanState)(nil)
+	_ contract.EventReceiver       = (*HeldBooleanState)(nil)
 )
 
 // NewHeldBooleanState builds the server, StateValue false.
 func NewHeldBooleanState(cfg HeldBooleanStateConfig) (*HeldBooleanState, error) {
-	srv, err := spec.NewServer(bsdef.Definition, spec.Options{Features: uint32(cfg.Features)}, spec.ServerConfig{})
+	srv, err := specserver.New(bsdef.Definition, specserver.Selection{Features: uint32(cfg.Features)}, specserver.Config{})
 	if err != nil {
 		return nil, fmt.Errorf("measurement: BooleanState: %w", err)
 	}
 	return &HeldBooleanState{Server: srv, emits: srv.Emits(bsdef.EventStateChange)}, nil
 }
 
-// Set is [spec.Server.Set], serialised with the StateChange it emits.
+// Set is [specserver.Server.Set], serialised with the StateChange it emits.
 func (s *HeldBooleanState) Set(attrID uint32, value any) error {
 	return s.SetAttributesFrom(contract.OriginHostSet, map[uint32]any{attrID: value})
 }
 
-// SetAttributes implements [spec.AttributeSetter]
-// ([spec.Server.SetAttributes]), serialised with the StateChange it emits.
+// SetAttributes implements [specserver.AttributeSetter]
+// ([specserver.Server.SetAttributes]), serialised with the StateChange it emits.
 func (s *HeldBooleanState) SetAttributes(values map[uint32]any) error {
 	return s.SetAttributesFrom(contract.OriginHostSet, values)
 }
 
-// SetAttributesFrom is [spec.Server.SetAttributesFrom]; with ChangeEvent a
+// SetAttributesFrom is [specserver.Server.SetAttributesFrom]; with ChangeEvent a
 // change of StateValue then emits StateChange with the value this set
 // stored.
 func (s *HeldBooleanState) SetAttributesFrom(origin contract.Origin, values map[uint32]any) error {

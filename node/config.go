@@ -16,11 +16,11 @@ import (
 
 	"thingfabric.dev/go-fabric/clock"
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
-	"thingfabric.dev/go-fabric/cluster/spec"
 	basicdef "thingfabric.dev/go-fabric/cluster/spec/basicinformation"
 	fixedlabeldef "thingfabric.dev/go-fabric/cluster/spec/fixedlabel"
 	tfldef "thingfabric.dev/go-fabric/cluster/spec/timeformatlocalization"
 	wifidiagdef "thingfabric.dev/go-fabric/cluster/spec/wifinetworkdiagnostics"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/groups"
@@ -690,10 +690,10 @@ type BasicInformation struct {
 }
 
 // basicInformationChecks holds a value to the generated BasicInformation
-// definition's type and constraint (spec.Instance.CheckValue): the
+// definition's type and constraint (specserver.Elements.CheckValue): the
 // constraints are the schema's, never stated here.
-var basicInformationChecks = sync.OnceValues(func() (*spec.Instance, error) {
-	return spec.New(basicdef.Definition, spec.Options{})
+var basicInformationChecks = sync.OnceValues(func() (*specserver.Elements, error) {
+	return specserver.NewElements(basicdef.Definition, specserver.Selection{})
 })
 
 // constraintErrors refuses each BasicInformation string beyond its

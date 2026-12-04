@@ -8,8 +8,8 @@ import (
 	"slices"
 	"sync"
 
-	"thingfabric.dev/go-fabric/cluster/spec"
 	pscfgdef "thingfabric.dev/go-fabric/cluster/spec/powersourceconfiguration"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 )
 
 // PowerSourceConfigurationMaxSources is the most endpoints Sources lists:
@@ -33,7 +33,7 @@ const PowerSourceConfigurationMaxSources = 6
 // a host here hands the ordered list over and the server keeps the first
 // six, as chip's loop stops at six (:72-73).
 type PowerSourceConfiguration struct {
-	*spec.Server
+	*specserver.Server
 
 	// mu guards provider.
 	mu       sync.RWMutex
@@ -45,7 +45,7 @@ type PowerSourceConfiguration struct {
 // the most preferred); entries past the sixth are dropped.
 func NewPowerSourceConfiguration(sources []uint16) (*PowerSourceConfiguration, error) {
 	p := &PowerSourceConfiguration{}
-	srv, err := spec.NewServer(pscfgdef.Definition, spec.Options{}, spec.ServerConfig{
+	srv, err := specserver.New(pscfgdef.Definition, specserver.Selection{}, specserver.Config{
 		Source: pscfgSource{p},
 		Initial: map[uint32]any{
 			pscfgdef.AttrSources: boundSources(sources),
@@ -84,7 +84,7 @@ func boundSources(sources []uint16) []uint16 {
 // pscfgSource answers Sources from the provider when one is set.
 type pscfgSource struct{ p *PowerSourceConfiguration }
 
-// MatterAttribute implements [spec.Source].
+// MatterAttribute implements [specserver.Source].
 func (s pscfgSource) MatterAttribute(attrID uint32) (any, bool) {
 	if attrID != pscfgdef.AttrSources {
 		return nil, false

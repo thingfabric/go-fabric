@@ -8,8 +8,8 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/energy"
-	"thingfabric.dev/go-fabric/cluster/spec"
 	commtr "thingfabric.dev/go-fabric/cluster/spec/commoditymetering"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 )
 
 // TestTypedCommodityMeteringServer: Set keeps the setters' rules — a
@@ -36,10 +36,10 @@ func TestTypedCommodityMeteringServer(t *testing.T) {
 	if err := s.Set(commtr.Patch{MeteredQuantity: &two}); !errors.Is(err, energy.ErrMeteringListLength) {
 		t.Errorf("two quantities, maximum 1: %v", err)
 	}
-	if err := srv.Handle(0, nil); !errors.Is(err, spec.ErrNotAccepted) {
+	if err := srv.Handle(0, nil); !errors.Is(err, specserver.ErrNotAccepted) {
 		t.Errorf("a command the cluster does not have: %v", err)
 	}
-	if err := srv.EmitEvent(0, nil); !errors.Is(err, spec.ErrNotEmitted) {
+	if err := srv.EmitEvent(0, nil); !errors.Is(err, specserver.ErrNotEmitted) {
 		t.Errorf("an event the cluster does not define: %v", err)
 	}
 }

@@ -50,6 +50,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	sdef "thingfabric.dev/go-fabric/cluster/spec/smokecoalarm"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	clusterwire "thingfabric.dev/go-fabric/cluster/wire"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
@@ -344,14 +345,14 @@ type Server struct {
 	features Feature
 	optional Optional
 	priority []ExpressedState
-	inst     *spec.Instance
-	// held routes MatterInvoke through [spec.InvokeHeld] — the request
+	inst     *specserver.Elements
+	// held routes MatterInvoke through [specserver.InvokeHeld] — the request
 	// admitted and the response checked with the server's attributes, a
 	// host handler ([Server.Handle]) ahead of the server's own logic
 	// (decision 154); events and veto are the server's.
-	held   spec.SelfHeld
-	events spec.Events
-	veto   spec.WriteVeto
+	held   specserver.SelfHeld
+	events specserver.Events
+	veto   specserver.WriteVeto
 
 	// refresh serialises Refresh: held across reading the source, swapping
 	// the baseline and handing the events over, so two overlapping calls
@@ -438,7 +439,7 @@ func NewServer(cfg Config) (*Server, error) {
 	if err != nil {
 		return nil, fmt.Errorf("alarm: %w", err)
 	}
-	s.inst, s.held = srv.Instance, spec.NewSelfHeld(srv)
+	s.inst, s.held = srv.Elements, specserver.NewSelfHeld(srv)
 	s.admitted = make(map[uint32]*atomic.Uint32, len(enumAttrs))
 	for _, id := range enumAttrs {
 		s.admitted[id] = new(atomic.Uint32)
@@ -460,20 +461,22 @@ func NewServer(cfg Config) (*Server, error) {
 	return s, nil
 }
 
-// SetAttributes implements spec.AttributeSetter: every attribute is the
+// SetAttributes implements specserver.AttributeSetter: every attribute is the
 // StateSource's — the host changes the alarm there and notifies through
-// the source's contract.ChangeNotifier ([spec.ErrNotHeld]).
+// the source's contract.ChangeNotifier ([specserver.ErrNotHeld]).
 func (*Server) SetAttributes(values map[uint32]any) error {
 	for id := range values {
-		return fmt.Errorf("%w: alarm: attribute 0x%04X is the StateSource's", spec.ErrNotHeld, id)
+		return fmt.Errorf("%w: alarm: attribute 0x%04X is the StateSource's", specserver.ErrNotHeld, id)
 	}
 	return nil
 }
 
-// Handle implements spec.CommandRegistrar ([spec.SelfHeld.Handle]).
-func (s *Server) Handle(cmdID uint32, fn spec.CommandHandler) error { return s.held.Handle(cmdID, fn) }
+// Handle implements specserver.CommandRegistrar ([specserver.SelfHeld.Handle]).
+func (s *Server) Handle(cmdID uint32, fn specserver.CommandHandler) error {
+	return s.held.Handle(cmdID, fn)
+}
 
-// SetBeforeWrite implements spec.BeforeWriteSetter: the veto of a
+// SetBeforeWrite implements specserver.BeforeWriteSetter: the veto of a
 // controller's SmokeSensitivityLevel write, before the source takes it.
 func (s *Server) SetBeforeWrite(fn func(ctx context.Context, attrID uint32, value any) error) {
 	s.veto.Set(fn)
@@ -481,19 +484,19 @@ func (s *Server) SetBeforeWrite(fn func(ctx context.Context, attrID uint32, valu
 
 // The typed server's optional interfaces.
 var (
-	_ spec.AttributeSetter    = (*Server)(nil)
-	_ spec.CommandRegistrar   = (*Server)(nil)
-	_ spec.EventEmitting      = (*Server)(nil)
-	_ spec.BeforeWriteSetter  = (*Server)(nil)
-	_ contract.ChangeNotifier = (*Server)(nil)
+	_ specserver.AttributeSetter   = (*Server)(nil)
+	_ specserver.CommandRegistrar  = (*Server)(nil)
+	_ specserver.EventEmitting     = (*Server)(nil)
+	_ specserver.BeforeWriteSetter = (*Server)(nil)
+	_ contract.ChangeNotifier      = (*Server)(nil)
 )
 
 // instanceOptions declares the optional elements cfg serves: the optional
 // attributes, SelfTestRequest when the source can run one, AlarmMuted and
 // MuteEnded with DeviceMuted, and each Interconnect event with its
 // attribute while its feature is advertised ("[SMOKE]" / "[CO]").
-func instanceOptions(cfg Config) spec.Options {
-	opts := spec.Options{Features: uint32(cfg.Features)}
+func instanceOptions(cfg Config) specserver.Selection {
+	opts := specserver.Selection{Features: uint32(cfg.Features)}
 	for _, o := range optionalAttributes {
 		if cfg.Optional&o.opt != 0 {
 			opts.Attributes = append(opts.Attributes, o.attr)
@@ -730,7 +733,7 @@ func (s *Server) MatterWriteChanged(ctx context.Context, attrID uint32, value an
 	if s.state().SmokeSensitivityLevel == level {
 		return false, nil
 	}
-	// The host's veto hears a change only ([spec.WriteVeto.Check]).
+	// The host's veto hears a change only ([specserver.WriteVeto.Check]).
 	if err := s.veto.Check(ctx, attrID, spec.Stored(sdef.Definition.Attribute(attrID).Type, v)); err != nil {
 		return false, err
 	}
@@ -765,10 +768,10 @@ func (s *Server) MatterInvoke(ctx context.Context, cmdID uint32, fields any) (an
 	if _, ok := s.src.(SelfTester); cmdID != CmdSelfTestRequest || !ok {
 		return nil, im.UnsupportedCommandf("alarm: unknown command 0x%02X", cmdID)
 	}
-	return spec.InvokeHeld(ctx, &s.held, cmdID, fields)
+	return specserver.InvokeHeld(ctx, &s.held, cmdID, fields)
 }
 
-// invoke is the server's own SelfTestRequest, which [spec.InvokeHeld] runs
+// invoke is the server's own SelfTestRequest, which [specserver.InvokeHeld] runs
 // when the host registered no handler.
 func (s *Server) invoke(ctx context.Context, _ uint32, _ any) (any, error) {
 	tester, _ := s.src.(SelfTester) // MatterInvoke admitted only a SelfTester's
@@ -822,7 +825,7 @@ func (s *Server) SetEndpoint(endpoint uint16) {
 }
 
 // EmitEvent emits eventID on the endpoint the server is mounted on
-// ([spec.Events.EmitEvent]) — the call the typed Record<Event> makes.
+// ([specserver.Events.EmitEvent]) — the call the typed Record<Event> makes.
 func (s *Server) EmitEvent(eventID uint32, data any) error {
 	return s.events.EmitEvent(s.inst, eventID, data)
 }

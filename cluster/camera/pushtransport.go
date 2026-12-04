@@ -16,6 +16,7 @@ import (
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	padef "thingfabric.dev/go-fabric/cluster/spec/pushavstreamtransport"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
 )
@@ -116,10 +117,10 @@ type PushTransportConfig struct {
 // reports. Mirrors PushAVStreamTransportLogic.cpp at 6170af84 (matter.js's
 // server is the generated behaviour).
 type PushTransport struct {
-	*spec.Instance
-	spec.SelfHeld
+	*specserver.Elements
+	specserver.SelfHeld
 
-	srv   *spec.Server
+	srv   *specserver.Server
 	port  PushTransportPort
 	cfg   PushTransportConfig
 	view  streamView
@@ -155,7 +156,7 @@ var (
 	_ contract.AttributeChangeNotifier        = (*PushTransport)(nil)
 	_ contract.EventReceiver                  = (*PushTransport)(nil)
 	_ contract.FabricScopedReader             = (*PushTransport)(nil)
-	_ spec.CommandRegistrar                   = (*PushTransport)(nil)
+	_ specserver.CommandRegistrar             = (*PushTransport)(nil)
 	_ padef.Host                              = (*PushTransport)(nil)
 )
 
@@ -178,7 +179,7 @@ func NewPushTransport(cfg PushTransportConfig) (*PushTransport, error) {
 		tlsEP: cfg.TLSEndpoints, tlsCerts: cfg.TLSCertificates,
 	}
 	p.conns = deepcopy.Each(cfg.Connections)
-	handlers := map[uint32]spec.CommandHandler{
+	handlers := map[uint32]specserver.CommandHandler{
 		padef.CmdAllocatePushTransport:    serial(&p.op, p.allocate),
 		padef.CmdDeallocatePushTransport:  serial(&p.op, p.deallocate),
 		padef.CmdModifyPushTransport:      serial(&p.op, p.modify),
@@ -186,11 +187,11 @@ func NewPushTransport(cfg PushTransportConfig) (*PushTransport, error) {
 		padef.CmdManuallyTriggerTransport: serial(&p.op, p.trigger),
 		padef.CmdFindTransport:            serial(&p.op, p.find),
 	}
-	srv, err := spec.NewServer(padef.Definition, spec.Options{Features: uint32(cfg.Features)}, spec.ServerConfig{Handlers: handlers})
+	srv, err := specserver.New(padef.Definition, specserver.Selection{Features: uint32(cfg.Features)}, specserver.Config{Handlers: handlers})
 	if err != nil {
 		return nil, fmt.Errorf("camera: %w", err)
 	}
-	p.srv, p.Instance, p.SelfHeld = srv, srv.Instance, spec.NewSelfHeld(srv)
+	p.srv, p.Elements, p.SelfHeld = srv, srv.Elements, specserver.NewSelfHeld(srv)
 	if err := srv.SetAttributes(map[uint32]any{
 		padef.AttrSupportedFormats: spec.List[padef.SupportedFormatStruct]{{
 			ContainerFormat: padef.ContainerFormatCmaf, IngestMethod: padef.IngestMethodsCmafIngest, // :91-92
@@ -563,7 +564,7 @@ func (p *PushTransport) oldStream(usage padef.StreamUsageEnum, id spec.Nullable[
 }
 
 func pushRequest[T any](fields any, name string) (T, error) {
-	req, ok := spec.RequestOf[T](fields)
+	req, ok := specserver.RequestOf[T](fields)
 	if !ok {
 		return req, pushf(im.StatusInvalidCommand, "%s payload %T", name, fields)
 	}
@@ -1135,9 +1136,9 @@ func (p *PushTransport) MatterWriteChanged(ctx context.Context, attrID uint32, v
 }
 
 // MatterInvoke dispatches an accepted command; a host's handler runs in
-// its place ([spec.SelfHeld.Handle]).
+// its place ([specserver.SelfHeld.Handle]).
 func (p *PushTransport) MatterInvoke(ctx context.Context, cmdID uint32, fields any) (any, error) {
-	return spec.InvokeHeld(ctx, &p.SelfHeld, cmdID, fields)
+	return specserver.InvokeHeld(ctx, &p.SelfHeld, cmdID, fields)
 }
 
 // SetMatterEventEmitter implements [contract.EventReceiver].

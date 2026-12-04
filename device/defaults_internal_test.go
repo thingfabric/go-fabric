@@ -8,11 +8,11 @@ import (
 	"errors"
 	"testing"
 
-	"thingfabric.dev/go-fabric/cluster/spec"
 	bscdef "thingfabric.dev/go-fabric/cluster/spec/booleanstateconfiguration"
 	hepadef "thingfabric.dev/go-fabric/cluster/spec/hepafiltermonitoring"
 	lvldef "thingfabric.dev/go-fabric/cluster/spec/levelcontrol"
 	tuidef "thingfabric.dev/go-fabric/cluster/spec/thermostatuserinterfaceconfiguration"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 )
 
@@ -26,14 +26,14 @@ func TestSelfHeldFactoriesRefuseASelectionTheyDoNotServe(t *testing.T) {
 	cases := []struct {
 		name    string
 		cluster uint32
-		opts    spec.Options
+		opts    specserver.Selection
 	}{
-		{"LevelControl FQ", 0x0008, spec.Options{Features: uint32(lvldef.FeatureFrequency)}},
-		{"ColorControl unknown bit", 0x0300, spec.Options{Features: 1 << 7}},
-		{"Thermostat without HEAT or COOL", 0x0201, spec.Options{}},
-		{"DoorLock unserved bit", 0x0101, spec.Options{Features: 1 << 20}},
-		{"WindowCovering AbsolutePosition", 0x0102, spec.Options{Features: 0x1 | 0x4 | 0x8}},
-		{"HepaFilterMonitoring ResetCondition", 0x0071, spec.Options{Commands: []uint32{hepadef.CmdResetCondition}}},
+		{"LevelControl FQ", 0x0008, specserver.Selection{Features: uint32(lvldef.FeatureFrequency)}},
+		{"ColorControl unknown bit", 0x0300, specserver.Selection{Features: 1 << 7}},
+		{"Thermostat without HEAT or COOL", 0x0201, specserver.Selection{}},
+		{"DoorLock unserved bit", 0x0101, specserver.Selection{Features: 1 << 20}},
+		{"WindowCovering AbsolutePosition", 0x0102, specserver.Selection{Features: 0x1 | 0x4 | 0x8}},
+		{"HepaFilterMonitoring ResetCondition", 0x0071, specserver.Selection{Commands: []uint32{hepadef.CmdResetCondition}}},
 	}
 	for _, tc := range cases {
 		_, err := selfHeldDefaults[tc.cluster](defaultBuild{opts: tc.opts, sibling: noSiblings})
@@ -51,7 +51,7 @@ func TestSelfHeldFactoriesMapTheSelection(t *testing.T) {
 		return srv.(contract.ClusterAttributeLister).MatterAttributes()
 	}
 	bsc, err := selfHeldDefaults[0x0080](defaultBuild{
-		opts:    spec.Options{Features: uint32(bscdef.FeatureSensitivityLevel | bscdef.FeatureVisual), Attributes: []uint32{bscdef.AttrDefaultSensitivityLevel, bscdef.AttrAlarmsEnabled, bscdef.AttrSensorFault}},
+		opts:    specserver.Selection{Features: uint32(bscdef.FeatureSensitivityLevel | bscdef.FeatureVisual), Attributes: []uint32{bscdef.AttrDefaultSensitivityLevel, bscdef.AttrAlarmsEnabled, bscdef.AttrSensorFault}},
 		sibling: noSiblings,
 	})
 	if err != nil {
@@ -61,7 +61,7 @@ func TestSelfHeldFactoriesMapTheSelection(t *testing.T) {
 		t.Errorf("BooleanStateConfiguration lacks %v", missing)
 	}
 	hepa, err := selfHeldDefaults[0x0071](defaultBuild{
-		opts:    spec.Options{Attributes: []uint32{hepadef.AttrInPlaceIndicator, hepadef.AttrLastChangedTime}},
+		opts:    specserver.Selection{Attributes: []uint32{hepadef.AttrInPlaceIndicator, hepadef.AttrLastChangedTime}},
 		sibling: noSiblings,
 	})
 	if err != nil {
@@ -71,7 +71,7 @@ func TestSelfHeldFactoriesMapTheSelection(t *testing.T) {
 		t.Errorf("HepaFilterMonitoring lacks %v", missing)
 	}
 	tui, err := selfHeldDefaults[0x0204](defaultBuild{
-		opts:    spec.Options{Attributes: []uint32{tuidef.AttrScheduleProgrammingVisibility}},
+		opts:    specserver.Selection{Attributes: []uint32{tuidef.AttrScheduleProgrammingVisibility}},
 		sibling: noSiblings,
 	})
 	if err != nil {
@@ -114,10 +114,10 @@ func (l listingServer) MatterEvents() []uint32           { return l.events }
 func TestCheckSelection(t *testing.T) {
 	t.Parallel()
 	srv := listingServer{bareServer: bareServer{read: map[uint32]any{0xFFFC: uint32(1)}}, attrs: []uint32{1}, cmds: []uint32{2}, events: []uint32{3}}
-	if err := checkSelection("X", srv, spec.Options{Features: 1, Attributes: []uint32{1}, Commands: []uint32{2}, Events: []uint32{3}}); err != nil {
+	if err := checkSelection("X", srv, specserver.Selection{Features: 1, Attributes: []uint32{1}, Commands: []uint32{2}, Events: []uint32{3}}); err != nil {
 		t.Errorf("a served selection: %v", err)
 	}
-	for name, opts := range map[string]spec.Options{
+	for name, opts := range map[string]specserver.Selection{
 		"features":  {Features: 3},
 		"attribute": {Features: 1, Attributes: []uint32{9}},
 		"command":   {Features: 1, Commands: []uint32{9}},
@@ -135,7 +135,7 @@ func TestCheckSelection(t *testing.T) {
 // refusingSetter refuses every value.
 type refusingSetter struct{ bareServer }
 
-func (refusingSetter) SetAttributes(map[uint32]any) error { return spec.ErrInvalidValue }
+func (refusingSetter) SetAttributes(map[uint32]any) error { return specserver.ErrInvalidValue }
 
 // TestApplyInitial: no values is no call; a server without a setter, and
 // a setter's refusal, are errors that name the cluster.
@@ -144,10 +144,10 @@ func TestApplyInitial(t *testing.T) {
 	if err := applyInitial("X", bareServer{}, nil); err != nil {
 		t.Errorf("no values: %v", err)
 	}
-	if err := applyInitial("X", bareServer{}, map[uint32]any{1: uint8(1)}); !errors.Is(err, spec.ErrNotSettable) {
+	if err := applyInitial("X", bareServer{}, map[uint32]any{1: uint8(1)}); !errors.Is(err, specserver.ErrNotSettable) {
 		t.Errorf("no setter: %v", err)
 	}
-	if err := applyInitial("X", refusingSetter{}, map[uint32]any{1: uint8(1)}); !errors.Is(err, spec.ErrInvalidValue) {
+	if err := applyInitial("X", refusingSetter{}, map[uint32]any{1: uint8(1)}); !errors.Is(err, specserver.ErrInvalidValue) {
 		t.Errorf("a refusal: %v", err)
 	}
 }
@@ -161,7 +161,7 @@ func TestOnOffPortOverABareServer(t *testing.T) {
 	if !p.OnOff() {
 		t.Error("OnOff not read through the attribute")
 	}
-	if err := p.SetOnOff(context.Background(), false); !errors.Is(err, spec.ErrNotSettable) {
+	if err := p.SetOnOff(context.Background(), false); !errors.Is(err, specserver.ErrNotSettable) {
 		t.Errorf("SetOnOff: %v", err)
 	}
 	called := false

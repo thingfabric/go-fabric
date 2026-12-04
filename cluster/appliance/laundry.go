@@ -12,6 +12,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	ldc "thingfabric.dev/go-fabric/cluster/spec/laundrydryercontrols"
 	lwc "thingfabric.dev/go-fabric/cluster/spec/laundrywashercontrols"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
 )
@@ -71,12 +72,12 @@ type WasherConfig struct {
 // WasherServer implements [contract.ClusterServer] for
 // LaundryWasherControls.
 type WasherServer struct {
-	*spec.Instance
+	*specserver.Elements
 	// SelfHeld is the typed server's command handlers, event path and
 	// write veto over srv (laundry_typed.go).
-	spec.SelfHeld
+	specserver.SelfHeld
 
-	srv      *spec.Server
+	srv      *specserver.Server
 	speeds   []string
 	rinses   []NumberOfRinses
 	listener WasherListener
@@ -103,12 +104,12 @@ type DryerConfig struct {
 
 // DryerServer implements [contract.ClusterServer] for LaundryDryerControls.
 type DryerServer struct {
-	*spec.Instance
+	*specserver.Elements
 	// SelfHeld is the typed server's command handlers, event path and
 	// write veto over srv (laundry_typed.go).
-	spec.SelfHeld
+	specserver.SelfHeld
 
-	srv      *spec.Server
+	srv      *specserver.Server
 	levels   []DrynessLevel
 	listener DryerListener
 }
@@ -128,12 +129,12 @@ var (
 // NewLaundryWasherControls builds a LaundryWasherControls server.
 func NewLaundryWasherControls(cfg WasherConfig) (*WasherServer, error) {
 	s := &WasherServer{speeds: slices.Clone(cfg.SpinSpeeds), rinses: slices.Clone(cfg.SupportedRinses), listener: cfg.Listener}
-	srv, err := spec.NewServer(lwc.Definition, spec.Options{Features: cfg.Features},
-		spec.ServerConfig{Sink: washerRules{s}})
+	srv, err := specserver.New(lwc.Definition, specserver.Selection{Features: cfg.Features},
+		specserver.Config{Sink: washerRules{s}})
 	if err != nil {
 		return nil, fmt.Errorf("laundrywashercontrols: %w", err)
 	}
-	s.Instance, s.srv, s.SelfHeld = srv.Instance, srv, spec.NewSelfHeld(srv)
+	s.Elements, s.srv, s.SelfHeld = srv.Elements, srv, specserver.NewSelfHeld(srv)
 	values := map[uint32]any{}
 	if s.HasFeature("SPIN") {
 		values[lwc.AttrSpinSpeeds] = slices.Clone(s.speeds)
@@ -181,7 +182,7 @@ func (s *WasherServer) checkRinses(r NumberOfRinses) error {
 }
 
 // washerRules holds a controller's write to chip's rules after the
-// definition's checks (spec.Sink).
+// definition's checks (specserver.Sink).
 type washerRules struct{ s *WasherServer }
 
 func (w washerRules) MatterWriteAttribute(_ context.Context, attrID uint32, value any) error {
@@ -237,7 +238,7 @@ func (s *WasherServer) MatterWriteChanged(ctx context.Context, attrID uint32, va
 
 // MatterInvoke answers every command: the cluster has none.
 func (s *WasherServer) MatterInvoke(ctx context.Context, cmdID uint32, fields any) (any, error) {
-	return spec.InvokeHeld(ctx, &s.SelfHeld, cmdID, fields)
+	return specserver.InvokeHeld(ctx, &s.SelfHeld, cmdID, fields)
 }
 
 // SpinSpeedCurrent returns the current spin speed index; nil for null or
@@ -284,12 +285,12 @@ func (s *WasherServer) SetNumberOfRinses(r NumberOfRinses) error {
 // NewLaundryDryerControls builds a LaundryDryerControls server.
 func NewLaundryDryerControls(cfg DryerConfig) (*DryerServer, error) {
 	s := &DryerServer{levels: slices.Clone(cfg.SupportedDrynessLevels), listener: cfg.Listener}
-	srv, err := spec.NewServer(ldc.Definition, spec.Options{},
-		spec.ServerConfig{Sink: dryerRules{s}})
+	srv, err := specserver.New(ldc.Definition, specserver.Selection{},
+		specserver.Config{Sink: dryerRules{s}})
 	if err != nil {
 		return nil, fmt.Errorf("laundrydryercontrols: %w", err)
 	}
-	s.Instance, s.srv, s.SelfHeld = srv.Instance, srv, spec.NewSelfHeld(srv)
+	s.Elements, s.srv, s.SelfHeld = srv.Elements, srv, specserver.NewSelfHeld(srv)
 	var level any
 	if cfg.SelectedDrynessLevel != nil {
 		level = *cfg.SelectedDrynessLevel
@@ -316,7 +317,7 @@ func (s *DryerServer) checkLevel(level *DrynessLevel) error {
 	return nil
 }
 
-// dryerRules holds a controller's write to chip's rule (spec.Sink).
+// dryerRules holds a controller's write to chip's rule (specserver.Sink).
 type dryerRules struct{ s *DryerServer }
 
 func (d dryerRules) MatterWriteAttribute(_ context.Context, _ uint32, value any) error {
@@ -360,7 +361,7 @@ func (s *DryerServer) MatterWriteChanged(ctx context.Context, attrID uint32, val
 
 // MatterInvoke answers every command: the cluster has none.
 func (s *DryerServer) MatterInvoke(ctx context.Context, cmdID uint32, fields any) (any, error) {
-	return spec.InvokeHeld(ctx, &s.SelfHeld, cmdID, fields)
+	return specserver.InvokeHeld(ctx, &s.SelfHeld, cmdID, fields)
 }
 
 // SelectedDrynessLevel returns the selected level; nil for null.

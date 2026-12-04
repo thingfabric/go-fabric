@@ -15,6 +15,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	messagesdef "thingfabric.dev/go-fabric/cluster/spec/messages"
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
@@ -110,8 +111,8 @@ func TestParityMatterJS_MessagesDefinition(t *testing.T) {
 	}
 	// The generated server refuses the fabric-scoped list, which is why
 	// this server is core-held.
-	if _, err := spec.NewServer(messagesdef.Definition, spec.Options{}, spec.ServerConfig{}); !errors.Is(err, spec.ErrFabricScoped) {
-		t.Errorf("spec.NewServer: %v, want ErrFabricScoped", err)
+	if _, err := specserver.New(messagesdef.Definition, specserver.Selection{}, specserver.Config{}); !errors.Is(err, specserver.ErrFabricScoped) {
+		t.Errorf("specserver.New: %v, want ErrFabricScoped", err)
 	}
 }
 

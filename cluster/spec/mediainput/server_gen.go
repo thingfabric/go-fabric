@@ -10,6 +10,7 @@ import (
 	"errors"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 )
 
@@ -68,7 +69,7 @@ func StateFrom(values spec.Values) (state State, absent []uint32) {
 	return spec.StateFrom[State](Definition, values)
 }
 
-// AttributeValues implements spec.PatchValuer: the attributes p sets,
+// AttributeValues implements specserver.Patch: the attributes p sets,
 // by id, in their stored form — a list of a structure as its
 // spec.List — and nil for each id in Null.
 func (p Patch) AttributeValues() map[uint32]any {
@@ -83,12 +84,12 @@ func (p Patch) AttributeValues() map[uint32]any {
 }
 
 // Server is the typed MediaInput server over the cluster's server — the
-// generated spec.Server or a self-held one (Underlying) — with a typed
+// generated specserver.Server or a self-held one (Underlying) — with a typed
 // state, typed change reports, a write veto, typed command handlers and
 // typed events. It adds no behavior: each method reaches the server's
 // own. It is not a contract.ClusterServer: mount the underlying server,
 // not this one.
-type Server struct{ spec.Wrapper }
+type Server struct{ specserver.Wrapper }
 
 // Wrap returns srv as the typed server; nil for nil. A typed server is
 // no contract.ClusterServer, so it is never wrapped twice. Its
@@ -98,20 +99,20 @@ func Wrap(srv contract.ClusterServer) *Server { return WrapOn(srv, nil) }
 // WrapOn is Wrap with the queue the typed server's asynchronous
 // callbacks (OnChangedAsync) run on — a device's, which its typed
 // accessors pass; nil for a nil srv.
-func WrapOn(srv contract.ClusterServer, q spec.Queue) *Server {
+func WrapOn(srv contract.ClusterServer, q specserver.Queue) *Server {
 	if srv == nil {
 		return nil
 	}
-	return &Server{spec.NewWrapperOn(srv, q)}
+	return &Server{specserver.NewWrapperOn(srv, q)}
 }
 
 // Set applies p through the server's SetAttributes: every value is
-// checked, and all of them are stored or none; spec.ErrNotSettable for
+// checked, and all of them are stored or none; specserver.ErrNotSettable for
 // a server without one.
-func (s *Server) Set(p Patch) error { return spec.SetPatch(s.Underlying(), p) }
+func (s *Server) Set(p Patch) error { return specserver.SetPatch(s.Underlying(), p) }
 
 // Get returns the state, each attribute as the server reads it.
-func (s *Server) Get() State { return spec.StateOf[State](s.Underlying()) }
+func (s *Server) Get() State { return specserver.StateOf[State](s.Underlying()) }
 
 // OnChanged calls fn with the state and the change — the attributes
 // that changed and its origin (contract.Origin) — after each change the
@@ -119,16 +120,16 @@ func (s *Server) Get() State { return spec.StateOf[State](s.Underlying()) }
 // the write, command or Set that made it returns. It returns the
 // unsubscribe function.
 func (s *Server) OnChanged(fn func(state State, change contract.Change)) (unsubscribe func()) {
-	return spec.OnChangedOf(s.Underlying(), fn)
+	return specserver.OnChanged(s.Underlying(), fn)
 }
 
 // MarkChanged reports attributes the host computes on read (served from
-// a spec.Source, so no Set sees them change): the data version advances
-// and the change is reported (spec.Server.MarkChanged, which refuses an
+// a specserver.Source, so no Set sees them change): the data version advances
+// and the change is reported (specserver.Server.MarkChanged, which refuses an
 // empty list, an attribute not served and a changes-omitted or quieter
-// one); spec.ErrNoMarkChanged for a server that is no spec.ChangeMarker.
+// one); specserver.ErrNoMarkChanged for a server that is no specserver.ChangeMarker.
 func (s *Server) MarkChanged(attrIDs ...uint32) error {
-	return spec.MarkChangedOf(s.Underlying(), attrIDs...)
+	return specserver.MarkChanged(s.Underlying(), attrIDs...)
 }
 
 // OnChangedAsync is OnChanged with fn queued: the state and the change
@@ -138,56 +139,56 @@ func (s *Server) MarkChanged(attrIDs ...uint32) error {
 // device not added delivers nothing. It returns the unsubscribe
 // function.
 func (s *Server) OnChangedAsync(fn func(state State, change contract.Change)) (unsubscribe func()) {
-	return spec.OnChangedAsyncOf(s.Wrapper, fn)
+	return specserver.OnChangedAsync(s.Wrapper, fn)
 }
 
 // OnWrite installs fn as the host's veto of a controller's write
-// (spec.Server.SetBeforeWrite): next is the state with the written
+// (specserver.Server.SetBeforeWrite): next is the state with the written
 // value in place, attrID the attribute written. It runs behind the
 // server's own rules and its comparison with the held value, so a
 // write of the held value never reaches it. An error refuses the
 // write — with the IM status it carries, FAILURE otherwise — and nothing
 // is stored. nil removes the veto, never the server's own rule;
-// spec.ErrNoWriteVeto for a server that takes none. Declare.OnWrite is
+// specserver.ErrNoWriteVeto for a server that takes none. Declare.OnWrite is
 // the veto at construction; this setter changes it at run time.
 func (s *Server) OnWrite(fn func(ctx context.Context, next State, attrID uint32) error) error {
-	return spec.OnWriteOf(s.Underlying(), fn)
+	return specserver.OnWrite(s.Underlying(), fn)
 }
 
-// HandleSelectInput registers fn for the SelectInput command (spec.CommandRegistrar); nil
+// HandleSelectInput registers fn for the SelectInput command (specserver.CommandRegistrar); nil
 // hands the command back to the server — the generated server restores
 // the handler it was built with, a self-held one its own logic;
-// spec.ErrNoHandlers for a server that takes none. Declare.HandleSelectInput is
+// specserver.ErrNoHandlers for a server that takes none. Declare.HandleSelectInput is
 // the handler at construction; this setter changes it at run time.
 func (s *Server) HandleSelectInput(fn func(ctx context.Context, req SelectInputRequest) (struct{}, error)) error {
-	return spec.HandleOn(s.Underlying(), CmdSelectInput, fn)
+	return specserver.Handle(s.Underlying(), CmdSelectInput, fn)
 }
 
-// HandleShowInputStatus registers fn for the ShowInputStatus command (spec.CommandRegistrar); nil
+// HandleShowInputStatus registers fn for the ShowInputStatus command (specserver.CommandRegistrar); nil
 // hands the command back to the server — the generated server restores
 // the handler it was built with, a self-held one its own logic;
-// spec.ErrNoHandlers for a server that takes none. Declare.HandleShowInputStatus is
+// specserver.ErrNoHandlers for a server that takes none. Declare.HandleShowInputStatus is
 // the handler at construction; this setter changes it at run time.
 func (s *Server) HandleShowInputStatus(fn func(ctx context.Context, req ShowInputStatusRequest) (struct{}, error)) error {
-	return spec.HandleOn(s.Underlying(), CmdShowInputStatus, fn)
+	return specserver.Handle(s.Underlying(), CmdShowInputStatus, fn)
 }
 
-// HandleHideInputStatus registers fn for the HideInputStatus command (spec.CommandRegistrar); nil
+// HandleHideInputStatus registers fn for the HideInputStatus command (specserver.CommandRegistrar); nil
 // hands the command back to the server — the generated server restores
 // the handler it was built with, a self-held one its own logic;
-// spec.ErrNoHandlers for a server that takes none. Declare.HandleHideInputStatus is
+// specserver.ErrNoHandlers for a server that takes none. Declare.HandleHideInputStatus is
 // the handler at construction; this setter changes it at run time.
 func (s *Server) HandleHideInputStatus(fn func(ctx context.Context, req HideInputStatusRequest) (struct{}, error)) error {
-	return spec.HandleOn(s.Underlying(), CmdHideInputStatus, fn)
+	return specserver.Handle(s.Underlying(), CmdHideInputStatus, fn)
 }
 
-// HandleRenameInput registers fn for the RenameInput command (spec.CommandRegistrar); nil
+// HandleRenameInput registers fn for the RenameInput command (specserver.CommandRegistrar); nil
 // hands the command back to the server — the generated server restores
 // the handler it was built with, a self-held one its own logic;
-// spec.ErrNoHandlers for a server that takes none. Declare.HandleRenameInput is
+// specserver.ErrNoHandlers for a server that takes none. Declare.HandleRenameInput is
 // the handler at construction; this setter changes it at run time.
 func (s *Server) HandleRenameInput(fn func(ctx context.Context, req RenameInputRequest) (struct{}, error)) error {
-	return spec.HandleOn(s.Underlying(), CmdRenameInput, fn)
+	return specserver.Handle(s.Underlying(), CmdRenameInput, fn)
 }
 
 // InputRenamer is an Inputs that takes RenameInput; NameUpdates (NU)
@@ -257,8 +258,8 @@ func (Declare) ClusterID() uint32 { return ClusterID }
 
 // ClusterDeclaration implements device.Declaration: the declaration in
 // the form the device kit applies it.
-func (d Declare) ClusterDeclaration() spec.ClusterDeclaration {
-	decl := spec.ClusterDeclaration{Cluster: ClusterID, Initial: d.Initial.AttributeValues(), Server: d.HostServer, Ports: d}
+func (d Declare) ClusterDeclaration() specserver.ClusterDeclaration {
+	decl := specserver.ClusterDeclaration{Cluster: ClusterID, Initial: d.Initial.AttributeValues(), Server: d.HostServer, Ports: d}
 	if d.OnWrite != nil {
 		decl.Attach = d.attach
 	}
@@ -294,19 +295,19 @@ func (d Declare) attach(srv contract.ClusterServer) error {
 	s := Wrap(srv)
 	var errs []error
 	if d.OnWrite != nil {
-		errs = append(errs, spec.HookError(Name, "OnWrite", s.OnWrite(d.OnWrite)))
+		errs = append(errs, specserver.HookError(Name, "OnWrite", s.OnWrite(d.OnWrite)))
 	}
 	if d.HandleSelectInput != nil {
-		errs = append(errs, spec.HookError(Name, "HandleSelectInput", s.HandleSelectInput(d.HandleSelectInput)))
+		errs = append(errs, specserver.HookError(Name, "HandleSelectInput", s.HandleSelectInput(d.HandleSelectInput)))
 	}
 	if d.HandleShowInputStatus != nil {
-		errs = append(errs, spec.HookError(Name, "HandleShowInputStatus", s.HandleShowInputStatus(d.HandleShowInputStatus)))
+		errs = append(errs, specserver.HookError(Name, "HandleShowInputStatus", s.HandleShowInputStatus(d.HandleShowInputStatus)))
 	}
 	if d.HandleHideInputStatus != nil {
-		errs = append(errs, spec.HookError(Name, "HandleHideInputStatus", s.HandleHideInputStatus(d.HandleHideInputStatus)))
+		errs = append(errs, specserver.HookError(Name, "HandleHideInputStatus", s.HandleHideInputStatus(d.HandleHideInputStatus)))
 	}
 	if d.HandleRenameInput != nil {
-		errs = append(errs, spec.HookError(Name, "HandleRenameInput", s.HandleRenameInput(d.HandleRenameInput)))
+		errs = append(errs, specserver.HookError(Name, "HandleRenameInput", s.HandleRenameInput(d.HandleRenameInput)))
 	}
 	return errors.Join(errs...)
 }

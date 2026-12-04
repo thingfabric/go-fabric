@@ -11,6 +11,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 )
 
@@ -83,7 +84,7 @@ func TestTypedServer(t *testing.T) {
 	if Wrap(nil) != nil || WrapOn(nil, nil) != nil {
 		t.Error("Wrap(nil) is not nil")
 	}
-	srv, err := spec.NewServer(&spec.Cluster{ID: ClusterID, Name: Name, Revision: Revision}, spec.Options{}, spec.ServerConfig{})
+	srv, err := specserver.New(&spec.Cluster{ID: ClusterID, Name: Name, Revision: Revision}, specserver.Selection{}, specserver.Config{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -205,27 +206,27 @@ func TestTypedServer(t *testing.T) {
 	}
 	bare := Wrap(struct{ contract.ClusterServer }{srv}) // no EmitEvent
 	_ = s.RecordEvConnected(EvConnectedEvent{})         // not in the empty definition's EventList: refused
-	if err := bare.RecordEvConnected(EvConnectedEvent{}); err != spec.ErrNoEvents {
+	if err := bare.RecordEvConnected(EvConnectedEvent{}); err != specserver.ErrNoEvents {
 		t.Errorf("RecordEvConnected on a server without EmitEvent: %v", err)
 	}
 	_ = s.RecordEvNotDetected(EvNotDetectedEvent{}) // not in the empty definition's EventList: refused
-	if err := bare.RecordEvNotDetected(EvNotDetectedEvent{}); err != spec.ErrNoEvents {
+	if err := bare.RecordEvNotDetected(EvNotDetectedEvent{}); err != specserver.ErrNoEvents {
 		t.Errorf("RecordEvNotDetected on a server without EmitEvent: %v", err)
 	}
 	_ = s.RecordEnergyTransferStarted(EnergyTransferStartedEvent{}) // not in the empty definition's EventList: refused
-	if err := bare.RecordEnergyTransferStarted(EnergyTransferStartedEvent{}); err != spec.ErrNoEvents {
+	if err := bare.RecordEnergyTransferStarted(EnergyTransferStartedEvent{}); err != specserver.ErrNoEvents {
 		t.Errorf("RecordEnergyTransferStarted on a server without EmitEvent: %v", err)
 	}
 	_ = s.RecordEnergyTransferStopped(EnergyTransferStoppedEvent{}) // not in the empty definition's EventList: refused
-	if err := bare.RecordEnergyTransferStopped(EnergyTransferStoppedEvent{}); err != spec.ErrNoEvents {
+	if err := bare.RecordEnergyTransferStopped(EnergyTransferStoppedEvent{}); err != specserver.ErrNoEvents {
 		t.Errorf("RecordEnergyTransferStopped on a server without EmitEvent: %v", err)
 	}
 	_ = s.RecordFault(FaultEvent{}) // not in the empty definition's EventList: refused
-	if err := bare.RecordFault(FaultEvent{}); err != spec.ErrNoEvents {
+	if err := bare.RecordFault(FaultEvent{}); err != specserver.ErrNoEvents {
 		t.Errorf("RecordFault on a server without EmitEvent: %v", err)
 	}
 	_ = s.RecordRfid(RfidEvent{}) // not in the empty definition's EventList: refused
-	if err := bare.RecordRfid(RfidEvent{}); err != spec.ErrNoEvents {
+	if err := bare.RecordRfid(RfidEvent{}); err != specserver.ErrNoEvents {
 		t.Errorf("RecordRfid on a server without EmitEvent: %v", err)
 	}
 	if decl := (Declare{NoFeatures: true}).ClusterDeclaration(); !decl.HasFeatures || decl.Features != 0 {

@@ -13,9 +13,9 @@ import "thingfabric.dev/go-fabric/cluster/spec"
 // values do not hold stays at its zero value.
 //
 // Not in State, and read only untyped:
-//   - GroupKeyMap (0x0000): fabric-scoped: spec.NewServer refuses to serve it.
-//   - GroupTable (0x0001): fabric-scoped: spec.NewServer refuses to serve it.
-//   - GroupcastAdoption (0x0004): fabric-scoped: spec.NewServer refuses to serve it.
+//   - GroupKeyMap (0x0000): fabric-scoped: specserver.New refuses to serve it.
+//   - GroupTable (0x0001): fabric-scoped: specserver.New refuses to serve it.
+//   - GroupcastAdoption (0x0004): fabric-scoped: specserver.New refuses to serve it.
 type State struct {
 	MaxGroupsPerFabric    uint16 // attribute 0x0002: uint16, M, R V, F
 	MaxGroupKeysPerFabric uint16 // attribute 0x0003: uint16, M, R V, F
@@ -59,7 +59,7 @@ func StateFrom(values spec.Values) (state State, absent []uint32) {
 	return spec.StateFrom[State](Definition, values)
 }
 
-// AttributeValues implements spec.PatchValuer: the attributes p sets,
+// AttributeValues implements specserver.Patch: the attributes p sets,
 // by id, in their stored form — a list of a structure as its
 // spec.List — and nil for each id in Null.
 func (p Patch) AttributeValues() map[uint32]any {

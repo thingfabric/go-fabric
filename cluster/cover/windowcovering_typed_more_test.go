@@ -10,8 +10,8 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/cover"
-	"thingfabric.dev/go-fabric/cluster/spec"
 	wcdef "thingfabric.dev/go-fabric/cluster/spec/windowcovering"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
 )
@@ -48,7 +48,7 @@ func TestWindowCoveringTypedSetRules(t *testing.T) {
 	}
 
 	// Tilt is not served by a lift-only covering.
-	if err := s.Set(wcdef.Patch{CurrentPositionTiltPercent100ths: ptrOf(uint16(10))}); !errors.Is(err, spec.ErrNotServed) {
+	if err := s.Set(wcdef.Patch{CurrentPositionTiltPercent100ths: ptrOf(uint16(10))}); !errors.Is(err, specserver.ErrNotServed) {
 		t.Errorf("an unserved tilt position: %v, want ErrNotServed", err)
 	}
 
@@ -59,7 +59,7 @@ func TestWindowCoveringTypedSetRules(t *testing.T) {
 		t.Errorf("the configured Type: %v, changes %v", err, changes)
 	}
 	other := typ + 1
-	if err := s.Set(wcdef.Patch{Type: &other}); !errors.Is(err, spec.ErrNotHeld) {
+	if err := s.Set(wcdef.Patch{Type: &other}); !errors.Is(err, specserver.ErrNotHeld) {
 		t.Errorf("another Type: %v, want ErrNotHeld", err)
 	}
 }
@@ -75,7 +75,7 @@ func TestWindowCoveringTypedEmitThroughTheEmitter(t *testing.T) {
 	}
 	em := &recordingEmitter{}
 	srv.SetMatterEventEmitter(em)
-	if err := srv.EmitEvent(0, nil); !errors.Is(err, spec.ErrNotEmitted) {
+	if err := srv.EmitEvent(0, nil); !errors.Is(err, specserver.ErrNotEmitted) {
 		t.Errorf("EmitEvent: %v, want ErrNotEmitted", err)
 	}
 	if len(em.events) != 0 {

@@ -8,9 +8,9 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/camera"
-	"thingfabric.dev/go-fabric/cluster/spec"
 	csdef "thingfabric.dev/go-fabric/cluster/spec/cameraavstreammanagement"
 	zmdef "thingfabric.dev/go-fabric/cluster/spec/zonemanagement"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/device"
 )
 
@@ -64,7 +64,7 @@ func TestCameraServesTheKitAvStream(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, ok := plain.Server(csdef.ClusterID).(*spec.Server); !ok {
+	if _, ok := plain.Server(csdef.ClusterID).(*specserver.Server); !ok {
 		t.Fatalf("CameraAvStreamManagement without ports is %T", plain.Server(csdef.ClusterID))
 	}
 }

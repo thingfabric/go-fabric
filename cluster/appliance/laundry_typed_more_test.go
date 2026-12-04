@@ -11,6 +11,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	ldc "thingfabric.dev/go-fabric/cluster/spec/laundrydryercontrols"
 	lwc "thingfabric.dev/go-fabric/cluster/spec/laundrywashercontrols"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -25,7 +26,7 @@ func TestTypedLaundrySetRefusals(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := washer.SetAttributes(map[uint32]any{lwc.AttrNumberOfRinses: uint8(1)}); !errors.Is(err, spec.ErrNotServed) {
+	if err := washer.SetAttributes(map[uint32]any{lwc.AttrNumberOfRinses: uint8(1)}); !errors.Is(err, specserver.ErrNotServed) {
 		t.Errorf("NumberOfRinses without RINSE: %v", err)
 	}
 
@@ -33,11 +34,11 @@ func TestTypedLaundrySetRefusals(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := dryer.SetAttributes(map[uint32]any{0x7F: uint8(1)}); !errors.Is(err, spec.ErrNotServed) {
+	if err := dryer.SetAttributes(map[uint32]any{0x7F: uint8(1)}); !errors.Is(err, specserver.ErrNotServed) {
 		t.Errorf("an unserved attribute: %v", err)
 	}
 	s := ldc.Wrap(dryer)
-	if err := s.Set(ldc.Patch{SupportedDrynessLevels: ptrTo([]ldc.DrynessLevelEnum{ldc.DrynessLevelLow})}); !errors.Is(err, spec.ErrNotHeld) {
+	if err := s.Set(ldc.Patch{SupportedDrynessLevels: ptrTo([]ldc.DrynessLevelEnum{ldc.DrynessLevelLow})}); !errors.Is(err, specserver.ErrNotHeld) {
 		t.Errorf("SupportedDrynessLevels: %v", err)
 	}
 	if err := s.Set(ldc.Patch{SupportedDrynessLevels: ptrTo([]ldc.DrynessLevelEnum{ldc.DrynessLevelLow, ldc.DrynessLevelExtra})}); err != nil {
@@ -61,10 +62,10 @@ func TestTypedWasherConfiguredLists(t *testing.T) {
 	if err := s.Set(lwc.Patch{SpinSpeeds: ptrTo([]string{"400", "800"}), SupportedRinses: ptrTo([]lwc.NumberOfRinsesEnum{lwc.NumberOfRinsesNormal})}); err != nil {
 		t.Errorf("the configured lists themselves: %v", err)
 	}
-	if err := s.Set(lwc.Patch{SpinSpeeds: ptrTo([]string{"1200"})}); !errors.Is(err, spec.ErrNotHeld) {
+	if err := s.Set(lwc.Patch{SpinSpeeds: ptrTo([]string{"1200"})}); !errors.Is(err, specserver.ErrNotHeld) {
 		t.Errorf("other SpinSpeeds: %v", err)
 	}
-	if err := s.Set(lwc.Patch{SupportedRinses: ptrTo([]lwc.NumberOfRinsesEnum{lwc.NumberOfRinsesExtra})}); !errors.Is(err, spec.ErrNotHeld) {
+	if err := s.Set(lwc.Patch{SupportedRinses: ptrTo([]lwc.NumberOfRinsesEnum{lwc.NumberOfRinsesExtra})}); !errors.Is(err, specserver.ErrNotHeld) {
 		t.Errorf("other SupportedRinses: %v", err)
 	}
 	if err := s.Set(lwc.Patch{NumberOfRinses: ptrTo(lwc.NumberOfRinsesExtra)}); spec.StatusOf(err) != im.StatusInvalidInState {

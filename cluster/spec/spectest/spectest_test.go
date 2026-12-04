@@ -13,6 +13,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/cluster/spec/rvcrunmode"
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -106,9 +107,9 @@ func TestCheckDefinitionEvents(t *testing.T) {
 	wantReport(t, "missing events", errs, "event 0x00 OperationalError missing")
 }
 
-// fake is a server on a spec.Instance whose answers a test can spoil.
+// fake is a server on a specserver.Elements whose answers a test can spoil.
 type fake struct {
-	*spec.Instance
+	*specserver.Elements
 	featureMap  any
 	attrs       []uint32
 	generated   []uint32
@@ -140,35 +141,35 @@ func (f *fake) MatterAttributes() []uint32 {
 	if f.attrs != nil {
 		return f.attrs
 	}
-	return f.Instance.MatterAttributes()
+	return f.Elements.MatterAttributes()
 }
 
 func (f *fake) MatterGeneratedCommands() []uint32 {
 	if f.generated != nil {
 		return f.generated
 	}
-	return f.Instance.MatterGeneratedCommands()
+	return f.Elements.MatterGeneratedCommands()
 }
 
 func (f *fake) MatterEvents() []uint32 {
 	if f.events != nil {
 		return f.events
 	}
-	return f.Instance.MatterEvents()
+	return f.Elements.MatterEvents()
 }
 
 func (f *fake) MinWritePrivilege(id uint32) uint8 {
 	if f.writePriv != 0 {
 		return f.writePriv
 	}
-	return f.Instance.MinWritePrivilege(id)
+	return f.Elements.MinWritePrivilege(id)
 }
 
 func (f *fake) MinInvokePrivilege(id uint32) uint8 {
 	if f.invokePriv != 0 {
 		return f.invokePriv
 	}
-	return f.Instance.MinInvokePrivilege(id)
+	return f.Elements.MinInvokePrivilege(id)
 }
 
 var serverDef = &spec.Cluster{
@@ -189,11 +190,11 @@ var serverDef = &spec.Cluster{
 func TestCheckServer(t *testing.T) {
 	t.Parallel()
 	newFake := func() *fake {
-		inst, err := spec.New(serverDef, spec.Options{Features: 1})
+		inst, err := specserver.NewElements(serverDef, specserver.Selection{Features: 1})
 		if err != nil {
 			t.Fatal(err)
 		}
-		return &fake{Instance: inst}
+		return &fake{Elements: inst}
 	}
 	if errs := run(t, func(tb *recorder) { spectest.CheckServer(tb, newFake(), serverDef, 1) }); len(errs) != 0 {
 		t.Fatalf("a conformant server fails: %q", errs)

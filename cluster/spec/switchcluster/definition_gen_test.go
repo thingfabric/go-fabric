@@ -11,6 +11,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 )
 
@@ -61,7 +62,7 @@ func TestTypedServer(t *testing.T) {
 	if Wrap(nil) != nil || WrapOn(nil, nil) != nil {
 		t.Error("Wrap(nil) is not nil")
 	}
-	srv, err := spec.NewServer(&spec.Cluster{ID: ClusterID, Name: Name, Revision: Revision}, spec.Options{}, spec.ServerConfig{})
+	srv, err := specserver.New(&spec.Cluster{ID: ClusterID, Name: Name, Revision: Revision}, specserver.Selection{}, specserver.Config{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -121,31 +122,31 @@ func TestTypedServer(t *testing.T) {
 	}
 	bare := Wrap(struct{ contract.ClusterServer }{srv}) // no EmitEvent
 	_ = s.RecordSwitchLatched(SwitchLatchedEvent{})     // not in the empty definition's EventList: refused
-	if err := bare.RecordSwitchLatched(SwitchLatchedEvent{}); err != spec.ErrNoEvents {
+	if err := bare.RecordSwitchLatched(SwitchLatchedEvent{}); err != specserver.ErrNoEvents {
 		t.Errorf("RecordSwitchLatched on a server without EmitEvent: %v", err)
 	}
 	_ = s.RecordInitialPress(InitialPressEvent{}) // not in the empty definition's EventList: refused
-	if err := bare.RecordInitialPress(InitialPressEvent{}); err != spec.ErrNoEvents {
+	if err := bare.RecordInitialPress(InitialPressEvent{}); err != specserver.ErrNoEvents {
 		t.Errorf("RecordInitialPress on a server without EmitEvent: %v", err)
 	}
 	_ = s.RecordLongPress(LongPressEvent{}) // not in the empty definition's EventList: refused
-	if err := bare.RecordLongPress(LongPressEvent{}); err != spec.ErrNoEvents {
+	if err := bare.RecordLongPress(LongPressEvent{}); err != specserver.ErrNoEvents {
 		t.Errorf("RecordLongPress on a server without EmitEvent: %v", err)
 	}
 	_ = s.RecordShortRelease(ShortReleaseEvent{}) // not in the empty definition's EventList: refused
-	if err := bare.RecordShortRelease(ShortReleaseEvent{}); err != spec.ErrNoEvents {
+	if err := bare.RecordShortRelease(ShortReleaseEvent{}); err != specserver.ErrNoEvents {
 		t.Errorf("RecordShortRelease on a server without EmitEvent: %v", err)
 	}
 	_ = s.RecordLongRelease(LongReleaseEvent{}) // not in the empty definition's EventList: refused
-	if err := bare.RecordLongRelease(LongReleaseEvent{}); err != spec.ErrNoEvents {
+	if err := bare.RecordLongRelease(LongReleaseEvent{}); err != specserver.ErrNoEvents {
 		t.Errorf("RecordLongRelease on a server without EmitEvent: %v", err)
 	}
 	_ = s.RecordMultiPressOngoing(MultiPressOngoingEvent{}) // not in the empty definition's EventList: refused
-	if err := bare.RecordMultiPressOngoing(MultiPressOngoingEvent{}); err != spec.ErrNoEvents {
+	if err := bare.RecordMultiPressOngoing(MultiPressOngoingEvent{}); err != specserver.ErrNoEvents {
 		t.Errorf("RecordMultiPressOngoing on a server without EmitEvent: %v", err)
 	}
 	_ = s.RecordMultiPressComplete(MultiPressCompleteEvent{}) // not in the empty definition's EventList: refused
-	if err := bare.RecordMultiPressComplete(MultiPressCompleteEvent{}); err != spec.ErrNoEvents {
+	if err := bare.RecordMultiPressComplete(MultiPressCompleteEvent{}); err != specserver.ErrNoEvents {
 		t.Errorf("RecordMultiPressComplete on a server without EmitEvent: %v", err)
 	}
 	if decl := (Declare{NoFeatures: true}).ClusterDeclaration(); !decl.HasFeatures || decl.Features != 0 {

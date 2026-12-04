@@ -12,6 +12,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	tdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/cluster/thermo"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
@@ -62,8 +63,8 @@ func TestSchedulesFromTheDevice(t *testing.T) {
 		t.Errorf("schedules %+v, want the null BuiltIn taken as false", got)
 	}
 	rec := recordHoldChanges(t, srv)
-	if err := srv.SetActiveScheduleHandle([]byte{0x09}); !errors.Is(err, spec.ErrInvalidValue) {
-		t.Errorf("SetActiveScheduleHandle(09): %v, want spec.ErrInvalidValue", err)
+	if err := srv.SetActiveScheduleHandle([]byte{0x09}); !errors.Is(err, specserver.ErrInvalidValue) {
+		t.Errorf("SetActiveScheduleHandle(09): %v, want specserver.ErrInvalidValue", err)
 	}
 	if err := srv.SetActiveScheduleHandle([]byte{0x02}); err != nil {
 		t.Fatal(err)
@@ -171,7 +172,7 @@ func TestTypedSetOfSchedules(t *testing.T) {
 		t.Errorf("state schedules %+v active %v", st.Schedules, st.ActiveScheduleHandle)
 	}
 	n := uint8(3)
-	if err := typed.Set(tdef.Patch{NumberOfSchedules: &n}); !errors.Is(err, spec.ErrNotHeld) {
-		t.Errorf("Set NumberOfSchedules: %v, want spec.ErrNotHeld", err)
+	if err := typed.Set(tdef.Patch{NumberOfSchedules: &n}); !errors.Is(err, specserver.ErrNotHeld) {
+		t.Errorf("Set NumberOfSchedules: %v, want specserver.ErrNotHeld", err)
 	}
 }

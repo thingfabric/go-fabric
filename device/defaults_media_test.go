@@ -10,7 +10,6 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/media"
-	"thingfabric.dev/go-fabric/cluster/spec"
 	logindef "thingfabric.dev/go-fabric/cluster/spec/accountlogin"
 	basicdef "thingfabric.dev/go-fabric/cluster/spec/applicationbasic"
 	launcherdef "thingfabric.dev/go-fabric/cluster/spec/applicationlauncher"
@@ -24,6 +23,7 @@ import (
 	mpdef "thingfabric.dev/go-fabric/cluster/spec/mediaplayback"
 	targetdef "thingfabric.dev/go-fabric/cluster/spec/targetnavigator"
 	woldef "thingfabric.dev/go-fabric/cluster/spec/wakeonlan"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 )
 
 // The rest of the media ports on mediaPort (media_test.go): each command
@@ -144,7 +144,7 @@ func TestMediaDefaultsFromTheDeclaration(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, ok := app.Server(basicdef.ClusterID).(*spec.Server); !ok {
+	if _, ok := app.Server(basicdef.ClusterID).(*specserver.Server); !ok {
 		t.Errorf("ApplicationBasic without its Application: %T, want the generated server", app.Server(basicdef.ClusterID))
 	}
 }

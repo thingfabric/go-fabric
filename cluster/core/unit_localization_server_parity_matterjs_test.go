@@ -21,6 +21,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	unitdef "thingfabric.dev/go-fabric/cluster/spec/unitlocalization"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -60,7 +61,7 @@ func wantEnum8List[T ~uint8](values ...T) []byte {
 func TestUnitLocalizationServerParityMatterJS(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	unitOf := func(t *testing.T, srv *spec.Server) unitdef.TempUnitEnum {
+	unitOf := func(t *testing.T, srv *specserver.Server) unitdef.TempUnitEnum {
 		t.Helper()
 		v, ok := srv.MatterRead(unitdef.AttrTemperatureUnit)
 		if !ok {
@@ -68,7 +69,7 @@ func TestUnitLocalizationServerParityMatterJS(t *testing.T) {
 		}
 		return unitdef.TempUnitEnum(v.(uint8))
 	}
-	build := func(t *testing.T, cfg core.UnitLocalizationConfig) *spec.Server {
+	build := func(t *testing.T, cfg core.UnitLocalizationConfig) *specserver.Server {
 		t.Helper()
 		srv, err := core.NewUnitLocalization(cfg)
 		if err != nil {
@@ -94,8 +95,8 @@ func TestUnitLocalizationServerParityMatterJS(t *testing.T) {
 	t.Run("refuses a SupportedTemperatureUnits list with a single entry", func(t *testing.T) {
 		t.Parallel()
 		_, err := core.NewUnitLocalization(core.UnitLocalizationConfig{SupportedTemperatureUnits: []unitdef.TempUnitEnum{unitdef.TempUnitCelsius}})
-		if !errors.Is(err, spec.ErrInvalidValue) {
-			t.Fatalf("one unit: %v, want spec.ErrInvalidValue", err)
+		if !errors.Is(err, specserver.ErrInvalidValue) {
+			t.Fatalf("one unit: %v, want specserver.ErrInvalidValue", err)
 		}
 	})
 

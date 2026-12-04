@@ -36,6 +36,7 @@ import (
 	ncdef "thingfabric.dev/go-fabric/cluster/spec/networkcommissioning"
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
 	opcredsdef "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/controller/client"
 	"thingfabric.dev/go-fabric/endpoint"
@@ -181,8 +182,8 @@ func init() { spec.Register(testClusterDef) }
 // TestCluster with handler.
 func testDevice(t *testing.T, handler func(req testRequest) testResponse) (p *fabrictest.Pair, ep uint16) {
 	t.Helper()
-	srv, err := spec.NewServer(testClusterDef, spec.Options{}, spec.ServerConfig{Handlers: map[uint32]spec.CommandHandler{
-		1: spec.HandlerOf(func(_ context.Context, req testRequest) (testResponse, error) { return handler(req), nil }),
+	srv, err := specserver.New(testClusterDef, specserver.Selection{}, specserver.Config{Handlers: map[uint32]specserver.CommandHandler{
+		1: specserver.HandlerOf(func(_ context.Context, req testRequest) (testResponse, error) { return handler(req), nil }),
 	}})
 	if err != nil {
 		t.Fatal(err)
@@ -324,11 +325,11 @@ func TestProtocolServiceParityMatterJS(t *testing.T) {
 		})
 
 		t.Run("indicates support only for implemented commands", func(t *testing.T) {
-			srv, err := spec.NewServer(ncdef.Definition, spec.Options{Features: uint32(ncdef.FeatureWiFiNetworkInterface)}, spec.ServerConfig{
+			srv, err := specserver.New(ncdef.Definition, specserver.Selection{Features: uint32(ncdef.FeatureWiFiNetworkInterface)}, specserver.Config{
 				Unimplemented: true,
 				Initial:       map[uint32]any{ncdef.AttrMaxNetworks: uint8(4)},
-				Handlers: map[uint32]spec.CommandHandler{
-					ncdef.CmdScanNetworks: spec.HandlerOf(func(context.Context, ncdef.ScanNetworksRequest) (ncdef.ScanNetworksResponse, error) {
+				Handlers: map[uint32]specserver.CommandHandler{
+					ncdef.CmdScanNetworks: specserver.HandlerOf(func(context.Context, ncdef.ScanNetworksRequest) (ncdef.ScanNetworksResponse, error) {
 						return ncdef.ScanNetworksResponse{NetworkingStatus: ncdef.NetworkCommissioningStatusSuccess}, nil
 					}),
 				},
@@ -371,10 +372,10 @@ func TestProtocolServiceParityMatterJS(t *testing.T) {
 			invokeOffWithEffect := func(t *testing.T, req onoffdef.OffWithEffectRequest) (*onoffdef.OffWithEffectRequest, error) {
 				t.Helper()
 				var received *onoffdef.OffWithEffectRequest
-				srv, err := spec.NewServer(onoffdef.Definition, spec.Options{Features: uint32(onoffdef.FeatureLighting)}, spec.ServerConfig{
+				srv, err := specserver.New(onoffdef.Definition, specserver.Selection{Features: uint32(onoffdef.FeatureLighting)}, specserver.Config{
 					Unimplemented: true,
-					Handlers: map[uint32]spec.CommandHandler{
-						onoffdef.CmdOffWithEffect: spec.HandlerOf(func(_ context.Context, req onoffdef.OffWithEffectRequest) (struct{}, error) {
+					Handlers: map[uint32]specserver.CommandHandler{
+						onoffdef.CmdOffWithEffect: specserver.HandlerOf(func(_ context.Context, req onoffdef.OffWithEffectRequest) (struct{}, error) {
 							received = &req
 							return struct{}{}, nil
 						}),
@@ -415,9 +416,9 @@ func TestProtocolServiceParityMatterJS(t *testing.T) {
 				// UpdateFlags carries a reserved bit, and Action is undefined.
 				var ran atomic.Bool
 				features := ccdef.FeatureHueSaturation | ccdef.FeatureEnhancedHue | ccdef.FeatureColorLoop
-				srv, err := spec.NewServer(ccdef.Definition, spec.Options{Features: uint32(features)}, spec.ServerConfig{
+				srv, err := specserver.New(ccdef.Definition, specserver.Selection{Features: uint32(features)}, specserver.Config{
 					Unimplemented: true,
-					Handlers: map[uint32]spec.CommandHandler{
+					Handlers: map[uint32]specserver.CommandHandler{
 						ccdef.CmdColorLoopSet: func(context.Context, any) (any, error) { ran.Store(true); return nil, nil },
 					},
 				})
@@ -449,7 +450,7 @@ func TestProtocolServiceParityMatterJS(t *testing.T) {
 				}
 				// No "Request validation error" warning: the gate logs only
 				// a request its check finds an error in.
-				inst, err := spec.New(onoffdef.Definition, spec.Options{Features: uint32(onoffdef.FeatureLighting)})
+				inst, err := specserver.NewElements(onoffdef.Definition, specserver.Selection{Features: uint32(onoffdef.FeatureLighting)})
 				if err != nil {
 					t.Fatal(err)
 				}

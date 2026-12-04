@@ -40,6 +40,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	closuredef "thingfabric.dev/go-fabric/cluster/spec/closurecontrol"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/cluster/wire"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
@@ -155,13 +156,13 @@ type ControlServer struct {
 	// change the drive reports between commands (an arrival, an error)
 	// reaches subscribers for exactly those attributes.
 	cluster.AttributeChanges
-	// held routes MatterInvoke through [spec.InvokeHeld] — the request
+	// held routes MatterInvoke through [specserver.InvokeHeld] — the request
 	// admitted and the response checked with the server's attributes, a
 	// host handler ([ControlServer.Handle]) ahead of the server's own
 	// logic (decision 154); events and veto are the server's.
-	held   spec.SelfHeld
-	events spec.Events
-	veto   spec.WriteVeto
+	held   specserver.SelfHeld
+	events specserver.Events
+	veto   specserver.WriteVeto
 
 	// op serialises the commands — MoveTo, Stop, Calibrate — from their
 	// gate to their record, as WindowCovering's queue does, so two cannot
@@ -175,7 +176,7 @@ type ControlServer struct {
 	// mainState, secureState, targetPosition, targetLatch and targetSpeed.
 	mu sync.RWMutex
 
-	inst  *spec.Instance
+	inst  *specserver.Elements
 	mover Mover
 
 	// latchModes is LatchControlModes (LT, fixed), read from the
@@ -247,7 +248,7 @@ func New(cfg Config) (*ControlServer, error) {
 		return nil, fmt.Errorf("%w: %s", ErrFeatureMap, msg.String())
 	}
 	// Positioning holds "O.a+" and "[PS]"; Speed "[PS & !IS]" is the one
-	// conformance a served selection can break, and spec.New refuses it.
+	// conformance a served selection can break, and specserver.New refuses it.
 	s := &ControlServer{
 		op:    make(chan struct{}, 1),
 		mover: cfg.Mover,
@@ -258,11 +259,11 @@ func New(cfg Config) (*ControlServer, error) {
 		mainState: wire.ClosureMainStateSetupRequired,
 		errorList: wire.ClosureErrorList{},
 	}
-	srv, err := newHeld(closuredef.Definition, spec.Options{Features: fm}, s.MatterRead, s.invoke)
+	srv, err := newHeld(closuredef.Definition, specserver.Selection{Features: fm}, s.MatterRead, s.invoke)
 	if err != nil {
 		return nil, fmt.Errorf("closure: %w", err)
 	}
-	s.inst, s.held = srv.Instance, spec.NewSelfHeld(srv)
+	s.inst, s.held = srv.Elements, specserver.NewSelfHeld(srv)
 	if l, ok := cfg.Mover.(closuredef.Latcher); ok && s.has(wire.ClosureControlFeatureMotionLatching) {
 		s.latchModes = l.LatchControlModes()
 	}
@@ -273,20 +274,20 @@ func New(cfg Config) (*ControlServer, error) {
 	return s, nil
 }
 
-// Handle implements [spec.CommandRegistrar] ([spec.SelfHeld.Handle]): the
+// Handle implements [specserver.CommandRegistrar] ([specserver.SelfHeld.Handle]): the
 // host's handler of cmdID replaces the server's own handling of it; nil
 // hands it back.
-func (s *ControlServer) Handle(cmdID uint32, fn spec.CommandHandler) error {
+func (s *ControlServer) Handle(cmdID uint32, fn specserver.CommandHandler) error {
 	return s.held.Handle(cmdID, fn)
 }
 
 // EmitEvent emits eventID with data on the endpoint the server is mounted
-// on ([spec.Events.EmitEvent]): the call the typed Record<Event> makes.
+// on ([specserver.Events.EmitEvent]): the call the typed Record<Event> makes.
 func (s *ControlServer) EmitEvent(eventID uint32, data any) error {
 	return s.events.EmitEvent(s.inst, eventID, data)
 }
 
-// SetBeforeWrite implements [spec.BeforeWriteSetter] ([spec.WriteVeto]).
+// SetBeforeWrite implements [specserver.BeforeWriteSetter] ([specserver.WriteVeto]).
 // Every ClosureControl attribute is read-only, so no write reaches it.
 func (s *ControlServer) SetBeforeWrite(fn func(ctx context.Context, attrID uint32, value any) error) {
 	s.veto.Set(fn)
@@ -398,17 +399,17 @@ var (
 func (s *ControlServer) MatterInvoke(
 	ctx context.Context, cmdID uint32, fields any,
 ) (response any, err error) {
-	return spec.InvokeHeld(ctx, &s.held, cmdID, fields)
+	return specserver.InvokeHeld(ctx, &s.held, cmdID, fields)
 }
 
 // invoke is the server's own MoveTo, Stop and Calibrate, which
-// [spec.InvokeHeld] runs when the host registered no handler with
+// [specserver.InvokeHeld] runs when the host registered no handler with
 // [ControlServer.Handle]; the commands run one at a time (op); the
-// request's model check is the endpoint dispatcher's ([spec.AdmitRequest]).
+// request's model check is the endpoint dispatcher's ([specserver.CheckRequest]).
 func (s *ControlServer) invoke(ctx context.Context, cmdID uint32, fields any) (response any, err error) {
 	s.op <- struct{}{}
 	defer func() { <-s.op }()
-	// [spec.InvokeHeld] hands over an accepted command only: MoveTo,
+	// [specserver.InvokeHeld] hands over an accepted command only: MoveTo,
 	// Calibrate with CL, and Stop, whose "!IS" conformance withdraws it
 	// with the Instantaneous feature (the instance answers that
 	// UNSUPPORTED_COMMAND before this runs).
@@ -607,7 +608,7 @@ func (s *ControlServer) drive(ctx context.Context, target *wire.ClosureTargetPos
 // no Calibrate logic (ClosureControlServer.ts:17, the empty subclass).
 //
 // Without the Calibration feature the instance does not accept Calibrate
-// ("CL"), and [spec.InvokeHeld] answers UNSUPPORTED_COMMAND before this
+// ("CL"), and [specserver.InvokeHeld] answers UNSUPPORTED_COMMAND before this
 // runs.
 func (s *ControlServer) invokeCalibrate(ctx context.Context) error {
 	s.mu.RLock()
@@ -727,7 +728,7 @@ func (s *ControlServer) checkPositionSupported(p wire.ClosureTargetPosition) err
 // bridge's generic salvage path (bridge/fields_reader.go
 // decodeGenericTagMap).
 func moveToRequest(fields any) (closuredef.MoveToRequest, error) {
-	if req, ok := spec.RequestOf[closuredef.MoveToRequest](fields); ok {
+	if req, ok := specserver.RequestOf[closuredef.MoveToRequest](fields); ok {
 		if req.Position == nil && req.Latch == nil && req.Speed == nil {
 			return closuredef.MoveToRequest{}, wire.ErrClosureControlMalformed
 		}

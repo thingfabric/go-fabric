@@ -13,6 +13,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/boolcfg"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	def "thingfabric.dev/go-fabric/cluster/spec/booleanstateconfiguration"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
 )
@@ -468,7 +469,7 @@ func TestNotificationsAndVersion(t *testing.T) {
 	if !slices.Equal(seen, []uint32{def.AttrAlarmsActive}) || srv.MatterDataVersion() == before {
 		t.Errorf("notified %v, version %d → %d", seen, before, srv.MatterDataVersion())
 	}
-	if _, err := spec.New(def.Definition, spec.Options{}); err != nil {
+	if _, err := specserver.NewElements(def.Definition, specserver.Selection{}); err != nil {
 		t.Fatal(err)
 	}
 }

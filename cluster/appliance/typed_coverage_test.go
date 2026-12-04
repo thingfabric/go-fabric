@@ -8,8 +8,8 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/appliance"
-	"thingfabric.dev/go-fabric/cluster/spec"
 	mwo "thingfabric.dev/go-fabric/cluster/spec/microwaveovencontrol"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -50,11 +50,11 @@ func TestMicrowaveSetAttributesHoldsEachValueToItsSetterRule(t *testing.T) {
 		{"PowerSetting above the limit", number, map[uint32]any{mwo.AttrPowerSetting: uint8(100)}, im.StatusConstraintError, nil},
 		{"PowerSetting off the step", number, map[uint32]any{mwo.AttrPowerSetting: uint8(30)}, im.StatusConstraintError, nil},
 		{"SelectedWattIndex above SupportedWatts", watts, map[uint32]any{mwo.AttrSelectedWattIndex: uint8(3)}, im.StatusConstraintError, nil},
-		{"MaxCookTime is the configuration's", number, map[uint32]any{mwo.AttrMaxCookTime: uint32(900)}, 0, spec.ErrNotHeld},
-		{"SupportedWatts is the configuration's", watts, map[uint32]any{mwo.AttrSupportedWatts: []uint16{300}}, 0, spec.ErrNotHeld},
-		{"an unserved attribute", number, map[uint32]any{0x7F: uint8(1)}, 0, spec.ErrNotServed},
-		{"SelectedWattIndex without WATTS", number, map[uint32]any{mwo.AttrSelectedWattIndex: uint8(0)}, 0, spec.ErrNotServed},
-		{"a value of the wrong type", number, map[uint32]any{mwo.AttrCookTime: "soon"}, 0, spec.ErrInvalidValue},
+		{"MaxCookTime is the configuration's", number, map[uint32]any{mwo.AttrMaxCookTime: uint32(900)}, 0, specserver.ErrNotHeld},
+		{"SupportedWatts is the configuration's", watts, map[uint32]any{mwo.AttrSupportedWatts: []uint16{300}}, 0, specserver.ErrNotHeld},
+		{"an unserved attribute", number, map[uint32]any{0x7F: uint8(1)}, 0, specserver.ErrNotServed},
+		{"SelectedWattIndex without WATTS", number, map[uint32]any{mwo.AttrSelectedWattIndex: uint8(0)}, 0, specserver.ErrNotServed},
+		{"a value of the wrong type", number, map[uint32]any{mwo.AttrCookTime: "soon"}, 0, specserver.ErrInvalidValue},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

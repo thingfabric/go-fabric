@@ -109,7 +109,7 @@ type built struct {
 var clusterIDPattern = regexp.MustCompile(`(?m)^\s*ClusterID uint32 = 0x([0-9A-Fa-f]+)`)
 
 // definitionBuilders are the calls that build a server over a definition.
-var definitionBuilders = map[string]bool{"spec.New": true, "spec.NewServer": true, "mustInstance": true}
+var definitionBuilders = map[string]bool{"specserver.NewElements": true, "specserver.New": true, "mustInstance": true}
 
 // scanBuilt walks the module at root and returns every package outside
 // cluster/spec, script and examples that builds a server over a generated

@@ -36,7 +36,7 @@ func (v uint8Value) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag)  { enc.PutUint(tag,
 // version once per commit (packages/node/src/behavior/state/managed/
 // Datasource.ts:1446-1457 at db021da0, advanceVersion), and a write is one
 // commit.
-// Checked for a spec.Server store (OnOff's OnTime), a self-held server
+// Checked for a specserver.Server store (OnOff's OnTime), a self-held server
 // (LevelControl's OnLevel) and a write that moves companions with it (the
 // thermostat's heating setpoint).
 func TestWriteAdvancesDataVersionOnce(t *testing.T) {
@@ -65,7 +65,7 @@ func TestWriteAdvancesDataVersionOnce(t *testing.T) {
 		path  im.ConcreteAttributePath
 		value interface{ EncodeTLV(*tlv.Encoder, tlv.Tag) }
 	}{
-		{"OnOff OnTime (spec.Server store)", lifecycleAttr(lightEP, onoffdef.ClusterID, onoffdef.AttrOnTime), uint16Value(30)},
+		{"OnOff OnTime (specserver.Server store)", lifecycleAttr(lightEP, onoffdef.ClusterID, onoffdef.AttrOnTime), uint16Value(30)},
 		{"LevelControl OnLevel (self-held)", lifecycleAttr(lightEP, levelcontroldef.ClusterID, levelcontroldef.AttrOnLevel), uint8Value(77)},
 		{"Thermostat OccupiedHeatingSetpoint (with companions)", lifecycleAttr(thermoEP, thermostatdef.ClusterID, thermostatdef.AttrOccupiedHeatingSetpoint), int16Value(2250)},
 	} {

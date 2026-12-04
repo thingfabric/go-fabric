@@ -13,6 +13,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	chimedef "thingfabric.dev/go-fabric/cluster/spec/chime"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
 )
@@ -51,10 +52,10 @@ type ChimeConfig struct {
 // connectedhomeip's ChimeCluster.cpp at 6170af84 (matter.js's ChimeServer
 // is the generated behaviour).
 type Chime struct {
-	*spec.Instance
-	spec.SelfHeld
+	*specserver.Elements
+	specserver.SelfHeld
 
-	srv  *spec.Server
+	srv  *specserver.Server
 	port ChimePort
 
 	// mu guards endpoint, selected and enabled.
@@ -75,9 +76,9 @@ var (
 	_ contract.ClusterCommandInvokePrivilege  = (*Chime)(nil)
 	_ contract.AttributeChangeNotifier        = (*Chime)(nil)
 	_ contract.EventReceiver                  = (*Chime)(nil)
-	_ spec.AttributeSetter                    = (*Chime)(nil)
-	_ spec.CommandRegistrar                   = (*Chime)(nil)
-	_ spec.EventEmitting                      = (*Chime)(nil)
+	_ specserver.AttributeSetter              = (*Chime)(nil)
+	_ specserver.CommandRegistrar             = (*Chime)(nil)
+	_ specserver.EventEmitting                = (*Chime)(nil)
 )
 
 // NewChime builds a Chime server on cfg.Port. FeatureMap is 0 and the
@@ -90,14 +91,14 @@ func NewChime(cfg ChimeConfig) (*Chime, error) {
 	if cfg.Enabled != nil {
 		c.enabled = *cfg.Enabled
 	}
-	handlers := map[uint32]spec.CommandHandler{chimedef.CmdPlayChimeSound: c.playChimeSound}
-	srv, err := spec.NewServer(chimedef.Definition, spec.Options{}, spec.ServerConfig{
+	handlers := map[uint32]specserver.CommandHandler{chimedef.CmdPlayChimeSound: c.playChimeSound}
+	srv, err := specserver.New(chimedef.Definition, specserver.Selection{}, specserver.Config{
 		Handlers: handlers, Source: chimeSounds{c}, Sink: chimeSink{c},
 	})
 	if err != nil {
 		return nil, fmt.Errorf("camera: %w", err)
 	}
-	c.srv, c.Instance, c.SelfHeld = srv, srv.Instance, spec.NewSelfHeld(srv)
+	c.srv, c.Elements, c.SelfHeld = srv, srv.Elements, specserver.NewSelfHeld(srv)
 	if err := srv.SetAttributes(map[uint32]any{chimedef.AttrSelectedChime: c.selected, chimedef.AttrEnabled: c.enabled}); err != nil {
 		return nil, fmt.Errorf("camera: %w", err)
 	}
@@ -138,7 +139,7 @@ func (c *Chime) isSupportedChimeID(id uint8) bool {
 // (EncodeSupportedChimeSounds).
 type chimeSounds struct{ c *Chime }
 
-// MatterAttribute implements [spec.Source].
+// MatterAttribute implements [specserver.Source].
 func (s chimeSounds) MatterAttribute(attrID uint32) (any, bool) {
 	if attrID != chimedef.AttrInstalledChimeSounds {
 		return nil, false
@@ -165,7 +166,7 @@ func (s chimeSounds) MatterAttribute(attrID uint32) (any, bool) {
 // SetEnabled).
 type chimeSink struct{ c *Chime }
 
-// MatterWriteAttribute implements [spec.Sink].
+// MatterWriteAttribute implements [specserver.Sink].
 func (k chimeSink) MatterWriteAttribute(_ context.Context, attrID uint32, value any) error {
 	c := k.c
 	switch attrID {
@@ -186,15 +187,15 @@ func (k chimeSink) MatterWriteAttribute(_ context.Context, attrID uint32, value 
 	return nil
 }
 
-// SetAttributes implements [spec.AttributeSetter]: the host's own change
+// SetAttributes implements [specserver.AttributeSetter]: the host's own change
 // of SelectedChime (an installed sound, as a write requires) or Enabled;
-// InstalledChimeSounds is the port's ([spec.ErrNotHeld]). All or nothing.
+// InstalledChimeSounds is the port's ([specserver.ErrNotHeld]). All or nothing.
 func (c *Chime) SetAttributes(values map[uint32]any) error {
 	ids := slices.Sorted(maps.Keys(values))
 	checked := make(map[uint32]any, len(ids))
 	for _, id := range ids {
 		if id == chimedef.AttrInstalledChimeSounds {
-			return fmt.Errorf("%w: camera: InstalledChimeSounds is the ChimePort's", spec.ErrNotHeld)
+			return fmt.Errorf("%w: camera: InstalledChimeSounds is the ChimePort's", specserver.ErrNotHeld)
 		}
 		v, err := c.CheckSet(id, values[id], nil)
 		if err != nil {
@@ -202,7 +203,7 @@ func (c *Chime) SetAttributes(values map[uint32]any) error {
 		}
 		if id == chimedef.AttrSelectedChime {
 			if sel, _ := v.(uint8); !c.isSupportedChimeID(sel) {
-				return fmt.Errorf("%w: camera: SelectedChime %d is not installed", spec.ErrInvalidValue, sel)
+				return fmt.Errorf("%w: camera: SelectedChime %d is not installed", specserver.ErrInvalidValue, sel)
 			}
 		}
 		checked[id] = v
@@ -225,7 +226,7 @@ func (c *Chime) SetAttributes(values map[uint32]any) error {
 // chip ChimeCluster.cpp:258-303 (HandlePlayChimeSound,
 // GenerateChimeStartedPlayingEvent).
 func (c *Chime) playChimeSound(ctx context.Context, fields any) (any, error) {
-	req, ok := spec.RequestOf[chimedef.PlayChimeSoundRequest](fields)
+	req, ok := specserver.RequestOf[chimedef.PlayChimeSoundRequest](fields)
 	if !ok {
 		return nil, spec.Errorf(im.StatusInvalidCommand, "Chime: PlayChimeSound payload %T", fields)
 	}
@@ -273,9 +274,9 @@ func (c *Chime) MatterWriteChanged(ctx context.Context, attrID uint32, value any
 }
 
 // MatterInvoke dispatches PlayChimeSound; a host's handler runs in its
-// place ([spec.SelfHeld.Handle]).
+// place ([specserver.SelfHeld.Handle]).
 func (c *Chime) MatterInvoke(ctx context.Context, cmdID uint32, fields any) (any, error) {
-	return spec.InvokeHeld(ctx, &c.SelfHeld, cmdID, fields)
+	return specserver.InvokeHeld(ctx, &c.SelfHeld, cmdID, fields)
 }
 
 // SetMatterEventEmitter implements [contract.EventReceiver].

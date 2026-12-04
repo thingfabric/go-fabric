@@ -18,6 +18,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	tdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/cluster/thermo"
 	"thingfabric.dev/go-fabric/im"
 )
@@ -40,7 +41,7 @@ func TestThermostatRequestCheckParityMatterJS(t *testing.T) {
 		ctx, req := context.Background(), tdef.SetpointRaiseLowerRequest{Mode: mode, Amount: 5}
 		fm, _ := srv.MatterRead(0xFFFC)
 		features, _ := fm.(uint32)
-		if err := spec.AdmitRequest(ctx, tdef.Definition, features, tdef.CmdSetpointRaiseLower, req, srv.MatterRead); err != nil {
+		if err := specserver.CheckRequest(ctx, tdef.Definition, features, tdef.CmdSetpointRaiseLower, req, srv.MatterRead); err != nil {
 			return spec.StatusOf(err)
 		}
 		_, err := srv.MatterInvoke(ctx, tdef.CmdSetpointRaiseLower, req)

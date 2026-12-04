@@ -28,8 +28,8 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/core"
-	"thingfabric.dev/go-fabric/cluster/spec"
 	tfldef "thingfabric.dev/go-fabric/cluster/spec/timeformatlocalization"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -120,7 +120,7 @@ func TestTimeFormatLocalizationServerParityMatterJS(t *testing.T) {
 func TestTimeFormatLocalizationServerStartParityMatterJS(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	build := func(t *testing.T, cfg core.TimeFormatLocalizationConfig) *spec.Server {
+	build := func(t *testing.T, cfg core.TimeFormatLocalizationConfig) *specserver.Server {
 		t.Helper()
 		srv, err := core.NewTimeFormatLocalization(cfg)
 		if err != nil {
@@ -132,7 +132,7 @@ func TestTimeFormatLocalizationServerStartParityMatterJS(t *testing.T) {
 	detecting := func(supported ...tfldef.CalendarTypeEnum) core.TimeFormatLocalizationConfig {
 		return core.TimeFormatLocalizationConfig{HourFormat: new(tfldef.HourFormatV24Hr), ActiveCalendarType: new(tfldef.CalendarTypeGregorian), SupportedCalendarTypes: supported}
 	}
-	read := func(t *testing.T, srv *spec.Server, attr uint32) uint8 {
+	read := func(t *testing.T, srv *specserver.Server, attr uint32) uint8 {
 		t.Helper()
 		v, ok := srv.MatterRead(attr)
 		if !ok {
@@ -140,7 +140,7 @@ func TestTimeFormatLocalizationServerStartParityMatterJS(t *testing.T) {
 		}
 		return v.(uint8)
 	}
-	checkSupported := func(t *testing.T, srv *spec.Server, want ...tfldef.CalendarTypeEnum) {
+	checkSupported := func(t *testing.T, srv *specserver.Server, want ...tfldef.CalendarTypeEnum) {
 		t.Helper()
 		v, _ := srv.MatterRead(tfldef.AttrSupportedCalendarTypes)
 		if got, w := enum8ListTLV(t, v), wantEnum8List(want...); !slices.Equal(got, w) {

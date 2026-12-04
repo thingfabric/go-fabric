@@ -11,11 +11,11 @@ import (
 	"thingfabric.dev/go-fabric/cluster/levelcontrol"
 	"thingfabric.dev/go-fabric/cluster/light"
 	"thingfabric.dev/go-fabric/cluster/lock"
-	"thingfabric.dev/go-fabric/cluster/spec"
 	ccdef "thingfabric.dev/go-fabric/cluster/spec/colorcontrol"
 	lockdef "thingfabric.dev/go-fabric/cluster/spec/doorlock"
 	hepa "thingfabric.dev/go-fabric/cluster/spec/hepafiltermonitoring"
 	lvldef "thingfabric.dev/go-fabric/cluster/spec/levelcontrol"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 )
 
@@ -115,8 +115,8 @@ func TestHostChangeAdvancesOnceOnAHandOffServer(t *testing.T) {
 	t.Run("a generated server's Set beside the endpoint source's notifier", func(t *testing.T) {
 		t.Parallel()
 		inBubble(t, func(t *testing.T) {
-			srv, err := spec.NewServer(hepa.Definition, spec.Options{Features: uint32(hepa.FeatureCondition)},
-				spec.ServerConfig{Initial: map[uint32]any{hepa.AttrCondition: uint8(40), hepa.AttrChangeIndication: hepa.ChangeIndicationOk}})
+			srv, err := specserver.New(hepa.Definition, specserver.Selection{Features: uint32(hepa.FeatureCondition)},
+				specserver.Config{Initial: map[uint32]any{hepa.AttrCondition: uint8(40), hepa.AttrChangeIndication: hepa.ChangeIndicationOk}})
 			if err != nil {
 				t.Fatal(err)
 			}

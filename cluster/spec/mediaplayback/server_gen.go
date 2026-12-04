@@ -10,6 +10,7 @@ import (
 	"errors"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 )
 
@@ -188,7 +189,7 @@ func StateFrom(values spec.Values) (state State, absent []uint32) {
 	return spec.StateFrom[State](Definition, values)
 }
 
-// AttributeValues implements spec.PatchValuer: the attributes p sets,
+// AttributeValues implements specserver.Patch: the attributes p sets,
 // by id, in their stored form — a list of a structure as its
 // spec.List — and nil for each id in Null.
 func (p Patch) AttributeValues() map[uint32]any {
@@ -233,12 +234,12 @@ func (p Patch) AttributeValues() map[uint32]any {
 }
 
 // Server is the typed MediaPlayback server over the cluster's server — the
-// generated spec.Server or a self-held one (Underlying) — with a typed
+// generated specserver.Server or a self-held one (Underlying) — with a typed
 // state, typed change reports, a write veto, typed command handlers and
 // typed events. It adds no behavior: each method reaches the server's
 // own. It is not a contract.ClusterServer: mount the underlying server,
 // not this one.
-type Server struct{ spec.Wrapper }
+type Server struct{ specserver.Wrapper }
 
 // Wrap returns srv as the typed server; nil for nil. A typed server is
 // no contract.ClusterServer, so it is never wrapped twice. Its
@@ -248,20 +249,20 @@ func Wrap(srv contract.ClusterServer) *Server { return WrapOn(srv, nil) }
 // WrapOn is Wrap with the queue the typed server's asynchronous
 // callbacks (OnChangedAsync) run on — a device's, which its typed
 // accessors pass; nil for a nil srv.
-func WrapOn(srv contract.ClusterServer, q spec.Queue) *Server {
+func WrapOn(srv contract.ClusterServer, q specserver.Queue) *Server {
 	if srv == nil {
 		return nil
 	}
-	return &Server{spec.NewWrapperOn(srv, q)}
+	return &Server{specserver.NewWrapperOn(srv, q)}
 }
 
 // Set applies p through the server's SetAttributes: every value is
-// checked, and all of them are stored or none; spec.ErrNotSettable for
+// checked, and all of them are stored or none; specserver.ErrNotSettable for
 // a server without one.
-func (s *Server) Set(p Patch) error { return spec.SetPatch(s.Underlying(), p) }
+func (s *Server) Set(p Patch) error { return specserver.SetPatch(s.Underlying(), p) }
 
 // Get returns the state, each attribute as the server reads it.
-func (s *Server) Get() State { return spec.StateOf[State](s.Underlying()) }
+func (s *Server) Get() State { return specserver.StateOf[State](s.Underlying()) }
 
 // OnChanged calls fn with the state and the change — the attributes
 // that changed and its origin (contract.Origin) — after each change the
@@ -269,16 +270,16 @@ func (s *Server) Get() State { return spec.StateOf[State](s.Underlying()) }
 // the write, command or Set that made it returns. It returns the
 // unsubscribe function.
 func (s *Server) OnChanged(fn func(state State, change contract.Change)) (unsubscribe func()) {
-	return spec.OnChangedOf(s.Underlying(), fn)
+	return specserver.OnChanged(s.Underlying(), fn)
 }
 
 // MarkChanged reports attributes the host computes on read (served from
-// a spec.Source, so no Set sees them change): the data version advances
-// and the change is reported (spec.Server.MarkChanged, which refuses an
+// a specserver.Source, so no Set sees them change): the data version advances
+// and the change is reported (specserver.Server.MarkChanged, which refuses an
 // empty list, an attribute not served and a changes-omitted or quieter
-// one); spec.ErrNoMarkChanged for a server that is no spec.ChangeMarker.
+// one); specserver.ErrNoMarkChanged for a server that is no specserver.ChangeMarker.
 func (s *Server) MarkChanged(attrIDs ...uint32) error {
-	return spec.MarkChangedOf(s.Underlying(), attrIDs...)
+	return specserver.MarkChanged(s.Underlying(), attrIDs...)
 }
 
 // OnChangedAsync is OnChanged with fn queued: the state and the change
@@ -288,156 +289,156 @@ func (s *Server) MarkChanged(attrIDs ...uint32) error {
 // device not added delivers nothing. It returns the unsubscribe
 // function.
 func (s *Server) OnChangedAsync(fn func(state State, change contract.Change)) (unsubscribe func()) {
-	return spec.OnChangedAsyncOf(s.Wrapper, fn)
+	return specserver.OnChangedAsync(s.Wrapper, fn)
 }
 
 // OnWrite installs fn as the host's veto of a controller's write
-// (spec.Server.SetBeforeWrite): next is the state with the written
+// (specserver.Server.SetBeforeWrite): next is the state with the written
 // value in place, attrID the attribute written. It runs behind the
 // server's own rules and its comparison with the held value, so a
 // write of the held value never reaches it. An error refuses the
 // write — with the IM status it carries, FAILURE otherwise — and nothing
 // is stored. nil removes the veto, never the server's own rule;
-// spec.ErrNoWriteVeto for a server that takes none. Declare.OnWrite is
+// specserver.ErrNoWriteVeto for a server that takes none. Declare.OnWrite is
 // the veto at construction; this setter changes it at run time.
 func (s *Server) OnWrite(fn func(ctx context.Context, next State, attrID uint32) error) error {
-	return spec.OnWriteOf(s.Underlying(), fn)
+	return specserver.OnWrite(s.Underlying(), fn)
 }
 
-// HandlePlay registers fn for the Play command (spec.CommandRegistrar); nil
+// HandlePlay registers fn for the Play command (specserver.CommandRegistrar); nil
 // hands the command back to the server — the generated server restores
 // the handler it was built with, a self-held one its own logic;
-// spec.ErrNoHandlers for a server that takes none. Declare.HandlePlay is
+// specserver.ErrNoHandlers for a server that takes none. Declare.HandlePlay is
 // the handler at construction; this setter changes it at run time.
 func (s *Server) HandlePlay(fn func(ctx context.Context, req PlayRequest) (PlaybackResponse, error)) error {
-	return spec.HandleOn(s.Underlying(), CmdPlay, fn)
+	return specserver.Handle(s.Underlying(), CmdPlay, fn)
 }
 
-// HandlePause registers fn for the Pause command (spec.CommandRegistrar); nil
+// HandlePause registers fn for the Pause command (specserver.CommandRegistrar); nil
 // hands the command back to the server — the generated server restores
 // the handler it was built with, a self-held one its own logic;
-// spec.ErrNoHandlers for a server that takes none. Declare.HandlePause is
+// specserver.ErrNoHandlers for a server that takes none. Declare.HandlePause is
 // the handler at construction; this setter changes it at run time.
 func (s *Server) HandlePause(fn func(ctx context.Context, req PauseRequest) (PlaybackResponse, error)) error {
-	return spec.HandleOn(s.Underlying(), CmdPause, fn)
+	return specserver.Handle(s.Underlying(), CmdPause, fn)
 }
 
-// HandleStop registers fn for the Stop command (spec.CommandRegistrar); nil
+// HandleStop registers fn for the Stop command (specserver.CommandRegistrar); nil
 // hands the command back to the server — the generated server restores
 // the handler it was built with, a self-held one its own logic;
-// spec.ErrNoHandlers for a server that takes none. Declare.HandleStop is
+// specserver.ErrNoHandlers for a server that takes none. Declare.HandleStop is
 // the handler at construction; this setter changes it at run time.
 func (s *Server) HandleStop(fn func(ctx context.Context, req StopRequest) (PlaybackResponse, error)) error {
-	return spec.HandleOn(s.Underlying(), CmdStop, fn)
+	return specserver.Handle(s.Underlying(), CmdStop, fn)
 }
 
-// HandleStartOver registers fn for the StartOver command (spec.CommandRegistrar); nil
+// HandleStartOver registers fn for the StartOver command (specserver.CommandRegistrar); nil
 // hands the command back to the server — the generated server restores
 // the handler it was built with, a self-held one its own logic;
-// spec.ErrNoHandlers for a server that takes none. Declare.HandleStartOver is
+// specserver.ErrNoHandlers for a server that takes none. Declare.HandleStartOver is
 // the handler at construction; this setter changes it at run time.
 func (s *Server) HandleStartOver(fn func(ctx context.Context, req StartOverRequest) (PlaybackResponse, error)) error {
-	return spec.HandleOn(s.Underlying(), CmdStartOver, fn)
+	return specserver.Handle(s.Underlying(), CmdStartOver, fn)
 }
 
-// HandlePrevious registers fn for the Previous command (spec.CommandRegistrar); nil
+// HandlePrevious registers fn for the Previous command (specserver.CommandRegistrar); nil
 // hands the command back to the server — the generated server restores
 // the handler it was built with, a self-held one its own logic;
-// spec.ErrNoHandlers for a server that takes none. Declare.HandlePrevious is
+// specserver.ErrNoHandlers for a server that takes none. Declare.HandlePrevious is
 // the handler at construction; this setter changes it at run time.
 func (s *Server) HandlePrevious(fn func(ctx context.Context, req PreviousRequest) (PlaybackResponse, error)) error {
-	return spec.HandleOn(s.Underlying(), CmdPrevious, fn)
+	return specserver.Handle(s.Underlying(), CmdPrevious, fn)
 }
 
-// HandleNext registers fn for the Next command (spec.CommandRegistrar); nil
+// HandleNext registers fn for the Next command (specserver.CommandRegistrar); nil
 // hands the command back to the server — the generated server restores
 // the handler it was built with, a self-held one its own logic;
-// spec.ErrNoHandlers for a server that takes none. Declare.HandleNext is
+// specserver.ErrNoHandlers for a server that takes none. Declare.HandleNext is
 // the handler at construction; this setter changes it at run time.
 func (s *Server) HandleNext(fn func(ctx context.Context, req NextRequest) (PlaybackResponse, error)) error {
-	return spec.HandleOn(s.Underlying(), CmdNext, fn)
+	return specserver.Handle(s.Underlying(), CmdNext, fn)
 }
 
-// HandleRewind registers fn for the Rewind command (spec.CommandRegistrar); nil
+// HandleRewind registers fn for the Rewind command (specserver.CommandRegistrar); nil
 // hands the command back to the server — the generated server restores
 // the handler it was built with, a self-held one its own logic;
-// spec.ErrNoHandlers for a server that takes none. Declare.HandleRewind is
+// specserver.ErrNoHandlers for a server that takes none. Declare.HandleRewind is
 // the handler at construction; this setter changes it at run time.
 func (s *Server) HandleRewind(fn func(ctx context.Context, req RewindRequest) (PlaybackResponse, error)) error {
-	return spec.HandleOn(s.Underlying(), CmdRewind, fn)
+	return specserver.Handle(s.Underlying(), CmdRewind, fn)
 }
 
-// HandleFastForward registers fn for the FastForward command (spec.CommandRegistrar); nil
+// HandleFastForward registers fn for the FastForward command (specserver.CommandRegistrar); nil
 // hands the command back to the server — the generated server restores
 // the handler it was built with, a self-held one its own logic;
-// spec.ErrNoHandlers for a server that takes none. Declare.HandleFastForward is
+// specserver.ErrNoHandlers for a server that takes none. Declare.HandleFastForward is
 // the handler at construction; this setter changes it at run time.
 func (s *Server) HandleFastForward(fn func(ctx context.Context, req FastForwardRequest) (PlaybackResponse, error)) error {
-	return spec.HandleOn(s.Underlying(), CmdFastForward, fn)
+	return specserver.Handle(s.Underlying(), CmdFastForward, fn)
 }
 
-// HandleSkipForward registers fn for the SkipForward command (spec.CommandRegistrar); nil
+// HandleSkipForward registers fn for the SkipForward command (specserver.CommandRegistrar); nil
 // hands the command back to the server — the generated server restores
 // the handler it was built with, a self-held one its own logic;
-// spec.ErrNoHandlers for a server that takes none. Declare.HandleSkipForward is
+// specserver.ErrNoHandlers for a server that takes none. Declare.HandleSkipForward is
 // the handler at construction; this setter changes it at run time.
 func (s *Server) HandleSkipForward(fn func(ctx context.Context, req SkipForwardRequest) (PlaybackResponse, error)) error {
-	return spec.HandleOn(s.Underlying(), CmdSkipForward, fn)
+	return specserver.Handle(s.Underlying(), CmdSkipForward, fn)
 }
 
-// HandleSkipBackward registers fn for the SkipBackward command (spec.CommandRegistrar); nil
+// HandleSkipBackward registers fn for the SkipBackward command (specserver.CommandRegistrar); nil
 // hands the command back to the server — the generated server restores
 // the handler it was built with, a self-held one its own logic;
-// spec.ErrNoHandlers for a server that takes none. Declare.HandleSkipBackward is
+// specserver.ErrNoHandlers for a server that takes none. Declare.HandleSkipBackward is
 // the handler at construction; this setter changes it at run time.
 func (s *Server) HandleSkipBackward(fn func(ctx context.Context, req SkipBackwardRequest) (PlaybackResponse, error)) error {
-	return spec.HandleOn(s.Underlying(), CmdSkipBackward, fn)
+	return specserver.Handle(s.Underlying(), CmdSkipBackward, fn)
 }
 
-// HandleSeek registers fn for the Seek command (spec.CommandRegistrar); nil
+// HandleSeek registers fn for the Seek command (specserver.CommandRegistrar); nil
 // hands the command back to the server — the generated server restores
 // the handler it was built with, a self-held one its own logic;
-// spec.ErrNoHandlers for a server that takes none. Declare.HandleSeek is
+// specserver.ErrNoHandlers for a server that takes none. Declare.HandleSeek is
 // the handler at construction; this setter changes it at run time.
 func (s *Server) HandleSeek(fn func(ctx context.Context, req SeekRequest) (PlaybackResponse, error)) error {
-	return spec.HandleOn(s.Underlying(), CmdSeek, fn)
+	return specserver.Handle(s.Underlying(), CmdSeek, fn)
 }
 
-// HandleActivateAudioTrack registers fn for the ActivateAudioTrack command (spec.CommandRegistrar); nil
+// HandleActivateAudioTrack registers fn for the ActivateAudioTrack command (specserver.CommandRegistrar); nil
 // hands the command back to the server — the generated server restores
 // the handler it was built with, a self-held one its own logic;
-// spec.ErrNoHandlers for a server that takes none. Declare.HandleActivateAudioTrack is
+// specserver.ErrNoHandlers for a server that takes none. Declare.HandleActivateAudioTrack is
 // the handler at construction; this setter changes it at run time.
 func (s *Server) HandleActivateAudioTrack(fn func(ctx context.Context, req ActivateAudioTrackRequest) (struct{}, error)) error {
-	return spec.HandleOn(s.Underlying(), CmdActivateAudioTrack, fn)
+	return specserver.Handle(s.Underlying(), CmdActivateAudioTrack, fn)
 }
 
-// HandleActivateTextTrack registers fn for the ActivateTextTrack command (spec.CommandRegistrar); nil
+// HandleActivateTextTrack registers fn for the ActivateTextTrack command (specserver.CommandRegistrar); nil
 // hands the command back to the server — the generated server restores
 // the handler it was built with, a self-held one its own logic;
-// spec.ErrNoHandlers for a server that takes none. Declare.HandleActivateTextTrack is
+// specserver.ErrNoHandlers for a server that takes none. Declare.HandleActivateTextTrack is
 // the handler at construction; this setter changes it at run time.
 func (s *Server) HandleActivateTextTrack(fn func(ctx context.Context, req ActivateTextTrackRequest) (struct{}, error)) error {
-	return spec.HandleOn(s.Underlying(), CmdActivateTextTrack, fn)
+	return specserver.Handle(s.Underlying(), CmdActivateTextTrack, fn)
 }
 
-// HandleDeactivateTextTrack registers fn for the DeactivateTextTrack command (spec.CommandRegistrar); nil
+// HandleDeactivateTextTrack registers fn for the DeactivateTextTrack command (specserver.CommandRegistrar); nil
 // hands the command back to the server — the generated server restores
 // the handler it was built with, a self-held one its own logic;
-// spec.ErrNoHandlers for a server that takes none. Declare.HandleDeactivateTextTrack is
+// specserver.ErrNoHandlers for a server that takes none. Declare.HandleDeactivateTextTrack is
 // the handler at construction; this setter changes it at run time.
 func (s *Server) HandleDeactivateTextTrack(fn func(ctx context.Context, req DeactivateTextTrackRequest) (struct{}, error)) error {
-	return spec.HandleOn(s.Underlying(), CmdDeactivateTextTrack, fn)
+	return specserver.Handle(s.Underlying(), CmdDeactivateTextTrack, fn)
 }
 
 // RecordStateChanged records the StateChanged event on the endpoint the server is mounted
-// on, through its EmitEvent (spec.EventEmitting):
-// spec.ErrNotMounted before the server knows its endpoint,
-// spec.ErrNoEvents for a server without EmitEvent.
+// on, through its EmitEvent (specserver.EventEmitting):
+// specserver.ErrNotMounted before the server knows its endpoint,
+// specserver.ErrNoEvents for a server without EmitEvent.
 func (s *Server) RecordStateChanged(data StateChangedEvent) error {
-	em, ok := s.Underlying().(spec.EventEmitting)
+	em, ok := s.Underlying().(specserver.EventEmitting)
 	if !ok {
-		return spec.ErrNoEvents
+		return specserver.ErrNoEvents
 	}
 	return em.EmitEvent(EventStateChanged, data)
 }
@@ -587,8 +588,8 @@ func (Declare) ClusterID() uint32 { return ClusterID }
 
 // ClusterDeclaration implements device.Declaration: the declaration in
 // the form the device kit applies it.
-func (d Declare) ClusterDeclaration() spec.ClusterDeclaration {
-	decl := spec.ClusterDeclaration{Cluster: ClusterID, Initial: d.Initial.AttributeValues(), Server: d.HostServer, Ports: d}
+func (d Declare) ClusterDeclaration() specserver.ClusterDeclaration {
+	decl := specserver.ClusterDeclaration{Cluster: ClusterID, Initial: d.Initial.AttributeValues(), Server: d.HostServer, Ports: d}
 	if d.OnWrite != nil {
 		decl.Attach = d.attach
 	}
@@ -665,49 +666,49 @@ func (d Declare) attach(srv contract.ClusterServer) error {
 	s := Wrap(srv)
 	var errs []error
 	if d.OnWrite != nil {
-		errs = append(errs, spec.HookError(Name, "OnWrite", s.OnWrite(d.OnWrite)))
+		errs = append(errs, specserver.HookError(Name, "OnWrite", s.OnWrite(d.OnWrite)))
 	}
 	if d.HandlePlay != nil {
-		errs = append(errs, spec.HookError(Name, "HandlePlay", s.HandlePlay(d.HandlePlay)))
+		errs = append(errs, specserver.HookError(Name, "HandlePlay", s.HandlePlay(d.HandlePlay)))
 	}
 	if d.HandlePause != nil {
-		errs = append(errs, spec.HookError(Name, "HandlePause", s.HandlePause(d.HandlePause)))
+		errs = append(errs, specserver.HookError(Name, "HandlePause", s.HandlePause(d.HandlePause)))
 	}
 	if d.HandleStop != nil {
-		errs = append(errs, spec.HookError(Name, "HandleStop", s.HandleStop(d.HandleStop)))
+		errs = append(errs, specserver.HookError(Name, "HandleStop", s.HandleStop(d.HandleStop)))
 	}
 	if d.HandleStartOver != nil {
-		errs = append(errs, spec.HookError(Name, "HandleStartOver", s.HandleStartOver(d.HandleStartOver)))
+		errs = append(errs, specserver.HookError(Name, "HandleStartOver", s.HandleStartOver(d.HandleStartOver)))
 	}
 	if d.HandlePrevious != nil {
-		errs = append(errs, spec.HookError(Name, "HandlePrevious", s.HandlePrevious(d.HandlePrevious)))
+		errs = append(errs, specserver.HookError(Name, "HandlePrevious", s.HandlePrevious(d.HandlePrevious)))
 	}
 	if d.HandleNext != nil {
-		errs = append(errs, spec.HookError(Name, "HandleNext", s.HandleNext(d.HandleNext)))
+		errs = append(errs, specserver.HookError(Name, "HandleNext", s.HandleNext(d.HandleNext)))
 	}
 	if d.HandleRewind != nil {
-		errs = append(errs, spec.HookError(Name, "HandleRewind", s.HandleRewind(d.HandleRewind)))
+		errs = append(errs, specserver.HookError(Name, "HandleRewind", s.HandleRewind(d.HandleRewind)))
 	}
 	if d.HandleFastForward != nil {
-		errs = append(errs, spec.HookError(Name, "HandleFastForward", s.HandleFastForward(d.HandleFastForward)))
+		errs = append(errs, specserver.HookError(Name, "HandleFastForward", s.HandleFastForward(d.HandleFastForward)))
 	}
 	if d.HandleSkipForward != nil {
-		errs = append(errs, spec.HookError(Name, "HandleSkipForward", s.HandleSkipForward(d.HandleSkipForward)))
+		errs = append(errs, specserver.HookError(Name, "HandleSkipForward", s.HandleSkipForward(d.HandleSkipForward)))
 	}
 	if d.HandleSkipBackward != nil {
-		errs = append(errs, spec.HookError(Name, "HandleSkipBackward", s.HandleSkipBackward(d.HandleSkipBackward)))
+		errs = append(errs, specserver.HookError(Name, "HandleSkipBackward", s.HandleSkipBackward(d.HandleSkipBackward)))
 	}
 	if d.HandleSeek != nil {
-		errs = append(errs, spec.HookError(Name, "HandleSeek", s.HandleSeek(d.HandleSeek)))
+		errs = append(errs, specserver.HookError(Name, "HandleSeek", s.HandleSeek(d.HandleSeek)))
 	}
 	if d.HandleActivateAudioTrack != nil {
-		errs = append(errs, spec.HookError(Name, "HandleActivateAudioTrack", s.HandleActivateAudioTrack(d.HandleActivateAudioTrack)))
+		errs = append(errs, specserver.HookError(Name, "HandleActivateAudioTrack", s.HandleActivateAudioTrack(d.HandleActivateAudioTrack)))
 	}
 	if d.HandleActivateTextTrack != nil {
-		errs = append(errs, spec.HookError(Name, "HandleActivateTextTrack", s.HandleActivateTextTrack(d.HandleActivateTextTrack)))
+		errs = append(errs, specserver.HookError(Name, "HandleActivateTextTrack", s.HandleActivateTextTrack(d.HandleActivateTextTrack)))
 	}
 	if d.HandleDeactivateTextTrack != nil {
-		errs = append(errs, spec.HookError(Name, "HandleDeactivateTextTrack", s.HandleDeactivateTextTrack(d.HandleDeactivateTextTrack)))
+		errs = append(errs, specserver.HookError(Name, "HandleDeactivateTextTrack", s.HandleDeactivateTextTrack(d.HandleDeactivateTextTrack)))
 	}
 	return errors.Join(errs...)
 }

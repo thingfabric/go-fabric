@@ -12,6 +12,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	fixedlabeldef "thingfabric.dev/go-fabric/cluster/spec/fixedlabel"
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -43,7 +44,7 @@ func TestParityMatterJS_FixedLabel(t *testing.T) {
 	}
 	// LabelStruct's Label and Value are "max 16".
 	for _, l := range []fixedlabeldef.LabelStruct{{Label: "seventeen-chars-x"}, {Value: "seventeen-chars-x"}} {
-		if _, err := NewFixedLabel([]fixedlabeldef.LabelStruct{l}); !errors.Is(err, spec.ErrInvalidValue) {
+		if _, err := NewFixedLabel([]fixedlabeldef.LabelStruct{l}); !errors.Is(err, specserver.ErrInvalidValue) {
 			t.Errorf("label %+v: %v", l, err)
 		}
 	}

@@ -85,6 +85,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec/rvccleanmode"
 	"thingfabric.dev/go-fabric/cluster/spec/rvcrunmode"
 	"thingfabric.dev/go-fabric/cluster/spec/waterheatermode"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	clusterwire "thingfabric.dev/go-fabric/cluster/wire"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
@@ -433,17 +434,17 @@ func checkDeviceEnergyManagement(modes []ModeOption) error {
 // Server implements [contract.ClusterServer] for one ModeBase derivation.
 //
 // Its state — SupportedModes and CurrentMode — is its own; the generated
-// store beside it ([spec.SelfHeld]) reads that state through a source and
+// store beside it ([specserver.SelfHeld]) reads that state through a source and
 // carries the typed server's command path: a ChangeToMode is admitted
 // against the definition with the state's values as peers, a host's
 // handler or the server's own logic runs, and the response is checked
-// ([spec.InvokeHeld], decision 154).
+// ([specserver.InvokeHeld], decision 154).
 type Server struct {
 	cluster.AttributeChanges
-	spec.SelfHeld
+	specserver.SelfHeld
 	k        kind
-	inst     *spec.Instance
-	srv      *spec.Server
+	inst     *specserver.Elements
+	srv      *specserver.Server
 	embedded cluster.DataVersionTracker
 	changer  ModeChanger
 	modes    []ModeOption
@@ -459,7 +460,7 @@ type Server struct {
 // modeSource answers the store's reads from the server's own state.
 type modeSource struct{ s *Server }
 
-// MatterAttribute implements [spec.Source].
+// MatterAttribute implements [specserver.Source].
 func (m modeSource) MatterAttribute(attrID uint32) (any, bool) {
 	switch attrID {
 	case AttrSupportedModes, AttrCurrentMode:
@@ -513,7 +514,7 @@ func NewDeviceEnergyManagementMode(cfg Config) (*Server, error) { return newServ
 
 func newServer(k kind, cfg Config) (*Server, error) {
 	// An undefined bit, or DEPONOFF — "X" in every derivation served here.
-	inst, err := spec.New(k.def, spec.Options{Features: uint32(cfg.Features)})
+	inst, err := specserver.NewElements(k.def, specserver.Selection{Features: uint32(cfg.Features)})
 	if err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrUnknownFeature, err)
 	}
@@ -533,15 +534,15 @@ func newServer(k kind, cfg Config) (*Server, error) {
 		modes[i] = ModeOption{Label: m.Label, Mode: m.Mode, Tags: slices.Clone(m.Tags)}
 	}
 	s := &Server{k: k, changer: cfg.Changer, modes: modes, current: cfg.CurrentMode}
-	sc := spec.ServerConfig{Source: modeSource{s}}
+	sc := specserver.Config{Source: modeSource{s}}
 	if accepts {
-		sc.Handlers = map[uint32]spec.CommandHandler{CmdChangeToMode: s.changeToMode}
+		sc.Handlers = map[uint32]specserver.CommandHandler{CmdChangeToMode: s.changeToMode}
 	}
-	srv, err := spec.NewServer(k.def, spec.Options{Features: uint32(cfg.Features)}, sc)
+	srv, err := specserver.New(k.def, specserver.Selection{Features: uint32(cfg.Features)}, sc)
 	if err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrUnknownFeature, err)
 	}
-	s.srv, s.inst, s.SelfHeld = srv, srv.Instance, spec.NewSelfHeld(srv)
+	s.srv, s.inst, s.SelfHeld = srv, srv.Elements, specserver.NewSelfHeld(srv)
 	// The mode servers' initialize: ModeUtils.assertMode(supportedModes,
 	// currentMode).
 	if !s.supports(cfg.CurrentMode) {
@@ -706,16 +707,16 @@ func (s *Server) MatterWriteChanged(ctx context.Context, attrID uint32, value an
 
 // MatterInvoke answers ChangeToMode with a ChangeToModeResponse where the
 // definition accepts it (MicrowaveOvenMode's does not): the request held
-// to the definition, then a host's handler ([spec.SelfHeld.Handle]) or
-// the server's own logic, the response checked ([spec.InvokeHeld]).
+// to the definition, then a host's handler ([specserver.SelfHeld.Handle]) or
+// the server's own logic, the response checked ([specserver.InvokeHeld]).
 func (s *Server) MatterInvoke(ctx context.Context, cmdID uint32, fields any) (any, error) {
-	return spec.InvokeHeld(ctx, &s.SelfHeld, cmdID, fields)
+	return specserver.InvokeHeld(ctx, &s.SelfHeld, cmdID, fields)
 }
 
-// changeToMode is the server's own ChangeToMode, which [spec.InvokeHeld]
-// runs when the host registered no handler with [spec.SelfHeld.Handle];
+// changeToMode is the server's own ChangeToMode, which [specserver.InvokeHeld]
+// runs when the host registered no handler with [specserver.SelfHeld.Handle];
 // the request's model check is the endpoint dispatcher's
-// ([spec.AdmitRequest]).
+// ([specserver.CheckRequest]).
 func (s *Server) changeToMode(ctx context.Context, fields any) (any, error) {
 	newMode, ok := changeToModeRequest(fields)
 	if !ok {
@@ -813,10 +814,10 @@ var newModeOf = []func(any) (uint8, bool){
 }
 
 // modeOf adapts one generated request type, by value or by pointer
-// ([spec.RequestOf]).
+// ([specserver.RequestOf]).
 func modeOf[T any](get func(T) uint8) func(any) (uint8, bool) {
 	return func(fields any) (uint8, bool) {
-		r, ok := spec.RequestOf[T](fields)
+		r, ok := specserver.RequestOf[T](fields)
 		if !ok {
 			return 0, false
 		}

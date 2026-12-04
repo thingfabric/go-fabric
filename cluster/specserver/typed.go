@@ -1,0 +1,250 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (C) 2026 SukramJ.
+
+package specserver
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"reflect"
+
+	"thingfabric.dev/go-fabric/cluster/spec"
+
+	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/im"
+)
+
+// The typed layer: script/clustergen generates, beside each cluster
+// definition, a typed server (<cluster>def.Server, server_gen.go) over any
+// contract.ClusterServer of the cluster — the generated [Server] or a
+// self-held one — with a typed State, a Patch, typed command handlers and
+// typed events. The helpers below are what that generated code calls; they
+// add no semantics: a value still passes the server's own SetAttributes,
+// MatterWrite, MatterInvoke and Emit as it does untyped.
+//
+// A generated State fills itself from the stored values
+// ([spec.StateReader]) and a generated Patch lists the values it sets
+// ([Patch]), each written per field by the generator: nothing here
+// walks a State or a Patch by reflection.
+
+// The optional interfaces a typed server reaches the server's own methods
+// through. [*Server] implements all four.
+type (
+	// AttributeSetter is a server the host sets attributes of, all or
+	// nothing ([Server.SetAttributes]).
+	AttributeSetter interface {
+		SetAttributes(values map[uint32]any) error
+	}
+	// CommandRegistrar is a server that takes command handlers. The
+	// host's handler is the whole command method: once registered, the
+	// server runs nothing of its own for the command — no gate, no scene
+	// invalidation, no transition — and holds only the handler's response
+	// to the definition (FAILURE on a broken one); a host that wants the
+	// server's logic with its own effect implements the server's port
+	// instead. A scene recall never reaches the handler: it goes to the
+	// server's logic. nil hands the command back, and a command the server
+	// does not accept is refused ([ErrNotAccepted]) — [Server.Handle],
+	// [HostHandlers].
+	CommandRegistrar interface {
+		Handle(cmdID uint32, fn CommandHandler) error
+	}
+	// EventEmitting is a server that emits its cluster's events on the
+	// endpoint it is mounted on ([Server.EmitEvent]): the call the
+	// generated typed server's Record<Event> makes.
+	EventEmitting interface {
+		EmitEvent(eventID uint32, data any) error
+	}
+	// BeforeWriteSetter is a server that takes the host's write veto
+	// ([Server.SetBeforeWrite]): consulted behind the server's own rules
+	// and its comparison with the held value, so a write of the held value
+	// never reaches it, and never replacing the server's own rule
+	// ([Config.WriteRule]).
+	BeforeWriteSetter interface {
+		SetBeforeWrite(fn func(ctx context.Context, attrID uint32, value any) error)
+	}
+)
+
+// The typed server's refusals for a server without the optional interface
+// an operation needs.
+var (
+	// ErrNotSettable: the server is no [AttributeSetter].
+	ErrNotSettable = errors.New("specserver: the server does not set attributes (no SetAttributes)")
+	// ErrNoHandlers: the server is no [CommandRegistrar].
+	ErrNoHandlers = errors.New("specserver: the server takes no command handlers (no Handle)")
+	// ErrNoEvents: the server is no [EventEmitting].
+	ErrNoEvents = errors.New("specserver: the server emits no events (no Emit)")
+	// ErrNoWriteVeto: the server is no [BeforeWriteSetter].
+	ErrNoWriteVeto = errors.New("specserver: the server takes no write veto (no SetBeforeWrite)")
+)
+
+// Patch is a generated Patch: AttributeValues returns the
+// attributes it sets in their stored form, generated per cluster
+// (script/clustergen), so a list of a structure is its [spec.List].
+type Patch interface {
+	AttributeValues() map[uint32]any
+}
+
+// SetPatch sets the attributes a generated Patch sets
+// ([Patch.AttributeValues]) on srv, all or nothing as its
+// SetAttributes sets them; [ErrNotSettable] for a server that is no
+// [AttributeSetter].
+func SetPatch(srv contract.ClusterServer, patch Patch) error {
+	setter, ok := srv.(AttributeSetter)
+	if !ok {
+		return fmt.Errorf("%w: %T", ErrNotSettable, srv)
+	}
+	return setter.SetAttributes(patch.AttributeValues())
+}
+
+// StateOf returns the generated State S of srv: each field the value srv
+// reads for its attribute (MatterRead), converted to the field's type
+// ([spec.StateReader]). An attribute srv does not answer, or answers with a
+// value the field's type cannot hold, leaves the field at its zero value.
+func StateOf[S any, P interface {
+	*S
+	spec.StateReader
+}](srv contract.ClusterServer) S {
+	var st S
+	P(&st).FromAttributeValues(srv.MatterRead)
+	return st
+}
+
+// stateWith reads S from srv with value in place of attrID's.
+func stateWith[S any, P interface {
+	*S
+	spec.StateReader
+}](srv contract.ClusterServer, attrID uint32, value any) S {
+	var st S
+	P(&st).FromAttributeValues(func(id uint32) (any, bool) {
+		if id == attrID {
+			return value, true
+		}
+		return srv.MatterRead(id)
+	})
+	return st
+}
+
+// OnChanged calls fn with the State S of srv and the change after every
+// change srv reports, on the goroutine that made it and before the
+// operation that made it returns: through its
+// [contract.AttributeChangeNotifier] as it reports it, or through its
+// [contract.ChangeNotifier] with every attribute it reports and
+// [contract.OriginUnknown] — the switch of device.Device.OnChanged. It returns the unsubscribe function; a server
+// that notifies nothing never calls fn.
+func OnChanged[S any, P interface {
+	*S
+	spec.StateReader
+}](srv contract.ClusterServer, fn func(state S, change contract.Change)) (unsubscribe func()) {
+	if fn == nil {
+		return func() {}
+	}
+	return Changes(srv, func(c contract.Change) { fn(StateOf[S, P](srv), c) })
+}
+
+// Changes calls fn with every change srv reports, inline: through its
+// [contract.AttributeChangeNotifier] as it reports it, or through its
+// [contract.ChangeNotifier] with every attribute it reports and
+// [contract.OriginUnknown]. It returns the unsubscribe
+// function; a server that notifies nothing never calls fn.
+func Changes(srv contract.ClusterServer, fn func(contract.Change)) (unsubscribe func()) {
+	switch n := srv.(type) {
+	case contract.AttributeChangeNotifier:
+		return n.OnAttributeChange(fn)
+	case contract.ChangeNotifier:
+		return n.OnMatterValueChanged(func() {
+			fn(contract.Change{Attributes: srv.MatterReportable(), Origin: contract.OriginUnknown})
+		})
+	default:
+		return func() {}
+	}
+}
+
+// OnChangedAsync is [OnChanged] with fn queued on w's queue: the state
+// is read and the change taken when the server reports it, and fn runs
+// later, one call after the other, on the queue's goroutine. A wrapper
+// without a queue ([NewWrapper]) delivers nothing — as a device that is
+// not added delivers nothing (by_design
+// BD-Matter-AsyncCallbacks-OnlyWhileAdded). It returns the unsubscribe
+// function.
+func OnChangedAsync[S any, P interface {
+	*S
+	spec.StateReader
+}](w Wrapper, fn func(state S, change contract.Change)) (unsubscribe func()) {
+	if w.queue == nil || fn == nil {
+		return func() {}
+	}
+	q := w.queue
+	return OnChanged[S, P](w.srv, func(state S, change contract.Change) {
+		q.Enqueue(func() { fn(state, change) })
+	})
+}
+
+// OnWrite installs a typed write veto on srv ([Server.SetBeforeWrite]):
+// fn receives the State S of srv with the written value in place of the
+// attribute's, and the attribute id; nil removes the veto. The server's own
+// rule ([Config.WriteRule]) stays in place either way.
+// [ErrNoWriteVeto] for a server that is no [BeforeWriteSetter].
+func OnWrite[S any, P interface {
+	*S
+	spec.StateReader
+}](srv contract.ClusterServer, fn func(ctx context.Context, next S, attrID uint32) error) error {
+	setter, ok := srv.(BeforeWriteSetter)
+	if !ok {
+		return fmt.Errorf("%w: %T", ErrNoWriteVeto, srv)
+	}
+	if fn == nil {
+		setter.SetBeforeWrite(nil)
+		return nil
+	}
+	setter.SetBeforeWrite(func(ctx context.Context, attrID uint32, value any) error {
+		return fn(ctx, stateWith[S, P](srv, attrID, value), attrID)
+	})
+	return nil
+}
+
+// Handle registers a typed handler for the request command cmdID on srv
+// ([HandlerOf]), replacing the server's own handling of it; nil hands the
+// command back to the server. [ErrNoHandlers] for a server that is no
+// [CommandRegistrar], the server's refusal ([ErrNotAccepted]) for a
+// command it does not accept.
+func Handle[Req, Resp any](srv contract.ClusterServer, cmdID uint32, fn func(ctx context.Context, req Req) (Resp, error)) error {
+	reg, ok := srv.(CommandRegistrar)
+	if !ok {
+		return fmt.Errorf("%w: %T", ErrNoHandlers, srv)
+	}
+	return reg.Handle(cmdID, HandlerOf(fn))
+}
+
+// HandlerOf adapts a typed command handler to [CommandHandler]: the
+// decoded request payload is asserted to Req (a payload of another type is
+// INVALID_COMMAND), and a response of type struct{} — a status-only
+// command — answers no payload. nil adapts to nil.
+func HandlerOf[Req, Resp any](fn func(ctx context.Context, req Req) (Resp, error)) CommandHandler {
+	if fn == nil {
+		return nil
+	}
+	return func(ctx context.Context, fields any) (any, error) {
+		req, ok := fields.(Req)
+		if !ok {
+			if p, isPtr := fields.(*Req); isPtr && p != nil {
+				req, ok = *p, true
+			} else if fields == nil && emptyStruct(reflect.TypeFor[Req]()) {
+				ok = true
+			}
+		}
+		if !ok {
+			return nil, spec.Errorf(im.StatusInvalidCommand, "specserver: request payload %T, want %T", fields, req)
+		}
+		resp, err := fn(ctx, req)
+		if err != nil {
+			return nil, err
+		}
+		if _, status := any(resp).(struct{}); status {
+			return nil, nil
+		}
+		return resp, nil
+	}
+}
+
+func emptyStruct(t reflect.Type) bool { return t.Kind() == reflect.Struct && t.NumField() == 0 }

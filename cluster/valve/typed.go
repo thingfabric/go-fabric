@@ -7,36 +7,38 @@ import (
 	"context"
 	"fmt"
 
-	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 )
 
-// The typed server's optional interfaces: Handle ([spec.SelfHeld]), the
-// events ([spec.Events]) and SetBeforeWrite ([spec.WriteVeto]). The state is
+// The typed server's optional interfaces: Handle ([specserver.SelfHeld]), the
+// events ([specserver.Events]) and SetBeforeWrite ([specserver.WriteVeto]). The state is
 // the host's StateSource: the host moves the valve there and tells the
 // bridge through the source's contract.ChangeNotifier, so SetAttributes
 // refuses every value.
 var (
-	_ spec.AttributeSetter   = (*Server)(nil)
-	_ spec.CommandRegistrar  = (*Server)(nil)
-	_ spec.EventEmitting     = (*Server)(nil)
-	_ spec.BeforeWriteSetter = (*Server)(nil)
+	_ specserver.AttributeSetter   = (*Server)(nil)
+	_ specserver.CommandRegistrar  = (*Server)(nil)
+	_ specserver.EventEmitting     = (*Server)(nil)
+	_ specserver.BeforeWriteSetter = (*Server)(nil)
 )
 
-// SetAttributes implements [spec.AttributeSetter]: every attribute is the
-// StateSource's ([spec.ErrNotHeld]).
+// SetAttributes implements [specserver.AttributeSetter]: every attribute is the
+// StateSource's ([specserver.ErrNotHeld]).
 func (*Server) SetAttributes(values map[uint32]any) error {
 	for id := range values {
-		return fmt.Errorf("%w: valve: attribute 0x%04X is the StateSource's", spec.ErrNotHeld, id)
+		return fmt.Errorf("%w: valve: attribute 0x%04X is the StateSource's", specserver.ErrNotHeld, id)
 	}
 	return nil
 }
 
-// Handle implements [spec.CommandRegistrar] ([spec.SelfHeld.Handle]).
-func (s *Server) Handle(cmdID uint32, fn spec.CommandHandler) error { return s.held.Handle(cmdID, fn) }
+// Handle implements [specserver.CommandRegistrar] ([specserver.SelfHeld.Handle]).
+func (s *Server) Handle(cmdID uint32, fn specserver.CommandHandler) error {
+	return s.held.Handle(cmdID, fn)
+}
 
 // EmitEvent emits eventID on the endpoint the server is mounted on
-// ([spec.Events.EmitEvent]) — the call the typed Record<Event> makes.
+// ([specserver.Events.EmitEvent]) — the call the typed Record<Event> makes.
 func (s *Server) EmitEvent(eventID uint32, data any) error {
 	return s.events.EmitEvent(s.inst, eventID, data)
 }
@@ -51,7 +53,7 @@ func (s *Server) SetMatterEventEmitter(emitter contract.EventEmitter) {
 	s.events.SetEmitter(emitter)
 }
 
-// SetBeforeWrite implements [spec.BeforeWriteSetter]: the veto of a
+// SetBeforeWrite implements [specserver.BeforeWriteSetter]: the veto of a
 // controller's DefaultOpenDuration write, before the StateSource takes it.
 func (s *Server) SetBeforeWrite(fn func(ctx context.Context, attrID uint32, value any) error) {
 	s.veto.Set(fn)

@@ -9,6 +9,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/media"
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 )
 
 // TestConstructorsRefuseAnUndefinedSelection: every media server whose
@@ -26,11 +27,11 @@ func TestConstructorsRefuseAnUndefinedSelection(t *testing.T) {
 		"AccountLogin": {func() error {
 			_, err := media.NewAccountLogin(media.AccountLoginConfig{Port: &login{}, Events: unknown})
 			return err
-		}, spec.ErrUnknownElement},
+		}, specserver.ErrUnknownElement},
 		"AppBasic": {func() error {
 			_, err := media.NewAppBasic(media.AppBasicConfig{Attributes: unknown})
 			return err
-		}, spec.ErrUnknownElement},
+		}, specserver.ErrUnknownElement},
 		"AppLauncher": {func() error {
 			_, err := media.NewAppLauncher(media.AppLauncherConfig{Port: &platform{}, Features: bit})
 			return err
@@ -66,11 +67,11 @@ func TestConstructorsRefuseAnUndefinedSelection(t *testing.T) {
 		"Targets": {func() error {
 			_, err := media.NewTargets(media.TargetsConfig{Port: targets{}, Attributes: unknown})
 			return err
-		}, spec.ErrUnknownElement},
+		}, specserver.ErrUnknownElement},
 		"WakeOnLan": {func() error {
 			_, err := media.NewWakeOnLan(media.WakeOnLanConfig{Attributes: unknown})
 			return err
-		}, spec.ErrUnknownElement},
+		}, specserver.ErrUnknownElement},
 	} {
 		if err := c.build(); !errors.Is(err, c.want) {
 			t.Errorf("%s: err = %v, want %v", name, err, c.want)

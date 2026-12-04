@@ -10,6 +10,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	tbrm "thingfabric.dev/go-fabric/cluster/spec/threadborderroutermanagement"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/cluster/threadbr"
 	"thingfabric.dev/go-fabric/im"
 )
@@ -185,7 +186,7 @@ func TestManagementRefresh(t *testing.T) {
 		t.Errorf("Refresh with a short agent id = %v", err)
 	}
 	br.set(func(f *fakeBorderRouter) { f.name = "" })
-	if err := s.Refresh(context.Background()); !errors.Is(err, spec.ErrInvalidValue) {
+	if err := s.Refresh(context.Background()); !errors.Is(err, specserver.ErrInvalidValue) {
 		t.Errorf("Refresh with an empty name = %v, want the model's 1 to 63", err)
 	}
 }
@@ -228,13 +229,13 @@ func TestManagementAttachFailSafeAndSet(t *testing.T) {
 	if err := s.SetAttributes(map[uint32]any{tbrm.AttrBorderRouterName: "MockBR"}); err != nil {
 		t.Errorf("Set of the served name = %v", err)
 	}
-	if err := s.SetAttributes(map[uint32]any{tbrm.AttrBorderRouterName: "Other"}); !errors.Is(err, spec.ErrNotHeld) {
+	if err := s.SetAttributes(map[uint32]any{tbrm.AttrBorderRouterName: "Other"}); !errors.Is(err, specserver.ErrNotHeld) {
 		t.Errorf("Set of another name = %v, want ErrNotHeld", err)
 	}
-	if err := s.SetAttributes(map[uint32]any{tbrm.AttrBorderAgentId: []byte{1}}); !errors.Is(err, spec.ErrNotHeld) {
+	if err := s.SetAttributes(map[uint32]any{tbrm.AttrBorderAgentId: []byte{1}}); !errors.Is(err, specserver.ErrNotHeld) {
 		t.Errorf("Set of another agent id = %v, want ErrNotHeld", err)
 	}
-	if err := s.SetAttributes(map[uint32]any{tbrm.AttrThreadVersion: []byte{1}}); !errors.Is(err, spec.ErrNotHeld) {
+	if err := s.SetAttributes(map[uint32]any{tbrm.AttrThreadVersion: []byte{1}}); !errors.Is(err, specserver.ErrNotHeld) {
 		t.Errorf("Set of bytes for a number = %v, want ErrNotHeld", err)
 	}
 	if err := s.MatterWrite(context.Background(), tbrm.AttrBorderRouterName, "x"); statusOf(err) != im.StatusUnsupportedWrite {

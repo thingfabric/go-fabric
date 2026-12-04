@@ -33,6 +33,7 @@ import (
 	pumpdef "thingfabric.dev/go-fabric/cluster/spec/pumpconfigurationandcontrol"
 	swdef "thingfabric.dev/go-fabric/cluster/spec/switchcluster"
 	wcdef "thingfabric.dev/go-fabric/cluster/spec/windowcovering"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	switchserver "thingfabric.dev/go-fabric/cluster/switch"
 	"thingfabric.dev/go-fabric/cluster/thermo"
 	"thingfabric.dev/go-fabric/contract"
@@ -57,8 +58,8 @@ func TestSelfHeldDefaults(t *testing.T) {
 		{0x0750, func() (*Device, error) { return newWith(BridgedNodeType(), testOptions("eco"), withOptional(0x0750)) }, (*core.EcosystemInformation)(nil)},
 		// The Base device type's optional clusters, on a type that does not
 		// list them (base.go).
-		{0x0040, func() (*Device, error) { return newWith(OnOffLightType(), testOptions("fl"), withOptional(0x0040)) }, (*spec.Server)(nil)},
-		{0x0041, func() (*Device, error) { return newWith(OnOffLightType(), testOptions("ul"), withOptional(0x0041)) }, (*spec.Server)(nil)},
+		{0x0040, func() (*Device, error) { return newWith(OnOffLightType(), testOptions("fl"), withOptional(0x0040)) }, (*specserver.Server)(nil)},
+		{0x0041, func() (*Device, error) { return newWith(OnOffLightType(), testOptions("ul"), withOptional(0x0041)) }, (*specserver.Server)(nil)},
 		{0x003B, func() (*Device, error) {
 			return newWith(GenericSwitchType(), testOptions("sw"), withFeatures(0x003B, uint32(swdef.FeatureMomentarySwitch)))
 		}, (*switchserver.Server)(nil)},
@@ -110,7 +111,7 @@ func TestSelfHeldDefaults(t *testing.T) {
 			}
 			fm, _ := srv.MatterRead(spec.AttrFeatureMap)
 			features, _ := fm.(uint32)
-			inst, err := spec.New(def, spec.Options{Features: features})
+			inst, err := specserver.NewElements(def, specserver.Selection{Features: features})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -173,7 +174,7 @@ func TestADefaultSelectionKeepsTheGeneratedServer(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, ok := d.Server(pumpdef.ClusterID).(*spec.Server); !ok {
+	if _, ok := d.Server(pumpdef.ClusterID).(*specserver.Server); !ok {
 		t.Errorf("a Pump without its port mounts %T, want the generated server", d.Server(pumpdef.ClusterID))
 	}
 	out := logs.String()

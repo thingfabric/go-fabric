@@ -7,6 +7,7 @@ import (
 	"bytes"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -17,7 +18,7 @@ import (
 // so TC-IDM-2.1 step 21 finds a manufacturer-specific cluster. It is CHIP's
 // own test cluster and in no Matter specification, so it is stated here by
 // hand through cluster/spec ([spec.Register], a vendor-prefixed id) and not
-// in the schema snapshot; the server is [spec.NewServer]'s, which stores
+// in the schema snapshot; the server is [specserver.New]'s, which stores
 // what a write carries, as matter.js's does.
 //
 // Mirrors matter.js support/chip-testing/src/cert/unit-testing-cluster.ts:63-107
@@ -143,7 +144,7 @@ func unitTestingCluster() *spec.Cluster {
 // Initial: a definition's Default renders a number only as a float64 and
 // no octet string or list at all (cluster/spec defaultOf), and an
 // attribute without a value is absent from reads and subscriptions.
-func newUnitTesting() (*spec.Server, error) {
+func newUnitTesting() (*specserver.Server, error) {
 	spec.Register(unitTestingDefinition)
 	zero8, no, empty, none := uint8(0), false, []byte{}, ""
 	g, h := float32(0), float64(0)
@@ -151,7 +152,7 @@ func newUnitTesting() (*spec.Server, error) {
 	for i := range entries {
 		entries[i] = unitTestingLongOctetStringEntry
 	}
-	return spec.NewServer(unitTestingDefinition, spec.Options{}, spec.ServerConfig{Initial: map[uint32]any{
+	return specserver.New(unitTestingDefinition, specserver.Selection{}, specserver.Config{Initial: map[uint32]any{
 		unitTestingAttrFloatSingle: float32(0),
 		unitTestingAttrOctetString: []byte{},
 		unitTestingAttrStructAttr: unitTestingSimpleStruct{

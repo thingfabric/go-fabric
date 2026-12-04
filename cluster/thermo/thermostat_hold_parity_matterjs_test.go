@@ -25,6 +25,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	tdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/cluster/thermo"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
@@ -132,14 +133,14 @@ func TestNewRefusesAnInitialHoldOutsideItsType(t *testing.T) {
 	cfg := thermo.DefaultThermostatConfig()
 	bad := uint8(2)
 	cfg.TemperatureSetpointHold = &bad
-	if _, err := thermo.New(cfg); !errors.Is(err, spec.ErrInvalidValue) {
-		t.Errorf("hold 2: %v, want spec.ErrInvalidValue", err)
+	if _, err := thermo.New(cfg); !errors.Is(err, specserver.ErrInvalidValue) {
+		t.Errorf("hold 2: %v, want specserver.ErrInvalidValue", err)
 	}
 	cfg = thermo.DefaultThermostatConfig()
 	reserved := uint16(1 << 7)
 	cfg.ThermostatRunningState = &reserved
-	if _, err := thermo.New(cfg); !errors.Is(err, spec.ErrInvalidValue) {
-		t.Errorf("running state 0x0080: %v, want spec.ErrInvalidValue", err)
+	if _, err := thermo.New(cfg); !errors.Is(err, specserver.ErrInvalidValue) {
+		t.Errorf("running state 0x0080: %v, want specserver.ErrInvalidValue", err)
 	}
 }
 

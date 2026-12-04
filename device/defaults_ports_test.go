@@ -11,7 +11,6 @@ import (
 	"thingfabric.dev/go-fabric/cluster/fan"
 	"thingfabric.dev/go-fabric/cluster/modebase"
 	"thingfabric.dev/go-fabric/cluster/opstate"
-	"thingfabric.dev/go-fabric/cluster/spec"
 	demdef "thingfabric.dev/go-fabric/cluster/spec/deviceenergymanagement"
 	demmdef "thingfabric.dev/go-fabric/cluster/spec/deviceenergymanagementmode"
 	dwmdef "thingfabric.dev/go-fabric/cluster/spec/dishwashermode"
@@ -26,6 +25,7 @@ import (
 	rvcopdef "thingfabric.dev/go-fabric/cluster/spec/rvcoperationalstate"
 	rvcrdef "thingfabric.dev/go-fabric/cluster/spec/rvcrunmode"
 	whmdef "thingfabric.dev/go-fabric/cluster/spec/waterheatermode"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 )
 
 // fakeFan is a fan host port in the generated types.
@@ -219,7 +219,7 @@ func TestPortServersNeedTheirPort(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, ok := d.Server(fandef.ClusterID).(*spec.Server); !ok {
+	if _, ok := d.Server(fandef.ClusterID).(*specserver.Server); !ok {
 		t.Errorf("Fan without a StateSource mounts %T, want the generated server", d.Server(fandef.ClusterID))
 	}
 	_, err = selfHeldDefaults[lwmdef.ClusterID](defaultBuild{def: lwmdef.Definition, sibling: noSiblings})

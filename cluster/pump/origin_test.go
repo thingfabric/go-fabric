@@ -9,8 +9,8 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/pump"
-	"thingfabric.dev/go-fabric/cluster/spec"
 	pumpdef "thingfabric.dev/go-fabric/cluster/spec/pumpconfigurationandcontrol"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 )
 
 // TestPumpOrigins is the origin audit of the pull PumpConfigurationAndControl
@@ -28,7 +28,7 @@ func TestPumpOrigins(t *testing.T) {
 	srv := newFull(t, d)
 
 	mode := pumpdef.OperationModeMaximum
-	if err := pumpdef.Wrap(srv).Set(pumpdef.Patch{OperationMode: &mode}); !errors.Is(err, spec.ErrNotHeld) {
+	if err := pumpdef.Wrap(srv).Set(pumpdef.Patch{OperationMode: &mode}); !errors.Is(err, specserver.ErrNotHeld) {
 		t.Errorf("host set: %v, want ErrNotHeld", err)
 	}
 	if err := srv.MatterWrite(ctx, pump.AttrOperationMode, uint64(pump.OperationMaximum)); err != nil || d.st.OperationMode != pump.OperationMaximum {

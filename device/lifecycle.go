@@ -9,7 +9,7 @@ import (
 	"fmt"
 	"sync"
 
-	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/internal/deviceseam"
@@ -417,7 +417,7 @@ func (d *Device) OnChanged(clusterID uint32, fn func(change contract.Change)) (u
 	if srv == nil || fn == nil {
 		return func() {}
 	}
-	return spec.ChangesOf(srv, fn)
+	return specserver.Changes(srv, fn)
 }
 
 // OnChangedAsync is [Device.OnChanged] with fn queued on the device's

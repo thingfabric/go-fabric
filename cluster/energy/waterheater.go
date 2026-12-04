@@ -9,8 +9,8 @@ import (
 	"fmt"
 	"sync"
 
-	"thingfabric.dev/go-fabric/cluster/spec"
 	whm "thingfabric.dev/go-fabric/cluster/spec/waterheatermanagement"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
 )
@@ -101,14 +101,14 @@ var (
 // WaterHeaterManagementServer implements [contract.ClusterServer] for
 // WaterHeaterManagement. Reads, the data version, the change
 // notifications and the event priorities are the generated server's; the
-// lists, globals and privileges its embedded [spec.Instance]'s. What stays
+// lists, globals and privileges its embedded [specserver.Elements]'s. What stays
 // here is chip's Boost field validation and the BoostState transitions
 // with their events.
 type WaterHeaterManagementServer struct {
-	*spec.Instance
-	spec.SelfHeld
+	*specserver.Elements
+	specserver.SelfHeld
 
-	srv     *spec.Server
+	srv     *specserver.Server
 	booster Booster
 
 	// op serialises Boost and CancelBoost, their host calls included, so
@@ -143,15 +143,15 @@ func NewWaterHeaterManagement(cfg WaterHeaterConfig) (*WaterHeaterManagementServ
 		return nil, ErrNoBooster
 	}
 	s := &WaterHeaterManagementServer{booster: cfg.Booster, op: make(chan struct{}, 1)}
-	handlers := map[uint32]spec.CommandHandler{
+	handlers := map[uint32]specserver.CommandHandler{
 		whm.CmdBoost:       s.boost,
 		whm.CmdCancelBoost: s.cancelBoost,
 	}
-	srv, err := spec.NewServer(whm.Definition, spec.Options{Features: uint32(cfg.Features)}, spec.ServerConfig{Handlers: handlers})
+	srv, err := specserver.New(whm.Definition, specserver.Selection{Features: uint32(cfg.Features)}, specserver.Config{Handlers: handlers})
 	if err != nil {
 		return nil, fmt.Errorf("energy: %w", err)
 	}
-	s.Instance, s.srv, s.SelfHeld = srv.Instance, srv, spec.NewSelfHeld(srv)
+	s.Elements, s.srv, s.SelfHeld = srv.Elements, srv, specserver.NewSelfHeld(srv)
 	values := s.stateValues(cfg.Initial)
 	values[whm.AttrHeaterTypes] = cfg.HeaterTypes
 	values[whm.AttrBoostState] = BoostStateInactive
@@ -270,9 +270,9 @@ func (s *WaterHeaterManagementServer) transitionLocked(origin contract.Origin, s
 	if err := s.srv.SetAttributesFrom(origin, map[uint32]any{whm.AttrBoostState: state}); err != nil {
 		return fmt.Errorf("energy: BoostState: %w", err)
 	}
-	// A server not in the topology (spec.ErrNotMounted) has no event log
+	// A server not in the topology (specserver.ErrNotMounted) has no event log
 	// to record in: the state change stands, the event is dropped.
-	if err := s.srv.EmitEvent(eventID, data); err != nil && !errors.Is(err, spec.ErrNotMounted) {
+	if err := s.srv.EmitEvent(eventID, data); err != nil && !errors.Is(err, specserver.ErrNotMounted) {
 		return fmt.Errorf("energy: %w", err)
 	}
 	return nil
@@ -396,17 +396,17 @@ func (s *WaterHeaterManagementServer) MatterWriteChanged(ctx context.Context, at
 }
 
 // MatterInvoke dispatches Boost and CancelBoost: the host's handler where
-// it registered one ([spec.SelfHeld]), the server's own otherwise.
+// it registered one ([specserver.SelfHeld]), the server's own otherwise.
 func (s *WaterHeaterManagementServer) MatterInvoke(ctx context.Context, cmdID uint32, fields any) (any, error) {
-	return spec.InvokeHeld(ctx, &s.SelfHeld, cmdID, fields)
+	return specserver.InvokeHeld(ctx, &s.SelfHeld, cmdID, fields)
 }
 
-// SetAttributes implements [spec.AttributeSetter]: the device's own
+// SetAttributes implements [specserver.AttributeSetter]: the device's own
 // report, all or nothing, through [WaterHeaterManagementServer.set] —
 // HeatDemand inside HeaterTypes, the tank values in range. BoostState
 // Inactive ends a running boost ([WaterHeaterManagementServer.EndBoost],
 // the BoostEnded event); a boost starts only with the Boost command, and
-// HeaterTypes is the configuration's ([spec.ErrNotHeld]).
+// HeaterTypes is the configuration's ([specserver.ErrNotHeld]).
 func (s *WaterHeaterManagementServer) SetAttributes(values map[uint32]any) error {
 	state := map[uint32]any{}
 	end := false
@@ -418,11 +418,11 @@ func (s *WaterHeaterManagementServer) SetAttributes(values map[uint32]any) error
 				return err
 			}
 			if n, _ := c.(uint8); BoostState(n) != BoostStateInactive {
-				return fmt.Errorf("%w: energy: a boost starts with the Boost command", spec.ErrNotHeld)
+				return fmt.Errorf("%w: energy: a boost starts with the Boost command", specserver.ErrNotHeld)
 			}
 			end = true
 		case whm.AttrHeaterTypes:
-			return fmt.Errorf("%w: energy: HeaterTypes is the configuration's", spec.ErrNotHeld)
+			return fmt.Errorf("%w: energy: HeaterTypes is the configuration's", specserver.ErrNotHeld)
 		default:
 			c, err := s.CheckSet(id, v, nil)
 			if err != nil {

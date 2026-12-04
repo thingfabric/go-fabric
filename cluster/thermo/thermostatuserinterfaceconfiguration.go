@@ -14,13 +14,14 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	tsuic "thingfabric.dev/go-fabric/cluster/spec/thermostatuserinterfaceconfiguration"
 	unitdef "thingfabric.dev/go-fabric/cluster/spec/unitlocalization"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
 )
 
 // ThermostatUserInterfaceConfiguration (0x0204) is built on its generated
 // definition (cluster/spec/thermostatuserinterfaceconfiguration; ADR
-// 0013) and served by the generated default server ([spec.Server], ADR
+// 0013) and served by the generated default server ([specserver.Server], ADR
 // 0017): the ids, the enums, the attribute list, ClusterRevision, the
 // privileges (TemperatureDisplayMode RW VO, KeypadLockout and
 // ScheduleProgrammingVisibility RW VM) and the write answers all come
@@ -73,7 +74,7 @@ type ThermostatUIConfig struct {
 	// Fahrenheit at construction, the display mode starts at Fahrenheit.
 	// Mirrors matter.js
 	// ThermostatUserInterfaceConfigurationServer.ts:18-27.
-	UnitLocalization *spec.Server
+	UnitLocalization *specserver.Server
 	// ScheduleProgrammingVisibility, when set, serves the optional
 	// attribute with this initial value; nil leaves it out.
 	ScheduleProgrammingVisibility *ScheduleProgrammingVisibility
@@ -91,7 +92,7 @@ type ThermostatUIConfig struct {
 	// Sink, optional, is told about every controller write the
 	// definition admits, before it is stored (the host persists the
 	// setting); an error refuses the write.
-	Sink spec.Sink
+	Sink specserver.Sink
 }
 
 // SettingStore is the settings table KeypadLockout persists in:
@@ -105,7 +106,7 @@ const DefaultKeypadLockoutSetting = "thermostat_user_interface_configuration.key
 // ThermostatUIServer is the ThermostatUserInterfaceConfiguration server:
 // the generated default server with matter.js's initial values.
 type ThermostatUIServer struct {
-	*spec.Server
+	*specserver.Server
 	keypad *keypadSaves
 }
 
@@ -138,7 +139,7 @@ func (k *keypadSaves) save(ctx context.Context, v any) error {
 // server stores it, after the host's Sink consented; a failed save
 // refuses the write, as a failed commit refuses it in matter.js.
 type persistingSink struct {
-	next   spec.Sink
+	next   specserver.Sink
 	keypad *keypadSaves
 }
 
@@ -199,7 +200,7 @@ func NewThermostatUserInterfaceConfiguration(cfg ThermostatUIConfig) (*Thermosta
 		tsuic.AttrTemperatureDisplayMode: display,
 		tsuic.AttrKeypadLockout:          keypad,
 	}
-	var opts spec.Options
+	var opts specserver.Selection
 	if cfg.ScheduleProgrammingVisibility != nil {
 		opts.Attributes = []uint32{tsuic.AttrScheduleProgrammingVisibility}
 		initial[tsuic.AttrScheduleProgrammingVisibility] = *cfg.ScheduleProgrammingVisibility
@@ -210,7 +211,7 @@ func NewThermostatUserInterfaceConfiguration(cfg ThermostatUIConfig) (*Thermosta
 		keypadSaver = &keypadSaves{mu: make(chan struct{}, 1), settings: cfg.Settings, key: key}
 		sink = persistingSink{next: cfg.Sink, keypad: keypadSaver}
 	}
-	srv, err := spec.NewServer(tsuic.Definition, opts, spec.ServerConfig{
+	srv, err := specserver.New(tsuic.Definition, opts, specserver.Config{
 		Sink:    sink,
 		Initial: initial,
 	})
@@ -220,7 +221,7 @@ func NewThermostatUserInterfaceConfiguration(cfg ThermostatUIConfig) (*Thermosta
 	return &ThermostatUIServer{Server: srv, keypad: keypadSaver}, nil
 }
 
-// Set records a change the device made to attrID, as [spec.Server.Set]
+// Set records a change the device made to attrID, as [specserver.Server.Set]
 // does; a KeypadLockout it changes is saved to the Settings.
 func (s *ThermostatUIServer) Set(attrID uint32, value any) error {
 	return s.SetAttributes(map[uint32]any{attrID: value})
@@ -232,7 +233,7 @@ func (s *ThermostatUIServer) SetAttributes(values map[uint32]any) error {
 	return s.SetAttributesFrom(contract.OriginHostSet, values)
 }
 
-// SetAttributesFrom is [spec.Server.SetAttributesFrom]; a KeypadLockout
+// SetAttributesFrom is [specserver.Server.SetAttributesFrom]; a KeypadLockout
 // it sets is saved to the Settings first, as a controller's write is
 // (persistingSink): a failed save refuses the call and nothing is stored
 // (R2-P6-store-1563). Every host store of the server goes through it, so
@@ -292,21 +293,21 @@ func (s *ThermostatUIServer) settleKeypad(ctx context.Context) error {
 // (ThermostatUIConfig carries none).
 func (*ThermostatUIServer) logger() *slog.Logger { return slog.Default() }
 
-// MatterWrite is [spec.Server.MatterWrite] through
+// MatterWrite is [specserver.Server.MatterWrite] through
 // [ThermostatUIServer.MatterWriteCommit].
 func (s *ThermostatUIServer) MatterWrite(ctx context.Context, attrID uint32, value any) error {
 	_, err := s.MatterWriteCommit(ctx, attrID, value)
 	return err
 }
 
-// MatterWriteChanged is [spec.Server.MatterWriteChanged] through
+// MatterWriteChanged is [specserver.Server.MatterWriteChanged] through
 // [ThermostatUIServer.MatterWriteCommit].
 func (s *ThermostatUIServer) MatterWriteChanged(ctx context.Context, attrID uint32, value any) (bool, error) {
 	changed, err := s.MatterWriteCommit(ctx, attrID, value)
 	return len(changed) > 0, err
 }
 
-// MatterWriteCommit is [spec.Server.MatterWriteCommit]; after a write
+// MatterWriteCommit is [specserver.Server.MatterWriteCommit]; after a write
 // changed KeypadLockout, the Settings are brought to
 // the served value when a host's Set saved and stored between the
 // write's save and its store (R2-C2-store-1555). A failed save there is

@@ -14,6 +14,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	tcmdef "thingfabric.dev/go-fabric/cluster/spec/tlscertificatemanagement"
 	tcldef "thingfabric.dev/go-fabric/cluster/spec/tlsclientmanagement"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
 )
@@ -79,10 +80,10 @@ type ClientManagementConfig struct {
 // (tls-client-management-instance.cpp) at 6170af84 (matter.js's server is
 // the generated behaviour).
 type ClientManagement struct {
-	*spec.Instance
-	spec.SelfHeld
+	*specserver.Elements
+	specserver.SelfHeld
 
-	srv   *spec.Server
+	srv   *specserver.Server
 	certs CertificateLookup
 	store Store
 	key   string
@@ -118,7 +119,7 @@ var (
 	_ contract.ClusterCommandInvokePrivilege  = (*ClientManagement)(nil)
 	_ contract.AttributeChangeNotifier        = (*ClientManagement)(nil)
 	_ contract.FabricScopedReader             = (*ClientManagement)(nil)
-	_ spec.CommandRegistrar                   = (*ClientManagement)(nil)
+	_ specserver.CommandRegistrar             = (*ClientManagement)(nil)
 	_ tcldef.Host                             = (*ClientManagement)(nil)
 	_ DependencyChecker                       = (*ClientManagement)(nil)
 	_ contract.FabricScopedState              = (*ClientManagement)(nil)
@@ -142,16 +143,16 @@ func NewClientManagement(ctx context.Context, cfg ClientManagementConfig) (*Clie
 		return nil, err
 	}
 	m.ids.next = m.rec.Next
-	handlers := map[uint32]spec.CommandHandler{
+	handlers := map[uint32]specserver.CommandHandler{
 		tcldef.CmdProvisionEndpoint: m.provision,
 		tcldef.CmdFindEndpoint:      m.find,
 		tcldef.CmdRemoveEndpoint:    m.remove,
 	}
-	srv, err := spec.NewServer(tcldef.Definition, spec.Options{}, spec.ServerConfig{Handlers: handlers})
+	srv, err := specserver.New(tcldef.Definition, specserver.Selection{}, specserver.Config{Handlers: handlers})
 	if err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrClientConfig, err)
 	}
-	m.srv, m.Instance, m.SelfHeld = srv, srv.Instance, spec.NewSelfHeld(srv)
+	m.srv, m.Elements, m.SelfHeld = srv, srv.Elements, specserver.NewSelfHeld(srv)
 	if err := srv.SetAttributes(map[uint32]any{
 		tcldef.AttrMaxProvisioned:       cfg.MaxProvisioned,
 		tcldef.AttrProvisionedEndpoints: m.listValue(),
@@ -545,7 +546,7 @@ func (m *ClientManagement) MatterWriteChanged(ctx context.Context, attrID uint32
 }
 
 // MatterInvoke dispatches an accepted command; a host's handler runs in
-// its place ([spec.SelfHeld.Handle]).
+// its place ([specserver.SelfHeld.Handle]).
 func (m *ClientManagement) MatterInvoke(ctx context.Context, cmdID uint32, fields any) (any, error) {
-	return spec.InvokeHeld(ctx, &m.SelfHeld, cmdID, fields)
+	return specserver.InvokeHeld(ctx, &m.SelfHeld, cmdID, fields)
 }

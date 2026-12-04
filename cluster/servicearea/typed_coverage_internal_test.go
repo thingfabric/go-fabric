@@ -10,6 +10,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	sa "thingfabric.dev/go-fabric/cluster/spec/servicearea"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 )
 
 // definitionWith is the ServiceArea definition with edit applied to a
@@ -23,11 +24,11 @@ func definitionWith(tb testing.TB, edit func(attrs []spec.Attribute)) *Server {
 	def.Attributes = append([]spec.Attribute(nil), sa.Definition.Attributes...)
 	edit(def.Attributes)
 	s := &Server{op: make(chan struct{}, 1)}
-	srv, err := newHeld(&def, spec.Options{}, s.MatterRead, s.invoke)
+	srv, err := newHeld(&def, specserver.Selection{}, s.MatterRead, s.invoke)
 	if err != nil {
 		tb.Fatal(err)
 	}
-	s.Instance, s.held = srv.Instance, spec.NewSelfHeld(srv)
+	s.Elements, s.held = srv.Elements, specserver.NewSelfHeld(srv)
 	return s
 }
 
@@ -83,7 +84,7 @@ func TestSetAttributesRefusesAListOfAnotherType(t *testing.T) {
 		a.Type = spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}
 	})
 	err := s.SetAttributes(map[uint32]any{sa.AttrSelectedAreas: uint8(3)})
-	if !errors.Is(err, spec.ErrInvalidValue) {
+	if !errors.Is(err, specserver.ErrInvalidValue) {
 		t.Errorf("SetAttributes = %v, want ErrInvalidValue", err)
 	}
 }

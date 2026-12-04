@@ -14,6 +14,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
 	tfldef "thingfabric.dev/go-fabric/cluster/spec/timeformatlocalization"
 	unitdef "thingfabric.dev/go-fabric/cluster/spec/unitlocalization"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -64,7 +65,7 @@ func TestParityMatterJS_LocalizationConfiguration(t *testing.T) {
 			t.Errorf("%+v: %v", cfg, err)
 		}
 	}
-	if _, err := NewLocalizationConfiguration(LocalizationConfigurationConfig{ActiveLocale: "a", SupportedLocales: slices.Repeat([]string{"a"}, 33)}); !errors.Is(err, spec.ErrInvalidValue) {
+	if _, err := NewLocalizationConfiguration(LocalizationConfigurationConfig{ActiveLocale: "a", SupportedLocales: slices.Repeat([]string{"a"}, 33)}); !errors.Is(err, specserver.ErrInvalidValue) {
 		t.Errorf("33 locales: %v", err)
 	}
 	refusing, _ := NewLocalizationConfiguration(LocalizationConfigurationConfig{
@@ -200,7 +201,7 @@ func TestParityMatterJS_UnitLocalization(t *testing.T) {
 		t.Errorf("Kelvin of the default two: %v", err)
 	}
 	// SupportedTemperatureUnits is "2 to 3".
-	if _, err := NewUnitLocalization(UnitLocalizationConfig{SupportedTemperatureUnits: []unitdef.TempUnitEnum{unitdef.TempUnitCelsius}}); !errors.Is(err, spec.ErrInvalidValue) {
+	if _, err := NewUnitLocalization(UnitLocalizationConfig{SupportedTemperatureUnits: []unitdef.TempUnitEnum{unitdef.TempUnitCelsius}}); !errors.Is(err, specserver.ErrInvalidValue) {
 		t.Errorf("one unit: %v", err)
 	}
 	refusing, _ := NewUnitLocalization(UnitLocalizationConfig{OnWrite: func(context.Context, unitdef.TempUnitEnum) error { return errors.New("no") }})

@@ -12,6 +12,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	cp "thingfabric.dev/go-fabric/cluster/spec/commodityprice"
 	egc "thingfabric.dev/go-fabric/cluster/spec/electricalgridconditions"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 )
 
@@ -99,7 +100,7 @@ func TestTypedGridConditionsServer(t *testing.T) {
 	if err := s.Set(egc.Patch{CurrentConditions: &bad}); err == nil {
 		t.Error("a carbon level outside the enum was set")
 	}
-	if err := srv.Handle(0, nil); !errors.Is(err, spec.ErrNotAccepted) {
+	if err := srv.Handle(0, nil); !errors.Is(err, specserver.ErrNotAccepted) {
 		t.Errorf("a command the cluster does not have: %v", err)
 	}
 }

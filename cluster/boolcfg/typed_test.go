@@ -9,8 +9,8 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/boolcfg"
-	"thingfabric.dev/go-fabric/cluster/spec"
 	def "thingfabric.dev/go-fabric/cluster/spec/booleanstateconfiguration"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 )
 
@@ -50,7 +50,7 @@ func TestTypedBooleanStateConfiguration(t *testing.T) {
 	if err := s.Set(def.Patch{CurrentSensitivityLevel: pv(uint8(0)), AlarmsActive: pv(boolcfg.AlarmVisual)}); !errors.Is(err, boolcfg.ErrNotEnabled) || s.Get().CurrentSensitivityLevel != 2 {
 		t.Errorf("a refused patch: %v, level %d", err, s.Get().CurrentSensitivityLevel)
 	}
-	if err := s.Set(def.Patch{SupportedSensitivityLevels: pv(uint8(4))}); !errors.Is(err, spec.ErrNotHeld) {
+	if err := s.Set(def.Patch{SupportedSensitivityLevels: pv(uint8(4))}); !errors.Is(err, specserver.ErrNotHeld) {
 		t.Errorf("SupportedSensitivityLevels: %v", err)
 	}
 

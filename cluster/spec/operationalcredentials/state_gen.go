@@ -13,8 +13,8 @@ import "thingfabric.dev/go-fabric/cluster/spec"
 // values do not hold stays at its zero value.
 //
 // Not in State, and read only untyped:
-//   - Nocs (0x0000): fabric-scoped: spec.NewServer refuses to serve it.
-//   - Fabrics (0x0001): fabric-scoped: spec.NewServer refuses to serve it.
+//   - Nocs (0x0000): fabric-scoped: specserver.New refuses to serve it.
+//   - Fabrics (0x0001): fabric-scoped: specserver.New refuses to serve it.
 type State struct {
 	SupportedFabrics        uint8    // attribute 0x0002: uint8, M, R V, F
 	CommissionedFabrics     uint8    // attribute 0x0003: uint8, M, R V, N
@@ -85,7 +85,7 @@ func StateFrom(values spec.Values) (state State, absent []uint32) {
 	return spec.StateFrom[State](Definition, values)
 }
 
-// AttributeValues implements spec.PatchValuer: the attributes p sets,
+// AttributeValues implements specserver.Patch: the attributes p sets,
 // by id, in their stored form — a list of a structure as its
 // spec.List — and nil for each id in Null.
 func (p Patch) AttributeValues() map[uint32]any {

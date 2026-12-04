@@ -6,8 +6,8 @@ package spectest_test
 import (
 	"testing"
 
-	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 )
 
 // unhandled is a server that lists a command it has no handler for.
@@ -20,10 +20,10 @@ func (unhandled) Handles(uint32) bool { return false }
 // says so where the server reports it.
 func TestCheckServerReportsAnUnhandledCommand(t *testing.T) {
 	t.Parallel()
-	inst, err := spec.New(serverDef, spec.Options{Features: 1})
+	inst, err := specserver.NewElements(serverDef, specserver.Selection{Features: 1})
 	if err != nil {
 		t.Fatal(err)
 	}
-	errs := run(t, func(tb *recorder) { spectest.CheckServer(tb, unhandled{&fake{Instance: inst}}, serverDef, 1) })
+	errs := run(t, func(tb *recorder) { spectest.CheckServer(tb, unhandled{&fake{Elements: inst}}, serverDef, 1) })
 	wantReport(t, "unhandled", errs, "has no handler")
 }

@@ -6,18 +6,18 @@ package energy
 import (
 	"fmt"
 
-	"thingfabric.dev/go-fabric/cluster/spec"
 	commtr "thingfabric.dev/go-fabric/cluster/spec/commoditymetering"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/im"
 )
 
 // The CommodityMetering server embeds the generated server, which gives it
 // Handle, Emit and SetBeforeWrite; SetAttributes is its setters'.
 var (
-	_ spec.AttributeSetter   = (*CommodityMeteringServer)(nil)
-	_ spec.CommandRegistrar  = (*CommodityMeteringServer)(nil)
-	_ spec.EventEmitting     = (*CommodityMeteringServer)(nil)
-	_ spec.BeforeWriteSetter = (*CommodityMeteringServer)(nil)
+	_ specserver.AttributeSetter   = (*CommodityMeteringServer)(nil)
+	_ specserver.CommandRegistrar  = (*CommodityMeteringServer)(nil)
+	_ specserver.EventEmitting     = (*CommodityMeteringServer)(nil)
+	_ specserver.BeforeWriteSetter = (*CommodityMeteringServer)(nil)
 )
 
 // Set records a change the device made to attrID ([CommodityMeteringServer.SetAttributes]).
@@ -25,7 +25,7 @@ func (s *CommodityMeteringServer) Set(attrID uint32, value any) error {
 	return s.SetAttributes(map[uint32]any{attrID: value})
 }
 
-// SetAttributes implements [spec.AttributeSetter]: the host's own change,
+// SetAttributes implements [specserver.AttributeSetter]: the host's own change,
 // all or nothing, with the rule of [CommodityMeteringServer.SetMeteredQuantity]
 // (no longer than MaximumMeteredQuantities, which it needs) and
 // [CommodityMeteringServer.SetTariffUnit] (inside the enum) on top of the
@@ -33,7 +33,7 @@ func (s *CommodityMeteringServer) Set(attrID uint32, value any) error {
 // below 1 and more than 128 tariff component ids (constraints "min 1",
 // "max 128").
 func (s *CommodityMeteringServer) SetAttributes(values map[uint32]any) error {
-	ids, checked, err := checkedSet(s.Instance, values)
+	ids, checked, err := checkedSet(s.Elements, values)
 	if err != nil {
 		return err
 	}
@@ -52,7 +52,7 @@ func (s *CommodityMeteringServer) SetAttributes(values map[uint32]any) error {
 			}
 			quantities, ok := listOf[MeteredQuantity](v)
 			if !ok {
-				return fmt.Errorf("%w: CommodityMetering MeteredQuantity %T", spec.ErrInvalidValue, v)
+				return fmt.Errorf("%w: CommodityMetering MeteredQuantity %T", specserver.ErrInvalidValue, v)
 			}
 			n, isMax := maximum.(uint16)
 			if !hasMaximum || !isMax {

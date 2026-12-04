@@ -48,6 +48,7 @@ import (
 	rvcrundef "thingfabric.dev/go-fabric/cluster/spec/rvcrunmode"
 	tdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
 	wcdef "thingfabric.dev/go-fabric/cluster/spec/windowcovering"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/cluster/thermo"
 	"thingfabric.dev/go-fabric/cluster/wire"
 	"thingfabric.dev/go-fabric/im"
@@ -968,7 +969,7 @@ func TestPositiveInvokeControl(t *testing.T) {
 // No enum of these backs a writable attribute (every one is read-only or
 // sits inside a read-only struct), so the rows go against
 // spec.EnumSupported for each shape and, where an attribute is typed by the
-// enum directly, against spec.Instance.CheckValue — the value checks
+// enum directly, against specserver.Elements.CheckValue — the value checks
 // ValidateWrite makes after access.
 func TestEnumManufacturerRangeParity(t *testing.T) {
 	t.Parallel()
@@ -1000,7 +1001,7 @@ func TestEnumManufacturerRangeParity(t *testing.T) {
 		}
 	}
 
-	inst, err := spec.New(opdef.Definition, spec.Options{})
+	inst, err := specserver.NewElements(opdef.Definition, specserver.Selection{})
 	if err != nil {
 		t.Fatal(err)
 	}

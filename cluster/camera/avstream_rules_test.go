@@ -12,6 +12,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/camera"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	csdef "thingfabric.dev/go-fabric/cluster/spec/cameraavstreammanagement"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -222,12 +223,12 @@ func TestAvStreamCommandRules(t *testing.T) { //nolint:funlen // one rule per bl
 
 func TestAvStreamHostRules(t *testing.T) {
 	a, _ := newChipAvStream(t)
-	if err := a.SetAttributes(map[uint32]any{csdef.AttrAllocatedVideoStreams: spec.List[camera.VideoStream]{}}); !errors.Is(err, spec.ErrNotHeld) {
+	if err := a.SetAttributes(map[uint32]any{csdef.AttrAllocatedVideoStreams: spec.List[camera.VideoStream]{}}); !errors.Is(err, specserver.ErrNotHeld) {
 		t.Fatalf("streams set by the host: %v", err)
 	}
 	// The aspect ratio (:1150-1167): 1280x960 is 4:3 on a 16:9 sensor.
 	wantCode(t, "4:3", writeStream(a, csdef.AttrViewport, csdef.ViewportStruct{X2: 1280, Y2: 960}), im.StatusConstraintError)
-	if err := a.SetAttributes(map[uint32]any{csdef.AttrViewport: csdef.ViewportStruct{X2: 1280, Y2: 960}}); !errors.Is(err, spec.ErrInvalidValue) {
+	if err := a.SetAttributes(map[uint32]any{csdef.AttrViewport: csdef.ViewportStruct{X2: 1280, Y2: 960}}); !errors.Is(err, specserver.ErrInvalidValue) {
 		t.Fatalf("host 4:3: %v", err)
 	}
 	// A new sensor in the same change is the one the rule reads.

@@ -13,6 +13,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	ep "thingfabric.dev/go-fabric/cluster/spec/energypreference"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
@@ -84,10 +85,10 @@ var ErrIndex = errors.New("energy: index outside its list")
 // SetCurrentUint8Attribute; the lengths from
 // EnergyPreferenceCluster.h:57-58, :69-70).
 type PreferenceServer struct {
-	*spec.Instance
-	spec.SelfHeld
+	*specserver.Elements
+	specserver.SelfHeld
 
-	srv     *spec.Server
+	srv     *specserver.Server
 	lengths map[uint32]int
 	changer PreferenceChanger
 }
@@ -110,7 +111,7 @@ func NewEnergyPreference(cfg PreferenceConfig) (*PreferenceServer, error) {
 		},
 		changer: cfg.Changer,
 	}
-	inst, err := spec.New(ep.Definition, spec.Options{Features: uint32(cfg.Features)})
+	inst, err := specserver.NewElements(ep.Definition, specserver.Selection{Features: uint32(cfg.Features)})
 	if err != nil {
 		return nil, fmt.Errorf("energy: %w", err)
 	}
@@ -129,27 +130,27 @@ func NewEnergyPreference(cfg PreferenceConfig) (*PreferenceServer, error) {
 			return nil, fmt.Errorf("%w: attribute 0x%04X index %d, list of %d", ErrIndex, id, v, s.lengths[id])
 		}
 	}
-	srv, err := spec.NewServer(ep.Definition, spec.Options{Features: uint32(cfg.Features)}, spec.ServerConfig{
+	srv, err := specserver.New(ep.Definition, specserver.Selection{Features: uint32(cfg.Features)}, specserver.Config{
 		Sink:    preferenceSink{s},
 		Initial: initial,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("energy: %w", err)
 	}
-	s.Instance, s.srv, s.SelfHeld = srv.Instance, srv, spec.NewSelfHeld(srv)
+	s.Elements, s.srv, s.SelfHeld = srv.Elements, srv, specserver.NewSelfHeld(srv)
 	return s, nil
 }
 
-// SetAttributes implements [spec.AttributeSetter]: the device's own
+// SetAttributes implements [specserver.AttributeSetter]: the device's own
 // change of CurrentEnergyBalance or CurrentLowPowerModeSensitivity, all or
 // nothing — an index into its list, CONSTRAINT_ERROR otherwise, as a
 // controller's write ([ErrIndex]). The lists are the configuration's
-// ([spec.ErrNotHeld]). No PreferenceChanger is asked.
+// ([specserver.ErrNotHeld]). No PreferenceChanger is asked.
 func (s *PreferenceServer) SetAttributes(values map[uint32]any) error {
 	for id, v := range values {
 		n, ok := s.lengths[id]
 		if !ok {
-			return fmt.Errorf("%w: energy: EnergyPreference attribute 0x%04X is the configuration's", spec.ErrNotHeld, id)
+			return fmt.Errorf("%w: energy: EnergyPreference attribute 0x%04X is the configuration's", specserver.ErrNotHeld, id)
 		}
 		c, err := s.CheckSet(id, v, nil)
 		if err != nil {
@@ -166,7 +167,7 @@ func (s *PreferenceServer) SetAttributes(values map[uint32]any) error {
 // the host.
 type preferenceSink struct{ s *PreferenceServer }
 
-// MatterWriteAttribute implements [spec.Sink]; value is a uint8, the only
+// MatterWriteAttribute implements [specserver.Sink]; value is a uint8, the only
 // writable attributes being the two indexes.
 func (p preferenceSink) MatterWriteAttribute(ctx context.Context, attrID uint32, value any) error {
 	index, _ := value.(uint8)
