@@ -56,6 +56,10 @@ type completedCase struct {
 	released *atomic.Int32
 	// initiator is the controller's side of the handshake.
 	initiator *sigma.Initiator
+	// resolver is the responders' identity resolver.
+	resolver oneFabricResolver
+	// initiatorConfig builds another initiator of the controller.
+	initiatorConfig sigma.InitiatorConfig
 }
 
 // completeCASE runs one CASE handshake to completion, through a
@@ -113,17 +117,18 @@ func prepareCASE(t *testing.T, r *unsecuredRig, clk clock.Clock) *completedCase 
 		a.SetOnUnfinished(func(uint16) { released.Add(1) })
 		return a
 	}
-	c := &completedCase{r: r, ring: ring, sessions: sessions, released: released}
+	c := &completedCase{r: r, ring: ring, sessions: sessions, released: released, resolver: oneFabricResolver{ours: ours, rootPub: rootPub}}
 	c.provider = NewPerExchangeCaseProvider(newAdapter)
 	c.provider.SetClock(clk)
 	c.provider.SetOnEvict(r.b.ForgetSigma1Replied)
 	r.b.AttachCaseHandlerProvider(c.provider.Resolve)
 
 	c.controller = newPipelinePeer(t, r.b, r.net, completedCaseInitiator)
-	if c.initiator, err = sigma.NewPeerInitiator(sigma.InitiatorConfig{
+	c.initiatorConfig = sigma.InitiatorConfig{
 		Identity: newCaseTestIdentity(t, 0xAAAA, 1, ipk), Verifier: caseTestVerifier{},
 		SessionID: 0x1002, PeerNodeID: 0xBBBB, RootPublicKey: rootPub,
-	}); err != nil {
+	}
+	if c.initiator, err = sigma.NewPeerInitiator(c.initiatorConfig); err != nil {
 		t.Fatal(err)
 	}
 	if c.sigma1, err = c.initiator.GenerateSigma1(); err != nil {

@@ -1967,7 +1967,10 @@ func (b *Bridge) markSigma1Replied(key HandshakeKey, hash [32]byte) (replay, ove
 // evicted from the retransmission table, which tells nothing, still ends
 // the handshake ([Bridge.armSigma1DeadlineLocked]). A deadline armed already
 // — at the Sigma2's acknowledgement, which can overtake this — stays.
-func (b *Bridge) sigma1BeganHandshake(key HandshakeKey, hash [32]byte, overRecord bool, adapter *CaseAdapter, overConn bool) {
+// Reports whether a record holds the handshake: none does when its record
+// ended while the Sigma1 was judged, and the caller ends the handshake
+// then ([Bridge.endUnrecordedHandshake]).
+func (b *Bridge) sigma1BeganHandshake(key HandshakeKey, hash [32]byte, overRecord bool, adapter *CaseAdapter, overConn bool) bool {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	if overRecord {
@@ -1979,9 +1982,8 @@ func (b *Bridge) sigma1BeganHandshake(key HandshakeKey, hash [32]byte, overRecor
 	}
 	rec, ok := b.sigma1Replied[key]
 	if !ok {
-		// Ended while the Sigma1 was judged (the provider let its adapter
-		// go): there is no record to hold.
-		return
+		// Ended while the Sigma1 was judged: there is no record to hold.
+		return false
 	}
 	rec.adapter, rec.overConn = adapter, overConn
 	if rec.deadline == nil && !rec.completed {
@@ -1992,6 +1994,24 @@ func (b *Bridge) sigma1BeganHandshake(key HandshakeKey, hash [32]byte, overRecor
 		b.armSigma1DeadlineLocked(key, &rec, d)
 	}
 	b.sigma1Replied[key] = rec
+	return true
+}
+
+// endUnrecordedHandshake ends a handshake a Sigma1 began on key whose
+// record ended while the Sigma1 was judged — an eviction of the key's
+// adapter that reached the record the Sigma1 had made — as an ended record
+// ends one ([Bridge.endSigma1Record]): its hold and the replies it still
+// retransmits go, and its adapter ends and leaves its provider, returning
+// its staked id unless the handshake established its session (established).
+// Without it an adapter its provider resolved after the eviction would
+// stay, with no record to end it, until the reaper.
+func (b *Bridge) endUnrecordedHandshake(key HandshakeKey, adapter *CaseAdapter, established bool) {
+	b.releaseCASEHandshakeEverywhere(key)
+	b.abandonHandshakeReplies(key)
+	if adapter != nil {
+		adapter.endHandshake(established)
+	}
+	b.sweepUnsecuredWindows()
 }
 
 // abortFabricHandshakes ends every CASE handshake this node answers whose
@@ -2010,35 +2030,27 @@ func (b *Bridge) sigma1BeganHandshake(key HandshakeKey, hash [32]byte, overRecor
 func (b *Bridge) abortFabricHandshakes(fabricIndex uint8) int {
 	type pending struct {
 		key HandshakeKey
-		seq uint64
+		rec sigma1Record
 	}
 	var candidates []pending
 	b.mu.RLock()
 	for key, rec := range b.sigma1Replied {
-		if !rec.completed {
-			candidates = append(candidates, pending{key, rec.seq})
+		if !rec.completed && rec.adapter != nil {
+			candidates = append(candidates, pending{key, rec})
 		}
 	}
 	b.mu.RUnlock()
 	ended := 0
 	for _, c := range candidates {
-		a, ok := b.resolveCaseHandler(c.key).(*CaseAdapter)
-		if !ok || !a.pendingOnFabric(fabricIndex) {
+		// The adapter the record's Sigma1 ran on, never what the provider
+		// answers for the key now — a lookup that would make a fresh
+		// adapter for a key whose adapter is gone.
+		if !c.rec.adapter.pendingOnFabric(fabricIndex) {
 			continue
 		}
-		b.mu.Lock()
-		rec, held := b.sigma1Replied[c.key]
-		gone := held && rec.seq == c.seq && !rec.completed
-		if gone {
-			b.deleteSigma1RecordLocked(c.key)
-		}
-		b.mu.Unlock()
-		if !gone {
+		if !b.endSigma1Record(c.key, c.rec) {
 			continue
 		}
-		b.releaseCASEHandshakeEverywhere(c.key)
-		b.abandonHandshakeReplies(c.key)
-		a.handshakeFailed()
 		ended++
 		b.logger.Info("matter.rx.sc.case_aborted_fabric_updated",
 			slog.Int("fabric_index", int(fabricIndex)),
@@ -2173,7 +2185,10 @@ func (b *Bridge) handleSigma1(src net.Addr, requestHdr *message.Header, proto me
 	if overRecord {
 		b.holdHandshake(src, key, false)
 	}
-	b.sigma1BeganHandshake(key, hash, overRecord, caseAdapterOf(step), isConnRoute(src))
+	if !b.sigma1BeganHandshake(key, hash, overRecord, caseAdapterOf(step), isConnRoute(src)) {
+		b.endUnrecordedHandshake(key, caseAdapterOf(step), established)
+		return err
+	}
 	if established {
 		// The reply established the session — a Sigma2_Resume: the
 		// handshake is complete, and its record is kept as a
@@ -2326,6 +2341,27 @@ func (b *Bridge) armSigma1DeadlineLocked(key HandshakeKey, rec *sigma1Record, d 
 	rec.deadline = b.clk().AfterFunc(d, func() { b.sigma1DeadlineExpired(key, seq) })
 }
 
+// sigma1RecordRecheck is how often a completed record whose deadline found
+// a reply of it still awaiting its acknowledgement looks again
+// ([Bridge.sigma1DeadlineExpired]). The module's own: the reply's give-up
+// ends the record first unless the retransmission table lost the reply,
+// which tells nothing.
+const sigma1RecordRecheck = time.Second
+
+// rearmSigma1Deadline arms the deadline of key's record seq again, d from
+// now, unless the record changed since.
+func (b *Bridge) rearmSigma1Deadline(key HandshakeKey, seq uint64, d time.Duration) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	rec, ok := b.sigma1Replied[key]
+	if !ok || rec.seq != seq {
+		return
+	}
+	stopSigma1Deadline(&rec)
+	b.armSigma1DeadlineLocked(key, &rec, d)
+	b.sigma1Replied[key] = rec
+}
+
 // stopSigma1Deadline stops rec's deadline, if one is armed.
 func stopSigma1Deadline(rec *sigma1Record) {
 	if rec.deadline != nil {
@@ -2362,6 +2398,16 @@ func (b *Bridge) sigma1DeadlineExpired(key HandshakeKey, seq uint64) {
 		return
 	}
 	if rec.completed {
+		b.mu.RLock()
+		tracker := b.outboundReliable
+		b.mu.RUnlock()
+		if tracker != nil && tracker.holdsUnsecuredExchange(key) {
+			// A reply of it still waits for its acknowledgement. Its
+			// give-up ends the record; should the retransmission table
+			// lose it without one, this recheck does.
+			b.rearmSigma1Deadline(key, seq, sigma1RecordRecheck)
+			return
+		}
 		b.endSigma1RecordIfOver(key)
 		return
 	}
@@ -2412,8 +2458,10 @@ func (b *Bridge) endSigma1RecordIfOver(key HandshakeKey) {
 // matter.js begins a fresh run once the last one ended
 // (packages/protocol/src/protocol/ExchangeManager.ts:311-326, :455-489 at
 // db91886c); and the source's duplicate window goes once no other exchange
-// of it holds state ([Bridge.sweepUnsecuredWindows]). The provider's
-// eviction hook ([Bridge.ForgetSigma1Replied]) then finds the record gone.
+// of it holds state ([Bridge.sweepUnsecuredWindows]). The adapter leaves
+// its provider without the provider's eviction hook
+// ([Bridge.ForgetSigma1Replied]): the record is gone, and a by-key forget
+// could reach the record a fresh adapter of the key began since.
 func (b *Bridge) endSigma1Record(key HandshakeKey, rec sigma1Record) bool {
 	b.mu.Lock()
 	cur, held := b.sigma1Replied[key]
@@ -2500,7 +2548,7 @@ const (
 // Success ([Bridge.armResumeDeadline]), which runs for the same timeout. Mirrors matter.js
 // MRP.maxPeerResponseTimeOf (packages/protocol/src/protocol/MRP.ts:79-120 at
 // db021da0) as MessageExchange.nextMessage calls it for the CASE server's
-// read of Sigma3 (MessageExchange.ts:872-886, MessageChannel.ts:231-249,
+// read of Sigma3 (MessageExchange.ts:894-908 at db91886c, MessageChannel.ts:231-249,
 // with expectedProcessingTime EXPECTED_CRYPTO_PROCESSING_TIME,
 // SecureChannelMessenger.ts:83-89): over UDP this node's own worst-case
 // retransmission time on its own intervals, counted active
@@ -2667,14 +2715,25 @@ func (b *Bridge) forgetSigma1Replied(key HandshakeKey) {
 // handshake's adapter go — its reaper, Forget, Reset, its bound — the
 // handshake's record ends with it, by key. The record ends by the
 // handshake's own events before that ([Bridge.endSigma1RecordIfOver],
-// [Bridge.sigma1DeadlineExpired]), and the adapter's leaving its provider
-// then calls this again on the record already gone; the reaper is the
-// backstop for adapters no event reaches.
+// [Bridge.sigma1DeadlineExpired]), and an adapter that leaves its provider
+// at that end runs no eviction hook ([CaseAdapter.endHandshake]); the
+// reaper is the backstop for adapters no event reaches.
 //
 // The eviction also ends the handshake's hold on a TCP connection it ran
 // on ([Bridge.holdHandshake]): the handshake can no longer complete.
+//
+// A record whose adapter its provider still holds is left alone, its hold
+// and replies with it: it is the handshake of an adapter the provider
+// resolved for key after it let the evicted one go, which this eviction
+// does not end.
 func (b *Bridge) ForgetSigma1Replied(key HandshakeKey) {
-	b.forgetSigma1Replied(key)
+	b.mu.Lock()
+	if rec, ok := b.sigma1Replied[key]; ok && rec.adapter != nil && rec.adapter.heldByProvider() {
+		b.mu.Unlock()
+		return
+	}
+	b.deleteSigma1RecordLocked(key)
+	b.mu.Unlock()
 	b.releaseCASEHandshakeEverywhere(key)
 	// A Sigma2 or StatusReport still waiting for its acknowledgement
 	// goes with the responder it came from.

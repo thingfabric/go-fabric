@@ -198,7 +198,7 @@ func TestSigma3WithoutStepValueIsNoEstablishment(t *testing.T) {
 	// returns the responder's id, once each (C5-h1b-A).
 	detached := 0
 	var released []uint16
-	a.setDetach(func() { detached++ })
+	a.setDetach(func(bool) { detached++ })
 	a.SetOnUnfinished(func(id uint16) { released = append(released, id) })
 	op, _, outcome, taken, err := a.processSigma3(s3)
 	if err == nil || outcome != sigma3Failed || op != 0 || taken.named {

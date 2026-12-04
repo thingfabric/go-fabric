@@ -8,6 +8,7 @@ import (
 	"crypto/sha256"
 	"net"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -780,6 +781,25 @@ func TestCASESharedHandlerEndEndsOneKey(t *testing.T) {
 	})
 }
 
+// TestCASECompletedRecordRechecksATrackedReply: a completed record whose
+// deadline finds its success report still waiting for an acknowledgement
+// looks again shortly after, so a report the retransmission table loses
+// without a give-up — which tells nothing — ends the record then, not at
+// the provider's reaper.
+func TestCASECompletedRecordRechecksATrackedReply(t *testing.T) {
+	t.Parallel()
+	inBubble(t, func(t *testing.T) {
+		clk := newFakeClock()
+		c := completeCASEOn(t, clk)
+		completed := clk.Now()
+		stepTo(clk, completed.Add(unsecuredEntryLifetime))
+		c.expectHeld(t, "at the deadline, the report still tracked")
+		dropRepliesSilently(c.r.b, caseKey)
+		stepTo(clk, clk.Now().Add(sigma1RecordRecheck))
+		c.expectEnded(t, 0, "one recheck after the report was lost")
+	})
+}
+
 // TestCASERecordEndRaces: the events that end a record race each other and
 // the handshake's own messages without a data race, and none leaves a
 // session established under a returned id (R2 of the #692 fact note) or a
@@ -851,6 +871,120 @@ func TestCASERecordEndRaces(t *testing.T) {
 			stepTo(clk, clk.Now().Add(c.r.b.caseHandshakeLifetime()+time.Second))
 			if records, _, _ := handshakeState(c.r.b); records != 0 || c.provider.Active() != 0 {
 				t.Fatalf("%d records, %d adapters after the lifetime; want none", records, c.provider.Active())
+			}
+		})
+	})
+	t.Run("the end's provider exit and a fresh adapter's record", func(t *testing.T) {
+		t.Parallel()
+		inBubble(t, func(t *testing.T) {
+			clk := newFakeClock()
+			c := beginCASEOn(t, clk)
+			var evictions atomic.Int32
+			c.provider.SetOnEvict(func(k HandshakeKey) {
+				evictions.Add(1)
+				c.r.b.ForgetSigma1Replied(k)
+			})
+			c.r.b.mu.RLock()
+			rec := c.r.b.sigma1Replied[caseKey]
+			c.r.b.mu.RUnlock()
+			if !c.r.b.endSigma1Record(caseKey, rec) {
+				t.Fatal("the record did not end")
+			}
+			if evictions.Load() != 0 || c.provider.Active() != 0 {
+				t.Fatalf("%d evictions, %d adapters after the router's end; want none: the end runs no by-key forget", evictions.Load(), c.provider.Active())
+			}
+			// A fresh adapter of the key begins a handshake; an eviction of
+			// the ended adapter that lands only now — a by-key forget — ends
+			// none of it.
+			if err := c.controller.send(mrp.SCOpcodeSigma1, completedCaseExchange, c.sigma1, nil); err != nil {
+				t.Fatal(err)
+			}
+			if !c.recordHeld() || c.provider.Active() != 1 {
+				t.Fatalf("record held %v, %d adapters; want the fresh handshake's", c.recordHeld(), c.provider.Active())
+			}
+			c.r.b.ForgetSigma1Replied(caseKey)
+			if !c.recordHeld() || !c.r.b.outboundReliable.holdsUnsecuredExchange(caseKey) || c.provider.Active() != 1 {
+				t.Fatalf("after a late forget: record held %v, Sigma2 tracked %v, %d adapters; want the fresh handshake untouched",
+					c.recordHeld(), c.r.b.outboundReliable.holdsUnsecuredExchange(caseKey), c.provider.Active())
+			}
+		})
+	})
+	t.Run("a forget that reaches a fresh adapter's Sigma1 being judged", func(t *testing.T) {
+		t.Parallel()
+		inBubble(t, func(t *testing.T) {
+			clk := newFakeClock()
+			c := beginCASEOn(t, clk)
+			c.r.b.mu.RLock()
+			rec := c.r.b.sigma1Replied[caseKey]
+			c.r.b.mu.RUnlock()
+			c.r.b.endSigma1Record(caseKey, rec)
+			// The fresh adapter's Sigma1 is judged — its record made, with
+			// no adapter yet — as the by-key forget of an eviction lands.
+			var fresh *CaseAdapter
+			orig := c.provider.factory
+			c.provider.factory = func() *CaseAdapter {
+				a := orig()
+				fresh = a
+				a.responder.SetIdentityResolver(hookedResolver{inner: c.resolver, before: func() { c.r.b.ForgetSigma1Replied(caseKey) }})
+				return a
+			}
+			before := c.released.Load()
+			if err := c.controller.send(mrp.SCOpcodeSigma1, completedCaseExchange, c.sigma1, nil); err != nil {
+				t.Fatal(err)
+			}
+			if fresh == nil {
+				t.Fatal("no fresh adapter judged the Sigma1")
+			}
+			if c.recordHeld() || c.provider.Active() != 0 || !fresh.handshakeEnded() {
+				t.Fatalf("record held %v, %d adapters, fresh adapter ended %v; want the unrecorded handshake ended", c.recordHeld(), c.provider.Active(), fresh.handshakeEnded())
+			}
+			if c.released.Load() != before+1 || c.r.b.outboundReliable.holdsUnsecuredExchange(caseKey) {
+				t.Fatalf("%d ids returned, Sigma2 tracked %v; want its id returned and its Sigma2 dropped", c.released.Load()-before, c.r.b.outboundReliable.holdsUnsecuredExchange(caseKey))
+			}
+		})
+	})
+	t.Run("the end during a Sigma1's responder step", func(t *testing.T) {
+		t.Parallel()
+		inBubble(t, func(t *testing.T) {
+			c := beginCASEOn(t, newFakeClock())
+			a, ok := c.provider.Resolve(caseKey).(*CaseAdapter)
+			if !ok {
+				t.Fatal("no adapter for the handshake")
+			}
+			a.mu.RLock()
+			lastSigma2 := a.lastSigma2
+			a.mu.RUnlock()
+			var released []uint16
+			a.SetOnUnfinished(func(id uint16) { released = append(released, id) })
+			const renewed = 0x2222
+			// The renewer runs inside the responder's step, after
+			// processSigma1's first check of the end; the router's end
+			// lands there: its critical section marks the adapter ended
+			// ([CaseAdapter.endHandshake], which returned the id held
+			// before the step).
+			a.responder.SetSessionIDRenewer(func(uint16) (uint16, bool) {
+				a.mu.Lock()
+				a.ended, a.releasedStaked = true, true
+				a.mu.Unlock()
+				return renewed, true
+			})
+			another, err := sigma.NewPeerInitiator(c.initiatorConfig)
+			if err != nil {
+				t.Fatal(err)
+			}
+			s1, err := another.GenerateSigma1()
+			if err != nil {
+				t.Fatal(err)
+			}
+			op, reply, err := processSigma1With(a, s1, &sigma1Step{handler: a})
+			if err != nil || sigma1Began(op, reply, err) {
+				t.Fatalf("Sigma1 ended during its step: opcode %#x, err %v; want a refusal", op, err)
+			}
+			a.mu.RLock()
+			same := bytes.Equal(a.lastSigma2, lastSigma2)
+			a.mu.RUnlock()
+			if !same || len(released) != 1 || released[0] != renewed || c.sessions.Load() != 0 {
+				t.Fatalf("Sigma2 kept %v, ids returned %v, %d sessions; want the old Sigma2, [%#x], none", same, released, c.sessions.Load(), renewed)
 			}
 		})
 	})
@@ -928,4 +1062,17 @@ func TestCASEEndedAdapterBeginsAndEstablishesNothing(t *testing.T) {
 			t.Fatalf("%d sessions, %d ids returned; want 0, 1", c.sessions.Load(), c.released.Load())
 		}
 	})
+}
+
+// hookedResolver is inner with before run as a Sigma1's destination is
+// resolved: inside the responder's step, while the router judges the
+// Sigma1.
+type hookedResolver struct {
+	inner  oneFabricResolver
+	before func()
+}
+
+func (r hookedResolver) ResolveSigma1Destination(destinationID [32]byte, initiatorRandom [sigma.RandomSize]byte) (*sigma.Identity, sigma.PeerVerifier, bool) {
+	r.before()
+	return r.inner.ResolveSigma1Destination(destinationID, initiatorRandom)
 }

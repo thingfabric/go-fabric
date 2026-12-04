@@ -44,11 +44,12 @@ import (
 // event ends stays.
 //
 // The optional onEvict callback (set via [PerExchangeCaseProvider.SetOnEvict])
-// is called for every entry the provider lets go — the bridge wires
+// is called for every entry the provider lets go but one the bridge ended
+// itself ([CaseAdapter.endHandshake]) — the bridge wires
 // [Bridge.ForgetSigma1Replied] here, so the handshake's state outside the
 // provider (the router's record, a connection's hold, the replies it still
-// retransmits) goes with an adapter the reaper, Forget, Reset or the bound
-// take.
+// retransmits) goes with an adapter the reaper, Forget, Reset, the bound or
+// a failed step take.
 type PerExchangeCaseProvider struct {
 	clock clockvar.Var // see SetClock
 	// mu guards cancel, entries and onEvict.
@@ -116,7 +117,7 @@ func (p *PerExchangeCaseProvider) Resolve(key HandshakeKey) CaseHandler {
 		p.mu.Unlock()
 		return nil
 	}
-	a.setDetach(func() { p.drop(key, a) })
+	a.setDetach(func(evict bool) { p.drop(key, a, evict) })
 	a.setOnBegun(func() { p.began(key, a) })
 	p.entries[key] = &caseEntry{adapter: a, lastTouched: p.clock.Load().Now()}
 	p.mu.Unlock()
@@ -191,8 +192,11 @@ func (p *PerExchangeCaseProvider) leastRecentlyBegunLocked(keep HandshakeKey) (H
 }
 
 // drop removes key's entry when it still holds a — the adapter's handshake
-// failed ([CaseAdapter.SetOnUnfinished]) — and reports the eviction.
-func (p *PerExchangeCaseProvider) drop(key HandshakeKey, a *CaseAdapter) {
+// failed ([CaseAdapter.SetOnUnfinished]) or the router ended it — and, when
+// evict, reports the eviction. The router's end ([CaseAdapter.endHandshake])
+// does not: it ended the record itself, and a by-key forget after the entry
+// went could reach the record of a fresh adapter of the same key.
+func (p *PerExchangeCaseProvider) drop(key HandshakeKey, a *CaseAdapter, evict bool) {
 	p.mu.Lock()
 	e, ok := p.entries[key]
 	if !ok || e.adapter != a {
@@ -202,23 +206,28 @@ func (p *PerExchangeCaseProvider) drop(key HandshakeKey, a *CaseAdapter) {
 	delete(p.entries, key)
 	onEvict := p.onEvict
 	p.mu.Unlock()
-	if onEvict != nil {
+	a.markLeft()
+	if evict && onEvict != nil {
 		onEvict(key)
 	}
 }
 
-// dropped returns the staked session id of each adapter the provider let
-// go ([CaseAdapter.SetOnUnfinished]). Called without p.mu.
+// dropped marks each adapter the provider let go as gone
+// ([CaseAdapter.markLeft]) and returns its staked session id
+// ([CaseAdapter.SetOnUnfinished]). Called without p.mu, before the
+// eviction hook runs.
 func dropped(entries []*caseEntry) {
 	for _, e := range entries {
 		if e != nil && e.adapter != nil {
+			e.adapter.markLeft()
 			e.adapter.releaseStakedID()
 		}
 	}
 }
 
 // SetOnEvict wires the eviction callback, called for every entry the
-// provider lets go. The bridge sets this to [Bridge.ForgetSigma1Replied],
+// provider lets go, but for an adapter whose handshake the bridge ended
+// itself — its record is gone already. The bridge sets this to [Bridge.ForgetSigma1Replied],
 // so the router's record of the handshake, which the bridge owns, ends with
 // the adapter: in matter.js the handshake's state is the CASE server run's
 // own, and the run's finally releases it whichever way the run ended
