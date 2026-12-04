@@ -9586,7 +9586,7 @@
       "identifier": "TestWrittenAttributeOfAServerWithoutReportViewWaitsForTheAdvance",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/write_report_test.go",
-      "line": 608
+      "line": 605
     },
     {
       "package": "bridge",

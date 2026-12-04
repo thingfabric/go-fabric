@@ -711,17 +711,25 @@ func (s *Server) SetEndpoint(endpoint uint16) {
 }
 
 // EmitEvent emits eventID on the endpoint the server is mounted on — the
-// call the typed Record<Event> makes: an event the selection does not
-// emit is refused as emit refuses it ([ErrEventUndeclared]), one while the server is not
-// in the topology (no endpoint or no emitter) is [spec.ErrNotMounted].
-func (s *Server) EmitEvent(eventID uint32, data any) error {
+// call the typed Record<Event> makes — at the priority matter.js declares
+// for it. Every alarm event of the cluster is fieldless: data nil (or a
+// [clusterwire.FieldlessEvent] or the generated event struct) sends the
+// empty structure. An event not in Config.Events is refused
+// ([ErrEventUndeclared]), so EventList never under-reports what the server
+// sends; one while the server is not in the topology (no endpoint or no
+// emitter) is [spec.ErrNotMounted].
+func (s *Server) EmitEvent(eventID uint32, _ any) error {
+	if !s.inst.Emits(eventID) {
+		return fmt.Errorf("%w: %w: 0x%02X", ErrEventUndeclared, spec.ErrNotEmitted, eventID)
+	}
 	s.mu.Lock()
-	endpoint, mounted := s.endpoint, s.mounted && s.emitter != nil
+	endpoint, emitter, mounted := s.endpoint, s.emitter, s.mounted
 	s.mu.Unlock()
-	if s.inst.Emits(eventID) && !mounted {
+	if !mounted || emitter == nil {
 		return fmt.Errorf("%w: PumpConfigurationAndControl event 0x%02X", spec.ErrNotMounted, eventID)
 	}
-	return s.emit(endpoint, eventID, data)
+	emitter.MatterEmitEvent(endpoint, ClusterID, eventID, clusterwire.FieldlessEvent{}, s.inst.EventPriority(eventID))
+	return nil
 }
 
 // Endpoint returns the endpoint the server is mounted on, as stamped by
@@ -730,26 +738,6 @@ func (s *Server) Endpoint() uint16 {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.endpoint
-}
-
-// emit is [Server.EmitEvent]'s emission: it raises one of the declared
-// alarm events on endpoint, at the priority matter.js declares for it.
-// Every alarm event of the cluster is fieldless: data nil (or a
-// [clusterwire.FieldlessEvent] or the generated event struct) sends the
-// empty structure. Without an emitter wired the event is dropped; an
-// event not in Config.Events is refused ([ErrEventUndeclared]), so
-// EventList never under-reports what the server sends.
-func (s *Server) emit(endpoint uint16, eventID uint32, data any) error {
-	if !s.inst.Emits(eventID) {
-		return fmt.Errorf("%w: %w: 0x%02X", ErrEventUndeclared, spec.ErrNotEmitted, eventID)
-	}
-	s.mu.Lock()
-	emitter := s.emitter
-	s.mu.Unlock()
-	if emitter != nil {
-		emitter.MatterEmitEvent(endpoint, ClusterID, eventID, clusterwire.FieldlessEvent{}, s.inst.EventPriority(eventID))
-	}
-	return nil
 }
 
 // OnMatterValueChanged implements [contract.ChangeNotifier] over the
