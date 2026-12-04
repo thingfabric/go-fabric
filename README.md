@@ -180,15 +180,15 @@ An identifier on its way out is marked, kept working, and only then removed.
    release in which their code still compiles and the warning is already
    visible.
 
-**In force again since 2026-11-18** (owner decision 259 of review II). From
-2026-10-21 the window was suspended while the reference consumer was the
-module's only one and migrated in one step: a replaced identifier was
-removed in the next minor release, once
-[`docs/guides/migrating-to-the-facade.md`](./docs/guides/migrating-to-the-facade.md)
-named its replacement. The module has four consumers now, so the window
-applies as written above: an identifier `v0.23.0` marks is removable in
-`v0.25.0`. A removal still has its line in the migration guide, and is
-announced under `### Removed` as below.
+**Suspended until `v1.0.0`** (owner, 2026-12-04). The module is pre-1.0 and
+its known consumers are migrated with it, so an old name is not carried
+forward: a replaced identifier is removed in the release that replaces it,
+with no deprecated alias in between. The break is announced under
+`### Removed` or `### Changed` with its migration, and the four known
+consumers are migrated in the same wave. A cleanup wave removes every
+identifier still marked `Deprecated:`. The window above applies again from
+`v1.0.0`. History: suspended from 2026-10-21 while the reference consumer
+was the only one, in force from 2026-11-18 (owner decision 259 of review II).
 
 Currently deprecated, each with its replacement and the release its removal
 becomes permissible in:
@@ -289,10 +289,11 @@ only consumable version and could break in any commit, which is why consumers
 tracked a pseudo-version. `main` is still consumable the same way — see
 `CONTRIBUTING.md` — but a tagged version is what a consumer should pin.
 
-SemVer permits a `v0` module to break on any minor bump. This module does not use that permission as a default. The window
-above applies at `v0` exactly as it would at `v1`: a breaking change is a
-minor bump, never a patch, and wherever the old identifier can be kept
-working it is kept working for the full window.
+SemVer permits a `v0` module to break on any minor bump, and until `v1.0.0`
+this module uses that permission (owner, 2026-12-04): a breaking change is a
+minor bump, never a patch, and lands without a deprecated alias, announced
+in the changelog with its migration. The API is cleaned before it is frozen
+at `v1.0.0`, from which the window above applies.
 
 `v0.3.0` is the first release to act on the window: it removes the
 identifiers `v0.2.0` marked for removal in it, each listed with its

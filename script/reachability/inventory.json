@@ -1,6 +1,6 @@
 {
   "root_set": "test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)",
-  "entry_points": 11154,
+  "entry_points": 11155,
   "initializers": 377,
   "entry_packages": [
     ".",
@@ -301,8 +301,8 @@
     "transport/udp"
   ],
   "summary": {
-    "total_exported": 28882,
-    "reachable": 22435,
+    "total_exported": 28883,
+    "reachable": 22436,
     "whitelisted": 6425,
     "unreachable": 22
   },
@@ -22873,14 +22873,14 @@
       "identifier": "PairingPhase",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "controller/controller.go",
-      "line": 1198
+      "line": 1197
     },
     {
       "package": "controller",
       "identifier": "PairingStep",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "controller/controller.go",
-      "line": 1194
+      "line": 1193
     },
     {
       "package": "controller",

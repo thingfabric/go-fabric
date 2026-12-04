@@ -64,7 +64,6 @@ import (
 	"thingfabric.dev/go-fabric/groups"
 	"thingfabric.dev/go-fabric/internal/commissionbound"
 	"thingfabric.dev/go-fabric/mdns"
-	"thingfabric.dev/go-fabric/secure/setup"
 	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/thread/brdiscovery"
 	"thingfabric.dev/go-fabric/transport/message"
@@ -1287,7 +1286,7 @@ func (c *Controller) Pair(ctx context.Context, code string, opts PairOptions) (*
 // dev names how the device is reached, so [PairOptions].BLE and
 // [PairOptions].Address are [ErrConfiguration], and so are a dev without
 // an address, an address without IP or port, and a passcode the setup
-// codes refuse ([setup.IsValidPasscode]), as [Pair] refuses it in the code.
+// codes refuse ([ValidatePasscode]), as [Pair] refuses it in the code.
 func (c *Controller) PairDiscovered(ctx context.Context, dev client.Device, passcode uint32, opts PairOptions) (*client.Node, error) {
 	return c.runPairing(ctx, opts, func() (pairRequest, error) {
 		return pairRequest{
@@ -1300,9 +1299,9 @@ func (c *Controller) PairDiscovered(ctx context.Context, dev client.Device, pass
 					return nil, fmt.Errorf("%w: PairDiscovered reaches the discovered device at its addresses, not at PairOptions.Address", ErrConfiguration)
 				case len(dev.Addresses) == 0:
 					return nil, fmt.Errorf("%w: the discovered device has no address", ErrConfiguration)
-				case !setup.IsValidPasscode(passcode):
-					// The value stays out of the error: the passcode is the secret.
-					return nil, fmt.Errorf("%w: invalid passcode", ErrConfiguration)
+				}
+				if err := ValidatePasscode(passcode); err != nil {
+					return nil, err
 				}
 				for _, a := range dev.Addresses {
 					if !a.IP.IsValid() || a.Port == 0 {
