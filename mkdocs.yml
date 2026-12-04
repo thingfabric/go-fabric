@@ -137,6 +137,7 @@ nav:
           - "ADR 0030 — The served surface is a value under policies": adr/0030-the-served-surface-is-a-value-under-policies.md
           - "ADR 0031 — BLE and Wi-Fi provisioning on the device side": adr/0031-ble-and-wifi-provisioning-on-the-device-side.md
           - "ADR 0032 — The device side's peer path: established on client/, reused where the session lives, composed in node": adr/0032-the-device-sides-peer-path.md
+          - "ADR 0033 — cluster/spec split: the model vocabulary stays, the server runtime moves to cluster/specserver": adr/0033-cluster-spec-split-vocabulary-and-server-runtime.md
       - Glossary: reference/glossary.md
       - Device types: reference/device-types.md
       - Specification levels: reference/spec-levels.md
