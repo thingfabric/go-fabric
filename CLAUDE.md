@@ -130,7 +130,7 @@ Where the data model comes from:
 
 Everything outside `internal/` is public API, including `bridge/bridgetest`
 and `endpoint/endpointtest` — see `README.md` §API stability for the
-deprecation window before you rename anything. `internal/` holds three
+deprecation policy (no window before `v1.0.0`) before you rename anything. `internal/` holds three
 kinds of package: the one-way seams (`bridgeseam`, `channelseam` and their
 siblings), the shared internals behind them (such as `serialqueue` and
 `netwatch`) and test support (`paritytest`, `chipdm`, the chip-tool suite
@@ -311,11 +311,17 @@ That grep measures the **impact** of a change — who migrates, what the
 CHANGELOG and the migration guide must say — never whether the change is
 allowed. The four are the known consumers and the measuring points, not the
 audience: the public API is designed for the unknown embedder of a general
-Matter implementation, as matter.js's is. So zero hits does not shorten the
-deprecation window (`README.md` §The deprecation window applies to every
-exported identifier outside `internal/`), and a hit is no veto on a better
+Matter implementation, as matter.js's is. A hit is no veto on a better
 shape — matter.js, the specification and the architecture standard decide
 the shape; a hit decides only how the migration is announced.
+
+**Before `v1.0.0` there is no deprecation window** (owner, 2026-12-04: "Ich
+riskiere lieber einen breaking change, als Alt-Lasten/Alt-Namen mit mir
+herumzuschleppen"). A replaced identifier is removed in the release that
+replaces it, without a deprecated alias; the CHANGELOG announces the break
+with its migration, and the four consumers are migrated in the same wave.
+Do not add `Deprecated:` paragraphs or forwarding names. From `v1.0.0` the
+window in `README.md` §The deprecation window applies again.
 
 ### Work that starts in a host
 
