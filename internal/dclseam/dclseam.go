@@ -10,7 +10,7 @@
 //
 // Direction of the edge: package dcl installs the hooks below from its init;
 // package controller/dcl reads them. It mirrors
-// [thingfabric.dev/go-fabric/internal/channelseam] and exists for the same
+// [thingfabric.dev/go-fabric/internal/bridgeseam] and exists for the same
 // reason (review II, R3-api-3780, decision 577): the ledger client moved to
 // the role-neutral package dcl (decision 553), while the CRL download of the
 // revocation check and the GitHub development-certificate fallback stayed

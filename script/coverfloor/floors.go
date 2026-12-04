@@ -231,12 +231,6 @@ var floors = []packageFloor{
 		unmeasurable: true,
 		why:          "the CHIP certification harness: its untagged files are the family table and the certifiability-document check, test files only, so the package holds no statement; the harness itself runs behind the chiptool build tag",
 	},
-	{
-		pkg:          "thingfabric.dev/go-fabric/internal/channelseam",
-		min:          0,
-		unmeasurable: true,
-		why:          "declaration-only seam: function variables another package installs from its init, so the package holds no statement a test could execute",
-	},
 	{pkg: "thingfabric.dev/go-fabric/internal/clockvar", min: 100},
 	{
 		pkg:          "thingfabric.dev/go-fabric/internal/coreseam",
