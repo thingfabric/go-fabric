@@ -677,7 +677,7 @@
   },
   {
     "file": "client/handshake/case.go",
-    "line": 68,
+    "line": 69,
     "citation": "PeerConnection.ts:829-860",
     "resolved": "packages/protocol/src/peer/PeerConnection.ts",
     "identifier": "CaseClient",
@@ -1961,15 +1961,6 @@
     "occurrences": 4
   },
   {
-    "file": "controller/attestation/validate.go",
-    "line": 524,
-    "citation": "Certificate.ts:650",
-    "resolved": "packages/protocol/src/certificate/kinds/Certificate.ts",
-    "identifier": "serialNumber",
-    "nearest": 709,
-    "occurrences": 4
-  },
-  {
     "file": "controller/client/addresses.go",
     "line": 38,
     "citation": "Peers.ts:615-634",
@@ -2458,15 +2449,6 @@
     "identifier": "CertificateKind",
     "nearest": 2206,
     "occurrences": 10
-  },
-  {
-    "file": "controller/dcl/cert.go",
-    "line": 136,
-    "citation": "Certificate.ts:650",
-    "resolved": "packages/protocol/src/certificate/kinds/Certificate.ts",
-    "identifier": "serialNumber",
-    "nearest": 709,
-    "occurrences": 4
   },
   {
     "file": "controller/dcl/certstore.go",
