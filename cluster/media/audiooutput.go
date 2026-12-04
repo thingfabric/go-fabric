@@ -40,8 +40,6 @@ type OutputsConfig struct {
 	Features outputdef.Feature
 	// Initial is the state the server starts with.
 	Initial OutputState
-	// DataVersion is an optional host-owned tracker.
-	DataVersion dataVersion
 }
 
 // OutputsServer is an AudioOutput (0x050B) server.
@@ -64,7 +62,7 @@ func NewOutputs(cfg OutputsConfig) (*OutputsServer, error) {
 		handleState(h, &s.stateful, outputdef.CmdRenameOutput, statusOnly(renamer.RenameOutput))
 	}
 	srv, err := newServer(outputdef.Definition, spec.Options{Features: uint32(cfg.Features)},
-		spec.ServerConfig{Handlers: h, DataVersion: cfg.DataVersion}) //nolint:staticcheck // the deprecated tracker is passed on for its window (decision 165)
+		spec.ServerConfig{Handlers: h})
 	if err != nil {
 		return nil, fmt.Errorf("media: AudioOutput: %w", err)
 	}

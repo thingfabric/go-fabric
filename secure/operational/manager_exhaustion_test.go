@@ -50,12 +50,12 @@ func TestAllocateIDAtAFullTableOfLiveSessionsClosesTheLeastRecentlyActive(t *tes
 	}
 	m.mu.Unlock()
 
-	id, err := m.AllocateID()
+	stake, err := m.AllocateStake()
 	if err != nil {
-		t.Fatalf("AllocateID with every id held by a live session: %v, want the least recently active session's id", err)
+		t.Fatalf("AllocateStake with every id held by a live session: %v, want the least recently active session's id", err)
 	}
-	if id != leastRecent {
-		t.Fatalf("AllocateID = %d, want %d (the least recently active session)", id, leastRecent)
+	if stake.ID != leastRecent {
+		t.Fatalf("AllocateStake = %d, want %d (the least recently active session)", stake.ID, leastRecent)
 	}
 	mu.Lock()
 	defer mu.Unlock()
@@ -113,12 +113,12 @@ func TestAllocateIDAtAFullTableEvictsInsideTheFabricHoldingTheMost(t *testing.T)
 	}
 	m.mu.Unlock()
 
-	id, err := m.AllocateID()
+	stake, err := m.AllocateStake()
 	if err != nil {
-		t.Fatalf("AllocateID at a full table: %v", err)
+		t.Fatalf("AllocateStake at a full table: %v", err)
 	}
-	if id != fabricOneOldest {
-		t.Fatalf("AllocateID = %d, want %d (fabric 1's least recently active); fabric 2's idle session %d must stay", id, fabricOneOldest, victimIdle)
+	if stake.ID != fabricOneOldest {
+		t.Fatalf("AllocateStake = %d, want %d (fabric 1's least recently active); fabric 2's idle session %d must stay", stake.ID, fabricOneOldest, victimIdle)
 	}
 	mu.Lock()
 	defer mu.Unlock()

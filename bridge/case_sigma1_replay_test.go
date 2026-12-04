@@ -39,7 +39,7 @@ func TestReplayedSigma1UnderOtherKeysEndsNoHandshake(t *testing.T) {
 			next++
 			responder.SetIdentityResolver(oneFabricResolver{ours: ours, rootPub: rootPub})
 			a := NewCaseAdapter(responder)
-			a.SetOnSessionEstablished(func(sigma.SessionKeys, uint16) error { established++; return nil })
+			a.SetOnEstablished(func(sigma.Established) error { established++; return nil })
 			return a
 		})
 		provider.SetOnEvict(r.b.ForgetSigma1Replied)

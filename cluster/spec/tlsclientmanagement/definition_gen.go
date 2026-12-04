@@ -40,12 +40,6 @@ const (
 	CmdRemoveEndpoint            uint32 = 0x04 // request, M
 )
 
-// Feature is a TlsClientManagement FeatureMap bit.
-//
-// Deprecated: the TlsClientManagement cluster has no features, so no value has this
-// type and nothing takes one. No replacement. Removable in v0.28.0.
-type Feature uint32
-
 // StatusCodeEnum is the StatusCodeEnum enum8.
 type StatusCodeEnum uint8
 

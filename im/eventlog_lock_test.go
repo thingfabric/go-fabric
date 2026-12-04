@@ -21,7 +21,7 @@ func TestEventLog_PersistRunsWithoutTheLock(t *testing.T) {
 		mu     sync.Mutex
 		stored uint64
 	)
-	log.SetCounterPersistence(func(ceiling uint64) {
+	setStoredCeilingPersistence(log, func(ceiling uint64) {
 		_ = log.Query(0, 0, 0, 0) // reads the log from inside the store write
 		mu.Lock()
 		if ceiling > stored {

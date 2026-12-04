@@ -228,14 +228,14 @@ func TestGroupcastChangeReachesASubscriber(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		gh := newGroupcastHarness(t, 1)
 		spy := &reachAttrReporterSpy{}
-		mgr := subscription.NewManager(subscription.Config{}, spy.report, nil)
+		mgr := newSpiedManager(subscription.Config{}, spy.report, nil)
 		if _, err := mgr.Subscribe(subscription.SubscribeArgs{
 			FabricIndex: gh.fabric, PeerNodeID: harnessControllerNodeID, SessionID: 1, MaxIntervalCeiling: 60,
 			AttributePaths: []im.ConcreteAttributePath{{HasEndpoint: true, HasCluster: true, Endpoint: 0, Cluster: gcCluster}},
 		}); err != nil {
 			t.Fatal(err)
 		}
-		gh.bridge.AttachSubscriptionManager(mgr)
+		attachSpied(gh.bridge, mgr)
 		if st := gh.gcStatus(t, 0x00, joinGroupFields(0x0101, gh.lampIDs(), 0x0042, bytes.Repeat([]byte{1}, 16), nil, nil, nil)); st != im.StatusSuccess {
 			t.Fatalf("JoinGroup: %v", st)
 		}

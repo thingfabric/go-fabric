@@ -412,7 +412,7 @@ func (s *Server) OnChangedAsync(fn func(state State, change contract.Change)) (u
 }
 
 // OnWrite installs fn as the host's veto of a controller's write
-// (spec.ServerConfig.BeforeWrite): next is the state with the written
+// (spec.Server.SetBeforeWrite): next is the state with the written
 // value in place, attrID the attribute written. It runs behind the
 // server's own rules and its comparison with the held value, so a
 // write of the held value never reaches it. An error refuses the
@@ -488,141 +488,75 @@ func (s *Server) HandleClearTargets(fn func(ctx context.Context, req ClearTarget
 }
 
 // RecordEvConnected records the EvConnected event on the endpoint the server is mounted
-// on, through its EmitEvent (spec.Server.EmitEvent):
+// on, through its EmitEvent (spec.EventEmitting):
 // spec.ErrNotMounted before the server knows its endpoint,
 // spec.ErrNoEvents for a server without EmitEvent.
 func (s *Server) RecordEvConnected(data EvConnectedEvent) error {
-	em, ok := s.Underlying().(interface {
-		EmitEvent(eventID uint32, data any) error
-	})
+	em, ok := s.Underlying().(spec.EventEmitting)
 	if !ok {
 		return spec.ErrNoEvents
 	}
 	return em.EmitEvent(EventEvConnected, data)
 }
 
-// EmitEvConnected emits the EvConnected event on endpoint through the server's Emit;
-// spec.ErrNoEvents for a server without one.
-//
-// Deprecated: use RecordEvConnected, which emits on the endpoint the server is
-// mounted on instead of one its caller names. Removable in v0.25.0.
-func (s *Server) EmitEvConnected(endpoint uint16, data EvConnectedEvent) error {
-	return spec.EmitOn(s.Underlying(), endpoint, EventEvConnected, data) //nolint:staticcheck // the deprecated typed emit keeps its behaviour
-}
-
 // RecordEvNotDetected records the EvNotDetected event on the endpoint the server is mounted
-// on, through its EmitEvent (spec.Server.EmitEvent):
+// on, through its EmitEvent (spec.EventEmitting):
 // spec.ErrNotMounted before the server knows its endpoint,
 // spec.ErrNoEvents for a server without EmitEvent.
 func (s *Server) RecordEvNotDetected(data EvNotDetectedEvent) error {
-	em, ok := s.Underlying().(interface {
-		EmitEvent(eventID uint32, data any) error
-	})
+	em, ok := s.Underlying().(spec.EventEmitting)
 	if !ok {
 		return spec.ErrNoEvents
 	}
 	return em.EmitEvent(EventEvNotDetected, data)
 }
 
-// EmitEvNotDetected emits the EvNotDetected event on endpoint through the server's Emit;
-// spec.ErrNoEvents for a server without one.
-//
-// Deprecated: use RecordEvNotDetected, which emits on the endpoint the server is
-// mounted on instead of one its caller names. Removable in v0.25.0.
-func (s *Server) EmitEvNotDetected(endpoint uint16, data EvNotDetectedEvent) error {
-	return spec.EmitOn(s.Underlying(), endpoint, EventEvNotDetected, data) //nolint:staticcheck // the deprecated typed emit keeps its behaviour
-}
-
 // RecordEnergyTransferStarted records the EnergyTransferStarted event on the endpoint the server is mounted
-// on, through its EmitEvent (spec.Server.EmitEvent):
+// on, through its EmitEvent (spec.EventEmitting):
 // spec.ErrNotMounted before the server knows its endpoint,
 // spec.ErrNoEvents for a server without EmitEvent.
 func (s *Server) RecordEnergyTransferStarted(data EnergyTransferStartedEvent) error {
-	em, ok := s.Underlying().(interface {
-		EmitEvent(eventID uint32, data any) error
-	})
+	em, ok := s.Underlying().(spec.EventEmitting)
 	if !ok {
 		return spec.ErrNoEvents
 	}
 	return em.EmitEvent(EventEnergyTransferStarted, data)
 }
 
-// EmitEnergyTransferStarted emits the EnergyTransferStarted event on endpoint through the server's Emit;
-// spec.ErrNoEvents for a server without one.
-//
-// Deprecated: use RecordEnergyTransferStarted, which emits on the endpoint the server is
-// mounted on instead of one its caller names. Removable in v0.25.0.
-func (s *Server) EmitEnergyTransferStarted(endpoint uint16, data EnergyTransferStartedEvent) error {
-	return spec.EmitOn(s.Underlying(), endpoint, EventEnergyTransferStarted, data) //nolint:staticcheck // the deprecated typed emit keeps its behaviour
-}
-
 // RecordEnergyTransferStopped records the EnergyTransferStopped event on the endpoint the server is mounted
-// on, through its EmitEvent (spec.Server.EmitEvent):
+// on, through its EmitEvent (spec.EventEmitting):
 // spec.ErrNotMounted before the server knows its endpoint,
 // spec.ErrNoEvents for a server without EmitEvent.
 func (s *Server) RecordEnergyTransferStopped(data EnergyTransferStoppedEvent) error {
-	em, ok := s.Underlying().(interface {
-		EmitEvent(eventID uint32, data any) error
-	})
+	em, ok := s.Underlying().(spec.EventEmitting)
 	if !ok {
 		return spec.ErrNoEvents
 	}
 	return em.EmitEvent(EventEnergyTransferStopped, data)
 }
 
-// EmitEnergyTransferStopped emits the EnergyTransferStopped event on endpoint through the server's Emit;
-// spec.ErrNoEvents for a server without one.
-//
-// Deprecated: use RecordEnergyTransferStopped, which emits on the endpoint the server is
-// mounted on instead of one its caller names. Removable in v0.25.0.
-func (s *Server) EmitEnergyTransferStopped(endpoint uint16, data EnergyTransferStoppedEvent) error {
-	return spec.EmitOn(s.Underlying(), endpoint, EventEnergyTransferStopped, data) //nolint:staticcheck // the deprecated typed emit keeps its behaviour
-}
-
 // RecordFault records the Fault event on the endpoint the server is mounted
-// on, through its EmitEvent (spec.Server.EmitEvent):
+// on, through its EmitEvent (spec.EventEmitting):
 // spec.ErrNotMounted before the server knows its endpoint,
 // spec.ErrNoEvents for a server without EmitEvent.
 func (s *Server) RecordFault(data FaultEvent) error {
-	em, ok := s.Underlying().(interface {
-		EmitEvent(eventID uint32, data any) error
-	})
+	em, ok := s.Underlying().(spec.EventEmitting)
 	if !ok {
 		return spec.ErrNoEvents
 	}
 	return em.EmitEvent(EventFault, data)
 }
 
-// EmitFault emits the Fault event on endpoint through the server's Emit;
-// spec.ErrNoEvents for a server without one.
-//
-// Deprecated: use RecordFault, which emits on the endpoint the server is
-// mounted on instead of one its caller names. Removable in v0.25.0.
-func (s *Server) EmitFault(endpoint uint16, data FaultEvent) error {
-	return spec.EmitOn(s.Underlying(), endpoint, EventFault, data) //nolint:staticcheck // the deprecated typed emit keeps its behaviour
-}
-
 // RecordRfid records the Rfid event on the endpoint the server is mounted
-// on, through its EmitEvent (spec.Server.EmitEvent):
+// on, through its EmitEvent (spec.EventEmitting):
 // spec.ErrNotMounted before the server knows its endpoint,
 // spec.ErrNoEvents for a server without EmitEvent.
 func (s *Server) RecordRfid(data RfidEvent) error {
-	em, ok := s.Underlying().(interface {
-		EmitEvent(eventID uint32, data any) error
-	})
+	em, ok := s.Underlying().(spec.EventEmitting)
 	if !ok {
 		return spec.ErrNoEvents
 	}
 	return em.EmitEvent(EventRfid, data)
-}
-
-// EmitRfid emits the Rfid event on endpoint through the server's Emit;
-// spec.ErrNoEvents for a server without one.
-//
-// Deprecated: use RecordRfid, which emits on the endpoint the server is
-// mounted on instead of one its caller names. Removable in v0.25.0.
-func (s *Server) EmitRfid(endpoint uint16, data RfidEvent) error {
-	return spec.EmitOn(s.Underlying(), endpoint, EventRfid, data) //nolint:staticcheck // the deprecated typed emit keeps its behaviour
 }
 
 // Host is the EnergyEvse kit server's host methods: the ones Set, Get and

@@ -626,15 +626,9 @@ type CommissionableServiceConfig struct {
 	// [PairingHintsDefault] (powerCycle | deviceManual = 0x21), matching
 	// matter.js CommissionableMdnsAdvertisement.ts:81 at db91886c
 	// (DEFAULT_PAIRING_HINT, MdnsConsts.ts:15). A hint and an instruction
-	// that do not belong together, and Hints set beside the deprecated
-	// PairingHint, fail [CommissionableServiceConfig.Validate].
-	Hints PairingHints
-	// PairingHint is the pairing hint's low 16 bits.
-	//
-	// Deprecated: use Hints, which carries every bit of the bitmap
-	// (bits 16 to 22 do not fit here); removable in
-	// v0.25.0. It keeps its meaning while Hints is zero.
-	PairingHint        uint16
+	// that do not belong together fail
+	// [CommissionableServiceConfig.Validate].
+	Hints              PairingHints
 	PairingInstruction string
 	// RotatingID is the optional Rotating Device Identifier (Matter
 	// §4.3.1.6 `RI` TXT key). When non-empty, emitted verbatim so
@@ -723,7 +717,7 @@ const (
 const PairingHintsDefault = PairingHintPowerCycle | PairingHintDeviceManual
 
 // PairingHintDefault is the bitmask go-fabric emits for PH when the
-// caller leaves PairingHint zero. Mirrors matter.js
+// caller leaves Hints zero. Mirrors matter.js
 // packages/protocol/src/mdns/MdnsConsts.ts:15-18 DEFAULT_PAIRING_HINT:
 // { powerCycle: true, deviceManual: true }. Per
 // packages/protocol/src/advertisement/PairingHintBitmap.ts, powerCycle
@@ -748,8 +742,6 @@ const PairingHintDefault uint16 = 0x21
 // pressSetupButtonForNumberOfSecondsWithApplicationOfPower 17,
 // pressSetupButtonUntilLightBlinksWithApplicationOfPower 18,
 // pressSetupButtonNumberOfTimes 19.
-// Bits 16 to 19 are reachable through [CommissionableServiceConfig].Hints
-// only; the deprecated 16-bit PairingHint cannot carry them.
 const pairingHintsRequiringInstruction uint32 = 1<<4 | 1<<8 | 1<<9 | 1<<10 | 1<<11 | 1<<12 |
 	1<<15 | 1<<16 | 1<<17 | 1<<18 | 1<<19
 
@@ -765,14 +757,9 @@ const pairingHintsAll PairingHints = 1<<23 - 1
 // such a hint needs the instruction; an instruction needs such a hint,
 // and a hint at all. A zero hint is "no hint given" (the default
 // goes out), so matter.js's first refusal — a hint object with every
-// flag false — has no form here. Hints and the deprecated PairingHint
-// both set is refused too: one of them would be dropped; and so is a
-// Hints bit above 22, which names no hint (Go's own: the bitmap ends at
-// bit 22).
+// flag false — has no form here. A Hints bit above 22, which names no
+// hint, is refused too (Go's own: the bitmap ends at bit 22).
 func (c CommissionableServiceConfig) Validate() error {
-	if c.Hints != 0 && c.PairingHint != 0 {
-		return fmt.Errorf("%w: Hints and the deprecated PairingHint are both set; set Hints only", ErrInvalidService)
-	}
 	if extra := c.Hints &^ pairingHintsAll; extra != 0 {
 		return fmt.Errorf("%w: pairing hint bits 0x%X are outside the bitmap (bits 0 to 22)", ErrInvalidService, uint32(extra))
 	}
@@ -795,13 +782,9 @@ func (c CommissionableServiceConfig) Validate() error {
 	return nil
 }
 
-// pairingHints is the hint the config states: Hints, else the deprecated
-// PairingHint, zero when neither is set.
+// pairingHints is the hint the config states, zero when none is set.
 func (c CommissionableServiceConfig) pairingHints() PairingHints {
-	if c.Hints != 0 {
-		return c.Hints
-	}
-	return PairingHints(c.PairingHint)
+	return c.Hints
 }
 
 // defaultCommissionableSII is the Session Idle Interval in milliseconds

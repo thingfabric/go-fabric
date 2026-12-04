@@ -60,7 +60,7 @@ type Manager struct {
 	sessions       map[uint16]*Entry
 	nextID         uint16
 	onSessionClose func(sessionID uint16)
-	// placeholders are the ids [Manager.AllocateID] staked, oldest first,
+	// placeholders are the ids [Manager.AllocateStake] staked, oldest first,
 	// each with the entry it staked: at a full table the allocator takes
 	// the oldest that still stakes its id from the front instead of
 	// walking the table ([Manager.allocateIDLocked]). An id that left the
@@ -94,8 +94,8 @@ type Manager struct {
 
 	// onGracefulClose, when non-nil, fires once per session BEFORE its
 	// key material is zeroised on every locally-initiated ("graceful")
-	// teardown: idle reap, same-peer stale-CASE eviction, on-demand
-	// ClosePeer, and shutdown via [Manager.CloseAllGraceful]. The wire
+	// teardown: idle reap, same-peer stale-CASE eviction, the eviction
+	// of [Manager.AllocateStake], and shutdown via [Manager.CloseAllGraceful]. The wire
 	// layer wires a best-effort Secure-Channel CloseSession
 	// StatusReport sender here so the peer learns the session is gone
 	// instead of retransmitting into a void. Mirrors matter.js
@@ -176,8 +176,8 @@ type PeerGoneCause uint8
 const (
 	// PeerGoneClosed is every close that is not proven peer loss: the
 	// peer's CloseSession and a closed TCP connection ([Manager.Close]),
-	// the idle reaper, [Manager.ClosePeer] and the eviction of
-	// [Manager.AllocateID]. The peer may well be reachable.
+	// the idle reaper and the eviction of [Manager.AllocateStake]. The
+	// peer may well be reachable.
 	PeerGoneClosed PeerGoneCause = iota
 	// PeerGoneLost is the peer-loss sweep ([Manager.ClosePeerLostBefore]
 	// and its time forms): an exchange this node opened went unanswered.
@@ -586,7 +586,7 @@ type ResumptionStore interface {
 const SessionIdleTimeout = 5 * time.Minute
 
 // PlaceholderIDTTL is how long a session id staked by
-// [Manager.AllocateID] survives without the handshake that reserved it
+// [Manager.AllocateStake] survives without the handshake that reserved it
 // reaching [Manager.OpenFromSigmaWithStake]. Past it the reaper hands the
 // slot back.
 //
@@ -641,7 +641,7 @@ type Entry struct {
 	// HKDF-SHA256(IKM=Ke, info="SessionKeys") output; for CASE it
 	// comes from the Sigma key schedule.
 	AttestationChallenge []byte
-	// allocatedAt is when [Manager.AllocateID] staked this entry as a
+	// allocatedAt is when [Manager.AllocateStake] staked this entry as a
 	// placeholder for an in-flight handshake. It stays zero for
 	// entries that were opened with a session directly. Guarded by the
 	// manager's mu (not the entry's) — written once at allocation and
@@ -703,10 +703,8 @@ type Entry struct {
 	// matter.js packages/protocol/src/session/SessionManager.ts:1258 at
 	// db91886c (#positions, a WeakMap nothing deletes from).
 	registration uint64
-	// createdAt is when the session was installed with its keys. The
-	// deprecated time form of the peer-loss sweep ([Manager.ClosePeerLost])
-	// spares sessions created at or after its instant (matter.js
-	// packages/protocol/src/session/SessionManager.ts:832-834 at db91886c).
+	// createdAt is when the session was installed with its keys
+	// ([Entry.CreatedAt]).
 	createdAt time.Time
 	// lastActivityMono, lastPeerActivityMono and createdAtMono are the
 	// same stamps on the clock's monotonic reading (clock.MonotonicOf): the
@@ -885,8 +883,7 @@ func (e *Entry) CreatedAt() time.Time {
 }
 
 // CreatedAtMonotonic is the clock's monotonic reading ([clock.MonotonicOf])
-// when the session was installed with its keys — what a peer-loss cutoff
-// compares against ([Manager.ClosePeerLostSince]); 0 for a placeholder.
+// when the session was installed with its keys; 0 for a placeholder.
 func (e *Entry) CreatedAtMonotonic() time.Duration {
 	e.mu.Lock()
 	t := e.createdAtMono
@@ -1064,33 +1061,6 @@ func (m *Manager) OpenFromSigma(fabricIndex uint8, localNodeID, peerNodeID uint6
 	return entry, nil
 }
 
-// AllocateID reserves the next-available session id without
-// constructing a Session under it. The caller is responsible for
-// passing the same id back to [Manager.OpenFromSigmaWithID] before
-// the slot is reaped — and for releasing the slot via [Manager.ReleaseID]
-// if the handshake aborts before reaching key derivation. A handshake
-// that does neither loses the slot to the reaper after
-// [PlaceholderIDTTL].
-//
-// CASE responders need to know their allocated id BEFORE Sigma2 is
-// built, because Sigma2.responderSessionID is what the commissioner
-// echoes back as `dest.SessionID` on every operational packet.
-// Hard-coding "1" (the previous behaviour) would collide every
-// parallel CASE session into a single lookup slot and break peer →
-// bridge routing.
-//
-// Deprecated: the id comes back unbound to its stake: at a full table a
-// later allocation may give it to another handshake, and
-// [Manager.ReleaseID] then frees that one's stake, and
-// [Manager.OpenFromSigmaWithID] installs over it (review II, R2-P3-dr-dev-07,
-// N3-findev-1, decision 160). Use [Manager.AllocateStake], whose [Stake]
-// [Manager.ReleaseStake] and the …WithStake installs take; AllocateID is
-// removable in v0.25.0.
-func (m *Manager) AllocateID() (uint16, error) {
-	s, err := m.AllocateStake()
-	return s.ID, err
-}
-
 // Stake is a session id [Manager.AllocateStake] reserved for one
 // handshake, and the reservation itself: [Manager.ReleaseStake] frees the
 // id only while it still holds this reservation (review II,
@@ -1101,8 +1071,20 @@ type Stake struct {
 	e  *Entry
 }
 
-// AllocateStake is [Manager.AllocateID] returning the stake it made, for
-// [Manager.ReleaseStake].
+// AllocateStake reserves the next-available session id without
+// constructing a Session under it, and returns the reservation. The caller
+// is responsible for passing the stake back to
+// [Manager.OpenFromSigmaWithStake] (or a sibling install) before the slot
+// is reaped — and for releasing it via [Manager.ReleaseStake] if the
+// handshake aborts before reaching key derivation. A handshake that does
+// neither loses the slot to the reaper after [PlaceholderIDTTL].
+//
+// CASE responders need to know their allocated id BEFORE Sigma2 is
+// built, because Sigma2.responderSessionID is what the commissioner
+// echoes back as `dest.SessionID` on every operational packet.
+// Hard-coding "1" (the previous behaviour) would collide every
+// parallel CASE session into a single lookup slot and break peer →
+// bridge routing.
 func (m *Manager) AllocateStake() (Stake, error) {
 	m.mu.Lock()
 	id, err := m.allocateIDLocked()
@@ -1194,7 +1176,7 @@ func (m *Manager) leastRecentlyActiveLocked() *Entry {
 	return oldest
 }
 
-// closeEvicted closes the session [Manager.AllocateID] took the id of,
+// closeEvicted closes the session [Manager.AllocateStake] took the id of,
 // outside the manager's lock, as every local close does: the peer is told
 // with a CloseSession (matter.js initiateClose on the evicted session,
 // SessionManager.ts:594-596; "A final exchange will be opened to notify the
@@ -1211,7 +1193,7 @@ func (m *Manager) closeEvicted(e *Entry) {
 	m.fireReannounceIfPeerGone(victims, PeerGoneClosed)
 }
 
-// placeholderRef is one id [Manager.AllocateID] staked and the entry it
+// placeholderRef is one id [Manager.AllocateStake] staked and the entry it
 // staked it with.
 type placeholderRef struct {
 	id uint16
@@ -1241,22 +1223,6 @@ func (m *Manager) compactPlaceholdersLocked() {
 // queue on every allocation; any constant does, the bound is the factor
 // two in [Manager.compactPlaceholdersLocked].
 const placeholderQueueSlack = 64
-
-// ReleaseID frees a previously allocated id when the handshake that
-// reserved it never reached OpenFromSigmaWithID.
-//
-// Deprecated: ReleaseID frees whatever placeholder holds id, also the
-// stake an allocation at a full table made for another handshake after it
-// took the caller's (review II, R2-P3-dr-dev-07). Use [Manager.AllocateStake]
-// and [Manager.ReleaseStake], which free the caller's own stake only;
-// ReleaseID is removable in v0.25.0.
-func (m *Manager) ReleaseID(id uint16) {
-	m.mu.Lock()
-	if e, ok := m.sessions[id]; ok && e.Session == nil {
-		delete(m.sessions, id)
-	}
-	m.mu.Unlock()
-}
 
 // ReleaseStake frees s's id when the handshake that staked it never
 // reached OpenFromSigmaWithStake — only while the id still holds s's
@@ -1304,37 +1270,11 @@ func (m *Manager) OpenFromSigmaAsInitiatorWithStake(s Stake, fabricIndex uint8, 
 	return m.openFromSigma(s.ID, &s, fabricIndex, localNodeID, peerNodeID, peerSessionID, peerCATs, keys, true, false)
 }
 
-// OpenFromSigmaWithID is [Manager.OpenFromSigmaWithStake] under a bare id
-// (see [Manager.AllocateID]). It overwrites any placeholder entry left
-// by AllocateID.
-//
-// Deprecated: the install takes the id, not the [Stake]: it does not
-// check that the id still holds this handshake's reservation. At a full
-// table [Manager.AllocateStake] may have handed the id to another
-// handshake since, and the install then overwrites that handshake's
-// stake, or closes the session it already established under the id
-// (review II, N3-findev-1). Use [Manager.AllocateStake] and
-// [Manager.OpenFromSigmaWithStake], which install under the caller's own
-// stake only; OpenFromSigmaWithID is removable in v0.25.0.
-func (m *Manager) OpenFromSigmaWithID(id uint16, fabricIndex uint8, localNodeID, peerNodeID uint64, peerSessionID uint16, peerCATs []uint32, keys sigma.SessionKeys) (*Entry, error) {
-	return m.openFromSigma(id, nil, fabricIndex, localNodeID, peerNodeID, peerSessionID, peerCATs, keys, false, false)
-}
-
-// OpenFromSigmaAsInitiatorWithID is [Manager.OpenFromSigmaWithID] for a
-// session this node opened as the CASE initiator.
-//
-// Deprecated: as [Manager.OpenFromSigmaWithID], the install does not
-// check the stake. Use [Manager.AllocateStake] and
-// [Manager.OpenFromSigmaAsInitiatorWithStake];
-// OpenFromSigmaAsInitiatorWithID is removable in v0.25.0.
-func (m *Manager) OpenFromSigmaAsInitiatorWithID(id uint16, fabricIndex uint8, localNodeID, peerNodeID uint64, peerSessionID uint16, peerCATs []uint32, keys sigma.SessionKeys) (*Entry, error) {
-	return m.openFromSigma(id, nil, fabricIndex, localNodeID, peerNodeID, peerSessionID, peerCATs, keys, true, false)
-}
-
 // openFromSigma installs a CASE session under id. A non-nil stake must
 // still hold id when the session is installed, or nothing is and the
-// error is [ErrStakeLost]; a nil stake installs under the bare id, as
-// [Manager.OpenFromSigmaWithID] does.
+// error is [ErrStakeLost]; a nil stake installs under the bare id — a
+// placeholder there is overwritten, a live session closed — which only
+// the test seam sessionseam.OpenAt asks for.
 //
 // establishing installs a responder session whose handshake has not
 // completed (see [Entry] establishing): it routes, but no picker returns it
@@ -1556,24 +1496,10 @@ func (m *Manager) OpenFromPaseWithStake(s Stake, localNodeID, peerNodeID uint64,
 	return m.openFromPase(s.ID, &s, localNodeID, peerNodeID, peerSessionID, sharedSecret)
 }
 
-// OpenFromPaseWithID is [Manager.OpenFromPaseWithStake] under a bare id
-// (see [Manager.AllocateID]). It overwrites any placeholder entry left by
-// AllocateID.
-//
-// Deprecated: the install takes the id, not the [Stake]: at a full table
-// [Manager.AllocateStake] may have handed the id to another handshake
-// since, and the install then overwrites that handshake's stake, or
-// closes the session it established under the id (review II, decision
-// 159). Use [Manager.AllocateStake] and [Manager.OpenFromPaseWithStake],
-// which install under the caller's own stake only; OpenFromPaseWithID is
-// removable in v0.25.0.
-func (m *Manager) OpenFromPaseWithID(id uint16, localNodeID, peerNodeID uint64, peerSessionID uint16, sharedSecret []byte) (*Entry, error) {
-	return m.openFromPase(id, nil, localNodeID, peerNodeID, peerSessionID, sharedSecret)
-}
-
 // openFromPase installs a PASE session under id, with openFromSigma's
 // stake contract: a non-nil stake must still hold id, or nothing is
-// installed and the error is [ErrStakeLost].
+// installed and the error is [ErrStakeLost]. A nil stake installs under
+// the bare id; only tests ask for that.
 func (m *Manager) openFromPase(id uint16, stake *Stake, localNodeID, peerNodeID uint64, peerSessionID uint16, sharedSecret []byte) (*Entry, error) {
 	sess, challenge, err := paseSession(localNodeID, peerNodeID, peerSessionID, sharedSecret)
 	if err != nil {
@@ -1613,7 +1539,7 @@ func (m *Manager) openFromPase(id uint16, stake *Stake, localNodeID, peerNodeID 
 // installEntryLocked registers entry under id and returns the LIVE
 // session it displaced, if any, for the caller to run through the
 // close cascade outside the lock. Returns nil when the slot was free
-// or held only the placeholder [Manager.AllocateID] staked.
+// or held only the placeholder [Manager.AllocateStake] staked.
 //
 // A live occupant is never simply overwritten: dropping it from the
 // table leaves its key material live and its subscriptions registered
@@ -1669,7 +1595,7 @@ func (m *Manager) RegistrationCount() uint64 {
 
 // Get looks up an established session by id.
 //
-// An id that [Manager.AllocateID] has merely reserved — the CASE/PASE
+// An id that [Manager.AllocateStake] has merely reserved — the CASE/PASE
 // handshake that claimed it has not reached key derivation, or aborted
 // before it — is reported as [ErrSessionNotFound]. The reservation is a
 // placeholder with no Session under it, and every caller of Get uses the
@@ -1960,46 +1886,6 @@ func (m *Manager) PASESessionIDs() []uint16 {
 	return ids
 }
 
-// ClosePeer tears down every live session matching the
-// (fabricIndex, peerNodeID) pair, telling each peer with a CloseSession
-// first. Returns the number of sessions closed. A peer that stopped
-// answering is closed with [Manager.ClosePeerLostBefore] instead.
-//
-// Deprecated: nothing in the module calls it — the KeepSubscriptions=false
-// teardown it was written for closes the peer's subscriptions, not its
-// sessions (subscription.Manager.ClosePeer). There is no replacement
-// that sends the farewell; [Manager.Close] on each id
-// [Manager.SessionIDsForPeer] returns closes the established sessions
-// without one — a session still establishing is not among those ids.
-// Removable in v0.25.0 (review II, R2-P2 design note 4).
-func (m *Manager) ClosePeer(fabricIndex uint8, peerNodeID uint64) int {
-	m.mu.Lock()
-	victims := make([]*Entry, 0)
-	for id, entry := range m.sessions {
-		if entry.Session == nil {
-			// Pre-allocated id placeholder — the handshake that owns
-			// it has not reached OpenFromSigmaWithStake yet. Leaving the
-			// placeholder in place is harmless: the placeholder has
-			// no key material, so an inbound packet for it cannot
-			// authenticate.
-			continue
-		}
-		if entry.FabricIndex() == fabricIndex && entry.Session.PeerNodeID() == peerNodeID {
-			victims = append(victims, entry)
-			m.removeLocked(id, entry)
-		}
-	}
-	m.mu.Unlock()
-	// Graceful close notification before key zeroise, then the
-	// conditional broadcast resume — matter.js ExchangeManager.ts:716-726
-	// / DeviceAdvertiser.ts:132-149 (see the hook field docs).
-	m.notifyGracefulClose(victims, time.Time{})
-	closeStaleEntries(victims)
-	m.fireOnSessionClose(victims)
-	m.fireReannounceIfPeerGone(victims, PeerGoneClosed)
-	return len(victims)
-}
-
 // ClosePeerLostBefore force-closes every live session with the
 // (fabricIndex, peerNodeID) pair that registered before registeredBefore —
 // a value of [Manager.RegistrationCount] read when the exchange that
@@ -2022,47 +1908,8 @@ func (m *Manager) ClosePeerLostBefore(fabricIndex uint8, peerNodeID, registeredB
 	})
 }
 
-// ClosePeerLost force-closes every live session with the
-// (fabricIndex, peerNodeID) pair that was created before asOf, as
-// [Manager.ClosePeerLostBefore] closes them; a session created in the same
-// instant as asOf counts as newer and is kept. A zero asOf closes them all.
-// asOf is compared with the session's wall-clock creation time
-// ([Entry.CreatedAt]). Returns the number of sessions closed.
-//
-// Deprecated: two sessions may have the same creation time, so the time
-// does not say which session is newer; use [Manager.ClosePeerLostBefore],
-// which cuts by registration order. Removable in v0.26.0.
-// Mirrors matter.js packages/protocol/src/peer/PeerLossContext.ts:42-48 at db91886c
-// (asOf, deprecated for registeredBefore),
-// applied at packages/protocol/src/session/SessionManager.ts:832-834 at db91886c.
-func (m *Manager) ClosePeerLost(fabricIndex uint8, peerNodeID uint64, asOf time.Time) int {
-	return m.closePeerLost(fabricIndex, peerNodeID, func(entry *Entry) bool {
-		return !asOf.IsZero() && !entry.CreatedAt().Before(asOf)
-	})
-}
-
-// ClosePeerLostSince is [Manager.ClosePeerLost] with the cutoff on the
-// clock's monotonic reading ([clock.MonotonicOf], [Entry.CreatedAtMonotonic]):
-// every live session of the peer created before sinceMono is force-closed,
-// one created at or after it is kept, so a wall-clock step between the
-// session's creation and the loss neither spares nor condemns it. Returns
-// the number of sessions closed.
-//
-// Deprecated: two sessions may have the same creation time, so the time
-// does not say which session is newer; use [Manager.ClosePeerLostBefore],
-// which cuts by registration order. Removable in v0.26.0.
-// Mirrors matter.js packages/protocol/src/peer/PeerLossContext.ts:42-48 at db91886c
-// (asOf on the clock of Time.nowUs, deprecated for registeredBefore),
-// applied at packages/protocol/src/session/SessionManager.ts:832-834 at db91886c.
-func (m *Manager) ClosePeerLostSince(fabricIndex uint8, peerNodeID uint64, sinceMono time.Duration) int {
-	return m.closePeerLost(fabricIndex, peerNodeID, func(entry *Entry) bool {
-		return entry.CreatedAtMonotonic() >= sinceMono
-	})
-}
-
-// closePeerLost is the sweep behind ClosePeerLostBefore, ClosePeerLost and
-// ClosePeerLostSince: keep reports a session of the peer that survives the
-// sweep. keep runs under m.mu.
+// closePeerLost is the sweep behind ClosePeerLostBefore: keep reports a
+// session of the peer that survives the sweep. keep runs under m.mu.
 func (m *Manager) closePeerLost(fabricIndex uint8, peerNodeID uint64, keep func(*Entry) bool) int {
 	m.mu.Lock()
 	victims := make([]*Entry, 0)
@@ -2386,7 +2233,7 @@ func GenerateResumptionID() ([]byte, error) {
 // (`getNextAvailableSessionId` falls back to `findOldestInactiveSession`
 // and reuses its id). We stop at placeholders and never evict a live
 // session here: closing one has to run its graceful-close cascade
-// outside this lock, so [Manager.AllocateID] does that after this returns
+// outside this lock, so [Manager.AllocateStake] does that after this returns
 // [ErrSessionExhausted] (review II, R2-P3-admin-05); see
 // notes/parity/by_design.md BD-Matter-CASE-IDExhaustionEvictsPlaceholdersOnly.
 func (m *Manager) allocateIDLocked() (uint16, error) {
@@ -2406,7 +2253,7 @@ func (m *Manager) allocateIDLocked() (uint16, error) {
 			}
 		}
 	}
-	// The oldest placeholder, from the front of the queue AllocateID
+	// The oldest placeholder, from the front of the queue AllocateStake
 	// appends to in allocation order: references that no longer stake
 	// their id are dropped on the way, each once.
 	for len(m.placeholders) > 0 {
@@ -2456,7 +2303,7 @@ type SessionInfo struct {
 // SessionTableOccupancy is how much of the session-id space the bridge
 // currently holds, split by what holds it.
 //
-// The split is the point. A reserved id is one [Manager.AllocateID]
+// The split is the point. A reserved id is one [Manager.AllocateStake]
 // staked for a handshake that announced it in Sigma2 and never reached
 // key derivation; it appears in no session list, survives for
 // [PlaceholderIDTTL], and is the only shape in which the 16-bit space

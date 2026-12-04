@@ -93,8 +93,13 @@ func (g *generator) generateReference(names []string) (*output, error) {
 		}
 		dt := m.dt
 		fmt.Fprintf(&w, "## %s\n\n", name)
-		fmt.Fprintf(&w, "`device.New%s` · id `0x%04X` · revision %d · %s · matter.js `%s`",
-			exportName(name), *dt.ID, dt.Revision, dt.Classification, matterjsPath(dt))
+		// A type without a constructor is named by its Type accessor.
+		ident := "device.New" + exportName(name)
+		if noConstructor[name] {
+			ident = "device." + exportName(name) + "Type"
+		}
+		fmt.Fprintf(&w, "`%s` · id `0x%04X` · revision %d · %s · matter.js `%s`",
+			ident, *dt.ID, dt.Revision, dt.Classification, matterjsPath(dt))
 		if dt.Effective.Base != "" {
 			fmt.Fprintf(&w, " · base %s", dt.Effective.Base)
 		}

@@ -51,16 +51,6 @@ type ArmerSession interface {
 type RebootArmerContext struct {
 	// Clock runs the deadlines; nil is the system clock.
 	Clock clock.Clock
-	// ClosePeerSessionsBefore closes the peer's sessions created before t,
-	// the dead pre-reboot ones (SessionManager.handlePeerShutdown with a
-	// Timestamp). Used only while ClosePeerSessionsRegisteredBefore is nil.
-	//
-	// Deprecated: two sessions may have the same creation time, and the
-	// older one then survives the return; set
-	// ClosePeerSessionsRegisteredBefore, which cuts by registration order,
-	// as matter.js deprecates the Timestamp form (SessionManager.ts:719-721
-	// at db91886c). Removable in v0.26.0.
-	ClosePeerSessionsBefore func(peer exchange.PeerAddress, t time.Time)
 	// ClosePeerSessionsRegisteredBefore closes the peer's sessions that
 	// registered before keep — the dead pre-reboot ones — and keeps keep
 	// and every session registered after it, whatever their creation
@@ -230,11 +220,8 @@ func (a *RebootResubscribeArmer) SessionAdded(s ArmerSession) {
 	gen := st.gen
 	st.graceTimer = a.clock.AfterFunc(RebootResubscribeGrace, func() { a.graceExpired(peer, gen) })
 	a.mu.Unlock()
-	switch {
-	case a.ctx.ClosePeerSessionsRegisteredBefore != nil:
+	if a.ctx.ClosePeerSessionsRegisteredBefore != nil {
 		a.ctx.ClosePeerSessionsRegisteredBefore(peer, s)
-	case a.ctx.ClosePeerSessionsBefore != nil:
-		a.ctx.ClosePeerSessionsBefore(peer, s.CreatedAt())
 	}
 }
 

@@ -19,14 +19,6 @@ type Descriptor struct {
 	// Address is the peer's logical address: our fabric index and its node
 	// id (:40-43).
 	Address handshake.PeerAddress
-	// DataModelRevision is the data model revision the peer supports, 0
-	// when unknown. Nothing sets or reads it.
-	//
-	// Deprecated: PeerDescriptor has no such member at db021da0; the peer's
-	// data model revision is the one its session parameters report — use
-	// ReportedSessionParameters.DataModelRevision. Removable in
-	// v0.25.0 (review II, R2-P6-par-3351).
-	DataModelRevision uint16
 	// OperationalAddress is where the peer was last reached, nil when
 	// unknown (:45-48). It is kept as a UDP address: matter.js
 	// OperationalAddress.from (:22-31) tags an untyped address as UDP; a

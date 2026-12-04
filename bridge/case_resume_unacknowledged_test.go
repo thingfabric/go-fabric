@@ -39,13 +39,13 @@ func newResumeRig(t *testing.T, provided bool) (rr *resumeRig, sigma1 []byte) {
 		responder := sigma.NewResponder(id, caseTestVerifier{}, 0x2001)
 		responder.SetResumptionStore(&fakeResumptionStore{id: rid, secret: secret})
 		a := NewCaseAdapter(responder)
-		a.SetOnSessionEstablished(func(sigma.SessionKeys, uint16) error { return nil })
+		a.SetOnEstablished(func(sigma.Established) error { return nil })
 		return a
 	}
 	if provided {
 		r.b.AttachCaseHandlerProvider(NewPerExchangeCaseProvider(adapter).Resolve)
 	} else {
-		r.b.AttachCaseHandler(adapter())
+		r.b.attachCaseHandler(adapter())
 	}
 	return &resumeRig{r: r, clk: clk, reg: reg, p: newPipelinePeer(t, r.b, r.net, 0xD00D)}, sigma1Bytes
 }

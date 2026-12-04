@@ -76,7 +76,7 @@ type clientStack struct {
 //
 // The stack states the node's own session parameters — the ones its CASE
 // responder states (responderSessionParams): the MRP intervals of
-// [Config].Sessions, [Config].MaxPathsPerInvoke and the TCP roles of
+// [Config].Sessions, [Limits].MaxPathsPerInvoke and the TCP roles of
 // [Config].Network — so a peer learns one set of parameters for this node
 // whichever side opened the session (review II, R2-P5-peer-02). With
 // Network.TCP.Outgoing it dials TCP for a connection that requires it, a
@@ -109,7 +109,7 @@ func (n *Node) newClientStack(cfg ClientConfig) (*clientStack, error) {
 	}
 	cs.exchanges, err = exchange.NewManager(l, exchange.Config{
 		Clock: n.cfg.Clock, Logger: n.logger, Retransmitted: n.retransmitted,
-		LocalParameters: responderSessionParams(n.cfg.Network.TCP, n.cfg.MaxPathsPerInvoke, n.cfg.Sessions),
+		LocalParameters: responderSessionParams(n.cfg.Network.TCP, n.cfg.Limits.MaxPathsPerInvoke, n.cfg.Sessions),
 		// A session given up because an exchange this stack opened went
 		// unanswered may leave a camera's requestor lost
 		// ([Node.clientPeerLost], #590 item 2).
@@ -184,7 +184,7 @@ func (n *Node) newClientStack(cfg ClientConfig) (*clientStack, error) {
 // invoke reaches the bridge's subscriptions through the servers' own change
 // notifications only.
 func (n *Node) clientServerConfig() interaction.ServerConfig {
-	maxPaths := int(n.cfg.MaxPathsPerInvoke)
+	maxPaths := int(n.cfg.Limits.MaxPathsPerInvoke)
 	if maxPaths == 0 {
 		maxPaths = im.DefaultMaxPathsPerInvoke
 	}

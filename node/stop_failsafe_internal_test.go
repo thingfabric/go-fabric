@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/mdns"
 )
 
@@ -25,7 +26,7 @@ func TestStopWaitsForTheFailSafeRollback(t *testing.T) {
 	entered := make(chan struct{})
 	gate := make(chan struct{})
 	var running atomic.Bool
-	gc.SetOnFailSafeExpired(func(context.Context, uint8) { //nolint:staticcheck // the deprecated host hook, kept for its window
+	gc.SetOnFailSafeExpiry(func(context.Context, mattercore.FailSafeExpiry) {
 		running.Store(true)
 		close(entered)
 		<-gate

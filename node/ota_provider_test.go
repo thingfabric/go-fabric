@@ -302,7 +302,7 @@ func TestOTAProviderStatusWithAHostManager(t *testing.T) {
 	cfg := minimalConfig(openDB(t, filepath.Join(t.TempDir(), "node.db")))
 	cfg.OTAProvider = &node.OTAProviderConfig{
 		ImageSource: &oneImage{img: mattercore.OTAImage{FileDesignator: bdx.FileDesignator("img.ota"), SoftwareVersion: 2, SoftwareVersionString: "2"}},
-		Manager:     mattercore.NewOTAStandaloneManager(mattercore.OTAProviderConfig{}),
+		Manager:     mattercore.NewOTAStandaloneManager(mattercore.OTAStandaloneManagerConfig{}),
 	}
 	n := newNode(t, cfg)
 	var mu sync.Mutex

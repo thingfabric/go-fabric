@@ -126,17 +126,6 @@ func (s *Store) SetSettings(ctx context.Context, values map[string]string) error
 	return nil
 }
 
-// DeleteSetting removes key; a key that is not there is no error.
-//
-// Deprecated: use [Store.DeleteSettings], which every [Settings] backend
-// implements. Removable in v0.25.0.
-func (s *Store) DeleteSetting(ctx context.Context, key string) error {
-	if _, err := s.db.ExecContext(ctx, `DELETE FROM matter_settings WHERE key = ? AND key <> ?`, key, settingSealCanary); err != nil {
-		return fmt.Errorf("store: delete setting %q: %w", key, err)
-	}
-	return nil
-}
-
 // DeleteSettings implements [Settings]: every key is deleted in one
 // transaction, so a failure on any key keeps all of them.
 func (s *Store) DeleteSettings(ctx context.Context, keys ...string) error {

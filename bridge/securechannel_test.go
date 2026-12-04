@@ -205,7 +205,7 @@ func TestDispatchSC_Pake1InvokesHandler(t *testing.T) {
 			pake1RespCode: mrp.SCOpcodePake2,
 			pake1Resp:     []byte{0xAA, 0xBB},
 		}
-		b.AttachPaseHandler(h)
+		b.attachPaseHandler(h)
 		beginPase(t, b, scKey(7))
 		proto := scProto(mrp.SCOpcodePake1, 7, false, 0)
 		err := b.dispatchSecureChannel(loopbackSrc(), scHdr(), proto, []byte{0x01})
@@ -225,7 +225,7 @@ func TestDispatchSC_Pake3NoReplyOnNilPayload(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		b := newStartedBridge(t)
 		h := &recordingPaseHandler{} // zero value: (0, nil, nil) for all methods
-		b.AttachPaseHandler(h)
+		b.attachPaseHandler(h)
 		beginPase(t, b, scKey(7))
 		proto := scProto(mrp.SCOpcodePake3, 7, false, 0)
 		err := b.dispatchSecureChannel(loopbackSrc(), scHdr(), proto, []byte{0x02})
@@ -248,7 +248,7 @@ func TestDispatchSC_Sigma1InvokesHandler(t *testing.T) {
 			sigma1RespCode: mrp.SCOpcodeSigma2,
 			sigma1Resp:     []byte{0xCC},
 		}
-		b.AttachCaseHandler(h)
+		b.attachCaseHandler(h)
 		proto := scProto(mrp.SCOpcodeSigma1, 7, false, 0)
 		err := b.dispatchSecureChannel(loopbackSrc(), scHdr(), proto, []byte{0x01})
 		if err != nil {
@@ -277,7 +277,7 @@ func TestDispatchSC_Sigma1MulticastReplayDropped(t *testing.T) {
 			sigma1RespCode: mrp.SCOpcodeSigma2,
 			sigma1Resp:     []byte{0xCC},
 		}
-		b.AttachCaseHandler(h)
+		b.attachCaseHandler(h)
 		proto := scProto(mrp.SCOpcodeSigma1, 7, false, 0)
 		payload := []byte{0x01, 0x02, 0x03, 0x04}
 
@@ -320,7 +320,7 @@ func TestDispatchSC_Sigma3ForgetsExchange(t *testing.T) {
 			sigma1RespCode: mrp.SCOpcodeSigma2,
 			sigma1Resp:     []byte{0xCC},
 		}
-		b.AttachCaseHandler(h)
+		b.attachCaseHandler(h)
 
 		const exch = uint16(99)
 		sigma1Bytes := []byte{0xAA, 0xBB}
@@ -360,7 +360,7 @@ func TestDispatchSC_Sigma2ResumeReachesNoHandler(t *testing.T) {
 			sigma2ResumeRespCode: mrp.SCOpcodeSigma2Resume,
 			sigma2ResumeResp:     []byte{0xDD},
 		}
-		b.AttachCaseHandler(h)
+		b.attachCaseHandler(h)
 		proto := scProto(mrp.SCOpcodeSigma2Resume, 7, false, 0)
 		if err := b.dispatchSecureChannel(loopbackSrc(), scHdr(), proto, []byte{0x01}); err != nil {
 			t.Errorf("expected nil, got %v", err)
@@ -388,7 +388,7 @@ func TestDispatchSC_PaseHandlerErrorPropagates(t *testing.T) {
 		b := newStartedBridge(t)
 		sentinel := errors.New("boom")
 		h := &recordingPaseHandler{pake1Err: sentinel}
-		b.AttachPaseHandler(h)
+		b.attachPaseHandler(h)
 		beginPase(t, b, scKey(1))
 		proto := scProto(mrp.SCOpcodePake1, 1, false, 0)
 		err := b.dispatchSecureChannel(loopbackSrc(), scHdr(), proto, nil)
@@ -408,7 +408,7 @@ func TestDispatchSC_AckDischargedOnHasAck(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		b := newStartedBridge(t)
 		// Wire a pase handler so Pake1 doesn't return an error before reaching ack.
-		b.AttachPaseHandler(&recordingPaseHandler{})
+		b.attachPaseHandler(&recordingPaseHandler{})
 		ack := &recordingAckHandler{}
 		b.AttachAckHandler(ack)
 		proto := scProto(mrp.SCOpcodePake1, 7, true, 42)
@@ -431,7 +431,7 @@ func TestDispatchSC_AckNotDischargedWithoutHasAck(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		b := newStartedBridge(t)
-		b.AttachPaseHandler(&recordingPaseHandler{})
+		b.attachPaseHandler(&recordingPaseHandler{})
 		ack := &recordingAckHandler{}
 		b.AttachAckHandler(ack)
 		proto := scProto(mrp.SCOpcodePake1, 7, false, 0)
@@ -470,8 +470,8 @@ func TestAttachPaseHandler_NilReverts(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		b := newStartedBridge(t)
-		b.AttachPaseHandler(&recordingPaseHandler{})
-		b.AttachPaseHandler(nil)
+		b.attachPaseHandler(&recordingPaseHandler{})
+		b.attachPaseHandler(nil)
 		beginPase(t, b, scKey(1))
 		proto := scProto(mrp.SCOpcodePake1, 1, false, 0)
 		err := b.dispatchSecureChannel(loopbackSrc(), scHdr(), proto, nil)
@@ -487,8 +487,8 @@ func TestAttachCaseHandler_NilReverts(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		b := newStartedBridge(t)
-		b.AttachCaseHandler(&recordingCaseHandler{})
-		b.AttachCaseHandler(nil)
+		b.attachCaseHandler(&recordingCaseHandler{})
+		b.attachCaseHandler(nil)
 		proto := scProto(mrp.SCOpcodeSigma1, 1, false, 0)
 		err := b.dispatchSecureChannel(loopbackSrc(), scHdr(), proto, nil)
 		if !errors.Is(err, ErrCaseHandlerMissing) {
@@ -509,7 +509,7 @@ func TestAttachAckHandler_NilReverts(t *testing.T) {
 		b.AttachAckHandler(nil)
 		// Wire a pase handler so the test does not fail on ErrPaseHandlerMissing
 		// before we reach the ack path.
-		b.AttachPaseHandler(&recordingPaseHandler{})
+		b.attachPaseHandler(&recordingPaseHandler{})
 		proto := scProto(mrp.SCOpcodePake1, 5, true, 77)
 		// Must not panic; return value may be nil or error from pase handler.
 		_ = b.dispatchSecureChannel(loopbackSrc(), scHdr(), proto, nil)
@@ -560,7 +560,7 @@ func TestResolvePaseHandler_SingletonOnly(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		b := newStartedBridge(t)
 		singleton := &recordingPaseHandler{}
-		b.AttachPaseHandler(singleton)
+		b.attachPaseHandler(singleton)
 		h := b.resolvePaseHandler(onExchange(42))
 		if h != singleton {
 			t.Errorf("expected singleton handler, got %T", h)
@@ -575,7 +575,7 @@ func TestResolvePaseHandler_ProviderOverridesSingleton(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		b := newStartedBridge(t)
 		singleton := &recordingPaseHandler{}
-		b.AttachPaseHandler(singleton)
+		b.attachPaseHandler(singleton)
 		fromProvider := &recordingPaseHandler{}
 		b.AttachPaseHandlerProvider(func(_ HandshakeKey) PaseHandler { return fromProvider })
 		h := b.resolvePaseHandler(onExchange(7))
@@ -592,7 +592,7 @@ func TestResolvePaseHandler_ProviderReturningNilFallsBack(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		b := newStartedBridge(t)
 		singleton := &recordingPaseHandler{}
-		b.AttachPaseHandler(singleton)
+		b.attachPaseHandler(singleton)
 		b.AttachPaseHandlerProvider(func(_ HandshakeKey) PaseHandler { return nil })
 		h := b.resolvePaseHandler(onExchange(7))
 		if h != singleton {
@@ -609,7 +609,7 @@ func TestAttachPaseHandlerProvider_NilClears(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		b := newStartedBridge(t)
 		singleton := &recordingPaseHandler{}
-		b.AttachPaseHandler(singleton)
+		b.attachPaseHandler(singleton)
 		fromProvider := &recordingPaseHandler{}
 		b.AttachPaseHandlerProvider(func(_ HandshakeKey) PaseHandler { return fromProvider })
 		// Confirm provider is active before clearing.
@@ -708,7 +708,7 @@ func TestSigma1Replied_PrunedOnSigma3(t *testing.T) {
 			sigma1RespCode: mrp.SCOpcodeSigma2,
 			sigma1Resp:     []byte{0xDD},
 		}
-		b.AttachCaseHandler(h)
+		b.attachCaseHandler(h)
 
 		const exch = uint16(77)
 		// Register a dedupe entry via Sigma1.
@@ -826,7 +826,7 @@ func TestHandleCase_SigmaRejectSendsStatusReport(t *testing.T) {
 			b := newStartedBridge(t)
 			wantErr := errors.New("sigma: bogus decode failure")
 			h := &errorCaseHandler{err: wantErr}
-			b.AttachCaseHandler(h)
+			b.attachCaseHandler(h)
 			proto := scProto(mrp.SCOpcodeSigma1, 42, false, 0)
 			err := b.dispatchSecureChannel(loopbackSrc(), scHdr(), proto, []byte{0x01})
 			if !errors.Is(err, wantErr) {
@@ -846,7 +846,7 @@ func TestHandleCase_SigmaRejectSendsStatusReport(t *testing.T) {
 		inBubble(t, func(t *testing.T) {
 			b := newStartedBridge(t)
 			h := &errorCaseHandler{err: fmt.Errorf("wrap: %w", sigma.ErrSessionState)}
-			b.AttachCaseHandler(h)
+			b.attachCaseHandler(h)
 			proto := scProto(mrp.SCOpcodeSigma1, 43, false, 0)
 			err := b.dispatchSecureChannel(loopbackSrc(), scHdr(), proto, []byte{0x01})
 			if !errors.Is(err, sigma.ErrSessionState) {
@@ -876,7 +876,7 @@ func TestHandleCase_SigmaRejectSendsStatusReport(t *testing.T) {
 		inBubble(t, func(t *testing.T) {
 			b := newStartedBridge(t)
 			h := &errorCaseHandler{err: fmt.Errorf("wrap: %w", sigma.ErrInvalidPoint)}
-			b.AttachCaseHandler(h)
+			b.attachCaseHandler(h)
 			proto := scProto(mrp.SCOpcodeSigma1, 45, false, 0)
 			err := b.dispatchSecureChannel(loopbackSrc(), scHdr(), proto, []byte{0x01})
 			if !errors.Is(err, sigma.ErrInvalidPoint) {
@@ -923,7 +923,7 @@ func TestHandlePase_ErrorPath_InvokesStatusReport(t *testing.T) {
 		b := newStartedBridge(t)
 		genericErr := errors.New("test: pase handler generic error")
 		h := &errorPaseHandler{err: genericErr}
-		b.AttachPaseHandler(h)
+		b.attachPaseHandler(h)
 
 		proto := scProto(mrp.SCOpcodePBKDFParamRequest, 99, false, 0)
 		err := b.dispatchSecureChannel(loopbackSrc(), scHdr(), proto, []byte{0x01})
@@ -1003,7 +1003,7 @@ func interleavedResumeAdapter(t *testing.T, other uint16) (a *CaseAdapter, sigma
 	responder := sigma.NewResponder(id, caseTestVerifier{}, 0x2001)
 	responder.SetResumptionStore(&fakeResumptionStore{id: rid, secret: secret})
 	a = NewCaseAdapter(responder)
-	a.SetOnSessionEstablished(func(sigma.SessionKeys, uint16) error {
+	a.SetOnEstablished(func(sigma.Established) error {
 		a.mu.Lock()
 		a.established, a.establishedSessionID = true, other
 		a.mu.Unlock()
@@ -1026,7 +1026,7 @@ func TestResumeBindsTheSessionItsSigma1Established(t *testing.T) {
 		inBubble(t, func(t *testing.T) {
 			r := newUnsecuredRig(t)
 			a, sigma1 := interleavedResumeAdapter(t, other)
-			r.b.AttachCaseHandler(a)
+			r.b.attachCaseHandler(a)
 			p := newPipelinePeer(t, r.b, r.net, 0xD00D)
 			if err := p.send(mrp.SCOpcodeSigma1, 0x0401, sigma1, nil); err != nil {
 				t.Fatal(err)
@@ -1045,7 +1045,7 @@ func TestResumeBindsTheSessionItsSigma1Established(t *testing.T) {
 		t.Parallel()
 		h := newTCPHarness(t)
 		a, sigma1 := interleavedResumeAdapter(t, other)
-		h.bridge.AttachCaseHandler(a)
+		h.bridge.attachCaseHandler(a)
 		conn, replies := h.dial()
 		hdr := message.Header{MessageCounter: 1, HasSourceNodeID: true, SourceNodeID: 0x5A5A}
 		proto := message.ProtocolHeader{Initiator: true, Opcode: mrp.SCOpcodeSigma1, ExchangeID: 0x0402, ProtocolID: mrp.SecureChannelProtocolID}

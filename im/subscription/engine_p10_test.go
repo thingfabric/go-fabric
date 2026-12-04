@@ -19,7 +19,7 @@ func reportPanicLogP10(t *testing.T, level slog.Level, panics func()) string {
 	t.Helper()
 	logs := &lockedBufferW2B10{}
 	logger := slog.New(slog.NewTextHandler(logs, &slog.HandlerOptions{Level: level}))
-	m := subscription.NewManager(subscription.Config{}, nil, logger)
+	m := subscription.NewManager(subscription.Config{}, logger)
 	m.SetReportSender(func(context.Context, *subscription.Subscription, subscription.Report) subscription.ReportOutcome {
 		panics()
 		return subscription.Sent

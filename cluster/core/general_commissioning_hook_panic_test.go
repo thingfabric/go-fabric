@@ -31,7 +31,7 @@ func TestGencomm_HookPanicLeavesTheLockFree(t *testing.T) {
 		run func(ctx context.Context, gc *core.GeneralCommissioning)
 	}{
 		{"starting hook, PASE auto-arm", false, func(ctx context.Context, gc *core.GeneralCommissioning) {
-			gc.AutoArmOnPaseEstablished(ctx)
+			_ = gc.ArmOnPaseSession(ctx, 0)
 		}},
 		{"starting hook, ArmFailSafe", false, func(ctx context.Context, gc *core.GeneralCommissioning) {
 			_, _ = gc.MatterInvoke(im.WithFabricFilter(ctx, true, fabric), 0x00, core.ArmFailSafeRequest{ExpiryLengthSeconds: 60})
@@ -40,7 +40,7 @@ func TestGencomm_HookPanicLeavesTheLockFree(t *testing.T) {
 			_ = gc.ArmFailSafeFor(ctx, 60, fabric)
 		}},
 		{"expiry hook, PASE auto-arm", true, func(ctx context.Context, gc *core.GeneralCommissioning) {
-			gc.AutoArmOnPaseEstablished(ctx)
+			_ = gc.ArmOnPaseSession(ctx, 0)
 		}},
 		{"expiry hook, ArmFailSafe", true, func(ctx context.Context, gc *core.GeneralCommissioning) {
 			_, _ = gc.MatterInvoke(im.WithFabricFilter(ctx, true, fabric), 0x00, core.ArmFailSafeRequest{ExpiryLengthSeconds: 60})
@@ -59,7 +59,7 @@ func TestGencomm_HookPanicLeavesTheLockFree(t *testing.T) {
 				if err := gc.ArmFailSafeFor(ctx, 60, fabric); err != nil {
 					t.Fatalf("ArmFailSafeFor: %v", err)
 				}
-				gc.SetOnFailSafeExpired(func(context.Context, uint8) { panic("expiry hook") })
+				gc.SetOnFailSafeExpiredForTest(func(context.Context, uint8) { panic("expiry hook") })
 				clk.StepWall(61 * time.Second)
 			} else {
 				gc.SetOnFailSafeStarting(func(context.Context) []uint8 { panic("starting hook") })

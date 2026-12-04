@@ -27,7 +27,7 @@ func TestDefinitionMatchesSnapshot(t *testing.T) {
 // against the definition and the datatype descriptors.
 func TestConstantsMatchTheDefinition(t *testing.T) {
 	t.Parallel()
-	spectest.CheckFeatures[Feature](t, Definition)
+	spectest.CheckFeatures[uint32](t, Definition)
 	spectest.CheckEnum[ColorEnum](t, ColorEnumDef, ColorBlack, ColorNavy, ColorGreen, ColorTeal, ColorMaroon, ColorPurple, ColorOlive, ColorGray, ColorBlue, ColorLime, ColorAqua, ColorRed, ColorFuchsia, ColorYellow, ColorWhite, ColorNickel, ColorChrome, ColorBrass, ColorCopper, ColorSilver, ColorGold)
 	spectest.CheckEnum[ProductFinishEnum](t, ProductFinishEnumDef, ProductFinishOther, ProductFinishMatte, ProductFinishSatin, ProductFinishPolished, ProductFinishRugged, ProductFinishFabric)
 }
@@ -163,23 +163,19 @@ func TestTypedServer(t *testing.T) {
 		t.Error(err)
 	}
 	bare := Wrap(struct{ contract.ClusterServer }{srv}) // no EmitEvent
-	_ = s.EmitStartUp(0, StartUpEvent{})                // not in the empty definition's EventList: refused
-	_ = s.RecordStartUp(StartUpEvent{})                 // the same, through EmitEvent
+	_ = s.RecordStartUp(StartUpEvent{})                 // not in the empty definition's EventList: refused
 	if err := bare.RecordStartUp(StartUpEvent{}); err != spec.ErrNoEvents {
 		t.Errorf("RecordStartUp on a server without EmitEvent: %v", err)
 	}
-	_ = s.EmitShutDown(0, ShutDownEvent{}) // not in the empty definition's EventList: refused
-	_ = s.RecordShutDown(ShutDownEvent{})  // the same, through EmitEvent
+	_ = s.RecordShutDown(ShutDownEvent{}) // not in the empty definition's EventList: refused
 	if err := bare.RecordShutDown(ShutDownEvent{}); err != spec.ErrNoEvents {
 		t.Errorf("RecordShutDown on a server without EmitEvent: %v", err)
 	}
-	_ = s.EmitLeave(0, LeaveEvent{}) // not in the empty definition's EventList: refused
-	_ = s.RecordLeave(LeaveEvent{})  // the same, through EmitEvent
+	_ = s.RecordLeave(LeaveEvent{}) // not in the empty definition's EventList: refused
 	if err := bare.RecordLeave(LeaveEvent{}); err != spec.ErrNoEvents {
 		t.Errorf("RecordLeave on a server without EmitEvent: %v", err)
 	}
-	_ = s.EmitReachableChanged(0, ReachableChangedEvent{}) // not in the empty definition's EventList: refused
-	_ = s.RecordReachableChanged(ReachableChangedEvent{})  // the same, through EmitEvent
+	_ = s.RecordReachableChanged(ReachableChangedEvent{}) // not in the empty definition's EventList: refused
 	if err := bare.RecordReachableChanged(ReachableChangedEvent{}); err != spec.ErrNoEvents {
 		t.Errorf("RecordReachableChanged on a server without EmitEvent: %v", err)
 	}

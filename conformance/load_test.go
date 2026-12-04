@@ -54,7 +54,8 @@ func TestLoadSubscriptionFanout(t *testing.T) {
 		MinIntervalFloorSeconds:   minFloor,
 		MaxIntervalCeilingSeconds: maxCeil,
 		TickInterval:              time.Hour, // engine off; we drive Tick manually.
-	}, reporter, nil)
+	}, nil)
+	mgr.SetReportSender(pathsSender(reporter))
 
 	ctx := t.Context()
 	mgr.Start(ctx)
@@ -120,5 +121,17 @@ func TestLoadSubscriptionFanout(t *testing.T) {
 	// is the per-subscription dirty count.
 	if got < totalSubs {
 		t.Fatalf("reportedN=%d want >= %d", got, totalSubs)
+	}
+}
+
+// pathsSender is a [subscription.ReportSender] that hands the attribute
+// paths of a report, and the keep-alive, to report.
+func pathsSender(report func(context.Context, *subscription.Subscription, []im.ConcreteAttributePath)) subscription.ReportSender {
+	return func(ctx context.Context, sub *subscription.Subscription, r subscription.Report) subscription.ReportOutcome {
+		if len(r.Paths) == 0 && !r.KeepAlive {
+			return subscription.NothingForSubscriber
+		}
+		report(ctx, sub, r.Paths)
+		return subscription.Sent
 	}
 }

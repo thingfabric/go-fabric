@@ -126,7 +126,7 @@ import (
 // hostCase is one kit server of the device's defaults and the decision on
 // each of its exported methods (brief CK-2): the ones in its cluster's
 // Host, and covered — the ones Set, Get, MarkChanged, OnWrite,
-// Handle<Command> or Emit<Event> reach, a derivation of what Get reads,
+// Handle<Command> or Record<Event> reach, a derivation of what Get reads,
 // or the kit's own wiring — and deferred, the host methods whose types
 // live only in the kit's package so far or that the facade does not reach
 // yet. A method in none fails the test:
@@ -213,7 +213,7 @@ var hostCases = map[uint32]hostCase{
 	}},
 	h_cs.ClusterID: {kit: kitOf[*camera.AvStream](), host: hostOf[h_cs.Host](h_cs.Wrap), covered: []string{"AudioStreams", "PrivacyModes", "SnapshotStreams", "StreamUsagePriorities", "SupportedStreamUsages", "VideoStreams"}},
 	h_zm.ClusterID: {kit: kitOf[*camera.Zones](), host: hostOf[h_zm.Host](h_zm.Wrap), covered: []string{"MaxZones", "Sensitivity", "SetSensitivity", "TriggerFor", "TriggerList", "ZoneList"}},
-	h_wp.ClusterID: {kit: kitOf[*camera.Provider](), host: hostOf[h_wp.Host](h_wp.Wrap), covered: []string{"Sessions", "AttachPeerConnector", "Offer", "Answer", "IceCandidates", "End", "EndLostPeer", "PeerGone"}},
+	h_wp.ClusterID: {kit: kitOf[*camera.Provider](), host: hostOf[h_wp.Host](h_wp.Wrap), covered: []string{"Sessions", "AttachPeerConnector", "Offer", "Answer", "IceCandidates", "End", "EndLostPeer"}},
 	h_pa.ClusterID: {kit: kitOf[*camera.PushTransport](), host: hostOf[h_pa.Host](h_pa.Wrap), covered: []string{"AttachTLS", "Close", "Connections"}},
 	// AmbientContextSensing (cluster/sensing): HoldTime and
 	// ObjectCountConfig are what Get reads.
@@ -287,7 +287,7 @@ var hostCases = map[uint32]hostCase{
 var (
 	alarmBaseCovered = []string{"Latch", "Mask", "SetMask", "SetState", "SetThresholds", "State", "Supported", "Thresholds"}
 	// AttachMatterTime and RequiresMatterTime are the node's wiring (issue 445).
-	filterCovered  = []string{"AttachMatterTime", "Notify", "RequiresMatterTime", "SetState", "State"}
+	filterCovered  = []string{"AttachMatterTime", "RequiresMatterTime", "SetState", "State"}
 	modeCovered    = []string{"Revision", "SetCurrentMode"}
 	opstateCovered = []string{"EmitOperationCompletion", "SetCountdownTime", "SetCurrentPhase", "SetOperationalError", "SetOperationalState", "SetPhaseList"}
 )

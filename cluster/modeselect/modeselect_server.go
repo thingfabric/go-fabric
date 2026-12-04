@@ -140,17 +140,6 @@ type Config struct {
 	// Source makes every attribute read null and ChangeToMode fail —
 	// the server never invents a mode for a device it cannot reach.
 	Source ModeSource
-	// DataVersion is an optional tracker owned by the host. When
-	// non-nil the server bumps and reports the caller's counter, so a
-	// mode the device changed on its own reaches a subscriber the
-	// moment the host bumps it, and the version survives server
-	// reconstruction; when nil an embedded tracker is used.
-	//
-	// Deprecated: no controller reads this tracker — the wire carries the
-	// endpoint's DataVersion for the cluster, which the bridge keeps
-	// (decision 165, F-db021da0-46); leave it nil. Removable in
-	// v0.25.0.
-	DataVersion *cluster.DataVersionTracker
 }
 
 // Server implements [contract.ClusterServer] for the Matter ModeSelect
@@ -162,8 +151,7 @@ type Server struct {
 	// command path ([spec.InvokeHeld], decision 154).
 	held spec.SelfHeld
 
-	embedded cluster.DataVersionTracker // used when Config.DataVersion is nil
-	ext      *cluster.DataVersionTracker
+	embedded cluster.DataVersionTracker
 	// noteMu guards noted and makes a notification's count, the mode it
 	// read and its advance of the DataVersion one step.
 	noteMu sync.Mutex
@@ -184,7 +172,6 @@ type modeReading struct {
 // Compile-time assertions.
 var (
 	_ contract.ClusterServer          = (*Server)(nil)
-	_ contract.ClusterDataVersion     = (*Server)(nil)
 	_ contract.ClusterAttributeLister = (*Server)(nil)
 	_ contract.ClusterCommandLister   = (*Server)(nil)
 	_ contract.ChangeNotifier         = (*Server)(nil)
@@ -192,10 +179,10 @@ var (
 
 // NewServer constructs a ModeSelect server over cfg.Source.
 func NewServer(cfg Config) *Server {
-	s := &Server{src: cfg.Source, ext: cfg.DataVersion}
+	s := &Server{src: cfg.Source}
 	// The selection is the fixed one [instance] was built from.
 	srv := must(spec.NewServer(msdef.Definition, spec.Options{Features: featureMap}, spec.ServerConfig{
-		DataVersion: s.tracker(), Source: modeSource{s}, //nolint:staticcheck // the deprecated tracker is passed on for its window (decision 165)
+		Source:   modeSource{s},
 		Handlers: map[uint32]spec.CommandHandler{CmdChangeToMode: s.changeToMode},
 	}))
 	s.held = spec.NewSelfHeld(srv)
@@ -228,10 +215,10 @@ func (*Server) SetAttributes(values map[uint32]any) error {
 // Handle implements [spec.CommandRegistrar] ([spec.SelfHeld]).
 func (s *Server) Handle(cmdID uint32, fn spec.CommandHandler) error { return s.held.Handle(cmdID, fn) }
 
-// Emit implements [spec.EventEmitting]: ModeSelect defines no event, so
-// every one is [spec.ErrNotEmitted].
-func (s *Server) Emit(endpoint uint16, eventID uint32, data any) error {
-	return s.held.Emit(endpoint, eventID, data)
+// EmitEvent implements [spec.EventEmitting]. ModeSelect defines no event, so
+// every event is refused with [spec.ErrNotEmitted].
+func (s *Server) EmitEvent(eventID uint32, data any) error {
+	return s.held.EmitEvent(eventID, data)
 }
 
 // SetBeforeWrite implements [spec.BeforeWriteSetter] ([spec.SelfHeld]);
@@ -248,12 +235,8 @@ var (
 	_ spec.BeforeWriteSetter = (*Server)(nil)
 )
 
-// tracker returns the active DataVersion counter — the host's when it
-// supplied one, the embedded one otherwise.
+// tracker returns the server's DataVersion counter.
 func (s *Server) tracker() *cluster.DataVersionTracker {
-	if s.ext != nil {
-		return s.ext
-	}
 	return &s.embedded
 }
 
@@ -291,14 +274,6 @@ func Revision() uint16 { return msdef.Revision }
 
 // MatterClusterID returns 0x0050 (ModeSelect).
 func (*Server) MatterClusterID() uint32 { return ClusterID }
-
-// MatterDataVersion implements [contract.ClusterDataVersion]: the
-// server's own tracker, the host's when it supplied one.
-//
-// Deprecated: no controller reads this version — the wire carries the
-// endpoint's DataVersion for the cluster, which the bridge keeps
-// (decision 165, F-db021da0-46). Removable in v0.25.0.
-func (s *Server) MatterDataVersion() uint32 { return s.tracker().Current() }
 
 // MatterRead resolves the four conformance-M attributes plus the two
 // universal globals every cluster server answers itself.

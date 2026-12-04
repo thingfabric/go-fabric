@@ -492,17 +492,16 @@ func TestHostRefusalSurfaces(t *testing.T) {
 
 func TestDataVersionMovesOnWrites(t *testing.T) {
 	t.Parallel()
-	var tracker cluster.DataVersionTracker
-	srv, err := fan.NewServer(fan.Config{Source: &device{}, Sequence: fan.SequenceOffHigh, DataVersion: &tracker})
+	srv, err := fan.NewServer(fan.Config{Source: &device{}, Sequence: fan.SequenceOffHigh})
 	if err != nil {
 		t.Fatal(err)
 	}
-	before := tracker.Current()
+	before := srv.MatterDataVersion()
 	if err := srv.MatterWrite(context.Background(), fan.AttrFanMode, uint64(fan.FanModeHigh)); err != nil {
 		t.Fatal(err)
 	}
-	if tracker.Current() == before || srv.MatterDataVersion() != tracker.Current() {
-		t.Error("the host tracker did not move")
+	if srv.MatterDataVersion() == before {
+		t.Error("the data version did not move")
 	}
 }
 

@@ -36,8 +36,8 @@ func rollbackInFlight(t *testing.T, gc *core.GeneralCommissioning, closed []uint
 
 // TestArmOnPaseSessionAfterTheRollbacksClose (R2-P2-comm-11, R2-P5-port-11):
 // a PASE arm that waits for a rollback whose session closer closed other
-// sessions arms its own; one whose session the closer named is refused; the
-// older unnamed arm is refused by any close, as before.
+// sessions arms its own; one whose session the closer named is refused; an
+// unnamed arm (session 0) is refused by any close.
 func TestArmOnPaseSessionAfterTheRollbacksClose(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {
@@ -47,7 +47,7 @@ func TestArmOnPaseSessionAfterTheRollbacksClose(t *testing.T) {
 	}{
 		{"a session opened after the close", func(ctx context.Context, gc *core.GeneralCommissioning) error { return gc.ArmOnPaseSession(ctx, 7) }, false},
 		{"a session the close named", func(ctx context.Context, gc *core.GeneralCommissioning) error { return gc.ArmOnPaseSession(ctx, 5) }, true},
-		{"the unnamed arm", func(ctx context.Context, gc *core.GeneralCommissioning) error { return gc.ArmOnPaseEstablished(ctx) }, true},
+		{"the unnamed arm", func(ctx context.Context, gc *core.GeneralCommissioning) error { return gc.ArmOnPaseSession(ctx, 0) }, true},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
@@ -83,15 +83,15 @@ func TestArmOnPaseSessionAfterTheRollbacksClose(t *testing.T) {
 
 // TestFailSafeExpiryNamesTheArmingAndTheAddedFabric (D-comm-4 (c),
 // R2-P5-port-11): the expiry hook tells the fabric that armed the
-// fail-safe from the one an AddNOC added, where the deprecated hook's one
-// fabric is either.
+// fail-safe from the one an AddNOC added, where the configured
+// OnFailSafeExpired hook's one fabric is either.
 func TestFailSafeExpiryNamesTheArmingAndTheAddedFabric(t *testing.T) {
 	t.Parallel()
 	gc := newGencomm(t, core.GeneralCommissioningConfig{})
 	var got []core.FailSafeExpiry
 	var old []uint8
 	gc.SetOnFailSafeExpiry(func(_ context.Context, e core.FailSafeExpiry) { got = append(got, e) })
-	gc.SetOnFailSafeExpired(func(_ context.Context, f uint8) { old = append(old, f) }) //nolint:staticcheck // the deprecated hook beside the new one
+	gc.SetOnFailSafeExpiredForTest(func(_ context.Context, f uint8) { old = append(old, f) })
 	if err := gc.ArmOnPaseSession(t.Context(), 9); err != nil {
 		t.Fatal(err)
 	}

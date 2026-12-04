@@ -76,11 +76,10 @@ func TestParityMatterJS_AccessControl_ACLAttributePresent(t *testing.T) {
 			{FabricIndex: 1, Privilege: 5, AuthMode: 2, Subjects: []uint64{1}},
 		},
 	}
-	ac, err := core.NewAccessControl(storeFake)
+	ac, err := core.NewAccessControlWith(context.Background(), core.AccessControlConfig{Store: storeFake})
 	if err != nil {
 		t.Fatalf("NewAccessControl: %v", err)
 	}
-	ac.SetCurrentFabric(1)
 
 	ctx := im.WithFabricFilter(context.Background(), true, 1)
 	v, ok := ac.MatterReadFiltered(ctx, 0x0000)
@@ -110,7 +109,7 @@ func TestParityMatterJS_AccessControl_FabricScoped_Bug_M_Fix(t *testing.T) {
 			{FabricIndex: 2, Privilege: 5, AuthMode: 2, Subjects: []uint64{0x2222}},
 		},
 	}
-	ac, err := core.NewAccessControl(storeFake)
+	ac, err := core.NewAccessControlWith(context.Background(), core.AccessControlConfig{Store: storeFake})
 	if err != nil {
 		t.Fatalf("NewAccessControl: %v", err)
 	}
@@ -139,7 +138,6 @@ func TestParityMatterJS_AccessControl_FabricScoped_Bug_M_Fix(t *testing.T) {
 func TestParityMatterJS_AccessControl_ExtensionAttributePresent(t *testing.T) {
 	t.Parallel()
 	ac := newAccessControl(t)
-	ac.SetCurrentFabric(1)
 	ctx := im.WithFabricFilter(context.Background(), true, 1)
 	v, ok := ac.MatterReadFiltered(ctx, 0x0001)
 	if !ok {
@@ -221,7 +219,6 @@ func TestParityMatterJS_AccessControl_FeatureMapExtsSet(t *testing.T) {
 func TestParityMatterJS_AccessControl_PASEForbiddenInACL(t *testing.T) {
 	t.Parallel()
 	ac := newAccessControl(t)
-	ac.SetCurrentFabric(1)
 
 	paseEntry := []core.AccessControlEntryStruct{{
 		Privilege:   5,
@@ -245,7 +242,6 @@ func TestParityMatterJS_AccessControl_PASEForbiddenInACL(t *testing.T) {
 func TestParityMatterJS_AccessControl_Administer_GroupAuthMode_Forbidden(t *testing.T) {
 	t.Parallel()
 	ac := newAccessControl(t)
-	ac.SetCurrentFabric(1)
 
 	badEntry := []core.AccessControlEntryStruct{{
 		Privilege:   5, // Administer
@@ -271,7 +267,6 @@ func TestParityMatterJS_AccessControl_Administer_GroupAuthMode_Forbidden(t *test
 func TestParityMatterJS_AccessControl_WriteEmitsEntryChangedEvent(t *testing.T) {
 	t.Parallel()
 	ac := newAccessControlWithStore(t, &seededACLStore{})
-	ac.SetCurrentFabric(1)
 	ac.SetEndpoint(0)
 
 	emitter := &fakeEmitter{}

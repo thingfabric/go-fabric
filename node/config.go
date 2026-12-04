@@ -176,16 +176,8 @@ type Config struct {
 	// EndpointState, when set, replaces the facade's own scene and
 	// bridged-NodeLabel persistence ([NewEndpointState] over the node's
 	// store) in the facade's assembler and [Aggregator], for a host that
-	// keeps that state itself. nil is the facade's own (or, while it is
-	// set, EndpointPersistence adapted).
+	// keeps that state itself. nil is the facade's own.
 	EndpointState EndpointState
-	// EndpointPersistence, when set and EndpointState is not, replaces the
-	// facade's own scene and bridged-NodeLabel persistence; its hooks
-	// cannot refuse a save. [Node.Persistence] returns it.
-	//
-	// Deprecated: use EndpointState, whose saves refuse a controller's
-	// change the store refuses. Removable in v0.25.0.
-	EndpointPersistence EndpointPersistence
 	// AggregatorServers are mounted on the Aggregator endpoint after
 	// Identify, Descriptor, FixedLabel and UserLabel — an Actions server,
 	// say (the daemon's buildAggregatorClusters extra, wiring.go:330-345 at b4ea1f96^).
@@ -212,12 +204,6 @@ type Config struct {
 	// [Aggregator.Add] refuses one whose digest is not this one's
 	// ([ErrPolicyMismatch]). The zero value is no policy.
 	Surface surface.Policies
-	// SupportedFabrics is [Limits].SupportedFabrics.
-	//
-	// Deprecated: set Limits.SupportedFabrics, where the node's other
-	// capacity limits are; removable in v0.25.0. It keeps
-	// its meaning while Limits.SupportedFabrics is zero.
-	SupportedFabrics uint8
 	// TimeSynchronization is the root TimeSynchronization cluster
 	// (0x0038), mounted by default ([TimeSynchronization]); its Off
 	// leaves it off the root.
@@ -226,7 +212,7 @@ type Config struct {
 	// features (mattercore.NewGeneralDiagnosticsWith); nil keeps
 	// matter.js's default selection, DataModelTest
 	// (GeneralDiagnosticsServer.ts:51-52). Without DataModelTest a
-	// MaxPathsPerInvoke above one fails [Node.Start]
+	// Limits.MaxPathsPerInvoke above one fails [Node.Start]
 	// (mattercore.GeneralDiagnostics.CheckDataModelTest).
 	GeneralDiagnosticsFeatures *GeneralDiagnosticsFeatures
 	// Faults is the host's port of the faults the device detects
@@ -238,12 +224,6 @@ type Config struct {
 	// clear…Fault do (GeneralDiagnosticsServer.ts:296-411 at db021da0).
 	// nil serves neither the lists nor the events.
 	Faults contract.FaultSource
-	// MaxPathsPerInvoke is [Limits].MaxPathsPerInvoke.
-	//
-	// Deprecated: set Limits.MaxPathsPerInvoke, where the node's other
-	// capacity limits are; removable in v0.25.0. It keeps
-	// its meaning while Limits.MaxPathsPerInvoke is zero.
-	MaxPathsPerInvoke uint16
 	// Sessions are the MRP intervals the node reports in its session
 	// parameters and its operational DNS-SD record ([SessionIntervals]);
 	// nil is the Matter defaults, 500 ms idle, 300 ms active and a 4000 ms
@@ -310,7 +290,8 @@ type Network struct {
 	// handshake and may open TCP to us — matter.js
 	// ServerNetworkRuntime.ts:355-363.
 	TCP TCPConfig
-	// BLE is the host's Bluetooth LE radio in the peripheral role: with
+	// GATT is the host's Bluetooth LE radio in the peripheral role
+	// ([contract.GATTPeripheral]): with
 	// it an uncommissioned node is commissionable over BLE, and the
 	// onboarding payload says so (the QR code's BLE discovery bit) —
 	// matter.js `network.ble` and `discoveryCapabilities.ble`
@@ -324,20 +305,10 @@ type Network struct {
 	// CommissioningComplete (ServerNetworkRuntime.ts:294-308) — and at
 	// [Node.Stop]. A commissioned node never touches the radio, not even
 	// for a window an administrator opens (:255-275); when its last fabric
-	// is removed, the own window that reopens is on BLE again. nil is no
-	// BLE.
-	//
-	// Deprecated: set GATT, whose service registration is answered before
-	// the node advertises; removable in v0.25.0. BLE keeps
-	// its meaning while GATT is nil; both set fail [Config.Validate].
-	BLE contract.BLEPeripheral //nolint:staticcheck // the deprecated port, kept for its window
-	// GATT is the node's Bluetooth LE peripheral ([contract.GATTPeripheral]),
-	// with what BLE describes: an uncommissioned node is commissionable
-	// over it, the onboarding payload says so, and the node leaves the
-	// radio once it is commissioned. The node registers the Matter GATT
-	// service before it advertises; a registration the platform refuses
-	// leaves the node off the air, logged as commissioning.ble.start. nil
-	// (with BLE nil) is no BLE.
+	// is removed, the own window that reopens is on BLE again. The node
+	// registers the Matter GATT service before it advertises; a
+	// registration the platform refuses leaves the node off the air,
+	// logged as commissioning.ble.start. nil is no BLE.
 	GATT contract.GATTPeripheral
 	// WiFi is the node's Wi-Fi interface: its Driver joins the network a
 	// commissioner hands it (NetworkCommissioning with the Wi-Fi feature),
@@ -1019,13 +990,9 @@ func (c *Config) Validate() error {
 		errs = append(errs, fmt.Errorf("node: BasicInformation.UniqueID is %d bytes, at most %d", len(c.BasicInformation.UniqueID), maxUniqueIDBytes))
 	}
 	errs = append(errs, c.BasicInformation.constraintErrors()...)
-	errs = append(errs, c.limitsPairErrors()...)
 	errs = append(errs, c.advertisementErrors()...)
 	errs = append(errs, c.tlsLevelErrors()...)
-	if c.Network.GATT != nil && c.Network.BLE != nil { //nolint:staticcheck // the deprecated port is still honoured
-		errs = append(errs, errors.New("node: Network takes GATT or the deprecated BLE, not both"))
-	}
-	if f := max(c.SupportedFabrics, c.Limits.SupportedFabrics); f > maxSupportedFabrics { //nolint:staticcheck // the deprecated field is still honoured
+	if f := c.Limits.SupportedFabrics; f > maxSupportedFabrics {
 		errs = append(errs, fmt.Errorf("node: SupportedFabrics %d exceeds %d", f, maxSupportedFabrics))
 	}
 	errs = append(errs, c.Limits.validate()...)
@@ -1129,9 +1096,8 @@ const maxHostLabel = 40
 // R2-P6-api-2409): a probe or interface-check period below [minPeriod]
 // (a negative InterfaceCheck stays the documented "off"); a negative OTA
 // HTTPS limit or announced-update delay, which would read as the default
-// or as no wait; an advertised device type the schema does not define; an
-// mDNS host name that is not one DNS label; and EndpointState beside
-// EndpointPersistence, the older field the node would then ignore.
+// or as no wait; an advertised device type the schema does not define;
+// and an mDNS host name that is not one DNS label.
 func (c *Config) boundErrors() []error {
 	var errs []error
 	if c.Health != nil && c.Health.Interval > 0 && c.Health.Interval < minPeriod {
@@ -1159,9 +1125,6 @@ func (c *Config) boundErrors() []error {
 	if h := c.Network.MDNS.HostName; h != "" && (strings.ContainsAny(h, ". \t") || len(h) > maxHostLabel) {
 		errs = append(errs, fmt.Errorf("node: Network.MDNS.HostName %q is not one DNS label of at most %d bytes (without \".local\")", h, maxHostLabel))
 	}
-	if c.EndpointState != nil && c.EndpointPersistence != nil { //nolint:staticcheck // the deprecated field is still honoured
-		errs = append(errs, errors.New("node: EndpointState excludes the deprecated EndpointPersistence"))
-	}
 	return errs
 }
 
@@ -1175,7 +1138,7 @@ func (c *Config) timeSynchronizationErrors() []error {
 }
 
 // hasBLE reports whether the node has a Bluetooth LE peripheral
-// ([Network].GATT or the deprecated [Network].BLE).
+// ([Network].GATT).
 func (n Network) hasBLE() bool {
-	return n.GATT != nil || n.BLE != nil //nolint:staticcheck // the deprecated port is still honoured
+	return n.GATT != nil
 }

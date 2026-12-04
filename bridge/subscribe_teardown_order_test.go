@@ -52,7 +52,7 @@ func TestRefusedSubscribeTearsDownFirst(t *testing.T) {
 					fabric:  map[uint16]uint8{sess: 1},
 					subject: map[uint16]uint64{sess: peerNode},
 				})
-				mgr := subscription.NewManager(subscription.Config{}, nil, nil)
+				mgr := subscription.NewManager(subscription.Config{}, nil)
 				b.AttachSubscriptionManager(mgr)
 				earlier, err := mgr.Subscribe(subscription.SubscribeArgs{FabricIndex: 1, PeerNodeID: peerNode, SessionID: sess, MaxIntervalCeiling: 60, AttributePaths: []im.ConcreteAttributePath{good}})
 				if err != nil {

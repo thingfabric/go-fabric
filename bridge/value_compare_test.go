@@ -84,7 +84,7 @@ func TestInvokeChangesCompareByValue(t *testing.T) {
 		ep := &endpointpkg.Endpoint{ID: 7, DeviceType: 0x0230, SourceKey: endpointpkg.StringKey("c"), Scope: "s", DeviceAddress: "d"}
 		b := newReachabilityBridge(t, ep)
 		spy := &reachAttrReporterSpy{}
-		mgr := subscription.NewManager(subscription.Config{}, spy.report, nil)
+		mgr := newSpiedManager(subscription.Config{}, spy.report, nil)
 		state := im.ConcreteAttributePath{Endpoint: 7, Cluster: 0x0104, Attribute: 0, HasEndpoint: true, HasCluster: true, HasAttribute: true}
 		if _, err := mgr.Subscribe(subscription.SubscribeArgs{
 			PeerNodeID: 1, SessionID: 1, MaxIntervalCeiling: 60,
@@ -92,7 +92,7 @@ func TestInvokeChangesCompareByValue(t *testing.T) {
 		}); err != nil {
 			t.Fatal(err)
 		}
-		b.AttachSubscriptionManager(mgr)
+		attachSpied(b, mgr)
 		d := freshStructDispatcher{srv: &freshStructServer{}}
 
 		invoke := func(cmd uint32) int {

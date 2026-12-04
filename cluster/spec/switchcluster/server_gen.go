@@ -143,7 +143,7 @@ func (s *Server) OnChangedAsync(fn func(state State, change contract.Change)) (u
 }
 
 // OnWrite installs fn as the host's veto of a controller's write
-// (spec.ServerConfig.BeforeWrite): next is the state with the written
+// (spec.Server.SetBeforeWrite): next is the state with the written
 // value in place, attrID the attribute written. It runs behind the
 // server's own rules and its comparison with the held value, so a
 // write of the held value never reaches it. An error refuses the
@@ -156,164 +156,87 @@ func (s *Server) OnWrite(fn func(ctx context.Context, next State, attrID uint32)
 }
 
 // RecordSwitchLatched records the SwitchLatched event on the endpoint the server is mounted
-// on, through its EmitEvent (spec.Server.EmitEvent):
+// on, through its EmitEvent (spec.EventEmitting):
 // spec.ErrNotMounted before the server knows its endpoint,
 // spec.ErrNoEvents for a server without EmitEvent.
 func (s *Server) RecordSwitchLatched(data SwitchLatchedEvent) error {
-	em, ok := s.Underlying().(interface {
-		EmitEvent(eventID uint32, data any) error
-	})
+	em, ok := s.Underlying().(spec.EventEmitting)
 	if !ok {
 		return spec.ErrNoEvents
 	}
 	return em.EmitEvent(EventSwitchLatched, data)
 }
 
-// EmitSwitchLatched emits the SwitchLatched event on endpoint through the server's Emit;
-// spec.ErrNoEvents for a server without one.
-//
-// Deprecated: use RecordSwitchLatched, which emits on the endpoint the server is
-// mounted on instead of one its caller names. Removable in v0.25.0.
-func (s *Server) EmitSwitchLatched(endpoint uint16, data SwitchLatchedEvent) error {
-	return spec.EmitOn(s.Underlying(), endpoint, EventSwitchLatched, data) //nolint:staticcheck // the deprecated typed emit keeps its behaviour
-}
-
 // RecordInitialPress records the InitialPress event on the endpoint the server is mounted
-// on, through its EmitEvent (spec.Server.EmitEvent):
+// on, through its EmitEvent (spec.EventEmitting):
 // spec.ErrNotMounted before the server knows its endpoint,
 // spec.ErrNoEvents for a server without EmitEvent.
 func (s *Server) RecordInitialPress(data InitialPressEvent) error {
-	em, ok := s.Underlying().(interface {
-		EmitEvent(eventID uint32, data any) error
-	})
+	em, ok := s.Underlying().(spec.EventEmitting)
 	if !ok {
 		return spec.ErrNoEvents
 	}
 	return em.EmitEvent(EventInitialPress, data)
 }
 
-// EmitInitialPress emits the InitialPress event on endpoint through the server's Emit;
-// spec.ErrNoEvents for a server without one.
-//
-// Deprecated: use RecordInitialPress, which emits on the endpoint the server is
-// mounted on instead of one its caller names. Removable in v0.25.0.
-func (s *Server) EmitInitialPress(endpoint uint16, data InitialPressEvent) error {
-	return spec.EmitOn(s.Underlying(), endpoint, EventInitialPress, data) //nolint:staticcheck // the deprecated typed emit keeps its behaviour
-}
-
 // RecordLongPress records the LongPress event on the endpoint the server is mounted
-// on, through its EmitEvent (spec.Server.EmitEvent):
+// on, through its EmitEvent (spec.EventEmitting):
 // spec.ErrNotMounted before the server knows its endpoint,
 // spec.ErrNoEvents for a server without EmitEvent.
 func (s *Server) RecordLongPress(data LongPressEvent) error {
-	em, ok := s.Underlying().(interface {
-		EmitEvent(eventID uint32, data any) error
-	})
+	em, ok := s.Underlying().(spec.EventEmitting)
 	if !ok {
 		return spec.ErrNoEvents
 	}
 	return em.EmitEvent(EventLongPress, data)
 }
 
-// EmitLongPress emits the LongPress event on endpoint through the server's Emit;
-// spec.ErrNoEvents for a server without one.
-//
-// Deprecated: use RecordLongPress, which emits on the endpoint the server is
-// mounted on instead of one its caller names. Removable in v0.25.0.
-func (s *Server) EmitLongPress(endpoint uint16, data LongPressEvent) error {
-	return spec.EmitOn(s.Underlying(), endpoint, EventLongPress, data) //nolint:staticcheck // the deprecated typed emit keeps its behaviour
-}
-
 // RecordShortRelease records the ShortRelease event on the endpoint the server is mounted
-// on, through its EmitEvent (spec.Server.EmitEvent):
+// on, through its EmitEvent (spec.EventEmitting):
 // spec.ErrNotMounted before the server knows its endpoint,
 // spec.ErrNoEvents for a server without EmitEvent.
 func (s *Server) RecordShortRelease(data ShortReleaseEvent) error {
-	em, ok := s.Underlying().(interface {
-		EmitEvent(eventID uint32, data any) error
-	})
+	em, ok := s.Underlying().(spec.EventEmitting)
 	if !ok {
 		return spec.ErrNoEvents
 	}
 	return em.EmitEvent(EventShortRelease, data)
 }
 
-// EmitShortRelease emits the ShortRelease event on endpoint through the server's Emit;
-// spec.ErrNoEvents for a server without one.
-//
-// Deprecated: use RecordShortRelease, which emits on the endpoint the server is
-// mounted on instead of one its caller names. Removable in v0.25.0.
-func (s *Server) EmitShortRelease(endpoint uint16, data ShortReleaseEvent) error {
-	return spec.EmitOn(s.Underlying(), endpoint, EventShortRelease, data) //nolint:staticcheck // the deprecated typed emit keeps its behaviour
-}
-
 // RecordLongRelease records the LongRelease event on the endpoint the server is mounted
-// on, through its EmitEvent (spec.Server.EmitEvent):
+// on, through its EmitEvent (spec.EventEmitting):
 // spec.ErrNotMounted before the server knows its endpoint,
 // spec.ErrNoEvents for a server without EmitEvent.
 func (s *Server) RecordLongRelease(data LongReleaseEvent) error {
-	em, ok := s.Underlying().(interface {
-		EmitEvent(eventID uint32, data any) error
-	})
+	em, ok := s.Underlying().(spec.EventEmitting)
 	if !ok {
 		return spec.ErrNoEvents
 	}
 	return em.EmitEvent(EventLongRelease, data)
 }
 
-// EmitLongRelease emits the LongRelease event on endpoint through the server's Emit;
-// spec.ErrNoEvents for a server without one.
-//
-// Deprecated: use RecordLongRelease, which emits on the endpoint the server is
-// mounted on instead of one its caller names. Removable in v0.25.0.
-func (s *Server) EmitLongRelease(endpoint uint16, data LongReleaseEvent) error {
-	return spec.EmitOn(s.Underlying(), endpoint, EventLongRelease, data) //nolint:staticcheck // the deprecated typed emit keeps its behaviour
-}
-
 // RecordMultiPressOngoing records the MultiPressOngoing event on the endpoint the server is mounted
-// on, through its EmitEvent (spec.Server.EmitEvent):
+// on, through its EmitEvent (spec.EventEmitting):
 // spec.ErrNotMounted before the server knows its endpoint,
 // spec.ErrNoEvents for a server without EmitEvent.
 func (s *Server) RecordMultiPressOngoing(data MultiPressOngoingEvent) error {
-	em, ok := s.Underlying().(interface {
-		EmitEvent(eventID uint32, data any) error
-	})
+	em, ok := s.Underlying().(spec.EventEmitting)
 	if !ok {
 		return spec.ErrNoEvents
 	}
 	return em.EmitEvent(EventMultiPressOngoing, data)
 }
 
-// EmitMultiPressOngoing emits the MultiPressOngoing event on endpoint through the server's Emit;
-// spec.ErrNoEvents for a server without one.
-//
-// Deprecated: use RecordMultiPressOngoing, which emits on the endpoint the server is
-// mounted on instead of one its caller names. Removable in v0.25.0.
-func (s *Server) EmitMultiPressOngoing(endpoint uint16, data MultiPressOngoingEvent) error {
-	return spec.EmitOn(s.Underlying(), endpoint, EventMultiPressOngoing, data) //nolint:staticcheck // the deprecated typed emit keeps its behaviour
-}
-
 // RecordMultiPressComplete records the MultiPressComplete event on the endpoint the server is mounted
-// on, through its EmitEvent (spec.Server.EmitEvent):
+// on, through its EmitEvent (spec.EventEmitting):
 // spec.ErrNotMounted before the server knows its endpoint,
 // spec.ErrNoEvents for a server without EmitEvent.
 func (s *Server) RecordMultiPressComplete(data MultiPressCompleteEvent) error {
-	em, ok := s.Underlying().(interface {
-		EmitEvent(eventID uint32, data any) error
-	})
+	em, ok := s.Underlying().(spec.EventEmitting)
 	if !ok {
 		return spec.ErrNoEvents
 	}
 	return em.EmitEvent(EventMultiPressComplete, data)
-}
-
-// EmitMultiPressComplete emits the MultiPressComplete event on endpoint through the server's Emit;
-// spec.ErrNoEvents for a server without one.
-//
-// Deprecated: use RecordMultiPressComplete, which emits on the endpoint the server is
-// mounted on instead of one its caller names. Removable in v0.25.0.
-func (s *Server) EmitMultiPressComplete(endpoint uint16, data MultiPressCompleteEvent) error {
-	return spec.EmitOn(s.Underlying(), endpoint, EventMultiPressComplete, data) //nolint:staticcheck // the deprecated typed emit keeps its behaviour
 }
 
 // Host is the Switch kit server's host methods: the ones Set, Get and

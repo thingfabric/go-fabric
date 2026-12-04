@@ -44,7 +44,6 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/clock"
-	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	lockdef "thingfabric.dev/go-fabric/cluster/spec/doorlock"
 	"thingfabric.dev/go-fabric/cluster/wire"
@@ -206,17 +205,6 @@ type DoorLockConfig struct {
 	// Source provides live lock state and command dispatch. nil makes the
 	// server keep LockState itself and move the lock through Hardware.
 	Source StateSource
-	// DataVersion is an optional pointer to a [cluster.DataVersionTracker]
-	// owned by the model layer. When non-nil, the server uses the caller's
-	// tracker for [MatterDataVersion] and [MatterInvoke] bumps so the
-	// counter survives server reconstruction across [MatterClusterServers]
-	// calls. When nil, an embedded tracker is used (prior behaviour).
-	//
-	// Deprecated: a host-owned tracker adds nothing — the wire carries the
-	// endpoint's DataVersion for the cluster, or the server's own where it
-	// serves one (decision 165, F-db021da0-46); leave it nil. Removable in
-	// v0.25.0.
-	DataVersion *cluster.DataVersionTracker
 
 	// Features is the FeatureMap selection; zero is none, matter.js's
 	// DoorLockServer without features. The server accepts
@@ -314,7 +302,6 @@ type DoorLockServer struct {
 
 	src      StateSource
 	hardware LockOperationHandler
-	tracker  *cluster.DataVersionTracker
 	clock    clock.Clock
 	loc      *time.Location
 	auth     AuthStore
@@ -413,8 +400,7 @@ var (
 )
 
 // NewDoorLockServer is [New] for a configuration it cannot refuse — the
-// former server's: a Source, an optional DataVersion and no feature
-// selection. It panics on a configuration New refuses.
+// former server's: a Source and no feature selection. It panics on a configuration New refuses.
 func NewDoorLockServer(cfg DoorLockConfig) *DoorLockServer {
 	s, err := New(cfg)
 	if err != nil {
@@ -440,7 +426,6 @@ func New(cfg DoorLockConfig) (*DoorLockServer, error) {
 	s := &DoorLockServer{
 		src:          cfg.Source,
 		hardware:     cfg.Hardware,
-		tracker:      cfg.DataVersion,
 		clock:        clock.Or(cfg.Clock),
 		loc:          cfg.Location,
 		auth:         cfg.Auth,
@@ -459,9 +444,6 @@ func New(cfg DoorLockConfig) (*DoorLockServer, error) {
 		base:         context.Background(),
 	}
 	s.idle.L = &s.mu
-	if s.tracker == nil {
-		s.tracker = &cluster.DataVersionTracker{}
-	}
 	if s.loc == nil {
 		s.loc = time.Local
 	}
@@ -488,7 +470,7 @@ func New(cfg DoorLockConfig) (*DoorLockServer, error) {
 
 	opts := spec.Options{Features: uint32(features), Commands: []uint32{lockdef.CmdUnlockWithTimeout}}
 	initial := s.initialAttributes(cfg, mode, supported, &opts)
-	srvCfg := spec.ServerConfig{DataVersion: s.tracker, Initial: initial, Sink: s, Handlers: s.handlers()} //nolint:staticcheck // the deprecated tracker is passed on for its window (decision 165)
+	srvCfg := spec.ServerConfig{Initial: initial, Sink: s, Handlers: s.handlers()}
 	if s.src != nil {
 		srvCfg.Source = sourceAdapter{s.src}
 	}
@@ -1020,13 +1002,12 @@ func (s *DoorLockServer) moveHardware(ctx context.Context, op LockOperation) err
 }
 
 // setActuated records the lock state an operation reached: a server
-// without Source sets LockState (:1040); one with a Source bumps the data
-// version and reports LockState, which the host's lock now answers.
+// without Source sets LockState (:1040); one with a Source marks LockState
+// changed ([spec.Server.MarkChanged]: the data version advances and the
+// change is reported), which the host's lock now answers.
 func (s *DoorLockServer) setActuated(locked bool) error {
 	if s.src != nil {
-		s.tracker.Bump()
-		s.AttributeChanges.NotifyFrom(contract.OriginCommand, lockdef.AttrLockState)
-		return nil
+		return s.MarkChanged(lockdef.AttrLockState)
 	}
 	state := lockdef.LockStateUnlocked
 	if locked {
@@ -1537,16 +1518,15 @@ func nullCredentials() *spec.Nullable[[]lockdef.CredentialStruct] {
 }
 
 // OnMatterValueChanged implements [contract.ChangeNotifier] over the
-// StateSource's: a change the host reports there moves the server's data
-// version, then cb runs — the bridge hears a pull server's change through
-// it. A StateSource that notifies nothing never calls cb.
+// StateSource's: cb runs on each change the host reports there — the
+// bridge hears a pull server's change through it. A StateSource that
+// notifies nothing never calls cb.
 func (s *DoorLockServer) OnMatterValueChanged(cb func()) (unsubscribe func()) {
 	n, ok := s.src.(contract.ChangeNotifier)
 	if !ok || n == nil {
 		return func() {}
 	}
 	return n.OnMatterValueChanged(func() {
-		s.tracker.Bump()
 		if cb != nil {
 			cb()
 		}

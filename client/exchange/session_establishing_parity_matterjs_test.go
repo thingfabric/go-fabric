@@ -224,7 +224,7 @@ func TestSessionManagerPeerLossByRegistrationOrder(t *testing.T) {
 		if !later.CreatedAt().Equal(lost.CreatedAt()) {
 			t.Fatal("the clock moved")
 		}
-		m.handlePeerLoss(responderPeer, cause, registeredBefore, time.Time{}, nil)
+		m.handlePeerLoss(responderPeer, cause, registeredBefore, nil)
 		if !lost.IsPeerLost() || later.IsPeerLost() {
 			t.Fatalf("lost: first %v later %v", lost.IsPeerLost(), later.IsPeerLost())
 		}
@@ -244,13 +244,13 @@ func TestSessionManagerPeerLossByRegistrationOrder(t *testing.T) {
 			t.Fatalf("lost %v; registered during the loss %v", lost.IsPeerLost(), registeredDuringLoss)
 		}
 	})
-	t.Run("keeps the sessions created at or after a deprecated timestamp given to peer shutdown", func(t *testing.T) {
+	t.Run("keeps the session given to peer shutdown and the newer ones", func(t *testing.T) {
 		t.Parallel()
 		m, _, clock := newTestManager(t, Config{})
 		older := newFabricSession(t, m, 0x0231)
 		clock.Advance(time.Second)
 		kept := newFabricSession(t, m, 0x0232)
-		m.HandlePeerLoss(responderPeer, cause, kept.CreatedAt())
+		m.HandlePeerLossBefore(responderPeer, cause, kept)
 		if !older.IsPeerLost() || kept.IsPeerLost() {
 			t.Fatalf("lost: older %v kept %v", older.IsPeerLost(), kept.IsPeerLost())
 		}

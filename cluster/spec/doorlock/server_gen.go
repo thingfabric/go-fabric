@@ -585,7 +585,7 @@ func (s *Server) OnChangedAsync(fn func(state State, change contract.Change)) (u
 }
 
 // OnWrite installs fn as the host's veto of a controller's write
-// (spec.ServerConfig.BeforeWrite): next is the state with the written
+// (spec.Server.SetBeforeWrite): next is the state with the written
 // value in place, attrID the attribute written. It runs behind the
 // server's own rules and its comparison with the held value, so a
 // write of the held value never reaches it. An error refuses the
@@ -796,118 +796,63 @@ func (s *Server) HandleClearAliroReaderConfig(fn func(ctx context.Context, req C
 }
 
 // RecordDoorLockAlarm records the DoorLockAlarm event on the endpoint the server is mounted
-// on, through its EmitEvent (spec.Server.EmitEvent):
+// on, through its EmitEvent (spec.EventEmitting):
 // spec.ErrNotMounted before the server knows its endpoint,
 // spec.ErrNoEvents for a server without EmitEvent.
 func (s *Server) RecordDoorLockAlarm(data DoorLockAlarmEvent) error {
-	em, ok := s.Underlying().(interface {
-		EmitEvent(eventID uint32, data any) error
-	})
+	em, ok := s.Underlying().(spec.EventEmitting)
 	if !ok {
 		return spec.ErrNoEvents
 	}
 	return em.EmitEvent(EventDoorLockAlarm, data)
 }
 
-// EmitDoorLockAlarm emits the DoorLockAlarm event on endpoint through the server's Emit;
-// spec.ErrNoEvents for a server without one.
-//
-// Deprecated: use RecordDoorLockAlarm, which emits on the endpoint the server is
-// mounted on instead of one its caller names. Removable in v0.25.0.
-func (s *Server) EmitDoorLockAlarm(endpoint uint16, data DoorLockAlarmEvent) error {
-	return spec.EmitOn(s.Underlying(), endpoint, EventDoorLockAlarm, data) //nolint:staticcheck // the deprecated typed emit keeps its behaviour
-}
-
 // RecordDoorStateChange records the DoorStateChange event on the endpoint the server is mounted
-// on, through its EmitEvent (spec.Server.EmitEvent):
+// on, through its EmitEvent (spec.EventEmitting):
 // spec.ErrNotMounted before the server knows its endpoint,
 // spec.ErrNoEvents for a server without EmitEvent.
 func (s *Server) RecordDoorStateChange(data DoorStateChangeEvent) error {
-	em, ok := s.Underlying().(interface {
-		EmitEvent(eventID uint32, data any) error
-	})
+	em, ok := s.Underlying().(spec.EventEmitting)
 	if !ok {
 		return spec.ErrNoEvents
 	}
 	return em.EmitEvent(EventDoorStateChange, data)
 }
 
-// EmitDoorStateChange emits the DoorStateChange event on endpoint through the server's Emit;
-// spec.ErrNoEvents for a server without one.
-//
-// Deprecated: use RecordDoorStateChange, which emits on the endpoint the server is
-// mounted on instead of one its caller names. Removable in v0.25.0.
-func (s *Server) EmitDoorStateChange(endpoint uint16, data DoorStateChangeEvent) error {
-	return spec.EmitOn(s.Underlying(), endpoint, EventDoorStateChange, data) //nolint:staticcheck // the deprecated typed emit keeps its behaviour
-}
-
 // RecordLockOperation records the LockOperation event on the endpoint the server is mounted
-// on, through its EmitEvent (spec.Server.EmitEvent):
+// on, through its EmitEvent (spec.EventEmitting):
 // spec.ErrNotMounted before the server knows its endpoint,
 // spec.ErrNoEvents for a server without EmitEvent.
 func (s *Server) RecordLockOperation(data LockOperationEvent) error {
-	em, ok := s.Underlying().(interface {
-		EmitEvent(eventID uint32, data any) error
-	})
+	em, ok := s.Underlying().(spec.EventEmitting)
 	if !ok {
 		return spec.ErrNoEvents
 	}
 	return em.EmitEvent(EventLockOperation, data)
 }
 
-// EmitLockOperation emits the LockOperation event on endpoint through the server's Emit;
-// spec.ErrNoEvents for a server without one.
-//
-// Deprecated: use RecordLockOperation, which emits on the endpoint the server is
-// mounted on instead of one its caller names. Removable in v0.25.0.
-func (s *Server) EmitLockOperation(endpoint uint16, data LockOperationEvent) error {
-	return spec.EmitOn(s.Underlying(), endpoint, EventLockOperation, data) //nolint:staticcheck // the deprecated typed emit keeps its behaviour
-}
-
 // RecordLockOperationError records the LockOperationError event on the endpoint the server is mounted
-// on, through its EmitEvent (spec.Server.EmitEvent):
+// on, through its EmitEvent (spec.EventEmitting):
 // spec.ErrNotMounted before the server knows its endpoint,
 // spec.ErrNoEvents for a server without EmitEvent.
 func (s *Server) RecordLockOperationError(data LockOperationErrorEvent) error {
-	em, ok := s.Underlying().(interface {
-		EmitEvent(eventID uint32, data any) error
-	})
+	em, ok := s.Underlying().(spec.EventEmitting)
 	if !ok {
 		return spec.ErrNoEvents
 	}
 	return em.EmitEvent(EventLockOperationError, data)
 }
 
-// EmitLockOperationError emits the LockOperationError event on endpoint through the server's Emit;
-// spec.ErrNoEvents for a server without one.
-//
-// Deprecated: use RecordLockOperationError, which emits on the endpoint the server is
-// mounted on instead of one its caller names. Removable in v0.25.0.
-func (s *Server) EmitLockOperationError(endpoint uint16, data LockOperationErrorEvent) error {
-	return spec.EmitOn(s.Underlying(), endpoint, EventLockOperationError, data) //nolint:staticcheck // the deprecated typed emit keeps its behaviour
-}
-
 // RecordLockUserChange records the LockUserChange event on the endpoint the server is mounted
-// on, through its EmitEvent (spec.Server.EmitEvent):
+// on, through its EmitEvent (spec.EventEmitting):
 // spec.ErrNotMounted before the server knows its endpoint,
 // spec.ErrNoEvents for a server without EmitEvent.
 func (s *Server) RecordLockUserChange(data LockUserChangeEvent) error {
-	em, ok := s.Underlying().(interface {
-		EmitEvent(eventID uint32, data any) error
-	})
+	em, ok := s.Underlying().(spec.EventEmitting)
 	if !ok {
 		return spec.ErrNoEvents
 	}
 	return em.EmitEvent(EventLockUserChange, data)
-}
-
-// EmitLockUserChange emits the LockUserChange event on endpoint through the server's Emit;
-// spec.ErrNoEvents for a server without one.
-//
-// Deprecated: use RecordLockUserChange, which emits on the endpoint the server is
-// mounted on instead of one its caller names. Removable in v0.25.0.
-func (s *Server) EmitLockUserChange(endpoint uint16, data LockUserChangeEvent) error {
-	return spec.EmitOn(s.Underlying(), endpoint, EventLockUserChange, data) //nolint:staticcheck // the deprecated typed emit keeps its behaviour
 }
 
 // Host is the DoorLock kit server's host methods: the ones Set, Get and

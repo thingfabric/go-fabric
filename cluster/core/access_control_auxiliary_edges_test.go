@@ -47,7 +47,7 @@ func auxUpdates(e *gcRecordingEmitter) []core.AuxiliaryAccessUpdatedEvent {
 
 func newAuxACL(t *testing.T, src core.AuxiliaryACLSource) (*core.AccessControl, *gcRecordingEmitter) {
 	t.Helper()
-	acl, err := core.NewAccessControl(newFakeStore())
+	acl, err := core.NewAccessControlWith(context.Background(), core.AccessControlConfig{Store: newFakeStore()})
 	if err != nil {
 		t.Fatal(err)
 	}

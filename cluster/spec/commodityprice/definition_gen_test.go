@@ -145,8 +145,7 @@ func TestTypedServer(t *testing.T) {
 		t.Error("HandleGetDetailedForecastRequest: a command the server does not accept was registered")
 	}
 	bare := Wrap(struct{ contract.ClusterServer }{srv}) // no EmitEvent
-	_ = s.EmitPriceChange(0, PriceChangeEvent{})        // not in the empty definition's EventList: refused
-	_ = s.RecordPriceChange(PriceChangeEvent{})         // the same, through EmitEvent
+	_ = s.RecordPriceChange(PriceChangeEvent{})         // not in the empty definition's EventList: refused
 	if err := bare.RecordPriceChange(PriceChangeEvent{}); err != spec.ErrNoEvents {
 		t.Errorf("RecordPriceChange on a server without EmitEvent: %v", err)
 	}

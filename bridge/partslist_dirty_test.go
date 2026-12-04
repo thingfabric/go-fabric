@@ -41,14 +41,14 @@ func TestReassembleMarksEveryChangedPartsList(t *testing.T) {
 		}
 		b := newStartedBridgeWithSnapshotter(t, snap)
 		var got []uint16
-		mgr := subscription.NewManager(subscription.Config{}, func(_ context.Context, _ *subscription.Subscription, paths []im.ConcreteAttributePath) {
+		mgr := newSpiedManager(subscription.Config{}, func(_ context.Context, _ *subscription.Subscription, paths []im.ConcreteAttributePath) {
 			mu.Lock()
 			defer mu.Unlock()
 			for _, p := range paths {
 				got = append(got, p.Endpoint)
 			}
 		}, nil)
-		b.AttachSubscriptionManager(mgr)
+		attachSpied(b, mgr)
 		partsList := im.ConcreteAttributePath{Cluster: 0x001D, Attribute: 0x0003, HasCluster: true, HasAttribute: true}
 		if _, err := mgr.Subscribe(subscription.SubscribeArgs{FabricIndex: 1, PeerNodeID: 1, SessionID: 1, MaxIntervalCeiling: 60, AttributePaths: []im.ConcreteAttributePath{partsList}}); err != nil {
 			t.Fatal(err)

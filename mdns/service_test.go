@@ -461,23 +461,23 @@ func TestBuildCommissionableService_DeviceName_Empty_NoDN(t *testing.T) {
 func TestBuildCommissionableService_PairingHint_NonZero_SetsPH(t *testing.T) {
 	t.Parallel()
 	cfg := commissionableCfg()
-	cfg.PairingHint = 33
+	cfg.Hints = 33
 	svc := mdns.BuildCommissionableService(cfg)
 	assertTXTValue(t, svc, "PH", "33")
 }
 
 // TestBuildCommissionableService_PairingHint_Zero_EmitsDefault verifies
-// that PairingHint=0 emits PH=PairingHintDefault (0x21) matching
+// that Hints=0 emits PH=PairingHintDefault (0x21) matching
 // matter.js CommissionableMdnsAdvertisement.ts DEFAULT_PAIRING_HINT.
 // The old behaviour suppressed PH=0; the new behaviour always emits PH
 // (defaulting to 0x21 = 33 when unset).
 func TestBuildCommissionableService_PairingHint_Zero_EmitsDefault(t *testing.T) {
 	t.Parallel()
 	cfg := commissionableCfg()
-	cfg.PairingHint = 0
+	cfg.Hints = 0
 	svc := mdns.BuildCommissionableService(cfg)
 	if !hasTXTKey(svc, "PH") {
-		t.Fatal("expected PH key to be emitted with default when PairingHint is 0")
+		t.Fatal("expected PH key to be emitted with default when Hints is 0")
 	}
 	assertTXTValue(t, svc, "PH", strconv.FormatUint(uint64(mdns.PairingHintDefault), 10))
 }

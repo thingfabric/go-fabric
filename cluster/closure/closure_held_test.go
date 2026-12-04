@@ -16,12 +16,13 @@ import (
 )
 
 // TestClosureControlEventsAndHandlerAfterTheHooks (decision 154): with
-// spec.Hooks gone from its path, ControlServer's own Emit and EmitEvent
-// reach the endpoint's emitter, and a host handler takes a command.
+// spec.Hooks gone from its path, ControlServer's own EmitEvent reaches the
+// endpoint's emitter, and a host handler takes a command.
 func TestClosureControlEventsAndHandlerAfterTheHooks(t *testing.T) {
 	t.Parallel()
 	srv, rec, _ := newEmittingServer(t, wire.ClosureControlFeaturePositioning)
-	if err := srv.Emit(3, closuredef.EventSecureStateChanged, closure.SecureStateChangedEvent{SecureValue: true}); err != nil {
+	srv.SetEndpoint(3)
+	if err := srv.EmitEvent(closuredef.EventSecureStateChanged, closure.SecureStateChangedEvent{SecureValue: true}); err != nil {
 		t.Fatal(err)
 	}
 	if err := srv.EmitEvent(closuredef.EventSecureStateChanged, closure.SecureStateChangedEvent{SecureValue: false}); err != nil {

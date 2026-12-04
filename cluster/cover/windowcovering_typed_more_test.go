@@ -75,8 +75,8 @@ func TestWindowCoveringTypedEmitThroughTheEmitter(t *testing.T) {
 	}
 	em := &recordingEmitter{}
 	srv.SetMatterEventEmitter(em)
-	if err := srv.Emit(1, 0x00, nil); !errors.Is(err, spec.ErrNotEmitted) {
-		t.Errorf("Emit: %v, want ErrNotEmitted", err)
+	if err := srv.EmitEvent(0, nil); !errors.Is(err, spec.ErrNotEmitted) {
+		t.Errorf("EmitEvent: %v, want ErrNotEmitted", err)
 	}
 	if len(em.events) != 0 {
 		t.Errorf("events %v reached the emitter", em.events)

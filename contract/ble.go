@@ -8,43 +8,11 @@ import (
 	"time"
 )
 
-// BLEPeripheral is the host port of a node commissioned over Bluetooth
+// GATTPeripheral is the host port of a node commissioned over Bluetooth
 // LE: the radio's peripheral role, which the module cannot open itself —
 // matter.js BlePeripheralInterface (packages/protocol/src/ble/Ble.ts:31-34
 // at db021da0) and the GATT server of its BLE transport
-// (packages/nodejs-ble/src/BlenoBleServer.ts). With [WiFiDriver] it is
-// one of the two radios a device-side host supplies.
-//
-// What goes on the air stays in the module: the advertisement's bytes and
-// its schedule, the BTP session over the GATT characteristics
-// (transport/btp), and when the node is on the radio at all (an
-// uncommissioned node only). An implementation is the radio and the GATT
-// stack, nothing more.
-//
-// Deprecated: implement [GATTPeripheral], which registers the service in a
-// call of its own, so a refused registration is answered before the node
-// advertises; removable in v0.25.0. The node adapts a
-// BLEPeripheral to it (registration reported by Serve, as before).
-type BLEPeripheral interface {
-	// Advertise starts advertising adv, or replaces the advertisement that
-	// runs: the payload and the interval take effect at once. It returns
-	// once the radio advertises it.
-	Advertise(ctx context.Context, adv BLEAdvertisement) error
-	// StopAdvertising ends the advertisement; without one it does nothing.
-	StopAdvertising(ctx context.Context) error
-	// Serve registers the Matter GATT service — service UUID 0xFFF6 with
-	// C1 (write), C2 (indicate) and C3 (read, answered with c3) — and
-	// calls accept once for every central that connects to it. accept
-	// runs before any of the connection's events is delivered, so the
-	// handlers it registers see every one. Serve blocks: when ctx ends it
-	// drops every connection, unregisters the service and returns nil.
-	// An error is a service that could not be registered (or that the
-	// platform withdrew); Serve returns it at once.
-	Serve(ctx context.Context, c3 []byte, accept func(BLEConnection)) error
-}
-
-// GATTPeripheral is the host port of a node commissioned over Bluetooth
-// LE: the radio's peripheral role, which the module cannot open itself.
+// (packages/nodejs-ble/src/BlenoBleServer.ts).
 // What goes on the air stays in the module — the advertisement's bytes and
 // its schedule, the BTP session over the GATT characteristics
 // (transport/btp), and when the node is on the radio at all (an

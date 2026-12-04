@@ -91,32 +91,3 @@ func MustGenerateRotatingID(uniqueID []byte, lifetimeCounter uint16) string {
 	}
 	return GenerateRotatingID(uniqueID, lifetimeCounter)
 }
-
-// DeriveUniqueIDFromIdentity computes a deterministic 16-byte
-// UniqueID from an identity tuple (VendorID, ProductID, SerialNumber,
-// optional NodeLabel): the first 16 bytes of
-// SHA-256(vendor || product || serial || label).
-//
-// The value is no secret: anyone who knows the four inputs — a
-// commissioner, any fabric's administrator, often the label on the
-// device — computes it, and with it every RI it yields, so an RI built on
-// it identifies the device instead of rotating (review II,
-// R2-P6-sec-0207). A unique id for [GenerateRotatingID] is random, drawn
-// once and persisted, as node.Commissioning.RotatingDeviceID does.
-//
-// Deprecated: use 16 random bytes drawn once and persisted as the unique
-// id passed to [GenerateRotatingID] (node.Commissioning.RotatingDeviceID
-// does both and advances a persisted lifetime counter). Removable in
-// v0.25.0.
-func DeriveUniqueIDFromIdentity(vendorID, productID uint16, serialNumber, nodeLabel string) []byte {
-	h := sha256.New()
-	var idBytes [4]byte
-	binary.BigEndian.PutUint16(idBytes[0:2], vendorID)
-	binary.BigEndian.PutUint16(idBytes[2:4], productID)
-	h.Write(idBytes[:])
-	h.Write([]byte(serialNumber))
-	h.Write([]byte{0x00})
-	h.Write([]byte(nodeLabel))
-	out := h.Sum(nil)
-	return out[:RotatingIDUniqueIDLength]
-}

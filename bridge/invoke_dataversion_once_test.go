@@ -107,7 +107,7 @@ func TestCommandAdvancesTheDataVersionOnce(t *testing.T) {
 					return nil, []contract.ClusterServer{tc.srv}
 				})
 				h.allowAll()
-				h.bridge.AttachSubscriptionManager(subscription.NewManager(subscription.Config{}, (&reachAttrReporterSpy{}).report, nil))
+				attachSpied(h.bridge, newSpiedManager(subscription.Config{}, (&reachAttrReporterSpy{}).report, nil))
 				root := h.bridge.Topology().FindByID(0)
 				cluster := tc.srv.MatterClusterID()
 				before := root.ClusterDataVersion(cluster)
@@ -167,7 +167,7 @@ func TestCommandWhoseReadPanicsEndsItsCommit(t *testing.T) {
 			return nil, []contract.ClusterServer{srv}
 		})
 		h.allowAll()
-		h.bridge.AttachSubscriptionManager(subscription.NewManager(subscription.Config{}, (&reachAttrReporterSpy{}).report, nil))
+		attachSpied(h.bridge, newSpiedManager(subscription.Config{}, (&reachAttrReporterSpy{}).report, nil))
 		root := h.bridge.Topology().FindByID(0)
 		cluster := srv.MatterClusterID()
 		before := root.ClusterDataVersion(cluster)

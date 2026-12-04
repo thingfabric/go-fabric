@@ -62,7 +62,7 @@ func newFailSafeRig(t *testing.T, st core.StoreFacade, settings mstore.Settings,
 	}
 	wireFailSafeRig(gc, oc)
 	if expired != nil {
-		gc.SetOnFailSafeExpired(expired(oc))
+		gc.SetOnFailSafeExpiredForTest(expired(oc))
 	}
 	return failSafeRig{gc: gc, oc: oc}
 }
@@ -175,7 +175,7 @@ func TestGencomm_ArmInTheExpiryGapWaitsForTheRollback(t *testing.T) {
 		armed := make(chan struct{})
 		go func() {
 			defer close(armed)
-			r.gc.AutoArmOnPaseEstablished(ctx)
+			_ = r.gc.ArmOnPaseSession(ctx, 0)
 		}()
 		synctest.Wait()
 		close(release)
@@ -206,7 +206,7 @@ func TestGencomm_ArmOverADueWindowRollsItBack(t *testing.T) {
 	r.armAndAddNOC(ctx, t)
 
 	clk.StepWall(61 * time.Second)
-	r.gc.AutoArmOnPaseEstablished(ctx)
+	_ = r.gc.ArmOnPaseSession(ctx, 0)
 	if fabrics, _ := st.ListFabrics(ctx); len(fabrics) != 0 {
 		t.Fatalf("%d fabric(s) survived an arm over the due window: its rollback never ran", len(fabrics))
 	}

@@ -63,13 +63,13 @@ type eventReporterCall struct {
 }
 
 // chanEventReporter returns an EventReporter that sends to ch.
-func chanEventReporter(ch chan eventReporterCall) subscription.EventReporter {
+func chanEventReporter(ch chan eventReporterCall) subscription.EventsHook {
 	return func(_ context.Context, sub *subscription.Subscription, events []im.EventReport) {
 		ch <- eventReporterCall{sub: sub, events: events}
 	}
 }
 
-// flushReporterCall is one [subscription.FlushReporter] call.
+// flushReporterCall is one [subscription.FlushHook] call.
 type flushReporterCall struct {
 	sub    *subscription.Subscription
 	events []im.EventReport
@@ -77,7 +77,7 @@ type flushReporterCall struct {
 }
 
 // chanFlushReporter returns a FlushReporter that sends to ch.
-func chanFlushReporter(ch chan flushReporterCall) subscription.FlushReporter {
+func chanFlushReporter(ch chan flushReporterCall) subscription.FlushHook {
 	return func(_ context.Context, sub *subscription.Subscription, events []im.EventReport, paths []im.ConcreteAttributePath) {
 		ch <- flushReporterCall{sub: sub, events: events, paths: paths}
 	}
@@ -115,7 +115,7 @@ func TestOnEventFired_MatchingPath_ReporterReceivesOne(t *testing.T) {
 	t.Parallel()
 	ch := make(chan eventReporterCall, 4)
 	m, fire := newEventManager(subscription.Config{})
-	m.SetEventReporter(chanEventReporter(ch))
+	subscription.HooksOf(m).SetEvents(chanEventReporter(ch))
 
 	sub, err := m.Subscribe(defaultEventArgs())
 	if err != nil {
@@ -149,7 +149,7 @@ func TestOnEventFired_NonMatchingPath_ReporterSilent(t *testing.T) {
 	t.Parallel()
 	ch := make(chan eventReporterCall, 4)
 	m, fire := newEventManager(subscription.Config{})
-	m.SetEventReporter(chanEventReporter(ch))
+	subscription.HooksOf(m).SetEvents(chanEventReporter(ch))
 
 	// Subscribe for (endpoint=1, cluster=0x003B, event=0x01).
 	_, err := m.Subscribe(defaultEventArgs())
@@ -174,7 +174,7 @@ func TestOnEventFired_TwoSubscriptions_BothReceive(t *testing.T) {
 	t.Parallel()
 	ch := make(chan eventReporterCall, 8)
 	m, fire := newEventManager(subscription.Config{})
-	m.SetEventReporter(chanEventReporter(ch))
+	subscription.HooksOf(m).SetEvents(chanEventReporter(ch))
 
 	// Subscription A: wildcard endpoint, concrete cluster+event.
 	argsA := subscription.SubscribeArgs{
@@ -240,7 +240,7 @@ func TestOnEventFired_CriticalPriority_HonoursMinIntervalFloor(t *testing.T) {
 	ch := make(chan eventReporterCall, 4)
 	cfg := subscription.Config{MinIntervalFloorSeconds: 10}
 	m, fire := newEventManager(cfg)
-	m.SetEventReporter(chanEventReporter(ch))
+	subscription.HooksOf(m).SetEvents(chanEventReporter(ch))
 
 	args := subscription.SubscribeArgs{
 		FabricIndex:        1,
@@ -279,7 +279,7 @@ func TestOnEventFired_InfoPriority_WaitsForMinIntervalFloor(t *testing.T) {
 	ch := make(chan eventReporterCall, 4)
 	cfg := subscription.Config{MinIntervalFloorSeconds: 5}
 	m, fire := newEventManager(cfg)
-	m.SetEventReporter(chanEventReporter(ch))
+	subscription.HooksOf(m).SetEvents(chanEventReporter(ch))
 
 	args := subscription.SubscribeArgs{
 		FabricIndex:        1,
@@ -324,7 +324,7 @@ func TestOnEventFired_NonConcretePath_IsNoOp(t *testing.T) {
 	t.Parallel()
 	ch := make(chan eventReporterCall, 4)
 	m, _ := newEventManager(subscription.Config{})
-	m.SetEventReporter(chanEventReporter(ch))
+	subscription.HooksOf(m).SetEvents(chanEventReporter(ch))
 
 	_, err := m.Subscribe(defaultEventArgs())
 	if err != nil {
@@ -359,9 +359,9 @@ func TestFlushFabricReportsNowExceptTheInvokingSession(t *testing.T) {
 	t.Parallel()
 	ch := make(chan eventReporterCall, 8)
 	m, fire := newEventManager(subscription.Config{})
-	m.SetEventReporter(chanEventReporter(ch))
+	subscription.HooksOf(m).SetEvents(chanEventReporter(ch))
 	flushes := make(chan flushReporterCall, 8)
-	m.SetFlushReporter(chanFlushReporter(flushes))
+	subscription.HooksOf(m).SetFlush(chanFlushReporter(flushes))
 
 	args := defaultEventArgs()
 	flushed, err := m.Subscribe(args)
@@ -421,7 +421,7 @@ func TestFlushFabricWaitsForTheReportInFlight(t *testing.T) {
 	t.Parallel()
 	ch := make(chan flushReporterCall, 8)
 	m, fire := newEventManager(subscription.Config{})
-	m.SetFlushReporter(chanFlushReporter(ch))
+	subscription.HooksOf(m).SetFlush(chanFlushReporter(ch))
 	sub, err := m.Subscribe(defaultEventArgs())
 	if err != nil {
 		t.Fatalf("Subscribe: %v", err)
@@ -470,14 +470,12 @@ func TestFlushFabricWaitsForTheReportInFlight(t *testing.T) {
 // subscription's events and dirty attributes to one flush reporter call —
 // one report, as matter.js's #flush triggers one #sendUpdate carrying the
 // attribute filter and the events together (ServerSubscription.ts:753-763,
-// :534-556 at db021da0) — and the ongoing reporters see nothing. Without a
-// flush reporter nothing is drained: what is owed stays for the next
-// ongoing report (issue 473).
+// :534-556 at db021da0) — and the ongoing reporters see nothing.
 func TestFlushFabricOneReportPerSubscription(t *testing.T) {
 	t.Parallel()
 	events := make(chan eventReporterCall, 8)
 	m, fire := newEventManager(subscription.Config{})
-	m.SetEventReporter(chanEventReporter(events))
+	subscription.HooksOf(m).SetEvents(chanEventReporter(events))
 	attrPath := im.ConcreteAttributePath{Endpoint: 1, Cluster: 0x0006, Attribute: 0x0000}
 	args := defaultEventArgs()
 	args.AttributePaths = []im.ConcreteAttributePath{attrPath}
@@ -489,9 +487,8 @@ func TestFlushFabricOneReportPerSubscription(t *testing.T) {
 	fire(mkEventFiring(1, 0x003B, 0x01, im.EventPriorityInfo))
 	m.OnAttributeChanged(attrPath)
 
-	m.FlushFabric(ctx, 1, 0) // no flush reporter: nothing drained
 	flushes := make(chan flushReporterCall, 8)
-	m.SetFlushReporter(chanFlushReporter(flushes))
+	subscription.HooksOf(m).SetFlush(chanFlushReporter(flushes))
 	m.FlushFabric(ctx, 1, 0)
 	select {
 	case call := <-flushes:

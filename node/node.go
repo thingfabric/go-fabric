@@ -153,8 +153,7 @@ type Node struct {
 	bootReason uint8
 	persisted  persisted
 	// endpoints is the endpoint-level persistence the facade's assembler
-	// and Aggregator use: Config.EndpointState, else the deprecated
-	// Config.EndpointPersistence adapted, else persisted.
+	// and Aggregator use: Config.EndpointState, else persisted.
 	endpoints EndpointState
 	// groupTx is the socket group messages leave through (groupsend.go).
 	groupTx *udp.Listener
@@ -288,7 +287,6 @@ func New(ctx context.Context, cfg Config) (*Node, error) { //nolint:funlen // th
 		return nil, err
 	}
 	cfg.BasicInformation.defaultNodeLabel()
-	cfg.foldLimits()
 	attestationErr, err := cfg.resolveAttestation()
 	if err != nil {
 		return nil, err
@@ -374,11 +372,10 @@ func New(ctx context.Context, cfg Config) (*Node, error) { //nolint:funlen // th
 		Listen:     cfg.Network.Listen,
 		PreferIPv4: cfg.Network.PreferIPv4,
 		TCP:        cfg.Network.TCP,
-		BLE:        cfg.Network.BLE, //nolint:staticcheck // the deprecated port is still honoured
 		GATT:       cfg.Network.GATT,
 		Clock:      n.cfg.Clock,
 		// The invoke path refuses what BasicInformation does not advertise.
-		MaxPathsPerInvoke: cfg.MaxPathsPerInvoke,
+		MaxPathsPerInvoke: cfg.Limits.MaxPathsPerInvoke,
 		// The operational record advertises the reported intervals.
 		SessionIntervals: cfg.Sessions.advertised(),
 	}, n.logger)
@@ -467,7 +464,7 @@ func New(ctx context.Context, cfg Config) (*Node, error) { //nolint:funlen // th
 	n.sec = wireSecurity(n.br, n.st, n.root, n.caseIDs, paseParams{ //nolint:contextcheck // the handshake hooks run per session, for the node's lifetime, not New's call
 		passcode: cm.Passcode, iterations: int(cm.PBKDFIterations), life: n.life,
 		salts: &windowSalt{passcode: cm.Passcode, iterations: int(cm.PBKDFIterations)},
-	}, responderSessionParams(cfg.Network.TCP, cfg.MaxPathsPerInvoke, cfg.Sessions), cfg.Limits, n.logger, &n.sessionEvents)
+	}, responderSessionParams(cfg.Network.TCP, cfg.Limits.MaxPathsPerInvoke, cfg.Sessions), cfg.Limits, n.logger, &n.sessionEvents)
 	n.sessionEvents.n = n
 	n.wireICD()
 
@@ -1894,27 +1891,10 @@ func (n *Node) Store() store.Port { return n.st }
 
 // EndpointState is the endpoint-level state (scene tables, bridged
 // NodeLabels) the facade's assembler uses: [Config].EndpointState when
-// set, the deprecated [Config].EndpointPersistence adapted when that is
 // set, else the facade's own over [Node.Store] — what a host with its own
 // assembler ([Config].Snapshotter) hands that assembler as
 // endpoint.Config.Persistence (issue #117).
 func (n *Node) EndpointState() EndpointState { return n.endpoints }
-
-// Persistence is the endpoint-level persistence (scene tables, bridged
-// NodeLabels) the facade's assembler uses, seen through the deprecated
-// [EndpointPersistence]: [Config].EndpointPersistence when it is the one
-// in use, else [Config].EndpointState or the facade's own over
-// [Node.Store] — what a host with its own assembler ([Config].Snapshotter)
-// hands that assembler (issue #117).
-//
-// Deprecated: use [Node.EndpointState], whose saves and loads report the
-// store's error. Removable in v0.25.0.
-func (n *Node) Persistence() EndpointPersistence {
-	if h, ok := n.endpoints.(hostEndpoints); ok {
-		return h.p
-	}
-	return legacyEndpoints{n.endpoints}
-}
 
 // Groups returns the group state the node runs on — [Config].Groups, or
 // the manager the facade built. A host that assembles its own topology
@@ -1998,7 +1978,7 @@ func (r ringLogs) Logs(ctx context.Context, intent uint8) ([]byte, error) {
 // MaxPathsPerInvoke (GeneralDiagnosticsServer.ts #assertDataModelTest,
 // :125-143).
 func (n *Node) checkDataModelTest() error {
-	maxPaths := n.cfg.MaxPathsPerInvoke
+	maxPaths := n.cfg.Limits.MaxPathsPerInvoke
 	if maxPaths == 0 {
 		maxPaths = im.DefaultMaxPathsPerInvoke
 	}

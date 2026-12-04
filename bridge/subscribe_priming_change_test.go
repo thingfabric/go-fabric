@@ -67,10 +67,10 @@ func TestHandleSubscribeRequest_ChangeDuringPrimingReadIsReported(t *testing.T) 
 		if err := b.Reassemble(context.Background()); err != nil {
 			t.Fatalf("Reassemble: %v", err)
 		}
-		mgr = subscription.NewManager(subscription.Config{}, func(_ context.Context, _ *subscription.Subscription, paths []im.ConcreteAttributePath) {
+		mgr = newSpiedManager(subscription.Config{}, func(_ context.Context, _ *subscription.Subscription, paths []im.ConcreteAttributePath) {
 			reported <- paths
 		}, nil)
-		b.AttachSubscriptionManager(mgr)
+		attachSpied(b, mgr)
 		attachPASETestPeer(t, b) // the PASE auth mode, not fabric 0, grants (W2-sec-03)
 
 		peerConn, peerAddr := newSubscribeTestPeer(t, nw)
@@ -146,8 +146,8 @@ func TestHandleSubscribeRequest_PanicLeavesNoPrimingSubscription(t *testing.T) {
 			t.Fatalf("Reassemble: %v", err)
 		}
 		srv.armed.Store(true)
-		mgr := subscription.NewManager(subscription.Config{}, nil, nil)
-		b.AttachSubscriptionManager(mgr)
+		mgr := subscription.NewManager(subscription.Config{}, nil)
+		attachSpied(b, mgr)
 		attachPASETestPeer(t, b)
 
 		_, peerAddr := newSubscribeTestPeer(t, nw)

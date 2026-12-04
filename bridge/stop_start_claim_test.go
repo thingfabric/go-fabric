@@ -71,14 +71,14 @@ func TestStartDuringStopIsRefused(t *testing.T) {
 				FriendlyName: "Contact", ChannelAddress: "C:1", Measurement: src,
 			}}}})
 		})
-		b.AttachSubscriptionManager(subscription.NewManager(subscription.Config{}, nil, nil))
+		b.AttachSubscriptionManager(subscription.NewManager(subscription.Config{}, nil))
 		if got := src.live.Load(); got != 1 {
 			t.Fatalf("%d listeners registered on a started bridge, want 1", got)
 		}
 
 		// A handler in flight: Stop waits for it.
 		held := heldPaseHandler{entered: make(chan struct{}), release: make(chan struct{})}
-		b.AttachPaseHandler(held)
+		b.attachPaseHandler(held)
 		peer := memPeer(t, nw)
 		hdr := message.Header{MessageCounter: 1, HasSourceNodeID: true, SourceNodeID: 0x5A5A}
 		proto := message.ProtocolHeader{Initiator: true, Opcode: mrp.SCOpcodePBKDFParamRequest, ExchangeID: 7, ProtocolID: mrp.SecureChannelProtocolID}

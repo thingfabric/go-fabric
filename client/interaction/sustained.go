@@ -29,7 +29,8 @@ import (
 // module's hardening (review II, R3-api-3580).
 //
 // As a [SubscribeRequest].Retries it is merged field by field over the
-// default sustained schedule ([DefaultSustainRetries]): a zero field takes
+// default sustained schedule (15 s, doubling, at most an hour, a quarter
+// of jitter, no timeout): a zero field takes
 // the default's field. "None" therefore has its own values there:
 // [NoMaximumInterval] and [NoJitter] (review II, R3-api-3580, owner
 // decision 566).
@@ -40,23 +41,15 @@ type RetrySchedule struct {
 	JitterFactor    float64
 }
 
-// DefaultSustainRetries is the schedule a sustained subscription whose
+// defaultSustainRetries is the schedule a sustained subscription whose
 // [SubscribeRequest].Retries is the zero value retries on, and the one a
 // set Retries is merged over field by field: 15 s, doubling,
-// at most an hour, a quarter of jitter, no timeout. Such a subscription
-// reads it unsynchronised when it starts a schedule: a host that changes
-// it does so before its first subscription. Its fields are taken as
-// [RetrySchedule] says, an initial interval of 0 as 1 s.
-//
-// Deprecated: set [SubscribeRequest].Retries, a schedule of the
-// subscription's own; while this variable is kept, the field's zero
-// fields read it. Removable in v0.28.0 (review II, R3-api-3580, owner
-// decision 562).
+// at most an hour, a quarter of jitter, no timeout.
 //
 // Mirrors matter.js
 // packages/protocol/src/action/client/subscription/SustainedSubscription.ts:614-630
 // (SustainedSubscription.DefaultRetrySchedule) at db91886c.
-var DefaultSustainRetries = RetrySchedule{
+var defaultSustainRetries = RetrySchedule{
 	InitialInterval: 15 * time.Second,
 	BackoffFactor:   2,
 	MaximumInterval: time.Hour,
@@ -74,7 +67,7 @@ const NoMaximumInterval time.Duration = -1
 const NoJitter float64 = -1
 
 // sustainRetries is the schedule req's sustained subscription retries on:
-// its Retries merged field by field over DefaultSustainRetries, a zero
+// its Retries merged field by field over defaultSustainRetries, a zero
 // field taking the default's — matter.js
 // "RetrySchedule.Configuration(SustainedSubscription.DefaultRetrySchedule,
 // sustainRetries)" (packages/protocol/src/action/client/ClientInteraction.ts:266-269),
@@ -83,7 +76,7 @@ const NoJitter float64 = -1
 // (ClientInteraction.ts:178, :1175), this module per request (review II,
 // R3-api-3580, owner decision 566).
 func sustainRetries(req SubscribeRequest) RetrySchedule {
-	cfg, o := DefaultSustainRetries, req.Retries
+	cfg, o := defaultSustainRetries, req.Retries
 	if o.InitialInterval != 0 {
 		cfg.InitialInterval = o.InitialInterval
 	}

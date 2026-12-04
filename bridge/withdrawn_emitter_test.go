@@ -45,9 +45,6 @@ func TestRemovedServerEmitsIntoNoEventLog(t *testing.T) {
 		if err := srv.EmitEvent(bsdef.EventStateChange, bsdef.StateChangeEvent{StateValue: false}); !errors.Is(err, spec.ErrNotMounted) {
 			t.Fatalf("EmitEvent on the removed server: %v, want ErrNotMounted", err)
 		}
-		if err := srv.Emit(7, bsdef.EventStateChange, bsdef.StateChangeEvent{}); err != nil { //nolint:staticcheck // the deprecated Emit keeps its behaviour: dropped, nil
-			t.Fatalf("Emit on the removed server: %v", err)
-		}
 		if n := logged(); n != 1 {
 			t.Fatalf("event log holds %d events after the removed server emitted, want 1", n)
 		}

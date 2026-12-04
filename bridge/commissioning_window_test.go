@@ -15,22 +15,6 @@ import (
 	"thingfabric.dev/go-fabric/im"
 )
 
-// ─── fakeFailSafeArmer ───────────────────────────────────────────────────────
-
-type fakeFailSafeArmer struct {
-	calls   atomic.Int32
-	seconds []uint32
-	fabric  []uint8
-	err     error
-}
-
-func (f *fakeFailSafeArmer) ArmFailSafeFor(_ context.Context, seconds uint32, fabricIndex uint8) error {
-	f.calls.Add(1)
-	f.seconds = append(f.seconds, seconds)
-	f.fabric = append(f.fabric, fabricIndex)
-	return f.err
-}
-
 // ─── fakePaseSessionCloser ───────────────────────────────────────────────────
 
 type fakePaseSessionCloser struct {
@@ -283,67 +267,7 @@ func TestCommissioningWindowOpener_SecondOpen_ReturnsAlreadyOpen(t *testing.T) {
 	}
 }
 
-// ─── FailSafeArmer / FailSafeExpirer ─────────────────────────────────────────
-
-// TestCommissioningWindow_FailSafeArmer_CalledOnOpen pins owner decision
-// 47: a successful window open arms no fail-safe — the armer a host still
-// wires through SetFailSafeArmer is never called.
-func TestCommissioningWindow_FailSafeArmer_CalledOnOpen(t *testing.T) {
-	t.Parallel()
-	w := bridge.NewCommissioningWindow()
-	armer := &fakeFailSafeArmer{}
-	w.SetFailSafeArmer(armer)
-
-	if err := w.OpenWindow(context.Background(), wire.OpenWindowParams{
-		CommissioningTimeoutSeconds: 600,
-	}); err != nil {
-		t.Fatalf("OpenWindow: unexpected error: %v", err)
-	}
-	if n := armer.calls.Load(); n != 0 {
-		t.Errorf("ArmFailSafeFor call count = %d, want 0: opening a window arms nothing", n)
-	}
-}
-
-// TestCommissioningWindow_FailSafeArmer_NotCalledWhenWindowRejected: a
-// rejected second open arms nothing either.
-func TestCommissioningWindow_FailSafeArmer_NotCalledWhenWindowRejected(t *testing.T) {
-	t.Parallel()
-	w := bridge.NewCommissioningWindow()
-	armer := &fakeFailSafeArmer{}
-	w.SetFailSafeArmer(armer)
-
-	if err := w.OpenWindow(context.Background(), wire.OpenWindowParams{
-		CommissioningTimeoutSeconds: 600,
-	}); err != nil {
-		t.Fatalf("first OpenWindow: unexpected error: %v", err)
-	}
-	if err := w.OpenWindow(context.Background(), wire.OpenWindowParams{
-		CommissioningTimeoutSeconds: 600,
-	}); !errors.Is(err, wire.ErrAdmCommBusy) {
-		t.Errorf("second OpenWindow: want ErrAdmCommBusy, got %v", err)
-	}
-	if n := armer.calls.Load(); n != 0 {
-		t.Errorf("ArmFailSafeFor call count = %d, want 0", n)
-	}
-}
-
-// TestCommissioningWindow_FailSafeArmer_ArmErrorDoesNotAbortWindow: an
-// armer that would fail is not called, so the window opens.
-func TestCommissioningWindow_FailSafeArmer_ArmErrorDoesNotAbortWindow(t *testing.T) {
-	t.Parallel()
-	w := bridge.NewCommissioningWindow()
-	armer := &fakeFailSafeArmer{err: errors.New("fail-safe arm failed")}
-	w.SetFailSafeArmer(armer)
-
-	if err := w.OpenWindow(context.Background(), wire.OpenWindowParams{
-		CommissioningTimeoutSeconds: 600,
-	}); err != nil {
-		t.Errorf("OpenWindow: unexpected error %v", err)
-	}
-	if snap := w.CurrentWindow(); snap.Status != wire.WindowStatusEnhanced {
-		t.Errorf("Status = %v, want Enhanced (window is open)", snap.Status)
-	}
-}
+// ─── FailSafeExpirer ─────────────────────────────────────────
 
 // TestCommissioningWindow_RevokeWindow_DisarmsFailSafe: RevokeWindow
 // expires the PASE-armed fail-safe through the expirer (Matter §11.19.7.3
@@ -776,18 +700,3 @@ func (a *expiringArmer) ArmFailSafeFor(context.Context, uint32, uint8) error {
 }
 
 func (a *expiringArmer) ExpireFailSafeArmedOverPASE(context.Context) { a.expired.Add(1) }
-
-// TestCommissioningWindow_RevokeExpiresTheFailSafe pins Matter §11.19.8.3
-// step 1: RevokeWindow expires the PASE-armed fail-safe with its cleanup
-// through the SetFailSafeArmer wiring too, when the armer is an
-// expirer (TC-CGEN-2.4).
-func TestCommissioningWindow_RevokeExpiresTheFailSafe(t *testing.T) {
-	t.Parallel()
-	w := bridge.NewCommissioningWindow()
-	a := &expiringArmer{}
-	w.SetFailSafeArmer(a)
-	_ = w.RevokeWindow(context.Background())
-	if a.expired.Load() != 1 || a.armed.Load() != 0 {
-		t.Fatalf("expired %d, disarmed %d; want one expiry", a.expired.Load(), a.armed.Load())
-	}
-}

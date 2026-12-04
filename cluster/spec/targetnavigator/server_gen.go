@@ -142,7 +142,7 @@ func (s *Server) OnChangedAsync(fn func(state State, change contract.Change)) (u
 }
 
 // OnWrite installs fn as the host's veto of a controller's write
-// (spec.ServerConfig.BeforeWrite): next is the state with the written
+// (spec.Server.SetBeforeWrite): next is the state with the written
 // value in place, attrID the attribute written. It runs behind the
 // server's own rules and its comparison with the held value, so a
 // write of the held value never reaches it. An error refuses the
@@ -164,26 +164,15 @@ func (s *Server) HandleNavigateTarget(fn func(ctx context.Context, req NavigateT
 }
 
 // RecordTargetUpdated records the TargetUpdated event on the endpoint the server is mounted
-// on, through its EmitEvent (spec.Server.EmitEvent):
+// on, through its EmitEvent (spec.EventEmitting):
 // spec.ErrNotMounted before the server knows its endpoint,
 // spec.ErrNoEvents for a server without EmitEvent.
 func (s *Server) RecordTargetUpdated(data TargetUpdatedEvent) error {
-	em, ok := s.Underlying().(interface {
-		EmitEvent(eventID uint32, data any) error
-	})
+	em, ok := s.Underlying().(spec.EventEmitting)
 	if !ok {
 		return spec.ErrNoEvents
 	}
 	return em.EmitEvent(EventTargetUpdated, data)
-}
-
-// EmitTargetUpdated emits the TargetUpdated event on endpoint through the server's Emit;
-// spec.ErrNoEvents for a server without one.
-//
-// Deprecated: use RecordTargetUpdated, which emits on the endpoint the server is
-// mounted on instead of one its caller names. Removable in v0.25.0.
-func (s *Server) EmitTargetUpdated(endpoint uint16, data TargetUpdatedEvent) error {
-	return spec.EmitOn(s.Underlying(), endpoint, EventTargetUpdated, data) //nolint:staticcheck // the deprecated typed emit keeps its behaviour
 }
 
 // Targets carries out NavigateTarget, answered by

@@ -25,7 +25,7 @@ func TestWiFiExpiryAbandonsTheCommandsJoinBeforeTheRejoin(t *testing.T) {
 		clk := clocktest.New(time.Unix(1_700_000_000, 0))
 		var armed atomic.Bool
 		d := newHeldDriver()
-		w, err := NewWiFiNetworkCommissioning(WiFiNetworkCommissioningConfig{Driver: d, IsFailSafeArmed: armed.Load, Clock: clk, MaxNetworks: 2})
+		w, err := NewWiFiNetworkCommissioning(WiFiNetworkCommissioningConfig{Driver: d, FailSafe: func() (uint8, bool) { return 0, armed.Load() }, Clock: clk, MaxNetworks: 2})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -82,7 +82,7 @@ func TestWiFiDriverCallsAreBoundedByTheAdvertisedTimes(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		d := slowScanDriver{newHeldDriver()}
 		w, err := NewWiFiNetworkCommissioning(WiFiNetworkCommissioningConfig{
-			Driver: d, IsFailSafeArmed: func() bool { return true }, ScanMaxTimeSeconds: 1, ConnectMaxTimeSeconds: 1,
+			Driver: d, FailSafe: func() (uint8, bool) { return 0, true }, ScanMaxTimeSeconds: 1, ConnectMaxTimeSeconds: 1,
 		})
 		if err != nil {
 			t.Fatal(err)

@@ -19,7 +19,7 @@ import (
 	"thingfabric.dev/go-fabric/im"
 )
 
-// Server errors; each error [NewServer], [Server.Set] or [Server.Emit]
+// Server errors; each error [NewServer], [Server.Set] or [Server.EmitEvent]
 // returns wraps one of these (or one of [New]'s).
 var (
 	// ErrFabricScoped: the selection serves a fabric-scoped attribute
@@ -76,17 +76,6 @@ type CommandHandler func(ctx context.Context, fields any) (any, error)
 // ServerConfig carries what a [Server] needs beyond the definition and
 // the feature selection.
 type ServerConfig struct {
-	// DataVersion is an optional host-owned tracker; the server keeps its
-	// own otherwise. The wire carries this version for a server on the
-	// root endpoint or the Aggregator only; on every other endpoint the
-	// endpoint keeps the cluster's version, which a change the server
-	// reports advances, and this tracker is read by no one but the host.
-	//
-	// Deprecated: a host-owned tracker adds nothing — the wire carries the
-	// endpoint's DataVersion for the cluster, and the server's own version
-	// where it serves one (decision 165, F-db021da0-46); leave it nil.
-	// Removable in v0.25.0.
-	DataVersion *cluster.DataVersionTracker
 	// Source optionally answers reads ahead of the stored values.
 	Source Source
 	// Sink is optionally told about controller writes.
@@ -100,24 +89,8 @@ type ServerConfig struct {
 	// OnWrite never replace it: a host cannot remove a server's own rule.
 	// It is the shape of a schema validator; a rule ported from a matter.js
 	// `$Changing` reactor, which a held value never reaches, belongs behind
-	// the comparison — in the veto ([ServerConfig.BeforeWrite]).
+	// the comparison — in the veto ([Server.SetBeforeWrite]).
 	WriteRule func(ctx context.Context, attrID uint32, value any) error
-	// BeforeWrite optionally vetoes a controller write — the host's veto:
-	// called by [Server.MatterWrite] after the definition's checks, the
-	// [ServerConfig.WriteRule] and the comparison with the held value, and
-	// before the Sink and the store, with the value in its stored form. A
-	// write of the value the server holds calls no veto, advances no data
-	// version and notifies nothing. An error refuses the write and nothing
-	// is stored; the error answers the write with the IM status it
-	// carries, FAILURE when it carries none. It is the hook the generated
-	// typed server exposes as OnWrite. Also set after construction with
-	// [Server.SetBeforeWrite], which replaces it.
-	//
-	// Deprecated: a server's own rule is [ServerConfig.WriteRule], which
-	// no host veto replaces; the host's veto is [Server.SetBeforeWrite] (the
-	// typed server's OnWrite), set after construction. Removable in
-	// v0.25.0.
-	BeforeWrite func(ctx context.Context, attrID uint32, value any) error
 	// Initial holds the values the server starts with, checked as
 	// [Server.Set] checks a value.
 	Initial map[uint32]any
@@ -166,10 +139,13 @@ type ServerConfig struct {
 // they are handed over.
 type Server struct {
 	*Instance
-	cluster.AttributeChanges
+	// changes are the server's change and report listeners. Not embedded:
+	// a host reports a change through [Server.Set], [Server.MarkChanged] or
+	// [Server.MarkQuietChanged], which check it and advance the data
+	// version, never by telling the listeners directly.
+	changes cluster.AttributeChanges
 
 	embedded cluster.DataVersionTracker
-	ext      *cluster.DataVersionTracker
 	source   Source
 	sink     Sink
 
@@ -264,14 +240,12 @@ func NewServer(def *Cluster, opts Options, cfg ServerConfig) (*Server, error) {
 	}
 	s := &Server{
 		Instance: inst,
-		ext:      cfg.DataVersion,
 		source:   cfg.Source,
 		sink:     cfg.Sink,
 		values:   map[uint32]any{},
 		handlers: map[uint32]CommandHandler{},
 
-		rule:        cfg.WriteRule,
-		beforeWrite: cfg.BeforeWrite,
+		rule: cfg.WriteRule,
 	}
 	s.initQuiet(cfg.Clock)
 	// A command the conformance requires is fatal at construction when it
@@ -359,15 +333,23 @@ func (s *Server) checkIn(attrID uint32, v any, peers Peers) error {
 	return nil
 }
 
-func (s *Server) tracker() *cluster.DataVersionTracker {
-	if s.ext != nil {
-		return s.ext
-	}
-	return &s.embedded
+func (s *Server) tracker() *cluster.DataVersionTracker { return &s.embedded }
+
+// OnAttributeChange implements [contract.AttributeChangeNotifier]: cb
+// sees every change at once.
+func (s *Server) OnAttributeChange(cb func(change contract.Change)) (unsubscribe func()) {
+	return s.changes.OnAttributeChange(cb)
+}
+
+// OnAttributeReport implements [contract.AttributeReportNotifier]: cb
+// sees the changes that go on the wire — a quieter attribute's by its
+// throttle.
+func (s *Server) OnAttributeReport(cb func(change contract.Change)) (unsubscribe func()) {
+	return s.changes.OnAttributeReport(cb)
 }
 
 // MatterDataVersion implements [contract.ClusterDataVersion]: the
-// server's own version ([ServerConfig.DataVersion]), the wire's on the
+// server's own version, the wire's on the
 // root endpoint and the Aggregator only.
 func (s *Server) MatterDataVersion() uint32 { return s.tracker().Current() }
 
@@ -397,9 +379,16 @@ func (s *Server) Value(attrID uint32) (any, bool) {
 	return v, ok
 }
 
-// SetBeforeWrite installs fn as the host's write veto
-// ([ServerConfig.BeforeWrite]), replacing the one before; nil removes it.
-// The server's own rule ([ServerConfig.WriteRule]) is not touched.
+// SetBeforeWrite installs fn as the host's write veto, replacing the one
+// before; nil removes it. The veto is called by [Server.MatterWrite] after
+// the definition's checks, the [ServerConfig.WriteRule] and the comparison
+// with the held value, and before the Sink and the store, with the value in
+// its stored form. A write of the value the server holds calls no veto,
+// advances no data version and notifies nothing. An error refuses the write
+// and nothing is stored; the error answers the write with the IM status it
+// carries, FAILURE when it carries none. It is the hook the generated typed
+// server exposes as OnWrite. The server's own rule
+// ([ServerConfig.WriteRule]) is not touched.
 func (s *Server) SetBeforeWrite(fn func(ctx context.Context, attrID uint32, value any) error) {
 	s.mu.Lock()
 	s.beforeWrite = fn
@@ -413,7 +402,7 @@ func (s *Server) peers(attrID uint32) (any, bool) { return s.MatterRead(attrID) 
 // answers the status of a write the definition refuses; the
 // [ServerConfig.WriteRule], when set, may refuse it next; a value the
 // server holds then ends the write, unchanged; another goes to the host's
-// [ServerConfig.BeforeWrite] veto, when set, and to the Sink, each handed
+// veto ([Server.SetBeforeWrite]), when set, and to the Sink, each handed
 // the value in its stored form, and is stored, and a change bumps the
 // data version and is notified.
 func (s *Server) MatterWrite(ctx context.Context, attrID uint32, value any) error {
@@ -924,12 +913,12 @@ func (s *Server) storeWith(origin contract.Origin, values map[uint32]any, earlie
 		s.gen++
 		notify = func() {
 			if len(plain) == len(changed) {
-				s.AttributeChanges.NotifyFrom(origin, changed...)
+				s.changes.NotifyFrom(origin, changed...)
 				return
 			}
-			s.AttributeChanges.ChangedFrom(origin, changed...)
+			s.changes.ChangedFrom(origin, changed...)
 			if len(plain) > 0 {
-				s.AttributeChanges.ReportFrom(origin, plain...)
+				s.changes.ReportFrom(origin, plain...)
 			}
 			for _, id := range changed {
 				if c, ok := quiets[id]; ok {
@@ -1082,7 +1071,7 @@ func (s *Server) dispatch(ctx context.Context, cmdID uint32, fields any) (any, e
 
 // SetMatterEventEmitter implements [contract.EventReceiver]; nil withdraws
 // the emitter: [Server.EmitEvent] answers ErrNotMounted after it, and
-// [Server.Emit] drops the event.
+// [SelfHeld.Emit] drops the event.
 func (s *Server) SetMatterEventEmitter(emitter contract.EventEmitter) {
 	s.mu.Lock()
 	s.emitter = emitter
@@ -1120,14 +1109,11 @@ func (s *Server) EmitEvent(eventID uint32, data any) error {
 	return nil
 }
 
-// Emit emits eventID on endpoint with the priority the definition gives
+// emitOn emits eventID on endpoint with the priority the definition gives
 // it. An event outside EventList is an error ([ErrNotEmitted]); without
-// an emitter the event is dropped.
-//
-// Deprecated: use [Server.EmitEvent], which emits on the endpoint the
-// server is mounted on instead of one its caller names. Removable in
-// v0.25.0.
-func (s *Server) Emit(endpoint uint16, eventID uint32, data any) error {
+// an emitter the event is dropped. It is [SelfHeld.Emit]'s
+// ([EventEmitting]).
+func (s *Server) emitOn(endpoint uint16, eventID uint32, data any) error {
 	if !s.Emits(eventID) {
 		return fmt.Errorf("%w: %s event 0x%02X", ErrNotEmitted, s.def.Name, eventID)
 	}

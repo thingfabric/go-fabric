@@ -41,7 +41,7 @@ func TestAccessControlHeldMarkFromReadAndWrite(t *testing.T) {
 		t.Helper()
 		// Fabric 3 is listed but holds no rows at construction: unmarked.
 		st := &dropACLStore{acl: map[uint8][]store.ACLEntry{1: {dropAdmin(1)}}, fabrics: []uint8{1, f}}
-		a, err := NewAccessControl(st)
+		a, err := NewAccessControlWith(context.Background(), AccessControlConfig{Store: st})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -94,7 +94,7 @@ func TestAccessControlHeldMarkFromReadAndWrite(t *testing.T) {
 	t.Run("read only", func(t *testing.T) {
 		t.Parallel()
 		inner := &dropACLStore{acl: map[uint8][]store.ACLEntry{f: {dropAdmin(f)}}}
-		a, err := NewAccessControl(aclStoreNoLister{inner})
+		a, err := NewAccessControlWith(context.Background(), AccessControlConfig{Store: aclStoreNoLister{inner}})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -110,7 +110,7 @@ func TestAccessControlHeldMarkFromReadAndWrite(t *testing.T) {
 		t.Parallel()
 		// The control: without the read nothing marked the fabric.
 		inner := &dropACLStore{acl: map[uint8][]store.ACLEntry{f: {dropAdmin(f)}}}
-		a, err := NewAccessControl(aclStoreNoLister{inner})
+		a, err := NewAccessControlWith(context.Background(), AccessControlConfig{Store: aclStoreNoLister{inner}})
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -10,6 +10,8 @@ import (
 	"log/slog"
 	"testing"
 
+	"thingfabric.dev/go-fabric/internal/bridgeseam"
+
 	"thingfabric.dev/go-fabric/secure/operational"
 	"thingfabric.dev/go-fabric/secure/sigma"
 	"thingfabric.dev/go-fabric/transport/mrp"
@@ -60,7 +62,7 @@ func TestCASEResponderWhoseStakeWasTakenOverOpensNoSession(t *testing.T) {
 	if err != nil || op != mrp.SCOpcodeSigma2 {
 		t.Fatalf("Sigma1 answered with opcode %#x, %v; want Sigma2", op, err)
 	}
-	staked := adapter.SnapshotResponder().SessionID() //nolint:staticcheck // SA1019: the test reads the responder the handshake ran on, held until SnapshotResponder's removal
+	staked := bridgeseam.CaseResponder(adapter).SessionID()
 	sigma3, err := initiator.ProcessSigma2Bytes(sigma2)
 	if err != nil {
 		t.Fatalf("ProcessSigma2: %v", err)

@@ -152,7 +152,7 @@ func TestGenerateShapes(t *testing.T) {
 	for _, want := range []string{
 		"spectest.RoundTripAttribute(t, Definition, AttrRec", "spectest.RoundTripEvent", "[]byte{1, 1, 1, 1}",
 		"func TestTypedServer(t *testing.T)", "s.HandleAsk(func(context.Context, AskRequest) (PairResponseCommand, error)",
-		"_ = s.EmitEv(0, EvEvent{})",
+		"_ = s.RecordEv(EvEvent{})",
 	} {
 		if !strings.Contains(string(o.Test), want) {
 			t.Errorf("test lacks %q", want)
@@ -170,7 +170,6 @@ func TestGenerateShapes(t *testing.T) {
 		"// - Scoped (0x0006): fabric-scoped: spec.NewServer refuses to serve it.",
 		"func (s *Server) HandlePing(fn func(ctx context.Context, req PingRequest) (struct{}, error)) error",
 		"func (s *Server) HandleAsk(fn func(ctx context.Context, req AskRequest) (PairResponseCommand, error)) error",
-		"func (s *Server) EmitEv(endpoint uint16, data EvEvent) error {",
 		"func (s *Server) RecordEv(data EvEvent) error {", "return em.EmitEvent(EventEv, data)",
 		"type Server struct{ spec.Wrapper }", "func Wrap(srv contract.ClusterServer) *Server",
 	} {
@@ -178,7 +177,7 @@ func TestGenerateShapes(t *testing.T) {
 			t.Errorf("server lacks %q", want)
 		}
 	}
-	for _, unwanted := range []string{"HandlePair", "Untyped any", "Scoped []Pair"} {
+	for _, unwanted := range []string{"HandlePair", "Untyped any", "Scoped []Pair", "func (s *Server) EmitEv("} {
 		if strings.Contains(hull, unwanted) {
 			t.Errorf("server has %q", unwanted)
 		}

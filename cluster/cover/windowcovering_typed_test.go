@@ -119,7 +119,7 @@ func TestWindowCoveringTypedEmitAndOnWrite(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	s := typedCovering(t)
-	if err := s.Underlying().(spec.EventEmitting).Emit(1, 0, nil); !errors.Is(err, spec.ErrNotEmitted) {
+	if err := s.Underlying().(spec.EventEmitting).EmitEvent(0, nil); !errors.Is(err, spec.ErrNotEmitted) {
 		t.Errorf("an event of a cluster without events: %v", err)
 	}
 	refusal := errors.New("the installer locked the mode")

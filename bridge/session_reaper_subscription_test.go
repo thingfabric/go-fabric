@@ -26,7 +26,7 @@ func TestIdleReaperSparesASessionWithASubscription(t *testing.T) {
 	t.Parallel()
 	clk := clocktest.New(time.UnixMilli(1_700_000_000_000))
 	b := newUnstartedBridge(t)
-	subs := subscription.NewManager(subscription.Config{Clock: clk}, nil, nil)
+	subs := subscription.NewManager(subscription.Config{Clock: clk}, nil)
 	b.AttachSubscriptionManager(subs)
 	sessions := operational.NewManager(nopResumptionStore{})
 	sessions.SetClock(clk)

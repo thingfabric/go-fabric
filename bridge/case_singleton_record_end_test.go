@@ -47,8 +47,8 @@ func TestSingletonResumedHandshakeEndsWithItsAcknowledgement(t *testing.T) {
 		responder.SetResumptionStore(&fakeResumptionStore{id: rid, secret: secret})
 		a := NewCaseAdapter(responder)
 		established := 0
-		a.SetOnSessionEstablished(func(sigma.SessionKeys, uint16) error { established++; return nil })
-		r.b.AttachCaseHandler(a)
+		a.SetOnEstablished(func(sigma.Established) error { established++; return nil })
+		r.b.attachCaseHandler(a)
 
 		const exchange = 0x0400
 		p := newPipelinePeer(t, r.b, r.net, 0xD00D)
@@ -83,7 +83,7 @@ func TestSingletonHandshakeErrorEndsItsRecord(t *testing.T) {
 		if !ok {
 			t.Fatalf("singleton handler %T", c.r.b.caseHandler)
 		}
-		a.SetOnSessionEstablished(func(sigma.SessionKeys, uint16) error { return errors.New("pickup refused") })
+		a.SetOnEstablished(func(sigma.Established) error { return errors.New("pickup refused") })
 		if err := c.controller.send(mrp.SCOpcodeSigma3, completedCaseExchange, c.sigma3, &c.sigma2Counter); err == nil {
 			t.Fatal("the Sigma3 whose session pickup failed was handled without an error")
 		}
@@ -162,7 +162,7 @@ func TestSingletonUnfinishedHandshakeEndsAtTheSigma3Wait(t *testing.T) {
 			ours := newCaseTestIdentity(t, 0xBBBB, 1, ipk)
 			responder := sigma.NewResponder(ours, caseTestVerifier{}, completedCaseSessionID)
 			responder.SetIdentityResolver(oneFabricResolver{ours: ours, rootPub: rootPub})
-			r.b.AttachCaseHandler(NewCaseAdapter(responder))
+			r.b.attachCaseHandler(NewCaseAdapter(responder))
 			peerID := newCaseTestIdentity(t, 0xAAAA, 1, ipk)
 			for i := range maxUnsecuredWindows + 4 {
 				p := newPipelinePeer(t, r.b, r.net, uint64(0x9000+i))
@@ -214,7 +214,7 @@ func TestSingletonCompletedRecordEndsAtItsAcknowledgement(t *testing.T) {
 		ours := newCaseTestIdentity(t, 0xBBBB, 1, ipk)
 		responder := sigma.NewResponder(ours, caseTestVerifier{}, completedCaseSessionID)
 		responder.SetIdentityResolver(oneFabricResolver{ours: ours, rootPub: rootPub})
-		r.b.AttachCaseHandler(NewCaseAdapter(responder))
+		r.b.attachCaseHandler(NewCaseAdapter(responder))
 		peerID := newCaseTestIdentity(t, 0xAAAA, 1, ipk)
 		p := newPipelinePeer(t, r.b, r.net, 0x7777)
 		var (

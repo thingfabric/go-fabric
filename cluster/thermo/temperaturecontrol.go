@@ -94,14 +94,6 @@ type TemperatureControlConfig struct {
 	// SelectedTemperatureLevel (TL) is the initial level, an index into
 	// SupportedTemperatureLevels and at most 31.
 	SelectedTemperatureLevel uint8
-
-	// DataVersion is an optional host-owned tracker.
-	//
-	// Deprecated: a host-owned tracker adds nothing — the wire carries the
-	// endpoint's DataVersion for the cluster, or the server's own where it
-	// serves one (decision 165, F-db021da0-46); leave it nil. Removable in
-	// v0.25.0.
-	DataVersion *cluster.DataVersionTracker
 }
 
 // TemperatureControl configuration errors.
@@ -134,7 +126,6 @@ type TemperatureControlServer struct {
 	veto   spec.WriteVeto
 
 	embedded cluster.DataVersionTracker
-	ext      *cluster.DataVersionTracker
 	cfg      TemperatureControlConfig
 
 	// op serialises SetTemperature from the Setter's call to the store,
@@ -166,7 +157,7 @@ func NewTemperatureControl(cfg TemperatureControlConfig) (*TemperatureControlSer
 	if cfg.Setter == nil {
 		return nil, ErrNoTemperatureSetter
 	}
-	s := &TemperatureControlServer{ext: cfg.DataVersion, cfg: cfg, op: make(chan struct{}, 1)}
+	s := &TemperatureControlServer{cfg: cfg, op: make(chan struct{}, 1)}
 	srv, err := newHeld(tc.Definition, spec.Options{Features: uint32(cfg.Features)}, s.MatterRead, s.invoke)
 	if err != nil {
 		return nil, fmt.Errorf("thermo: %w", err)
@@ -242,9 +233,6 @@ func (s *TemperatureControlServer) checkLevel(l uint8) error {
 }
 
 func (s *TemperatureControlServer) tracker() *cluster.DataVersionTracker {
-	if s.ext != nil {
-		return s.ext
-	}
 	return &s.embedded
 }
 

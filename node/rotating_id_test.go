@@ -5,6 +5,8 @@ package node_test
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/binary"
 	"encoding/hex"
 	"path/filepath"
 	"testing"
@@ -91,7 +93,14 @@ func TestRotatingDeviceIDRotates(t *testing.T) {
 	}
 	cfg := minimalConfig(nil)
 	pd, bi := cfg.ProductDescription, cfg.BasicInformation
-	derived := mdns.DeriveUniqueIDFromIdentity(pd.VendorID, pd.ProductID, bi.SerialNumber, bi.NodeLabel) //nolint:staticcheck // the identity-derived value the RI must not be
+	// The identity-derived unique id the RI must not be: the first 16
+	// bytes of SHA-256(vendor || product || serial || 0x00 || label).
+	h := sha256.New()
+	_ = binary.Write(h, binary.BigEndian, [2]uint16{pd.VendorID, pd.ProductID})
+	h.Write([]byte(bi.SerialNumber))
+	h.Write([]byte{0x00})
+	h.Write([]byte(bi.NodeLabel))
+	derived := h.Sum(nil)[:mdns.RotatingIDUniqueIDLength]
 	if first == mdns.GenerateRotatingID(derived, counter(first)) {
 		t.Fatal("the RI is computable from the node's public identity")
 	}

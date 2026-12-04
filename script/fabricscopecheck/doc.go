@@ -50,9 +50,8 @@
 // im.MaskFabricScoped applies it to the encoded value. A server returns
 // every fabric's entries whole. redaction_test.go holds both halves:
 // [TestNoHandWrittenRedactionOutsideTheMask] finds a field withheld by
-// hand outside the mask (a Redacted field beyond the deprecated ones, code
-// that sets one, a reader beyond the bridge writer's deprecated branches,
-// a type that redacts), and [TestEveryFabricSensitivePathHasARowAndAWalkCase]
+// hand outside the mask (a Redacted field, code that sets one, a reader of
+// one, a type that redacts), and [TestEveryFabricSensitivePathHasARowAndAWalkCase]
 // holds every list of the snapshot with fabric-sensitive data to its row
 // in the generated table and to the node walk's selection. Each has its
 // negative case.

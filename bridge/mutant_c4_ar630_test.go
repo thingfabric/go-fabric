@@ -129,7 +129,7 @@ func TestRootNotifierWithoutReportableAttributesAdvancesTheVersionAR630(t *testi
 	root := &endpoint.Endpoint{ID: 0}
 	root.PublishClusterServers([]contract.ClusterServer{capturingNotifierAR630{plainServerW2B2b{id: cluster}, &mu, &fire}})
 	b := unstartedBridgeW2B2b(t)
-	b.wireRootNotifiers(&listenerSet{}, subscription.NewManager(subscription.Config{}, nil, nil), &endpoint.Topology{Endpoints: []*endpoint.Endpoint{root}})
+	b.wireRootNotifiers(&listenerSet{}, subscription.NewManager(subscription.Config{}, nil), &endpoint.Topology{Endpoints: []*endpoint.Endpoint{root}})
 	mu.Lock()
 	fn := fire
 	mu.Unlock()
@@ -318,7 +318,7 @@ func TestRecheckPASECloseWithoutADeferredCloseSchedulesNothingAR630(t *testing.T
 func TestEstablishFormerSubscriptionNeedsADispatcherAR630(t *testing.T) {
 	t.Parallel()
 	b := unstartedBridgeW2B2b(t)
-	mgr := subscription.NewManager(subscription.Config{}, nil, nil)
+	mgr := subscription.NewManager(subscription.Config{}, nil)
 	b.AttachSubscriptionManager(mgr)
 	rec := subscription.PeerSubscription{
 		SubscriptionID: 9, FabricIndex: 1, PeerNodeID: 0xAAAA, MaxIntervalCeiling: 60, MaxInterval: 60,

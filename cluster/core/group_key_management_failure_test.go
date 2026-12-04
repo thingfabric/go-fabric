@@ -105,7 +105,6 @@ func newBrokenGKM(t *testing.T, s *brokenGroupStore) *core.GroupKeyManagement {
 	if err != nil {
 		t.Fatalf("NewGroupKeyManagement: %v", err)
 	}
-	gkm.SetCurrentFabric(1)
 	return gkm
 }
 
@@ -327,9 +326,8 @@ func TestGKMGroupKeyMapWriteFailingMidReplaceKeepsTheOldMap(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	gkm.SetCurrentFabric(idx)
 	before := gkm.MatterDataVersion()
-	err = gkm.MatterWrite(ctx, 0x0000, []core.GroupKeyMapStruct{{GroupID: 1, GroupKeySetID: 2}})
+	err = gkm.MatterWrite(im.WithFabricFilter(ctx, false, idx), 0x0000, []core.GroupKeyMapStruct{{GroupID: 1, GroupKeySetID: 2}})
 	if !errors.Is(err, errStoreDown) {
 		t.Fatalf("err = %v, want it to wrap %v", err, errStoreDown)
 	}
@@ -353,7 +351,6 @@ func TestGKMGroupKeyMapWriteFailingMidReplaceKeepsTheOldMap(t *testing.T) {
 func TestGKMGroupKeyMapWriteRejectsTheWrongValueType(t *testing.T) {
 	t.Parallel()
 	gkm := newGKM(t)
-	gkm.SetCurrentFabric(1)
 	err := gkm.MatterWrite(context.Background(), 0x0000, "not a list")
 	var sce im.StatusCodeError
 	if !errors.As(err, &sce) || sce.MatterStatusCode() != im.StatusInvalidDataType {

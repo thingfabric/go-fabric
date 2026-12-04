@@ -141,14 +141,12 @@ func TestTypedServer(t *testing.T) {
 	if err := s.HandleClose(func(context.Context, CloseRequest) (struct{}, error) { return struct{}{}, nil }); err == nil {
 		t.Error("HandleClose: a command the server does not accept was registered")
 	}
-	bare := Wrap(struct{ contract.ClusterServer }{srv})      // no EmitEvent
-	_ = s.EmitValveStateChanged(0, ValveStateChangedEvent{}) // not in the empty definition's EventList: refused
-	_ = s.RecordValveStateChanged(ValveStateChangedEvent{})  // the same, through EmitEvent
+	bare := Wrap(struct{ contract.ClusterServer }{srv})     // no EmitEvent
+	_ = s.RecordValveStateChanged(ValveStateChangedEvent{}) // not in the empty definition's EventList: refused
 	if err := bare.RecordValveStateChanged(ValveStateChangedEvent{}); err != spec.ErrNoEvents {
 		t.Errorf("RecordValveStateChanged on a server without EmitEvent: %v", err)
 	}
-	_ = s.EmitValveFault(0, ValveFaultEvent{}) // not in the empty definition's EventList: refused
-	_ = s.RecordValveFault(ValveFaultEvent{})  // the same, through EmitEvent
+	_ = s.RecordValveFault(ValveFaultEvent{}) // not in the empty definition's EventList: refused
 	if err := bare.RecordValveFault(ValveFaultEvent{}); err != spec.ErrNoEvents {
 		t.Errorf("RecordValveFault on a server without EmitEvent: %v", err)
 	}

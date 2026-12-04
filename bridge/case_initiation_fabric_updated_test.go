@@ -35,7 +35,7 @@ func TestFabricUpdateAbortsPendingInitiation(t *testing.T) {
 		defer cancel()
 		result := make(chan error, 1)
 		go func() {
-			_, err := dev.br.ConnectPeer(ctx, resumeFabricIndex, resumeCtrlNode)
+			_, err := connectPeerForTest(ctx, dev.br, resumeFabricIndex, resumeCtrlNode)
 			result <- err
 		}()
 		initiating := func() int {

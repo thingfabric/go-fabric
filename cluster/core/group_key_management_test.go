@@ -144,14 +144,13 @@ func TestGKM_ReadGroupTableInitiallyEmpty(t *testing.T) {
 // The deprecated SetCurrentFabric scopes no command: a command without an
 // accessing fabric answers UnsupportedAccess whatever the setter holds
 // (review II, R2-P6-sec-1006).
-func TestGKM_SetCurrentFabricScopesNoCommand(t *testing.T) {
+func TestGKM_NoAccessingFabricScopesNoCommand(t *testing.T) {
 	t.Parallel()
 	gkm := newGKM(t)
-	gkm.SetCurrentFabric(3)
 	for _, ctx := range []context.Context{context.Background(), fabricCtx(0)} {
 		_, err := gkm.MatterInvoke(ctx, 0x04 /*KeySetReadAllIndices*/, nil)
 		if spec.StatusOf(err) != im.StatusUnsupportedAccess {
-			t.Errorf("KeySetReadAllIndices without an accessing fabric after SetCurrentFabric: %v, want UnsupportedAccess", err)
+			t.Errorf("KeySetReadAllIndices without an accessing fabric: %v, want UnsupportedAccess", err)
 		}
 	}
 }
@@ -320,8 +319,7 @@ func TestGKM_KeySetReadAllIndices(t *testing.T) {
 func TestGKM_WriteGroupKeyMap(t *testing.T) {
 	t.Parallel()
 	gkm := newGKM(t)
-	gkm.SetCurrentFabric(2)
-	ctx := context.Background()
+	ctx := im.WithFabricFilter(context.Background(), false, 2)
 
 	mappings := []core.GroupKeyMapStruct{
 		{GroupID: 100, GroupKeySetID: 1, FabricIndex: 2},
@@ -359,8 +357,7 @@ func TestGKM_WriteGroupKeyMap(t *testing.T) {
 func TestGKM_WriteGroupKeyMap_StampsTheAccessingFabric(t *testing.T) {
 	t.Parallel()
 	gkm := newGKM(t)
-	gkm.SetCurrentFabric(1)
-	ctx := context.Background()
+	ctx := im.WithFabricFilter(context.Background(), false, 1)
 
 	mappings := []core.GroupKeyMapStruct{
 		{GroupID: 100, GroupKeySetID: 1, FabricIndex: 2}, // foreign index on the wire
@@ -900,8 +897,7 @@ func TestGroupKeyMgmt_MatterGeneratedCommands(t *testing.T) {
 func TestGKM_WriteGroupKeyMapRemovesDroppedBindings(t *testing.T) {
 	t.Parallel()
 	gkm := newGKM(t)
-	gkm.SetCurrentFabric(2)
-	ctx := context.Background()
+	ctx := im.WithFabricFilter(context.Background(), false, 2)
 
 	initial := []core.GroupKeyMapStruct{
 		{GroupID: 100, GroupKeySetID: 1, FabricIndex: 2},

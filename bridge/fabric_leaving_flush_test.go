@@ -31,8 +31,8 @@ func TestFabricLeavingFlushesTheInvokingSession(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	mgr := subscription.NewManager(subscription.Config{}, nil, nil)
-	b.AttachSubscriptionManager(mgr)
+	mgr := subscription.NewManager(subscription.Config{}, nil)
+	attachSpied(b, mgr)
 	path := im.ConcreteAttributePath{HasEndpoint: true, HasCluster: true, HasAttribute: true, Endpoint: 0, Cluster: 0x0028, Attribute: 0x0005}
 	subs := map[uint16]uint32{}
 	for _, sid := range []uint16{invoking, other} {
@@ -48,7 +48,7 @@ func TestFabricLeavingFlushesTheInvokingSession(t *testing.T) {
 	released := false
 	flushed := map[uint32]bool{}
 	turnReleasedFirst := true
-	mgr.SetFlushReporter(func(_ context.Context, sub *subscription.Subscription, _ []im.EventReport, _ []im.ConcreteAttributePath) { //nolint:staticcheck // the deprecated hook, held for its window (R2-P6-api-0508)
+	spyFlush(mgr, func(_ context.Context, sub *subscription.Subscription, _ []im.EventReport, _ []im.ConcreteAttributePath) {
 		mu.Lock()
 		defer mu.Unlock()
 		flushed[sub.ID] = true
@@ -94,8 +94,8 @@ func TestFabricLeavingKeepsTheTurnWithoutSubscriptions(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			mgr := subscription.NewManager(subscription.Config{}, nil, nil)
-			b.AttachSubscriptionManager(mgr)
+			mgr := subscription.NewManager(subscription.Config{}, nil)
+			attachSpied(b, mgr)
 			path := im.ConcreteAttributePath{HasEndpoint: true, HasCluster: true, HasAttribute: true, Endpoint: 0, Cluster: 0x0028, Attribute: 0x0005}
 			if _, err := mgr.Subscribe(subscription.SubscribeArgs{FabricIndex: 1, PeerNodeID: uint64(other), SessionID: other, MaxIntervalCeiling: 60, AttributePaths: []im.ConcreteAttributePath{path}}); err != nil {
 				t.Fatal(err)

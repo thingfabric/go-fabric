@@ -169,9 +169,8 @@ func TestTypedServer(t *testing.T) {
 	if err := s.OnWrite(func(context.Context, State, uint32) error { return nil }); err != nil {
 		t.Error(err)
 	}
-	bare := Wrap(struct{ contract.ClusterServer }{srv})                  // no EmitEvent
-	_ = s.EmitMeasurementPeriodRanges(0, MeasurementPeriodRangesEvent{}) // not in the empty definition's EventList: refused
-	_ = s.RecordMeasurementPeriodRanges(MeasurementPeriodRangesEvent{})  // the same, through EmitEvent
+	bare := Wrap(struct{ contract.ClusterServer }{srv})                 // no EmitEvent
+	_ = s.RecordMeasurementPeriodRanges(MeasurementPeriodRangesEvent{}) // not in the empty definition's EventList: refused
 	if err := bare.RecordMeasurementPeriodRanges(MeasurementPeriodRangesEvent{}); err != spec.ErrNoEvents {
 		t.Errorf("RecordMeasurementPeriodRanges on a server without EmitEvent: %v", err)
 	}

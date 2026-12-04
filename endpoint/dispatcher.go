@@ -745,7 +745,6 @@ func (d *TopologyDispatcher) WriteAuthorized(ctx context.Context, path im.Concre
 					if _, own := ownDataVersion(ep, srv); changed && !own {
 						ep.endpointState().bumpWritten(cPath.Cluster)
 					}
-					writeChangesFrom(ctx).record(aPath, changed)
 				}
 				results = append(results, res)
 			}

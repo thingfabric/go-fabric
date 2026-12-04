@@ -261,14 +261,12 @@ func TestTypedServer(t *testing.T) {
 	if err := s.HandleResetCounts(func(context.Context, ResetCountsRequest) (struct{}, error) { return struct{}{}, nil }); err == nil {
 		t.Error("HandleResetCounts: a command the server does not accept was registered")
 	}
-	bare := Wrap(struct{ contract.ClusterServer }{srv})    // no EmitEvent
-	_ = s.EmitConnectionStatus(0, ConnectionStatusEvent{}) // not in the empty definition's EventList: refused
-	_ = s.RecordConnectionStatus(ConnectionStatusEvent{})  // the same, through EmitEvent
+	bare := Wrap(struct{ contract.ClusterServer }{srv})   // no EmitEvent
+	_ = s.RecordConnectionStatus(ConnectionStatusEvent{}) // not in the empty definition's EventList: refused
 	if err := bare.RecordConnectionStatus(ConnectionStatusEvent{}); err != spec.ErrNoEvents {
 		t.Errorf("RecordConnectionStatus on a server without EmitEvent: %v", err)
 	}
-	_ = s.EmitNetworkFaultChange(0, NetworkFaultChangeEvent{}) // not in the empty definition's EventList: refused
-	_ = s.RecordNetworkFaultChange(NetworkFaultChangeEvent{})  // the same, through EmitEvent
+	_ = s.RecordNetworkFaultChange(NetworkFaultChangeEvent{}) // not in the empty definition's EventList: refused
 	if err := bare.RecordNetworkFaultChange(NetworkFaultChangeEvent{}); err != spec.ErrNoEvents {
 		t.Errorf("RecordNetworkFaultChange on a server without EmitEvent: %v", err)
 	}

@@ -27,7 +27,7 @@ func TestDefinitionMatchesSnapshot(t *testing.T) {
 // against the definition and the datatype descriptors.
 func TestConstantsMatchTheDefinition(t *testing.T) {
 	t.Parallel()
-	spectest.CheckFeatures[Feature](t, Definition)
+	spectest.CheckFeatures[uint32](t, Definition)
 }
 
 // TestCodecsRoundTrip encodes a populated value of every generated
@@ -123,9 +123,8 @@ func TestTypedServer(t *testing.T) {
 	if err := s.HandlePlayChimeSound(func(context.Context, PlayChimeSoundRequest) (struct{}, error) { return struct{}{}, nil }); err == nil {
 		t.Error("HandlePlayChimeSound: a command the server does not accept was registered")
 	}
-	bare := Wrap(struct{ contract.ClusterServer }{srv})          // no EmitEvent
-	_ = s.EmitChimeStartedPlaying(0, ChimeStartedPlayingEvent{}) // not in the empty definition's EventList: refused
-	_ = s.RecordChimeStartedPlaying(ChimeStartedPlayingEvent{})  // the same, through EmitEvent
+	bare := Wrap(struct{ contract.ClusterServer }{srv})         // no EmitEvent
+	_ = s.RecordChimeStartedPlaying(ChimeStartedPlayingEvent{}) // not in the empty definition's EventList: refused
 	if err := bare.RecordChimeStartedPlaying(ChimeStartedPlayingEvent{}); err != spec.ErrNoEvents {
 		t.Errorf("RecordChimeStartedPlaying on a server without EmitEvent: %v", err)
 	}

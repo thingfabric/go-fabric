@@ -310,12 +310,16 @@ func TestParityMatterJS_OTAProviderAdmission(t *testing.T) {
 			var mu sync.Mutex
 			start := time.Date(2026, 10, 14, 12, 0, 0, 0, time.UTC)
 			f := newOTAFixture(t, func(c *OTAProviderConfig) {
-				c.SessionActivity = activity(start, tc.transfer, tc.query)
-				c.RebootQuery = func(_ OTAPeer, sessionID uint16) {
+				m := NewOTAStandaloneManager(OTAStandaloneManagerConfig{
+					BDX: c.BDX, Clock: c.Clock, Logger: c.Logger,
+					SessionActivity: activity(start, tc.transfer, tc.query),
+				}).(*otaStandaloneManager)
+				m.restartedForTests = func(sessionID uint16) {
 					mu.Lock()
 					reboots = append(reboots, sessionID)
 					mu.Unlock()
 				}
+				c.Manager = m
 			})
 			r := f.query(t, 7, bdxQuery())
 			var done chan struct{}

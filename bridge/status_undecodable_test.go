@@ -73,7 +73,7 @@ func TestUndecodableAnswerToThePrimingReportFails(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		b, nw := newACLTestBridgeNet(t, &aclStoreFake{})
-		mgr := subscription.NewManager(subscription.Config{}, nil, nil)
+		mgr := subscription.NewManager(subscription.Config{}, nil)
 		b.AttachSubscriptionManager(mgr)
 		attachPASETestPeer(t, b)
 

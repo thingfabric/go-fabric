@@ -240,15 +240,12 @@ func TestTemperatureControlSetTemperature(t *testing.T) {
 
 func TestTemperatureControlHostSetters(t *testing.T) {
 	t.Parallel()
-	ext := &cluster.DataVersionTracker{}
-	cfg := numberConfig(&setter{})
-	cfg.DataVersion = ext
-	num := newTC(t, cfg)
-	before := ext.Current()
-	if err := num.SetTemperatureSetpoint(-1800); err != nil || ext.Current() != before {
+	num := newTC(t, numberConfig(&setter{}))
+	before := num.MatterDataVersion()
+	if err := num.SetTemperatureSetpoint(-1800); err != nil || num.MatterDataVersion() != before {
 		t.Errorf("same setpoint: %v", err)
 	}
-	if err := num.SetTemperatureSetpoint(-1700); err != nil || ext.Current() == before || num.MatterDataVersion() != ext.Current() {
+	if err := num.SetTemperatureSetpoint(-1700); err != nil || num.MatterDataVersion() == before {
 		t.Errorf("new setpoint: %v", err)
 	}
 	if err := num.SetTemperatureSetpoint(-1750); !errors.Is(err, thermo.ErrTemperatureControlValue) {

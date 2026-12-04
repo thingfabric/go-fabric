@@ -14,17 +14,16 @@ import (
 	"thingfabric.dev/go-fabric/im"
 )
 
-// TestHooksInvokeBehindInvokeHeldAdmitsOnce (decision 177, superseded by
-// decision 339): a server that keeps the deprecated Hooks field for its
-// window runs the field's Invoke from its own logic, behind
-// [spec.InvokeHeld], so that a handler registered on the field still
-// answers. The request is held once, by the gate in front of the server
+// TestHostHandlersBehindInvokeHeldAdmitOnce (decision 177, superseded by
+// decision 339): a server that runs a second set of host handlers from its
+// own logic, behind [spec.InvokeHeld], lets a handler registered there
+// answer. The request is held once, by the gate in front of the server
 // ([spec.AdmitRequest], endpoint.TopologyDispatcher): a misfit of a command
 // that states no refusal is logged once, a stated refusal is answered
-// there; InvokeHeld, Hooks.Invoke and MatterInvoke themselves are local
-// calls and neither log nor refuse.
-func TestHooksInvokeBehindInvokeHeldAdmitsOnce(t *testing.T) {
-	var hooks spec.Hooks
+// there; InvokeHeld, HostHandlers.Invoke and MatterInvoke themselves are
+// local calls and neither log nor refuse.
+func TestHostHandlersBehindInvokeHeldAdmitOnce(t *testing.T) {
+	var hooks spec.HostHandlers
 	own := 0
 	srv, err := spec.NewServer(handCluster(), spec.Options{}, spec.ServerConfig{Handlers: map[uint32]spec.CommandHandler{
 		0: func(context.Context, any) (any, error) { return nil, nil },
@@ -39,9 +38,8 @@ func TestHooksInvokeBehindInvokeHeldAdmitsOnce(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	hooks.Init(srv.Instance)
 	field := 0
-	if err := hooks.Handle(1, func(context.Context, any) (any, error) { field++; return nil, nil }); err != nil {
+	if err := hooks.Register(srv.Instance, 1, func(context.Context, any) (any, error) { field++; return nil, nil }); err != nil {
 		t.Fatal(err)
 	}
 	held := spec.NewSelfHeld(srv)
@@ -64,7 +62,7 @@ func TestHooksInvokeBehindInvokeHeldAdmitsOnce(t *testing.T) {
 		t.Errorf("InvokeHeld, local: %v, field handler %d", err, field)
 	}
 	if _, handled, err := hooks.Invoke(ctx, 1, misfit); !handled || err != nil || field != 3 {
-		t.Errorf("Hooks.Invoke, local: handled %t, %v, field handler %d", handled, err, field)
+		t.Errorf("HostHandlers.Invoke, local: handled %t, %v, field handler %d", handled, err, field)
 	}
 	if _, err := srv.MatterInvoke(ctx, 0, misfit); err != nil {
 		t.Errorf("MatterInvoke of a stated refusal, local: %v; want the handler", err)

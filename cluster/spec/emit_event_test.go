@@ -53,7 +53,7 @@ func TestEmitEventNeedsTheEndpoint(t *testing.T) {
 		t.Errorf("SelfHeld.EmitEvent: %v, %d events", err, len(em.events))
 	}
 	// Withdrawn (the server left the topology): ErrNotMounted, nothing
-	// emitted; the deprecated Emit keeps dropping it.
+	// emitted; SelfHeld.Emit, on a named endpoint, drops it.
 	srv.SetMatterEventEmitter(nil)
 	if err := srv.EmitEvent(bsdef.EventStateChange, bsdef.StateChangeEvent{}); !errors.Is(err, spec.ErrNotMounted) {
 		t.Errorf("EmitEvent after the emitter was withdrawn: %v, want ErrNotMounted", err)
@@ -62,8 +62,8 @@ func TestEmitEventNeedsTheEndpoint(t *testing.T) {
 		// (review II, phase 5b).
 		t.Errorf("EmitEvent after the emitter was withdrawn: %q does not name the missing emitter", err)
 	}
-	if err := srv.Emit(4, bsdef.EventStateChange, bsdef.StateChangeEvent{}); err != nil { //nolint:staticcheck // the deprecated Emit's behaviour
-		t.Errorf("Emit after the emitter was withdrawn: %v", err)
+	if err := held.Emit(4, bsdef.EventStateChange, bsdef.StateChangeEvent{}); err != nil {
+		t.Errorf("SelfHeld.Emit after the emitter was withdrawn: %v", err)
 	}
 	srv.SetMatterEventEmitter(em)
 	if err := srv.EmitEvent(bsdef.EventStateChange, bsdef.StateChangeEvent{}); err != nil || len(em.events) != 3 {

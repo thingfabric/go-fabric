@@ -34,8 +34,8 @@ func TestClosedGeneralCommissioningArmsNothing(t *testing.T) {
 	if err := gc.ArmFailSafeFor(ctx, 60, 0); err == nil {
 		t.Error("ArmFailSafeFor armed a closed server")
 	}
-	if err := gc.ArmOnPaseEstablished(ctx); err == nil {
-		t.Error("ArmOnPaseEstablished armed a closed server")
+	if err := gc.ArmOnPaseSession(ctx, 0); err == nil {
+		t.Error("ArmOnPaseSession armed a closed server")
 	}
 	if gc.FailSafeArmed() {
 		t.Error("a closed server's fail-safe is armed")

@@ -51,10 +51,10 @@ func newQuietMeterRig(t *testing.T, attr uint32) *quietMeterRig {
 		}}}})
 	}
 	r.b = startOn(t, newTestNet(), r.snap, nil, Config{Listen: "127.0.0.1:0", Clock: r.clk}, nil)
-	r.mgr = subscription.NewManager(subscription.Config{Clock: r.clk}, func(_ context.Context, _ *subscription.Subscription, paths []im.ConcreteAttributePath) {
+	r.mgr = newSpiedManager(subscription.Config{Clock: r.clk}, func(_ context.Context, _ *subscription.Subscription, paths []im.ConcreteAttributePath) {
 		r.reported <- paths
 	}, nil)
-	r.b.AttachSubscriptionManager(r.mgr)
+	attachSpied(r.b, r.mgr)
 	r.path = im.ConcreteAttributePath{
 		Endpoint: r.ep().ID, Cluster: measurement.ClusterElectricalPower, Attribute: attr,
 		HasEndpoint: true, HasCluster: true, HasAttribute: true,
@@ -387,7 +387,7 @@ func TestProjectedChangeAdvancesItsVersionOnce(t *testing.T) {
 			}}}})
 		}
 		b := startOn(t, newTestNet(), snap, nil, Config{Listen: "127.0.0.1:0"}, nil)
-		b.AttachSubscriptionManager(subscription.NewManager(subscription.Config{}, nil, nil))
+		attachSpied(b, subscription.NewManager(subscription.Config{}, nil))
 		ep := b.Topology().Bridged()[0]
 		const powerSource = 0x002F
 		v0 := ep.ClusterDataVersion(powerSource)

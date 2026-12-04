@@ -27,7 +27,7 @@ func TestDefinitionMatchesSnapshot(t *testing.T) {
 // against the definition and the datatype descriptors.
 func TestConstantsMatchTheDefinition(t *testing.T) {
 	t.Parallel()
-	spectest.CheckFeatures[Feature](t, Definition)
+	spectest.CheckFeatures[uint32](t, Definition)
 	spectest.CheckEnum[ErrorStateEnum](t, ErrorStateEnumDef, ErrorStateNoError, ErrorStateUnableToStartOrResume, ErrorStateUnableToCompleteOperation, ErrorStateCommandInvalidInState, ErrorStateFailedToFindChargingDock, ErrorStateStuck, ErrorStateDustBinMissing, ErrorStateDustBinFull, ErrorStateWaterTankEmpty, ErrorStateWaterTankMissing, ErrorStateWaterTankLidOpen, ErrorStateMopCleaningPadMissing, ErrorStateLowBattery, ErrorStateCannotReachTargetArea, ErrorStateDirtyWaterTankFull, ErrorStateDirtyWaterTankMissing, ErrorStateWheelsJammed, ErrorStateBrushJammed, ErrorStateNavigationSensorObscured)
 	spectest.CheckEnum[OperationalStateEnum](t, OperationalStateEnumDef, OperationalStateStopped, OperationalStateRunning, OperationalStatePaused, OperationalStateError, OperationalStateSeekingCharger, OperationalStateCharging, OperationalStateDocked, OperationalStateEmptyingDustBin, OperationalStateCleaningMop, OperationalStateFillingWaterTank, OperationalStateUpdatingMaps)
 }
@@ -163,14 +163,12 @@ func TestTypedServer(t *testing.T) {
 	}); err == nil {
 		t.Error("HandleGoHome: a command the server does not accept was registered")
 	}
-	bare := Wrap(struct{ contract.ClusterServer }{srv})    // no EmitEvent
-	_ = s.EmitOperationalError(0, OperationalErrorEvent{}) // not in the empty definition's EventList: refused
-	_ = s.RecordOperationalError(OperationalErrorEvent{})  // the same, through EmitEvent
+	bare := Wrap(struct{ contract.ClusterServer }{srv})   // no EmitEvent
+	_ = s.RecordOperationalError(OperationalErrorEvent{}) // not in the empty definition's EventList: refused
 	if err := bare.RecordOperationalError(OperationalErrorEvent{}); err != spec.ErrNoEvents {
 		t.Errorf("RecordOperationalError on a server without EmitEvent: %v", err)
 	}
-	_ = s.EmitOperationCompletion(0, OperationCompletionEvent{}) // not in the empty definition's EventList: refused
-	_ = s.RecordOperationCompletion(OperationCompletionEvent{})  // the same, through EmitEvent
+	_ = s.RecordOperationCompletion(OperationCompletionEvent{}) // not in the empty definition's EventList: refused
 	if err := bare.RecordOperationCompletion(OperationCompletionEvent{}); err != spec.ErrNoEvents {
 		t.Errorf("RecordOperationCompletion on a server without EmitEvent: %v", err)
 	}

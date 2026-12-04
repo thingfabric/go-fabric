@@ -122,7 +122,7 @@ func (pake3Refuser) ProcessPake3([]byte) (opcode uint8, payload []byte, err erro
 // whatever is reported: one PASE failure counted, the claim released.
 func paseFailsAtPake3(t *testing.T, r *unsecuredRig, x uint16, acked bool) {
 	t.Helper()
-	r.b.AttachPaseHandler(pake3Refuser{})
+	r.b.attachPaseHandler(pake3Refuser{})
 	hdr, proto := r.request(mrp.SCOpcodePake1, x)
 	beginPase(t, r.b, handshakeKeyOf(hdr, x))
 	if err := r.b.dispatchPase(r.peer.LocalAddr(), hdr, proto, []byte{0x15, 0x18}); err != nil {
@@ -164,7 +164,7 @@ func caseFailsAtSigma3(t *testing.T, r *unsecuredRig, x uint16, acked bool) {
 // its failure report, as [CaseAdapter] does.
 func caseRefusedAtSigma3(t *testing.T, r *unsecuredRig, x uint16, acked bool) {
 	t.Helper()
-	r.b.AttachCaseHandler(sigma2ThenRefusalHandler{})
+	r.b.attachCaseHandler(sigma2ThenRefusalHandler{})
 	hdr, proto := r.request(mrp.SCOpcodeSigma1, x)
 	if err := r.b.dispatchSecureChannel(r.peer.LocalAddr(), hdr, proto, []byte{0x15, 0x18}); err != nil {
 		t.Fatalf("Sigma1: %v", err)

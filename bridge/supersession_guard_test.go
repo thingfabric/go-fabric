@@ -70,7 +70,7 @@ func TestSessionSupersededGuards(t *testing.T) {
 		t.Helper()
 		b := newStartedBridge(t)
 		b.AttachSessionLookup(reg)
-		m := subscription.NewManager(subscription.Config{}, nil, nil)
+		m := subscription.NewManager(subscription.Config{}, nil)
 		b.AttachSubscriptionManager(m)
 		sub, err := m.Subscribe(subscription.SubscribeArgs{
 			FabricIndex: 1, PeerNodeID: subject, SessionID: former, MaxIntervalCeiling: 60,

@@ -169,28 +169,23 @@ func TestTypedServer(t *testing.T) {
 		t.Error("HandleKeepActive: a command the server does not accept was registered")
 	}
 	bare := Wrap(struct{ contract.ClusterServer }{srv}) // no EmitEvent
-	_ = s.EmitStartUp(0, StartUpEvent{})                // not in the empty definition's EventList: refused
-	_ = s.RecordStartUp(StartUpEvent{})                 // the same, through EmitEvent
+	_ = s.RecordStartUp(StartUpEvent{})                 // not in the empty definition's EventList: refused
 	if err := bare.RecordStartUp(StartUpEvent{}); err != spec.ErrNoEvents {
 		t.Errorf("RecordStartUp on a server without EmitEvent: %v", err)
 	}
-	_ = s.EmitShutDown(0, ShutDownEvent{}) // not in the empty definition's EventList: refused
-	_ = s.RecordShutDown(ShutDownEvent{})  // the same, through EmitEvent
+	_ = s.RecordShutDown(ShutDownEvent{}) // not in the empty definition's EventList: refused
 	if err := bare.RecordShutDown(ShutDownEvent{}); err != spec.ErrNoEvents {
 		t.Errorf("RecordShutDown on a server without EmitEvent: %v", err)
 	}
-	_ = s.EmitLeave(0, LeaveEvent{}) // not in the empty definition's EventList: refused
-	_ = s.RecordLeave(LeaveEvent{})  // the same, through EmitEvent
+	_ = s.RecordLeave(LeaveEvent{}) // not in the empty definition's EventList: refused
 	if err := bare.RecordLeave(LeaveEvent{}); err != spec.ErrNoEvents {
 		t.Errorf("RecordLeave on a server without EmitEvent: %v", err)
 	}
-	_ = s.EmitReachableChanged(0, ReachableChangedEvent{}) // not in the empty definition's EventList: refused
-	_ = s.RecordReachableChanged(ReachableChangedEvent{})  // the same, through EmitEvent
+	_ = s.RecordReachableChanged(ReachableChangedEvent{}) // not in the empty definition's EventList: refused
 	if err := bare.RecordReachableChanged(ReachableChangedEvent{}); err != spec.ErrNoEvents {
 		t.Errorf("RecordReachableChanged on a server without EmitEvent: %v", err)
 	}
-	_ = s.EmitActiveChanged(0, ActiveChangedEvent{}) // not in the empty definition's EventList: refused
-	_ = s.RecordActiveChanged(ActiveChangedEvent{})  // the same, through EmitEvent
+	_ = s.RecordActiveChanged(ActiveChangedEvent{}) // not in the empty definition's EventList: refused
 	if err := bare.RecordActiveChanged(ActiveChangedEvent{}); err != spec.ErrNoEvents {
 		t.Errorf("RecordActiveChanged on a server without EmitEvent: %v", err)
 	}

@@ -267,7 +267,7 @@ func (s *Server) OnChangedAsync(fn func(state State, change contract.Change)) (u
 }
 
 // OnWrite installs fn as the host's veto of a controller's write
-// (spec.ServerConfig.BeforeWrite): next is the state with the written
+// (spec.Server.SetBeforeWrite): next is the state with the written
 // value in place, attrID the attribute written. It runs behind the
 // server's own rules and its comparison with the held value, so a
 // write of the held value never reaches it. An error refuses the
@@ -298,49 +298,27 @@ func (s *Server) HandleClose(fn func(ctx context.Context, req CloseRequest) (str
 }
 
 // RecordValveStateChanged records the ValveStateChanged event on the endpoint the server is mounted
-// on, through its EmitEvent (spec.Server.EmitEvent):
+// on, through its EmitEvent (spec.EventEmitting):
 // spec.ErrNotMounted before the server knows its endpoint,
 // spec.ErrNoEvents for a server without EmitEvent.
 func (s *Server) RecordValveStateChanged(data ValveStateChangedEvent) error {
-	em, ok := s.Underlying().(interface {
-		EmitEvent(eventID uint32, data any) error
-	})
+	em, ok := s.Underlying().(spec.EventEmitting)
 	if !ok {
 		return spec.ErrNoEvents
 	}
 	return em.EmitEvent(EventValveStateChanged, data)
 }
 
-// EmitValveStateChanged emits the ValveStateChanged event on endpoint through the server's Emit;
-// spec.ErrNoEvents for a server without one.
-//
-// Deprecated: use RecordValveStateChanged, which emits on the endpoint the server is
-// mounted on instead of one its caller names. Removable in v0.25.0.
-func (s *Server) EmitValveStateChanged(endpoint uint16, data ValveStateChangedEvent) error {
-	return spec.EmitOn(s.Underlying(), endpoint, EventValveStateChanged, data) //nolint:staticcheck // the deprecated typed emit keeps its behaviour
-}
-
 // RecordValveFault records the ValveFault event on the endpoint the server is mounted
-// on, through its EmitEvent (spec.Server.EmitEvent):
+// on, through its EmitEvent (spec.EventEmitting):
 // spec.ErrNotMounted before the server knows its endpoint,
 // spec.ErrNoEvents for a server without EmitEvent.
 func (s *Server) RecordValveFault(data ValveFaultEvent) error {
-	em, ok := s.Underlying().(interface {
-		EmitEvent(eventID uint32, data any) error
-	})
+	em, ok := s.Underlying().(spec.EventEmitting)
 	if !ok {
 		return spec.ErrNoEvents
 	}
 	return em.EmitEvent(EventValveFault, data)
-}
-
-// EmitValveFault emits the ValveFault event on endpoint through the server's Emit;
-// spec.ErrNoEvents for a server without one.
-//
-// Deprecated: use RecordValveFault, which emits on the endpoint the server is
-// mounted on instead of one its caller names. Removable in v0.25.0.
-func (s *Server) EmitValveFault(endpoint uint16, data ValveFaultEvent) error {
-	return spec.EmitOn(s.Underlying(), endpoint, EventValveFault, data) //nolint:staticcheck // the deprecated typed emit keeps its behaviour
 }
 
 // StateSource is the valve: the readers report its state, known

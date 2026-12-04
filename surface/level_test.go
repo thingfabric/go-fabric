@@ -286,10 +286,6 @@ func TestServerInternalKeysACommandByDirection(t *testing.T) {
 	if got := schema.ClusterResponseCommandLevels(thermostat, cmd2); got != set("1.6.0", "1.6.1") {
 		t.Errorf("response 2's levels = %v", got.Levels())
 	}
-	//nolint:staticcheck // SA1019: the deprecated union is the table of before decision 227
-	if got := schema.ClusterCommandLevels(thermostat, cmd2); got != set("1.4", "1.4.1", "1.4.2", "1.6.0", "1.6.1") {
-		t.Errorf("the union's levels = %v", got.Levels())
-	}
 	generates := surface.Endpoint{Key: "t", Clusters: []surface.Cluster{{ID: thermostat, Generated: []uint32{cmd2}}}}
 	got := (surface.Policies{Level: "1.4"}).ServerInternal(generates, nil)
 	var cmds []surface.Decision

@@ -979,9 +979,9 @@ func (o *OperationalCredentials) commitLocked(ctx context.Context) (added, updat
 // The method is safe to wire directly as the GeneralCommissioning
 // OnFailSafeExpired hook:
 //
-//	gc.SetOnFailSafeExpired(func(ctx context.Context, fabricIndex uint8) {
-//	    opcreds.OnFailSafeExpiry(ctx, fabricIndex)
-//	})
+//	core.GeneralCommissioningConfig{
+//	    OnFailSafeExpired: opcreds.OnFailSafeExpiry,
+//	}
 //
 // It is also safe to call from any other expiry path — it is idempotent
 // and acquires its own lock.
@@ -3179,22 +3179,6 @@ func (o *OperationalCredentials) notifyFabricRemoved(fabricIndex uint8) {
 	}
 	o.mu.Unlock()
 	o.dataVersion.Bump()
-}
-
-// SetCurrentFabric sets the value the unfiltered read of
-// CurrentFabricIndex ([OperationalCredentials.MatterRead]) returns until
-// the next AddNOC. No command falls back to it: UpdateNOC and
-// UpdateFabricLabel without an accessing fabric answer UnsupportedAccess,
-// and a request's read of CurrentFabricIndex is its own fabric. Nothing
-// in this module calls it.
-//
-// Deprecated: a fabric-scoped command or read takes its fabric from the
-// request ([im.WithFabricFilter]); there is no replacement. Removable in
-// v0.25.0.
-func (o *OperationalCredentials) SetCurrentFabric(idx uint8) {
-	o.mu.Lock()
-	o.currentFabric = idx
-	o.mu.Unlock()
 }
 
 // removeFabricRow is RemoveFabric's store removal, serialised with the

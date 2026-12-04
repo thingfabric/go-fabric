@@ -209,8 +209,7 @@ func TestTypedServer(t *testing.T) {
 		t.Error("HandleDeactivateTextTrack: a command the server does not accept was registered")
 	}
 	bare := Wrap(struct{ contract.ClusterServer }{srv}) // no EmitEvent
-	_ = s.EmitStateChanged(0, StateChangedEvent{})      // not in the empty definition's EventList: refused
-	_ = s.RecordStateChanged(StateChangedEvent{})       // the same, through EmitEvent
+	_ = s.RecordStateChanged(StateChangedEvent{})       // not in the empty definition's EventList: refused
 	if err := bare.RecordStateChanged(StateChangedEvent{}); err != spec.ErrNoEvents {
 		t.Errorf("RecordStateChanged on a server without EmitEvent: %v", err)
 	}

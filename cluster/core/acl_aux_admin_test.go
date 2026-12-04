@@ -63,7 +63,7 @@ func (e *deferAuxEvents) MatterEmitEvent(_ uint16, _, _ uint32, data any, _ cont
 // (review II, R2-P6-conc-1007).
 func TestAuxiliaryEventOfADeferredChangeNamesItsOwnNode(t *testing.T) {
 	t.Parallel()
-	ac, err := core.NewAccessControl(newFakeStore())
+	ac, err := core.NewAccessControlWith(context.Background(), core.AccessControlConfig{Store: newFakeStore()})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -94,7 +94,7 @@ func TestAuxiliaryEventOfADeferredChangeNamesItsOwnNode(t *testing.T) {
 // names the command's node (review II, R2-P6-err-1701 R3-1).
 func TestAuxiliaryChangeWithoutARequestKeepsTheBatchsNode(t *testing.T) {
 	t.Parallel()
-	ac, err := core.NewAccessControl(newFakeStore())
+	ac, err := core.NewAccessControlWith(context.Background(), core.AccessControlConfig{Store: newFakeStore()})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -1454,8 +1454,7 @@ func deviceOf(options map[string]dbus.Variant) (dbus.ObjectPath, uint16, *dbus.E
 // contract has Serve call accept for every central that connects — is
 // held, not refused: the call waits until Serve installed accept, the
 // registration ended (refused then, as after Serve) or peripheralTimeout
-// passed (refused). A deprecated BLEPeripheral never had that gap, since
-// its Serve registered and served in one call.
+// passed (refused).
 func (p *peripheral) connFor(device dbus.ObjectPath) (*pconn, *dbus.Error) {
 	refused := dbus.NewError(errFailed, []any{"No CHIPoBLE connection for the device"})
 	p.mu.Lock()

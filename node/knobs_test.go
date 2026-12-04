@@ -55,7 +55,7 @@ func TestSupportedFabrics(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			cfg := minimalConfig(openDB(t, filepath.Join(t.TempDir(), "node.db")))
-			cfg.SupportedFabrics = tc.set
+			cfg.Limits.SupportedFabrics = tc.set
 			s := paseSession(t, newNode(t, cfg))
 			report, err := s.Read(context.Background(), attr(0, clusterOperationalCredentials, attrSupportedFabrics))
 			if err != nil {
@@ -67,7 +67,7 @@ func TestSupportedFabrics(t *testing.T) {
 		})
 	}
 	cfg := minimalConfig(openDB(t, filepath.Join(t.TempDir(), "node.db")))
-	cfg.SupportedFabrics = 255
+	cfg.Limits.SupportedFabrics = 255
 	if err := cfg.Validate(); !errors.Is(err, node.ErrInvalidConfig) {
 		t.Errorf("Validate with SupportedFabrics 255 = %v, want ErrInvalidConfig", err)
 	}

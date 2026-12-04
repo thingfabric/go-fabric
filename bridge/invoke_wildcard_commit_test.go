@@ -61,7 +61,7 @@ func TestWildcardAndGroupInvokeChangesReachASubscriber(t *testing.T) {
 				ep := &endpointpkg.Endpoint{ID: 7, DeviceType: 0x010A, SourceKey: endpointpkg.StringKey("i"), Scope: "s", DeviceAddress: "d"}
 				b := newReachabilityBridge(t, ep)
 				spy := &reachAttrReporterSpy{}
-				mgr := subscription.NewManager(subscription.Config{}, spy.report, nil)
+				mgr := newSpiedManager(subscription.Config{}, spy.report, nil)
 				breadcrumb := im.ConcreteAttributePath{Endpoint: 7, Cluster: 0x0030, Attribute: 0x0000, HasEndpoint: true, HasCluster: true, HasAttribute: true}
 				if _, err := mgr.Subscribe(subscription.SubscribeArgs{
 					PeerNodeID: 1, SessionID: 1, MaxIntervalCeiling: 60,
@@ -69,7 +69,7 @@ func TestWildcardAndGroupInvokeChangesReachASubscriber(t *testing.T) {
 				}); err != nil {
 					t.Fatal(err)
 				}
-				b.AttachSubscriptionManager(mgr)
+				attachSpied(b, mgr)
 				topoEP := b.Topology().FindByID(7)
 				if topoEP == nil {
 					t.Fatal("endpoint 7 not in the topology")
@@ -114,14 +114,14 @@ func TestInvokeCommitAdvancesWithoutAManager(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		ep := &endpointpkg.Endpoint{ID: 7, DeviceType: 0x010A, SourceKey: endpointpkg.StringKey("i"), Scope: "s", DeviceAddress: "d"}
 		b := newReachabilityBridge(t, ep)
-		b.AttachSubscriptionManager(subscription.NewManager(subscription.Config{}, (&reachAttrReporterSpy{}).report, nil))
+		attachSpied(b, newSpiedManager(subscription.Config{}, (&reachAttrReporterSpy{}).report, nil))
 		topoEP := b.Topology().FindByID(7)
 		v0 := topoEP.ClusterDataVersion(0x0030)
 		d := &invokeChangeDispatcher{}
 		req := im.InvokeRequest{Invokes: []im.CommandInvocation{{Path: im.ConcreteCommandPath{Endpoint: 7, Cluster: 0x0030, HasEndpoint: true, HasCluster: true, HasCommand: true}}}}
 		before := b.snapshotInvokedClusters(context.Background(), d, req)
 		_ = im.HandleInvokeRequest(im.WithAuthModePASE(context.Background()), d, req)
-		b.AttachSubscriptionManager(nil)
+		attachSpied(b, nil)
 		b.reportInvokeChanges(context.Background(), d, before)
 		if v := topoEP.ClusterDataVersion(0x0030); v == v0 {
 			t.Errorf("DataVersion stayed %d with the manager detached", v)

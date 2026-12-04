@@ -157,7 +157,7 @@ func (s *Server) OnChangedAsync(fn func(state State, change contract.Change)) (u
 }
 
 // OnWrite installs fn as the host's veto of a controller's write
-// (spec.ServerConfig.BeforeWrite): next is the state with the written
+// (spec.Server.SetBeforeWrite): next is the state with the written
 // value in place, attrID the attribute written. It runs behind the
 // server's own rules and its comparison with the held value, so a
 // write of the held value never reaches it. An error refuses the
@@ -179,72 +179,39 @@ func (s *Server) HandleAnnounceOtaProvider(fn func(ctx context.Context, req Anno
 }
 
 // RecordStateTransition records the StateTransition event on the endpoint the server is mounted
-// on, through its EmitEvent (spec.Server.EmitEvent):
+// on, through its EmitEvent (spec.EventEmitting):
 // spec.ErrNotMounted before the server knows its endpoint,
 // spec.ErrNoEvents for a server without EmitEvent.
 func (s *Server) RecordStateTransition(data StateTransitionEvent) error {
-	em, ok := s.Underlying().(interface {
-		EmitEvent(eventID uint32, data any) error
-	})
+	em, ok := s.Underlying().(spec.EventEmitting)
 	if !ok {
 		return spec.ErrNoEvents
 	}
 	return em.EmitEvent(EventStateTransition, data)
 }
 
-// EmitStateTransition emits the StateTransition event on endpoint through the server's Emit;
-// spec.ErrNoEvents for a server without one.
-//
-// Deprecated: use RecordStateTransition, which emits on the endpoint the server is
-// mounted on instead of one its caller names. Removable in v0.25.0.
-func (s *Server) EmitStateTransition(endpoint uint16, data StateTransitionEvent) error {
-	return spec.EmitOn(s.Underlying(), endpoint, EventStateTransition, data) //nolint:staticcheck // the deprecated typed emit keeps its behaviour
-}
-
 // RecordVersionApplied records the VersionApplied event on the endpoint the server is mounted
-// on, through its EmitEvent (spec.Server.EmitEvent):
+// on, through its EmitEvent (spec.EventEmitting):
 // spec.ErrNotMounted before the server knows its endpoint,
 // spec.ErrNoEvents for a server without EmitEvent.
 func (s *Server) RecordVersionApplied(data VersionAppliedEvent) error {
-	em, ok := s.Underlying().(interface {
-		EmitEvent(eventID uint32, data any) error
-	})
+	em, ok := s.Underlying().(spec.EventEmitting)
 	if !ok {
 		return spec.ErrNoEvents
 	}
 	return em.EmitEvent(EventVersionApplied, data)
 }
 
-// EmitVersionApplied emits the VersionApplied event on endpoint through the server's Emit;
-// spec.ErrNoEvents for a server without one.
-//
-// Deprecated: use RecordVersionApplied, which emits on the endpoint the server is
-// mounted on instead of one its caller names. Removable in v0.25.0.
-func (s *Server) EmitVersionApplied(endpoint uint16, data VersionAppliedEvent) error {
-	return spec.EmitOn(s.Underlying(), endpoint, EventVersionApplied, data) //nolint:staticcheck // the deprecated typed emit keeps its behaviour
-}
-
 // RecordDownloadError records the DownloadError event on the endpoint the server is mounted
-// on, through its EmitEvent (spec.Server.EmitEvent):
+// on, through its EmitEvent (spec.EventEmitting):
 // spec.ErrNotMounted before the server knows its endpoint,
 // spec.ErrNoEvents for a server without EmitEvent.
 func (s *Server) RecordDownloadError(data DownloadErrorEvent) error {
-	em, ok := s.Underlying().(interface {
-		EmitEvent(eventID uint32, data any) error
-	})
+	em, ok := s.Underlying().(spec.EventEmitting)
 	if !ok {
 		return spec.ErrNoEvents
 	}
 	return em.EmitEvent(EventDownloadError, data)
-}
-
-// EmitDownloadError emits the DownloadError event on endpoint through the server's Emit;
-// spec.ErrNoEvents for a server without one.
-//
-// Deprecated: use RecordDownloadError, which emits on the endpoint the server is
-// mounted on instead of one its caller names. Removable in v0.25.0.
-func (s *Server) EmitDownloadError(endpoint uint16, data DownloadErrorEvent) error {
-	return spec.EmitOn(s.Underlying(), endpoint, EventDownloadError, data) //nolint:staticcheck // the deprecated typed emit keeps its behaviour
 }
 
 // Declare is the declaration of the OtaSoftwareUpdateRequestor cluster on a device:

@@ -12,7 +12,6 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/clock/clocktest"
-	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/closure"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	cd "thingfabric.dev/go-fabric/cluster/spec/closuredimension"
@@ -389,8 +388,6 @@ func TestCurrentStateReporting(t *testing.T) {
 	clk := clocktest.New(time.Unix(1000, 0)) // drives the CurrentState throttle by hand
 	cfg := chipPanel(&panel{})
 	cfg.Clock = clk
-	dv := &cluster.DataVersionTracker{}
-	cfg.DataVersion = dv
 	srv := newDimension(t, cfg)
 	var mu sync.Mutex
 	var reports, changes int
@@ -435,7 +432,7 @@ func TestCurrentStateReporting(t *testing.T) {
 	version := srv.MatterDataVersion()
 	clk.Advance(5 * time.Second)
 	set(5000, false) // 5 s later: reported
-	if reports != 3 || srv.MatterDataVersion() == version || dv.Current() != srv.MatterDataVersion() {
+	if reports != 3 || srv.MatterDataVersion() == version {
 		t.Errorf("after 5 s: %d reports", reports)
 	}
 	_ = srv.SetTargetState(&closure.DimensionState{Position: pos(4000)})

@@ -173,7 +173,7 @@ func TestSigma1FloodDoesNotStopLegitimateHandshakes(t *testing.T) {
 			responder := sigma.NewResponder(ours, caseTestVerifier{}, uint16(0x2000+responders.Add(1)))
 			responder.SetIdentityResolver(oneFabricResolver{ours: ours, rootPub: rootPub})
 			a := NewCaseAdapter(responder)
-			a.SetOnSessionEstablished(func(sigma.SessionKeys, uint16) error { caseSessions.Add(1); return nil })
+			a.SetOnEstablished(func(sigma.Established) error { caseSessions.Add(1); return nil })
 			return a
 		})
 		r.b.AttachCaseHandlerProvider(provider.Resolve)
@@ -185,7 +185,7 @@ func TestSigma1FloodDoesNotStopLegitimateHandshakes(t *testing.T) {
 		pase := newPaseAdapterWithVerifier(t)
 		pase.SetPBKDFParams(iterations, salt, 1)
 		pase.SetOnSessionEstablished(func([]byte, uint16) error { paseSessions.Add(1); return nil })
-		r.b.AttachPaseHandler(pase)
+		r.b.attachPaseHandler(pase)
 
 		// The flood: its replies go to a socket that reads and never answers.
 		flooder := memPeer(t, r.net)

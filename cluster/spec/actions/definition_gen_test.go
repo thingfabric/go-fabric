@@ -27,7 +27,7 @@ func TestDefinitionMatchesSnapshot(t *testing.T) {
 // against the definition and the datatype descriptors.
 func TestConstantsMatchTheDefinition(t *testing.T) {
 	t.Parallel()
-	spectest.CheckFeatures[Feature](t, Definition)
+	spectest.CheckFeatures[uint32](t, Definition)
 	spectest.CheckEnum[ActionErrorEnum](t, ActionErrorEnumDef, ActionErrorUnknown, ActionErrorInterrupted)
 	spectest.CheckEnum[ActionStateEnum](t, ActionStateEnumDef, ActionStateInactive, ActionStateActive, ActionStatePaused, ActionStateDisabled)
 	spectest.CheckEnum[ActionTypeEnum](t, ActionTypeEnumDef, ActionTypeOther, ActionTypeScene, ActionTypeSequence, ActionTypeAutomation, ActionTypeException, ActionTypeNotification, ActionTypeAlarm)
@@ -188,13 +188,11 @@ func TestTypedServer(t *testing.T) {
 		t.Error("HandleDisableActionWithDuration: a command the server does not accept was registered")
 	}
 	bare := Wrap(struct{ contract.ClusterServer }{srv}) // no EmitEvent
-	_ = s.EmitStateChanged(0, StateChangedEvent{})      // not in the empty definition's EventList: refused
-	_ = s.RecordStateChanged(StateChangedEvent{})       // the same, through EmitEvent
+	_ = s.RecordStateChanged(StateChangedEvent{})       // not in the empty definition's EventList: refused
 	if err := bare.RecordStateChanged(StateChangedEvent{}); err != spec.ErrNoEvents {
 		t.Errorf("RecordStateChanged on a server without EmitEvent: %v", err)
 	}
-	_ = s.EmitActionFailed(0, ActionFailedEvent{}) // not in the empty definition's EventList: refused
-	_ = s.RecordActionFailed(ActionFailedEvent{})  // the same, through EmitEvent
+	_ = s.RecordActionFailed(ActionFailedEvent{}) // not in the empty definition's EventList: refused
 	if err := bare.RecordActionFailed(ActionFailedEvent{}); err != spec.ErrNoEvents {
 		t.Errorf("RecordActionFailed on a server without EmitEvent: %v", err)
 	}

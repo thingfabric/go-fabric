@@ -131,7 +131,7 @@ Where the data model comes from:
 Everything outside `internal/` is public API, including `bridge/bridgetest`
 and `endpoint/endpointtest` — see `README.md` §API stability for the
 deprecation policy (no window before `v1.0.0`) before you rename anything. `internal/` holds three
-kinds of package: the one-way seams (`bridgeseam`, `channelseam` and their
+kinds of package: the one-way seams (`bridgeseam`, `sessionseam` and their
 siblings), the shared internals behind them (such as `serialqueue` and
 `netwatch`) and test support (`paritytest`, `chipdm`, the chip-tool suite
 `chiptool`). `README.md` §API stability names every one, and

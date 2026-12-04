@@ -178,14 +178,14 @@ func (s *Server) Handle(cmdID uint32, fn spec.CommandHandler) error {
 	return s.hooks.Register(s.inst, cmdID, fn)
 }
 
-// Emit implements [spec.EventEmitting]: the host's own event of the
+// emit is [Server.EmitEvent]'s emission: the host's own event of the
 // cluster, on endpoint at the priority the definition gives it. An event
 // outside the EventList is [spec.ErrNotEmitted]; an OperationCompletion's
 // CompletionErrorCode must be one of the cluster's error states. Without
 // an emitter the event is dropped. OperationalError is emitted by
 // [Server.SetOperationalError] on its own; emitted here it changes no
 // attribute.
-func (s *Server) Emit(endpoint uint16, eventID uint32, data any) error {
+func (s *Server) emit(endpoint uint16, eventID uint32, data any) error {
 	if !s.inst.Emits(eventID) {
 		return fmt.Errorf("%w: %s event 0x%02X", spec.ErrNotEmitted, s.v.def.Name, eventID)
 	}

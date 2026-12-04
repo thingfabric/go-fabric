@@ -125,7 +125,7 @@ func TestColorControlTypedEmitAndOnWrite(t *testing.T) {
 	ctx := context.Background()
 	s := typedColorControl(t)
 	// ColorControl defines no event.
-	if err := s.Underlying().(spec.EventEmitting).Emit(1, 0, nil); !errors.Is(err, spec.ErrNotEmitted) {
+	if err := s.Underlying().(spec.EventEmitting).EmitEvent(0, nil); !errors.Is(err, spec.ErrNotEmitted) {
 		t.Errorf("an event of a cluster without events: %v", err)
 	}
 	refusal := errors.New("the lamp stays as it is")

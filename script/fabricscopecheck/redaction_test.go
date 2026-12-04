@@ -30,8 +30,7 @@ import (
 // im.MaskFabricScoped applies it), and no server withholds a field by hand.
 //
 //   - (a) [TestNoHandWrittenRedactionOutsideTheMask]: no struct field named
-//     Redacted but the deprecated ones, no code that sets one, no reader of
-//     one but the bridge writer's deprecated branches, and no type whose
+//     Redacted, no code that sets one, no reader of one, and no type whose
 //     name says it redacts — the second-encoder shape the servers used.
 //   - (b) [TestEveryFabricSensitivePathHasARowAndAWalkCase]: every list of
 //     parity/schema.json with fabric-sensitive data — a fabric-scoped list
@@ -41,23 +40,6 @@ import (
 //     (spectest.FabricSensitiveLists over its generated definition), which
 //     node's TestFabricSensitiveFieldsWithheldFromOtherFabrics checks on
 //     the wire for every list it selects.
-
-// deprecatedRedactedFields are the Redacted fields kept, deprecated, until
-// their removal: "file:Type".
-var deprecatedRedactedFields = []string{
-	"cluster/core/access_control.go:AccessControlAuxiliaryEntryStruct",
-	"cluster/core/access_control.go:AccessControlEntryStruct",
-	"cluster/core/access_control.go:AccessControlExtensionEntry",
-	"cluster/core/scenes_management.go:SceneInfoStruct",
-}
-
-// redactedReaders are the functions that still honour a deprecated
-// Redacted field — the bridge writer's branches — with the number of
-// reads each holds: "file:func" -> reads.
-var redactedReaders = map[string]int{
-	"bridge/reply.go:defaultAttributeValueWriter":         3,
-	"bridge/fields_reader_scenes.go:encodeScenesResponse": 1,
-}
 
 // redactionSites lists what (a) finds in one parsed file: "field
 // file:Type", "set file:line", "read file:func" and "type file:Name".
@@ -123,11 +105,12 @@ func redactionSites(fset *token.FileSet, rel string, f *ast.File) []string {
 }
 
 // scanRedactions walks the module's non-test, non-generated Go files —
-// outside script, docs and notes — and returns what (a) finds.
-func scanRedactions(root string) ([]string, error) {
+// outside script, docs and notes — and returns what (a) finds and the
+// number of files it parsed.
+func scanRedactions(root string) (sites []string, files int, err error) {
 	var out []string
 	fset := token.NewFileSet()
-	err := filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
+	err = filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
@@ -153,10 +136,11 @@ func scanRedactions(root string) ([]string, error) {
 		if ast.IsGenerated(f) {
 			return nil
 		}
+		files++
 		out = append(out, redactionSites(fset, rel, f)...)
 		return nil
 	})
-	return out, err
+	return out, files, err
 }
 
 // checkRedactions holds sites to the allow-lists and returns the sorted
@@ -171,7 +155,7 @@ func checkRedactions(sites, fields []string, readers map[string]int) []string {
 		case "field":
 			seenFields[where] = true
 			if !slices.Contains(fields, where) {
-				out = append(out, where+": a Redacted field outside the deprecated ones — return the entry whole, the dispatcher scopes it")
+				out = append(out, where+": a Redacted field — return the entry whole, the dispatcher scopes it")
 			}
 		case "set":
 			out = append(out, where+": sets a Redacted field — return the entry whole, the dispatcher scopes it")
@@ -203,14 +187,14 @@ func checkRedactions(sites, fields []string, readers map[string]int) []string {
 // TestNoHandWrittenRedactionOutsideTheMask is guard (a).
 func TestNoHandWrittenRedactionOutsideTheMask(t *testing.T) {
 	t.Parallel()
-	sites, err := scanRedactions(filepath.Join("..", ".."))
+	sites, files, err := scanRedactions(filepath.Join("..", ".."))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !slices.Contains(sites, "field cluster/core/access_control.go:AccessControlEntryStruct") {
-		t.Fatalf("the scan found no deprecated Redacted field: the scan is broken (%q)", sites)
+	if files < 500 {
+		t.Fatalf("the scan parsed %d files: the scan is broken", files)
 	}
-	for _, v := range checkRedactions(sites, deprecatedRedactedFields, redactedReaders) {
+	for _, v := range checkRedactions(sites, nil, nil) {
 		t.Error(v)
 	}
 }
@@ -253,7 +237,7 @@ func TestCheckFindsAHandWrittenRedaction(t *testing.T) {
 		"stale reader: x/old.go:writer no longer reads a Redacted field (the allow-list 1)",
 		"x/fixture.go:13: sets a Redacted field — return the entry whole, the dispatcher scopes it",
 		"x/fixture.go:15: sets a Redacted field — return the entry whole, the dispatcher scopes it",
-		"x/fixture.go:Entry: a Redacted field outside the deprecated ones — return the entry whole, the dispatcher scopes it",
+		"x/fixture.go:Entry: a Redacted field — return the entry whole, the dispatcher scopes it",
 		"x/fixture.go:redactedEntry: a type that redacts — return the entry whole, the dispatcher scopes it",
 		"x/fixture.go:write: reads a Redacted field 1 times, the allow-list 0",
 	}

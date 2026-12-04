@@ -22,7 +22,7 @@ func TestSigma1JudgedAcrossAHandlerSwapLeavesNoHandshake(t *testing.T) {
 		b := newStartedBridge(t)
 		next := &recordingCaseHandler{sigma1RespCode: mrp.SCOpcodeSigma2, sigma1Resp: []byte{0xDD}}
 		swapping := &swapDuringSigma1Handler{b: b, next: next}
-		b.AttachCaseHandler(swapping)
+		b.attachCaseHandler(swapping)
 		if err := b.dispatchSecureChannel(loopbackSrc(), scHdr(), scProto(mrp.SCOpcodeSigma1, 0x32, false, 0), []byte{0x01}); err != nil {
 			t.Fatal(err)
 		}
@@ -43,7 +43,7 @@ type swapDuringSigma1Handler struct {
 }
 
 func (h *swapDuringSigma1Handler) ProcessSigma1([]byte) (opcode uint8, payload []byte, err error) {
-	h.b.AttachCaseHandler(h.next)
+	h.b.attachCaseHandler(h.next)
 	return mrp.SCOpcodeSigma2, []byte{0xD1}, nil
 }
 

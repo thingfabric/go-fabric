@@ -359,8 +359,6 @@ var verdictExempt = map[string]string{
 	"tls.CertificateManagement":           exemptDelegates,
 	"tls.ClientManagement":                exemptDelegates,
 	"wire.AdministratorCommissioning":     exemptRefuses,
-	"wire.ScenesManagement":               exemptRefuses,
-	"wire.SchedulesServer":                exemptRefuses,
 }
 
 // TestEveryWriteVerdictIsInTheTable: every type under cluster/ that

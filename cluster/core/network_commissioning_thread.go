@@ -9,7 +9,6 @@ import (
 	"encoding/binary"
 	"errors"
 	"fmt"
-	"log/slog"
 	"slices"
 	"sync"
 
@@ -48,12 +47,6 @@ type ThreadNetworkCommissioning struct {
 
 	br            tbrmdef.BorderRouter
 	failSafe      func() (fabricIndex uint8, armed bool)
-	failSafeArmed func() bool
-	// blindWarned logs, once, that only the deprecated fabric-blind port
-	// answers the gate (armedFor); logger is where
-	// ([ThreadNetworkCommissioningConfig.Logger]), nil slog.Default().
-	blindWarned   sync.Once
-	logger        *slog.Logger
 	setBreadcrumb func(uint64)
 	scanMax       uint8
 	connectMax    uint8
@@ -104,30 +97,14 @@ type ThreadNetworkCommissioningConfig struct {
 	// NetworkCommissioningCluster.cpp:155-172, :380, :568, :609, :644 at
 	// 6170af84; by_design BD-chip-FailSafeOfTheAccessingFabric). Nil reads
 	// as disarmed until [ThreadNetworkCommissioning.AttachFailSafe] wires
-	// it, unless IsFailSafeArmed is set.
+	// it.
 	FailSafe func() (fabricIndex uint8, armed bool)
-	// IsFailSafeArmed is the fabric-blind port (armed for any fabric);
-	// consulted only while FailSafe is nil. While it alone answers,
-	// AddOrUpdateThreadNetwork, RemoveNetwork and ConnectNetwork pass in
-	// any fabric's fail-safe window, and the server logs that once
-	// (netcomm.failsafe_blind_port).
-	//
-	// Deprecated: wire FailSafe, or [ThreadNetworkCommissioning.AttachFailSafe],
-	// the fabric-aware port ([GeneralCommissioning.FailSafeFabric]),
-	// instead; this field keeps its behaviour until it goes and is
-	// removable in v0.28.0 (review II, R2-C2-sec-1006).
-	IsFailSafeArmed func() bool
 	// SetBreadcrumb writes GeneralCommissioning's Breadcrumb
 	// (UpdateBreadcrumb, :589-593); nil writes none.
 	SetBreadcrumb func(uint64)
 	// ScanMaxTimeSeconds and ConnectMaxTimeSeconds; 0 are the Thread
 	// driver's 10 and 20 (GenericNetworkCommissioningThreadDriver.h:87-90).
 	ScanMaxTimeSeconds, ConnectMaxTimeSeconds uint8
-	// Logger receives the server's lines — the one warning that only the
-	// deprecated IsFailSafeArmed port answers the gate; nil is
-	// slog.Default(), as the Wi-Fi server's
-	// ([WiFiNetworkCommissioningConfig.Logger]).
-	Logger *slog.Logger
 }
 
 // threadNetcommInst is the definition bound to the Thread feature.
@@ -149,8 +126,7 @@ func NewThreadNetworkCommissioning(ctx context.Context, cfg ThreadNetworkCommiss
 		return nil, errors.New("core: Thread NetworkCommissioning needs a border router")
 	}
 	n := &ThreadNetworkCommissioning{
-		br: cfg.BorderRouter, failSafe: cfg.FailSafe, failSafeArmed: cfg.IsFailSafeArmed, setBreadcrumb: cfg.SetBreadcrumb,
-		logger:  cfg.Logger,
+		br: cfg.BorderRouter, failSafe: cfg.FailSafe, setBreadcrumb: cfg.SetBreadcrumb,
 		scanMax: cfg.ScanMaxTimeSeconds, connectMax: cfg.ConnectMaxTimeSeconds,
 	}
 	if n.scanMax == 0 {
@@ -458,25 +434,14 @@ func (n *ThreadNetworkCommissioning) MatterInvoke(ctx context.Context, cmdID uin
 // armedFor is connectedhomeip's EnsureFailsafeIsArmed(failSafeContext,
 // handler.GetAccessingFabricIndex()) (NetworkCommissioningCluster.cpp:155-172,
 // :380, :568, :609, :644 at 6170af84): the window must be armed, and armed
-// for the accessing fabric (FailSafeContext.h:76-79). A fabric-blind port
-// ([ThreadNetworkCommissioningConfig.IsFailSafeArmed]) answers for any
-// fabric, as before, and is logged once (R2-C2-sec-1006).
+// for the accessing fabric (FailSafeContext.h:76-79). Without the
+// FailSafe port it reads as disarmed.
 func (n *ThreadNetworkCommissioning) armedFor(ctx context.Context) bool {
 	n.mu.Lock()
-	failSafe, armed, logger := n.failSafe, n.failSafeArmed, n.logger
+	failSafe := n.failSafe
 	n.mu.Unlock()
-	if failSafe != nil {
-		_, accessing := im.FabricFilterFromContext(ctx)
-		return FailSafeArmedFor(failSafe, accessing)
-	}
-	if armed == nil {
-		return false
-	}
-	if logger == nil {
-		logger = slog.Default()
-	}
-	n.blindWarned.Do(func() { warnBlindFailSafePort(logger, "thread") })
-	return armed()
+	_, accessing := im.FabricFilterFromContext(ctx)
+	return FailSafeArmedFor(failSafe, accessing)
 }
 
 // expiryWindow is the count of fail-safe expiries, read before the gate

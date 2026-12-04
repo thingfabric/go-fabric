@@ -112,7 +112,7 @@ func TestHandleSubscribeRequest_MatchingPath_EstablishesAndReplies(t *testing.T)
 	inBubble(t, func(t *testing.T) {
 		fake := &aclStoreFake{} // PASE bypasses ACL entirely; empty entries is fine.
 		b, nw := newACLTestBridgeNet(t, fake)
-		mgr := subscription.NewManager(subscription.Config{}, nil, nil)
+		mgr := subscription.NewManager(subscription.Config{}, nil)
 		b.AttachSubscriptionManager(mgr)
 		attachPASETestPeer(t, b) // the PASE auth mode, not fabric 0, grants (W2-sec-03)
 
@@ -160,7 +160,7 @@ func TestHandleSubscribeRequest_PrimingReportRefused_EstablishesNothing(t *testi
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		b, nw := newACLTestBridgeNet(t, &aclStoreFake{})
-		mgr := subscription.NewManager(subscription.Config{}, nil, nil)
+		mgr := subscription.NewManager(subscription.Config{}, nil)
 		b.AttachSubscriptionManager(mgr)
 		attachPASETestPeer(t, b)
 
@@ -225,7 +225,7 @@ func TestHandleSubscribeRequest_DataVersionFilterFullSuppression_StillEstablishe
 	inBubble(t, func(t *testing.T) {
 		fake := &aclStoreFake{}
 		b, nw := newACLTestBridgeNet(t, fake)
-		mgr := subscription.NewManager(subscription.Config{}, nil, nil)
+		mgr := subscription.NewManager(subscription.Config{}, nil)
 		b.AttachSubscriptionManager(mgr)
 
 		attachPASETestPeer(t, b) // the PASE auth mode, not fabric 0, grants (W2-sec-03)

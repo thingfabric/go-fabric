@@ -35,7 +35,7 @@ func TestSaveBoundsTheFabricWithoutLoadingRows(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		b := newStartedBridge(t)
-		m := subscription.NewManager(subscription.Config{MaxSubscriptionsPerFabric: 3}, nil, nil)
+		m := subscription.NewManager(subscription.Config{MaxSubscriptionsPerFabric: 3}, nil)
 		b.AttachSubscriptionManager(m)
 		st := &loadCountingStore{Store: memstore.New()}
 		b.AttachSubscriptionStore(st)
@@ -86,7 +86,7 @@ func TestFailedStoreWriteFallsBackToLoading(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		b := newStartedBridge(t)
-		m := subscription.NewManager(subscription.Config{MaxSubscriptionsPerFabric: 3}, nil, nil)
+		m := subscription.NewManager(subscription.Config{MaxSubscriptionsPerFabric: 3}, nil)
 		b.AttachSubscriptionManager(m)
 		st := &failingSaveStore{loadCountingStore: loadCountingStore{Store: memstore.New()}}
 		b.AttachSubscriptionStore(st)

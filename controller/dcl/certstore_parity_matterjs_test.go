@@ -28,6 +28,7 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/dcl"
 	secattestation "thingfabric.dev/go-fabric/secure/attestation"
 )
 
@@ -228,8 +229,8 @@ func (f *dclCertSvcFetch) clear() {
 
 // client is the production ledger's client over f; the test ledger is
 // the same client against TestNetURL (clientFor).
-func (f *dclCertSvcFetch) client() *Client {
-	return &Client{HTTPClient: &http.Client{Transport: f}}
+func (f *dclCertSvcFetch) client() *dcl.Client {
+	return &dcl.Client{HTTPClient: &http.Client{Transport: f}}
 }
 
 // dclCertSvcLogs keeps every record: its level and its text with the
@@ -281,7 +282,7 @@ func (l *dclCertSvcLogs) find(s string) (dclCertSvcRec, bool) {
 
 // dclCertSvcSaves is a MemoryStore counting its saves.
 type dclCertSvcSaves struct {
-	MemoryStore
+	dcl.MemoryStore
 	mu sync.Mutex
 	n  int
 }
@@ -685,7 +686,7 @@ func TestDclCertificateServiceCertificateDeletion(t *testing.T) {
 		t.Parallel()
 		f := &dclCertSvcFetch{}
 		f.addMocks("")
-		store := &MemoryStore{}
+		store := &dcl.MemoryStore{}
 		s := dclCertSvcOpen(t, f, CertificateOptions{Store: store})
 		s.DeleteCertificate(context.Background(), dclCertSvcNoVIDSKID)
 		s.Close()
@@ -963,7 +964,7 @@ func TestDclCertificateServiceIsProductionFlag(t *testing.T) {
 	}
 	t.Run("upgrades test certificate to production when found in production DCL", func(t *testing.T) {
 		t.Parallel()
-		store := &MemoryStore{}
+		store := &dcl.MemoryStore{}
 		f := &dclCertSvcFetch{}
 		f.add(dclCertSvcProdHost+dclCertSvcRootListPath, dclCertSvcRootList())
 		f.addMocks(dclCertSvcTestHost)
@@ -1347,7 +1348,7 @@ func TestDclCertificateServiceRevocationSupport(t *testing.T) {
 		crl := signCRL(t, dclCertSvcChipPAA(t), crlSpec{revoked: []*big.Int{big.NewInt(serial)}})
 		f := &dclCertSvcFetch{}
 		f.addMocks("")
-		f.add("/dcl/pki/revocation-points/"+dclCertSvcNoVIDSKID, dclCertSvcPoints(dclCertSvcNoVIDSKID, url, RevocationTypeCRL))
+		f.add("/dcl/pki/revocation-points/"+dclCertSvcNoVIDSKID, dclCertSvcPoints(dclCertSvcNoVIDSKID, url, dcl.RevocationTypeCRL))
 		f.add(url, crl)
 		return dclCertSvcOpen(t, f, CertificateOptions{})
 	}
@@ -1394,7 +1395,7 @@ func TestDclCertificateServiceRevocationSupport(t *testing.T) {
 		t.Parallel()
 		f := &dclCertSvcFetch{}
 		f.addMocks("")
-		f.add("/dcl/pki/revocation-points/"+other, dclCertSvcPoints(other, "https://example.com/broken.crl", RevocationTypeCRL))
+		f.add("/dcl/pki/revocation-points/"+other, dclCertSvcPoints(other, "https://example.com/broken.crl", dcl.RevocationTypeCRL))
 		f.add("https://example.com/broken.crl", map[string]any{"error": "Not found"}, 404)
 		s := dclCertSvcOpen(t, f, CertificateOptions{})
 		if n := len(s.Certificates()); n != 2 {
@@ -1413,9 +1414,9 @@ func TestDclCertificateServiceTestCertificateVisibility(t *testing.T) {
 	ctx := context.Background()
 	// seed is seedStorageWithTestPaas (:2006-2027): a store holding both
 	// test PAAs from a fetchTestCertificates run.
-	seed := func(t *testing.T) Store {
+	seed := func(t *testing.T) dcl.Store {
 		t.Helper()
-		store := &MemoryStore{}
+		store := &dcl.MemoryStore{}
 		f := &dclCertSvcFetch{}
 		f.add(dclCertSvcProdHost+dclCertSvcRootListPath, dclCertSvcRootList())
 		f.addMocks(dclCertSvcTestHost)
@@ -1430,7 +1431,7 @@ func TestDclCertificateServiceTestCertificateVisibility(t *testing.T) {
 		return store
 	}
 	// open is openServiceAfterSeed (:2032-2046): empty ledgers.
-	open := func(t *testing.T, store Store, fetchTest bool, accept *bool) *CertificateStore {
+	open := func(t *testing.T, store dcl.Store, fetchTest bool, accept *bool) *CertificateStore {
 		t.Helper()
 		f := &dclCertSvcFetch{}
 		f.add(dclCertSvcProdHost+dclCertSvcRootListPath, dclCertSvcRootList())
@@ -1439,7 +1440,7 @@ func TestDclCertificateServiceTestCertificateVisibility(t *testing.T) {
 			f.add(dclCertSvcGitHubPAADir, []any{})
 		}
 		if store == nil {
-			store = &MemoryStore{}
+			store = &dcl.MemoryStore{}
 		}
 		return dclCertSvcOpen(t, f, CertificateOptions{Store: store, FetchTestCertificates: fetchTest, FetchGitHubCertificates: fetchTest, AcceptTestCertificates: accept})
 	}

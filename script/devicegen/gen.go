@@ -489,6 +489,11 @@ func matterjsPath(dt *deviceType) string {
 	return "packages/node/src/endpoints/" + strings.ReplaceAll(snakeName(spec), "_", "-") + ".ts"
 }
 
+// noConstructor are the device types generated without a New<Type>: the
+// root endpoint is the node's ([node.Node.Root]), not a device (review
+// II, R2-P5-apidev-16).
+var noConstructor = map[string]bool{"RootNode": true}
+
 func (g *generator) body(m *typeModel, imports map[string]string) ([]byte, error) {
 	dt := m.dt
 	n := exportName(dt.Name)
@@ -539,19 +544,16 @@ func (g *generator) body(m *typeModel, imports map[string]string) ([]byte, error
 	}
 	fmt.Fprintf(&w, "// %s is an endpoint of the %s device type.\n", n, dt.Name)
 	fmt.Fprintf(&w, "type %s struct{ *Device }\n\n", n)
-	fmt.Fprintf(&w, "// New%s returns a %s device: its mandatory server clusters and the\n", n, dt.Name)
-	w.WriteString("// optional ones declared, each with its default server or the host's —\n")
-	fmt.Fprintf(&w, "// [FromSpec] with Type %sID (see [New]).\n", n)
-	if dt.Name == "RootNode" {
-		// The root endpoint is the node's ([node.Node.Root]): the
-		// constructor cannot build, its root clusters have no committed
-		// definitions (review II, R2-P5-apidev-16).
-		w.WriteString("//\n// Deprecated: the root endpoint is the node's (node.Node.Root), not a\n")
-		w.WriteString("// device: NewRootNode always refuses, its root clusters have no\n")
-		w.WriteString("// committed definitions. RootNodeType stays for [Lookup]. Removable in\n// v0.25.0.\n")
+	// The root endpoint is the node's ([node.Node.Root]), not a device:
+	// RootNode has no constructor (review II, R2-P5-apidev-16); its type
+	// stays for [Lookup].
+	if !noConstructor[dt.Name] {
+		fmt.Fprintf(&w, "// New%s returns a %s device: its mandatory server clusters and the\n", n, dt.Name)
+		w.WriteString("// optional ones declared, each with its default server or the host's —\n")
+		fmt.Fprintf(&w, "// [FromSpec] with Type %sID (see [New]).\n", n)
+		fmt.Fprintf(&w, "func New%s(opts Options, decls ...Declaration) (*%s, error) {\n", n, n)
+		fmt.Fprintf(&w, "\td, err := FromSpec(Spec{Type: %sID, Options: opts, Declarations: decls})\n\tif d == nil {\n\t\treturn nil, err\n\t}\n\t// A device the specification level withheld comes with its error ([New]).\n\treturn &%s{d}, err\n}\n", n, n)
 	}
-	fmt.Fprintf(&w, "func New%s(opts Options, decls ...Declaration) (*%s, error) {\n", n, n)
-	fmt.Fprintf(&w, "\td, err := FromSpec(Spec{Type: %sID, Options: opts, Declarations: decls})\n\tif d == nil {\n\t\treturn nil, err\n\t}\n\t// A device the specification level withheld comes with its error ([New]).\n\treturn &%s{d}, err\n}\n", n, n)
 
 	for _, cr := range m.servers {
 		acc, ok := g.accessor(cr)
@@ -826,8 +828,14 @@ func (g *generator) generateTest(names []string) (*output, error) {
 			writeCompositeTest(&w, n, name, m.components)
 			continue
 		}
-		fmt.Fprintf(&w, "\tif _, err := New%s(Options{}); err == nil {\n\t\tt.Error(\"%s: constructed without a StableKey\")\n\t}\n", n, name)
-		fmt.Fprintf(&w, "\tif d, err := New%s(testOptions(%q), testWith(t, %q)...); err == nil {\n", n, name, name)
+		// A type without a generated constructor is built through the
+		// test's own (newRootNode, hand-written beside testWith).
+		ctor := "New" + n
+		if noConstructor[name] {
+			ctor = "new" + n
+		}
+		fmt.Fprintf(&w, "\tif _, err := %s(Options{}); err == nil {\n\t\tt.Error(\"%s: constructed without a StableKey\")\n\t}\n", ctor, name)
+		fmt.Fprintf(&w, "\tif d, err := %s(testOptions(%q), testWith(t, %q)...); err == nil {\n", ctor, name, name)
 		fmt.Fprintf(&w, "\t\tif d.Type().ID != %sType().ID {\n\t\t\tt.Errorf(\"%s: type %%v\", d.Type().Name)\n\t\t}\n", n, name)
 		for _, cr := range m.servers {
 			if _, ok := g.accessor(cr); !ok {
@@ -841,7 +849,7 @@ func (g *generator) generateTest(names []string) (*output, error) {
 			}
 		}
 		fmt.Fprintf(&w, "\t\tif s, err := FromSpec(Spec{Type: %sID, Options: testOptions(%q), Declarations: testWith(t, %q)}); err != nil {\n\t\t\tt.Errorf(\"%s: FromSpec: %%v\", err)\n\t\t} else {\n\t\t\tsameDevice(t, %q, s, d.Device)\n\t\t}\n", n, name, name, name, name)
-		fmt.Fprintf(&w, "\t} else if _, serr := FromSpec(Spec{Type: %sID, Options: testOptions(%q), Declarations: testWith(t, %q)}); serr == nil || serr.Error() != err.Error() {\n\t\tt.Errorf(\"%s: FromSpec refuses with %%v, New%s with %%v\", serr, err)\n\t} else if !refusesFixture(%q) {\n\t\tt.Errorf(\"%s: %%v\", err)\n\t}\n", n, name, name, name, n, name, name)
+		fmt.Fprintf(&w, "\t} else if _, serr := FromSpec(Spec{Type: %sID, Options: testOptions(%q), Declarations: testWith(t, %q)}); serr == nil || serr.Error() != err.Error() {\n\t\tt.Errorf(\"%s: FromSpec refuses with %%v, %s with %%v\", serr, err)\n\t} else if !refusesFixture(%q) {\n\t\tt.Errorf(\"%s: %%v\", err)\n\t}\n", n, name, name, name, ctor, name, name)
 	}
 	w.WriteString("}\n")
 	out, err := format.Source(w.Bytes())

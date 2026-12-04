@@ -72,14 +72,14 @@ func unsecuredOpcode(t *testing.T, msg []byte) message.ProtocolHeader {
 // review II, docA-22).
 func TestPASEFailuresShareOneBudgetAcrossTransports(t *testing.T) {
 	p := &bletest.Peripheral{Address: "C0:FF:EE:00:00:22", Discriminator: 3840, VendorID: 0xFFF1, ProductID: 0x8001}
-	h := newConnHarness(t, Config{Listen: "127.0.0.1:0", TCP: TCPConfig{Incoming: true}, BLE: p.Radio()})
+	h := newConnHarness(t, Config{Listen: "127.0.0.1:0", TCP: TCPConfig{Incoming: true}, GATT: p.Radio()})
 	b := h.bridge
 	if err := b.StartBLE(context.Background(), bleWindow); err != nil {
 		t.Fatalf("StartBLE: %v", err)
 	}
 	pollWall(t, "the GATT service served", func() bool { s, _ := p.Radio().Serving(); return s })
 	var calls atomic.Int32
-	b.AttachPaseHandler(failingPaseHandler{calls: &calls})
+	b.attachPaseHandler(failingPaseHandler{calls: &calls})
 
 	// Each failure is answered with a StatusReport on the transport it
 	// came over, and moves the one counter.

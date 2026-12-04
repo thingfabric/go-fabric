@@ -11,7 +11,6 @@ import (
 	"sync"
 	"testing"
 
-	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	valvedef "thingfabric.dev/go-fabric/cluster/spec/valveconfigurationandcontrol"
 	"thingfabric.dev/go-fabric/cluster/valve"
@@ -109,21 +108,23 @@ func TestEmitReachesTheEmitterOfADeclaredEvent(t *testing.T) {
 	if got := srv.MatterEvents(); !slices.Equal(got, []uint32{valvedef.EventValveFault}) {
 		t.Fatalf("MatterEvents = %v, want [ValveFault]", got)
 	}
-	// Without an emitter a declared event is dropped without an error.
-	if err := srv.Emit(1, valvedef.EventValveFault, nil); err != nil {
-		t.Errorf("Emit without an emitter = %v", err)
+	// Without an emitter a declared event is not emitted: the server is not
+	// in the topology.
+	if err := srv.EmitEvent(valvedef.EventValveFault, nil); !errors.Is(err, spec.ErrNotMounted) {
+		t.Errorf("EmitEvent without an emitter = %v, want ErrNotMounted", err)
 	}
 	log := &eventLog{}
 	srv.SetMatterEventEmitter(log)
+	srv.SetEndpoint(4)
 	data := valvedef.ValveFaultEvent{}
-	if err := srv.Emit(4, valvedef.EventValveFault, data); err != nil {
+	if err := srv.EmitEvent(valvedef.EventValveFault, data); err != nil {
 		t.Fatalf("Emit(ValveFault) = %v", err)
 	}
 	got := log.all()
 	if len(got) != 1 || got[0].endpoint != 4 || got[0].event != valvedef.EventValveFault || got[0].cluster != valve.ClusterID {
 		t.Errorf("emitted %+v, want one ValveFault of the valve cluster on endpoint 4", got)
 	}
-	if err := srv.Emit(4, valvedef.EventValveStateChanged, nil); !errors.Is(err, spec.ErrNotEmitted) {
+	if err := srv.EmitEvent(valvedef.EventValveStateChanged, nil); !errors.Is(err, spec.ErrNotEmitted) {
 		t.Errorf("Emit(ValveStateChanged) = %v, want ErrNotEmitted", err)
 	}
 
@@ -270,19 +271,18 @@ func TestOpenReadsTheTagMapsDurations(t *testing.T) {
 	}
 }
 
-// TestHostOwnedDataVersion: a host's tracker is the one the server
-// advances.
-func TestHostOwnedDataVersion(t *testing.T) {
+// TestCommandAdvancesTheDataVersion: a Close advances the server's own
+// data version.
+func TestCommandAdvancesTheDataVersion(t *testing.T) {
 	t.Parallel()
 
-	dv := &cluster.DataVersionTracker{}
-	srv := valve.NewServer(valve.Config{Source: fullyObservedHost(), DataVersion: dv})
-	before := dv.Current()
+	srv := valve.NewServer(valve.Config{Source: fullyObservedHost()})
+	before := srv.MatterDataVersion()
 	if _, err := srv.MatterInvoke(context.Background(), valve.CmdClose, nil); err != nil {
 		t.Fatal(err)
 	}
-	if dv.Current() == before || srv.MatterDataVersion() != dv.Current() {
-		t.Errorf("host tracker %d (was %d), server %d", dv.Current(), before, srv.MatterDataVersion())
+	if srv.MatterDataVersion() == before {
+		t.Errorf("server version %d (was %d)", srv.MatterDataVersion(), before)
 	}
 }
 

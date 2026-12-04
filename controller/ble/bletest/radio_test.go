@@ -22,7 +22,7 @@ import (
 // TestRadio: a peripheral's radio advertises only what the node gives, a
 // connection reaches the node's accept only while it serves, writes and
 // the subscription arrive in order, an indication completes once the
-// central received it, and the end of Serve drops every connection.
+// central received it, and the end of the service's Serve drops every connection.
 func TestRadio(t *testing.T) {
 	p := &bletest.Peripheral{Address: "aa", ATTMTU: 100}
 	r := p.Radio()
@@ -60,9 +60,13 @@ func TestRadio(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	events := make(chan string, 8)
 	var peer contract.BLEConnection
+	svc, err := r.RegisterService(context.Background(), []byte{9})
+	if err != nil {
+		t.Fatal(err)
+	}
 	served := make(chan error, 1)
 	go func() {
-		served <- r.Serve(ctx, []byte{9}, func(bc contract.BLEConnection) {
+		served <- svc.Serve(ctx, func(bc contract.BLEConnection) {
 			peer = bc
 			bc.OnWrite(func(v []byte) { events <- "write " + string(v) })
 			bc.OnSubscribe(func(mtu int) {
@@ -85,8 +89,8 @@ func TestRadio(t *testing.T) {
 			runtime.Gosched()
 		}
 	}
-	if err := r.Serve(context.Background(), nil, func(contract.BLEConnection) {}); !errors.Is(err, bletest.ErrServing) {
-		t.Fatalf("second Serve: %v", err)
+	if _, err := r.RegisterService(context.Background(), nil); !errors.Is(err, bletest.ErrServing) {
+		t.Fatalf("second RegisterService: %v", err)
 	}
 	conn, err := c.Connect(context.Background(), ble.Peripheral{Address: "aa"})
 	if err != nil {
@@ -299,5 +303,42 @@ func TestRadioHoldsAConnectUntilServed(t *testing.T) {
 	}
 	if _, err := c.Connect(ctx, at); !errors.Is(err, bletest.ErrNoService) {
 		t.Fatalf("connect after Serve returned: %v, want ErrNoService", err)
+	}
+}
+
+// TestRadioServesARegistrationOnce: a second Serve of a registration whose
+// Serve still runs returns [bletest.ErrServing], and the first one keeps
+// serving until its ctx ends.
+func TestRadioServesARegistrationOnce(t *testing.T) {
+	r := (&bletest.Peripheral{Address: "aa"}).Radio()
+	svc, err := r.RegisterService(context.Background(), []byte{9})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	served := make(chan error, 1)
+	go func() { served <- svc.Serve(ctx, func(contract.BLEConnection) {}) }()
+	waitCtx, waitCancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer waitCancel()
+	for {
+		if s, _ := r.Serving(); s {
+			break
+		}
+		select {
+		case <-waitCtx.Done():
+			t.Fatal("not serving")
+		default:
+			runtime.Gosched()
+		}
+	}
+	if err := svc.Serve(context.Background(), func(contract.BLEConnection) {}); !errors.Is(err, bletest.ErrServing) {
+		t.Fatalf("second Serve: %v", err)
+	}
+	if s, _ := r.Serving(); !s {
+		t.Fatal("the refused second Serve ended the first")
+	}
+	cancel()
+	if err := <-served; err != nil {
+		t.Fatalf("Serve: %v", err)
 	}
 }

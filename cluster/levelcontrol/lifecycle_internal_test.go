@@ -122,7 +122,7 @@ func (l *lcLevel) CurrentLevel() (uint8, bool) {
 func TestObserveLevelKeepsTheNewestReading(t *testing.T) {
 	src := &lcLevel{entered: make(chan struct{}), release: make(chan struct{})}
 	src.level.Store(10)
-	s := newServer(sourceOf(src), nil, featureMap)
+	s := newServer(sourceOf(src), featureMap)
 	var wg sync.WaitGroup
 	wg.Add(2)
 	go func() { defer wg.Done(); s.observeLevel(contract.OriginHostSet) }()
@@ -152,7 +152,7 @@ func TestObserveLevelKeepsTheNewestReading(t *testing.T) {
 func TestSupersededTransitionKeepsTheNewCoupling(t *testing.T) {
 	oo := &lcOnOff{}
 	oo.on.Store(true)
-	s := newServer(sourceOf(&lcLevel{entered: make(chan struct{}), release: make(chan struct{})}), nil, featureMap)
+	s := newServer(sourceOf(&lcLevel{entered: make(chan struct{}), release: make(chan struct{})}), featureMap)
 	s.onOff = oo
 	old := s.nextCoupling()
 	if _, err := s.couple(context.Background(), old, true, 0, 0); err != nil {

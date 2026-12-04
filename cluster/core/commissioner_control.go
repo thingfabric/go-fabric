@@ -15,7 +15,6 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/clock"
-	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	commctrldef "thingfabric.dev/go-fabric/cluster/spec/commissionercontrol"
 	"thingfabric.dev/go-fabric/im"
@@ -181,7 +180,6 @@ type CommissionerControl struct {
 
 	cfg  CommissionerControlConfig
 	log  *slog.Logger
-	dv   cluster.DataVersionTracker
 	rand io.Reader
 	now  func() time.Time
 
@@ -225,9 +223,8 @@ func NewCommissionerControl(cfg CommissionerControlConfig) (*CommissionerControl
 	srv, err := spec.NewServer(commctrldef.Definition, spec.Options{
 		Commands: []uint32{commctrldef.CmdRequestCommissioningApproval, commctrldef.CmdCommissionNode},
 	}, spec.ServerConfig{
-		Handlers:    handlers,
-		DataVersion: &c.dv, //nolint:staticcheck // the deprecated tracker is passed on for its window (decision 165)
-		Initial:     map[uint32]any{commctrldef.AttrSupportedDeviceCategories: cfg.SupportedDeviceCategories},
+		Handlers: handlers,
+		Initial:  map[uint32]any{commctrldef.AttrSupportedDeviceCategories: cfg.SupportedDeviceCategories},
 	})
 	if err != nil {
 		return nil, fmt.Errorf("core: CommissionerControl: %w", err)

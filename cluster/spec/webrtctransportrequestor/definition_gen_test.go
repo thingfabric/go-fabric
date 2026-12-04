@@ -27,7 +27,7 @@ func TestDefinitionMatchesSnapshot(t *testing.T) {
 // against the definition and the datatype descriptors.
 func TestConstantsMatchTheDefinition(t *testing.T) {
 	t.Parallel()
-	spectest.CheckFeatures[Feature](t, Definition)
+	spectest.CheckFeatures[uint32](t, Definition)
 	spectest.CheckEnum[StreamUsageEnum](t, StreamUsageEnumDef, StreamUsageInternal, StreamUsageRecording, StreamUsageAnalysis, StreamUsageLiveView)
 	spectest.CheckEnum[WebRTCEndReasonEnum](t, WebRTCEndReasonEnumDef, WebRTCEndReasonIceFailed, WebRTCEndReasonIceTimeout, WebRTCEndReasonUserHangup, WebRTCEndReasonUserBusy, WebRTCEndReasonReplaced, WebRTCEndReasonNoUserMedia, WebRTCEndReasonInviteTimeout, WebRTCEndReasonAnsweredElsewhere, WebRTCEndReasonOutOfResources, WebRTCEndReasonMediaTimeout, WebRTCEndReasonLowPower, WebRTCEndReasonPrivacyMode, WebRTCEndReasonUnknownReason)
 }

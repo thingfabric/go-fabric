@@ -184,19 +184,16 @@ func TestTypedServer(t *testing.T) {
 	if err := s.OnWrite(func(context.Context, State, uint32) error { return nil }); err != nil {
 		t.Error(err)
 	}
-	bare := Wrap(struct{ contract.ClusterServer }{srv})    // no EmitEvent
-	_ = s.EmitWiredFaultChange(0, WiredFaultChangeEvent{}) // not in the empty definition's EventList: refused
-	_ = s.RecordWiredFaultChange(WiredFaultChangeEvent{})  // the same, through EmitEvent
+	bare := Wrap(struct{ contract.ClusterServer }{srv})   // no EmitEvent
+	_ = s.RecordWiredFaultChange(WiredFaultChangeEvent{}) // not in the empty definition's EventList: refused
 	if err := bare.RecordWiredFaultChange(WiredFaultChangeEvent{}); err != spec.ErrNoEvents {
 		t.Errorf("RecordWiredFaultChange on a server without EmitEvent: %v", err)
 	}
-	_ = s.EmitBatFaultChange(0, BatFaultChangeEvent{}) // not in the empty definition's EventList: refused
-	_ = s.RecordBatFaultChange(BatFaultChangeEvent{})  // the same, through EmitEvent
+	_ = s.RecordBatFaultChange(BatFaultChangeEvent{}) // not in the empty definition's EventList: refused
 	if err := bare.RecordBatFaultChange(BatFaultChangeEvent{}); err != spec.ErrNoEvents {
 		t.Errorf("RecordBatFaultChange on a server without EmitEvent: %v", err)
 	}
-	_ = s.EmitBatChargeFaultChange(0, BatChargeFaultChangeEvent{}) // not in the empty definition's EventList: refused
-	_ = s.RecordBatChargeFaultChange(BatChargeFaultChangeEvent{})  // the same, through EmitEvent
+	_ = s.RecordBatChargeFaultChange(BatChargeFaultChangeEvent{}) // not in the empty definition's EventList: refused
 	if err := bare.RecordBatChargeFaultChange(BatChargeFaultChangeEvent{}); err != spec.ErrNoEvents {
 		t.Errorf("RecordBatChargeFaultChange on a server without EmitEvent: %v", err)
 	}

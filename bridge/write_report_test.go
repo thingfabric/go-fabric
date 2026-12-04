@@ -35,7 +35,7 @@ func TestWrittenAttributeReachesASubscriber(t *testing.T) {
 		b := newReachabilityBridge(t, ep)
 
 		spy := &reachAttrReporterSpy{}
-		mgr := subscription.NewManager(subscription.Config{}, spy.report, nil)
+		mgr := newSpiedManager(subscription.Config{}, spy.report, nil)
 		nodeLabel := im.ConcreteAttributePath{
 			Endpoint: 7, Cluster: core.BridgedDeviceBasicInformationClusterID, Attribute: 0x0005,
 			HasEndpoint: true, HasCluster: true, HasAttribute: true,
@@ -46,7 +46,7 @@ func TestWrittenAttributeReachesASubscriber(t *testing.T) {
 		}); err != nil {
 			t.Fatal(err)
 		}
-		b.AttachSubscriptionManager(mgr)
+		attachSpied(b, mgr)
 
 		failed := nodeLabel
 		failed.Attribute = 0x0006
@@ -89,7 +89,7 @@ func TestUnchangedWrittenAttributeIsNotReported(t *testing.T) {
 		ep := &endpointpkg.Endpoint{ID: 7, DeviceType: 0x010A, SourceKey: endpointpkg.StringKey("u"), Scope: "s", DeviceAddress: "d", Source: labelSource{labels}}
 		b := newReachabilityBridge(t, ep)
 		spy := &reachAttrReporterSpy{}
-		mgr := subscription.NewManager(subscription.Config{}, spy.report, nil)
+		mgr := newSpiedManager(subscription.Config{}, spy.report, nil)
 		labelList := im.ConcreteAttributePath{
 			Endpoint: 7, Cluster: userlabeldef.ClusterID, Attribute: userlabeldef.AttrLabelList,
 			HasEndpoint: true, HasCluster: true, HasAttribute: true,
@@ -100,7 +100,7 @@ func TestUnchangedWrittenAttributeIsNotReported(t *testing.T) {
 		}); err != nil {
 			t.Fatal(err)
 		}
-		b.AttachSubscriptionManager(mgr)
+		attachSpied(b, mgr)
 		d := endpointpkg.NewTopologyDispatcher(b.topology)
 
 		now := time.Now()
@@ -197,7 +197,7 @@ func TestCommandChangedAttributeReachesASubscriber(t *testing.T) {
 		ep := &endpointpkg.Endpoint{ID: 7, DeviceType: 0x010A, SourceKey: endpointpkg.StringKey("i"), Scope: "s", DeviceAddress: "d"}
 		b := newReachabilityBridge(t, ep)
 		spy := &reachAttrReporterSpy{}
-		mgr := subscription.NewManager(subscription.Config{}, spy.report, nil)
+		mgr := newSpiedManager(subscription.Config{}, spy.report, nil)
 		breadcrumb := im.ConcreteAttributePath{Endpoint: 0, Cluster: 0x0030, Attribute: 0x0000, HasEndpoint: true, HasCluster: true, HasAttribute: true}
 		regulatory := breadcrumb
 		regulatory.Attribute = 0x0002
@@ -207,7 +207,7 @@ func TestCommandChangedAttributeReachesASubscriber(t *testing.T) {
 		}); err != nil {
 			t.Fatal(err)
 		}
-		b.AttachSubscriptionManager(mgr)
+		attachSpied(b, mgr)
 
 		d := &invokeChangeDispatcher{}
 		req := im.InvokeRequest{Invokes: []im.CommandInvocation{{
@@ -584,20 +584,17 @@ func TestWrittenAttributeIsNotReportedBeforeTheWriteAdvances(t *testing.T) {
 	})
 }
 
-// reportViewHidden shadows the embedded server's OnAttributeReport in
-// [noReportViewServer] with a method of another signature, so the wrapper
-// is a server with a change view and no report view.
-type reportViewHidden struct{}
-
-func (reportViewHidden) OnAttributeReport() {}
-
 // noReportViewServer is a generated server seen without its report view
 // ([contract.AttributeReportNotifier]): its changes, a write's own
 // included, reach the bridge through OnAttributeChange alone.
 type noReportViewServer struct {
 	*spec.Server
-	reportViewHidden
 }
+
+// OnAttributeReport shadows the embedded server's with a method of another
+// signature, so the wrapper is a server with a change view and no report
+// view.
+func (noReportViewServer) OnAttributeReport() {}
 
 // TestWrittenAttributeOfAServerWithoutReportViewWaitsForTheAdvance
 // (F-db021da0-59): the sibling of

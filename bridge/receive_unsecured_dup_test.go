@@ -94,7 +94,7 @@ func TestResetPaseFailures_KeepsUnsecuredWindows(t *testing.T) {
 		if _, dup, _ := b.decryptIfNeeded(&h, body); !dup {
 			t.Fatal("retransmit counter=7 should be duplicate before reset")
 		}
-		b.AttachPaseHandler(nil)
+		b.attachPaseHandler(nil)
 		if _, dup, _ := b.decryptIfNeeded(&h, body); !dup {
 			t.Fatal("counter=7 should stay a duplicate across the window-boundary reset")
 		}

@@ -27,7 +27,7 @@ func TestDefinitionMatchesSnapshot(t *testing.T) {
 // against the definition and the datatype descriptors.
 func TestConstantsMatchTheDefinition(t *testing.T) {
 	t.Parallel()
-	spectest.CheckFeatures[Feature](t, Definition)
+	spectest.CheckFeatures[uint32](t, Definition)
 	spectest.CheckEnum[ApplicationStatusEnum](t, ApplicationStatusEnumDef, ApplicationStatusStopped, ApplicationStatusActiveVisibleFocus, ApplicationStatusActiveHidden, ApplicationStatusActiveVisibleNotFocus)
 }
 

@@ -52,12 +52,6 @@ const (
 	CmdRemoveClientCertificate          uint32 = 0x0E // request → status, M
 )
 
-// Feature is a TlsCertificateManagement FeatureMap bit.
-//
-// Deprecated: the TlsCertificateManagement cluster has no features, so no value has this
-// type and nothing takes one. No replacement. Removable in v0.28.0.
-type Feature uint32
-
 // TLSCertStruct is the TLSCertStruct struct.
 type TLSCertStruct struct {
 	Caid        uint16  // 0: TLSCAID, M, 0 to 65534

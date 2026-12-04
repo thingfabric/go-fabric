@@ -31,7 +31,7 @@ func TestSigma3RecordsACompletedHandshakeOnlyWhenOneCompleted(t *testing.T) {
 				r := newUnsecuredRig(t)
 				ring := diagevent.NewRing(16)
 				r.b.AttachDiagnosticEvents(ring)
-				r.b.AttachCaseHandler(tc.handler)
+				r.b.attachCaseHandler(tc.handler)
 				hdr, proto := r.request(mrp.SCOpcodeSigma1, 0x5009)
 				if err := r.b.dispatchSecureChannel(r.peer.LocalAddr(), hdr, proto, []byte{0x15, 0x18}); err != nil {
 					t.Fatalf("Sigma1: %v", err)

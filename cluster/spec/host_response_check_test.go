@@ -15,8 +15,7 @@ import (
 // TestHostHandlerResponseCheckedEverywhere: the same host handler, whose
 // response leaves out a field the request makes mandatory, answers
 // FAILURE on the generated server (Handle), on a self-held server over a
-// Server (SelfHeld, InvokeHeld), on one over Hooks and through
-// HostHandlers called directly, once the dispatcher holds the response
+// Server (SelfHeld, InvokeHeld) and through HostHandlers called directly, once the dispatcher holds the response
 // to the definition (spec.CheckResponse, decision 339 with H-2); a direct
 // call is a local one and is not judged; a correct response passes on
 // each (R2-P5-apispec-06).
@@ -55,13 +54,8 @@ func TestHostHandlerResponseCheckedEverywhere(t *testing.T) {
 	if err := held.Handle(1, host); err != nil {
 		t.Fatal(err)
 	}
-	var hooks spec.Hooks
 	inst, err := spec.New(def, spec.Options{})
 	if err != nil {
-		t.Fatal(err)
-	}
-	hooks.Init(inst)
-	if err := hooks.Handle(1, host); err != nil {
 		t.Fatal(err)
 	}
 	var direct spec.HostHandlers
@@ -71,10 +65,6 @@ func TestHostHandlerResponseCheckedEverywhere(t *testing.T) {
 	paths := map[string]func(ctx context.Context, req any) (any, error){
 		"generated": func(ctx context.Context, req any) (any, error) { return generated.MatterInvoke(ctx, 1, req) },
 		"SelfHeld":  func(ctx context.Context, req any) (any, error) { return spec.InvokeHeld(ctx, &held, 1, req) },
-		"Hooks": func(ctx context.Context, req any) (any, error) {
-			r, _, err := hooks.Invoke(ctx, 1, req)
-			return r, err
-		},
 		"HostHandlers": func(ctx context.Context, req any) (any, error) {
 			r, _, err := direct.Invoke(ctx, 1, req)
 			return r, err

@@ -532,7 +532,7 @@ func TestPumpOverTheWire(t *testing.T) {
 			t.Errorf("MaxSpeed TLV type 0x%02X value %d, want a one-byte unsigned 0", data.El.Type, data.El.Uint)
 		}
 		// The host raises DryRunning; it reads back as an empty structure.
-		if err := srv.Emit(srv.Endpoint(), matterpump.EventDryRunning, nil); err != nil {
+		if err := srv.EmitEvent(matterpump.EventDryRunning, nil); err != nil {
 			t.Fatal(err)
 		}
 		events := h.readEvents(ep, matterpump.ClusterID)

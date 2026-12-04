@@ -4,7 +4,7 @@
 package operational
 
 // A port of matter.js packages/protocol/test/session/SessionManagerTest.ts
-// :1128-1235 at db91886c, describe "peer loss by registration order", on the
+// :1128-1240 at db91886c, describe "peer loss by registration order", on the
 // device side's session table. matter.js's handlePeerShutdown(peer, keep)
 // and sessionsRegisteredSince(session) have no device-side subject (the
 // device never shuts a peer down by a session it keeps); their cases run by
@@ -12,10 +12,19 @@ package operational
 // position as the cutoff, the cutoff handlePeerShutdown derives
 // (SessionManager.ts:733-734). The controller's port is
 // client/exchange:TestSessionManagerPeerLossByRegistrationOrder.
+//
+// :1208, "keeps the sessions created at or after a deprecated timestamp
+// given to peer shutdown", is not ported: the module does not offer
+// matter.js's deprecated asOf form
+// (packages/protocol/src/peer/PeerLossContext.ts:42-48 at db91886c;
+// matter.js still implements it, SessionManager.ts:832-834). See
+// notes/parity/by_design.md.
 
 import (
 	"testing"
 	"time"
+
+	"thingfabric.dev/go-fabric/clock"
 )
 
 const registrationPeer uint64 = 0x1234
@@ -77,19 +86,6 @@ func TestSessionManagerPeerLossByRegistrationOrder(t *testing.T) {
 		}
 		if !sessionManagerClosing(m, 0x0100) || registeredDuringLoss == nil || sessionManagerClosing(m, 0x0200) {
 			t.Fatalf("lost %v; registered during the loss %v", sessionManagerClosing(m, 0x0100), registeredDuringLoss)
-		}
-	})
-	t.Run("keeps the sessions created at or after a deprecated timestamp given to peer shutdown", func(t *testing.T) {
-		t.Parallel()
-		m, clk := newEstablishingManager(t)
-		sessionManagerOpen(t, m, 0x0100, registrationPeer, 0x0100, false)
-		clk.Advance(time.Second)
-		kept := sessionManagerOpen(t, m, 0x0200, registrationPeer, 0x0200, false)
-		if n := m.ClosePeerLost(sessionManagerFabric, registrationPeer, kept.CreatedAt()); n != 1 {
-			t.Fatalf("closed %d, want 1", n)
-		}
-		if !sessionManagerClosing(m, 0x0100) || sessionManagerClosing(m, 0x0200) {
-			t.Fatalf("closed: older %v kept %v", sessionManagerClosing(m, 0x0100), sessionManagerClosing(m, 0x0200))
 		}
 	})
 	t.Run("returns the sessions of the peer registered at or after a session", func(t *testing.T) {
@@ -178,7 +174,7 @@ func TestRegistrationAtEveryKeyedInsert(t *testing.T) {
 		t.Fatal(err)
 	}
 	sigmaID := sessionManagerOpen(t, m, 0x0300, registrationPeer, 0x0300, false)
-	paseID, err := m.OpenFromPaseWithID(0x0400, 0, 0, 0x11, []byte{2})
+	paseID, err := m.openFromPase(0x0400, nil, 0, 0, 0x11, []byte{2})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -195,5 +191,26 @@ func TestRegistrationAtEveryKeyedInsert(t *testing.T) {
 	}
 	if sigma.registration != 0 || sigmaID.registration != 2 {
 		t.Fatal("a position moved on removal")
+	}
+}
+
+// TestCreatedAtMonotonic pins the accessor: the clock's monotonic reading
+// at install, which a wall-clock step does not move back.
+func TestCreatedAtMonotonic(t *testing.T) {
+	t.Parallel()
+	m, clk := newEstablishingManager(t)
+	first := sessionManagerOpen(t, m, 0x0100, registrationPeer, 0x0100, false)
+	if got, want := first.CreatedAtMonotonic(), clock.MonotonicOf(clk); got != want {
+		t.Fatalf("first: %v, want %v", got, want)
+	}
+	clk.StepWall(-time.Hour)
+	clk.Advance(time.Second)
+	second := sessionManagerOpen(t, m, 0x0200, registrationPeer, 0x0200, false)
+	if got, want := second.CreatedAtMonotonic(), clock.MonotonicOf(clk); got != want {
+		t.Fatalf("second: %v, want %v", got, want)
+	}
+	if !second.CreatedAt().Before(first.CreatedAt()) || second.CreatedAtMonotonic() <= first.CreatedAtMonotonic() {
+		t.Fatalf("wall %v → %v, monotonic %v → %v", first.CreatedAt(), second.CreatedAt(),
+			first.CreatedAtMonotonic(), second.CreatedAtMonotonic())
 	}
 }

@@ -13,7 +13,6 @@ import (
 	"thingfabric.dev/go-fabric/internal/deepcopy"
 
 	"thingfabric.dev/go-fabric/clock"
-	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	evse "thingfabric.dev/go-fabric/cluster/spec/energyevse"
 	"thingfabric.dev/go-fabric/contract"
@@ -164,13 +163,6 @@ type EvseConfig struct {
 	// Clock is the wall clock the epoch-s times are read from and the
 	// enable timer runs on. Nil is [clock.System].
 	Clock clock.Clock
-	// DataVersion is an optional host-owned tracker.
-	//
-	// Deprecated: a host-owned tracker adds nothing — the wire carries the
-	// endpoint's DataVersion for the cluster, or the server's own where it
-	// serves one (decision 165, F-db021da0-46); leave it nil. Removable in
-	// v0.25.0.
-	DataVersion *cluster.DataVersionTracker
 }
 
 // evseSession is EvseSession (EvseDelegate.cpp:1747-1846).
@@ -190,12 +182,10 @@ type EvseServer struct {
 	// write veto over srv (evse_typed.go).
 	spec.SelfHeld
 
-	srv     *spec.Server
-	version *cluster.DataVersionTracker
-	own     cluster.DataVersionTracker
-	host    EvseHost
-	now     func() time.Time
-	clock   clock.Clock // the enable timer's clock
+	srv   *spec.Server
+	host  EvseHost
+	now   func() time.Time
+	clock clock.Clock // the enable timer's clock
 
 	// mu serialises the state machine, as chip's single-threaded stack
 	// does. pending holds the changes to report once it is released.
@@ -260,11 +250,8 @@ func NewEnergyEvse(cfg EvseConfig) (*EvseServer, error) {
 	if cfg.StartDiagnostics {
 		opts.Commands = append(opts.Commands, evse.CmdStartDiagnostics)
 	}
-	s := &EvseServer{host: cfg.Host, clock: clock.Or(cfg.Clock), version: cfg.DataVersion, nominalVoltage: evseDefaultMainsVoltage}
+	s := &EvseServer{host: cfg.Host, clock: clock.Or(cfg.Clock), nominalVoltage: evseDefaultMainsVoltage}
 	s.now = s.clock.Now
-	if s.version == nil {
-		s.version = &s.own
-	}
 	handlers := map[uint32]spec.CommandHandler{
 		evse.CmdDisable:           s.disable,
 		evse.CmdEnableCharging:    s.enableCharging,
@@ -274,7 +261,7 @@ func NewEnergyEvse(cfg EvseConfig) (*EvseServer, error) {
 		evse.CmdGetTargets:        s.getTargets,
 		evse.CmdClearTargets:      s.clearTargets,
 	}
-	srv, err := spec.NewServer(evse.Definition, opts, spec.ServerConfig{Handlers: handlers, DataVersion: s.version, Sink: s}) //nolint:staticcheck // the deprecated tracker is passed on for its window (decision 165)
+	srv, err := spec.NewServer(evse.Definition, opts, spec.ServerConfig{Handlers: handlers, Sink: s})
 	if err != nil {
 		return nil, fmt.Errorf("energy: %w", err)
 	}
@@ -402,8 +389,18 @@ func (s *EvseServer) forceLocked(attrID uint32, v any) {
 	old, _ := s.srv.Value(attrID)
 	_ = s.srv.Set(attrID, v)
 	if now, _ := s.srv.Value(attrID); now == old {
-		s.version.Bump()
-		s.srv.AttributeChanges.Notify(attrID)
+		s.markUnchanged(attrID)
+	}
+}
+
+// markUnchanged reports attrID although its value did not change, as the
+// replacements of the removed direct notification do: a quieter ("Q")
+// attribute through its throttle ([spec.Server.MarkQuietChanged]), any
+// other at once ([spec.Server.MarkChanged]); each advances the data
+// version.
+func (s *EvseServer) markUnchanged(attrID uint32) {
+	if err := s.srv.MarkQuietChanged(attrID); errors.Is(err, spec.ErrNotReportable) {
+		_ = s.srv.MarkChanged(attrID)
 	}
 }
 

@@ -102,7 +102,7 @@ func pendingCSRAfter(t *testing.T, root *node.RootClusters, expire bool) uint8 {
 			t.Fatalf("CommissioningComplete = %#v, want ErrorCode OK", raw)
 		}
 	}
-	if err := root.GeneralCommissioning.ArmOnPaseEstablished(ctx); err != nil { //nolint:staticcheck // the deprecated unnamed arm, kept for its window
+	if err := root.GeneralCommissioning.ArmOnPaseSession(ctx, 0); err != nil { // session 0: the unnamed arm
 		t.Fatalf("the PASE arm: %v", err)
 	}
 	// AddNOC checks the trusted root before the CSR (matter.js's order):

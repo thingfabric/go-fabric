@@ -75,8 +75,8 @@ func TestEmitRefusesEveryEvent(t *testing.T) {
 	t.Parallel()
 
 	srv := modeselect.NewServer(modeselect.Config{Source: coffeeSource()})
-	if err := srv.Emit(1, 0x00, nil); !errors.Is(err, spec.ErrNotEmitted) {
-		t.Errorf("Emit = %v, want ErrNotEmitted", err)
+	if err := srv.EmitEvent(0, nil); !errors.Is(err, spec.ErrNotEmitted) {
+		t.Errorf("EmitEvent = %v, want ErrNotEmitted", err)
 	}
 }
 

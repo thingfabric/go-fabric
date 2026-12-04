@@ -44,7 +44,7 @@ func TestSubscriptionTerminated_StartsTheFabricsReconnect(t *testing.T) {
 		inBubble(t, func(t *testing.T) {
 			nw := newTestNet()
 			b, adv, _, op2 := startedEventBridge(t, nw)
-			m := subscription.NewManager(subscription.Config{}, nil, nil)
+			m := subscription.NewManager(subscription.Config{}, nil)
 			b.AttachSubscriptionManager(m)
 			sub := subscribeOn(t, m, 2, 0xC2, 0x20)
 			b.rememberReportExchange(sub.ID, 0x20, 5)
@@ -61,7 +61,7 @@ func TestSubscriptionTerminated_StartsTheFabricsReconnect(t *testing.T) {
 		inBubble(t, func(t *testing.T) {
 			nw := newTestNet()
 			b, adv, op1, _ := startedEventBridge(t, nw)
-			m := subscription.NewManager(subscription.Config{}, nil, nil)
+			m := subscription.NewManager(subscription.Config{}, nil)
 			b.AttachSubscriptionManager(m)
 			sub := subscribeOn(t, m, 1, 0xC1, 0x10)
 			b.routing.subTargets.Store(sub.ID, subTarget{sessionID: 0x10, fabricIndex: 1})
@@ -80,7 +80,7 @@ func TestSubscriptionTerminated_StartsTheFabricsReconnect(t *testing.T) {
 		inBubble(t, func(t *testing.T) {
 			nw := newTestNet()
 			b, adv, _, _ := startedEventBridge(t, nw)
-			m := subscription.NewManager(subscription.Config{}, nil, nil)
+			m := subscription.NewManager(subscription.Config{}, nil)
 			b.AttachSubscriptionManager(m)
 			sub := subscribeOn(t, m, 1, 0xC1, 0x10)
 			if err := m.Release(sub.ID); err != nil {
@@ -98,7 +98,7 @@ func TestSubscriptionTerminated_StartsTheFabricsReconnect(t *testing.T) {
 		inBubble(t, func(t *testing.T) {
 			nw := newTestNet()
 			b, adv, _, _ := startedEventBridge(t, nw)
-			m := subscription.NewManager(subscription.Config{}, nil, nil)
+			m := subscription.NewManager(subscription.Config{}, nil)
 			b.AttachSubscriptionManager(m)
 			subscribeOn(t, m, 2, 0xC2, 0x20)
 			b.WithdrawFabric(t.Context(), 2, [8]byte{0x02}, 0x22)

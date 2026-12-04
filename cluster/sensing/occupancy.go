@@ -14,7 +14,6 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/clock"
-	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	occdef "thingfabric.dev/go-fabric/cluster/spec/occupancysensing"
 	"thingfabric.dev/go-fabric/contract"
@@ -59,13 +58,6 @@ type OccupancyConfig struct {
 	// Clock is the device's clock: the hold timer; nil is the system
 	// clock.
 	Clock clock.Clock
-	// DataVersion is an optional host-owned tracker.
-	//
-	// Deprecated: a host-owned tracker adds nothing — the wire carries the
-	// endpoint's DataVersion for the cluster, or the server's own where it
-	// serves one (decision 165, F-db021da0-46); leave it nil. Removable in
-	// v0.25.0.
-	DataVersion *cluster.DataVersionTracker
 }
 
 // Occupancy implements [contract.ClusterServer] for OccupancySensing: the
@@ -219,7 +211,7 @@ func NewOccupancy(cfg OccupancyConfig) (*Occupancy, error) {
 	}
 	o := &Occupancy{clock: clock.Or(cfg.Clock), event: cfg.Features&occdef.FeatureOccupancyEvent != 0}
 	srv, err := spec.NewServer(occdef.Definition, opts, spec.ServerConfig{
-		DataVersion: cfg.DataVersion, Source: occSource{o}, Sink: occSink{o}, //nolint:staticcheck // the deprecated tracker is passed on for its window (decision 165)
+		Source: occSource{o}, Sink: occSink{o},
 	})
 	if err != nil {
 		return nil, fmt.Errorf("sensing: OccupancySensing: %w", err)

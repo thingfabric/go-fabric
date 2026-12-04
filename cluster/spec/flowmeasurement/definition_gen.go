@@ -30,12 +30,6 @@ const (
 	AttrTolerance        uint32 = 0x0003 // uint16, O, R V, F
 )
 
-// Feature is a FlowMeasurement FeatureMap bit.
-//
-// Deprecated: the FlowMeasurement cluster has no features, so no value has this
-// type and nothing takes one. No replacement. Removable in v0.28.0.
-type Feature uint32
-
 // Definition is the FlowMeasurement cluster definition.
 var Definition = &spec.Cluster{
 	ID: ClusterID, Name: Name, Revision: Revision,

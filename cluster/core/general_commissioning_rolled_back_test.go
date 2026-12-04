@@ -16,7 +16,8 @@ import (
 )
 
 // TestGencomm_FailSafeRolledBackHook pins the session owner's hook
-// (SetOnFailSafeRolledBack, the bridge's): it runs wherever the fail-safe
+// (the session closer, SetFailSafeSessionCloser, the bridge's; here one
+// that names no session): it runs wherever the fail-safe
 // expires without a CommissioningComplete — the timer, ArmFailSafe with
 // expiry 0, ExpireFailSafe — after the host's hook and without one, and not
 // when the commissioning completes or nothing was armed. matter.js runs
@@ -48,9 +49,9 @@ func TestGencomm_FailSafeRolledBackHook(t *testing.T) {
 			r.mu.Unlock()
 		}
 		if withHost {
-			r.gc.SetOnFailSafeExpired(func(context.Context, uint8) { note("host") })
+			r.gc.SetOnFailSafeExpiredForTest(func(context.Context, uint8) { note("host") })
 		}
-		r.gc.SetOnFailSafeRolledBack(func(context.Context) { note("owner") })
+		r.gc.SetFailSafeSessionCloser(closeNamingNone(func(context.Context) { note("owner") }))
 		return r
 	}
 	hooks := func(r *rig) []string {
@@ -124,7 +125,7 @@ func TestGencomm_FailSafeRolledBackHook(t *testing.T) {
 		t.Parallel()
 		synctest.Test(t, func(t *testing.T) {
 			r := newRig(t, true)
-			r.gc.SetOnFailSafeRolledBack(nil)
+			r.gc.SetFailSafeSessionCloser(closeNamingNone(nil))
 			arm(t, r, 60)
 			r.gc.ExpireFailSafe(context.Background())
 			synctest.Wait()
@@ -133,4 +134,17 @@ func TestGencomm_FailSafeRolledBackHook(t *testing.T) {
 			}
 		})
 	})
+}
+
+// closeNamingNone is a session closer that closes the PASE sessions without
+// naming them: fn runs and no session id is returned, so an arm on a
+// named session is never refused by it, an unnamed one by every close.
+func closeNamingNone(fn func(context.Context)) func(context.Context) []uint16 {
+	if fn == nil {
+		return nil
+	}
+	return func(ctx context.Context) []uint16 {
+		fn(ctx)
+		return nil
+	}
 }

@@ -201,7 +201,7 @@ func (s *Server) OnChangedAsync(fn func(state State, change contract.Change)) (u
 }
 
 // OnWrite installs fn as the host's veto of a controller's write
-// (spec.ServerConfig.BeforeWrite): next is the state with the written
+// (spec.Server.SetBeforeWrite): next is the state with the written
 // value in place, attrID the attribute written. It runs behind the
 // server's own rules and its comparison with the held value, so a
 // write of the held value never reaches it. An error refuses the
@@ -286,95 +286,51 @@ func (s *Server) HandleCancelRequest(fn func(ctx context.Context, req CancelRequ
 }
 
 // RecordPowerAdjustStart records the PowerAdjustStart event on the endpoint the server is mounted
-// on, through its EmitEvent (spec.Server.EmitEvent):
+// on, through its EmitEvent (spec.EventEmitting):
 // spec.ErrNotMounted before the server knows its endpoint,
 // spec.ErrNoEvents for a server without EmitEvent.
 func (s *Server) RecordPowerAdjustStart(data PowerAdjustStartEvent) error {
-	em, ok := s.Underlying().(interface {
-		EmitEvent(eventID uint32, data any) error
-	})
+	em, ok := s.Underlying().(spec.EventEmitting)
 	if !ok {
 		return spec.ErrNoEvents
 	}
 	return em.EmitEvent(EventPowerAdjustStart, data)
 }
 
-// EmitPowerAdjustStart emits the PowerAdjustStart event on endpoint through the server's Emit;
-// spec.ErrNoEvents for a server without one.
-//
-// Deprecated: use RecordPowerAdjustStart, which emits on the endpoint the server is
-// mounted on instead of one its caller names. Removable in v0.25.0.
-func (s *Server) EmitPowerAdjustStart(endpoint uint16, data PowerAdjustStartEvent) error {
-	return spec.EmitOn(s.Underlying(), endpoint, EventPowerAdjustStart, data) //nolint:staticcheck // the deprecated typed emit keeps its behaviour
-}
-
 // RecordPowerAdjustEnd records the PowerAdjustEnd event on the endpoint the server is mounted
-// on, through its EmitEvent (spec.Server.EmitEvent):
+// on, through its EmitEvent (spec.EventEmitting):
 // spec.ErrNotMounted before the server knows its endpoint,
 // spec.ErrNoEvents for a server without EmitEvent.
 func (s *Server) RecordPowerAdjustEnd(data PowerAdjustEndEvent) error {
-	em, ok := s.Underlying().(interface {
-		EmitEvent(eventID uint32, data any) error
-	})
+	em, ok := s.Underlying().(spec.EventEmitting)
 	if !ok {
 		return spec.ErrNoEvents
 	}
 	return em.EmitEvent(EventPowerAdjustEnd, data)
 }
 
-// EmitPowerAdjustEnd emits the PowerAdjustEnd event on endpoint through the server's Emit;
-// spec.ErrNoEvents for a server without one.
-//
-// Deprecated: use RecordPowerAdjustEnd, which emits on the endpoint the server is
-// mounted on instead of one its caller names. Removable in v0.25.0.
-func (s *Server) EmitPowerAdjustEnd(endpoint uint16, data PowerAdjustEndEvent) error {
-	return spec.EmitOn(s.Underlying(), endpoint, EventPowerAdjustEnd, data) //nolint:staticcheck // the deprecated typed emit keeps its behaviour
-}
-
 // RecordPaused records the Paused event on the endpoint the server is mounted
-// on, through its EmitEvent (spec.Server.EmitEvent):
+// on, through its EmitEvent (spec.EventEmitting):
 // spec.ErrNotMounted before the server knows its endpoint,
 // spec.ErrNoEvents for a server without EmitEvent.
 func (s *Server) RecordPaused(data PausedEvent) error {
-	em, ok := s.Underlying().(interface {
-		EmitEvent(eventID uint32, data any) error
-	})
+	em, ok := s.Underlying().(spec.EventEmitting)
 	if !ok {
 		return spec.ErrNoEvents
 	}
 	return em.EmitEvent(EventPaused, data)
 }
 
-// EmitPaused emits the Paused event on endpoint through the server's Emit;
-// spec.ErrNoEvents for a server without one.
-//
-// Deprecated: use RecordPaused, which emits on the endpoint the server is
-// mounted on instead of one its caller names. Removable in v0.25.0.
-func (s *Server) EmitPaused(endpoint uint16, data PausedEvent) error {
-	return spec.EmitOn(s.Underlying(), endpoint, EventPaused, data) //nolint:staticcheck // the deprecated typed emit keeps its behaviour
-}
-
 // RecordResumed records the Resumed event on the endpoint the server is mounted
-// on, through its EmitEvent (spec.Server.EmitEvent):
+// on, through its EmitEvent (spec.EventEmitting):
 // spec.ErrNotMounted before the server knows its endpoint,
 // spec.ErrNoEvents for a server without EmitEvent.
 func (s *Server) RecordResumed(data ResumedEvent) error {
-	em, ok := s.Underlying().(interface {
-		EmitEvent(eventID uint32, data any) error
-	})
+	em, ok := s.Underlying().(spec.EventEmitting)
 	if !ok {
 		return spec.ErrNoEvents
 	}
 	return em.EmitEvent(EventResumed, data)
-}
-
-// EmitResumed emits the Resumed event on endpoint through the server's Emit;
-// spec.ErrNoEvents for a server without one.
-//
-// Deprecated: use RecordResumed, which emits on the endpoint the server is
-// mounted on instead of one its caller names. Removable in v0.25.0.
-func (s *Server) EmitResumed(endpoint uint16, data ResumedEvent) error {
-	return spec.EmitOn(s.Underlying(), endpoint, EventResumed, data) //nolint:staticcheck // the deprecated typed emit keeps its behaviour
 }
 
 // Host is the DeviceEnergyManagement kit server's host methods: the ones Set, Get and

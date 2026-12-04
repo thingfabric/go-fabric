@@ -57,7 +57,7 @@ func TestSubscribeClosedBeforeItsTargetLeavesNoTarget(t *testing.T) {
 			fabric:  map[uint16]uint8{sess: 1},
 			subject: map[uint16]uint64{sess: peerNode},
 		})
-		mgr := subscription.NewManager(subscription.Config{}, nil, nil)
+		mgr := subscription.NewManager(subscription.Config{}, nil)
 		b.AttachSubscriptionManager(mgr)
 		closeSessionOnFirstAdd(mgr)
 

@@ -53,7 +53,6 @@ func TestACLWriteRejectsInvalidTargetIDs(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			ac := newAccessControl(t)
-			ac.SetCurrentFabric(1)
 			err := writeACL(ac, []core.AccessControlEntryStruct{{
 				Privilege:   5, // Administer
 				AuthMode:    2, // CASE

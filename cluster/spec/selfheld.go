@@ -128,7 +128,7 @@ func (e *Events) SetEmitter(emitter contract.EventEmitter) {
 // Emit emits eventID with data on endpoint at the priority inst's
 // definition gives it. An event outside inst's EventList is an error
 // ([ErrNotEmitted]); without an emitter the event is dropped, as
-// [Server.Emit] drops it.
+// [SelfHeld.Emit] drops it.
 func (e *Events) Emit(inst *Instance, endpoint uint16, eventID uint32, data any) error {
 	if !inst.Emits(eventID) {
 		return fmt.Errorf("%w: %s event 0x%02X", ErrNotEmitted, inst.def.Name, eventID)
@@ -143,7 +143,7 @@ func (e *Events) Emit(inst *Instance, endpoint uint16, eventID uint32, data any)
 }
 
 // WriteVeto is a self-held server's write veto ([BeforeWriteSetter]):
-// the host's hook [ServerConfig.BeforeWrite] is on the generated server.
+// the host's hook [Server.SetBeforeWrite] is on the generated server.
 // The server's own rules are its own code, in front of its comparison
 // with the held value; the veto is consulted behind it.
 type WriteVeto struct {
@@ -205,13 +205,15 @@ func (h *SelfHeld) Handle(cmdID uint32, fn CommandHandler) error {
 	return h.host.Register(h.srv.Instance, cmdID, fn)
 }
 
-// Emit implements [EventEmitting] ([Server.Emit]).
+// Emit emits eventID on endpoint with the priority the definition gives
+// it; an event outside EventList is an error ([ErrNotEmitted]), and
+// without an emitter the event is dropped.
 func (h *SelfHeld) Emit(endpoint uint16, eventID uint32, data any) error {
-	return h.srv.Emit(endpoint, eventID, data) //nolint:staticcheck // EventEmitting's implementation for the deprecated EmitOn
+	return h.srv.emitOn(endpoint, eventID, data)
 }
 
-// EmitEvent emits eventID with data on the endpoint the store is mounted
-// on ([Server.EmitEvent]).
+// EmitEvent implements [EventEmitting]: eventID with data on the endpoint
+// the store is mounted on ([Server.EmitEvent]).
 func (h *SelfHeld) EmitEvent(eventID uint32, data any) error { return h.srv.EmitEvent(eventID, data) }
 
 // SetEndpoint implements [contract.EndpointReceiver] by handing the

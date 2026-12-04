@@ -44,8 +44,6 @@ type AppLauncherConfig struct {
 	Attributes []uint32
 	// Initial is the state the server starts with.
 	Initial AppLauncherState
-	// DataVersion is an optional host-owned tracker.
-	DataVersion dataVersion
 }
 
 // AppLauncherServer is an ApplicationLauncher (0x050C) server.
@@ -72,7 +70,7 @@ func NewAppLauncher(cfg AppLauncherConfig) (*AppLauncherServer, error) {
 		return port.HideApp(ctx, st, req)
 	})
 	srv, err := newServer(launcherdef.Definition, spec.Options{Features: uint32(cfg.Features), Attributes: cfg.Attributes},
-		spec.ServerConfig{Handlers: h, DataVersion: cfg.DataVersion}) //nolint:staticcheck // the deprecated tracker is passed on for its window (decision 165)
+		spec.ServerConfig{Handlers: h})
 	if err != nil {
 		return nil, fmt.Errorf("media: ApplicationLauncher: %w", err)
 	}

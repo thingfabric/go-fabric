@@ -28,12 +28,6 @@ const (
 	AttrSelectedDrynessLevel   uint32 = 0x0001 // DrynessLevelEnum, M, RW VO, X
 )
 
-// Feature is a LaundryDryerControls FeatureMap bit.
-//
-// Deprecated: the LaundryDryerControls cluster has no features, so no value has this
-// type and nothing takes one. No replacement. Removable in v0.28.0.
-type Feature uint32
-
 // DrynessLevelEnum is the DrynessLevelEnum enum8.
 type DrynessLevelEnum uint8
 

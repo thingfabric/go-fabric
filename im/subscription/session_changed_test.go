@@ -27,7 +27,7 @@ func TestSessionSubscriptionsChangedHook(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	m.CloseSession(sub.SessionID)
+	m.CloseSession(sub.CurrentSessionID())
 	if want := []uint16{5, 5}; !slices.Equal(seen, want) {
 		t.Fatalf("hook saw %v, want %v (added, closed)", seen, want)
 	}

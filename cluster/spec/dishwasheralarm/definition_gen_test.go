@@ -125,8 +125,7 @@ func TestTypedServer(t *testing.T) {
 		t.Error("HandleModifyEnabledAlarms: a command the server does not accept was registered")
 	}
 	bare := Wrap(struct{ contract.ClusterServer }{srv}) // no EmitEvent
-	_ = s.EmitNotify(0, NotifyEvent{})                  // not in the empty definition's EventList: refused
-	_ = s.RecordNotify(NotifyEvent{})                   // the same, through EmitEvent
+	_ = s.RecordNotify(NotifyEvent{})                   // not in the empty definition's EventList: refused
 	if err := bare.RecordNotify(NotifyEvent{}); err != spec.ErrNoEvents {
 		t.Errorf("RecordNotify on a server without EmitEvent: %v", err)
 	}

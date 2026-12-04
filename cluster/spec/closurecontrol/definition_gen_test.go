@@ -146,24 +146,20 @@ func TestTypedServer(t *testing.T) {
 	if err := s.HandleCalibrate(func(context.Context, CalibrateRequest) (struct{}, error) { return struct{}{}, nil }); err == nil {
 		t.Error("HandleCalibrate: a command the server does not accept was registered")
 	}
-	bare := Wrap(struct{ contract.ClusterServer }{srv})    // no EmitEvent
-	_ = s.EmitOperationalError(0, OperationalErrorEvent{}) // not in the empty definition's EventList: refused
-	_ = s.RecordOperationalError(OperationalErrorEvent{})  // the same, through EmitEvent
+	bare := Wrap(struct{ contract.ClusterServer }{srv})   // no EmitEvent
+	_ = s.RecordOperationalError(OperationalErrorEvent{}) // not in the empty definition's EventList: refused
 	if err := bare.RecordOperationalError(OperationalErrorEvent{}); err != spec.ErrNoEvents {
 		t.Errorf("RecordOperationalError on a server without EmitEvent: %v", err)
 	}
-	_ = s.EmitMovementCompleted(0, MovementCompletedEvent{}) // not in the empty definition's EventList: refused
-	_ = s.RecordMovementCompleted(MovementCompletedEvent{})  // the same, through EmitEvent
+	_ = s.RecordMovementCompleted(MovementCompletedEvent{}) // not in the empty definition's EventList: refused
 	if err := bare.RecordMovementCompleted(MovementCompletedEvent{}); err != spec.ErrNoEvents {
 		t.Errorf("RecordMovementCompleted on a server without EmitEvent: %v", err)
 	}
-	_ = s.EmitEngageStateChanged(0, EngageStateChangedEvent{}) // not in the empty definition's EventList: refused
-	_ = s.RecordEngageStateChanged(EngageStateChangedEvent{})  // the same, through EmitEvent
+	_ = s.RecordEngageStateChanged(EngageStateChangedEvent{}) // not in the empty definition's EventList: refused
 	if err := bare.RecordEngageStateChanged(EngageStateChangedEvent{}); err != spec.ErrNoEvents {
 		t.Errorf("RecordEngageStateChanged on a server without EmitEvent: %v", err)
 	}
-	_ = s.EmitSecureStateChanged(0, SecureStateChangedEvent{}) // not in the empty definition's EventList: refused
-	_ = s.RecordSecureStateChanged(SecureStateChangedEvent{})  // the same, through EmitEvent
+	_ = s.RecordSecureStateChanged(SecureStateChangedEvent{}) // not in the empty definition's EventList: refused
 	if err := bare.RecordSecureStateChanged(SecureStateChangedEvent{}); err != spec.ErrNoEvents {
 		t.Errorf("RecordSecureStateChanged on a server without EmitEvent: %v", err)
 	}

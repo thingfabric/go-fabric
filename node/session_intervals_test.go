@@ -19,7 +19,7 @@ import (
 func TestNodeReportsConfiguredSessionIntervals(t *testing.T) {
 	t.Parallel()
 	cfg := minimalConfig(openDB(t, filepath.Join(t.TempDir(), "n.db")))
-	cfg.MaxPathsPerInvoke = 1
+	cfg.Limits.MaxPathsPerInvoke = 1
 	cfg.Sessions = &node.SessionIntervals{Idle: 2 * time.Second, ActiveThreshold: 10 * time.Second}
 	p := newNode(t, cfg).SessionParameters()
 	if p.SessionIdleInterval != 2000 || p.SessionActiveInterval != 300 || p.SessionActiveThreshold != 10000 || p.MaxPathsPerInvoke != 1 {

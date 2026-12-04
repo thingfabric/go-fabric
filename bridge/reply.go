@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net"
+	"reflect"
 	"sync"
 
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
@@ -809,17 +810,10 @@ func defaultAttributeValueWriter(enc *tlv.Encoder, tag tlv.Tag, v im.AttributeVa
 		// surfaces as ACCESS_DENIED on every follow-up read and Apple
 		// tears the fabric down via RemoveFabric.
 		// The dispatcher withholds another fabric's fabric-sensitive
-		// fields from a request (im.MaskFabricScoped); an entry with the
-		// deprecated Redacted set is still written as its FabricIndex
-		// alone.
+		// fields from a request (im.MaskFabricScoped).
 		enc.StartArray(tag)
 		for _, e := range x {
 			enc.StartStruct(tlv.AnonymousTag())
-			if e.Redacted { //nolint:staticcheck // SA1019: the deprecated Redacted branch is honoured until its removal
-				enc.PutUint(tlv.ContextTag(254), uint64(e.FabricIndex))
-				_ = enc.EndContainer()
-				continue
-			}
 			encodeACLEntryFields(enc, e)
 			if e.AuxiliaryType != nil {
 				enc.PutUint(tlv.ContextTag(5), uint64(*e.AuxiliaryType))
@@ -830,16 +824,13 @@ func defaultAttributeValueWriter(enc *tlv.Encoder, tag tlv.Tag, v im.AttributeVa
 		_ = enc.EndContainer()
 	case []mattercore.AccessControlAuxiliaryEntryStruct:
 		// AccessControl.AuxiliaryAcl (0x0007): AccessControlEntryStruct
-		// with [5] AuxiliaryType. An entry with the deprecated Redacted
-		// set is written as its FabricIndex alone; the dispatcher scopes
-		// the fields (im.MaskFabricScoped).
+		// with [5] AuxiliaryType. The dispatcher scopes the fields
+		// (im.MaskFabricScoped).
 		enc.StartArray(tag)
 		for _, e := range x {
 			enc.StartStruct(tlv.AnonymousTag())
-			if !e.Redacted { //nolint:staticcheck // SA1019: the deprecated Redacted branch is honoured until its removal
-				encodeACLEntryFields(enc, e.Entry)
-				enc.PutUint(tlv.ContextTag(5), uint64(e.AuxiliaryType))
-			}
+			encodeACLEntryFields(enc, e.Entry)
+			enc.PutUint(tlv.ContextTag(5), uint64(e.AuxiliaryType))
 			enc.PutUint(tlv.ContextTag(254), uint64(e.Entry.FabricIndex))
 			_ = enc.EndContainer()
 		}
@@ -947,14 +938,11 @@ func defaultAttributeValueWriter(enc *tlv.Encoder, tag tlv.Tag, v im.AttributeVa
 		// without this case every read/subscribe of 0x001F:0x0001 fell
 		// through to `default:` and returned TLV null regardless of
 		// what AccessControl.MatterWrite had stored.
-		// An entry with the deprecated Redacted set is written without
-		// Data; the dispatcher scopes the fields (im.MaskFabricScoped).
+		// The dispatcher scopes the fields (im.MaskFabricScoped).
 		enc.StartArray(tag)
 		for _, e := range x {
 			enc.StartStruct(tlv.AnonymousTag())
-			if !e.Redacted { //nolint:staticcheck // SA1019: the deprecated Redacted branch is honoured until its removal
-				enc.PutOctets(tlv.ContextTag(1), e.Data)
-			}
+			enc.PutOctets(tlv.ContextTag(1), e.Data)
 			enc.PutUint(tlv.ContextTag(254), uint64(e.FabricIndex))
 			_ = enc.EndContainer()
 		}
@@ -1275,8 +1263,15 @@ var unencodableTypes sync.Map
 // served as null, or a non-empty []any served as an empty list. The
 // value types a server may return are [contract.ClusterServer]'s
 // MatterRead contract.
+//
+// Only the type's name is logged, never the value: the value may be a
+// credential (a PassphraseSurrogate, a key), and the name is taken from
+// the type alone (reflect.TypeOf), not formatted from the value.
 func warnUnencodableValue(v any) {
-	typ := fmt.Sprintf("%T", v)
+	typ := "<nil>"
+	if t := reflect.TypeOf(v); t != nil {
+		typ = t.String()
+	}
 	if _, seen := unencodableTypes.LoadOrStore(typ, struct{}{}); seen {
 		return
 	}

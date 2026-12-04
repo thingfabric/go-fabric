@@ -46,7 +46,6 @@ import (
 	"slices"
 	"sync"
 
-	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	dwa "thingfabric.dev/go-fabric/cluster/spec/dishwasheralarm"
 	rfa "thingfabric.dev/go-fabric/cluster/spec/refrigeratoralarm"
@@ -118,13 +117,6 @@ type Config struct {
 	// 0.01 °C) the feature selection serves, by attribute id; every served
 	// one is required. Other derivations leave it nil.
 	Thresholds map[uint32]int16
-	// DataVersion is an optional host-owned tracker.
-	//
-	// Deprecated: a host-owned tracker adds nothing — the wire carries the
-	// endpoint's DataVersion for the cluster, or the server's own where it
-	// serves one (decision 165, F-db021da0-46); leave it nil. Removable in
-	// v0.25.0.
-	DataVersion *cluster.DataVersionTracker
 }
 
 // Configuration and setter errors.
@@ -298,7 +290,7 @@ func newServer(v variant, cfg Config) (*Server, error) {
 		CmdReset:               s.handleReset,
 		CmdModifyEnabledAlarms: s.handleModifyEnabledAlarms,
 	}
-	srv, err := spec.NewServer(v.def, opts, spec.ServerConfig{Handlers: handlers, DataVersion: cfg.DataVersion}) //nolint:staticcheck // the deprecated tracker is passed on for its window (decision 165)
+	srv, err := spec.NewServer(v.def, opts, spec.ServerConfig{Handlers: handlers})
 	if err != nil {
 		return nil, fmt.Errorf("alarmbase: %w", err)
 	}

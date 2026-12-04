@@ -91,9 +91,8 @@ type SubscribeRequest struct {
 	// Retries, for a sustained subscription, is the schedule it retries on:
 	// the attempts of one establishment, and the pause before it replaces
 	// a subscription the peer dropped before it lasted the current
-	// interval. It is merged field by field over the default schedule —
-	// [DefaultSustainRetries] while that variable is kept: a zero field
-	// takes the default's field, so the zero value is the default
+	// interval. It is merged field by field over the default schedule
+	// ([RetrySchedule]): a zero field takes the default's field, so the zero value is the default
 	// schedule; [NoMaximumInterval] and [NoJitter] say "none" where zero
 	// cannot. The merged schedule is taken as [RetrySchedule] says (review
 	// II, R3-api-3580, owner decisions 562, 566).

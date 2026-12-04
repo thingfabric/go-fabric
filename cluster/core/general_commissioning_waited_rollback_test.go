@@ -38,7 +38,7 @@ func TestGencomm_ArmThatWaitedForTheRollbackArmsNothingForAnEndedSession(t *test
 		wantErr bool
 	}{
 		{"PASE auto-arm", func(ctx context.Context, r failSafeRig, _ uint8) error {
-			r.gc.AutoArmOnPaseEstablished(ctx)
+			_ = r.gc.ArmOnPaseSession(ctx, 0)
 			return nil
 		}, false},
 		{"ArmFailSafe over PASE", func(ctx context.Context, r failSafeRig, _ uint8) error {
@@ -63,7 +63,7 @@ func TestGencomm_ArmThatWaitedForTheRollbackArmsNothingForAnEndedSession(t *test
 					}
 				})
 				var pasesClosed atomic.Int32
-				r.gc.SetOnFailSafeRolledBack(func(context.Context) { pasesClosed.Add(1) })
+				r.gc.SetFailSafeSessionCloser(closeNamingNone(func(context.Context) { pasesClosed.Add(1) }))
 				idx := r.armAndAddNOC(ctx, t)
 				defer func() { _ = r.gc.ArmFailSafeFor(ctx, 0, 0) }()
 
@@ -117,7 +117,7 @@ func TestGencomm_ArmThatWaitedForTheRollbackFromASurvivingSessionArms(t *testing
 				oc.OnFailSafeExpiry(ctx, fi)
 			}
 		})
-		r.gc.SetOnFailSafeRolledBack(func(context.Context) {})
+		r.gc.SetFailSafeSessionCloser(closeNamingNone(func(context.Context) {}))
 		idx := r.armAndAddNOC(ctx, t)
 		if !r.commissioningComplete(ctx, t, idx) {
 			t.Fatal("CommissioningComplete failed")

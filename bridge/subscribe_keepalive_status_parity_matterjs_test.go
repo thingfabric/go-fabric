@@ -32,7 +32,7 @@ func TestKeepAliveStatusParity(t *testing.T) {
 		const sessionID uint16 = 83
 
 		b, nw := newStartedBridgeNet(t)
-		mgr := subscription.NewManager(subscription.Config{}, nil, nil)
+		mgr := subscription.NewManager(subscription.Config{}, nil)
 		b.AttachSubscriptionManager(mgr)
 		peerConn, peerSess, peerAddr := chunkTestPeer(t, b, nw, sessionID)
 		paths := []im.ConcreteAttributePath{

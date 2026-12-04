@@ -268,13 +268,6 @@ type Config struct {
 	// Events lists the optional events the host raises through
 	// [Server.Emit]; they make up EventList.
 	Events []uint32
-	// DataVersion is an optional host-owned tracker.
-	//
-	// Deprecated: a host-owned tracker adds nothing — the wire carries the
-	// endpoint's DataVersion for the cluster, or the server's own where it
-	// serves one (decision 165, F-db021da0-46); leave it nil. Removable in
-	// v0.25.0.
-	DataVersion *cluster.DataVersionTracker
 }
 
 // Configuration errors.
@@ -292,7 +285,6 @@ var (
 // PumpConfigurationAndControl.
 type Server struct {
 	embedded cluster.DataVersionTracker
-	ext      *cluster.DataVersionTracker
 	src      StateSource
 	cfg      Config
 	inst     *spec.Instance
@@ -371,7 +363,7 @@ func NewServer(cfg Config) (*Server, error) {
 	if err != nil {
 		return nil, fmt.Errorf("pump: %w", err)
 	}
-	s := &Server{src: cfg.Source, ext: cfg.DataVersion, cfg: cfg, inst: inst, admitted: map[uint32]*atomic.Uint32{}}
+	s := &Server{src: cfg.Source, cfg: cfg, inst: inst, admitted: map[uint32]*atomic.Uint32{}}
 	for id, def := range modeEnums {
 		s.admitted[id] = new(atomic.Uint32)
 		for i := range def.Values {
@@ -393,9 +385,6 @@ func implements[T any](v any) bool {
 func Revision() uint16 { return pumpdef.Revision }
 
 func (s *Server) tracker() *cluster.DataVersionTracker {
-	if s.ext != nil {
-		return s.ext
-	}
 	return &s.embedded
 }
 
@@ -722,17 +711,25 @@ func (s *Server) SetEndpoint(endpoint uint16) {
 }
 
 // EmitEvent emits eventID on the endpoint the server is mounted on — the
-// call the typed Record<Event> makes: an event the selection does not
-// emit is refused as [Server.Emit] refuses it, one while the server is not
-// in the topology (no endpoint or no emitter) is [spec.ErrNotMounted].
-func (s *Server) EmitEvent(eventID uint32, data any) error {
+// call the typed Record<Event> makes — at the priority matter.js declares
+// for it. Every alarm event of the cluster is fieldless: data nil (or a
+// [clusterwire.FieldlessEvent] or the generated event struct) sends the
+// empty structure. An event not in Config.Events is refused
+// ([ErrEventUndeclared]), so EventList never under-reports what the server
+// sends; one while the server is not in the topology (no endpoint or no
+// emitter) is [spec.ErrNotMounted].
+func (s *Server) EmitEvent(eventID uint32, _ any) error {
+	if !s.inst.Emits(eventID) {
+		return fmt.Errorf("%w: %w: 0x%02X", ErrEventUndeclared, spec.ErrNotEmitted, eventID)
+	}
 	s.mu.Lock()
-	endpoint, mounted := s.endpoint, s.mounted && s.emitter != nil
+	endpoint, emitter, mounted := s.endpoint, s.emitter, s.mounted
 	s.mu.Unlock()
-	if s.inst.Emits(eventID) && !mounted {
+	if !mounted || emitter == nil {
 		return fmt.Errorf("%w: PumpConfigurationAndControl event 0x%02X", spec.ErrNotMounted, eventID)
 	}
-	return s.Emit(endpoint, eventID, data)
+	emitter.MatterEmitEvent(endpoint, ClusterID, eventID, clusterwire.FieldlessEvent{}, s.inst.EventPriority(eventID))
+	return nil
 }
 
 // Endpoint returns the endpoint the server is mounted on, as stamped by
@@ -741,26 +738,6 @@ func (s *Server) Endpoint() uint16 {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.endpoint
-}
-
-// Emit implements [spec.EventEmitting]: it raises one of the declared
-// alarm events on endpoint, at the priority matter.js declares for it.
-// Every alarm event of the cluster is fieldless: data nil (or a
-// [clusterwire.FieldlessEvent] or the generated event struct) sends the
-// empty structure. Without an emitter wired the event is dropped; an
-// event not in Config.Events is refused ([ErrEventUndeclared]), so
-// EventList never under-reports what the server sends.
-func (s *Server) Emit(endpoint uint16, eventID uint32, data any) error {
-	if !s.inst.Emits(eventID) {
-		return fmt.Errorf("%w: %w: 0x%02X", ErrEventUndeclared, spec.ErrNotEmitted, eventID)
-	}
-	s.mu.Lock()
-	emitter := s.emitter
-	s.mu.Unlock()
-	if emitter != nil {
-		emitter.MatterEmitEvent(endpoint, ClusterID, eventID, clusterwire.FieldlessEvent{}, s.inst.EventPriority(eventID))
-	}
-	return nil
 }
 
 // OnMatterValueChanged implements [contract.ChangeNotifier] over the

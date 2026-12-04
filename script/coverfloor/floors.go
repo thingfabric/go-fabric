@@ -98,7 +98,6 @@ var floors = []packageFloor{
 	},
 	{pkg: "thingfabric.dev/go-fabric/cluster/valve", min: 98},
 	{pkg: "thingfabric.dev/go-fabric/cluster/wire", min: 94},
-	{pkg: "thingfabric.dev/go-fabric/commissioning", min: 88},
 	{pkg: "thingfabric.dev/go-fabric/conformance", min: 93},
 	{
 		pkg: "thingfabric.dev/go-fabric/controller",
@@ -232,12 +231,6 @@ var floors = []packageFloor{
 		unmeasurable: true,
 		why:          "the CHIP certification harness: its untagged files are the family table and the certifiability-document check, test files only, so the package holds no statement; the harness itself runs behind the chiptool build tag",
 	},
-	{
-		pkg:          "thingfabric.dev/go-fabric/internal/channelseam",
-		min:          0,
-		unmeasurable: true,
-		why:          "declaration-only seam: function variables another package installs from its init, so the package holds no statement a test could execute",
-	},
 	{pkg: "thingfabric.dev/go-fabric/internal/clockvar", min: 100},
 	{
 		pkg:          "thingfabric.dev/go-fabric/internal/coreseam",
@@ -359,9 +352,9 @@ var floors = []packageFloor{
 	},
 	{
 		pkg:    "thingfabric.dev/go-fabric/secure/channel",
-		min:    85,
+		min:    89,
 		spread: 1,
-		why:    "spread 1 (issue 486): TestConcurrentEncryptAndClose races Encrypt against Close, and whether an Encrypt passes the closed check and then finds its cipher already cleared (Session.Encrypt's ErrSessionInactive after encCipher.Load) depends on scheduling — one statement of 189, so the package measures 87.8 (166) or 88.4 (167); 88.4 read as a trailing floor under a loaded make ci",
+		why:    "spread 1 (issue 486): TestConcurrentEncryptAndClose races Encrypt against Close, and whether an Encrypt passes the closed check and then finds its cipher already cleared (Session.Encrypt's ErrSessionInactive after encCipher.Load) depends on scheduling — one statement, so the package measures 87.8 (166) or 88.4 (167); 88.4 read as a trailing floor under a loaded make ci. Issue 682: 89.9 once the deprecated surface left the package; the floor is the whole percent below",
 	},
 	// These three floors are deliberately set from the module WITHOUT its
 	// fuzz targets: secure/setup measured 84.0 without and 91.4 with,

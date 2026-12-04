@@ -27,7 +27,7 @@ func TestDefinitionMatchesSnapshot(t *testing.T) {
 // against the definition and the datatype descriptors.
 func TestConstantsMatchTheDefinition(t *testing.T) {
 	t.Parallel()
-	spectest.CheckFeatures[Feature](t, Definition)
+	spectest.CheckFeatures[uint32](t, Definition)
 }
 
 // TestCodecsRoundTrip encodes a populated value of every generated
@@ -100,8 +100,7 @@ func TestTypedServer(t *testing.T) {
 		t.Error("HandleLogout: a command the server does not accept was registered")
 	}
 	bare := Wrap(struct{ contract.ClusterServer }{srv}) // no EmitEvent
-	_ = s.EmitLoggedOut(0, LoggedOutEvent{})            // not in the empty definition's EventList: refused
-	_ = s.RecordLoggedOut(LoggedOutEvent{})             // the same, through EmitEvent
+	_ = s.RecordLoggedOut(LoggedOutEvent{})             // not in the empty definition's EventList: refused
 	if err := bare.RecordLoggedOut(LoggedOutEvent{}); err != spec.ErrNoEvents {
 		t.Errorf("RecordLoggedOut on a server without EmitEvent: %v", err)
 	}

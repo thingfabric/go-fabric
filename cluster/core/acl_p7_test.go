@@ -21,7 +21,7 @@ import (
 // names no node, never fabric 1's administrator (review II, R2-P7-acl-01).
 func TestAuxiliaryEventOfAnotherFabricsChangeNamesNoForeignNode(t *testing.T) {
 	t.Parallel()
-	ac, err := core.NewAccessControl(newFakeStore())
+	ac, err := core.NewAccessControlWith(context.Background(), core.AccessControlConfig{Store: newFakeStore()})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -81,7 +81,7 @@ func TestDropFabricClearsAnExtensionThatFailedToLoad(t *testing.T) {
 	key := "access_control.extension.2"
 	st := &p7ExtStore{settingsACLStore: settingsACLStore{settings: map[string]string{key: hex.EncodeToString(encodeExtensionTLV(t))}}}
 	st.getErr = errors.New("busy")
-	ac, err := core.NewAccessControl(st)
+	ac, err := core.NewAccessControlWith(context.Background(), core.AccessControlConfig{Store: st})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -96,7 +96,7 @@ func TestDropFabricClearsAnExtensionThatFailedToLoad(t *testing.T) {
 	if after := ac.MatterDataVersion(); after != before {
 		t.Errorf("DataVersion moved (%d -> %d) dropping a fabric with no Extension in memory", before, after)
 	}
-	again, err := core.NewAccessControl(st)
+	again, err := core.NewAccessControlWith(context.Background(), core.AccessControlConfig{Store: st})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -113,7 +113,7 @@ func TestDropFabricRetriesAFailedClearOfAnUnreadExtension(t *testing.T) {
 	key := "access_control.extension.2"
 	st := &p7ExtStore{settingsACLStore: settingsACLStore{settings: map[string]string{key: hex.EncodeToString(encodeExtensionTLV(t))}}}
 	st.getErr = errors.New("busy")
-	ac, err := core.NewAccessControl(st)
+	ac, err := core.NewAccessControlWith(context.Background(), core.AccessControlConfig{Store: st})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -141,7 +141,7 @@ func TestExtensionWriteRefusedWhenFabricListingFails(t *testing.T) {
 		fabrics:          []mstore.FabricRecord{{FabricIndex: 7}},
 		listErr:          errors.New("busy"),
 	}
-	ac, err := core.NewAccessControl(st)
+	ac, err := core.NewAccessControlWith(context.Background(), core.AccessControlConfig{Store: st})
 	if err != nil {
 		t.Fatal(err)
 	}

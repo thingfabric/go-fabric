@@ -170,13 +170,11 @@ func TestTypedServer(t *testing.T) {
 		t.Error("HandleRemoveTrigger: a command the server does not accept was registered")
 	}
 	bare := Wrap(struct{ contract.ClusterServer }{srv}) // no EmitEvent
-	_ = s.EmitZoneTriggered(0, ZoneTriggeredEvent{})    // not in the empty definition's EventList: refused
-	_ = s.RecordZoneTriggered(ZoneTriggeredEvent{})     // the same, through EmitEvent
+	_ = s.RecordZoneTriggered(ZoneTriggeredEvent{})     // not in the empty definition's EventList: refused
 	if err := bare.RecordZoneTriggered(ZoneTriggeredEvent{}); err != spec.ErrNoEvents {
 		t.Errorf("RecordZoneTriggered on a server without EmitEvent: %v", err)
 	}
-	_ = s.EmitZoneStopped(0, ZoneStoppedEvent{}) // not in the empty definition's EventList: refused
-	_ = s.RecordZoneStopped(ZoneStoppedEvent{})  // the same, through EmitEvent
+	_ = s.RecordZoneStopped(ZoneStoppedEvent{}) // not in the empty definition's EventList: refused
 	if err := bare.RecordZoneStopped(ZoneStoppedEvent{}); err != spec.ErrNoEvents {
 		t.Errorf("RecordZoneStopped on a server without EmitEvent: %v", err)
 	}

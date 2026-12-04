@@ -202,8 +202,8 @@ func TestDimensionTyped(t *testing.T) {
 	if err := typed.OnWrite(func(context.Context, cd.State, uint32) error { return nil }); err != nil {
 		t.Errorf("OnWrite: %v", err)
 	}
-	if err := srv.Emit(1, 0, nil); !errors.Is(err, spec.ErrNotEmitted) {
-		t.Errorf("Emit: %v, want ErrNotEmitted", err)
+	if err := srv.EmitEvent(0, nil); !errors.Is(err, spec.ErrNotEmitted) {
+		t.Errorf("EmitEvent: %v, want ErrNotEmitted", err)
 	}
 }
 

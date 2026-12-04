@@ -106,33 +106,38 @@ func TestPersistedKeys(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	p := persisted{st: testStore(t), logger: slog.New(slog.DiscardHandler)}
-	// Read through the deprecated port's adapter, which the facade's own
-	// state backs (NewEndpointPersistence).
-	l := legacyEndpoints{p}
+	label := func(k endpoint.SourceKey) string {
+		got, _ := p.LoadNodeLabel(ctx, k)
+		return got
+	}
+	scenes := func(k endpoint.SourceKey) []byte {
+		got, _ := p.LoadScenes(ctx, k)
+		return got
+	}
 	k := endpoint.StringKey("dev:1")
-	l.OnNodeLabelWritten(k, "Hall")
-	if got := l.NodeLabel(ctx, k); got != "Hall" {
+	_ = p.SaveNodeLabel(ctx, k, "Hall")
+	if got := label(k); got != "Hall" {
 		t.Errorf("label %q", got)
 	}
-	l.SaveScenes(k, []byte("table"))
-	if got := string(l.LoadScenes(k)); got != "table" {
+	_ = p.SaveScenes(ctx, k, []byte("table"))
+	if got := string(scenes(k)); got != "table" {
 		t.Errorf("scenes %q", got)
 	}
 	// A host's own key type is persisted under its String() (issue #87).
 	var other otherKey
-	l.OnNodeLabelWritten(other, "x")
-	l.SaveScenes(other, []byte("y"))
-	if l.NodeLabel(ctx, other) != "x" || string(l.LoadScenes(other)) != "y" {
+	_ = p.SaveNodeLabel(ctx, other, "x")
+	_ = p.SaveScenes(ctx, other, []byte("y"))
+	if label(other) != "x" || string(scenes(other)) != "y" {
 		t.Error("a non-StringKey was not persisted under its String()")
 	}
 	if v, ok, _ := p.st.GetSetting(ctx, endpointLabelKeyRoot+"other"); !ok || v != "x" {
 		t.Errorf("label key for a host key: %q (%v)", v, ok)
 	}
-	l.OnNodeLabelWritten(nil, "x")
-	if v, err := p.configVersion(ctx, nil); l.NodeLabel(ctx, nil) != "" || l.LoadScenes(nil) != nil || v != 0 || err != nil {
+	_ = p.SaveNodeLabel(ctx, nil, "x")
+	if v, err := p.configVersion(ctx, nil); label(nil) != "" || scenes(nil) != nil || v != 0 || err != nil {
 		t.Error("a nil key was persisted")
 	}
-	if v, err := p.configVersion(ctx, k); l.LoadScenes(endpoint.StringKey("none")) != nil || v != 0 || err != nil {
+	if v, err := p.configVersion(ctx, k); scenes(endpoint.StringKey("none")) != nil || v != 0 || err != nil {
 		t.Error("absent state read back")
 	}
 	if err := p.st.SetSetting(ctx, endpointConfigVersionKey+"dev:1", "x"); err != nil {

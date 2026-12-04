@@ -178,10 +178,7 @@ with `node.ErrInvalidConfig` when any check fails. It checks:
 - `Health.Interval` and `Network.InterfaceCheck` are not below 1 s when
   positive (`Health.Interval` not negative; a negative `InterfaceCheck` turns
   the check off);
-- `Limits.SupportedFabrics` is at most 254, and a deprecated
-  `Config.SupportedFabrics` or `Config.MaxPathsPerInvoke` set beside its
-  `Limits` field equals it;
-- `Network` takes `GATT` or the deprecated `BLE`, not both;
+- `Limits.SupportedFabrics` is at most 254;
 - the advertised device name (`ProductDescription.Name`, else
   `BasicInformation.NodeLabel`) is at most 32 bytes, and `Network.MDNS`'s
   settings are not combined with an own `Advertiser`;
@@ -200,7 +197,6 @@ with `node.ErrInvalidConfig` when any check fails. It checks:
   `HTTPSIdleTimeout` and `AnnouncedUpdateQueryDelay` are not negative;
 - `TLS.CertificatePort` is set when `TLS` is, and each `TLS` capacity is
   inside its bound;
-- `EndpointState` is not combined with the deprecated `EndpointPersistence`;
 - `DeviceTypeValidation` is one of warn, strict and off;
 - every `Limits` field is inside its bound and the `Sessions` intervals
   are valid;

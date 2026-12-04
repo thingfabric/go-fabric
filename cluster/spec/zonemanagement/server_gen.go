@@ -194,7 +194,7 @@ func (s *Server) OnChangedAsync(fn func(state State, change contract.Change)) (u
 }
 
 // OnWrite installs fn as the host's veto of a controller's write
-// (spec.ServerConfig.BeforeWrite): next is the state with the written
+// (spec.Server.SetBeforeWrite): next is the state with the written
 // value in place, attrID the attribute written. It runs behind the
 // server's own rules and its comparison with the held value, so a
 // write of the held value never reaches it. An error refuses the
@@ -252,49 +252,27 @@ func (s *Server) HandleRemoveTrigger(fn func(ctx context.Context, req RemoveTrig
 }
 
 // RecordZoneTriggered records the ZoneTriggered event on the endpoint the server is mounted
-// on, through its EmitEvent (spec.Server.EmitEvent):
+// on, through its EmitEvent (spec.EventEmitting):
 // spec.ErrNotMounted before the server knows its endpoint,
 // spec.ErrNoEvents for a server without EmitEvent.
 func (s *Server) RecordZoneTriggered(data ZoneTriggeredEvent) error {
-	em, ok := s.Underlying().(interface {
-		EmitEvent(eventID uint32, data any) error
-	})
+	em, ok := s.Underlying().(spec.EventEmitting)
 	if !ok {
 		return spec.ErrNoEvents
 	}
 	return em.EmitEvent(EventZoneTriggered, data)
 }
 
-// EmitZoneTriggered emits the ZoneTriggered event on endpoint through the server's Emit;
-// spec.ErrNoEvents for a server without one.
-//
-// Deprecated: use RecordZoneTriggered, which emits on the endpoint the server is
-// mounted on instead of one its caller names. Removable in v0.25.0.
-func (s *Server) EmitZoneTriggered(endpoint uint16, data ZoneTriggeredEvent) error {
-	return spec.EmitOn(s.Underlying(), endpoint, EventZoneTriggered, data) //nolint:staticcheck // the deprecated typed emit keeps its behaviour
-}
-
 // RecordZoneStopped records the ZoneStopped event on the endpoint the server is mounted
-// on, through its EmitEvent (spec.Server.EmitEvent):
+// on, through its EmitEvent (spec.EventEmitting):
 // spec.ErrNotMounted before the server knows its endpoint,
 // spec.ErrNoEvents for a server without EmitEvent.
 func (s *Server) RecordZoneStopped(data ZoneStoppedEvent) error {
-	em, ok := s.Underlying().(interface {
-		EmitEvent(eventID uint32, data any) error
-	})
+	em, ok := s.Underlying().(spec.EventEmitting)
 	if !ok {
 		return spec.ErrNoEvents
 	}
 	return em.EmitEvent(EventZoneStopped, data)
-}
-
-// EmitZoneStopped emits the ZoneStopped event on endpoint through the server's Emit;
-// spec.ErrNoEvents for a server without one.
-//
-// Deprecated: use RecordZoneStopped, which emits on the endpoint the server is
-// mounted on instead of one its caller names. Removable in v0.25.0.
-func (s *Server) EmitZoneStopped(endpoint uint16, data ZoneStoppedEvent) error {
-	return spec.EmitOn(s.Underlying(), endpoint, EventZoneStopped, data) //nolint:staticcheck // the deprecated typed emit keeps its behaviour
 }
 
 // Host is the ZoneManagement kit server's host methods: the ones Set, Get and

@@ -89,7 +89,7 @@ type GeneralCommissioning struct {
 	expiryRollbacksDone chan struct{}
 	// rollbackPaseCloses and rollbackFabricRemovals count the finished
 	// expiry hooks by what they ended: every PASE session (the hook ran
-	// onFailSafeRolledBack), or the fabric the window's AddNOC added — and
+	// the session closer), or the fabric the window's AddNOC added — and
 	// a fresh start's by the fabrics it removed or left pending. An
 	// arm compares them across its settle to learn whether a rollback it
 	// waited for ended its own session (review II, R2-P1-rw-05).
@@ -102,9 +102,6 @@ type GeneralCommissioning struct {
 	// arm waits (pendingPaseArms).
 	rollbackClosedPase []uint16
 	pendingPaseArms    int
-	// rollbackUnnamedPaseCloses counts the finished expiry hooks that ran
-	// the deprecated onFailSafeRolledBack, whose closes name no session.
-	rollbackUnnamedPaseCloses uint64
 	// onFailSafeStarting runs before a fresh arm is recorded
 	// ([GeneralCommissioning.SetOnFailSafeStarting]).
 	onFailSafeStarting func(ctx context.Context) (removedFabrics []uint8)
@@ -172,10 +169,6 @@ type GeneralCommissioning struct {
 	// CommissioningComplete; the bridge wires it (bridge.AttachRootClusters
 	// / AttachCommissioningWindow), separately from the host's hook.
 	onCommissioned func()
-	// onFailSafeRolledBack runs after onFailSafeExpired, whenever that
-	// would run; the bridge wires it (bridge.AttachRootClusters) to clear
-	// the PASE sessions, separately from the host's hook.
-	onFailSafeRolledBack func(ctx context.Context)
 	// onFailSafeExpiry is the host's expiry hook with the fail-safe's
 	// arming and adding fabrics ([GeneralCommissioning.SetOnFailSafeExpiry]).
 	onFailSafeExpiry func(ctx context.Context, e FailSafeExpiry)
@@ -396,47 +389,6 @@ func (g *GeneralCommissioning) SetOnFailSafeStarting(fn func(ctx context.Context
 	g.mu.Unlock()
 }
 
-// SetOnFailSafeExpired wires the FailSafe-expiry hook after construction.
-// Same ordering motivation as SetOnFailSafeArmed: the OpCreds cluster
-// the hook needs to invoke ClearPendingState on is built after
-// GeneralCommissioning, so the daemon installs the hook post-build.
-//
-// Mirrors matter.js packages/node/src/behaviors/operational-credentials/
-// OperationalCredentialsServer.ts:#handleFailsafeClosed which fires from
-// fabricManager.events.failsafeClosed after the FailSafeContext rolls back.
-//
-// Deprecated: use [GeneralCommissioning.SetOnFailSafeExpiry], whose hook
-// tells the fabric that armed the fail-safe from the one an AddNOC added
-// (this hook's one fabric is either); removable in v0.25.0.
-func (g *GeneralCommissioning) SetOnFailSafeExpired(fn func(ctx context.Context, fabricIndex uint8)) {
-	g.mu.Lock()
-	g.onFailSafeExpired = fn
-	g.mu.Unlock()
-}
-
-// SetOnFailSafeRolledBack wires what the owner of the sessions does when
-// the fail-safe expires without a CommissioningComplete — its timer, an
-// ArmFailSafe with expiry 0, [GeneralCommissioning.ExpireFailSafe]: it runs
-// after the host's [GeneralCommissioning.SetOnFailSafeExpired] hook, and
-// with or without one. The bridge wires it to clear the PASE sessions
-// ([bridge.Bridge.AttachRootClusters]), as matter.js's fail-safe context
-// does in its rollback (packages/protocol/src/common/FailsafeContext.ts:277-279
-// at db021da0, "1. Terminate any open PASE secure session by clearing any
-// associated Secure Session Context at the Server" → closePaseSession); a
-// host leaves it alone. ctx is the expiring command's context, or — on the
-// timer — the context of the ArmFailSafe that armed the fail-safe, whose
-// interaction is over. Pass nil to detach.
-//
-// Deprecated: use [GeneralCommissioning.SetFailSafeSessionCloser], whose
-// closer names the sessions it closed, so a PASE session opened after the
-// close still arms ([GeneralCommissioning.ArmOnPaseSession]); removable in
-// v0.25.0.
-func (g *GeneralCommissioning) SetOnFailSafeRolledBack(fn func(ctx context.Context)) {
-	g.mu.Lock()
-	g.onFailSafeRolledBack = fn
-	g.mu.Unlock()
-}
-
 // FailSafeExpiry is what [GeneralCommissioning.SetOnFailSafeExpiry]'s hook
 // receives when the fail-safe expires without a CommissioningComplete.
 type FailSafeExpiry struct {
@@ -455,7 +407,7 @@ type FailSafeExpiry struct {
 // SetOnFailSafeExpiry wires the host's fail-safe-expiry hook: it runs when
 // the fail-safe expires without a CommissioningComplete — its timer, an
 // ArmFailSafe with expiry 0, [GeneralCommissioning.ExpireFailSafe] — after
-// the deprecated SetOnFailSafeExpired hook and before the session closer
+// the [GeneralCommissioningConfig].OnFailSafeExpired hook and before the session closer
 // ([GeneralCommissioning.SetFailSafeSessionCloser]), and it receives which
 // fabric armed the fail-safe and which one an AddNOC added, where the
 // older hook's one fabric argument is either. It stays the host's: the
@@ -540,13 +492,13 @@ func (g *GeneralCommissioning) expiryLocked() FailSafeExpiry {
 type expiryHook func(ctx context.Context, fabricIndex uint8) (closed []uint16)
 
 // failSafeExpiryHooksLocked returns what runs when the fail-safe expires:
-// the host's hooks (SetOnFailSafeExpired, then SetOnFailSafeExpiry with e),
-// then the session owner's (SetOnFailSafeRolledBack, then the session
-// closer, whose ids it returns). Nil when none is wired. Caller holds g.mu
+// the host's hooks (the configured OnFailSafeExpired, then
+// SetOnFailSafeExpiry with e), then the session owner's session closer,
+// whose ids it returns. Nil when none is wired. Caller holds g.mu
 // and calls the result without it.
 func (g *GeneralCommissioning) failSafeExpiryHooksLocked(e FailSafeExpiry) expiryHook {
-	host, hostWith, rolledBack, closer := g.onFailSafeExpired, g.onFailSafeExpiry, g.onFailSafeRolledBack, g.failSafeSessionCloser
-	if host == nil && hostWith == nil && rolledBack == nil && closer == nil {
+	host, hostWith, closer := g.onFailSafeExpired, g.onFailSafeExpiry, g.failSafeSessionCloser
+	if host == nil && hostWith == nil && closer == nil {
 		return nil
 	}
 	return func(ctx context.Context, fabricIndex uint8) []uint16 {
@@ -555,9 +507,6 @@ func (g *GeneralCommissioning) failSafeExpiryHooksLocked(e FailSafeExpiry) expir
 		}
 		if hostWith != nil {
 			hostWith(ctx, e)
-		}
-		if rolledBack != nil {
-			rolledBack(ctx)
 		}
 		if closer != nil {
 			return closer(ctx)
@@ -1688,58 +1637,28 @@ func FailSafeArmedFor(failSafe func() (fabricIndex uint8, armed bool), accessing
 // and no ArmFailSafe has been sent yet.
 const PaseSessionAutoArmSeconds uint16 = 60
 
-// AutoArmOnPaseEstablished arms the fail-safe for 60 s when the bridge
-// receives a new PASE session: a fresh fail-safe when none is armed, and
-// one armed over PASE before is re-armed to 60 s from now, as matter.js's
-// GeneralCommissioningServer does on every new PASE session
+// ArmOnPaseSession arms the fail-safe for 60 s when the bridge receives
+// the new PASE session sessionID: a fresh fail-safe when none is armed,
+// and one armed over PASE before is re-armed to 60 s from now, as
+// matter.js's GeneralCommissioningServer does on every new PASE session
 // (packages/node/src/behaviors/general-commissioning/GeneralCommissioningServer.ts:55-66,
 // #armFailSafe → failsafeContext.extend when armed, :89-94, at db021da0).
 // A fail-safe another fabric armed is left as it is — matter.js's extend
-// refuses another fabric (FailsafeTimer.ts:53-57). The check and the arm
-// are one step (armFailSafeFor). Opening a commissioning window arms
-// nothing (owner decision 47): this arm, or the commissioner's
-// ArmFailSafe, is what arms the fail-safe of a commissioning.
+// refuses another fabric (FailsafeTimer.ts:53-57) — and nil is returned.
+// The check and the arm are one step (armFailSafeFor). Opening a
+// commissioning window arms nothing (owner decision 47): this arm, or the
+// commissioner's ArmFailSafe, is what arms the fail-safe of a
+// commissioning.
 //
-// The daemon wires it from the PaseAdapter's onEstablished callback so the
-// arm fires exactly once per successful Pake3 completion.
-//
-// Deprecated: use [GeneralCommissioning.ArmOnPaseSession], which returns
-// the refusal of the arm — a session whose arm was refused must be closed
-// — and takes the session's id; removable in v0.25.0.
-func (g *GeneralCommissioning) AutoArmOnPaseEstablished(ctx context.Context) {
-	_ = g.ArmOnPaseEstablished(ctx)
-}
-
-// ArmOnPaseEstablished is the arm of [GeneralCommissioning.AutoArmOnPaseEstablished]
-// and returns its refusal: the session's own end by the rollback of a
-// fail-safe the arm settled — one it ran over a due window, or one in
-// flight it waited for, whose PASE close may have named the sessions
-// before this one existed — or ctx's end while it waited. A fail-safe
-// another fabric armed is no refusal: it is left as it is, and nil is
-// returned. The caller closes the session on an error, as connectedhomeip
-// does when this arm fails ("Don't allow a PASE session to hang around
-// without a fail-safe", src/app/server/CommissioningWindowManager.cpp:240-241
-// at 6170af84): without the close the session kept its implicit
-// Administer with no fail-safe to end it (review II, R2-P3-pase-03).
-//
-// Deprecated: use [GeneralCommissioning.ArmOnPaseSession], which takes the
-// session's id and is refused only when a rollback closed that session —
-// this arm is refused whenever a rollback it settled closed PASE sessions,
-// its own opened after the close included; removable in
-// v0.25.0.
-func (g *GeneralCommissioning) ArmOnPaseEstablished(ctx context.Context) error {
-	return g.armFailSafeFor(ctx, uint32(PaseSessionAutoArmSeconds), 0, true, 0)
-}
-
-// ArmOnPaseSession is [GeneralCommissioning.ArmOnPaseEstablished] for the
-// PASE session sessionID: the same arm, refused only when a rollback the
-// arm settled — one it ran over a due window, or one in flight it waited
-// for — closed sessionID, or when ctx ended while it waited. A rollback's
-// sessions are named by the session closer
-// ([GeneralCommissioning.SetFailSafeSessionCloser]); with only the older
-// SetOnFailSafeRolledBack wired, which names none, any PASE
-// close refuses it, as ArmOnPaseEstablished. The caller closes the session
-// on an error.
+// The arm is refused only when a rollback it settled — one it ran over a
+// due window, or one in flight it waited for — closed sessionID, or when
+// ctx ended while it waited. A rollback's sessions are named by the
+// session closer ([GeneralCommissioning.SetFailSafeSessionCloser]). The
+// caller closes the session on an error, as connectedhomeip does when
+// this arm fails ("Don't allow a PASE session to hang around without a
+// fail-safe", src/app/server/CommissioningWindowManager.cpp:240-241 at
+// 6170af84): without the close the session kept its implicit Administer
+// with no fail-safe to end it (review II, R2-P3-pase-03).
 func (g *GeneralCommissioning) ArmOnPaseSession(ctx context.Context, sessionID uint16) error {
 	return g.armFailSafeFor(ctx, uint32(PaseSessionAutoArmSeconds), 0, true, sessionID)
 }

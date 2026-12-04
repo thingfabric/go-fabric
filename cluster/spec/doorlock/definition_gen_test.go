@@ -347,28 +347,23 @@ func TestTypedServer(t *testing.T) {
 		t.Error("HandleClearAliroReaderConfig: a command the server does not accept was registered")
 	}
 	bare := Wrap(struct{ contract.ClusterServer }{srv}) // no EmitEvent
-	_ = s.EmitDoorLockAlarm(0, DoorLockAlarmEvent{})    // not in the empty definition's EventList: refused
-	_ = s.RecordDoorLockAlarm(DoorLockAlarmEvent{})     // the same, through EmitEvent
+	_ = s.RecordDoorLockAlarm(DoorLockAlarmEvent{})     // not in the empty definition's EventList: refused
 	if err := bare.RecordDoorLockAlarm(DoorLockAlarmEvent{}); err != spec.ErrNoEvents {
 		t.Errorf("RecordDoorLockAlarm on a server without EmitEvent: %v", err)
 	}
-	_ = s.EmitDoorStateChange(0, DoorStateChangeEvent{}) // not in the empty definition's EventList: refused
-	_ = s.RecordDoorStateChange(DoorStateChangeEvent{})  // the same, through EmitEvent
+	_ = s.RecordDoorStateChange(DoorStateChangeEvent{}) // not in the empty definition's EventList: refused
 	if err := bare.RecordDoorStateChange(DoorStateChangeEvent{}); err != spec.ErrNoEvents {
 		t.Errorf("RecordDoorStateChange on a server without EmitEvent: %v", err)
 	}
-	_ = s.EmitLockOperation(0, LockOperationEvent{}) // not in the empty definition's EventList: refused
-	_ = s.RecordLockOperation(LockOperationEvent{})  // the same, through EmitEvent
+	_ = s.RecordLockOperation(LockOperationEvent{}) // not in the empty definition's EventList: refused
 	if err := bare.RecordLockOperation(LockOperationEvent{}); err != spec.ErrNoEvents {
 		t.Errorf("RecordLockOperation on a server without EmitEvent: %v", err)
 	}
-	_ = s.EmitLockOperationError(0, LockOperationErrorEvent{}) // not in the empty definition's EventList: refused
-	_ = s.RecordLockOperationError(LockOperationErrorEvent{})  // the same, through EmitEvent
+	_ = s.RecordLockOperationError(LockOperationErrorEvent{}) // not in the empty definition's EventList: refused
 	if err := bare.RecordLockOperationError(LockOperationErrorEvent{}); err != spec.ErrNoEvents {
 		t.Errorf("RecordLockOperationError on a server without EmitEvent: %v", err)
 	}
-	_ = s.EmitLockUserChange(0, LockUserChangeEvent{}) // not in the empty definition's EventList: refused
-	_ = s.RecordLockUserChange(LockUserChangeEvent{})  // the same, through EmitEvent
+	_ = s.RecordLockUserChange(LockUserChangeEvent{}) // not in the empty definition's EventList: refused
 	if err := bare.RecordLockUserChange(LockUserChangeEvent{}); err != spec.ErrNoEvents {
 		t.Errorf("RecordLockUserChange on a server without EmitEvent: %v", err)
 	}

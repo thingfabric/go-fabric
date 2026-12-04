@@ -9,7 +9,6 @@ import (
 
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	onoffsrv "thingfabric.dev/go-fabric/cluster/onoff"
-	"thingfabric.dev/go-fabric/cluster/wire"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/groups"
 	"thingfabric.dev/go-fabric/im"
@@ -208,7 +207,7 @@ func TestScenesServerReplacesTheStub(t *testing.T) {
 	mgr, _ := groups.NewManager(nopGroupStore{}, nil)
 	ep := &Endpoint{
 		ID: 7, DeviceType: 0x0100, FriendlyName: "Lamp", SourceKey: StringKey("lamp"),
-		Source: deviceTypeSource{dt: 0x0100, servers: []contract.ClusterServer{fakeServer{id: 0x0006}, wire.ScenesManagement{}}}, //nolint:staticcheck // a deprecated wire stub kept for its window (R2-P5-apispec-13, -14)
+		Source: deviceTypeSource{dt: 0x0100, servers: []contract.ClusterServer{fakeServer{id: 0x0006}, fakeServer{id: mattercore.ScenesManagementClusterID}}}, // a source's own ScenesManagement stub
 		groups: mgr,
 	}
 	servers := ClusterServers(ep)

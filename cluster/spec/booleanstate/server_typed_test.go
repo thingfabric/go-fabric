@@ -25,11 +25,12 @@ func (r *recorder) MatterEmitEvent(endpoint uint16, clusterID, eventID uint32, d
 	r.events = append(r.events, emitted{endpoint, clusterID, eventID, data, priority})
 }
 
-// TestTypedEmit: the typed event goes out through the server's Emit with
-// the definition's priority; an event outside the EventList is refused.
-// (LevelControl, the cluster of the other hand-written typed test,
-// defines no event at the matter.js pin.)
-func TestTypedEmit(t *testing.T) {
+// TestTypedRecord: the typed event goes out through the server's EmitEvent
+// on the endpoint it is mounted on, with the definition's priority; an
+// event outside the EventList is refused, and a server without EmitEvent
+// is refused with ErrNoEvents. (LevelControl, the cluster of the other
+// hand-written typed test, defines no event at the matter.js pin.)
+func TestTypedRecord(t *testing.T) {
 	t.Parallel()
 	srv, err := spec.NewServer(booleanstatedef.Definition, spec.Options{Features: uint32(booleanstatedef.FeatureChangeEvent)}, spec.ServerConfig{})
 	if err != nil {
@@ -37,8 +38,9 @@ func TestTypedEmit(t *testing.T) {
 	}
 	rec := &recorder{}
 	srv.SetMatterEventEmitter(rec)
+	srv.SetEndpoint(3)
 	s := booleanstatedef.Wrap(srv)
-	if err := s.EmitStateChange(3, booleanstatedef.StateChangeEvent{StateValue: true}); err != nil {
+	if err := s.RecordStateChange(booleanstatedef.StateChangeEvent{StateValue: true}); err != nil {
 		t.Fatal(err)
 	}
 	want := emitted{3, booleanstatedef.ClusterID, booleanstatedef.EventStateChange, booleanstatedef.StateChangeEvent{StateValue: true}, srv.EventPriority(booleanstatedef.EventStateChange)}
@@ -50,10 +52,12 @@ func TestTypedEmit(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := booleanstatedef.Wrap(plain).EmitStateChange(3, booleanstatedef.StateChangeEvent{}); !errors.Is(err, spec.ErrNotEmitted) {
+	plain.SetMatterEventEmitter(rec)
+	plain.SetEndpoint(3)
+	if err := booleanstatedef.Wrap(plain).RecordStateChange(booleanstatedef.StateChangeEvent{}); !errors.Is(err, spec.ErrNotEmitted) {
 		t.Errorf("an event outside the EventList: %v", err)
 	}
-	if err := booleanstatedef.Wrap(struct{ contract.ClusterServer }{srv}).EmitStateChange(3, booleanstatedef.StateChangeEvent{}); !errors.Is(err, spec.ErrNoEvents) {
-		t.Errorf("a server without Emit: %v", err)
+	if err := booleanstatedef.Wrap(struct{ contract.ClusterServer }{srv}).RecordStateChange(booleanstatedef.StateChangeEvent{}); !errors.Is(err, spec.ErrNoEvents) {
+		t.Errorf("a server without EmitEvent: %v", err)
 	}
 }

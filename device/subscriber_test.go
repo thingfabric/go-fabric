@@ -31,10 +31,11 @@ type reportSpy struct {
 	calls [][]im.ConcreteAttributePath
 }
 
-func (s *reportSpy) report(_ context.Context, _ *subscription.Subscription, paths []im.ConcreteAttributePath) {
+func (s *reportSpy) send(_ context.Context, _ *subscription.Subscription, r subscription.Report) subscription.ReportOutcome {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.calls = append(s.calls, paths)
+	s.calls = append(s.calls, r.Paths)
+	return subscription.Sent
 }
 
 func (s *reportSpy) reported() []im.ConcreteAttributePath {
@@ -150,7 +151,8 @@ func TestServerChangesReachASubscriberWithoutWithChangeNotifier(t *testing.T) {
 		"host server":      {knobPath, func() { knob.turn(5) }},
 	} {
 		spy := &reportSpy{}
-		mgr := subscription.NewManager(subscription.Config{}, spy.report, nil)
+		mgr := subscription.NewManager(subscription.Config{}, nil)
+		mgr.SetReportSender(spy.send)
 		if _, err := mgr.Subscribe(subscription.SubscribeArgs{
 			PeerNodeID: 1, SessionID: 1, MaxIntervalCeiling: 60,
 			AttributePaths: []im.ConcreteAttributePath{c.path},
@@ -158,6 +160,7 @@ func TestServerChangesReachASubscriberWithoutWithChangeNotifier(t *testing.T) {
 			t.Fatal(err)
 		}
 		n.Bridge().AttachSubscriptionManager(mgr)
+		mgr.SetReportSender(spy.send) // in place of the bridge's sender, which the attach installed
 		c.change()
 		mgr.Tick(ctx, time.Now().Add(2*time.Second))
 		if got := spy.reported(); !slices.Contains(got, c.path) {

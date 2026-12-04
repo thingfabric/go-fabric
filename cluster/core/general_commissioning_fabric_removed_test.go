@@ -19,7 +19,7 @@ func TestGencomm_FailSafeOfARemovedFabricExpires(t *testing.T) {
 	t.Parallel()
 	gc := defaultGencomm(t)
 	var expired []uint8
-	gc.SetOnFailSafeExpired(func(_ context.Context, fabricIndex uint8) { expired = append(expired, fabricIndex) })
+	gc.SetOnFailSafeExpiredForTest(func(_ context.Context, fabricIndex uint8) { expired = append(expired, fabricIndex) })
 	ctx := context.Background()
 	if resp, err := gc.MatterInvoke(im.WithFabricFilter(ctx, true, 2), 0x00, core.ArmFailSafeRequest{ExpiryLengthSeconds: 900, Breadcrumb: 7}); err != nil || resp.(core.ArmFailSafeResponse).ErrorCode != core.CommissioningErrorOK {
 		t.Fatalf("ArmFailSafe by fabric 2: %+v, %v", resp, err)

@@ -28,8 +28,6 @@ type AccountLoginConfig struct {
 	Port AccountLogin
 	// Events lists the optional events emitted: EventLoggedOut.
 	Events []uint32
-	// DataVersion is an optional host-owned tracker.
-	DataVersion dataVersion
 }
 
 // AccountLoginServer is an AccountLogin (0x050E) server; the cluster has no
@@ -54,7 +52,7 @@ func NewAccountLogin(cfg AccountLoginConfig) (*AccountLoginServer, error) {
 	handle(h, logindef.CmdLogout, func(ctx context.Context, req logindef.LogoutRequest) (any, error) {
 		return nil, port.Logout(ctx, req)
 	})
-	srv, err := newServer(logindef.Definition, spec.Options{Events: cfg.Events}, spec.ServerConfig{Handlers: h, DataVersion: cfg.DataVersion}) //nolint:staticcheck // the deprecated tracker is passed on for its window (decision 165)
+	srv, err := newServer(logindef.Definition, spec.Options{Events: cfg.Events}, spec.ServerConfig{Handlers: h})
 	if err != nil {
 		return nil, fmt.Errorf("media: AccountLogin: %w", err)
 	}

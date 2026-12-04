@@ -68,13 +68,4 @@ func TestStartBLERegistersBeforeItAdvertises(t *testing.T) {
 			settle(t, "advertised", func() bool { _, a := p.Radio().Advertising(); return a })
 		})
 	})
-	t.Run("both ports", func(t *testing.T) {
-		t.Parallel()
-		inBubble(t, func(t *testing.T) {
-			p := &bletest.Peripheral{Address: "C0:FF:EE:00:00:04"}
-			if _, err := New(wbEmptySnapshotter, newFakeAdvertiser(), Config{Listen: "127.0.0.1:0", GATT: p.Radio(), BLE: p.Radio()}, nil); err == nil {
-				t.Error("New took GATT and the deprecated BLE together")
-			}
-		})
-	})
 }

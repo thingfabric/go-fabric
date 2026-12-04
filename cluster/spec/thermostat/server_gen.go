@@ -790,7 +790,7 @@ func (s *Server) OnChangedAsync(fn func(state State, change contract.Change)) (u
 }
 
 // OnWrite installs fn as the host's veto of a controller's write
-// (spec.ServerConfig.BeforeWrite): next is the state with the written
+// (spec.Server.SetBeforeWrite): next is the state with the written
 // value in place, attrID the attribute written. It runs behind the
 // server's own rules and its comparison with the held value, so a
 // write of the held value never reaches it. An error refuses the
@@ -857,187 +857,99 @@ func (s *Server) HandleAtomicRequest(fn func(ctx context.Context, req AtomicRequ
 }
 
 // RecordSystemModeChange records the SystemModeChange event on the endpoint the server is mounted
-// on, through its EmitEvent (spec.Server.EmitEvent):
+// on, through its EmitEvent (spec.EventEmitting):
 // spec.ErrNotMounted before the server knows its endpoint,
 // spec.ErrNoEvents for a server without EmitEvent.
 func (s *Server) RecordSystemModeChange(data SystemModeChangeEvent) error {
-	em, ok := s.Underlying().(interface {
-		EmitEvent(eventID uint32, data any) error
-	})
+	em, ok := s.Underlying().(spec.EventEmitting)
 	if !ok {
 		return spec.ErrNoEvents
 	}
 	return em.EmitEvent(EventSystemModeChange, data)
 }
 
-// EmitSystemModeChange emits the SystemModeChange event on endpoint through the server's Emit;
-// spec.ErrNoEvents for a server without one.
-//
-// Deprecated: use RecordSystemModeChange, which emits on the endpoint the server is
-// mounted on instead of one its caller names. Removable in v0.25.0.
-func (s *Server) EmitSystemModeChange(endpoint uint16, data SystemModeChangeEvent) error {
-	return spec.EmitOn(s.Underlying(), endpoint, EventSystemModeChange, data) //nolint:staticcheck // the deprecated typed emit keeps its behaviour
-}
-
 // RecordLocalTemperatureChange records the LocalTemperatureChange event on the endpoint the server is mounted
-// on, through its EmitEvent (spec.Server.EmitEvent):
+// on, through its EmitEvent (spec.EventEmitting):
 // spec.ErrNotMounted before the server knows its endpoint,
 // spec.ErrNoEvents for a server without EmitEvent.
 func (s *Server) RecordLocalTemperatureChange(data LocalTemperatureChangeEvent) error {
-	em, ok := s.Underlying().(interface {
-		EmitEvent(eventID uint32, data any) error
-	})
+	em, ok := s.Underlying().(spec.EventEmitting)
 	if !ok {
 		return spec.ErrNoEvents
 	}
 	return em.EmitEvent(EventLocalTemperatureChange, data)
 }
 
-// EmitLocalTemperatureChange emits the LocalTemperatureChange event on endpoint through the server's Emit;
-// spec.ErrNoEvents for a server without one.
-//
-// Deprecated: use RecordLocalTemperatureChange, which emits on the endpoint the server is
-// mounted on instead of one its caller names. Removable in v0.25.0.
-func (s *Server) EmitLocalTemperatureChange(endpoint uint16, data LocalTemperatureChangeEvent) error {
-	return spec.EmitOn(s.Underlying(), endpoint, EventLocalTemperatureChange, data) //nolint:staticcheck // the deprecated typed emit keeps its behaviour
-}
-
 // RecordOccupancyChange records the OccupancyChange event on the endpoint the server is mounted
-// on, through its EmitEvent (spec.Server.EmitEvent):
+// on, through its EmitEvent (spec.EventEmitting):
 // spec.ErrNotMounted before the server knows its endpoint,
 // spec.ErrNoEvents for a server without EmitEvent.
 func (s *Server) RecordOccupancyChange(data OccupancyChangeEvent) error {
-	em, ok := s.Underlying().(interface {
-		EmitEvent(eventID uint32, data any) error
-	})
+	em, ok := s.Underlying().(spec.EventEmitting)
 	if !ok {
 		return spec.ErrNoEvents
 	}
 	return em.EmitEvent(EventOccupancyChange, data)
 }
 
-// EmitOccupancyChange emits the OccupancyChange event on endpoint through the server's Emit;
-// spec.ErrNoEvents for a server without one.
-//
-// Deprecated: use RecordOccupancyChange, which emits on the endpoint the server is
-// mounted on instead of one its caller names. Removable in v0.25.0.
-func (s *Server) EmitOccupancyChange(endpoint uint16, data OccupancyChangeEvent) error {
-	return spec.EmitOn(s.Underlying(), endpoint, EventOccupancyChange, data) //nolint:staticcheck // the deprecated typed emit keeps its behaviour
-}
-
 // RecordSetpointChange records the SetpointChange event on the endpoint the server is mounted
-// on, through its EmitEvent (spec.Server.EmitEvent):
+// on, through its EmitEvent (spec.EventEmitting):
 // spec.ErrNotMounted before the server knows its endpoint,
 // spec.ErrNoEvents for a server without EmitEvent.
 func (s *Server) RecordSetpointChange(data SetpointChangeEvent) error {
-	em, ok := s.Underlying().(interface {
-		EmitEvent(eventID uint32, data any) error
-	})
+	em, ok := s.Underlying().(spec.EventEmitting)
 	if !ok {
 		return spec.ErrNoEvents
 	}
 	return em.EmitEvent(EventSetpointChange, data)
 }
 
-// EmitSetpointChange emits the SetpointChange event on endpoint through the server's Emit;
-// spec.ErrNoEvents for a server without one.
-//
-// Deprecated: use RecordSetpointChange, which emits on the endpoint the server is
-// mounted on instead of one its caller names. Removable in v0.25.0.
-func (s *Server) EmitSetpointChange(endpoint uint16, data SetpointChangeEvent) error {
-	return spec.EmitOn(s.Underlying(), endpoint, EventSetpointChange, data) //nolint:staticcheck // the deprecated typed emit keeps its behaviour
-}
-
 // RecordRunningStateChange records the RunningStateChange event on the endpoint the server is mounted
-// on, through its EmitEvent (spec.Server.EmitEvent):
+// on, through its EmitEvent (spec.EventEmitting):
 // spec.ErrNotMounted before the server knows its endpoint,
 // spec.ErrNoEvents for a server without EmitEvent.
 func (s *Server) RecordRunningStateChange(data RunningStateChangeEvent) error {
-	em, ok := s.Underlying().(interface {
-		EmitEvent(eventID uint32, data any) error
-	})
+	em, ok := s.Underlying().(spec.EventEmitting)
 	if !ok {
 		return spec.ErrNoEvents
 	}
 	return em.EmitEvent(EventRunningStateChange, data)
 }
 
-// EmitRunningStateChange emits the RunningStateChange event on endpoint through the server's Emit;
-// spec.ErrNoEvents for a server without one.
-//
-// Deprecated: use RecordRunningStateChange, which emits on the endpoint the server is
-// mounted on instead of one its caller names. Removable in v0.25.0.
-func (s *Server) EmitRunningStateChange(endpoint uint16, data RunningStateChangeEvent) error {
-	return spec.EmitOn(s.Underlying(), endpoint, EventRunningStateChange, data) //nolint:staticcheck // the deprecated typed emit keeps its behaviour
-}
-
 // RecordRunningModeChange records the RunningModeChange event on the endpoint the server is mounted
-// on, through its EmitEvent (spec.Server.EmitEvent):
+// on, through its EmitEvent (spec.EventEmitting):
 // spec.ErrNotMounted before the server knows its endpoint,
 // spec.ErrNoEvents for a server without EmitEvent.
 func (s *Server) RecordRunningModeChange(data RunningModeChangeEvent) error {
-	em, ok := s.Underlying().(interface {
-		EmitEvent(eventID uint32, data any) error
-	})
+	em, ok := s.Underlying().(spec.EventEmitting)
 	if !ok {
 		return spec.ErrNoEvents
 	}
 	return em.EmitEvent(EventRunningModeChange, data)
 }
 
-// EmitRunningModeChange emits the RunningModeChange event on endpoint through the server's Emit;
-// spec.ErrNoEvents for a server without one.
-//
-// Deprecated: use RecordRunningModeChange, which emits on the endpoint the server is
-// mounted on instead of one its caller names. Removable in v0.25.0.
-func (s *Server) EmitRunningModeChange(endpoint uint16, data RunningModeChangeEvent) error {
-	return spec.EmitOn(s.Underlying(), endpoint, EventRunningModeChange, data) //nolint:staticcheck // the deprecated typed emit keeps its behaviour
-}
-
 // RecordActiveScheduleChange records the ActiveScheduleChange event on the endpoint the server is mounted
-// on, through its EmitEvent (spec.Server.EmitEvent):
+// on, through its EmitEvent (spec.EventEmitting):
 // spec.ErrNotMounted before the server knows its endpoint,
 // spec.ErrNoEvents for a server without EmitEvent.
 func (s *Server) RecordActiveScheduleChange(data ActiveScheduleChangeEvent) error {
-	em, ok := s.Underlying().(interface {
-		EmitEvent(eventID uint32, data any) error
-	})
+	em, ok := s.Underlying().(spec.EventEmitting)
 	if !ok {
 		return spec.ErrNoEvents
 	}
 	return em.EmitEvent(EventActiveScheduleChange, data)
 }
 
-// EmitActiveScheduleChange emits the ActiveScheduleChange event on endpoint through the server's Emit;
-// spec.ErrNoEvents for a server without one.
-//
-// Deprecated: use RecordActiveScheduleChange, which emits on the endpoint the server is
-// mounted on instead of one its caller names. Removable in v0.25.0.
-func (s *Server) EmitActiveScheduleChange(endpoint uint16, data ActiveScheduleChangeEvent) error {
-	return spec.EmitOn(s.Underlying(), endpoint, EventActiveScheduleChange, data) //nolint:staticcheck // the deprecated typed emit keeps its behaviour
-}
-
 // RecordActivePresetChange records the ActivePresetChange event on the endpoint the server is mounted
-// on, through its EmitEvent (spec.Server.EmitEvent):
+// on, through its EmitEvent (spec.EventEmitting):
 // spec.ErrNotMounted before the server knows its endpoint,
 // spec.ErrNoEvents for a server without EmitEvent.
 func (s *Server) RecordActivePresetChange(data ActivePresetChangeEvent) error {
-	em, ok := s.Underlying().(interface {
-		EmitEvent(eventID uint32, data any) error
-	})
+	em, ok := s.Underlying().(spec.EventEmitting)
 	if !ok {
 		return spec.ErrNoEvents
 	}
 	return em.EmitEvent(EventActivePresetChange, data)
-}
-
-// EmitActivePresetChange emits the ActivePresetChange event on endpoint through the server's Emit;
-// spec.ErrNoEvents for a server without one.
-//
-// Deprecated: use RecordActivePresetChange, which emits on the endpoint the server is
-// mounted on instead of one its caller names. Removable in v0.25.0.
-func (s *Server) EmitActivePresetChange(endpoint uint16, data ActivePresetChangeEvent) error {
-	return spec.EmitOn(s.Underlying(), endpoint, EventActivePresetChange, data) //nolint:staticcheck // the deprecated typed emit keeps its behaviour
 }
 
 // Host is the Thermostat kit server's host methods: the ones Set, Get and

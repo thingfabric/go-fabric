@@ -12,6 +12,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/pump"
+	"thingfabric.dev/go-fabric/cluster/spec"
 	clusterwire "thingfabric.dev/go-fabric/cluster/wire"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
@@ -312,40 +313,45 @@ func TestLifetimeCounterWrites(t *testing.T) {
 	if err := srv.MatterWrite(ctx, 0x30, uint64(1)); statusOf(t, err) != im.StatusUnsupportedAttribute {
 		t.Errorf("undefined attribute: %v", err)
 	}
-	var tracker cluster.DataVersionTracker
-	tracked, _ := pump.NewServer(pump.Config{Source: d, Features: pump.FeatureConstantFlow, DataVersion: &tracker})
+	tracked, _ := pump.NewServer(pump.Config{Source: d, Features: pump.FeatureConstantFlow})
 	d.mu.Lock()
 	d.st.OperationMode = pump.OperationLocal
 	d.mu.Unlock()
-	before := tracker.Current()
+	before := tracked.MatterDataVersion()
 	_ = tracked.MatterWrite(ctx, pump.AttrOperationMode, uint64(0))
-	if tracker.Current() == before || tracked.MatterDataVersion() != tracker.Current() {
-		t.Error("the host tracker did not move")
+	if tracked.MatterDataVersion() == before {
+		t.Error("the data version did not move")
 	}
 	// The mode the pump holds, written again, changes nothing and leaves
 	// the version (Datasource.ts:1456-1457, :1479 at db021da0).
-	before = tracker.Current()
-	if changed, err := tracked.MatterWriteChanged(ctx, pump.AttrOperationMode, uint64(0)); err != nil || changed || tracker.Current() != before {
-		t.Errorf("an unchanged OperationMode: changed %v, %v, version %d → %d", changed, err, before, tracker.Current())
+	before = tracked.MatterDataVersion()
+	if changed, err := tracked.MatterWriteChanged(ctx, pump.AttrOperationMode, uint64(0)); err != nil || changed || tracked.MatterDataVersion() != before {
+		t.Errorf("an unchanged OperationMode: changed %v, %v, version %d → %d", changed, err, before, tracked.MatterDataVersion())
 	}
 }
 
 func TestEmitRaisesDeclaredEventsAtTheirPriority(t *testing.T) {
 	t.Parallel()
 	srv := newFull(t, &device{})
-	if err := srv.Emit(srv.Endpoint(), pump.EventDryRunning, nil); err != nil {
-		t.Fatalf("Emit before an emitter is wired: %v", err)
+	if err := srv.EmitEvent(pump.EventDryRunning, nil); !errors.Is(err, spec.ErrNotMounted) {
+		t.Fatalf("EmitEvent before an emitter is wired: %v, want ErrNotMounted", err)
 	}
 	rec := &recorder{}
 	srv.SetMatterEventEmitter(rec)
+	if got := srv.Endpoint(); got != 0 {
+		t.Errorf("Endpoint before SetEndpoint = %d, want 0", got)
+	}
 	srv.SetEndpoint(4)
-	if err := srv.Emit(srv.Endpoint(), pump.EventDryRunning, nil); err != nil {
+	if got := srv.Endpoint(); got != 4 {
+		t.Errorf("Endpoint after SetEndpoint(4) = %d, want 4", got)
+	}
+	if err := srv.EmitEvent(pump.EventDryRunning, nil); err != nil {
 		t.Fatal(err)
 	}
-	if err := srv.Emit(srv.Endpoint(), pump.EventSupplyVoltageLow, nil); err != nil {
+	if err := srv.EmitEvent(pump.EventSupplyVoltageLow, nil); err != nil {
 		t.Fatal(err)
 	}
-	if err := srv.Emit(srv.Endpoint(), pump.EventPumpBlocked, nil); !errors.Is(err, pump.ErrEventUndeclared) {
+	if err := srv.EmitEvent(pump.EventPumpBlocked, nil); !errors.Is(err, pump.ErrEventUndeclared) {
 		t.Errorf("undeclared event: %v", err)
 	}
 	if len(rec.events) != 2 {

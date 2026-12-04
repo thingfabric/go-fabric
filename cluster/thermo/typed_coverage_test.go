@@ -101,8 +101,8 @@ func TestTemperatureControlHandleEmitAndVeto(t *testing.T) {
 	if err := srv.Handle(0x42, func(context.Context, any) (any, error) { return nil, nil }); !errors.Is(err, spec.ErrNotAccepted) {
 		t.Errorf("Handle(0x42) = %v, want ErrNotAccepted", err)
 	}
-	if err := srv.Emit(1, 0, nil); !errors.Is(err, spec.ErrNotEmitted) {
-		t.Errorf("Emit = %v, want ErrNotEmitted", err)
+	if err := srv.EmitEvent(0, nil); !errors.Is(err, spec.ErrNotEmitted) {
+		t.Errorf("EmitEvent = %v, want ErrNotEmitted", err)
 	}
 
 	ran := false

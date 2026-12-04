@@ -200,7 +200,7 @@ func (s *Server) OnChangedAsync(fn func(state State, change contract.Change)) (u
 }
 
 // OnWrite installs fn as the host's veto of a controller's write
-// (spec.ServerConfig.BeforeWrite): next is the state with the written
+// (spec.Server.SetBeforeWrite): next is the state with the written
 // value in place, attrID the attribute written. It runs behind the
 // server's own rules and its comparison with the held value, so a
 // write of the held value never reaches it. An error refuses the
@@ -240,95 +240,51 @@ func (s *Server) HandleCalibrate(fn func(ctx context.Context, req CalibrateReque
 }
 
 // RecordOperationalError records the OperationalError event on the endpoint the server is mounted
-// on, through its EmitEvent (spec.Server.EmitEvent):
+// on, through its EmitEvent (spec.EventEmitting):
 // spec.ErrNotMounted before the server knows its endpoint,
 // spec.ErrNoEvents for a server without EmitEvent.
 func (s *Server) RecordOperationalError(data OperationalErrorEvent) error {
-	em, ok := s.Underlying().(interface {
-		EmitEvent(eventID uint32, data any) error
-	})
+	em, ok := s.Underlying().(spec.EventEmitting)
 	if !ok {
 		return spec.ErrNoEvents
 	}
 	return em.EmitEvent(EventOperationalError, data)
 }
 
-// EmitOperationalError emits the OperationalError event on endpoint through the server's Emit;
-// spec.ErrNoEvents for a server without one.
-//
-// Deprecated: use RecordOperationalError, which emits on the endpoint the server is
-// mounted on instead of one its caller names. Removable in v0.25.0.
-func (s *Server) EmitOperationalError(endpoint uint16, data OperationalErrorEvent) error {
-	return spec.EmitOn(s.Underlying(), endpoint, EventOperationalError, data) //nolint:staticcheck // the deprecated typed emit keeps its behaviour
-}
-
 // RecordMovementCompleted records the MovementCompleted event on the endpoint the server is mounted
-// on, through its EmitEvent (spec.Server.EmitEvent):
+// on, through its EmitEvent (spec.EventEmitting):
 // spec.ErrNotMounted before the server knows its endpoint,
 // spec.ErrNoEvents for a server without EmitEvent.
 func (s *Server) RecordMovementCompleted(data MovementCompletedEvent) error {
-	em, ok := s.Underlying().(interface {
-		EmitEvent(eventID uint32, data any) error
-	})
+	em, ok := s.Underlying().(spec.EventEmitting)
 	if !ok {
 		return spec.ErrNoEvents
 	}
 	return em.EmitEvent(EventMovementCompleted, data)
 }
 
-// EmitMovementCompleted emits the MovementCompleted event on endpoint through the server's Emit;
-// spec.ErrNoEvents for a server without one.
-//
-// Deprecated: use RecordMovementCompleted, which emits on the endpoint the server is
-// mounted on instead of one its caller names. Removable in v0.25.0.
-func (s *Server) EmitMovementCompleted(endpoint uint16, data MovementCompletedEvent) error {
-	return spec.EmitOn(s.Underlying(), endpoint, EventMovementCompleted, data) //nolint:staticcheck // the deprecated typed emit keeps its behaviour
-}
-
 // RecordEngageStateChanged records the EngageStateChanged event on the endpoint the server is mounted
-// on, through its EmitEvent (spec.Server.EmitEvent):
+// on, through its EmitEvent (spec.EventEmitting):
 // spec.ErrNotMounted before the server knows its endpoint,
 // spec.ErrNoEvents for a server without EmitEvent.
 func (s *Server) RecordEngageStateChanged(data EngageStateChangedEvent) error {
-	em, ok := s.Underlying().(interface {
-		EmitEvent(eventID uint32, data any) error
-	})
+	em, ok := s.Underlying().(spec.EventEmitting)
 	if !ok {
 		return spec.ErrNoEvents
 	}
 	return em.EmitEvent(EventEngageStateChanged, data)
 }
 
-// EmitEngageStateChanged emits the EngageStateChanged event on endpoint through the server's Emit;
-// spec.ErrNoEvents for a server without one.
-//
-// Deprecated: use RecordEngageStateChanged, which emits on the endpoint the server is
-// mounted on instead of one its caller names. Removable in v0.25.0.
-func (s *Server) EmitEngageStateChanged(endpoint uint16, data EngageStateChangedEvent) error {
-	return spec.EmitOn(s.Underlying(), endpoint, EventEngageStateChanged, data) //nolint:staticcheck // the deprecated typed emit keeps its behaviour
-}
-
 // RecordSecureStateChanged records the SecureStateChanged event on the endpoint the server is mounted
-// on, through its EmitEvent (spec.Server.EmitEvent):
+// on, through its EmitEvent (spec.EventEmitting):
 // spec.ErrNotMounted before the server knows its endpoint,
 // spec.ErrNoEvents for a server without EmitEvent.
 func (s *Server) RecordSecureStateChanged(data SecureStateChangedEvent) error {
-	em, ok := s.Underlying().(interface {
-		EmitEvent(eventID uint32, data any) error
-	})
+	em, ok := s.Underlying().(spec.EventEmitting)
 	if !ok {
 		return spec.ErrNoEvents
 	}
 	return em.EmitEvent(EventSecureStateChanged, data)
-}
-
-// EmitSecureStateChanged emits the SecureStateChanged event on endpoint through the server's Emit;
-// spec.ErrNoEvents for a server without one.
-//
-// Deprecated: use RecordSecureStateChanged, which emits on the endpoint the server is
-// mounted on instead of one its caller names. Removable in v0.25.0.
-func (s *Server) EmitSecureStateChanged(endpoint uint16, data SecureStateChangedEvent) error {
-	return spec.EmitOn(s.Underlying(), endpoint, EventSecureStateChanged, data) //nolint:staticcheck // the deprecated typed emit keeps its behaviour
 }
 
 // Mover drives the closure after the kit's checks: MoveTo to a

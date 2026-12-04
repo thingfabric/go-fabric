@@ -195,10 +195,11 @@ func TestTypedBeforeWrite(t *testing.T) {
 		t.Errorf("a removed veto still refuses: %v", err)
 	}
 
-	// The veto set at construction.
-	cfg := hepaServer(t, spec.ServerConfig{BeforeWrite: func(context.Context, uint32, any) error { return refusal }})
-	if err := cfg.MatterWrite(ctx, hepa.AttrLastChangedTime, uint64(1)); !errors.Is(err, refusal) {
-		t.Errorf("ServerConfig.BeforeWrite: %v", err)
+	// The veto set on the server directly.
+	direct := hepaServer(t, spec.ServerConfig{})
+	direct.SetBeforeWrite(func(context.Context, uint32, any) error { return refusal })
+	if err := direct.MatterWrite(ctx, hepa.AttrLastChangedTime, uint64(1)); !errors.Is(err, refusal) {
+		t.Errorf("Server.SetBeforeWrite: %v", err)
 	}
 }
 
@@ -298,8 +299,8 @@ func TestTypedOverAServerWithoutInterfaces(t *testing.T) {
 	if err := spec.HandleOn(vn, 0, func(context.Context, hepa.ResetConditionRequest) (struct{}, error) { return struct{}{}, nil }); !errors.Is(err, spec.ErrNoHandlers) {
 		t.Errorf("HandleOn: %v", err)
 	}
-	if err := spec.EmitOn(vn, 1, 0, nil); !errors.Is(err, spec.ErrNoEvents) {
-		t.Errorf("EmitOn: %v", err)
+	if _, ok := any(vn).(spec.EventEmitting); ok {
+		t.Error("a server without EmitEvent is an EventEmitting")
 	}
 	if err := spec.OnWriteOf[hepaState](vn, nil); !errors.Is(err, spec.ErrNoWriteVeto) {
 		t.Errorf("OnWriteOf: %v", err)
@@ -326,7 +327,8 @@ func TestTypedEmitAndHandleOn(t *testing.T) {
 	if resp, err := srv.MatterInvoke(context.Background(), hepa.CmdResetCondition, hepa.ResetConditionRequest{}); resp != nil || err != nil {
 		t.Errorf("HandleOn: %v %v", resp, err)
 	}
-	if err := spec.EmitOn(srv, 1, 0x7F, nil); !errors.Is(err, spec.ErrNotEmitted) {
-		t.Errorf("EmitOn of an event outside EventList: %v", err)
+	var em spec.EventEmitting = srv
+	if err := em.EmitEvent(0x7F, nil); !errors.Is(err, spec.ErrNotEmitted) {
+		t.Errorf("EmitEvent of an event outside EventList: %v", err)
 	}
 }

@@ -109,7 +109,7 @@ func TestSubscriptionEventPathsForThisNode(t *testing.T) {
 		}
 		b, nw := newStartedBridgeNet(t)
 		b.AttachSessionLookup(fabricSessionLookup{id: sessionID, sess: sess})
-		mgr := subscription.NewManager(subscription.Config{}, nil, nil)
+		mgr := subscription.NewManager(subscription.Config{}, nil)
 		b.AttachSubscriptionManager(mgr)
 
 		_, peerAddr := newSubscribeTestPeer(t, nw)

@@ -82,22 +82,6 @@ var (
 	// ErrCommissioningBlocked is wrapped by every window open refused
 	// while [Node.SetCommissioningBlocked] holds an error.
 	ErrCommissioningBlocked = bridge.ErrCommissioningBlocked
-	// ErrCommissioningWindowAlreadyOpen refuses a second window while one
-	// is open.
-	//
-	// Deprecated: no node method returns it; its only source is
-	// bridge.CommissioningWindowOpener, which the node does not use —
-	// compare with bridge.ErrCommissioningWindowAlreadyOpen there.
-	// Removable in v0.25.0.
-	ErrCommissioningWindowAlreadyOpen = bridge.ErrCommissioningWindowAlreadyOpen
-	// ErrCommissioningWindowNotConfigured is the window's answer when no
-	// passcode is configured.
-	//
-	// Deprecated: no node method returns it; its only source is
-	// bridge.CommissioningWindowOpener, which the node does not use —
-	// compare with bridge.ErrCommissioningWindowNotConfigured there.
-	// Removable in v0.25.0.
-	ErrCommissioningWindowNotConfigured = bridge.ErrCommissioningWindowNotConfigured
 )
 
 // The store errors node methods return, for errors.Is. They are the
@@ -221,11 +205,6 @@ type OTAConsent = mattercore.OTAConsent
 
 // OTAConsentState is what an [OTAConsent] answers ([mattercore.OTAConsentState]).
 type OTAConsentState = mattercore.OTAConsentState
-
-// OTAApplyPolicy is the type of [OTAProviderConfig].ApplyPolicy: when a requestor may apply a downloaded image ([mattercore.OTAApplyPolicy]).
-//
-// Deprecated: the delay is [OTAProviderConfig].ApplyDelay and the apply is the [OTAUpdateManager]'s to decide; removable in v0.26.0.
-type OTAApplyPolicy = mattercore.OTAApplyPolicy //nolint:staticcheck // the deprecated alias keeps its type for its window
 
 // OTAUpdateManager is the type of [OTAProviderConfig].Manager: the owner of the requestors' update attempts the provider asks ([mattercore.OTAUpdateManager]).
 type OTAUpdateManager = mattercore.OTAUpdateManager

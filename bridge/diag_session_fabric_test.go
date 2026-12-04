@@ -67,7 +67,7 @@ func TestSessionEventsNameTheirFabric(t *testing.T) {
 					r.b.sessions = table
 					r.b.mu.Unlock()
 				}
-				r.b.AttachCaseHandler(establishedSuccessHandler{sid: sid})
+				r.b.attachCaseHandler(establishedSuccessHandler{sid: sid})
 				hdr, proto := r.request(mrp.SCOpcodeSigma1, 0x5009)
 				if err := r.b.dispatchSecureChannel(r.peer.LocalAddr(), hdr, proto, []byte{0x15, 0x18}); err != nil {
 					t.Fatalf("Sigma1: %v", err)

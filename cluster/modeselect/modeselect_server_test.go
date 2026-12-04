@@ -184,7 +184,7 @@ func TestChangeToModeReachesThePort(t *testing.T) {
 			t.Parallel()
 			src := coffeeSource()
 			srv := modeselect.NewServer(modeselect.Config{Source: src})
-			before := srv.MatterDataVersion()
+			before := modeselect.DataVersionOf(srv)
 
 			resp, err := srv.MatterInvoke(context.Background(), modeselect.CmdChangeToMode, tc.fields)
 			if err != nil {
@@ -196,7 +196,7 @@ func TestChangeToModeReachesThePort(t *testing.T) {
 			if !reflect.DeepEqual(src.changed, []uint8{1}) {
 				t.Errorf("port saw %v, want [1]", src.changed)
 			}
-			if got := srv.MatterDataVersion(); got == before {
+			if got := modeselect.DataVersionOf(srv); got == before {
 				t.Errorf("DataVersion stayed %d across a successful ChangeToMode", got)
 			}
 		})
@@ -336,17 +336,17 @@ func TestChangeToModeOfTheCurrentModeLeavesTheDataVersion(t *testing.T) {
 	t.Parallel()
 	src := coffeeSource()
 	srv := modeselect.NewServer(modeselect.Config{Source: src})
-	before := srv.MatterDataVersion()
+	before := modeselect.DataVersionOf(srv)
 	if _, err := srv.MatterInvoke(t.Context(), modeselect.CmdChangeToMode, modeselect.ChangeToModeRequest{NewMode: src.current}); err != nil {
 		t.Fatal(err)
 	}
-	if got := srv.MatterDataVersion(); got != before {
+	if got := modeselect.DataVersionOf(srv); got != before {
 		t.Errorf("ChangeToMode to the current mode moved the DataVersion %d -> %d", before, got)
 	}
 	if _, err := srv.MatterInvoke(t.Context(), modeselect.CmdChangeToMode, modeselect.ChangeToModeRequest{NewMode: 1}); err != nil {
 		t.Fatal(err)
 	}
-	if got := srv.MatterDataVersion(); got != before+1 {
+	if got := modeselect.DataVersionOf(srv); got != before+1 {
 		t.Errorf("ChangeToMode to another mode moved the DataVersion %d -> %d, want +1", before, got)
 	}
 }
@@ -388,11 +388,11 @@ func TestChangeToModeAdvancesTheDataVersionOnceWithTheHostsNotification(t *testi
 			srv := modeselect.NewServer(modeselect.Config{Source: tc.src})
 			fired := 0
 			defer srv.OnMatterValueChanged(func() { fired++ })()
-			before := srv.MatterDataVersion()
+			before := modeselect.DataVersionOf(srv)
 			if _, err := srv.MatterInvoke(t.Context(), modeselect.CmdChangeToMode, modeselect.ChangeToModeRequest{NewMode: 1}); err != nil {
 				t.Fatal(err)
 			}
-			if got := srv.MatterDataVersion() - before; got != 1 {
+			if got := modeselect.DataVersionOf(srv) - before; got != 1 {
 				t.Errorf("ChangeToMode to another mode moved the DataVersion by %d, want 1", got)
 			}
 			if fired != tc.wantFired {
@@ -463,7 +463,7 @@ func TestChangeToModeServesEveryModeUnderItsOwnDataVersion(t *testing.T) {
 			}
 			now := func() served {
 				v, _ := srv.MatterRead(modeselect.AttrCurrentMode)
-				return served{srv.MatterDataVersion(), v}
+				return served{modeselect.DataVersionOf(srv), v}
 			}
 			seen := []served{now()}
 			defer srv.OnMatterValueChanged(func() { seen = append(seen, now()) })()
@@ -493,7 +493,7 @@ func TestDeviceSideChangeReachesSubscribers(t *testing.T) {
 
 	src := &notifyingSource{fakeSource: coffeeSource()}
 	srv := modeselect.NewServer(modeselect.Config{Source: src})
-	before := srv.MatterDataVersion()
+	before := modeselect.DataVersionOf(srv)
 
 	fired := 0
 	unsub := srv.OnMatterValueChanged(func() { fired++ })
@@ -506,7 +506,7 @@ func TestDeviceSideChangeReachesSubscribers(t *testing.T) {
 	if fired != 1 {
 		t.Errorf("subscriber fired %d times, want 1", fired)
 	}
-	if got := srv.MatterDataVersion(); got == before {
+	if got := modeselect.DataVersionOf(srv); got == before {
 		t.Errorf("DataVersion stayed %d across a device-side mode change", got)
 	}
 	unsub()
@@ -537,32 +537,6 @@ func TestChangeNotifierIsANoOpWithoutAPortThatPushes(t *testing.T) {
 			}
 			unsub()
 		})
-	}
-}
-
-// TestHostSuppliedDataVersionIsTheOneReported pins that a host which
-// owns the counter — so the version survives server reconstruction and
-// a device-side change it observes elsewhere still bumps it — sees its
-// own tracker used, not a second one hidden in the server.
-func TestHostSuppliedDataVersionIsTheOneReported(t *testing.T) {
-	t.Parallel()
-
-	var host cluster.DataVersionTracker
-	srv := modeselect.NewServer(modeselect.Config{Source: coffeeSource(), DataVersion: &host})
-
-	if got, want := srv.MatterDataVersion(), host.Current(); got != want {
-		t.Fatalf("MatterDataVersion() = %d, want the host's %d", got, want)
-	}
-	want := host.Bump()
-	if got := srv.MatterDataVersion(); got != want {
-		t.Errorf("MatterDataVersion() = %d after a host-side bump, want %d", got, want)
-	}
-	if _, err := srv.MatterInvoke(context.Background(), modeselect.CmdChangeToMode,
-		modeselect.ChangeToModeRequest{NewMode: 1}); err != nil {
-		t.Fatalf("MatterInvoke: %v", err)
-	}
-	if got := host.Current(); got == want {
-		t.Errorf("the host's tracker stayed %d across a ChangeToMode", got)
 	}
 }
 

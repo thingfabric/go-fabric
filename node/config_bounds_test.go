@@ -44,10 +44,6 @@ func TestValidateBoundsTheUncheckedFields(t *testing.T) {
 		{"Network.MDNS.HostName 41 bytes", func(c *node.Config) { c.Advertiser, c.Network.MDNS.HostName = nil, strings.Repeat("h", 41) }, true},
 		{"Network.MDNS.HostName 40 bytes", func(c *node.Config) { c.Advertiser, c.Network.MDNS.HostName = nil, strings.Repeat("h", 40) }, false},
 		{"Network.MDNS.HostName label", func(c *node.Config) { c.Advertiser, c.Network.MDNS.HostName = nil, "bridge-1" }, false},
-		{"EndpointState and EndpointPersistence", func(c *node.Config) {
-			c.EndpointState = &hostState{node.NewEndpointState(memstore.New(), nil)}
-			c.EndpointPersistence = &fakePersistence{labels: map[string]string{}, scenes: map[string][]byte{}} //nolint:staticcheck // the pair is what is refused
-		}, true},
 		{"TLS.MaxRootCertificates 4", func(c *node.Config) { c.TLS = &node.TLSConfig{CertificatePort: tlsKeys{}, MaxRootCertificates: 4} }, true},
 		{"TLS.MaxClientCertificates 4", func(c *node.Config) { c.TLS = &node.TLSConfig{CertificatePort: tlsKeys{}, MaxClientCertificates: 4} }, true},
 		{"TLS.MaxProvisioned 255", func(c *node.Config) { c.TLS = &node.TLSConfig{CertificatePort: tlsKeys{}, MaxProvisioned: 255} }, true},

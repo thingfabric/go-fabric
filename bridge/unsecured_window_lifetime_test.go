@@ -53,7 +53,7 @@ func TestUnsecuredWindowLivesWithItsHandshake(t *testing.T) {
 		salt := []byte("SPAKE2P Key Salt")
 		pase := newPaseAdapterWithVerifier(t)
 		pase.SetPBKDFParams(iterations, salt, 1)
-		r.b.AttachPaseHandler(pase)
+		r.b.attachPaseHandler(pase)
 
 		for i := range maxUnsecuredWindows {
 			s := newPipelinePeer(t, r.b, r.net, 0x1_0000_0000+uint64(i))
@@ -129,7 +129,7 @@ func TestUnsecuredWindowEndsWithItsHandshake(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		r := newUnsecuredRig(t)
-		r.b.AttachPaseHandler(newPaseAdapterWithVerifier(t))
+		r.b.attachPaseHandler(newPaseAdapterWithVerifier(t))
 		peer := newPipelinePeer(t, r.b, r.net, 0xC0FFEE)
 		const exchange = uint16(0x0202)
 		// A Pake1 of a begun handshake whose PBKDFParamRequest the adapter did
@@ -160,7 +160,7 @@ func TestUnsecuredWindowOutlivesAnotherExchangeOfItsSource(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		r := newUnsecuredRig(t)
-		r.b.AttachPaseHandler(newPaseAdapterWithVerifier(t))
+		r.b.attachPaseHandler(newPaseAdapterWithVerifier(t))
 		peer := newPipelinePeer(t, r.b, r.net, 0xC0FFEE)
 		const (
 			exchange     = uint16(0x0202)

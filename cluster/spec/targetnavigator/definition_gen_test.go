@@ -27,7 +27,7 @@ func TestDefinitionMatchesSnapshot(t *testing.T) {
 // against the definition and the datatype descriptors.
 func TestConstantsMatchTheDefinition(t *testing.T) {
 	t.Parallel()
-	spectest.CheckFeatures[Feature](t, Definition)
+	spectest.CheckFeatures[uint32](t, Definition)
 	spectest.CheckEnum[StatusEnum](t, StatusEnumDef, StatusSuccess, StatusTargetNotFound, StatusNotAllowed)
 }
 
@@ -125,8 +125,7 @@ func TestTypedServer(t *testing.T) {
 		t.Error("HandleNavigateTarget: a command the server does not accept was registered")
 	}
 	bare := Wrap(struct{ contract.ClusterServer }{srv}) // no EmitEvent
-	_ = s.EmitTargetUpdated(0, TargetUpdatedEvent{})    // not in the empty definition's EventList: refused
-	_ = s.RecordTargetUpdated(TargetUpdatedEvent{})     // the same, through EmitEvent
+	_ = s.RecordTargetUpdated(TargetUpdatedEvent{})     // not in the empty definition's EventList: refused
 	if err := bare.RecordTargetUpdated(TargetUpdatedEvent{}); err != spec.ErrNoEvents {
 		t.Errorf("RecordTargetUpdated on a server without EmitEvent: %v", err)
 	}

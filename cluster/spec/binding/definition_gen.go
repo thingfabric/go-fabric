@@ -30,12 +30,6 @@ const (
 	AttrBinding uint32 = 0x0000 // list[TargetStruct], M, RW F VM, N
 )
 
-// Feature is a Binding FeatureMap bit.
-//
-// Deprecated: the Binding cluster has no features, so no value has this
-// type and nothing takes one. No replacement. Removable in v0.28.0.
-type Feature uint32
-
 // TargetStruct is the TargetStruct struct.
 type TargetStruct struct {
 	Node        *uint64 // 1: node-id, Endpoint

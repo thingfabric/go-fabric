@@ -187,7 +187,10 @@ import (
 // test) and four out of it; the P1 units that touch those files re-read
 // them (measured by make cite-report).
 // Phase 9 P1-G re-cuts cluster/camera's requestor citations to db91886c: 415.
-const citecheckDriftRatchet = 415
+// Issue 682 removes the deprecated surface and the citations on it: 411;
+// its follow-up re-cuts secure/operational's peer-loss parity comments to
+// db91886c: 408.
+const citecheckDriftRatchet = 408
 
 // citecheckOffPinRatchet is the number of line citations checked at a
 // matter.js commit other than the pin: their sentence names that commit
@@ -280,7 +283,8 @@ const citecheckDriftRatchet = 415
 // from db021da0 to the pin: 3292. DefaultPairTimeout's CommissioningDiscovery.ts
 // citation moves to the pin: 3291. Issue 668: node/reserve.go's Endpoint.ts
 // citations move from b25ed960 to the pin: 3289.
-const citecheckOffPinRatchet = 3288
+// Issue 682 removes the deprecated surface and the citations on it: 3275.
+const citecheckOffPinRatchet = 3272
 
 // offPinRowRE reads the off-pin row of summary.md.
 var offPinRowRE = regexp.MustCompile(`(?m)^\| ` + regexp.QuoteMeta(offPinRow) + ` \| (\d+) \|$`)

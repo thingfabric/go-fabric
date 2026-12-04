@@ -49,8 +49,8 @@ type reporterCall struct {
 	paths []im.ConcreteAttributePath
 }
 
-// chanReporter returns a Reporter that sends to ch (buffered).
-func chanReporter(ch chan reporterCall) subscription.Reporter {
+// chanReporter returns an AttrsHook that sends to ch (buffered).
+func chanReporter(ch chan reporterCall) subscription.AttrsHook {
 	return func(_ context.Context, sub *subscription.Subscription, paths []im.ConcreteAttributePath) {
 		ch <- reporterCall{sub: sub, paths: paths}
 	}
@@ -68,15 +68,16 @@ func defaultArgs() subscription.SubscribeArgs {
 	}
 }
 
-// newManager builds a manager that reports through reporter (a hook
-// that is deprecated now) or — reporter nil — discards its reports
-// ([subscription.DiscardReports]).
-func newManager(cfg subscription.Config, reporter subscription.Reporter) *subscription.Manager {
-	m := subscription.NewManager(cfg, reporter, nil)
+// newManager builds a manager whose attribute reports go to reporter
+// ([subscription.ReportHooks]) or — reporter nil — that discards its
+// reports ([subscription.DiscardReports]).
+func newManager(cfg subscription.Config, reporter subscription.AttrsHook) *subscription.Manager {
 	if reporter == nil {
+		m := subscription.NewManager(cfg, nil)
 		m.SetReportSender(subscription.DiscardReports)
+		return m
 	}
-	return m
+	return subscription.NewHookedManager(cfg, reporter, nil)
 }
 
 // ---- NewManager defaults ----
@@ -1148,16 +1149,16 @@ func TestTick_UrgentEventAndDirty_OneReport(t *testing.T) {
 	var evMu sync.Mutex
 	eventCalls := 0
 	var tookPaths []im.ConcreteAttributePath
-	eventReporter := subscription.EventReporter(func(_ context.Context, sub *subscription.Subscription, _ []im.EventReport) {
-		paths := sub.TakeDuePaths()
+	eventReporter := subscription.EventsWithPathsHook(func(_ context.Context, _ *subscription.Subscription, _ []im.EventReport, paths []im.ConcreteAttributePath) subscription.ReportOutcome {
 		evMu.Lock()
 		eventCalls++
 		tookPaths = append(tookPaths, paths...)
 		evMu.Unlock()
+		return subscription.Sent
 	})
 
 	m := newManager(subscription.Config{}, reporter)
-	m.SetEventReporter(eventReporter)
+	subscription.HooksOf(m).SetEventsWithPaths(eventReporter)
 
 	eventPath := im.ConcreteEventPath{
 		HasEndpoint: true, Endpoint: 1,
@@ -1369,104 +1370,6 @@ func TestStart_TickLoop_ReporterFires(t *testing.T) {
 }
 
 // ---- CloseEndpoint ----
-
-// TestCloseEndpoint_ClosesMatchingSubscriptions verifies that CloseEndpoint
-// tears down every subscription whose AttributePaths contain the removed
-// endpoint. A subscription that does NOT reference the removed endpoint must
-// survive.
-func TestCloseEndpoint_ClosesMatchingSubscriptions(t *testing.T) {
-	t.Parallel()
-	m := newManager(subscription.Config{}, nil)
-
-	// sub1 targets endpoint 5.
-	args1 := defaultArgs()
-	args1.AttributePaths = []im.ConcreteAttributePath{mkPath(5, 0x0006, 0x0000)}
-	sub1, err := m.Subscribe(args1)
-	if err != nil {
-		t.Fatalf("Subscribe sub1: %v", err)
-	}
-
-	// sub2 targets endpoint 7 — must survive.
-	args2 := defaultArgs()
-	args2.PeerNodeID = 0xBEEF
-	args2.SessionID = 2
-	args2.AttributePaths = []im.ConcreteAttributePath{mkPath(7, 0x0006, 0x0000)}
-	_, err = m.Subscribe(args2)
-	if err != nil {
-		t.Fatalf("Subscribe sub2: %v", err)
-	}
-
-	// Remove endpoint 5.
-	reaped := m.CloseEndpoint(5)
-	if reaped != 1 {
-		t.Errorf("CloseEndpoint(5): reaped %d, want 1", reaped)
-	}
-	if m.Active() != 1 {
-		t.Errorf("Active() = %d, want 1 (sub2 must survive)", m.Active())
-	}
-	// sub1 must be closed.
-	if !sub1.IsClosed() {
-		t.Error("sub1 (endpoint=5) should be closed after CloseEndpoint(5)")
-	}
-}
-
-// TestCloseEndpoint_WildcardEndpointPath considers a subscription whose
-// AttributePaths have HasEndpoint=false (wildcard). A wildcard path matches
-// every endpoint by definition, so it must also be reaped when an endpoint
-// is removed — the subscription can no longer be guaranteed valid.
-//
-// NOTE: The implementation skips wildcard-endpoint paths (HasEndpoint=false)
-// because wildcard subscribers survive endpoint removal; only explicit-
-// endpoint subscriptions are closed. This test documents that expectation.
-func TestCloseEndpoint_WildcardPathSurvives(t *testing.T) {
-	t.Parallel()
-	m := newManager(subscription.Config{}, nil)
-
-	// Subscribe with a wildcard path (HasEndpoint=false).
-	args := defaultArgs()
-	args.AttributePaths = []im.ConcreteAttributePath{mkFullWildcard()}
-	_, err := m.Subscribe(args)
-	if err != nil {
-		t.Fatalf("Subscribe wildcard: %v", err)
-	}
-
-	// Removing endpoint 5 must not affect the wildcard subscription.
-	reaped := m.CloseEndpoint(5)
-	if reaped != 0 {
-		t.Errorf("CloseEndpoint(5) on wildcard subscriber: reaped %d, want 0", reaped)
-	}
-	if m.Active() != 1 {
-		t.Errorf("Active() = %d, want 1 (wildcard sub must survive)", m.Active())
-	}
-}
-
-// TestCloseEndpoint_EventPathAlsoMatches verifies that CloseEndpoint
-// also reaped subscriptions where the removed endpoint is referenced
-// only via EventPaths (not AttributePaths).
-func TestCloseEndpoint_EventPathAlsoMatches(t *testing.T) {
-	t.Parallel()
-	m := newManager(subscription.Config{}, nil)
-
-	args := defaultArgs()
-	args.AttributePaths = nil // no attribute path
-	args.EventPaths = []im.ConcreteEventPath{
-		{Endpoint: 9, HasEndpoint: true, Cluster: 0x003B, HasCluster: true, Event: 0x03, HasEvent: true},
-	}
-	sub, err := m.Subscribe(args)
-	if err != nil {
-		t.Fatalf("Subscribe event-only: %v", err)
-	}
-
-	reaped := m.CloseEndpoint(9)
-	if reaped != 1 {
-		t.Errorf("CloseEndpoint(9): reaped %d, want 1", reaped)
-	}
-	if !sub.IsClosed() {
-		t.Error("event-path subscription to endpoint=9 should be closed")
-	}
-}
-
-// ---- CloseSession for PASE path ----
 
 // TestCloseSession_ClosesMatchingSessionSubscription verifies that
 // CloseSession tears down subscriptions on the given session.
@@ -1699,7 +1602,7 @@ func TestFabricHasAtLeastOneActiveSubscription(t *testing.T) {
 func TestPrimingSubscriptionStaysSilent(t *testing.T) {
 	t.Parallel()
 	var reports int
-	m := subscription.NewManager(subscription.Config{}, func(context.Context, *subscription.Subscription, []im.ConcreteAttributePath) { reports++ }, nil)
+	m := subscription.NewHookedManager(subscription.Config{}, func(context.Context, *subscription.Subscription, []im.ConcreteAttributePath) { reports++ }, nil)
 	path := im.ConcreteAttributePath{Endpoint: 0, Cluster: 0x28, Attribute: 5, HasEndpoint: true, HasCluster: true, HasAttribute: true}
 	sub, err := m.Subscribe(subscription.SubscribeArgs{PeerNodeID: 1, SessionID: 1, MaxIntervalCeiling: 3, AttributePaths: []im.ConcreteAttributePath{path}, Priming: true})
 	if err != nil {

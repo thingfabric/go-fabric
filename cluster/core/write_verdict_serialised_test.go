@@ -128,7 +128,7 @@ func TestACLWriteVerdictIsTheWritesOwnUnderAConcurrentWrite(t *testing.T) {
 		t.Fatal(err)
 	}
 	gate := newStoreGate()
-	ac, err := core.NewAccessControl(gatedACLStore{fakeStore: fs, gate: gate})
+	ac, err := core.NewAccessControlWith(context.Background(), core.AccessControlConfig{Store: gatedACLStore{fakeStore: fs, gate: gate}})
 	if err != nil {
 		t.Fatal(err)
 	}

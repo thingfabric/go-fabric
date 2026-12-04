@@ -45,8 +45,6 @@ type ContentLauncherConfig struct {
 	Features launchdef.Feature
 	// Initial is the state the server starts with.
 	Initial ContentLauncherState
-	// DataVersion is an optional host-owned tracker.
-	DataVersion dataVersion
 }
 
 // ContentLauncherServer is a ContentLauncher (0x050A) server.
@@ -70,7 +68,7 @@ func NewContentLauncher(cfg ContentLauncherConfig) (*ContentLauncherServer, erro
 		return port.LaunchURL(ctx, st, req)
 	})
 	srv, err := newServer(launchdef.Definition, spec.Options{Features: uint32(cfg.Features)},
-		spec.ServerConfig{Handlers: h, DataVersion: cfg.DataVersion}) //nolint:staticcheck // the deprecated tracker is passed on for its window (decision 165)
+		spec.ServerConfig{Handlers: h})
 	if err != nil {
 		return nil, fmt.Errorf("media: ContentLauncher: %w", err)
 	}

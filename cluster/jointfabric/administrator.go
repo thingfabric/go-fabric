@@ -11,7 +11,6 @@ import (
 	"sync"
 
 	"thingfabric.dev/go-fabric/client/jcm"
-	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	jfadef "thingfabric.dev/go-fabric/cluster/spec/jointfabricadministrator"
 	"thingfabric.dev/go-fabric/cluster/wire"
@@ -105,13 +104,6 @@ type AdministratorConfig struct {
 	// commissioning, the administrator takes it as its
 	// AdministratorFabricIndex and the datastore records the anchor.
 	Datastore *Datastore
-	// DataVersion is an optional host-owned tracker.
-	//
-	// Deprecated: a host-owned tracker adds nothing — the wire carries the
-	// endpoint's DataVersion for the cluster, or the server's own where it
-	// serves one (decision 165, F-db021da0-46); leave it nil. Removable in
-	// v0.25.0.
-	DataVersion *cluster.DataVersionTracker
 }
 
 // Administrator implements [contract.ClusterServer] for
@@ -183,7 +175,7 @@ func NewAdministrator(cfg AdministratorConfig) (*Administrator, error) {
 		jfadef.CmdTransferAnchorRequest:            a.transferAnchorRequest,
 		jfadef.CmdTransferAnchorComplete:           a.transferAnchorComplete,
 	}
-	srv, err := spec.NewServer(jfadef.Definition, spec.Options{}, spec.ServerConfig{Handlers: handlers, DataVersion: cfg.DataVersion}) //nolint:staticcheck // the deprecated tracker is passed on for its window (decision 165)
+	srv, err := spec.NewServer(jfadef.Definition, spec.Options{}, spec.ServerConfig{Handlers: handlers})
 	if err != nil {
 		return nil, fmt.Errorf("jointfabric: %w", err)
 	}

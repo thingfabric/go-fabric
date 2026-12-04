@@ -83,8 +83,6 @@ type PlaybackConfig struct {
 	Events []uint32
 	// Initial is the state the server starts with.
 	Initial PlaybackState
-	// DataVersion is an optional host-owned tracker.
-	DataVersion dataVersion
 }
 
 // PlaybackServer is a MediaPlayback (0x0506) server.
@@ -176,7 +174,7 @@ func NewPlayback(cfg PlaybackConfig) (*PlaybackServer, error) {
 		Features: uint32(cfg.Features),
 		Commands: optionalCommands(cmds),
 		Events:   cfg.Events,
-	}, spec.ServerConfig{Handlers: h, DataVersion: cfg.DataVersion}) //nolint:staticcheck // the deprecated tracker is passed on for its window (decision 165)
+	}, spec.ServerConfig{Handlers: h})
 	if err != nil {
 		return nil, fmt.Errorf("media: MediaPlayback: %w", err)
 	}

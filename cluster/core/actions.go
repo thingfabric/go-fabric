@@ -11,7 +11,6 @@ import (
 
 	"thingfabric.dev/go-fabric/internal/deepcopy"
 
-	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	actionsdef "thingfabric.dev/go-fabric/cluster/spec/actions"
 	"thingfabric.dev/go-fabric/contract"
@@ -109,7 +108,6 @@ type Actions struct {
 	*spec.Server
 
 	host ActionsHost
-	dv   cluster.DataVersionTracker
 
 	// mu guards endpoint.
 	mu       sync.Mutex
@@ -133,10 +131,9 @@ func NewActions(cfg ActionsConfig) (*Actions, error) {
 		handlers[cmd] = func(ctx context.Context, fields any) (any, error) { return nil, a.invoke(ctx, cmd, fields) }
 	}
 	srv, err := spec.NewServer(actionsdef.Definition, opts, spec.ServerConfig{
-		Handlers:    handlers,
-		DataVersion: &a.dv, //nolint:staticcheck // the deprecated tracker is passed on for its window (decision 165)
-		Source:      actionsSource{cfg.Host},
-		Initial:     initial,
+		Handlers: handlers,
+		Source:   actionsSource{cfg.Host},
+		Initial:  initial,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("core: Actions: %w", err)
@@ -181,8 +178,7 @@ func (a *Actions) ActionListChanged() { a.changed(actionsdef.AttrActionList) }
 func (a *Actions) EndpointListsChanged() { a.changed(actionsdef.AttrEndpointLists) }
 
 func (a *Actions) changed(attrID uint32) {
-	a.dv.Bump()
-	a.AttributeChanges.Notify(attrID)
+	_ = a.MarkChanged(attrID) // ActionList and EndpointLists are mandatory, computed on read and reportable: no refusal
 }
 
 // invoke validates one command as DECODE_AND_VALIDATE does (:152-161) and

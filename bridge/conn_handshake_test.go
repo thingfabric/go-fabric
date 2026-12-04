@@ -63,7 +63,7 @@ func TestTCPHandshakeHoldsConnection(t *testing.T) {
 	h := newTCPHarness(t)
 	const established = harnessLocalSessionID + 7
 	ch := &handshakeCaseHandler{sessionID: established}
-	h.bridge.AttachCaseHandler(ch)
+	h.bridge.attachCaseHandler(ch)
 	conn, replies := h.dial()
 	if err := conn.Send(h.sealedInvoke(0x320)); err != nil {
 		t.Fatal(err)

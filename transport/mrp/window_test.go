@@ -41,7 +41,7 @@ func TestWindowTracksFullThirtyTwoCounters(t *testing.T) {
 // MessageReceptionStateEncryptedWithoutRollover — secure sessions
 // re-establish before the counter wraps.
 func TestNoRolloverWindowRejectsWrappedCounter(t *testing.T) {
-	w := NewWindowNoRollover()
+	w := newWindowNoRolloverUnanchored()
 	if !w.Accept(0xFFFFFFF0) {
 		t.Fatal("prime near the top of the counter space should be fresh")
 	}
@@ -58,7 +58,7 @@ func TestNoRolloverWindowRejectsWrappedCounter(t *testing.T) {
 // packages/protocol/src/protocol/MessageReceptionState.ts) and the
 // Core Spec §4.5.4.1 replay rule for encrypted messages.
 func TestNoRolloverWindowSeedsFullBitmap(t *testing.T) {
-	w := NewWindowNoRollover()
+	w := newWindowNoRolloverUnanchored()
 	if !w.Accept(100) {
 		t.Fatal("prime Accept(100) should be fresh")
 	}
@@ -131,7 +131,7 @@ func TestRolloverWindowRollsBackOnPeerRestart(t *testing.T) {
 // window still carries its seeded all-1s bitmap: here the bitmap has been
 // cleared by the jump, so the stale-distance check is what decides.
 func TestNoRolloverWindowRejectsStaleAfterAdvance(t *testing.T) {
-	w := NewWindowNoRollover()
+	w := newWindowNoRolloverUnanchored()
 	if !w.Accept(100) {
 		t.Fatal("prime Accept(100) should be fresh")
 	}
@@ -241,4 +241,16 @@ func TestNoRolloverWindowAtZeroAcceptsReorderedFirstMessages(t *testing.T) {
 	if z.Accept(0) {
 		t.Fatal("Accept(0) stays a duplicate after advancing")
 	}
+}
+
+// newWindowNoRolloverUnanchored returns a fresh, unanchored no-rollover
+// window: a counter that wraps is rejected rather than accepted, and the
+// bitmap anchors full on the first counter seen, so no counter below that
+// one is ever accepted — matter.js
+// MessageReceptionStateEncryptedWithoutRollover constructed without a
+// counter. A secure unicast session starts anchored instead
+// ([NewWindowNoRolloverAt]); the tests keep the unanchored state the
+// Window still handles.
+func newWindowNoRolloverUnanchored() *Window {
+	return &Window{rollover: false, initialBitmap: ^uint32(0)}
 }

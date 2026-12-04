@@ -164,10 +164,10 @@ func (s *ColorControlServer) Handle(cmdID uint32, fn spec.CommandHandler) error 
 	return s.host.Register(s.inst, cmdID, fn)
 }
 
-// Emit implements [spec.EventEmitting]. ColorControl defines no event, so
+// EmitEvent implements [spec.EventEmitting]. ColorControl defines no event, so
 // every event is refused with [spec.ErrNotEmitted].
-func (s *ColorControlServer) Emit(endpoint uint16, eventID uint32, data any) error {
-	return s.events.Emit(s.inst, endpoint, eventID, data)
+func (s *ColorControlServer) EmitEvent(eventID uint32, data any) error {
+	return s.events.EmitEvent(s.inst, eventID, data)
 }
 
 // SetMatterEventEmitter implements [contract.EventReceiver].

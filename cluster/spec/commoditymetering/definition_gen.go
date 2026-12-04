@@ -33,12 +33,6 @@ const (
 	AttrMaximumMeteredQuantities uint32 = 0x0003 // uint16, M, R V, X
 )
 
-// Feature is a CommodityMetering FeatureMap bit.
-//
-// Deprecated: the CommodityMetering cluster has no features, so no value has this
-// type and nothing takes one. No replacement. Removable in v0.28.0.
-type Feature uint32
-
 // MeteredQuantityStruct is the MeteredQuantityStruct struct.
 type MeteredQuantityStruct struct {
 	TariffComponentIds []uint32 // 0: list[uint32], M, max 128

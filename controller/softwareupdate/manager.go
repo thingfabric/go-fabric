@@ -312,8 +312,7 @@ const (
 	// phaseAnnounced: the node was announced and made no answered attempt
 	// since since.
 	phaseAnnounced
-	// phaseProgress: the node follows attempt (or, without one,
-	// the deprecated OnStatusChange moved the entry: legacy).
+	// phaseProgress: the node follows attempt.
 	phaseProgress
 )
 
@@ -346,19 +345,6 @@ type updatePhase struct {
 	attempt *mattercore.OTAUpdateAttempt
 	// bdxTransferred is the transfer counter last seen in progress.
 	bdxTransferred *uint64
-	// legacy is the status of an entry in progress without an attempt,
-	// which the deprecated [Manager.OnStatusChange] moved there. Go-only
-	// (C-16): matter.js has no update without an attempt any more.
-	legacy *legacyProgress
-}
-
-// legacyProgress is the status the deprecated [Manager.OnStatusChange]
-// reported for an entry that follows no attempt, with its apply delay and
-// time.
-type legacyProgress struct {
-	status     Status
-	applyDelay time.Duration
-	since      time.Time
 }
 
 // underway reports an entry the node was announced for or follows an
@@ -369,21 +355,14 @@ func (p *updatePhase) underway() bool {
 	return p.state == phaseAnnounced || p.state == phaseProgress
 }
 
-// status is the status of an entry in progress: its attempt's, or the
-// legacy one; nil in any other phase.
+// status is the status of an entry in progress, its attempt's; nil in any
+// other phase.
 func (p *updatePhase) status() *Status {
-	if p.state != phaseProgress {
+	if p.state != phaseProgress || p.attempt == nil {
 		return nil
 	}
-	if p.attempt != nil {
-		s := p.attempt.Status()
-		return &s
-	}
-	if p.legacy != nil {
-		s := p.legacy.status
-		return &s
-	}
-	return nil
+	s := p.attempt.Status()
+	return &s
 }
 
 // applying reports an entry in progress whose status is Applying.
@@ -394,8 +373,7 @@ func (p *updatePhase) applying() bool {
 
 // stalled reports an announced or progressing update that shows no
 // activity for its timeout: since plus [ProgressTimeout] for an announced
-// one, the attempt's staleness for one in progress, and for a legacy one
-// its time plus its apply delay and the timeout.
+// one, the attempt's staleness for one in progress.
 //
 // Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:464-473 at db91886c
 // (#isStalled).
@@ -406,9 +384,6 @@ func (p *updatePhase) stalled(now time.Time) bool {
 	case phaseProgress:
 		if p.attempt != nil {
 			return p.attempt.IsStale(now)
-		}
-		if p.legacy != nil {
-			return p.legacy.since.Add(p.legacy.applyDelay + ProgressTimeout).Before(now)
 		}
 	default:
 	}
@@ -1081,12 +1056,8 @@ func (m *Manager) subscribedAfterApply(p Peer, version uint32) {
 	ph := e.phase
 	var since time.Time
 	var delay time.Duration
-	switch {
-	case ph.attempt != nil:
+	if ph.attempt != nil {
 		since, delay = ph.attempt.LastActivity(), ph.attempt.ApplyDelay()
-	case ph.legacy != nil:
-		since, delay = ph.legacy.since, ph.legacy.applyDelay
-	default:
 	}
 	if s := ph.status(); s == nil || *s != mattercore.OTAUpdateApplying ||
 		m.clock.Now().Before(since.Add(peer.RebootReturnTimeout(delay))) || version >= e.TargetSoftwareVersion {
@@ -1544,7 +1515,7 @@ func isTransferring(ph *updatePhase, transferred *uint64) bool {
 }
 
 // refreshBdxProgressLocked records a moving transfer of an entry in
-// progress as the attempt's activity (a legacy entry's time). m.mu is held.
+// progress as the attempt's activity. m.mu is held.
 //
 // Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:449-462 at db91886c
 // (#refreshBdxProgress).
@@ -1555,12 +1526,8 @@ func (m *Manager) refreshBdxProgressLocked(e *queueEntry) bool {
 		return false
 	}
 	ph.bdxTransferred = t
-	switch {
-	case ph.attempt != nil:
+	if ph.attempt != nil {
 		ph.attempt.Touch()
-	case ph.legacy != nil:
-		ph.legacy.since = m.clock.Now()
-	default:
 	}
 	return true
 }
@@ -1592,18 +1559,12 @@ func (m *Manager) QueuedUpdates() []PendingUpdate {
 			continue
 		}
 		ph := *e.phase
-		if ph.legacy != nil {
-			l := *ph.legacy // refreshBdxProgressLocked moves its time under m.mu
-			ph.legacy = &l
-		}
 		u := PendingUpdate{Peer: e.peer, VendorID: e.VendorID, ProductID: e.ProductID, TargetSoftwareVersion: e.TargetSoftwareVersion}
 		switch ph.state {
 		case phaseProgress:
 			u.LastProgressStatus = ph.status()
 			if ph.attempt != nil {
 				u.LastProgressUpdateTime = ph.attempt.LastActivity()
-			} else if ph.legacy != nil {
-				u.LastProgressUpdateTime = ph.legacy.since
 			}
 		case phaseAnnounced:
 			u.LastProgressUpdateTime = ph.since
@@ -2528,99 +2489,6 @@ func (m *Manager) NodeDeleted(p Peer) {
 	m.closeTransfer(p)
 }
 
-// SuppressNextStartUp suppresses the node's next StartUp event on session
-// sessionID — #suppressNextStartUp (SoftwareUpdateManager.ts:1725-1731 at
-// db91886c).
-//
-// Deprecated: the manager suppresses the startUp itself when it admits a
-// query for the node's restart while an update of the node is queued
-// (admitQuery, SoftwareUpdateManager.ts:1802-1881 at db91886c); removable
-// in v0.26.0.
-func (m *Manager) SuppressNextStartUp(p Peer, sessionID uint16) {
-	m.mu.Lock()
-	m.startUpSuppress[p] = sessionID
-	m.touchLocked(p)
-	m.mu.Unlock()
-}
-
-// OnStatusChange takes a status an OTA provider reports for the node
-// without an update attempt — the onOtaStatusChange of matter.js before
-// the attempts. While the node's queued update follows an attempt, the
-// status is the attempt's: Done records a NotifyUpdateApplied of its
-// token with version (the update's target when nil), and any other status
-// is reported on the attempt (reportAttemptStatus). An update that
-// follows none moves as before: Done completes it and drops the consents
-// it covers; Cancelled resets it for a retry; any other status moves it
-// on, and Applying arms the reboot re-subscription with the apply delay
-// and, the first time, reports the update applying; the entry's first
-// Downloading reports [UpdateTransferStarted].
-//
-// Deprecated: the provider reports to the manager's attempts through
-// [ProviderConfig].Manager (mattercore.OTAUpdateManager); removable in
-// v0.26.0.
-func (m *Manager) OnStatusChange(p Peer, status Status, version *uint32, applyDelay time.Duration) {
-	m.mu.Lock()
-	if e := m.entryOfLocked(p); !m.suppress && e != nil {
-		if a := e.phase.attempt; e.phase.state == phaseProgress && a != nil && !a.Ended() {
-			if status == mattercore.OTAUpdateDone {
-				v := e.TargetSoftwareVersion
-				if version != nil {
-					v = *version
-				}
-				m.updateAppliedLocked(a.Peer(), a.Token(), v)
-			} else {
-				m.reportAttemptStatusLocked(a, status, applyDelay)
-			}
-			m.unlock()
-			return
-		}
-	}
-	m.mu.Unlock()
-	m.legacyStatus(p, status, version, applyDelay)
-}
-
-func (m *Manager) legacyStatus(p Peer, status Status, version *uint32, applyDelay time.Duration) {
-	if fn := m.cfg.OnStatus; fn != nil {
-		var v uint32
-		if version != nil {
-			v = *version
-		}
-		fn(p, status, v)
-	}
-	m.mu.Lock()
-	if m.suppress {
-		m.mu.Unlock()
-		return
-	}
-	e := m.entryOfLocked(p)
-	if e == nil {
-		m.mu.Unlock()
-		if status != mattercore.OTAUpdateCancelled {
-			m.log.Warn("ota.manager.status_unknown_node", slog.String("node", peerString(p)), slog.String("status", status.String()))
-		}
-		return
-	}
-	switch status {
-	case mattercore.OTAUpdateDone:
-		completed := e.TargetSoftwareVersion
-		if version != nil {
-			completed = *version
-		}
-		m.log.Info("ota.manager.done", slog.String("node", peerString(p)))
-		m.completeUpdateLocked(e, completed)
-	case mattercore.OTAUpdateCancelled:
-		m.log.Info("ota.manager.bdx_cancelled_retry", slog.String("node", peerString(p)))
-		m.resetEntryProgressLocked(e)
-		m.requestQueueRunLocked()
-		if armer := m.cfg.Armer; armer != nil {
-			m.post = append(m.post, func() { armer.Disarm(p) })
-		}
-	default:
-		m.progressLocked(p, e, status, applyDelay)
-	}
-	m.unlock()
-}
-
 // updateAppliedLocked records the node's NotifyUpdateApplied under token:
 // the attempt of the token ends Done, linked to the node's queued update
 // first; the update is done at or above its target, retried below it when
@@ -2657,42 +2525,6 @@ func (m *Manager) updateAppliedLocked(op mattercore.OTAPeer, token []byte, softw
 		m.requestQueueRunLocked()
 	default:
 		m.log.Debug("ota.manager.applied_below_target_ignored", slog.String("node", peerString(p)), slog.Uint64("version", uint64(softwareVersion)))
-	}
-}
-
-// progressLocked is onOtaStatusChange's last branch for an entry
-// the deprecated OnStatusChange moves: the entry is in progress with the
-// status and its time; the first Downloading reports the transfer started,
-// Applying arms the reboot re-subscription and, the first time, reports
-// the update applying. m.mu is held.
-func (m *Manager) progressLocked(p Peer, e *queueEntry, status Status, applyDelay time.Duration) {
-	wasApplying := e.phase.applying()
-	lp := &legacyProgress{status: status, since: m.clock.Now()}
-	if status == mattercore.OTAUpdateApplying {
-		lp.applyDelay = applyDelay
-	}
-	var transferred *uint64
-	if e.phase.state == phaseProgress {
-		transferred = e.phase.bdxTransferred
-	}
-	e.phase = &updatePhase{state: phaseProgress, legacy: lp, bdxTransferred: transferred}
-	target := e.Target
-	if status == mattercore.OTAUpdateDownloading && !e.transferStarted {
-		e.transferStarted = true
-		m.post = append(m.post, func() { m.emit(UpdateEvent{Kind: UpdateTransferStarted, Peer: p, Target: target}) })
-	}
-	if status != mattercore.OTAUpdateApplying {
-		return
-	}
-	// The arming happens under m.mu, with the entry it is for still queued:
-	// a NodeDeleted that removes the entry disarms after it, so a deleted
-	// peer is never left armed (review II, R2-P6-bound-1914). The armer runs
-	// no callback under its own lock.
-	if m.cfg.Armer != nil {
-		m.cfg.Armer.Arm(p, applyDelay)
-	}
-	if !wasApplying {
-		m.postApplyingLocked(p, target)
 	}
 }
 

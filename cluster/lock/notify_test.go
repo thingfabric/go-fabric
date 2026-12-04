@@ -22,18 +22,21 @@ func (n *notifyingLock) OnMatterValueChanged(cb func()) func() {
 
 // TestTheSourcesChangeReachesTheBridge: the server is a
 // contract.ChangeNotifier over its source's — the route a pull server's
-// change takes to a subscriber — and the change moves its data version.
+// change takes to a subscriber. The data version the change moves is the
+// endpoint's, not the server's: a DoorLock is never on the root or the
+// Aggregator, the only endpoints whose servers' own versions the
+// dispatcher reports (endpoint/dispatcher.go, ownDataVersion); that it
+// moves exactly once is bridge's TestHostChangeAdvancesOnceOnAHandOffServer.
 func TestTheSourcesChangeReachesTheBridge(t *testing.T) {
 	src := &notifyingLock{fakeLockSource: &fakeLockSource{}}
 	srv := lock.NewDoorLockServer(lock.DoorLockConfig{Source: src})
-	before := srv.MatterDataVersion()
 	heard := false
 	srv.OnMatterValueChanged(func() { heard = true })
 	if src.cb == nil {
 		t.Fatal("the server did not subscribe to its source")
 	}
 	src.cb()
-	if !heard || srv.MatterDataVersion() == before {
-		t.Errorf("heard %v, data version %d → %d", heard, before, srv.MatterDataVersion())
+	if !heard {
+		t.Error("the source's change did not reach the listener")
 	}
 }

@@ -123,7 +123,7 @@ func TestDispatchSecureChannel_WrongPasscodePake3_CountsAndRevokesWindowAtCap(t 
 		a := NewPaseAdapterWithFactory(newVerifierFactory(t, nil))
 		a.SetPBKDFParams(wrongPasscodeTestIterations, wrongPasscodeTestSalt(), 1)
 		a.randomSource = func() [spake2.PBKDFRandomSize]byte { return [spake2.PBKDFRandomSize]byte{0x11} }
-		b.AttachPaseHandler(a)
+		b.attachPaseHandler(a)
 
 		// Pre-built, reusable wire payloads for the three handshake steps.
 		reqBytes := buildTestPBKDFParamRequest(t, bytes.Repeat([]byte{0x22}, spake2.PBKDFRandomSize))
@@ -184,7 +184,7 @@ func TestDispatchSecureChannel_WrongPasscodePake3_StatusReportUsesInvalidParamet
 
 		a := NewPaseAdapterWithFactory(newVerifierFactory(t, nil))
 		primePaseAdapterToPake1(t, a)
-		b.AttachPaseHandler(a)
+		b.attachPaseHandler(a)
 		beginPase(t, b, scKey(7))
 
 		// The bridge ships its StatusReport to `src` (our peer socket).

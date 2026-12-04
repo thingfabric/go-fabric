@@ -54,56 +54,6 @@ var (
 	ErrNoReportSender = errors.New("subscription: no report sender")
 )
 
-// Reporter receives ReportData payloads the engine produces. The
-// caller wires this into the bridge's IM dispatcher to encode +
-// transmit the report on the right secure-channel session. ctx ends
-// when the engine stops ([Manager.Stop]); a reporter that waits on its
-// peer ends the wait with it.
-//
-// Deprecated: Use [ReportSender] ([Manager.SetReportSender]), the one hook
-// for every report, and pass nil as [NewManager]'s reporter. While a
-// Reporter, [EventReporter] or [FlushReporter] is set the manager reports
-// through them as before and no ReportSender is used. Removable in
-// v0.25.0.
-type Reporter func(ctx context.Context, sub *Subscription, paths []im.ConcreteAttributePath)
-
-// EventReporter is the hook for a report that carries events. The engine
-// invokes it when a report of the subscription is due and events are owed
-// — see [Subscription.TakeDuePaths] for the attribute changes due in the
-// same report, which a reporter that sends one ReportData for both takes.
-// An event does not leave by its priority: one that an urgent path of the
-// subscriber covers asks for a report, which waits for MinIntervalFloor
-// and a DelayReportData deferral as an attribute change does; any other
-// leaves with the subscription's next report. Mirrors matter.js
-// packages/node/src/node/server/ServerSubscription.ts:385-409 and
-// :454-478 at db021da0. A reporter that finds nothing left to send for the
-// subscriber — every event filtered by its access check — calls
-// [Subscription.NothingSent] instead of sending an empty report; the
-// engine then sends the keep-alive if one is due and does not count the
-// pass otherwise. Optional — a nil hook means events fan into the
-// queue but never leave the bridge (useful for unit tests of the cadence
-// math alone).
-//
-// Deprecated: Use [ReportSender] ([Manager.SetReportSender]): its [Report]
-// carries the events and the attribute changes due with them, and its
-// [NothingForSubscriber] replaces [Subscription.NothingSent]. Removable in
-// v0.25.0.
-type EventReporter func(ctx context.Context, sub *Subscription, events []im.EventReport)
-
-// FlushReporter receives everything a subscription owes when its fabric
-// leaves ([Manager.FlushFabric]): the drained events and the dirty
-// attribute paths together, for one report. Mirrors matter.js
-// packages/node/src/node/server/ServerSubscription.ts:534-556 at db021da0
-// (#sendUpdate takes the attribute filter and the events' minimum number
-// together) and :926-936 (#sendUpdateMessage sends both in one
-// DataReport). [Reporter] and [EventReporter] stay the ongoing paths; an
-// ongoing report with events carries its attribute changes too
-// ([Subscription.TakeDuePaths]).
-//
-// Deprecated: Use [ReportSender] ([Manager.SetReportSender]): a flush is a
-// [Report] with Flush set. Removable in v0.25.0.
-type FlushReporter func(ctx context.Context, sub *Subscription, events []im.EventReport, paths []im.ConcreteAttributePath)
-
 // EventSource is where the engine reads a subscription's events when its
 // report is due: the node's event log, which [im.EventLog] is. A
 // subscription keeps only the lowest event number it owes, never the
@@ -163,13 +113,9 @@ type Config struct {
 // Manager owns the active subscription set and runs the report
 // engine. NewManager + Start + Stop is the lifecycle.
 type Manager struct {
-	cfg           Config
-	logger        *slog.Logger
-	reporter      Reporter
-	eventReporter EventReporter
-	flushReporter FlushReporter
-	// sender is the [ReportSender]; the deprecated hooks above win while
-	// one is set ([Manager.senderFor]).
+	cfg    Config
+	logger *slog.Logger
+	// sender is the [ReportSender].
 	sender      ReportSender
 	eventSource EventSource
 	// noSenderLogged: the missing sender was logged since the last
@@ -184,7 +130,7 @@ type Manager struct {
 	// seconds; zero for a node that is no such ICD.
 	icdIdleMax atomic.Uint32
 
-	// mu guards byID, eventReporter, flushReporter, sender, eventSource,
+	// mu guards byID, sender, eventSource,
 	// nextID, onClosed, onTerminated and perFabric.
 	mu        sync.RWMutex
 	byID      map[uint32]*Subscription
@@ -218,30 +164,6 @@ type Manager struct {
 // (#icdIdleMaxInterval) and chip's ReadHandler.
 func (m *Manager) SetICDIdleModeDuration(seconds uint16) { m.icdIdleMax.Store(uint32(seconds)) }
 
-// SetEventReporter wires the optional event-drain hook. Pass nil to
-// detach. Safe to call before Start; calling after Start swaps in the
-// new hook for subsequent ticks.
-//
-// Deprecated: Use [Manager.SetReportSender]. Removable in
-// v0.25.0.
-func (m *Manager) SetEventReporter(r EventReporter) {
-	m.mu.Lock()
-	m.eventReporter = r
-	m.mu.Unlock()
-}
-
-// SetFlushReporter wires the hook [Manager.FlushFabric] reports through.
-// Pass nil to detach; without one a flush sends nothing and leaves what
-// the subscriptions owe in place. Safe to call before Start.
-//
-// Deprecated: Use [Manager.SetReportSender]. Removable in
-// v0.25.0.
-func (m *Manager) SetFlushReporter(r FlushReporter) {
-	m.mu.Lock()
-	m.flushReporter = r
-	m.mu.Unlock()
-}
-
 // SetEventSource wires the log the engine reads a subscription's owed
 // events from when its report is due. Pass nil to detach; without a
 // source the owed events are dropped at drain. Safe to call at any time.
@@ -274,7 +196,7 @@ func (m *Manager) SetOnSubscriptionClosed(fn func(subID uint32)) {
 // (KeepSubscriptions=false, [Manager.ClosePeer], a same-session
 // re-subscribe), the peer rejected or stopped acknowledging its reports
 // ([Manager.Close]), its endpoint or fabric went away
-// ([Manager.CloseEndpoint], [Manager.CloseFabric]).
+// ([Manager.CloseFabric]).
 //
 // A subscription that ends because its session closed
 // ([Manager.CloseSession], [Manager.CloseFabricExcept]) or that the
@@ -335,7 +257,7 @@ func (m *Manager) finishClose(victims []*Subscription, terminated bool) {
 			termHook(sub.ID, sub.FabricIndex)
 		}
 		if changed != nil {
-			changed(sub.SessionID)
+			changed(sub.sessionID)
 		}
 	}
 }
@@ -347,14 +269,11 @@ func (m *Manager) finishClose(victims []*Subscription, terminated bool) {
 // II, R2-P6-bound-0502, owner decision 175).
 func (m *Manager) MaxSubscriptionsPerFabric() int { return m.cfg.MaxSubscriptionsPerFabric }
 
-// NewManager constructs a manager. logger may be nil. reporter, a
-// [Reporter], is deprecated and should be nil: every report goes through
-// the [ReportSender] set with [Manager.SetReportSender] (the bridge's
-// attach sets it), and a manager without one refuses subscriptions
-// ([ErrNoReportSender]). A non-nil reporter wires the manager through
-// the deprecated hooks, as before: attribute reports and keep-alives go
-// to it, events only once [Manager.SetEventReporter] is set too.
-func NewManager(cfg Config, reporter Reporter, logger *slog.Logger) *Manager {
+// NewManager constructs a manager. logger may be nil. Every report goes
+// through the [ReportSender] set with [Manager.SetReportSender] (the
+// bridge's attach sets it), and a manager without one refuses
+// subscriptions ([ErrNoReportSender]).
+func NewManager(cfg Config, logger *slog.Logger) *Manager {
 	if cfg.MaxSubscriptionsPerFabric == 0 {
 		cfg.MaxSubscriptionsPerFabric = DefaultMaxSubscriptionsPerFabric
 	}
@@ -371,7 +290,6 @@ func NewManager(cfg Config, reporter Reporter, logger *slog.Logger) *Manager {
 	return &Manager{
 		cfg:       cfg,
 		logger:    logger,
-		reporter:  reporter,
 		inflight:  inflight.Of(cfg.Clock),
 		byID:      make(map[uint32]*Subscription),
 		perFabric: make(map[uint8]int),
@@ -435,7 +353,7 @@ func (m *Manager) Subscribe(req SubscribeArgs) (*Subscription, error) {
 	if err := m.validateCadence(req.MinIntervalFloor, req.MaxIntervalCeiling); err != nil {
 		return nil, err
 	}
-	if m.senderFor(false) == nil {
+	if m.reportSender() == nil {
 		return nil, ErrNoReportSender
 	}
 
@@ -516,7 +434,7 @@ func (m *Manager) Subscribe(req SubscribeArgs) (*Subscription, error) {
 		ID:                 id,
 		FabricIndex:        req.FabricIndex,
 		PeerNodeID:         req.PeerNodeID,
-		SessionID:          req.SessionID,
+		sessionID:          req.SessionID,
 		MinIntervalFloor:   minFloor,
 		MaxIntervalCeiling: maxCeil,
 		KeepSubscriptions:  req.KeepSubscriptions,
@@ -687,7 +605,7 @@ func (m *Manager) MoveSession(olderID, newerID uint16) []uint32 {
 	m.mu.Lock()
 	var moved []uint32
 	for id, sub := range m.byID {
-		if sub.SessionID == olderID {
+		if sub.sessionID == olderID {
 			sub.moveTo(newerID)
 			moved = append(moved, id)
 		}
@@ -716,7 +634,7 @@ func (m *Manager) closeSessionEstablished(sessionID uint16) {
 	m.mu.Lock()
 	victims := make([]*Subscription, 0)
 	for id, sub := range m.byID {
-		if sub.SessionID == sessionID && !sub.isPriming() {
+		if sub.sessionID == sessionID && !sub.isPriming() {
 			victims = append(victims, sub)
 			delete(m.byID, id)
 			m.perFabric[sub.FabricIndex]--
@@ -733,7 +651,7 @@ func (m *Manager) closeSession(sessionID uint16, terminated bool) {
 	m.mu.Lock()
 	victims := make([]*Subscription, 0)
 	for id, sub := range m.byID {
-		if sub.SessionID == sessionID {
+		if sub.sessionID == sessionID {
 			victims = append(victims, sub)
 			delete(m.byID, id)
 			m.perFabric[sub.FabricIndex]--
@@ -854,11 +772,9 @@ func (m *Manager) FlushSession(ctx context.Context, sessionID uint16) {
 // flush reports what every open, primed subscription selected by match
 // owes, one report each, and waits for the reports.
 func (m *Manager) flush(ctx context.Context, match func(*Subscription) bool) {
-	send := m.senderFor(true)
+	send := m.reportSender()
 	if send == nil {
-		if m.senderFor(false) == nil {
-			m.logNoSenderOnce("flush")
-		}
+		m.logNoSenderOnce("flush")
 		return
 	}
 	now := m.cfg.Clock.Now()
@@ -945,7 +861,7 @@ func (m *Manager) CloseFabricExcept(fabricIndex uint8, exceptSessionID uint16) {
 	m.mu.Lock()
 	victims := make([]*Subscription, 0)
 	for id, sub := range m.byID {
-		if sub.FabricIndex == fabricIndex && sub.SessionID != exceptSessionID {
+		if sub.FabricIndex == fabricIndex && sub.sessionID != exceptSessionID {
 			victims = append(victims, sub)
 			delete(m.byID, id)
 			m.perFabric[fabricIndex]--
@@ -956,51 +872,6 @@ func (m *Manager) CloseFabricExcept(fabricIndex uint8, exceptSessionID uint16) {
 	}
 	m.mu.Unlock()
 	m.finishClose(victims, false)
-}
-
-// CloseEndpoint terminates every subscription that contains at least
-// one AttributePath or EventPath targeting endpointID and returns how
-// many it closed.
-//
-// Deprecated: nothing in this module calls it any more. A Reassemble
-// that removes an endpoint ends no subscription — the paths naming the
-// endpoint select nothing from then on — as matter.js drops a removed
-// endpoint from its protocol collections only
-// (packages/node/src/node/integration/ProtocolService.ts:216-220 at
-// db021da0). Close a subscription with [Manager.Close]; CloseEndpoint is
-// removable in v0.25.0.
-func (m *Manager) CloseEndpoint(endpointID uint16) int {
-	m.mu.Lock()
-	victims := make([]*Subscription, 0)
-	for id, sub := range m.byID {
-		if subReferencesEndpoint(sub, endpointID) {
-			victims = append(victims, sub)
-			delete(m.byID, id)
-			m.perFabric[sub.FabricIndex]--
-			if m.perFabric[sub.FabricIndex] <= 0 {
-				delete(m.perFabric, sub.FabricIndex)
-			}
-		}
-	}
-	m.mu.Unlock()
-	m.finishClose(victims, true)
-	return len(victims)
-}
-
-// subReferencesEndpoint reports whether sub has any AttributePath or
-// EventPath whose Endpoint == endpointID.
-func subReferencesEndpoint(sub *Subscription, endpointID uint16) bool {
-	for _, p := range sub.AttributePaths {
-		if p.HasEndpoint && p.Endpoint == endpointID {
-			return true
-		}
-	}
-	for _, p := range sub.EventPaths {
-		if p.HasEndpoint && p.Endpoint == endpointID {
-			return true
-		}
-	}
-	return false
 }
 
 // Active returns the count of live subscriptions.
@@ -1320,7 +1191,7 @@ func (m *Manager) CountBySession() map[uint16]int {
 		if sub == nil {
 			continue
 		}
-		out[sub.SessionID]++
+		out[sub.sessionID]++
 	}
 	return out
 }

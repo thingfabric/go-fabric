@@ -16,7 +16,6 @@ import (
 	"thingfabric.dev/go-fabric/bdx"
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/cluster/camera"
-	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/secure/channel"
@@ -39,8 +38,6 @@ import (
 // Since ADR 0032 a node composes its peer path itself: a live session of
 // this bridge is reused through [Bridge.LivePeerSession] (never a
 // handshake), and a new one is established on the node's client stack.
-// [Bridge.ConnectPeer] and [Bridge.ConnectOtaProvider], which still
-// establish through the ADR 0008 initiator, are deprecated.
 
 // peerConnectTimeout bounds reaching a peer: matter.js
 // PeerTimingParameters.defaultConnectionTimeout (packages/protocol/src/peer/
@@ -84,59 +81,10 @@ var (
 // MaxTcpMessageSize the session's peer stated
 // ([initiatedSecureExchange.MaxPayloadSize]); and a request for a session
 // that carries large messages ([PeerSessionRequirement]) on one that does
-// not. [Bridge.ConnectPeer] initiates CASE over UDP only and reuses the
-// newest live session of any transport, so a large payload reaches the
-// peer only when the peer came in over TCP; a node's peer path selects a
-// TCP session for a Large Message command (docs/adr/0032). It is
+// not. A node's peer path selects a TCP session for a Large Message command (docs/adr/0032). It is
 // [camera.ErrPayloadTooLarge], the value a camera host — which signals
 // through camera.Provider — recognises with cluster/camera alone.
 var ErrPayloadTooLarge = camera.ErrPayloadTooLarge
-
-// ConnectOtaProvider implements [core.OtaProviderConnector]: it returns a
-// secure session with the provider (matter.js
-// OtaSoftwareUpdateRequestorServer.ts:553-565 #connectOtaProviderFor →
-// ServerNode.peers.forAddress → Peer.connect) — [Bridge.ConnectPeer].
-//
-// Deprecated: a node reaches its OTA provider over its peer path, which
-// reuses a session of the server stack ([Bridge.LivePeerSession]) or
-// establishes one on the client stack (docs/adr/0032); a host that runs
-// the bridge without a node attaches its own [core.OtaProviderConnector].
-// ConnectOtaProvider keeps its behaviour and is removable in
-// v0.25.0.
-func (b *Bridge) ConnectOtaProvider(ctx context.Context, fabricIndex uint8, providerNodeID uint64) (core.OtaProviderSession, error) {
-	s, err := b.ConnectPeer(ctx, fabricIndex, providerNodeID)
-	if err != nil {
-		return nil, err
-	}
-	return s, nil
-}
-
-// ConnectPeer returns a secure session with the node peerNodeID on the
-// fabric fabricIndex, reusing the newest live one or establishing one by
-// CASE as this node's initiator within [peerConnectTimeout] (matter.js
-// ServerNode.peers.forAddress → Peer.connect; connectedhomeip
-// CASESessionManager::FindOrEstablishSession). Needs the collaborators
-// ADR 0008 attaches: [Bridge.AttachCaseInitiatorProvider] and
-// [Bridge.AttachOperationalResolver]. The callers are the device-side
-// servers that answer a controller on a peer the controller named: the OTA
-// requestor ([Bridge.ConnectOtaProvider]) and the camera's
-// WebRtcTransportProvider (node wires it as the camera.PeerConnector).
-//
-// Deprecated: a node's peer path reuses a live session of the bridge
-// through [Bridge.LivePeerSession] and establishes a new one on its client
-// stack, which carries TCP for a Large Message command (docs/adr/0032).
-// ConnectPeer keeps its behaviour — the newest live session of any
-// transport, else CASE over UDP through the ADR 0008 initiator — and is
-// removable in v0.25.0.
-func (b *Bridge) ConnectPeer(ctx context.Context, fabricIndex uint8, peerNodeID uint64) (*PeerSession, error) {
-	ctx, cancel := clock.WithTimeout(ctx, b.clk(), peerConnectTimeout)
-	defer cancel()
-	link, err := b.connectPeer(ctx, fabricIndex, peerNodeID)
-	if err != nil {
-		return nil, err
-	}
-	return &PeerSession{b: b, link: link}, nil
-}
 
 // PeerSessionRequirement is what a session with a peer must offer to carry
 // a request: the zero value is any live session.
@@ -166,8 +114,8 @@ func (b *Bridge) LivePeerSession(fabricIndex uint8, nodeID uint64, req PeerSessi
 }
 
 // PeerSession is a secure session with a peer of this node's server stack:
-// one this node reached as the initiator ([Bridge.ConnectPeer]) or one
-// [Bridge.LivePeerSession] found. It implements core.OtaProviderSession
+// one this node reached as the initiator or one [Bridge.LivePeerSession]
+// found. It implements core.OtaProviderSession
 // and camera.PeerSession.
 type PeerSession struct {
 	b    *Bridge
@@ -386,11 +334,8 @@ type initiatedSecureExchange struct {
 	// (registeredBefore = registrationCount at the exchange context's creation).
 	registeredBefore uint64
 	counted          bool
-	// createdAt and createdAtMono are the exchange's creation on the wall
-	// clock and on the clock's monotonic reading: the cutoff a registry
-	// without registration order gets ([peerLossCloser]).
-	createdAt     time.Time
-	createdAtMono time.Duration
+	// createdAt is the exchange's creation on the wall clock.
+	createdAt time.Time
 	// responder is set on an exchange the peer opened (bdx_responder.go):
 	// this node answers on it with the I flag clear.
 	responder bool
@@ -555,7 +500,7 @@ func (b *Bridge) openInitiatedExchange(link peerLink) (*initiatedSecureExchange,
 	}
 	ex := &initiatedSecureExchange{
 		b: b, sessionID: link.sessionID, addr: link.addr, session: sess,
-		createdAt: b.clk().Now(), createdAtMono: clock.MonotonicOf(b.clk()), in: make(chan bdx.Message, 16), done: make(chan struct{}),
+		createdAt: b.clk().Now(), in: make(chan bdx.Message, 16), done: make(chan struct{}),
 	}
 	// The count is read after the lookup: the session found is below it.
 	if order, ok := registry.(peerLossOrder); ok {
@@ -580,26 +525,18 @@ func (b *Bridge) openInitiatedExchange(link peerLink) (*initiatedSecureExchange,
 // lost peer's sessions by registration order: the count an exchange takes
 // when it opens, and the sweep that force-closes every session of the peer
 // registered before it (secure/operational.Manager.RegistrationCount,
-// Manager.ClosePeerLostBefore). [Bridge.closeLostPeer] prefers it.
+// Manager.ClosePeerLostBefore). [Bridge.closeLostPeer] prefers it; a
+// registry without it loses only the lost exchange's session on a peer
+// loss, the peer's other sessions stay open.
 type peerLossOrder interface {
 	RegistrationCount() uint64
 	ClosePeerLostBefore(fabricIndex uint8, peerNodeID, registeredBefore uint64) int
 }
 
-// peerLossCloser is the optional [SessionRegistry] capability that
-// force-closes every session of a peer created before a monotonic
-// reading of the registry's clock (secure/operational.Manager.ClosePeerLostSince,
-// which gives way to the registration order). A registry without
-// [peerLossOrder] that has it is still honoured until v0.26.0, when that
-// method goes.
-type peerLossCloser interface {
-	ClosePeerLostSince(fabricIndex uint8, peerNodeID uint64, sinceMono time.Duration) int
-}
-
 // handleInitiatedPeerLoss is the outbound-reliable tracker giving up on a
 // message of an exchange this node opened. The exchange ends; and when
 // the peer never sent a message on it, the peer is lost: every session
-// with that peer is force-closed — the next [Bridge.ConnectOtaProvider]
+// with that peer is force-closed — the next connection to the peer
 // then runs a fresh CASE instead of reusing a session the peer no longer
 // knows (a provider restarted under the same node id answers nothing on
 // the old keys). An exchange the peer answered — an acknowledgement is
@@ -667,9 +604,7 @@ func (b *Bridge) noteInitiatedReceived(hdr *message.Header, proto message.Protoc
 // session alone without a fabric or node id. The sessions' subscriptions
 // fall with them through the registry's close hook. The registry's
 // registration order cuts them ([peerLossOrder]) when ex took a count from
-// it; a registry with the deprecated time form only ([peerLossCloser])
-// gets ex's creation on the clock's monotonic reading; one with neither
-// closes ex's session alone. why is the cause, for the log.
+// it; one without closes ex's session alone. why is the cause, for the log.
 // Mirrors matter.js packages/protocol/src/protocol/ExchangeManager.ts:635-645 at db91886c
 // (no fabric or node id: the session alone),
 // packages/protocol/src/protocol/ExchangeManager.ts:648-652 at db91886c
@@ -696,13 +631,10 @@ func (b *Bridge) closeLostPeer(ex *initiatedSecureExchange, why string) {
 	}
 	closed := 0
 	order, ordered := registry.(peerLossOrder)
-	closer, timed := registry.(peerLossCloser)
 	commissioned := fabricIndex != 0 && peerNodeID != 0
 	switch {
 	case commissioned && ordered && ex.counted:
 		closed = order.ClosePeerLostBefore(fabricIndex, peerNodeID, ex.registeredBefore)
-	case commissioned && timed:
-		closed = closer.ClosePeerLostSince(fabricIndex, peerNodeID, ex.createdAtMono)
 	default:
 		if err := registry.Close(sessionID); err == nil {
 			closed = 1

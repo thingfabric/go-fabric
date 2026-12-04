@@ -27,7 +27,7 @@ func TestDefinitionMatchesSnapshot(t *testing.T) {
 // against the definition and the datatype descriptors.
 func TestConstantsMatchTheDefinition(t *testing.T) {
 	t.Parallel()
-	spectest.CheckFeatures[Feature](t, Definition)
+	spectest.CheckFeatures[uint32](t, Definition)
 	spectest.CheckEnum[ApplyUpdateActionEnum](t, ApplyUpdateActionEnumDef, ApplyUpdateActionProceed, ApplyUpdateActionAwaitNextAction, ApplyUpdateActionDiscontinue)
 	spectest.CheckEnum[DownloadProtocolEnum](t, DownloadProtocolEnumDef, DownloadProtocolBdxSynchronous, DownloadProtocolBdxAsynchronous, DownloadProtocolHttps, DownloadProtocolVendorSpecific)
 	spectest.CheckEnum[StatusEnum](t, StatusEnumDef, StatusUpdateAvailable, StatusBusy, StatusNotAvailable, StatusDownloadProtocolNotSupported)

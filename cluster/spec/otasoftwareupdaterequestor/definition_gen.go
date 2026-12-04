@@ -47,12 +47,6 @@ const (
 	EventDownloadError   uint32 = 0x02 // info, M
 )
 
-// Feature is a OtaSoftwareUpdateRequestor FeatureMap bit.
-//
-// Deprecated: the OtaSoftwareUpdateRequestor cluster has no features, so no value has this
-// type and nothing takes one. No replacement. Removable in v0.28.0.
-type Feature uint32
-
 // AnnouncementReasonEnum is the AnnouncementReasonEnum enum8.
 type AnnouncementReasonEnum uint8
 

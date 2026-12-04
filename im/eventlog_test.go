@@ -405,15 +405,22 @@ func TestEventLog_SeedNumber_IgnoresLowerBase(t *testing.T) {
 	}
 }
 
-// ---- TestEventLog_SetCounterPersistence -----------------------------------
+// ---- TestEventLog_SetCeilingPersistence -----------------------------------
 
-// TestEventLog_SetCounterPersistence_CeilingAheadOfHandedOutNumber verifies
+// setStoredCeilingPersistence wires persist into l's
+// [EventLog.SetCeilingPersistence] as a store that never refuses a
+// ceiling.
+func setStoredCeilingPersistence(l *EventLog, persist func(ceiling uint64), epoch uint64) {
+	l.SetCeilingPersistence(func(ceiling uint64) error { persist(ceiling); return nil }, epoch)
+}
+
+// TestEventLog_SetCeilingPersistence_CeilingAheadOfHandedOutNumber verifies
 // that whenever the persist fn fires, the ceiling it is handed is strictly
 // greater than the Number the triggering Append just handed out, and that
 // successive ceilings are monotonically increasing. This is the crash-
 // safety property: the ceiling must always cover the number a caller can
 // already observe.
-func TestEventLog_SetCounterPersistence_CeilingAheadOfHandedOutNumber(t *testing.T) {
+func TestEventLog_SetCeilingPersistence_CeilingAheadOfHandedOutNumber(t *testing.T) {
 	t.Parallel()
 	log := NewEventLog()
 
@@ -423,7 +430,7 @@ func TestEventLog_SetCounterPersistence_CeilingAheadOfHandedOutNumber(t *testing
 	}
 	var calls []call
 	var lastNumber uint64
-	log.SetCounterPersistence(func(ceiling uint64) {
+	setStoredCeilingPersistence(log, func(ceiling uint64) {
 		calls = append(calls, call{atNumber: lastNumber + 1, ceiling: ceiling})
 	}, 16)
 
@@ -433,7 +440,7 @@ func TestEventLog_SetCounterPersistence_CeilingAheadOfHandedOutNumber(t *testing
 	}
 
 	if len(calls) == 0 {
-		t.Fatal("SetCounterPersistence: persist fn never called across 40 appends")
+		t.Fatal("SetCeilingPersistence: persist fn never called across 40 appends")
 	}
 	prevCeiling := uint64(0)
 	for i, c := range calls {
@@ -447,16 +454,16 @@ func TestEventLog_SetCounterPersistence_CeilingAheadOfHandedOutNumber(t *testing
 	}
 }
 
-// TestEventLog_SetCounterPersistence_CalledAtMostOncePerEpoch verifies the
+// TestEventLog_SetCeilingPersistence_CalledAtMostOncePerEpoch verifies the
 // call count over N appends matches the epoch cadence — the persist fn
-// fires once when SetCounterPersistence forces an initial persist, then
+// fires once when SetCeilingPersistence forces an initial persist, then
 // again every epoch handed-out numbers, not once per Append.
-func TestEventLog_SetCounterPersistence_CalledAtMostOncePerEpoch(t *testing.T) {
+func TestEventLog_SetCeilingPersistence_CalledAtMostOncePerEpoch(t *testing.T) {
 	t.Parallel()
 	log := NewEventLog()
 
 	var callCount int
-	log.SetCounterPersistence(func(uint64) { callCount++ }, 16)
+	setStoredCeilingPersistence(log, func(uint64) { callCount++ }, 16)
 
 	const n = 40
 	for range n {
@@ -482,7 +489,7 @@ func TestEventLog_CrashRestart_NeverReusesNumber(t *testing.T) {
 
 	log1 := NewEventLog()
 	var lastCeiling uint64
-	log1.SetCounterPersistence(func(ceiling uint64) { lastCeiling = ceiling }, 16)
+	setStoredCeilingPersistence(log1, func(ceiling uint64) { lastCeiling = ceiling }, 16)
 
 	var lastHandedOut uint64
 	// Stop right before the second ceiling would be persisted (that

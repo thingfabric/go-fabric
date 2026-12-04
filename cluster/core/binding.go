@@ -594,10 +594,10 @@ func (b *Binding) Handle(cmdID uint32, fn spec.CommandHandler) error {
 	return b.host.Register(bindingInst, cmdID, fn)
 }
 
-// Emit implements [spec.EventEmitting]. Binding defines no event, so
+// EmitEvent implements [spec.EventEmitting]. Binding defines no event, so
 // every event is refused with [spec.ErrNotEmitted].
-func (b *Binding) Emit(endpoint uint16, eventID uint32, data any) error {
-	return b.events.Emit(bindingInst, endpoint, eventID, data)
+func (b *Binding) EmitEvent(eventID uint32, data any) error {
+	return b.events.EmitEvent(bindingInst, eventID, data)
 }
 
 // SetMatterEventEmitter implements [contract.EventReceiver].

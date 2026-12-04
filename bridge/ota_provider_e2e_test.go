@@ -212,7 +212,7 @@ func TestOtaRequestor_EndToEnd_QueryBDXApply(t *testing.T) {
 			NodeInformation: func() core.OtaNodeInformation {
 				return core.OtaNodeInformation{VendorID: 0xFFF1, ProductID: 0x8001, SoftwareVersion: 1, HardwareVersion: 1, Location: "XX"}
 			},
-			Connector:                 dev.br,
+			Connector:                 initiatorOtaConnector{dev.br},
 			Applier:                   applier,
 			DownloadDir:               t.TempDir(),
 			AnnouncedUpdateQueryDelay: &quick,
@@ -323,7 +323,7 @@ func TestOtaRequestor_EndToEnd_TCPBlockSize(t *testing.T) {
 		NodeInformation: func() core.OtaNodeInformation {
 			return core.OtaNodeInformation{VendorID: 0xFFF1, ProductID: 0x8001, SoftwareVersion: 1, HardwareVersion: 1, Location: "XX"}
 		},
-		Connector:                 h.bridge,
+		Connector:                 initiatorOtaConnector{h.bridge},
 		Applier:                   applier,
 		DownloadDir:               t.TempDir(),
 		AnnouncedUpdateQueryDelay: &quick,

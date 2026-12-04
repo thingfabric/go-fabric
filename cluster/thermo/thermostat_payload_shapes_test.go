@@ -11,7 +11,6 @@ import (
 	"thingfabric.dev/go-fabric/cluster"
 	tdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
 	"thingfabric.dev/go-fabric/cluster/thermo"
-	clusterwire "thingfabric.dev/go-fabric/cluster/wire"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -227,7 +226,7 @@ func TestThermostatUnknownCommandIsUnsupported(t *testing.T) {
 	t.Parallel()
 	srv := newHeatCool()
 	_, err := srv.MatterInvoke(
-		context.Background(), clusterwire.ThermostatCmdSetWeeklySchedule, nil, //nolint:staticcheck // a command id absent from the model, refused (R2-P6-api-1261)
+		context.Background(), 0x01, nil, // SetWeeklySchedule, a command id absent from the model, refused (R2-P6-api-1261)
 	)
 	var status im.StatusCodeError
 	if !errors.As(err, &status) {

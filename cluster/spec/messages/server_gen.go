@@ -146,7 +146,7 @@ func (s *Server) OnChangedAsync(fn func(state State, change contract.Change)) (u
 }
 
 // OnWrite installs fn as the host's veto of a controller's write
-// (spec.ServerConfig.BeforeWrite): next is the state with the written
+// (spec.Server.SetBeforeWrite): next is the state with the written
 // value in place, attrID the attribute written. It runs behind the
 // server's own rules and its comparison with the held value, so a
 // write of the held value never reaches it. An error refuses the
@@ -177,72 +177,39 @@ func (s *Server) HandleCancelMessagesRequest(fn func(ctx context.Context, req Ca
 }
 
 // RecordMessageQueued records the MessageQueued event on the endpoint the server is mounted
-// on, through its EmitEvent (spec.Server.EmitEvent):
+// on, through its EmitEvent (spec.EventEmitting):
 // spec.ErrNotMounted before the server knows its endpoint,
 // spec.ErrNoEvents for a server without EmitEvent.
 func (s *Server) RecordMessageQueued(data MessageQueuedEvent) error {
-	em, ok := s.Underlying().(interface {
-		EmitEvent(eventID uint32, data any) error
-	})
+	em, ok := s.Underlying().(spec.EventEmitting)
 	if !ok {
 		return spec.ErrNoEvents
 	}
 	return em.EmitEvent(EventMessageQueued, data)
 }
 
-// EmitMessageQueued emits the MessageQueued event on endpoint through the server's Emit;
-// spec.ErrNoEvents for a server without one.
-//
-// Deprecated: use RecordMessageQueued, which emits on the endpoint the server is
-// mounted on instead of one its caller names. Removable in v0.25.0.
-func (s *Server) EmitMessageQueued(endpoint uint16, data MessageQueuedEvent) error {
-	return spec.EmitOn(s.Underlying(), endpoint, EventMessageQueued, data) //nolint:staticcheck // the deprecated typed emit keeps its behaviour
-}
-
 // RecordMessagePresented records the MessagePresented event on the endpoint the server is mounted
-// on, through its EmitEvent (spec.Server.EmitEvent):
+// on, through its EmitEvent (spec.EventEmitting):
 // spec.ErrNotMounted before the server knows its endpoint,
 // spec.ErrNoEvents for a server without EmitEvent.
 func (s *Server) RecordMessagePresented(data MessagePresentedEvent) error {
-	em, ok := s.Underlying().(interface {
-		EmitEvent(eventID uint32, data any) error
-	})
+	em, ok := s.Underlying().(spec.EventEmitting)
 	if !ok {
 		return spec.ErrNoEvents
 	}
 	return em.EmitEvent(EventMessagePresented, data)
 }
 
-// EmitMessagePresented emits the MessagePresented event on endpoint through the server's Emit;
-// spec.ErrNoEvents for a server without one.
-//
-// Deprecated: use RecordMessagePresented, which emits on the endpoint the server is
-// mounted on instead of one its caller names. Removable in v0.25.0.
-func (s *Server) EmitMessagePresented(endpoint uint16, data MessagePresentedEvent) error {
-	return spec.EmitOn(s.Underlying(), endpoint, EventMessagePresented, data) //nolint:staticcheck // the deprecated typed emit keeps its behaviour
-}
-
 // RecordMessageComplete records the MessageComplete event on the endpoint the server is mounted
-// on, through its EmitEvent (spec.Server.EmitEvent):
+// on, through its EmitEvent (spec.EventEmitting):
 // spec.ErrNotMounted before the server knows its endpoint,
 // spec.ErrNoEvents for a server without EmitEvent.
 func (s *Server) RecordMessageComplete(data MessageCompleteEvent) error {
-	em, ok := s.Underlying().(interface {
-		EmitEvent(eventID uint32, data any) error
-	})
+	em, ok := s.Underlying().(spec.EventEmitting)
 	if !ok {
 		return spec.ErrNoEvents
 	}
 	return em.EmitEvent(EventMessageComplete, data)
-}
-
-// EmitMessageComplete emits the MessageComplete event on endpoint through the server's Emit;
-// spec.ErrNoEvents for a server without one.
-//
-// Deprecated: use RecordMessageComplete, which emits on the endpoint the server is
-// mounted on instead of one its caller names. Removable in v0.25.0.
-func (s *Server) EmitMessageComplete(endpoint uint16, data MessageCompleteEvent) error {
-	return spec.EmitOn(s.Underlying(), endpoint, EventMessageComplete, data) //nolint:staticcheck // the deprecated typed emit keeps its behaviour
 }
 
 // Declare is the declaration of the Messages cluster on a device:

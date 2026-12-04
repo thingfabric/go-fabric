@@ -80,7 +80,7 @@ func (m *Manager) run(ctx context.Context) {
 // FabricSceneInfo reports to TC-S-2.6 that way).
 func (m *Manager) tick(ctx context.Context, now time.Time) *sync.WaitGroup {
 	started := &sync.WaitGroup{}
-	send := m.senderFor(false)
+	send := m.reportSender()
 	if send == nil {
 		// Nothing is drained without a way to send it: what the
 		// subscriptions owe stays with them for the sender set next

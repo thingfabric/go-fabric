@@ -33,8 +33,6 @@ func TestFacadeErrorsAreTheBridges(t *testing.T) {
 	}{
 		{"AdministratorWindowOpen", node.ErrAdministratorWindowOpen, bridge.ErrAdministratorWindowOpen},
 		{"CommissioningBlocked", node.ErrCommissioningBlocked, bridge.ErrCommissioningBlocked},
-		{"CommissioningWindowAlreadyOpen", node.ErrCommissioningWindowAlreadyOpen, bridge.ErrCommissioningWindowAlreadyOpen},
-		{"CommissioningWindowNotConfigured", node.ErrCommissioningWindowNotConfigured, bridge.ErrCommissioningWindowNotConfigured},
 		{"ScrubIncomplete", node.ErrScrubIncomplete, store.ErrScrubIncomplete},
 		{"FabricNotFound", node.ErrFabricNotFound, store.ErrFabricNotFound},
 		{"Unseal", node.ErrUnseal, store.ErrUnseal},

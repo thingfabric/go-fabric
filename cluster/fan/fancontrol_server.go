@@ -283,13 +283,6 @@ type Config struct {
 	// restrictions on the cluster: ExtractorHood excludes RCK, WND and
 	// DIR (extractor-hood.element.ts).
 	DeviceType uint16
-	// DataVersion is an optional host-owned tracker.
-	//
-	// Deprecated: a host-owned tracker adds nothing — the wire carries the
-	// endpoint's DataVersion for the cluster, or the server's own where it
-	// serves one (decision 165, F-db021da0-46); leave it nil. Removable in
-	// v0.25.0.
-	DataVersion *cluster.DataVersionTracker
 }
 
 // Configuration errors.
@@ -311,7 +304,6 @@ var ErrInvalidInState error = statusError{im.StatusInvalidInState, "fan: not in 
 // Server implements [contract.ClusterServer] for FanControl.
 type Server struct {
 	embedded cluster.DataVersionTracker
-	ext      *cluster.DataVersionTracker
 	src      source
 	cfg      Config
 	inst     *spec.Instance
@@ -371,16 +363,13 @@ func NewServer(cfg Config) (*Server, error) {
 	// Without declared optionals the feature check above is the only
 	// refusal New can make.
 	inst, _ := spec.New(fandef.Definition, spec.Options{Features: uint32(cfg.Features)})
-	return &Server{src: sourceOf(cfg.Source, cfg.Stepper), ext: cfg.DataVersion, cfg: cfg, inst: inst}, nil
+	return &Server{src: sourceOf(cfg.Source, cfg.Stepper), cfg: cfg, inst: inst}, nil
 }
 
 // Revision returns the cluster revision of the generated definition.
 func Revision() uint16 { return fandef.Revision }
 
 func (s *Server) tracker() *cluster.DataVersionTracker {
-	if s.ext != nil {
-		return s.ext
-	}
 	return &s.embedded
 }
 
@@ -1033,10 +1022,10 @@ func (s *Server) Handle(cmdID uint32, fn spec.CommandHandler) error {
 	return s.host.Register(s.inst, cmdID, fn)
 }
 
-// Emit implements [spec.EventEmitting]. FanControl defines no event, so
+// EmitEvent implements [spec.EventEmitting]. FanControl defines no event, so
 // every event is refused with [spec.ErrNotEmitted].
-func (s *Server) Emit(endpoint uint16, eventID uint32, data any) error {
-	return s.events.Emit(s.inst, endpoint, eventID, data)
+func (s *Server) EmitEvent(eventID uint32, data any) error {
+	return s.events.EmitEvent(s.inst, eventID, data)
 }
 
 // SetMatterEventEmitter implements [contract.EventReceiver].

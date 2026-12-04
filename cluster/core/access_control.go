@@ -54,11 +54,10 @@ type AccessControl struct {
 	// writer's goroutine, so no read path takes it: a read of Acl orders
 	// its mark against a drop by aclDropEpoch instead (decision 681).
 	writeMu sync.Mutex
-	// mu guards the fields below: the request's fabric and the cached
-	// ACL state the handlers read, the held marks and the drop epochs;
-	// the store is not called under it.
-	mu            sync.RWMutex
-	currentFabric uint8
+	// mu guards the fields below: the cached ACL state the handlers
+	// read, the held marks and the drop epochs; the store is not called
+	// under it.
+	mu sync.RWMutex
 
 	// dataVersion tracks the per-cluster monotonic counter per Matter
 	// §10.6.5. Bumped after every successful ACL replace so subscribers
@@ -152,8 +151,8 @@ type AccessControl struct {
 	// It is taken before mu, never under it.
 	auxSyncMu sync.Mutex
 
-	// limits is what [AccessControlConfig.Limits] or
-	// [AccessControl.SetLimits] set; a zero field is the constant.
+	// limits is what [AccessControlConfig.Limits] set; a zero field is the
+	// constant.
 	limits AccessControlLimits
 }
 
@@ -188,14 +187,6 @@ const (
 type AccessControlAuxiliaryEntryStruct struct {
 	Entry         AccessControlEntryStruct
 	AuxiliaryType uint8
-	// Redacted, when set, makes the bridge's writer send the entry as its
-	// FabricIndex alone.
-	//
-	// Deprecated: the dispatcher scopes every fabric-scoped attribute of
-	// the model from the schema, whatever the server returns; no server of
-	// this module sets it any more. Return the entry whole. Removable in
-	// v0.25.0.
-	Redacted bool
 }
 
 // AuxiliaryAccessUpdatedEvent is the payload of AuxiliaryAccessUpdated
@@ -213,14 +204,6 @@ type AuxiliaryAccessUpdatedEvent struct {
 type AccessControlExtensionEntry struct {
 	Data        []byte
 	FabricIndex uint8
-	// Redacted, when set, makes the bridge's writer send the entry
-	// without Data.
-	//
-	// Deprecated: the dispatcher scopes every fabric-scoped attribute of
-	// the model from the schema, whatever the server returns; no server of
-	// this module sets it any more. Return the entry whole. Removable in
-	// v0.25.0.
-	Redacted bool
 }
 
 // ACLStoreFacade is the subset of [store.Store] this cluster reads
@@ -342,14 +325,6 @@ type AccessControlEntryStruct struct {
 	// entry never has one.
 	AuxiliaryType *uint8
 	FabricIndex   uint8
-	// Redacted, when set, makes the bridge's writer send the entry as its
-	// FabricIndex alone.
-	//
-	// Deprecated: the dispatcher scopes every fabric-scoped attribute of
-	// the model from the schema, whatever the server returns; no server of
-	// this module sets it any more. Return the entry whole. Removable in
-	// v0.25.0.
-	Redacted bool
 }
 
 // ACLTargetStruct mirrors §9.10.4.5.
@@ -357,22 +332,6 @@ type ACLTargetStruct struct {
 	Cluster    *uint32 // null ⇒ any cluster
 	Endpoint   *uint16 // null ⇒ any endpoint
 	DeviceType *uint32 // null ⇒ any device type
-}
-
-// NewAccessControl constructs the cluster.
-//
-// Deprecated: use [NewAccessControlWith], which takes the store and the
-// capacity limits together and refuses a limit outside its range at
-// construction; this constructor keeps its behaviour until it goes and is
-// removable in v0.29.0 (review II, R4-api-4157, decision 669).
-func NewAccessControl(s ACLStoreFacade) (*AccessControl, error) {
-	if s == nil {
-		return nil, errors.New("core: AccessControl store is required")
-	}
-	a := &AccessControl{store: s}
-	a.loadExtensions(context.Background())
-	a.loadACLHeld(context.Background())
-	return a, nil
 }
 
 // AccessControlConfig drives [NewAccessControlWith].
@@ -592,22 +551,6 @@ func (*AccessControl) MinWritePrivilege(attrID uint32) uint8 {
 	default:
 		return 3 // Operate — standard default
 	}
-}
-
-// SetCurrentFabric sets the fabric a local write of Acl or Extension —
-// [AccessControl.MatterWrite] with no Interaction Model request behind it
-// — lands on (see writeFabric). It scopes no read: a read with no request
-// behind it sees every fabric's entries whole, and a request's read is
-// scoped by the request's own fabric. Nothing in this module calls it.
-//
-// Deprecated: a fabric-scoped write takes its fabric from the request
-// ([im.WithFabricFilter]); a local write without one lands on the fabric
-// its entries carry. There is no replacement. Removable in
-// v0.25.0.
-func (a *AccessControl) SetCurrentFabric(idx uint8) {
-	a.mu.Lock()
-	a.currentFabric = idx
-	a.mu.Unlock()
 }
 
 // RemoveFabricExtension purges fabricIndex's entry from the in-memory
@@ -874,8 +817,7 @@ func (a *AccessControl) MatterReadFiltered(ctx context.Context, attrID uint32) (
 // localListRead is the Acl or Extension read of a local actor — a read
 // with no Interaction Model request behind it (the node facade's
 // ReadAttribute, a host's MatterRead): every fabric's entries, each
-// whole. The fabric last set with [AccessControl.SetCurrentFabric] scopes
-// nothing here. Mirrors matter.js
+// whole. Mirrors matter.js
 // packages/protocol/src/action/server/AccessControl.ts:250-253 and
 // :342-345 at db021da0 (mayRead grants a local actor every attribute and
 // every fabric-sensitive field before any fabric check) and
@@ -1020,9 +962,8 @@ func (a *AccessControl) fabricGone(ctx context.Context, fabric uint8, attr strin
 // without an accessing fabric (a PASE session before AddNOC) is refused
 // with UnsupportedAccess, and the entries' own FabricIndex is never
 // consulted for it. A local write — MatterWrite without a request
-// context, matter.js setStateOf — uses the [AccessControl.SetCurrentFabric]
-// value, else the fabric its entries carry (entryFabric), and is refused
-// without either. Mirrors chip src/app/WriteHandler.cpp:805-811 at 6170af84
+// context, matter.js setStateOf — uses the fabric its entries carry
+// (entryFabric), and is refused without one. Mirrors chip src/app/WriteHandler.cpp:805-811 at 6170af84
 // ("a fabric-scoped list and there is no accessing fabric →
 // UNSUPPORTED_ACCESS") and matter.js
 // packages/protocol/src/action/server/AccessControl.ts:358-365
@@ -1031,12 +972,7 @@ func (a *AccessControl) fabricGone(ctx context.Context, fabric uint8, attr strin
 func (a *AccessControl) writeFabric(ctx context.Context, attr string, entryFabric uint8) (uint8, error) {
 	_, fabric, request := im.LookupFabricFilter(ctx)
 	if !request {
-		a.mu.RLock()
-		fabric = a.currentFabric
-		a.mu.RUnlock()
-		if fabric == 0 {
-			fabric = entryFabric
-		}
+		fabric = entryFabric
 	}
 	if fabric == 0 {
 		return 0, aclStatusError{im.StatusUnsupportedAccess, attr + " is fabric-scoped; the write has no accessing fabric"}
@@ -1694,30 +1630,15 @@ func (a *AccessControl) NotifyAdminEntryInstalled(entry store.ACLEntry) {
 		}, contract.EventPriorityInfo)
 }
 
-// NotifyLocalEntryInstalled reports an entry the node itself appended to
-// a fabric's ACL — the WebRtcTransportRequestor's and the OTA provider's
-// Operate entries (node/webrtc_requestor_acl.go, node/ota_provider.go):
-// the ACL changed, so the DataVersion
-// moves, and no AccessControlEntryChanged event is emitted, because
-// matter.js emits none for a change without a remote actor
+// NotifyLocalEntryInstalledOn reports an entry the node itself appended
+// to fabricIndex's ACL — the WebRtcTransportRequestor's and the OTA
+// provider's Operate entries (node/webrtc_requestor_acl.go,
+// node/ota_provider.go): the ACL changed, so the DataVersion moves, and no
+// AccessControlEntryChanged event is emitted, because matter.js emits none
+// for a change without a remote actor
 // (packages/node/src/behaviors/access-control/AccessControlServer.ts:
 // 286-302, #handleAccessControlListChange returns when the context has no
-// session's fabric).
-//
-// It names no fabric, so the fabric is not marked as holding Acl rows and
-// its removal may go unreported; [AccessControl.NotifyLocalEntryInstalledOn]
-// names it.
-//
-// Deprecated: use [AccessControl.NotifyLocalEntryInstalledOn], which names
-// the fabric the entry was appended to and marks it, so the fabric's
-// removal is reported as the Acl shrinking; NotifyLocalEntryInstalled keeps
-// its behaviour until it goes and is removable in v0.29.0 (review II,
-// P8-PR1-opus-L4, #622, decision 690).
-func (a *AccessControl) NotifyLocalEntryInstalled() { a.dataVersion.Bump() }
-
-// NotifyLocalEntryInstalledOn is [AccessControl.NotifyLocalEntryInstalled]
-// for an entry the node appended to fabricIndex's ACL: the DataVersion
-// moves, no AccessControlEntryChanged event is emitted, and the fabric is
+// session's fabric). The fabric is
 // marked as holding Acl rows when the store holds them, so the fabric's
 // removal is reported as the Acl shrinking ([AccessControl.MatterDropFabric];
 // review II, R5-par-5003). The store is asked under the server's write

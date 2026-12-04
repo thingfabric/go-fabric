@@ -287,13 +287,6 @@ type Config struct {
 	// DeviceType is the endpoint's device type, when the host wants it
 	// checked against the cluster; zero skips the check.
 	DeviceType uint16
-	// DataVersion is an optional host-owned tracker.
-	//
-	// Deprecated: a host-owned tracker adds nothing — the wire carries the
-	// endpoint's DataVersion for the cluster, or the server's own where it
-	// serves one (decision 165, F-db021da0-46); leave it nil. Removable in
-	// v0.25.0.
-	DataVersion *cluster.DataVersionTracker
 	// Clock paces the CountdownTime quieter; nil is [clock.System].
 	Clock clock.Clock
 }
@@ -444,7 +437,6 @@ type Server struct {
 	v        variant
 	inst     *spec.Instance
 	embedded cluster.DataVersionTracker
-	ext      *cluster.DataVersionTracker
 	handler  CommandHandler
 	commands Command
 	states   []StateEntry
@@ -548,7 +540,7 @@ func newServer(v variant, cfg Config) (*Server, error) {
 	// OvenCavityOperationalState); nothing else is left for New to refuse.
 	inst, _ := spec.New(v.def, opts)
 	s := &Server{
-		v: v, inst: inst, ext: cfg.DataVersion, handler: cfg.Handler, commands: cfg.Commands,
+		v: v, inst: inst, handler: cfg.Handler, commands: cfg.Commands,
 		states: slices.Clone(cfg.States), countOn: cfg.CountdownTime,
 		state: cfg.State, phases: slices.Clone(cfg.Phases), currentPhase: syncedPhase(cfg.Phases, cfg.CurrentPhase),
 	}
@@ -669,9 +661,6 @@ func RvcRevision() uint16 { return rvcdef.Revision }
 func OvenCavityRevision() uint16 { return ovendef.Revision }
 
 func (s *Server) tracker() *cluster.DataVersionTracker {
-	if s.ext != nil {
-		return s.ext
-	}
 	return &s.embedded
 }
 
@@ -1050,7 +1039,10 @@ func (s *Server) SetEndpoint(endpoint uint16) {
 }
 
 // EmitEvent emits eventID on the endpoint the server is mounted on — the
-// call the typed Record<Event> makes — with [Server.Emit]'s checks; one
+// call the typed Record<Event> makes — with the checks of the host's own
+// event (an event outside the EventList is [spec.ErrNotEmitted], an
+// OperationCompletion's CompletionErrorCode must be one of the cluster's
+// error states); one
 // while the server is not in the topology (no endpoint or no emitter) is
 // [spec.ErrNotMounted].
 func (s *Server) EmitEvent(eventID uint32, data any) error {
@@ -1060,7 +1052,7 @@ func (s *Server) EmitEvent(eventID uint32, data any) error {
 	if s.inst.Emits(eventID) && !mounted {
 		return fmt.Errorf("%w: %s event 0x%02X", spec.ErrNotMounted, s.v.def.Name, eventID)
 	}
-	return s.Emit(endpoint, eventID, data)
+	return s.emit(endpoint, eventID, data)
 }
 
 // statusError carries an exact IM status to the dispatcher.

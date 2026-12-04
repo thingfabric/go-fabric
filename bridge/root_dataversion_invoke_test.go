@@ -53,7 +53,7 @@ func TestRootInvokeChangeAdvancesTheEndpointHeldVersion(t *testing.T) {
 			return nil, []contract.ClusterServer{srv}
 		})
 		h.allowAll()
-		h.bridge.AttachSubscriptionManager(subscription.NewManager(subscription.Config{}, (&reachAttrReporterSpy{}).report, nil))
+		attachSpied(h.bridge, newSpiedManager(subscription.Config{}, (&reachAttrReporterSpy{}).report, nil))
 		root := h.bridge.Topology().FindByID(0)
 		before := root.ClusterDataVersion(srv.MatterClusterID())
 		h.invoke(0, srv.MatterClusterID(), 0, nil)

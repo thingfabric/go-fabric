@@ -117,7 +117,7 @@ func (s *Server) OnChangedAsync(fn func(state State, change contract.Change)) (u
 }
 
 // OnWrite installs fn as the host's veto of a controller's write
-// (spec.ServerConfig.BeforeWrite): next is the state with the written
+// (spec.Server.SetBeforeWrite): next is the state with the written
 // value in place, attrID the attribute written. It runs behind the
 // server's own rules and its comparison with the held value, so a
 // write of the held value never reaches it. An error refuses the
@@ -157,26 +157,15 @@ func (s *Server) HandleLogout(fn func(ctx context.Context, req LogoutRequest) (s
 }
 
 // RecordLoggedOut records the LoggedOut event on the endpoint the server is mounted
-// on, through its EmitEvent (spec.Server.EmitEvent):
+// on, through its EmitEvent (spec.EventEmitting):
 // spec.ErrNotMounted before the server knows its endpoint,
 // spec.ErrNoEvents for a server without EmitEvent.
 func (s *Server) RecordLoggedOut(data LoggedOutEvent) error {
-	em, ok := s.Underlying().(interface {
-		EmitEvent(eventID uint32, data any) error
-	})
+	em, ok := s.Underlying().(spec.EventEmitting)
 	if !ok {
 		return spec.ErrNoEvents
 	}
 	return em.EmitEvent(EventLoggedOut, data)
-}
-
-// EmitLoggedOut emits the LoggedOut event on endpoint through the server's Emit;
-// spec.ErrNoEvents for a server without one.
-//
-// Deprecated: use RecordLoggedOut, which emits on the endpoint the server is
-// mounted on instead of one its caller names. Removable in v0.25.0.
-func (s *Server) EmitLoggedOut(endpoint uint16, data LoggedOutEvent) error {
-	return spec.EmitOn(s.Underlying(), endpoint, EventLoggedOut, data) //nolint:staticcheck // the deprecated typed emit keeps its behaviour
 }
 
 // AccountLogin carries out the three fabric-scoped, timed commands;

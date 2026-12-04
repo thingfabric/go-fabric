@@ -61,7 +61,7 @@ func TestReportSubscriptionEventsSurvivesTransientSendError(t *testing.T) {
 		})
 
 		sub := &subscription.Subscription{ID: subID}
-		b.reportSubscriptionEvents(context.Background(), sub, oneEventReport())
+		b.reportEventsWith(context.Background(), sub, oneEventReport(), noDuePaths)
 		if _, ok := b.routing.subTargets.Load(subID); !ok {
 			t.Fatal("subTarget deleted after one failed event report; the subscription can never be reported on again")
 		}
@@ -76,7 +76,7 @@ func TestReportSubscriptionEventsSurvivesTransientSendError(t *testing.T) {
 			sessionID:           liveSessionID,
 			peerInitiator:       true,
 		})
-		b.reportSubscriptionEvents(context.Background(), sub, oneEventReport())
+		b.reportEventsWith(context.Background(), sub, oneEventReport(), noDuePaths)
 		if counts, _ := drainReportDataChunks(t, peerConn, peerSess); len(counts) == 0 {
 			t.Error("no ReportData reached the peer after the session was re-adopted")
 		}
@@ -106,12 +106,12 @@ func TestReportSubscriptionEventsEvictsAfterSendErrorCap(t *testing.T) {
 
 		sub := &subscription.Subscription{ID: subID}
 		for attempt := 1; attempt <= sendErrorRetryLimit; attempt++ {
-			b.reportSubscriptionEvents(context.Background(), sub, oneEventReport())
+			b.reportEventsWith(context.Background(), sub, oneEventReport(), noDuePaths)
 			if _, ok := b.routing.subTargets.Load(subID); !ok {
 				t.Fatalf("subTarget evicted after %d failure(s), want survival up to the cap of %d", attempt, sendErrorRetryLimit)
 			}
 		}
-		b.reportSubscriptionEvents(context.Background(), sub, oneEventReport())
+		b.reportEventsWith(context.Background(), sub, oneEventReport(), noDuePaths)
 		if _, ok := b.routing.subTargets.Load(subID); ok {
 			t.Errorf("subTarget still routed after %d consecutive failures; an unreachable peer must be reaped", sendErrorRetryLimit+1)
 		}

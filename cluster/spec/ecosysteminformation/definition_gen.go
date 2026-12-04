@@ -31,12 +31,6 @@ const (
 	AttrLocationDirectory uint32 = 0x0001 // list[EcosystemLocationStruct], M, R F M, N
 )
 
-// Feature is a EcosystemInformation FeatureMap bit.
-//
-// Deprecated: the EcosystemInformation cluster has no features, so no value has this
-// type and nothing takes one. No replacement. Removable in v0.28.0.
-type Feature uint32
-
 // DeviceTypeStruct is the DeviceTypeStruct struct.
 type DeviceTypeStruct struct {
 	DeviceType uint32 // 0: devtype-id, M
