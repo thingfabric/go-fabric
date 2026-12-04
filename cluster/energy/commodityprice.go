@@ -28,6 +28,8 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/changetx"
+	"thingfabric.dev/go-fabric/internal/specseam"
 )
 
 // CommodityPrice (0x0095). One chip source carries its rules, cited below
@@ -194,22 +196,34 @@ func validatePrice(p CommodityPrice) error {
 // SetTariffUnit records the TariffUnit; a value outside the enum is
 // CONSTRAINT_ERROR (CommodityPriceCluster.cpp:381-389).
 func (s *CommodityPriceServer) SetTariffUnit(unit PriceTariffUnit) error {
+	return s.setTariffUnit(nil, unit)
+}
+
+// setTariffUnit is [CommodityPriceServer.SetTariffUnit] as a part of the
+// host set tx collects (internal/changetx); nil outside one.
+func (s *CommodityPriceServer) setTariffUnit(tx *changetx.Tx, unit PriceTariffUnit) error {
 	if unit > cp.TariffUnitKVAh {
 		return statusError{im.StatusConstraintError, "energy: CommodityPrice: TariffUnit outside the enum"}
 	}
-	return s.srv.Set(cp.AttrTariffUnit, unit)
+	return s.set(tx, cp.AttrTariffUnit, unit)
 }
 
 // SetCurrency records the Currency; nil is null, a currency above 999
 // CONSTRAINT_ERROR (CommodityPriceCluster.cpp:391-408).
 func (s *CommodityPriceServer) SetCurrency(c *PriceCurrency) error {
+	return s.setCurrency(nil, c)
+}
+
+// setCurrency is [CommodityPriceServer.SetCurrency] as a part of the host
+// set tx collects (internal/changetx); nil outside one.
+func (s *CommodityPriceServer) setCurrency(tx *changetx.Tx, c *PriceCurrency) error {
 	if c == nil {
-		return s.srv.Set(cp.AttrCurrency, nil)
+		return s.set(tx, cp.AttrCurrency, nil)
 	}
 	if c.Currency > commodityPriceMaxCurrencyValue {
 		return statusError{im.StatusConstraintError, "energy: CommodityPrice: Currency above 999"}
 	}
-	return s.srv.Set(cp.AttrCurrency, *c)
+	return s.set(tx, cp.AttrCurrency, *c)
 }
 
 // SetCurrentPrice records the CurrentPrice — nil is null — and emits
@@ -217,6 +231,12 @@ func (s *CommodityPriceServer) SetCurrency(c *PriceCurrency) error {
 // (CommodityPriceCluster.cpp:410-436, GeneratePriceChangeEvent :457-469).
 // A price ValidatePrice refuses leaves the attribute as it was.
 func (s *CommodityPriceServer) SetCurrentPrice(p *CommodityPrice) error {
+	return s.setCurrentPrice(nil, p)
+}
+
+// setCurrentPrice is [CommodityPriceServer.SetCurrentPrice] as a part of
+// the host set tx collects (internal/changetx); nil outside one.
+func (s *CommodityPriceServer) setCurrentPrice(tx *changetx.Tx, p *CommodityPrice) error {
 	if p != nil {
 		if err := validatePrice(*p); err != nil {
 			return err
@@ -236,7 +256,7 @@ func (s *CommodityPriceServer) SetCurrentPrice(p *CommodityPrice) error {
 	}
 	// The store first: a value it refuses leaves the price the detail
 	// request answers as it was (review II, R2-P6-err-1612).
-	if err := s.srv.Set(cp.AttrCurrentPrice, stored); err != nil {
+	if err := s.set(tx, cp.AttrCurrentPrice, stored); err != nil {
 		return err
 	}
 	s.current = current
@@ -253,6 +273,12 @@ func (s *CommodityPriceServer) SetCurrentPrice(p *CommodityPrice) error {
 // PriceStorage::Set :116-137). The attribute carries the entries without
 // their descriptions and components (:298-304).
 func (s *CommodityPriceServer) SetForecast(forecast []CommodityPrice) error {
+	return s.setForecast(nil, forecast)
+}
+
+// setForecast is [CommodityPriceServer.SetForecast] as a part of the host
+// set tx collects (internal/changetx); nil outside one.
+func (s *CommodityPriceServer) setForecast(tx *changetx.Tx, forecast []CommodityPrice) error {
 	if !s.HasFeature("FORE") {
 		return errors.New("energy: CommodityPrice: PriceForecast needs the Forecasting feature")
 	}
@@ -270,7 +296,7 @@ func (s *CommodityPriceServer) SetForecast(forecast []CommodityPrice) error {
 	for i, p := range forecast {
 		filtered[i] = filterDetails(p, 0)
 	}
-	if err := s.srv.Set(cp.AttrPriceForecast, filtered); err != nil {
+	if err := s.set(tx, cp.AttrPriceForecast, filtered); err != nil {
 		return err // the forecast the detail request answers stays as it was (R2-P6-err-1612)
 	}
 	s.forecast = make([]CommodityPrice, len(forecast))
@@ -394,4 +420,10 @@ func (s *CommodityPriceServer) MatterWriteChanged(ctx context.Context, attrID ui
 // MatterInvoke dispatches the two detailed requests.
 func (s *CommodityPriceServer) MatterInvoke(ctx context.Context, cmdID uint32, fields any) (any, error) {
 	return specserver.InvokeHeld(ctx, &s.SelfHeld, cmdID, fields) // a host's handler first ([specserver.SelfHeld.Handle])
+}
+
+// set stores v for attrID as the host's, as a part of the host set tx
+// collects (internal/changetx); nil outside one.
+func (s *CommodityPriceServer) set(tx *changetx.Tx, attrID uint32, v any) error {
+	return specseam.SetAttributesIn(s.srv, tx, contract.OriginHostSet, map[uint32]any{attrID: v})
 }

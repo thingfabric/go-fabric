@@ -18,6 +18,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/changetx"
 )
 
 // ClosureDimension (0x0105) is built on its generated definition
@@ -400,10 +401,17 @@ func (s *DimensionServer) tracker() *cluster.DataVersionTracker {
 
 // changed advances the data version and reports attrIDs: a change a
 // command makes is the command's, any other the device's own report.
-func (s *DimensionServer) changed(attrIDs ...uint32) {
-	s.tracker().Bump()
-	s.NotifyFrom(s.origin(), attrIDs...)
+// Inside a host set (tx collects, internal/changetx) the version advances
+// once, and the listeners are told once, when the set closes tx; nil
+// outside one.
+func (s *DimensionServer) changed(tx *changetx.Tx, attrIDs ...uint32) {
+	tx = changetx.Or(tx, &s.AttributeChanges)
+	tx.Before(s, s.bump)
+	tx.NotifyFrom(s.origin(), attrIDs...)
 }
+
+// bump advances the data version once.
+func (s *DimensionServer) bump() { s.tracker().Bump() }
 
 // origin is where a change comes from: a command's while one runs, the
 // device's own otherwise.
@@ -657,7 +665,7 @@ func (s *DimensionServer) mergeTarget(set DimensionState) error {
 		}
 		s.target = cloneState(&next)
 		s.mu.Unlock()
-		s.changed(cd.AttrTargetState)
+		s.changed(nil, cd.AttrTargetState)
 		return nil
 	}
 }
@@ -757,6 +765,12 @@ func (s *DimensionServer) TargetState() *DimensionState {
 // (AttributeChangeListener.h:42-48: kQuiet is visible on a read, not
 // reported).
 func (s *DimensionServer) SetCurrentState(st *DimensionState) error {
+	return s.setCurrentState(nil, st)
+}
+
+// setCurrentState is [DimensionServer.SetCurrentState] as a part of the
+// host set tx collects (internal/changetx); nil outside one.
+func (s *DimensionServer) setCurrentState(tx *changetx.Tx, st *DimensionState) error {
 	if st != nil {
 		if err := s.checkState(*st, false); err != nil {
 			return err
@@ -790,10 +804,11 @@ func (s *DimensionServer) SetCurrentState(st *DimensionState) error {
 	s.current = cloneState(st)
 	s.mu.Unlock()
 	if dirty {
-		s.changed(cd.AttrCurrentState)
+		s.changed(tx, cd.AttrCurrentState)
 	} else {
-		s.tracker().Bump()
-		s.ChangedFrom(s.origin(), cd.AttrCurrentState)
+		tx = changetx.Or(tx, &s.AttributeChanges)
+		tx.Before(s, s.bump)
+		tx.ChangedFrom(s.origin(), cd.AttrCurrentState)
 	}
 	return nil
 }
@@ -802,6 +817,12 @@ func (s *DimensionServer) SetCurrentState(st *DimensionState) error {
 // null. It is refused as chip's SetTargetState refuses a value
 // (:332-373).
 func (s *DimensionServer) SetTargetState(st *DimensionState) error {
+	return s.setTargetState(nil, st)
+}
+
+// setTargetState is [DimensionServer.SetTargetState] as a part of the host
+// set tx collects (internal/changetx); nil outside one.
+func (s *DimensionServer) setTargetState(tx *changetx.Tx, st *DimensionState) error {
 	if st != nil {
 		if err := s.checkState(*st, true); err != nil {
 			return err
@@ -814,12 +835,18 @@ func (s *DimensionServer) SetTargetState(st *DimensionState) error {
 	}
 	s.target = cloneState(st)
 	s.mu.Unlock()
-	s.changed(cd.AttrTargetState)
+	s.changed(tx, cd.AttrTargetState)
 	return nil
 }
 
 // SetUnitRange changes UnitRange (UT); nil is null.
 func (s *DimensionServer) SetUnitRange(r *UnitRange) error {
+	return s.setUnitRange(nil, r)
+}
+
+// setUnitRange is [DimensionServer.SetUnitRange] as a part of the host set
+// tx collects (internal/changetx); nil outside one.
+func (s *DimensionServer) setUnitRange(tx *changetx.Tx, r *UnitRange) error {
 	if !s.has(cd.FeatureUnit) {
 		return dimInvalid("UnitRange without Unit")
 	}
@@ -831,13 +858,19 @@ func (s *DimensionServer) SetUnitRange(r *UnitRange) error {
 	s.unitRange = clone(r)
 	s.mu.Unlock()
 	if !same {
-		s.changed(cd.AttrUnitRange)
+		s.changed(tx, cd.AttrUnitRange)
 	}
 	return nil
 }
 
 // SetLimitRange changes LimitRange (LM).
 func (s *DimensionServer) SetLimitRange(r LimitRange) error {
+	return s.setLimitRange(nil, r)
+}
+
+// setLimitRange is [DimensionServer.SetLimitRange] as a part of the host
+// set tx collects (internal/changetx); nil outside one.
+func (s *DimensionServer) setLimitRange(tx *changetx.Tx, r LimitRange) error {
 	if !s.has(cd.FeatureLimitation) {
 		return dimInvalid("LimitRange without Limitation")
 	}
@@ -849,7 +882,7 @@ func (s *DimensionServer) SetLimitRange(r LimitRange) error {
 	s.limit = r
 	s.mu.Unlock()
 	if !same {
-		s.changed(cd.AttrLimitRange)
+		s.changed(tx, cd.AttrLimitRange)
 	}
 	return nil
 }

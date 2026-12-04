@@ -12,6 +12,7 @@ import (
 
 	sa "thingfabric.dev/go-fabric/cluster/spec/servicearea"
 	"thingfabric.dev/go-fabric/cluster/specserver"
+	"thingfabric.dev/go-fabric/internal/changetx"
 	"thingfabric.dev/go-fabric/internal/deepcopy"
 )
 
@@ -67,25 +68,26 @@ func (s *Server) SetAttributes(values map[uint32]any) error {
 		}
 		set[id] = true
 	}
-	// One set, one commit (F-db91886c-10).
-	return s.Commit(func() error {
-		if err := s.setState(set, areas, mapList, selected, current, progress); err != nil {
-			return err
-		}
-		switch {
-		case set[sa.AttrEstimatedEndTime]:
-			return s.SetEstimatedEndTime(end)
-		case set[sa.AttrCurrentArea] && current == nil && s.Serves(sa.AttrEstimatedEndTime):
-			return s.SetEstimatedEndTime(nil)
-		}
-		return nil
-	})
+	// One set, one commit: the setters collect in tx, told — and the
+	// DataVersion advanced — once when the set closes it (F-db91886c-10).
+	tx := changetx.Begin(&s.AttributeChanges)
+	defer tx.Close()
+	if err := s.setState(tx, set, areas, mapList, selected, current, progress); err != nil {
+		return err
+	}
+	switch {
+	case set[sa.AttrEstimatedEndTime]:
+		return s.setEstimatedEndTime(tx, end)
+	case set[sa.AttrCurrentArea] && current == nil && s.Serves(sa.AttrEstimatedEndTime):
+		return s.setEstimatedEndTime(tx, nil)
+	}
+	return nil
 }
 
 // setState checks and stores the list and CurrentArea values of a Set
 // under the lock, restoring the state when one is refused, and reports the
 // ones it stored.
-func (s *Server) setState(set map[uint32]bool, areas []Area, mapList []Map, selected []uint32, current *uint32, progress []Progress) error {
+func (s *Server) setState(tx *changetx.Tx, set map[uint32]bool, areas []Area, mapList []Map, selected []uint32, current *uint32, progress []Progress) error {
 	s.mu.Lock()
 	oldAreas, oldMaps, oldSelected, oldCurrent, oldProgress := s.areas, s.maps, s.selected, s.current, s.progress
 	steps := []struct {
@@ -115,7 +117,7 @@ func (s *Server) setState(set map[uint32]bool, areas []Area, mapList []Map, sele
 	s.mu.Unlock()
 	if len(changed) > 0 {
 		slices.Sort(changed)
-		s.changed(changed...)
+		s.changed(tx, changed...)
 	}
 	return nil
 }

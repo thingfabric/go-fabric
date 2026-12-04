@@ -12,6 +12,7 @@ import (
 	ccdef "thingfabric.dev/go-fabric/cluster/spec/colorcontrol"
 	"thingfabric.dev/go-fabric/cluster/transition"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/changetx"
 )
 
 // The transitionable properties, named as matter.js names them in its
@@ -184,7 +185,7 @@ func (s *ColorControlServer) update(ctx context.Context, change func(st *colorSt
 	}
 	s.st = next
 	s.mu.Unlock()
-	s.report(contract.OriginFrom(ctx), prev, next)
+	s.report(nil, contract.OriginFrom(ctx), prev, next)
 	return nil
 }
 
@@ -212,8 +213,10 @@ func (s *ColorControlServer) write(ctx context.Context, ct ColorTemperatureWrite
 // `online` view); on the wire the "Q" attributes follow their quieter
 // rules (ServerBehaviorBacking.ts:253-261) — a quieter report it defers
 // carries the origin of the last change before it — and the rest go at
-// once.
-func (s *ColorControlServer) report(origin contract.Origin, prev, next colorState) {
+// once. tx is the host set the change is a part of (internal/changetx),
+// nil outside one: inside one it is told when the set closes tx, the
+// throttles after it.
+func (s *ColorControlServer) report(tx *changetx.Tx, origin contract.Origin, prev, next colorState) {
 	s.cause.Store(uint32(origin))
 	var all, quiet, plain []uint32
 	add := func(id uint32, changed, isQuiet bool) {
@@ -244,11 +247,12 @@ func (s *ColorControlServer) report(origin contract.Origin, prev, next colorStat
 		return
 	}
 	slices.Sort(all)
-	s.changes.ChangedFrom(origin, all...)
+	tx = changetx.Or(tx, &s.changes)
+	tx.ChangedFrom(origin, all...)
 	for _, id := range quiet {
-		s.quiet[id].Changed(false, false)
+		tx.After(func() { s.quiet[id].Changed(false, false) })
 	}
-	s.changes.ReportFrom(origin, plain...)
+	tx.ReportFrom(origin, plain...)
 }
 
 // OnAttributeChange implements [contract.AttributeChangeNotifier]: every

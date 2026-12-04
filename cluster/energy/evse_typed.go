@@ -9,6 +9,7 @@ import (
 	evse "thingfabric.dev/go-fabric/cluster/spec/energyevse"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/specseam"
 )
 
 // The typed server's optional interfaces of the self-held EnergyEvse
@@ -68,33 +69,34 @@ func (s *EvseServer) SetAttributes(values map[uint32]any) error {
 			}
 		}
 	}
-	// One set, one commit (F-db91886c-10).
-	return s.srv.Commit(func() error {
-		s.lock()
-		defer s.unlock()
-		recompute := false
-		for _, id := range ids {
-			v := checked[id]
-			switch id {
-			case evse.AttrCircuitCapacity:
-				recompute = true
-			case evse.AttrUserMaximumChargeCurrent:
-				s.userMaxCharge, _ = v.(int64)
-				recompute = true
-			case evse.AttrVehicleId:
-				if str, _ := v.(string); str != "" {
-					s.vehicleID = &str
-				} else {
-					s.vehicleID, v = nil, nil
-				}
-			}
-			if err := s.setLocked(id, v); err != nil {
-				return err
+	// One set, one commit: the stores collect in tx, told once when the
+	// set closes it, after the state lock is released (F-db91886c-10).
+	tx := specseam.Begin(s.srv)
+	defer tx.Close()
+	s.lock()
+	defer s.unlock()
+	recompute := false
+	for _, id := range ids {
+		v := checked[id]
+		switch id {
+		case evse.AttrCircuitCapacity:
+			recompute = true
+		case evse.AttrUserMaximumChargeCurrent:
+			s.userMaxCharge, _ = v.(int64)
+			recompute = true
+		case evse.AttrVehicleId:
+			if str, _ := v.(string); str != "" {
+				s.vehicleID = &str
+			} else {
+				s.vehicleID, v = nil, nil
 			}
 		}
-		if recompute {
-			s.computeChargeLimitLocked(contract.OriginHostSet)
+		if err := s.setLockedFrom(tx, contract.OriginHostSet, id, v); err != nil {
+			return err
 		}
-		return nil
-	})
+	}
+	if recompute {
+		s.computeChargeLimitLocked(tx, contract.OriginHostSet)
+	}
+	return nil
 }

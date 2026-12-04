@@ -7,10 +7,12 @@ import (
 	"errors"
 	"fmt"
 	"runtime"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
 
+	_ "thingfabric.dev/go-fabric/cluster/spec/levelcontrol" // registers the LevelControl definition
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/internal/paritytest"
 )
@@ -121,13 +123,103 @@ func TestSetIsOneCommit(t *testing.T) {
 	}{
 		{"one change", "*paritytest_test.fakeSetter", fresh(nil), two, ""},
 		{"wrong type name", "*x.Y", fresh(nil), two, "the call names"},
-		{"one attribute", "*paritytest_test.fakeSetter", fresh(nil), map[uint32]any{1: 10}, "two attributes or more"},
+		{"one attribute", "*paritytest_test.fakeSetter", fresh(nil), map[uint32]any{1: 10}, ""},
+		{"no attribute", "*paritytest_test.fakeSetter", fresh(nil), map[uint32]any{}, "one attribute or more"},
 		{"refused", "*paritytest_test.fakeSetter", fresh(func(f *fakeSetter) { f.fail = errors.New("no") }), two, "SetAttributes"},
 		{"no change", "*paritytest_test.fakeSetter", fresh(func(f *fakeSetter) { f.still = true }), two, "does not change it"},
 		{"two changes", "*paritytest_test.fakeSetter", fresh(func(f *fakeSetter) { f.fires = 2 }), two, "fired OnAttributeChange 2 times"},
 		{"a change short of an attribute", "*paritytest_test.fakeSetter", fresh(func(f *fakeSetter) { f.names = []uint32{1} }), two, "does not name attribute 0x0002"},
 	} {
 		msgs := run(c.typ, c.srv, c.values)
+		switch {
+		case c.want == "" && len(msgs) != 0:
+			t.Errorf("%s: failed with %v", c.name, msgs)
+		case c.want != "" && (len(msgs) == 0 || !strings.Contains(strings.Join(msgs, "\n"), c.want)):
+			t.Errorf("%s: reported %v, want %q", c.name, msgs, c.want)
+		}
+	}
+}
+
+// reportSetter is a fakeSetter with report listeners, a cluster id and a
+// data version of its own: SetAttributes tells the change listeners once,
+// then the report listeners each of reports, and advances the version
+// bumps times. early reports before the change.
+type reportSetter struct {
+	fakeSetter
+	cluster uint32
+	reports [][]uint32
+	early   bool
+	bumps   uint32
+	version uint32
+	rmu     sync.Mutex
+	rls     []func(contract.Change)
+}
+
+func (r *reportSetter) MatterClusterID() uint32   { return r.cluster }
+func (r *reportSetter) MatterDataVersion() uint32 { return r.version }
+
+func (r *reportSetter) OnAttributeReport(cb func(contract.Change)) func() {
+	r.rmu.Lock()
+	defer r.rmu.Unlock()
+	r.rls = append(r.rls, cb)
+	return func() {}
+}
+
+func (r *reportSetter) report() {
+	r.rmu.Lock()
+	ls := slices.Clone(r.rls)
+	r.rmu.Unlock()
+	for _, ids := range r.reports {
+		for _, l := range ls {
+			l(contract.Change{Attributes: ids})
+		}
+	}
+}
+
+func (r *reportSetter) SetAttributes(values map[uint32]any) error {
+	r.version += r.bumps
+	if r.early {
+		r.report()
+	}
+	if err := r.fakeSetter.SetAttributes(values); err != nil {
+		return err
+	}
+	if !r.early {
+		r.report()
+	}
+	return nil
+}
+
+// TestSetIsOneCommitReports: the guard holds the report listeners and the
+// server's own data version to one commit. LevelControl (0x0008) is the
+// registered definition: CurrentLevel (0x0000) is quieter, OnLevel
+// (0x0011) is not.
+func TestSetIsOneCommitReports(t *testing.T) {
+	t.Parallel()
+	const typ = "*paritytest_test.reportSetter"
+	fresh := func(mod func(*reportSetter)) *reportSetter {
+		r := &reportSetter{fakeSetter: fakeSetter{values: map[uint32]any{0x0000: 1, 0x0011: 2}, fires: 1}, cluster: 0x0008, bumps: 1}
+		r.reports = [][]uint32{{0x0011}, {0x0000}}
+		if mod != nil {
+			mod(r)
+		}
+		return r
+	}
+	set := map[uint32]any{0x0000: 10, 0x0011: 20}
+	for _, c := range []struct {
+		name string
+		srv  *reportSetter
+		want string // "" passes
+	}{
+		{"the set's report and a quieter's", fresh(nil), ""},
+		{"one report", fresh(func(r *reportSetter) { r.reports = [][]uint32{{0x0000, 0x0011}} }), ""},
+		{"two plain reports", fresh(func(r *reportSetter) { r.reports = [][]uint32{{0x0011}, {0x0011, 0x0000}} }), "not quieter"},
+		{"an attribute reported twice", fresh(func(r *reportSetter) { r.reports = [][]uint32{{0x0000}, {0x0000}} }), "reported twice"},
+		{"a report before the change", fresh(func(r *reportSetter) { r.early = true }), "before the change"},
+		{"two reports and no definition", fresh(func(r *reportSetter) { r.cluster = 0xFFF1 }), "not measurable"},
+		{"two advances", fresh(func(r *reportSetter) { r.bumps = 2 }), "data version 2 times"},
+	} {
+		msgs := run(typ, c.srv, set)
 		switch {
 		case c.want == "" && len(msgs) != 0:
 			t.Errorf("%s: failed with %v", c.name, msgs)

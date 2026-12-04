@@ -7,14 +7,15 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/appliance"
+	ldc "thingfabric.dev/go-fabric/cluster/spec/laundrydryercontrols"
 	lwc "thingfabric.dev/go-fabric/cluster/spec/laundrywashercontrols"
 	mwo "thingfabric.dev/go-fabric/cluster/spec/microwaveovencontrol"
 	"thingfabric.dev/go-fabric/internal/paritytest"
 )
 
 // TestSetAttributesIsOneCommit: one host set of two attributes is one
-// commit (F-db91886c-10). The dryer has one settable attribute
-// (SelectedDrynessLevel), so it has no two-attribute set to measure.
+// commit (F-db91886c-10). The dryer's set is of one attribute,
+// SelectedDrynessLevel: the only one it accepts.
 func TestSetAttributesIsOneCommit(t *testing.T) {
 	t.Parallel()
 	washer, err := appliance.NewLaundryWasherControls(appliance.WasherConfig{
@@ -37,5 +38,12 @@ func TestSetAttributesIsOneCommit(t *testing.T) {
 	}
 	paritytest.SetIsOneCommit(t, "*appliance.MicrowaveServer", microwave, map[uint32]any{
 		mwo.AttrCookTime: uint32(120), mwo.AttrPowerSetting: uint8(40),
+	})
+	dryer, err := appliance.NewLaundryDryerControls(appliance.DryerConfig{SupportedDrynessLevels: []appliance.DrynessLevel{ldc.DrynessLevelLow, ldc.DrynessLevelExtra}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	paritytest.SetIsOneCommit(t, "*appliance.DryerServer", dryer, map[uint32]any{
+		ldc.AttrSelectedDrynessLevel: uint8(ldc.DrynessLevelLow),
 	})
 }

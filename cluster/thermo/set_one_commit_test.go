@@ -6,6 +6,7 @@ package thermo_test
 import (
 	"testing"
 
+	tc "thingfabric.dev/go-fabric/cluster/spec/temperaturecontrol"
 	tdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
 	tsuic "thingfabric.dev/go-fabric/cluster/spec/thermostatuserinterfaceconfiguration"
 	"thingfabric.dev/go-fabric/cluster/thermo"
@@ -34,6 +35,12 @@ func TestSetIsOneCommit(t *testing.T) {
 		paritytest.SetIsOneCommit(t, "*thermo.ThermostatUIServer", srv, map[uint32]any{
 			tsuic.AttrTemperatureDisplayMode: uint8(1),
 			tsuic.AttrKeypadLockout:          uint8(1),
+		})
+	})
+	t.Run("TemperatureControl", func(t *testing.T) {
+		t.Parallel()
+		paritytest.SetIsOneCommit(t, "*thermo.TemperatureControlServer", newTC(t, numberConfig(&setter{})), map[uint32]any{
+			tc.AttrTemperatureSetpoint: int16(-1500),
 		})
 	})
 }

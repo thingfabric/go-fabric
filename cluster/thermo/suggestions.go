@@ -491,7 +491,7 @@ func (s *ThermostatServer) handleAddThermostatSuggestion(ctx context.Context, fi
 	if currentGone {
 		ids = append(ids, tdef.AttrCurrentThermostatSuggestion)
 	}
-	s.changes.NotifyFrom(contract.OriginFrom(ctx), ids...)
+	s.txOf(ctx).NotifyFrom(contract.OriginFrom(ctx), ids...)
 	s.reevaluateSuggestions(ctx)
 	return tdef.AddThermostatSuggestionResponse{UniqueId: id}, nil
 }
@@ -533,7 +533,7 @@ func (s *ThermostatServer) handleRemoveThermostatSuggestion(ctx context.Context,
 	if currentGone {
 		ids = append(ids, tdef.AttrCurrentThermostatSuggestion)
 	}
-	s.changes.NotifyFrom(contract.OriginFrom(ctx), ids...)
+	s.txOf(ctx).NotifyFrom(contract.OriginFrom(ctx), ids...)
 	s.reevaluateSuggestions(ctx)
 	return nil
 }
@@ -705,7 +705,7 @@ func (s *ThermostatServer) notifySuggestionChanges(ctx context.Context, list, cu
 		ids = append(ids, tdef.AttrThermostatSuggestionNotFollowingReason)
 	}
 	if len(ids) > 0 {
-		s.changes.NotifyFrom(contract.OriginFrom(ctx), ids...)
+		s.txOf(ctx).NotifyFrom(contract.OriginFrom(ctx), ids...)
 	}
 }
 

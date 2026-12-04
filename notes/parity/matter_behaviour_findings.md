@@ -509,9 +509,8 @@ entries move to `matter_behaviour_findings_closed.md`, same section.
 
 F-db91886c-8 closed 2026-11-28; F-db91886c-9, found and closed in
 #654 on 2026-11-29, went to the closed register directly; F-db91886c-10
-closed 2026-12-04 (#695).
+and F-db91886c-11 closed 2026-12-04 (#695).
 
-- **F-db91886c-11: a self-held server's own DataVersion tracker advances once per store, not once per host set.** Found while closing F-db91886c-10 (#695): the commit window groups a set's notifications into one `Change`, but a server that bumps a tracker of its own on each store is not deferred by it. Measured with the two-attribute sets of the `SetIsOneCommit` guard: `*opstate.Server` +3 (PhaseList, CurrentPhase, OperationalState, CountdownTime), `*servicearea.Server` +2, `*closure.DimensionServer` +2 (UnitRange and LimitRange; `changed`, `cluster/closure/closuredimension_server.go:403-406`); every other measured server with a tracker advanced +1. Such a tracker is the reported DataVersion only on a root or aggregator endpoint (`ownDataVersion`, `endpoint/dispatcher.go:43-50`); on a bridged endpoint the bridge advances once per `Change`. matter.js advances the version once per commit that changed a value (`packages/node/src/behavior/state/managed/Datasource.ts:1672-1673` at db91886c). Fix: a deferred bump as `specserver.Server.Commit` has, per server — not the same wrap, so outside #695 (owner decision 4). Go lines at the #695 branch.
 
 ## Tier 3 — LOW
 

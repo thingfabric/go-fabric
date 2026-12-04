@@ -53,6 +53,8 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/changetx"
+	"thingfabric.dev/go-fabric/internal/specseam"
 )
 
 // Cluster ids.
@@ -389,10 +391,10 @@ func (s *Server) bitmap(attrID uint32) uint32 {
 func (s *Server) SetMask(mask uint32) error {
 	s.op.Lock()
 	defer s.op.Unlock()
-	return s.setMask(contract.OriginHostSet, mask)
+	return s.setMask(nil, contract.OriginHostSet, mask)
 }
 
-func (s *Server) setMask(origin contract.Origin, mask uint32) error {
+func (s *Server) setMask(tx *changetx.Tx, origin contract.Origin, mask uint32) error {
 	if mask&^s.supported != 0 {
 		return fmt.Errorf("%w: Mask 0x%X, Supported 0x%X", ErrNotSupported, mask, s.supported)
 	}
@@ -401,11 +403,11 @@ func (s *Server) setMask(origin contract.Origin, mask uint32) error {
 		// looks at State (AlarmBaseCluster.cpp:37).
 		return nil
 	}
-	if err := s.srv.SetAttributesFrom(origin, map[uint32]any{AttrMask: mask}); err != nil {
+	if err := specseam.SetAttributesIn(s.srv, tx, origin, map[uint32]any{AttrMask: mask}); err != nil {
 		return fmt.Errorf("alarmbase: %w", err)
 	}
 	if state := s.State(); state&^mask != 0 {
-		return s.setState(origin, state&mask, true)
+		return s.setState(tx, origin, state&mask, true)
 	}
 	return nil
 }
@@ -418,7 +420,7 @@ func (s *Server) setMask(origin contract.Origin, mask uint32) error {
 func (s *Server) SetState(state uint32) error {
 	s.op.Lock()
 	defer s.op.Unlock()
-	return s.setState(contract.OriginHostSet, state, false)
+	return s.setState(nil, contract.OriginHostSet, state, false)
 }
 
 // ResetLatchedAlarms clears alarms from State, latched or not — chip's
@@ -434,11 +436,12 @@ func (s *Server) resetLatched(alarms uint32) error {
 	if alarms&^s.supported != 0 {
 		return fmt.Errorf("%w: alarms 0x%X, Supported 0x%X", ErrNotSupported, alarms, s.supported)
 	}
-	return s.setState(contract.OriginCommand, s.State()&^alarms, true)
+	return s.setState(nil, contract.OriginCommand, s.State()&^alarms, true)
 }
 
-// setState is chip's SetStateInternal.
-func (s *Server) setState(origin contract.Origin, state uint32, ignoreLatch bool) error {
+// setState is chip's SetStateInternal; tx is the host set it is a part
+// of (internal/changetx), nil outside one.
+func (s *Server) setState(tx *changetx.Tx, origin contract.Origin, state uint32, ignoreLatch bool) error {
 	mask := s.Mask()
 	if state&^s.supported != 0 || state&^mask != 0 {
 		return fmt.Errorf("%w: State 0x%X, Supported 0x%X, Mask 0x%X", ErrNotSupported, state, s.supported, mask)
@@ -452,7 +455,7 @@ func (s *Server) setState(origin contract.Origin, state uint32, ignoreLatch bool
 		// (AlarmBaseCluster.cpp:73).
 		return nil
 	}
-	if err := s.srv.SetAttributesFrom(origin, map[uint32]any{AttrState: state}); err != nil {
+	if err := specseam.SetAttributesIn(s.srv, tx, origin, map[uint32]any{AttrState: state}); err != nil {
 		return fmt.Errorf("alarmbase: %w", err)
 	}
 	// Notify: became active, became inactive, the new State, the Mask
@@ -504,7 +507,7 @@ func (s *Server) handleModifyEnabledAlarms(ctx context.Context, fields any) (any
 		}
 		s.op.Lock()
 		defer s.op.Unlock()
-		return s.setMask(contract.OriginCommand, mask)
+		return s.setMask(nil, contract.OriginCommand, mask)
 	})
 }
 
@@ -539,6 +542,12 @@ func (s *Server) Thresholds() map[uint32]int16 {
 // attribute id. Every one must be a served threshold and is checked as
 // the definition checks it; nothing is stored when one is refused.
 func (s *Server) SetThresholds(thresholds map[uint32]int16) error {
+	return s.setThresholds(nil, thresholds)
+}
+
+// setThresholds is [Server.SetThresholds] as a part of the host set tx
+// collects (internal/changetx); nil outside one.
+func (s *Server) setThresholds(tx *changetx.Tx, thresholds map[uint32]int16) error {
 	values := make(map[uint32]any, len(thresholds))
 	for id, t := range thresholds {
 		if !slices.Contains(thresholdAttrs, id) || !s.Serves(id) {
@@ -546,7 +555,7 @@ func (s *Server) SetThresholds(thresholds map[uint32]int16) error {
 		}
 		values[id] = t
 	}
-	if err := s.srv.SetAttributes(values); err != nil {
+	if err := specseam.SetAttributesIn(s.srv, tx, contract.OriginHostSet, values); err != nil {
 		return fmt.Errorf("%w: %w", ErrThresholds, err)
 	}
 	return nil

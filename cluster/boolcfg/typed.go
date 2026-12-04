@@ -11,6 +11,7 @@ import (
 	def "thingfabric.dev/go-fabric/cluster/spec/booleanstateconfiguration"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/specseam"
 )
 
 // The typed server's optional interfaces: Handle, Emit and SetBeforeWrite
@@ -107,17 +108,18 @@ func (s *Server) SetAttributes(values map[uint32]any) error {
 			delete(stored, id)
 		}
 	}
-	// One set, one commit (F-db91886c-10).
-	return s.srv.Commit(func() error {
-		s.publish(contract.OriginHostSet, stored)
-		if alarmsMoved && s.hasAlarms() {
-			s.alarmsStateChanged()
-		}
-		if fault != nil {
-			s.SetSensorFault(*fault)
-		}
-		return nil
-	})
+	// One set, one commit: the setters collect in tx, told once when the
+	// set closes it (F-db91886c-10).
+	tx := specseam.Begin(s.srv)
+	defer tx.Close()
+	s.publish(tx, contract.OriginHostSet, stored)
+	if alarmsMoved && s.hasAlarms() {
+		s.alarmsStateChanged()
+	}
+	if fault != nil {
+		s.setSensorFault(tx, *fault)
+	}
+	return nil
 }
 
 // checkAlarms applies the AlarmsEnabled rule to the alarm values of a

@@ -387,7 +387,7 @@ func (s *ThermostatServer) applyPresets(ctx context.Context, presets []Preset, l
 	s.mu.Unlock()
 	// Presets is computed from persistedPresets, whose change announces it
 	// (#handlePersistedPresetsChanged, ThermostatServer.ts:1508-1510).
-	s.changes.NotifyFrom(contract.OriginFrom(ctx), tdef.AttrPresets)
+	s.txOf(ctx).NotifyFrom(contract.OriginFrom(ctx), tdef.AttrPresets)
 	return nil
 }
 
@@ -519,7 +519,7 @@ func (s *ThermostatServer) saveActiveHandle(ctx context.Context, handle []byte) 
 	s.activePresetHandle = handle
 	reevaluate = s.trackOverrideLocked(handle, false)
 	s.mu.Unlock()
-	s.changes.NotifyFrom(contract.OriginFrom(ctx), tdef.AttrActivePresetHandle)
+	s.txOf(ctx).NotifyFrom(contract.OriginFrom(ctx), tdef.AttrActivePresetHandle)
 	return previous, true, reevaluate, nil
 }
 
@@ -570,7 +570,7 @@ func (s *ThermostatServer) clearActivePresetOnDirectWrite(ctx context.Context, u
 	if err != nil {
 		s.logger().Warn("matter.thermostat.active_preset_not_saved", slog.String("reason", err.Error()))
 	}
-	s.changes.NotifyFrom(contract.OriginFrom(ctx), tdef.AttrActivePresetHandle)
+	s.txOf(ctx).NotifyFrom(contract.OriginFrom(ctx), tdef.AttrActivePresetHandle)
 	// The cleared handle is a change of ActivePresetHandle: its event.
 	s.emitActivePresetChange(ctx, previous, nil)
 	return reevaluate

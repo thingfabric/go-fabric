@@ -538,7 +538,7 @@ func (s *ThermostatServer) commitSchedules(ctx context.Context, staged []Schedul
 	}
 	s.mu.Unlock()
 	if len(changed) > 0 {
-		s.changes.NotifyFrom(contract.OriginFrom(ctx), changed...)
+		s.txOf(ctx).NotifyFrom(contract.OriginFrom(ctx), changed...)
 	}
 	s.emitActiveScheduleChange(ctx, dropped, nil)
 	return nil

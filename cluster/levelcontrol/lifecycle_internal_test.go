@@ -125,11 +125,11 @@ func TestObserveLevelKeepsTheNewestReading(t *testing.T) {
 	s := newServer(sourceOf(src), featureMap)
 	var wg sync.WaitGroup
 	wg.Add(2)
-	go func() { defer wg.Done(); s.observeLevel(contract.OriginHostSet) }()
+	go func() { defer wg.Done(); s.observeLevel(nil, contract.OriginHostSet) }()
 	<-src.entered
 	src.level.Store(20)
 	second := make(chan struct{})
-	go func() { defer wg.Done(); close(second); s.observeLevel(contract.OriginHostSet) }()
+	go func() { defer wg.Done(); close(second); s.observeLevel(nil, contract.OriginHostSet) }()
 	<-second
 	// Give the second observer the chance to read and store while the
 	// first is inside its read; serialised, it cannot get past the first.

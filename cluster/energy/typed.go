@@ -13,6 +13,8 @@ import (
 	egc "thingfabric.dev/go-fabric/cluster/spec/electricalgridconditions"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/changetx"
+	"thingfabric.dev/go-fabric/internal/specseam"
 )
 
 // The typed server's optional interfaces of the self-held CommodityPrice
@@ -85,7 +87,7 @@ func (s *CommodityPriceServer) SetAttributes(values map[uint32]any) error {
 	if err != nil {
 		return err
 	}
-	var apply []func() error
+	var apply []func(*changetx.Tx) error
 	for _, id := range ids {
 		v := checked[id]
 		switch id {
@@ -94,7 +96,7 @@ func (s *CommodityPriceServer) SetAttributes(values map[uint32]any) error {
 			if PriceTariffUnit(n) > cp.TariffUnitKVAh {
 				return statusError{im.StatusConstraintError, "energy: CommodityPrice: TariffUnit outside the enum"}
 			}
-			apply = append(apply, func() error { return s.SetTariffUnit(PriceTariffUnit(n)) })
+			apply = append(apply, func(tx *changetx.Tx) error { return s.setTariffUnit(tx, PriceTariffUnit(n)) })
 		case cp.AttrCurrency:
 			c, ok := structOf[PriceCurrency](v)
 			if !ok {
@@ -103,7 +105,7 @@ func (s *CommodityPriceServer) SetAttributes(values map[uint32]any) error {
 			if c != nil && c.Currency > commodityPriceMaxCurrencyValue {
 				return statusError{im.StatusConstraintError, "energy: CommodityPrice: Currency above 999"}
 			}
-			apply = append(apply, func() error { return s.SetCurrency(c) })
+			apply = append(apply, func(tx *changetx.Tx) error { return s.setCurrency(tx, c) })
 		case cp.AttrCurrentPrice:
 			p, ok := structOf[CommodityPrice](v)
 			if !ok {
@@ -114,7 +116,7 @@ func (s *CommodityPriceServer) SetAttributes(values map[uint32]any) error {
 					return err
 				}
 			}
-			apply = append(apply, func() error { return s.SetCurrentPrice(p) })
+			apply = append(apply, func(tx *changetx.Tx) error { return s.setCurrentPrice(tx, p) })
 		case cp.AttrPriceForecast:
 			f, ok := listOf[CommodityPrice](v)
 			if !ok {
@@ -128,18 +130,19 @@ func (s *CommodityPriceServer) SetAttributes(values map[uint32]any) error {
 					return err
 				}
 			}
-			apply = append(apply, func() error { return s.SetForecast(f) })
+			apply = append(apply, func(tx *changetx.Tx) error { return s.setForecast(tx, f) })
 		}
 	}
-	// One set, one commit (F-db91886c-10).
-	return s.srv.Commit(func() error {
-		for _, fn := range apply {
-			if err := fn(); err != nil {
-				return err
-			}
+	// One set, one commit: the setters collect in tx, told once when the
+	// set closes it (F-db91886c-10).
+	tx := specseam.Begin(s.srv)
+	defer tx.Close()
+	for _, fn := range apply {
+		if err := fn(tx); err != nil {
+			return err
 		}
-		return nil
-	})
+	}
+	return nil
 }
 
 // SetAttributes implements [specserver.AttributeSetter]: the host's own change.
@@ -155,7 +158,7 @@ func (s *GridConditionsServer) SetAttributes(values map[uint32]any) error {
 	if err != nil {
 		return err
 	}
-	var apply []func() error
+	var apply []func(*changetx.Tx) error
 	for _, id := range ids {
 		v := checked[id]
 		switch id {
@@ -164,7 +167,7 @@ func (s *GridConditionsServer) SetAttributes(values map[uint32]any) error {
 			if b, ok := v.(bool); ok {
 				available = &b
 			}
-			apply = append(apply, func() error { return s.SetLocalGenerationAvailable(available) })
+			apply = append(apply, func(tx *changetx.Tx) error { return s.setLocalGenerationAvailable(tx, available) })
 		case egc.AttrCurrentConditions:
 			c, ok := structOf[GridConditions](v)
 			if !ok {
@@ -175,22 +178,23 @@ func (s *GridConditionsServer) SetAttributes(values map[uint32]any) error {
 					return err
 				}
 			}
-			apply = append(apply, func() error { return s.SetCurrentConditions(c) })
+			apply = append(apply, func(tx *changetx.Tx) error { return s.setCurrentConditions(tx, c) })
 		case egc.AttrForecastConditions:
 			f, ok := listOf[GridConditions](v)
 			if !ok {
 				return fmt.Errorf("%w: ElectricalGridConditions ForecastConditions %T", specserver.ErrInvalidValue, v)
 			}
-			apply = append(apply, func() error { return s.SetForecastConditions(f) })
+			apply = append(apply, func(tx *changetx.Tx) error { return s.setForecastConditions(tx, f) })
 		}
 	}
-	// One set, one commit (F-db91886c-10).
-	return s.srv.Commit(func() error {
-		for _, fn := range apply {
-			if err := fn(); err != nil {
-				return err
-			}
+	// One set, one commit: the setters collect in tx, told once when the
+	// set closes it (F-db91886c-10).
+	tx := specseam.Begin(s.srv)
+	defer tx.Close()
+	for _, fn := range apply {
+		if err := fn(tx); err != nil {
+			return err
 		}
-		return nil
-	})
+	}
+	return nil
 }

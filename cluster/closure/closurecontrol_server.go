@@ -44,6 +44,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/wire"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/changetx"
 )
 
 // ClusterRevision is the ClosureControl cluster revision of the generated
@@ -816,7 +817,7 @@ func (s *ControlServer) FeatureMap() uint32 { return s.inst.FeatureMap() }
 // A change of SecureState — true exactly at FullyClosed, and latched
 // where the closure advertises MotionLatching — emits SecureStateChanged.
 func (s *ControlServer) SetCurrentPosition(pos *wire.ClosureCurrentPosition) {
-	s.setCurrent(currentReport{position: pos, setPosition: true})
+	s.setCurrent(nil, currentReport{position: pos, setPosition: true})
 }
 
 // SetCurrentLatch records the latch the device reported (MotionLatching):
@@ -828,7 +829,7 @@ func (s *ControlServer) SetCurrentLatch(latch *bool) {
 	if !s.has(wire.ClosureControlFeatureMotionLatching) {
 		return
 	}
-	s.setCurrent(currentReport{latch: latch, setLatch: true})
+	s.setCurrent(nil, currentReport{latch: latch, setLatch: true})
 }
 
 // SetCurrentSpeed records the speed the device reported (Speed). Without
@@ -838,7 +839,7 @@ func (s *ControlServer) SetCurrentSpeed(speed closuredef.ThreeLevelAutoEnum) {
 	if !s.has(wire.ClosureControlFeatureSpeed) || speed > closuredef.ThreeLevelAutoHigh {
 		return
 	}
-	s.setCurrent(currentReport{speed: &speed})
+	s.setCurrent(nil, currentReport{speed: &speed})
 }
 
 // currentReport is one report of OverallCurrentState's fields; a field
@@ -851,11 +852,12 @@ type currentReport struct {
 }
 
 // setCurrent applies r, derives SecureState and clears what an arrival
-// fulfils in OverallTargetState.
-func (s *ControlServer) setCurrent(r currentReport) {
+// fulfils in OverallTargetState; tx is the host set it is a part of
+// (internal/changetx), nil outside one.
+func (s *ControlServer) setCurrent(tx *changetx.Tx, r currentReport) {
 	var events []pendingEvent
 	defer func() { s.emit(events) }()
-	defer s.NotifyFrom(contract.OriginHostSet, wire.ClosureControlAttrOverallCurrentState, wire.ClosureControlAttrOverallTargetState)
+	defer changetx.Or(tx, &s.AttributeChanges).NotifyFrom(contract.OriginHostSet, wire.ClosureControlAttrOverallCurrentState, wire.ClosureControlAttrOverallTargetState)
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.currentReports++
@@ -979,12 +981,18 @@ func (s *ControlServer) reportMainStateLocked(state wire.ClosureMainState) {
 // SetMainState overrides the operational state. A motion that ends —
 // Moving to Stopped — emits MovementCompleted (conformance !IS).
 func (s *ControlServer) SetMainState(state wire.ClosureMainState) {
+	s.setMainState(nil, state)
+}
+
+// setMainState is [ControlServer.SetMainState] as a part of the host set
+// tx collects (internal/changetx); nil outside one.
+func (s *ControlServer) setMainState(tx *changetx.Tx, state wire.ClosureMainState) {
 	s.mu.Lock()
 	prev := s.mainState
 	s.reportMainStateLocked(state)
 	s.mu.Unlock()
 	if prev != state {
-		s.NotifyFrom(contract.OriginHostSet, wire.ClosureControlAttrMainState)
+		changetx.Or(tx, &s.AttributeChanges).NotifyFrom(contract.OriginHostSet, wire.ClosureControlAttrMainState)
 	}
 	if prev == wire.ClosureMainStateMoving && state == wire.ClosureMainStateStopped && s.inst.Emits(closuredef.EventMovementCompleted) {
 		s.emit([]pendingEvent{{closuredef.EventMovementCompleted, MovementCompletedEvent{}, s.inst.EventPriority(closuredef.EventMovementCompleted)}})
@@ -994,6 +1002,12 @@ func (s *ControlServer) SetMainState(state wire.ClosureMainState) {
 // SetErrorList replaces CurrentErrorList, truncating to the spec's
 // "max 10[all]" constraint.
 func (s *ControlServer) SetErrorList(list wire.ClosureErrorList) {
+	s.setErrorList(nil, list)
+}
+
+// setErrorList is [ControlServer.SetErrorList] as a part of the host set
+// tx collects (internal/changetx); nil outside one.
+func (s *ControlServer) setErrorList(tx *changetx.Tx, list wire.ClosureErrorList) {
 	if len(list) > wire.ClosureErrorListMax {
 		list = list[:wire.ClosureErrorListMax]
 	}
@@ -1001,5 +1015,5 @@ func (s *ControlServer) SetErrorList(list wire.ClosureErrorList) {
 	s.errorList = make(wire.ClosureErrorList, len(list))
 	copy(s.errorList, list)
 	s.mu.Unlock()
-	s.NotifyFrom(contract.OriginHostSet, wire.ClosureControlAttrCurrentErrorList)
+	changetx.Or(tx, &s.AttributeChanges).NotifyFrom(contract.OriginHostSet, wire.ClosureControlAttrCurrentErrorList)
 }

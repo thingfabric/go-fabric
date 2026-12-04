@@ -570,7 +570,7 @@ func (s *ThermostatServer) revertAtomic(ctx context.Context, attr uint32, preset
 		s.presets = presets
 		s.mu.Unlock()
 		s.unlockPersist()
-		s.changes.NotifyFrom(contract.OriginFrom(ctx), tdef.AttrPresets)
+		s.txOf(ctx).NotifyFrom(contract.OriginFrom(ctx), tdef.AttrPresets)
 	case tdef.AttrSchedules:
 		if s.schedulePort != nil {
 			err = s.schedulePort.CommitSchedules(ctx, deepcopy.Each(schedules))
@@ -580,7 +580,7 @@ func (s *ThermostatServer) revertAtomic(ctx context.Context, attr uint32, preset
 		s.schedules = schedules
 		s.mu.Unlock()
 		if changed {
-			s.changes.NotifyFrom(contract.OriginFrom(ctx), tdef.AttrSchedules)
+			s.txOf(ctx).NotifyFrom(contract.OriginFrom(ctx), tdef.AttrSchedules)
 		}
 	}
 	if err != nil {

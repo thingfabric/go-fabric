@@ -18,6 +18,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/changetx"
 )
 
 // Server errors; each error [New], [Server.Set] or [Server.EmitEvent]
@@ -194,12 +195,6 @@ type Server struct {
 	holder *writeCommit
 	free   chan struct{}
 
-	// hostDepth, guarded by mu, is the nesting of the open
-	// [Server.Commit]s, and hostBump whether a store inside them changed
-	// a value: the outermost one's close advances the version once.
-	hostDepth int
-	hostBump  bool
-
 	// storedForTests and leftForTests, nil in production, let this
 	// package's tests stop a Set between its store and its notification
 	// and a write between leaving its window and advancing the version.
@@ -341,6 +336,9 @@ func (s *Server) checkIn(attrID uint32, v any, peers Siblings) error {
 }
 
 func (s *Server) tracker() *cluster.DataVersionTracker { return &s.embedded }
+
+// bump advances the data version once.
+func (s *Server) bump() { s.tracker().Bump() }
 
 // OnAttributeChange implements [contract.AttributeChangeNotifier]: cb
 // sees every change at once.
@@ -542,7 +540,7 @@ func (s *Server) writeIn(ctx context.Context, attrID uint32, value any, own *wri
 		// A joined write's store: while the commit it joined is open,
 		// its notification joins that commit's ([Server.storeWith]).
 		for {
-			all, notify, stale := s.storeWith(contract.OriginControllerWrite, map[uint32]any{attrID: v}, nil, &at, nil)
+			all, notify, stale := s.storeWith(nil, contract.OriginControllerWrite, map[uint32]any{attrID: v}, nil, &at, nil)
 			if !stale {
 				if notify != nil {
 					notify()
@@ -560,7 +558,7 @@ func (s *Server) writeIn(ctx context.Context, attrID uint32, value any, own *wri
 		s.commit = nil
 		earlier := own.changed
 		s.mu.Unlock()
-		all, notify, stale := s.storeWith(contract.OriginControllerWrite, map[uint32]any{attrID: v}, earlier, &at, nil)
+		all, notify, stale := s.storeWith(nil, contract.OriginControllerWrite, map[uint32]any{attrID: v}, earlier, &at, nil)
 		if !stale {
 			if notify != nil {
 				own.notifies = append(own.notifies, notify)
@@ -665,7 +663,7 @@ func (s *Server) SetAttributes(values map[uint32]any) error {
 // R2-C2-conc-1302). A sibling the [Source] answers is read as the Source
 // answers it; a change of it is the host's and not tracked here.
 func (s *Server) SetAttributesFrom(origin contract.Origin, values map[uint32]any) error {
-	return s.setAttributesStored(origin, values, nil)
+	return s.setAttributesStored(nil, origin, values, nil)
 }
 
 // setAttributesStored is [Server.SetAttributesFrom] with stored, when not
@@ -678,7 +676,11 @@ func (s *Server) SetAttributesFrom(origin contract.Origin, values map[uint32]any
 // notification the write tells from another goroutine; it must not call
 // the server. A refused Set runs nothing. Reached from outside the
 // package through internal/specseam.SetAttributesStored.
-func (s *Server) setAttributesStored(origin contract.Origin, values map[uint32]any, stored func()) error {
+//
+// tx, when it collects for this server (internal/changetx), is the host
+// set the Set belongs to: the change is stored now and told — and the
+// data version advanced — when the set closes tx ([Server.storeWith]).
+func (s *Server) setAttributesStored(tx *changetx.Tx, origin contract.Origin, values map[uint32]any, stored func()) error {
 	checked := make(map[uint32]any, len(values))
 	for _, id := range slices.Sorted(maps.Keys(values)) {
 		v, err := s.check(id, values[id])
@@ -705,7 +707,7 @@ func (s *Server) setAttributesStored(origin contract.Origin, values map[uint32]a
 		if s.judgedForTests != nil {
 			s.judgedForTests()
 		}
-		if s.storeAt(origin, checked, at, stored) {
+		if s.storeAt(tx, origin, checked, at, stored) {
 			return nil
 		}
 	}
@@ -831,8 +833,8 @@ func defaultOf(t spec.Type, d any) (any, bool) {
 // without an earlier list); false, with nothing stored, when a change was
 // stored since. stored, when not nil, runs between the store and the
 // notification, under the server's lock ([Server.setAttributesStored]).
-func (s *Server) storeAt(origin contract.Origin, values map[uint32]any, at uint64, stored func()) bool {
-	_, notify, stale := s.storeWith(origin, values, nil, &at, stored)
+func (s *Server) storeAt(tx *changetx.Tx, origin contract.Origin, values map[uint32]any, at uint64, stored func()) bool {
+	_, notify, stale := s.storeWith(tx, origin, values, nil, &at, stored)
 	if stale {
 		return false
 	}
@@ -883,7 +885,14 @@ func (s *Server) told(notify func()) {
 // commit's write either, which tells from its own goroutine once it left
 // its window (N1, decision 689). It runs under s.mu and must not call
 // the server. A stale store runs nothing.
-func (s *Server) storeWith(origin contract.Origin, values map[uint32]any, earlier []uint32, at *uint64, stored func()) (all []uint32, notify func(), stale bool) {
+//
+// tx, when it collects for this server (internal/changetx) and no
+// controller write's commit is open, is the host set the store belongs
+// to: notify then adds the change to tx rather than telling it, the
+// quieter throttles run after tx told its listeners, and the version
+// advances once when tx closes, before any listener is told — one host
+// set, one advance (F-db91886c-10).
+func (s *Server) storeWith(tx *changetx.Tx, origin contract.Origin, values map[uint32]any, earlier []uint32, at *uint64, stored func()) (all []uint32, notify func(), stale bool) {
 	type quietChange struct {
 		qa              *quietAttr
 		wasNull, isNull bool
@@ -916,25 +925,31 @@ func (s *Server) storeWith(origin contract.Origin, values map[uint32]any, earlie
 	}
 	slices.Sort(changed)
 	slices.Sort(plain)
+	open := s.commit
+	collect := open == nil && tx.Collects(&s.changes)
 	if len(changed) > 0 {
 		s.gen++
+		var sink changetx.Notifier = &s.changes
+		after := func(fn func()) { fn() }
+		if collect {
+			sink, after = tx, tx.After
+		}
 		notify = func() {
 			if len(plain) == len(changed) {
-				s.changes.NotifyFrom(origin, changed...)
+				sink.NotifyFrom(origin, changed...)
 				return
 			}
-			s.changes.ChangedFrom(origin, changed...)
+			sink.ChangedFrom(origin, changed...)
 			if len(plain) > 0 {
-				s.changes.ReportFrom(origin, plain...)
+				sink.ReportFrom(origin, plain...)
 			}
 			for _, id := range changed {
 				if c, ok := quiets[id]; ok {
-					c.qa.q.Changed(c.wasNull, c.isNull)
+					after(func() { c.qa.q.Changed(c.wasNull, c.isNull) })
 				}
 			}
 		}
 	}
-	open := s.commit
 	if open != nil {
 		open.changed = append(append(open.changed, changed...), earlier...)
 		if notify != nil {
@@ -950,53 +965,14 @@ func (s *Server) storeWith(origin contract.Origin, values map[uint32]any, earlie
 	if all == nil {
 		all = []uint32{}
 	}
-	if len(all) > 0 && open == nil && !s.deferBump() {
-		s.tracker().Bump()
+	switch {
+	case len(all) == 0 || open != nil:
+	case collect:
+		tx.Before(s, s.bump)
+	default:
+		s.bump()
 	}
 	return all, notify, false
-}
-
-// Commit runs fn — the host's composite change, several Sets or a Set and
-// a [Server.MarkChanged] — as one commit and returns fn's error: the
-// changes fn makes advance the data version once, when fn returns, and
-// reach the listeners as one [contract.Change] after it
-// ([cluster.AttributeChanges.Commit]), as matter.js advances a
-// datasource's version once per commit that changed a value. A Commit
-// inside an open one joins it, and a Set another goroutine makes while it
-// is open joins it too (notes/parity/by_design.md). A Set inside a
-// controller write's commit window joins the write's commit, as it does
-// outside a Commit ([writeCommit]).
-func (s *Server) Commit(fn func() error) error {
-	s.mu.Lock()
-	s.hostDepth++
-	s.mu.Unlock()
-	return s.changes.Commit(func() error {
-		defer func() {
-			s.mu.Lock()
-			s.hostDepth--
-			bump := s.hostDepth == 0 && s.hostBump
-			if s.hostDepth == 0 {
-				s.hostBump = false
-			}
-			s.mu.Unlock()
-			if bump {
-				s.tracker().Bump()
-			}
-		}()
-		return fn()
-	})
-}
-
-// deferBump reports whether a [Server.Commit] is open, and then notes
-// that its close advances the version.
-func (s *Server) deferBump() bool {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if s.hostDepth == 0 {
-		return false
-	}
-	s.hostBump = true
-	return true
 }
 
 // Handle implements [CommandRegistrar]: fn handles the request command

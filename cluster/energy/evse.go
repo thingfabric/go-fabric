@@ -10,7 +10,9 @@ import (
 	"sync"
 	"time"
 
+	"thingfabric.dev/go-fabric/internal/changetx"
 	"thingfabric.dev/go-fabric/internal/deepcopy"
+	"thingfabric.dev/go-fabric/internal/specseam"
 
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -366,15 +368,16 @@ func (s *EvseServer) nullU8(attrID uint32) *uint8 {
 // on an EVSE without it — is skipped, as chip keeps the member but never
 // serves it.
 func (s *EvseServer) setLocked(attrID uint32, v any) error {
-	return s.setLockedFrom(contract.OriginHostSet, attrID, v)
+	return s.setLockedFrom(nil, contract.OriginHostSet, attrID, v)
 }
 
-// setLockedFrom is setLocked with the change's origin.
-func (s *EvseServer) setLockedFrom(origin contract.Origin, attrID uint32, v any) error {
+// setLockedFrom is setLocked with the change's origin, as a part of the
+// host set tx collects (internal/changetx; nil outside one).
+func (s *EvseServer) setLockedFrom(tx *changetx.Tx, origin contract.Origin, attrID uint32, v any) error {
 	if !s.Serves(attrID) {
 		return nil
 	}
-	if err := s.srv.SetAttributesFrom(origin, map[uint32]any{attrID: v}); err != nil {
+	if err := specseam.SetAttributesIn(s.srv, tx, origin, map[uint32]any{attrID: v}); err != nil {
 		return fmt.Errorf("energy: EnergyEvse: %w", err)
 	}
 	return nil
@@ -543,7 +546,7 @@ func (s *EvseServer) SetMaxHardwareChargeCurrent(mA int64) error {
 		return demConstraint("hardware charge limit %d mA", mA)
 	}
 	s.maxHwCharge = mA
-	s.computeChargeLimitLocked(contract.OriginHostSet)
+	s.computeChargeLimitLocked(nil, contract.OriginHostSet)
 	return nil
 }
 
@@ -580,7 +583,7 @@ func (s *EvseServer) SetCircuitCapacity(mA int64) error {
 		return demConstraint("circuit capacity %d mA", mA)
 	}
 	_ = s.setLocked(evse.AttrCircuitCapacity, mA)
-	s.computeChargeLimitLocked(contract.OriginHostSet)
+	s.computeChargeLimitLocked(nil, contract.OriginHostSet)
 	return nil
 }
 
@@ -593,7 +596,7 @@ func (s *EvseServer) SetCableAssemblyLimit(mA int64) error {
 		return demConstraint("cable limit %d mA", mA)
 	}
 	s.cableLimit = mA
-	s.computeChargeLimitLocked(contract.OriginHostSet)
+	s.computeChargeLimitLocked(nil, contract.OriginHostSet)
 	return nil
 }
 
@@ -612,7 +615,7 @@ func (s *EvseServer) SetUserMaximumChargeCurrent(mA int64) error {
 	}
 	s.userMaxCharge = mA
 	_ = s.setLocked(evse.AttrUserMaximumChargeCurrent, mA)
-	s.computeChargeLimitLocked(contract.OriginHostSet)
+	s.computeChargeLimitLocked(nil, contract.OriginHostSet)
 	return nil
 }
 
@@ -817,7 +820,7 @@ func (s *EvseServer) evNoDemandLocked() {
 func (s *EvseServer) evDemandLocked() {
 	switch s.SupplyState() {
 	case SupplyChargingEnabled:
-		s.computeChargeLimitLocked(contract.OriginHostSet)
+		s.computeChargeLimitLocked(nil, contract.OriginHostSet)
 		s.setStateLocked(EvsePluggedInCharging)
 		s.energyTransferStartedLocked()
 	case SupplyDischargingEnabled:
@@ -825,7 +828,7 @@ func (s *EvseServer) evDemandLocked() {
 		s.setStateLocked(EvsePluggedInDischarging)
 		s.energyTransferStartedLocked()
 	case SupplyEnabled:
-		s.computeChargeLimitLocked(contract.OriginHostSet)
+		s.computeChargeLimitLocked(nil, contract.OriginHostSet)
 		s.computeDischargeLimitLocked()
 		s.setStateLocked(EvsePluggedInCharging)
 		s.energyTransferStartedLocked()
@@ -858,7 +861,7 @@ func (s *EvseServer) chargingEnabledLocked() error {
 	default: // ChargingEnabled, Enabled, DisabledError, DisabledDiagnostics stay (:1028-1040)
 	}
 	if s.State() == EvsePluggedInDemand {
-		s.computeChargeLimitLocked(contract.OriginHostSet)
+		s.computeChargeLimitLocked(nil, contract.OriginHostSet)
 		s.setStateLocked(EvsePluggedInCharging)
 		s.energyTransferStartedLocked()
 	}
@@ -934,12 +937,13 @@ func (s *EvseServer) faultClearedLocked() error {
 // computeChargeLimitLocked is ComputeMaxChargeCurrentLimit (:1227-1247):
 // the least of the hardware, circuit, cable, command and user limits;
 // MaximumChargeCurrent changes, and is reported from origin, only when it
-// moved.
-func (s *EvseServer) computeChargeLimitLocked(origin contract.Origin) {
+// moved; tx is the host set the change is a part of (internal/changetx),
+// nil outside one.
+func (s *EvseServer) computeChargeLimitLocked(tx *changetx.Tx, origin contract.Origin) {
 	old := s.actualCharge
 	s.actualCharge = min(s.maxHwCharge, s.CircuitCapacity(), s.cableLimit, s.chargeFromCommand, s.userMaxCharge)
 	if old != s.actualCharge {
-		_ = s.setLockedFrom(origin, evse.AttrMaximumChargeCurrent, s.actualCharge)
+		_ = s.setLockedFrom(tx, origin, evse.AttrMaximumChargeCurrent, s.actualCharge)
 		s.notifyLocked(EvseChargeCurrentChanged)
 	}
 }
@@ -1128,7 +1132,7 @@ func (s *EvseServer) enabledStateExpirationLocked(now uint32) {
 		_ = s.setLocked(evse.AttrChargingEnabledUntil, zero)
 		s.setMinimumChargeCurrentLocked(0)
 		s.chargeFromCommand = 0
-		s.computeChargeLimitLocked(contract.OriginHostSet)
+		s.computeChargeLimitLocked(nil, contract.OriginHostSet)
 		if !discharging {
 			s.setSupplyStateLocked(SupplyDischargingEnabled)
 		} else {
@@ -1182,7 +1186,7 @@ func (s *EvseServer) disableLocked() error {
 	_ = s.setLocked(evse.AttrDischargingEnabledUntil, zero) // :50
 	s.setMinimumChargeCurrentLocked(0)                      // :53
 	s.chargeFromCommand = 0                                 // :55
-	s.computeChargeLimitLocked(contract.OriginHostSet)
+	s.computeChargeLimitLocked(nil, contract.OriginHostSet)
 	s.dischargeFromCmd = 0 // :59
 	s.computeDischargeLimitLocked()
 	return s.disabledLocked() // :62
@@ -1215,7 +1219,7 @@ func (s *EvseServer) enableCharging(_ context.Context, fields any) (any, error) 
 	_ = s.setLocked(evse.AttrChargingEnabledUntil, until)
 	s.chargeFromCommand = r.MaximumChargeCurrent            // :110
 	s.setMinimumChargeCurrentLocked(r.MinimumChargeCurrent) // :111
-	s.computeChargeLimitLocked(contract.OriginHostSet)      // :114
+	s.computeChargeLimitLocked(nil, contract.OriginHostSet) // :114
 	return nil, s.chargingEnabledLocked()                   // :116
 }
 
@@ -1395,7 +1399,7 @@ func (s *EvseServer) MatterWriteAttribute(_ context.Context, attrID uint32, valu
 	s.userMaxCharge = mA
 	// The charge limit the write moves is the write's consequence: one
 	// change, from the controller's write.
-	s.computeChargeLimitLocked(contract.OriginControllerWrite)
+	s.computeChargeLimitLocked(nil, contract.OriginControllerWrite)
 	return nil
 }
 

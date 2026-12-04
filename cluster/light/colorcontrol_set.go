@@ -75,7 +75,7 @@ func (s *ColorControlServer) Set(c Color) {
 	s.st = next
 	s.setGen++
 	s.mu.Unlock()
-	s.report(contract.OriginHostSet, prev, next)
+	s.report(nil, contract.OriginHostSet, prev, next)
 }
 
 // deviceColor is st with the device's colour c: the mode switch's

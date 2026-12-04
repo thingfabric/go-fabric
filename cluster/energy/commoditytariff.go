@@ -12,7 +12,9 @@ import (
 	"sync"
 	"time"
 
+	"thingfabric.dev/go-fabric/internal/changetx"
 	"thingfabric.dev/go-fabric/internal/deepcopy"
+	"thingfabric.dev/go-fabric/internal/specseam"
 
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -361,6 +363,12 @@ func addIDs(ids []uint32, seen map[uint32]bool, what string) error {
 // and the current day, day entry and tariff components derived again
 // (Instance::TariffDataUpdatedCb, :588-610).
 func (s *CommodityTariffServer) UpdateTariff(t Tariff) error {
+	return s.updateTariff(nil, t)
+}
+
+// updateTariff is [CommodityTariffServer.UpdateTariff] as a part of the
+// host set tx collects (internal/changetx); nil outside one.
+func (s *CommodityTariffServer) updateTariff(tx *changetx.Tx, t Tariff) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.startSyncLocked()
@@ -393,13 +401,13 @@ func (s *CommodityTariffServer) UpdateTariff(t Tariff) error {
 		s.pending, s.assigned = &values, assigned
 		return nil
 	}
-	return s.finishLocked(values, assigned)
+	return s.finishLocked(tx, values, assigned)
 }
 
 // finishLocked is TariffDataUpd_Finish(true) (Server.cpp:290-314): every
 // carried attribute whose value changed is committed and reported, and a
 // change runs TariffDataUpdatedCb.
-func (s *CommodityTariffServer) finishLocked(values [len(tariffAttrs)]any, assigned [len(tariffAttrs)]bool) error {
+func (s *CommodityTariffServer) finishLocked(tx *changetx.Tx, values [len(tariffAttrs)]any, assigned [len(tariffAttrs)]bool) error {
 	changed := map[uint32]any{}
 	for i, id := range tariffAttrs {
 		if !assigned[i] || !s.Serves(id) {
@@ -412,10 +420,10 @@ func (s *CommodityTariffServer) finishLocked(values [len(tariffAttrs)]any, assig
 	if len(changed) == 0 {
 		return nil
 	}
-	if err := s.srv.SetAttributes(changed); err != nil {
+	if err := s.setAll(tx, changed); err != nil {
 		return err
 	}
-	return s.dataUpdatedLocked(false)
+	return s.dataUpdatedLocked(tx, false)
 }
 
 // dataUpdatedLocked is Instance::TariffDataUpdatedCb (Server.cpp:588-610)
@@ -424,9 +432,9 @@ func (s *CommodityTariffServer) finishLocked(values [len(tariffAttrs)]any, assig
 // and while TariffUnit, StartDate, TariffInfo, DayEntries, TariffPeriods
 // and TariffComponents all carry a value, they are derived again
 // (InitCurrentAttrs, :906-914, whose failure chip only logs).
-func (s *CommodityTariffServer) dataUpdatedLocked(erased bool) error {
+func (s *CommodityTariffServer) dataUpdatedLocked(tx *changetx.Tx, erased bool) error {
 	s.active = false
-	if err := s.srv.SetAttributes(map[uint32]any{ // ResetCurrentAttributes, :575-586
+	if err := s.setAll(tx, map[uint32]any{ // ResetCurrentAttributes, :575-586
 		ct.AttrCurrentDay: nil, ct.AttrNextDay: nil, ct.AttrCurrentDayEntry: nil, ct.AttrNextDayEntry: nil,
 		ct.AttrCurrentDayEntryDate: nil, ct.AttrNextDayEntryDate: nil,
 		ct.AttrCurrentTariffComponents: nil, ct.AttrNextTariffComponents: nil,
@@ -443,7 +451,7 @@ func (s *CommodityTariffServer) dataUpdatedLocked(erased bool) error {
 	}
 	s.active = true
 	if now, ok := s.nowEpoch(); ok { // UpdateCurrentAttrs fails without a time, :928-934
-		_ = s.updateCurrentLocked(now) // InitCurrentAttrs logs a failure, :909-913
+		_ = s.updateCurrentLocked(tx, now) // InitCurrentAttrs logs a failure, :909-913
 	}
 	return nil
 }
@@ -453,6 +461,12 @@ func (s *CommodityTariffServer) dataUpdatedLocked(erased bool) error {
 // derived attributes are reset. A pending delayed update is dropped with
 // it.
 func (s *CommodityTariffServer) ClearTariff() error {
+	return s.clearTariff(nil)
+}
+
+// clearTariff is [CommodityTariffServer.ClearTariff] as a part of the host
+// set tx collects (internal/changetx); nil outside one.
+func (s *CommodityTariffServer) clearTariff(tx *changetx.Tx) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.pending = nil
@@ -465,10 +479,10 @@ func (s *CommodityTariffServer) ClearTariff() error {
 	if len(changed) == 0 {
 		return nil
 	}
-	if err := s.srv.SetAttributes(changed); err != nil {
+	if err := s.setAll(tx, changed); err != nil {
 		return err
 	}
-	return s.dataUpdatedLocked(true)
+	return s.dataUpdatedLocked(tx, true)
 }
 
 // SyncTime is the app's poll (CommodityTariffInstance::TariffTimeUpdCb,
@@ -496,7 +510,7 @@ func (s *CommodityTariffServer) syncTimeLocked() error {
 		if now >= start {
 			values, assigned := *s.pending, s.assigned
 			s.pending = nil
-			if err := s.finishLocked(values, assigned); err != nil {
+			if err := s.finishLocked(nil, values, assigned); err != nil {
 				return err
 			}
 		}
@@ -504,7 +518,7 @@ func (s *CommodityTariffServer) syncTimeLocked() error {
 	if !s.active { // UpdateCurrentAttrs answers NOT_FOUND, which :919 ignores
 		return nil
 	}
-	return s.updateCurrentLocked(now)
+	return s.updateCurrentLocked(nil, now)
 }
 
 // validateTariff is the per-attribute ValidateNewValue in chip's order
@@ -908,11 +922,11 @@ func crossValidateTariff(t *Tariff, ctx *tariffUpdateCtx) error { //nolint:gocyc
 // --- the derived attributes ---------------------------------------------------
 
 // updateCurrentLocked is Instance::UpdateCurrentAttrs (Server.cpp:925-949).
-func (s *CommodityTariffServer) updateCurrentLocked(now uint32) error {
-	if err := s.updateDayLocked(now); err != nil {
+func (s *CommodityTariffServer) updateCurrentLocked(tx *changetx.Tx, now uint32) error {
+	if err := s.updateDayLocked(tx, now); err != nil {
 		return err
 	}
-	return s.updateDayEntryLocked(now)
+	return s.updateDayEntryLocked(tx, now)
 }
 
 func (s *CommodityTariffServer) dayEntries() []TariffDayEntry {
@@ -1011,7 +1025,7 @@ func (s *CommodityTariffServer) findDay(ts uint32) (TariffDay, bool) {
 // CurrentDay is the day of now — no such day is an error and changes
 // nothing; it is replaced when its date differs. NextDay is the day just
 // after midnight, replaced when it exists and its date differs.
-func (s *CommodityTariffServer) updateDayLocked(now uint32) error {
+func (s *CommodityTariffServer) updateDayLocked(tx *changetx.Tx, now uint32) error {
 	current, ok := s.findDay(now)
 	if !ok { // :959-963
 		return fmt.Errorf("energy: CommodityTariff: no current day at %d", now)
@@ -1021,13 +1035,13 @@ func (s *CommodityTariffServer) updateDayLocked(now uint32) error {
 		return !isDay || old.Date != day.Date
 	}
 	if differs(current, ct.AttrCurrentDay) { // :973-977
-		if err := s.srv.Set(ct.AttrCurrentDay, current); err != nil {
+		if err := s.set(tx, ct.AttrCurrentDay, current); err != nil {
 			return err
 		}
 	}
 	next, ok := s.findDay(now + (tariffSecondsPerDay - now%tariffSecondsPerDay) + 1) // :979-980
 	if ok && differs(next, ct.AttrNextDay) {                                         // :982-986
-		return s.srv.Set(ct.AttrNextDay, next)
+		return s.set(tx, ct.AttrNextDay, next)
 	}
 	return nil
 }
@@ -1068,7 +1082,7 @@ func (s *CommodityTariffServer) findDayEntry(ids []uint32, minutes uint16) (curr
 
 // updateDayEntryLocked is Instance::UpdateDayEntryInformation
 // (Server.cpp:991-1091).
-func (s *CommodityTariffServer) updateDayEntryLocked(now uint32) error {
+func (s *CommodityTariffServer) updateDayEntryLocked(tx *changetx.Tx, now uint32) error {
 	day, ok := s.value(ct.AttrCurrentDay).(TariffDay)
 	if !ok { // :993-996
 		return errors.New("energy: CommodityTariff: no current day")
@@ -1082,11 +1096,11 @@ func (s *CommodityTariffServer) updateDayEntryLocked(now uint32) error {
 	}
 	if !reflect.DeepEqual(s.value(ct.AttrCurrentDayEntry), entry) || !reflect.DeepEqual(s.value(ct.AttrCurrentDayEntryDate), date) { // :1041
 		if current != nil {
-			if err := s.setPeriodComponentsLocked(current.DayEntryId, ct.AttrCurrentTariffComponents); err != nil {
+			if err := s.setPeriodComponentsLocked(tx, current.DayEntryId, ct.AttrCurrentTariffComponents); err != nil {
 				return err
 			}
 		}
-		if err := s.srv.SetAttributes(map[uint32]any{ct.AttrCurrentDayEntry: entry, ct.AttrCurrentDayEntryDate: date}); err != nil {
+		if err := s.setAll(tx, map[uint32]any{ct.AttrCurrentDayEntry: entry, ct.AttrCurrentDayEntryDate: date}); err != nil {
 			return err
 		}
 	}
@@ -1099,11 +1113,11 @@ func (s *CommodityTariffServer) updateDayEntryLocked(now uint32) error {
 	}
 	if !reflect.DeepEqual(s.value(ct.AttrNextDayEntry), entry) || !reflect.DeepEqual(s.value(ct.AttrNextDayEntryDate), date) { // :1073
 		if next != nil {
-			if err := s.setPeriodComponentsLocked(next.DayEntryId, ct.AttrNextTariffComponents); err != nil {
+			if err := s.setPeriodComponentsLocked(tx, next.DayEntryId, ct.AttrNextTariffComponents); err != nil {
 				return err
 			}
 		}
-		return s.srv.SetAttributes(map[uint32]any{ct.AttrNextDayEntry: entry, ct.AttrNextDayEntryDate: date})
+		return s.setAll(tx, map[uint32]any{ct.AttrNextDayEntry: entry, ct.AttrNextDayEntryDate: date})
 	}
 	return nil
 }
@@ -1112,7 +1126,7 @@ func (s *CommodityTariffServer) updateDayEntryLocked(now uint32) error {
 // (Server.cpp:835-891): the components of the first tariff period
 // referencing the day entry — 1 to 20, each one the tariff carries — go
 // to attr.
-func (s *CommodityTariffServer) setPeriodComponentsLocked(dayEntryID, attr uint32) error {
+func (s *CommodityTariffServer) setPeriodComponentsLocked(tx *changetx.Tx, dayEntryID, attr uint32) error {
 	var period *TariffPeriod
 	for _, p := range s.tariffPeriods() { // FindTariffPeriodByDayEntryId, :800-814
 		if slices.Contains(p.DayEntryIds, dayEntryID) {
@@ -1134,7 +1148,7 @@ func (s *CommodityTariffServer) setPeriodComponentsLocked(dayEntryID, attr uint3
 		}
 		out = append(out, *c)
 	}
-	return s.srv.Set(attr, out)
+	return s.set(tx, attr, out)
 }
 
 // --- commands -------------------------------------------------------------
@@ -1266,3 +1280,15 @@ func (s *CommodityTariffServer) MatterInvoke(ctx context.Context, cmdID uint32, 
 
 // The host methods the typed server's Host returns (brief CK-2).
 var _ ct.Host = (*CommodityTariffServer)(nil)
+
+// set stores v for attrID as the host's, as a part of the host set tx
+// collects (internal/changetx); nil outside one.
+func (s *CommodityTariffServer) set(tx *changetx.Tx, attrID uint32, v any) error {
+	return s.setAll(tx, map[uint32]any{attrID: v})
+}
+
+// setAll stores values as the host's, as a part of the host set tx
+// collects (internal/changetx); nil outside one.
+func (s *CommodityTariffServer) setAll(tx *changetx.Tx, values map[uint32]any) error {
+	return specseam.SetAttributesIn(s.srv, tx, contract.OriginHostSet, values)
+}

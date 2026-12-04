@@ -14,6 +14,8 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/changetx"
+	"thingfabric.dev/go-fabric/internal/specseam"
 )
 
 // ElectricalGridConditions (0x00A0). Its chip rules are in
@@ -97,10 +99,17 @@ func NewElectricalGridConditions(cfg GridConditionsConfig) (*GridConditionsServe
 // SetLocalGenerationAvailable records LocalGenerationAvailable; nil is
 // null (electrical-grid-conditions-server.cpp:93-115).
 func (s *GridConditionsServer) SetLocalGenerationAvailable(available *bool) error {
+	return s.setLocalGenerationAvailable(nil, available)
+}
+
+// setLocalGenerationAvailable is
+// [GridConditionsServer.SetLocalGenerationAvailable] as a part of the host
+// set tx collects (internal/changetx); nil outside one.
+func (s *GridConditionsServer) setLocalGenerationAvailable(tx *changetx.Tx, available *bool) error {
 	if available == nil {
-		return s.srv.Set(egc.AttrLocalGenerationAvailable, nil)
+		return s.set(tx, egc.AttrLocalGenerationAvailable, nil)
 	}
-	return s.srv.Set(egc.AttrLocalGenerationAvailable, *available)
+	return s.set(tx, egc.AttrLocalGenerationAvailable, *available)
 }
 
 // validGridConditions holds a conditions entry to chip's checks: both
@@ -121,6 +130,12 @@ func validGridConditions(c GridConditions) error {
 // (electrical-grid-conditions-server.cpp:117-163). Conditions chip's
 // checks refuse leave the attribute as it was.
 func (s *GridConditionsServer) SetCurrentConditions(c *GridConditions) error {
+	return s.setCurrentConditions(nil, c)
+}
+
+// setCurrentConditions is [GridConditionsServer.SetCurrentConditions] as a
+// part of the host set tx collects (internal/changetx); nil outside one.
+func (s *GridConditionsServer) setCurrentConditions(tx *changetx.Tx, c *GridConditions) error {
 	event := egc.CurrentConditionsChangedEvent{CurrentConditions: spec.NullOf[GridConditions]()}
 	var stored any
 	if c != nil {
@@ -132,7 +147,7 @@ func (s *GridConditionsServer) SetCurrentConditions(c *GridConditions) error {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if err := s.srv.Set(egc.AttrCurrentConditions, stored); err != nil {
+	if err := s.set(tx, egc.AttrCurrentConditions, stored); err != nil {
 		return err
 	}
 	// A server not in the topology (specserver.ErrNotMounted) has no event log
@@ -152,10 +167,16 @@ func (s *GridConditionsServer) SetCurrentConditions(c *GridConditions) error {
 // its PeriodStart, and entries out of order, are stored (review II,
 // R2-P6-wire-1613, kept as chip's).
 func (s *GridConditionsServer) SetForecastConditions(forecast []GridConditions) error {
+	return s.setForecastConditions(nil, forecast)
+}
+
+// setForecastConditions is [GridConditionsServer.SetForecastConditions] as
+// a part of the host set tx collects (internal/changetx); nil outside one.
+func (s *GridConditionsServer) setForecastConditions(tx *changetx.Tx, forecast []GridConditions) error {
 	if !s.HasFeature("FORE") {
 		return errors.New("energy: ElectricalGridConditions: ForecastConditions needs the Forecasting feature")
 	}
-	return s.srv.Set(egc.AttrForecastConditions, append([]GridConditions{}, forecast...))
+	return s.set(tx, egc.AttrForecastConditions, append([]GridConditions{}, forecast...))
 }
 
 // --- plumbing -------------------------------------------------------------
@@ -203,4 +224,10 @@ func (s *GridConditionsServer) MatterWriteChanged(ctx context.Context, attrID ui
 // MatterInvoke answers every command: the cluster has none.
 func (s *GridConditionsServer) MatterInvoke(ctx context.Context, cmdID uint32, fields any) (any, error) {
 	return specserver.InvokeHeld(ctx, &s.SelfHeld, cmdID, fields) // a host's handler first ([specserver.SelfHeld.Handle])
+}
+
+// set stores v for attrID as the host's, as a part of the host set tx
+// collects (internal/changetx); nil outside one.
+func (s *GridConditionsServer) set(tx *changetx.Tx, attrID uint32, v any) error {
+	return specseam.SetAttributesIn(s.srv, tx, contract.OriginHostSet, map[uint32]any{attrID: v})
 }

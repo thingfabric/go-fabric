@@ -11,6 +11,7 @@ import (
 	closuredef "thingfabric.dev/go-fabric/cluster/spec/closurecontrol"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/cluster/wire"
+	"thingfabric.dev/go-fabric/internal/changetx"
 )
 
 // The typed server's optional interfaces: Handle ([specserver.SelfHeld]), Emit
@@ -98,29 +99,30 @@ func (s *ControlServer) SetAttributes(values map[uint32]any) error {
 			return fmt.Errorf("%w: closure: attribute 0x%04X is the commands'", specserver.ErrNotHeld, id)
 		}
 	}
-	// One set, one commit (F-db91886c-10).
-	return s.Commit(func() error {
-		if setPos {
-			cur.position, cur.setPosition = pos, true
-			s.setCurrent(cur)
-		}
-		switch {
-		case setState && state == wire.ClosureMainStateError && len(errs) > 0:
-			s.ReportError(errs)
-			return nil
-		case setState && state == wire.ClosureMainStateDisengaged && s.inst.Emits(closuredef.EventEngageStateChanged):
-			s.SetEngaged(false)
-		case setState && s.disengaged() && s.inst.Emits(closuredef.EventEngageStateChanged):
-			s.SetEngaged(true)
-			s.SetMainState(state)
-		case setState:
-			s.SetMainState(state)
-		}
-		if setErrs {
-			s.SetErrorList(errs)
-		}
+	// One set, one commit: the setters collect in tx, told once when the
+	// set closes it (F-db91886c-10).
+	tx := changetx.Begin(&s.AttributeChanges)
+	defer tx.Close()
+	if setPos {
+		cur.position, cur.setPosition = pos, true
+		s.setCurrent(tx, cur)
+	}
+	switch {
+	case setState && state == wire.ClosureMainStateError && len(errs) > 0:
+		s.reportError(tx, errs)
 		return nil
-	})
+	case setState && state == wire.ClosureMainStateDisengaged && s.inst.Emits(closuredef.EventEngageStateChanged):
+		s.setEngaged(tx, false)
+	case setState && s.disengaged() && s.inst.Emits(closuredef.EventEngageStateChanged):
+		s.setEngaged(tx, true)
+		s.setMainState(tx, state)
+	case setState:
+		s.setMainState(tx, state)
+	}
+	if setErrs {
+		s.setErrorList(tx, errs)
+	}
+	return nil
 }
 
 // disengaged reports whether MainState is Disengaged.

@@ -131,6 +131,6 @@ func (s *Server) MatterApplySceneValues(ctx context.Context, values map[uint32]u
 	if err != nil {
 		return
 	}
-	s.observeLevel(contract.OriginCommand)
+	s.observeLevel(nil, contract.OriginCommand)
 	s.invalidateScenes()
 }

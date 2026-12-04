@@ -20,12 +20,21 @@
 // Package bridge installs it from its init; the servers call it. A public
 // context function in im would be a production affordance every consumer
 // sees for one server's wait.
+//
+// The third set — [Begin], [SetAttributesIn], [MarkChangedIn] and
+// [MarkQuietChangedIn] — lets a server built on a Server collect one host
+// set in a call-scoped internal/changetx collector (F-db91886c-10): the
+// set's stores are told, and the Server's data version advanced, once,
+// when the set closes the collector. A collector on the public Server
+// would be a production affordance every consumer sees; the seam keeps it
+// module-internal.
 package specseam
 
 import (
 	"context"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/changetx"
 )
 
 // LeaveSessionTurn hands the turn of the session the message behind ctx
@@ -47,3 +56,24 @@ var LeaveSessionTurn func(ctx context.Context)
 // *specserver.Server is an error. Set by cluster/specserver's init; nil
 // until that package is linked.
 var SetAttributesStored func(server any, origin contract.Origin, values map[uint32]any, stored func()) error
+
+// Begin is a collector (changetx.Begin) for one host set of server (a
+// *specserver.Server): it tells server's listeners when closed. A server
+// that is not a *specserver.Server is a collector that tells nobody. Set
+// by cluster/specserver's init; nil until that package is linked.
+var Begin func(server any) *changetx.Tx
+
+// SetAttributesIn is server's SetAttributesFrom(origin, values) as a part
+// of the host set tx collects: stored now, told and advanced when tx
+// closes. A nil tx, or one that collects for another server, is no host
+// set: the Set is told at once. Set by cluster/specserver's init.
+var SetAttributesIn func(server any, tx *changetx.Tx, origin contract.Origin, values map[uint32]any) error
+
+// MarkChangedIn is server's MarkChanged(attrIDs...) as a part of the host
+// set tx collects, as [SetAttributesIn]. Set by cluster/specserver's init.
+var MarkChangedIn func(server any, tx *changetx.Tx, attrIDs ...uint32) error
+
+// MarkQuietChangedIn is server's MarkQuietChanged(attrID) as a part of the
+// host set tx collects, as [SetAttributesIn]. Set by cluster/specserver's
+// init.
+var MarkQuietChangedIn func(server any, tx *changetx.Tx, attrID uint32) error

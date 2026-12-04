@@ -7,6 +7,7 @@ import (
 	closuredef "thingfabric.dev/go-fabric/cluster/spec/closurecontrol"
 	"thingfabric.dev/go-fabric/cluster/wire"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/changetx"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -119,6 +120,12 @@ func (s *ControlServer) emit(events []pendingEvent) {
 // caused it (CurrentErrorList, at most ten) and emits OperationalError. An
 // empty list is refused: the event carries at least one error.
 func (s *ControlServer) ReportError(errs wire.ClosureErrorList) {
+	s.reportError(nil, errs)
+}
+
+// reportError is [ControlServer.ReportError] as a part of the host set tx
+// collects (internal/changetx); nil outside one.
+func (s *ControlServer) reportError(tx *changetx.Tx, errs wire.ClosureErrorList) {
 	if len(errs) == 0 {
 		return
 	}
@@ -131,7 +138,7 @@ func (s *ControlServer) ReportError(errs wire.ClosureErrorList) {
 	s.errorList = list
 	s.reportMainStateLocked(wire.ClosureMainStateError)
 	s.mu.Unlock()
-	s.NotifyFrom(contract.OriginHostSet, wire.ClosureControlAttrMainState, wire.ClosureControlAttrCurrentErrorList)
+	changetx.Or(tx, &s.AttributeChanges).NotifyFrom(contract.OriginHostSet, wire.ClosureControlAttrMainState, wire.ClosureControlAttrCurrentErrorList)
 	s.emit([]pendingEvent{{closuredef.EventOperationalError, OperationalErrorEvent{ErrorState: list}, s.inst.EventPriority(closuredef.EventOperationalError)}})
 }
 
@@ -139,6 +146,12 @@ func (s *ControlServer) ReportError(errs wire.ClosureErrorList) {
 // (MainState leaves or enters Disengaged) and emits EngageStateChanged on a
 // change. Without the ManuallyOperable feature it does nothing.
 func (s *ControlServer) SetEngaged(engaged bool) {
+	s.setEngaged(nil, engaged)
+}
+
+// setEngaged is [ControlServer.SetEngaged] as a part of the host set tx
+// collects (internal/changetx); nil outside one.
+func (s *ControlServer) setEngaged(tx *changetx.Tx, engaged bool) {
 	if !s.inst.Emits(closuredef.EventEngageStateChanged) {
 		return
 	}
@@ -151,7 +164,7 @@ func (s *ControlServer) SetEngaged(engaged bool) {
 		s.reportMainStateLocked(wire.ClosureMainStateStopped)
 	}
 	s.mu.Unlock()
-	s.NotifyFrom(contract.OriginHostSet, wire.ClosureControlAttrMainState)
+	changetx.Or(tx, &s.AttributeChanges).NotifyFrom(contract.OriginHostSet, wire.ClosureControlAttrMainState)
 	if was != engaged {
 		s.emit([]pendingEvent{{closuredef.EventEngageStateChanged, EngageStateChangedEvent{EngageValue: engaged}, s.inst.EventPriority(closuredef.EventEngageStateChanged)}})
 	}

@@ -193,3 +193,20 @@ old citation in `bridge/receive.go` and `receive_dispatch.go` alone.
 3. Scope: LevelControl, plus a guard over every `specserver.AttributeSetter`; every server the guard catches is fixed in this wave.
 4. Root/Aggregator servers with their own tracker are measured in the guard. If the same wrap is enough they are fixed here; otherwise a new finding and issue.
 5. #695 goes into the combined PR.
+
+### Owner decision 2026-12-04 (supersedes decision 2)
+
+2. **Explicit, call-scoped collector, not the ambient window.** Mirroring a
+   matter.js transaction (one `act` is one Tx, `Endpoint.ts:260-299` at
+   db91886c): `SetAttributes` creates a collector on its own stack, passes it
+   to the internal setters and closes it once at the end — one `Change` to the
+   change listeners (ids ascending), then one to the report listeners.
+   Concurrent notifications (commands, timers, writes, the device side) are
+   never held; they are told at once as before. No shared mutable window state
+   on the server: `cluster.AttributeChanges` loses its window, `specserver`
+   its `hostDepth`/`hostBump`. `Commit` is not public: the exported `Commit`
+   methods go, the collector and its constructor are module-internal, one
+   shape across all servers. specserver's own tracker advances once per close
+   that changed something. The CHANGELOG "Added: Commit methods" entry goes;
+   "Changed: one Change per set" stays. `BD-Matter-HostSet-AmbientCommit` is
+   retired or rewritten — the divergence it recorded no longer exists.
