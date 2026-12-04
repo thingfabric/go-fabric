@@ -352,9 +352,9 @@ var floors = []packageFloor{
 	},
 	{
 		pkg:    "thingfabric.dev/go-fabric/secure/channel",
-		min:    85,
+		min:    89,
 		spread: 1,
-		why:    "spread 1 (issue 486): TestConcurrentEncryptAndClose races Encrypt against Close, and whether an Encrypt passes the closed check and then finds its cipher already cleared (Session.Encrypt's ErrSessionInactive after encCipher.Load) depends on scheduling — one statement of 189, so the package measures 87.8 (166) or 88.4 (167); 88.4 read as a trailing floor under a loaded make ci",
+		why:    "spread 1 (issue 486): TestConcurrentEncryptAndClose races Encrypt against Close, and whether an Encrypt passes the closed check and then finds its cipher already cleared (Session.Encrypt's ErrSessionInactive after encCipher.Load) depends on scheduling — one statement, so the package measures 87.8 (166) or 88.4 (167); 88.4 read as a trailing floor under a loaded make ci. Issue 682: 89.9 once the deprecated surface left the package; the floor is the whole percent below",
 	},
 	// These three floors are deliberately set from the module WITHOUT its
 	// fuzz targets: secure/setup measured 84.0 without and 91.4 with,

@@ -305,3 +305,40 @@ func TestRadioHoldsAConnectUntilServed(t *testing.T) {
 		t.Fatalf("connect after Serve returned: %v, want ErrNoService", err)
 	}
 }
+
+// TestRadioServesARegistrationOnce: a second Serve of a registration whose
+// Serve still runs returns [bletest.ErrServing], and the first one keeps
+// serving until its ctx ends.
+func TestRadioServesARegistrationOnce(t *testing.T) {
+	r := (&bletest.Peripheral{Address: "aa"}).Radio()
+	svc, err := r.RegisterService(context.Background(), []byte{9})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	served := make(chan error, 1)
+	go func() { served <- svc.Serve(ctx, func(contract.BLEConnection) {}) }()
+	waitCtx, waitCancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer waitCancel()
+	for {
+		if s, _ := r.Serving(); s {
+			break
+		}
+		select {
+		case <-waitCtx.Done():
+			t.Fatal("not serving")
+		default:
+			runtime.Gosched()
+		}
+	}
+	if err := svc.Serve(context.Background(), func(contract.BLEConnection) {}); !errors.Is(err, bletest.ErrServing) {
+		t.Fatalf("second Serve: %v", err)
+	}
+	if s, _ := r.Serving(); !s {
+		t.Fatal("the refused second Serve ended the first")
+	}
+	cancel()
+	if err := <-served; err != nil {
+		t.Fatalf("Serve: %v", err)
+	}
+}
