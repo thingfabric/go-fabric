@@ -1,6 +1,6 @@
 {
   "root_set": "test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)",
-  "entry_points": 11089,
+  "entry_points": 11090,
   "initializers": 378,
   "entry_packages": [
     ".",
@@ -302,8 +302,8 @@
     "transport/udp"
   ],
   "summary": {
-    "total_exported": 28470,
-    "reachable": 22031,
+    "total_exported": 28468,
+    "reachable": 22029,
     "whitelisted": 6419,
     "unreachable": 20
   },
@@ -22433,35 +22433,35 @@
       "identifier": "Preset",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "cluster/thermo/presets.go",
-      "line": 36
+      "line": 37
     },
     {
       "package": "cluster/thermo",
       "identifier": "PresetStore",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "cluster/thermo/presets.go",
-      "line": 67
+      "line": 68
     },
     {
       "package": "cluster/thermo",
       "identifier": "PresetType",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "cluster/thermo/presets.go",
-      "line": 39
+      "line": 40
     },
     {
       "package": "cluster/thermo",
       "identifier": "Schedule",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "cluster/thermo/schedules.go",
-      "line": 34
+      "line": 35
     },
     {
       "package": "cluster/thermo",
       "identifier": "SchedulePort",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "cluster/thermo/schedules.go",
-      "line": 56
+      "line": 57
     },
     {
       "package": "cluster/thermo",
@@ -22475,14 +22475,14 @@
       "identifier": "ScheduleTransition",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "cluster/thermo/schedules.go",
-      "line": 38
+      "line": 39
     },
     {
       "package": "cluster/thermo",
       "identifier": "ScheduleType",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "cluster/thermo/schedules.go",
-      "line": 41
+      "line": 42
     },
     {
       "package": "cluster/thermo",
@@ -22503,7 +22503,7 @@
       "identifier": "Suggestion",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "cluster/thermo/suggestions.go",
-      "line": 55
+      "line": 56
     },
     {
       "package": "cluster/thermo",
