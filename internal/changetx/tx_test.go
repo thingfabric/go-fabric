@@ -4,7 +4,6 @@
 package changetx_test
 
 import (
-	"context"
 	"fmt"
 	"slices"
 	"testing"
@@ -109,11 +108,9 @@ func TestGroupsByOrigin(t *testing.T) {
 	}
 }
 
-// TestNowOrAndContext: a Now Tx tells everything at once and collects for
-// nobody; Or is the given Tx or a Now one; a context carries a Tx to
-// FromContext, and one that carries none gives nil, which collects for
-// nobody.
-func TestNowOrAndContext(t *testing.T) {
+// TestNowAndOr: a Now Tx tells everything at once and collects for
+// nobody; Or is the given Tx or a Now one; a nil Tx collects for nobody.
+func TestNowAndOr(t *testing.T) {
 	t.Parallel()
 	var c cluster.AttributeChanges
 	r := listen(&c)
@@ -135,12 +132,9 @@ func TestNowOrAndContext(t *testing.T) {
 	if changetx.Or(tx, &c) != tx {
 		t.Error("Or replaced a Tx it was given")
 	}
-	if changetx.FromContext(changetx.NewContext(context.Background(), tx)) != tx {
-		t.Error("FromContext did not return the Tx NewContext carried")
-	}
 	var none *changetx.Tx
-	if changetx.FromContext(context.Background()) != nil || none.Collects(&c) {
-		t.Error("a context without a Tx gave one, or a nil Tx collects")
+	if none.Collects(&c) {
+		t.Error("a nil Tx collects")
 	}
 	tx.Close()
 }

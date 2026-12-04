@@ -109,13 +109,13 @@ func (s *ThermostatServer) SetAttributes(values map[uint32]any) error {
 	if err := s.checkCandidate(checked); err != nil {
 		return err
 	}
-	// One set, one commit: every setter the set runs collects in tx — the
-	// ones that take the call's context find it there — and the set is
-	// told once when it closes tx, after s.mu is released (F-db91886c-10).
+	// One set, one commit: every setter the set runs collects in tx, and
+	// the set is told once when it closes tx, after s.mu is released
+	// (F-db91886c-10).
 	tx := changetx.Begin(&s.changes)
 	defer tx.Close()
-	ctx := changetx.NewContext(context.Background(), tx)
-	if err := s.setPresetAttributes(ctx, presets); err != nil {
+	ctx := context.Background()
+	if err := s.setPresetAttributes(ctx, tx, presets); err != nil {
 		return err
 	}
 	if len(checked) == 0 {
@@ -135,7 +135,7 @@ func (s *ThermostatServer) SetAttributes(values map[uint32]any) error {
 		tx.NotifyFrom(contract.OriginHostSet, a.changed...)
 	}
 	if a.setpoints {
-		s.clearActivePresetAfterSet(ctx, a.direct)
+		s.clearActivePresetAfterSet(ctx, tx, a.direct)
 	}
 	return nil
 }
@@ -263,14 +263,14 @@ func (s *ThermostatServer) currentOccupancyWrittenLocked(direct []uint32) bool {
 // packages/node/src/behaviors/thermostat/ThermostatServer.ts:764-789 at
 // b25ed960 (#leavePresetOnSetpointWrite skips a value
 // #noteReconciledSetpoints recorded, :1447-1482).
-func (s *ThermostatServer) clearActivePresetAfterSet(ctx context.Context, direct []uint32) {
+func (s *ThermostatServer) clearActivePresetAfterSet(ctx context.Context, tx *changetx.Tx, direct []uint32) {
 	reevaluate := false
 	for _, id := range direct {
 		switch id {
 		case thermoAttrOccupiedHeatingSetpoint, thermoAttrOccupiedCoolingSetpoint:
-			reevaluate = s.clearActivePresetOnDirectWrite(ctx, false) || reevaluate
+			reevaluate = s.clearActivePresetOnDirectWrite(ctx, tx, false) || reevaluate
 		case thermoAttrUnoccupiedHeatingSetpoint, thermoAttrUnoccupiedCoolingSetpoint:
-			reevaluate = s.clearActivePresetOnDirectWrite(ctx, true) || reevaluate
+			reevaluate = s.clearActivePresetOnDirectWrite(ctx, tx, true) || reevaluate
 		}
 	}
 	if reevaluate {
@@ -408,25 +408,25 @@ func (s *ThermostatServer) setSuggestionsAlone(tx *changetx.Tx, p presetValues) 
 }
 
 // setPresetAttributes applies p through the preset setters, Presets first,
-// as a part of the host set ctx carries (internal/changetx).
-func (s *ThermostatServer) setPresetAttributes(ctx context.Context, p presetValues) error {
+// as a part of the host set tx collects (internal/changetx).
+func (s *ThermostatServer) setPresetAttributes(ctx context.Context, tx *changetx.Tx, p presetValues) error {
 	if p.hasPresets {
-		if err := s.SetPresets(ctx, p.presets); err != nil {
+		if err := s.setPresets(ctx, tx, p.presets); err != nil {
 			return err
 		}
 	}
 	if p.hasHandle {
-		if err := s.SetActivePresetHandle(ctx, p.handle); err != nil {
+		if err := s.setActivePresetHandle(ctx, tx, p.handle); err != nil {
 			return err
 		}
 	}
 	if p.hasSchedules {
-		if err := s.setSchedules(ctx, p.schedules); err != nil {
+		if err := s.setSchedules(ctx, tx, p.schedules); err != nil {
 			return err
 		}
 	}
 	if p.hasScheduleHandle {
-		return s.setActiveScheduleHandle(ctx, p.scheduleHandle)
+		return s.setActiveScheduleHandle(ctx, tx, p.scheduleHandle)
 	}
 	return nil
 }
@@ -592,11 +592,4 @@ func (s *ThermostatServer) SetMatterEventEmitter(emitter contract.EventEmitter) 
 // enum, the presets as a []Preset).
 func (s *ThermostatServer) SetBeforeWrite(fn func(ctx context.Context, attrID uint32, value any) error) {
 	s.veto.Set(fn)
-}
-
-// txOf is the host set ctx carries (internal/changetx), or a collector
-// that tells at once outside one: the form a setter that takes the call's
-// context tells its changes through.
-func (s *ThermostatServer) txOf(ctx context.Context) *changetx.Tx {
-	return changetx.Or(changetx.FromContext(ctx), &s.changes)
 }

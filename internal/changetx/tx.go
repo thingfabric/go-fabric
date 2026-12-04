@@ -24,7 +24,6 @@
 package changetx
 
 import (
-	"context"
 	"slices"
 	"sync"
 
@@ -77,24 +76,6 @@ func Or(tx *Tx, n Notifier) *Tx {
 	if tx == nil {
 		return Now(n)
 	}
-	return tx
-}
-
-// txKey is the context key of the Tx a [NewContext] carries.
-type txKey struct{}
-
-// NewContext is ctx carrying tx down a call chain whose setters already
-// take the call's context — the form a server whose setters take a ctx
-// hands its collector on in; [FromContext] reads it back. It is the same
-// explicit, call-scoped hand-over as a parameter: only the calls given
-// this context see tx.
-func NewContext(ctx context.Context, tx *Tx) context.Context {
-	return context.WithValue(ctx, txKey{}, tx)
-}
-
-// FromContext is the Tx ctx carries ([NewContext]), nil when none.
-func FromContext(ctx context.Context) *Tx {
-	tx, _ := ctx.Value(txKey{}).(*Tx)
 	return tx
 }
 

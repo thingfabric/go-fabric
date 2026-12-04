@@ -26,6 +26,14 @@ func TestSetIsOneCommit(t *testing.T) {
 			tdef.AttrOccupiedHeatingSetpoint: int16(1900),
 		})
 	})
+	t.Run("Thermostat active preset and the system mode", func(t *testing.T) {
+		t.Parallel()
+		srv := mustNew(t, thermostatConfig(5, []thermo.Preset{setpointPreset(1, 2100, 2700)}))
+		paritytest.SetIsOneCommit(t, "*thermo.ThermostatServer", srv, map[uint32]any{
+			tdef.AttrActivePresetHandle: []byte{1},
+			tdef.AttrSystemMode:         uint8(tdef.SystemModeHeat),
+		})
+	})
 	t.Run("ThermostatUserInterfaceConfiguration", func(t *testing.T) {
 		t.Parallel()
 		srv, err := thermo.NewThermostatUserInterfaceConfiguration(thermo.ThermostatUIConfig{})

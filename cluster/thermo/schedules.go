@@ -11,6 +11,7 @@ import (
 	"log/slog"
 	"slices"
 
+	"thingfabric.dev/go-fabric/internal/changetx"
 	"thingfabric.dev/go-fabric/internal/deepcopy"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -195,12 +196,12 @@ func (s *ThermostatServer) validateHostSchedules(stored, list []Schedule) ([]Sch
 // is the refusal, with its IM status (UNSUPPORTED_ATTRIBUTE without MSCH);
 // schedules is not modified.
 func (s *ThermostatServer) SetSchedules(schedules []Schedule) error {
-	return s.setSchedules(context.Background(), schedules)
+	return s.setSchedules(context.Background(), nil, schedules)
 }
 
 // setSchedules is [ThermostatServer.SetSchedules] as a part of the host
 // set ctx carries (internal/changetx); none outside one.
-func (s *ThermostatServer) setSchedules(ctx context.Context, schedules []Schedule) error {
+func (s *ThermostatServer) setSchedules(ctx context.Context, tx *changetx.Tx, schedules []Schedule) error {
 	if s.features&ThermostatFeatureMSCH == 0 {
 		return spec.Errorf(im.StatusUnsupportedAttribute, "thermo: Schedules needs the MatterScheduleConfiguration feature")
 	}
@@ -229,7 +230,7 @@ func (s *ThermostatServer) setSchedules(ctx context.Context, schedules []Schedul
 	}
 	s.mu.Unlock()
 	if len(changed) > 0 {
-		s.txOf(ctx).NotifyFrom(contract.OriginHostSet, changed...)
+		changetx.Or(tx, &s.changes).NotifyFrom(contract.OriginHostSet, changed...)
 	}
 	s.emitActiveScheduleChange(ctx, dropped, nil)
 	return nil
@@ -240,13 +241,13 @@ func (s *ThermostatServer) setSchedules(ctx context.Context, schedules []Schedul
 // notifier, and with TEVT a change emits ActiveScheduleChange. A handle
 // that names no stored schedule is refused ([specserver.ErrInvalidValue]).
 func (s *ThermostatServer) SetActiveScheduleHandle(handle []byte) error {
-	return s.setActiveScheduleHandle(context.Background(), handle)
+	return s.setActiveScheduleHandle(context.Background(), nil, handle)
 }
 
 // setActiveScheduleHandle is [ThermostatServer.SetActiveScheduleHandle] as
 // a part of the host set ctx carries (internal/changetx); none outside
 // one.
-func (s *ThermostatServer) setActiveScheduleHandle(ctx context.Context, handle []byte) error {
+func (s *ThermostatServer) setActiveScheduleHandle(ctx context.Context, tx *changetx.Tx, handle []byte) error {
 	if s.features&ThermostatFeatureMSCH == 0 {
 		return spec.Errorf(im.StatusUnsupportedAttribute, "thermo: ActiveScheduleHandle needs the MatterScheduleConfiguration feature")
 	}
@@ -262,7 +263,7 @@ func (s *ThermostatServer) setActiveScheduleHandle(ctx context.Context, handle [
 	s.activeScheduleHandle = bytes.Clone(handle)
 	s.mu.Unlock()
 	if changed {
-		s.txOf(ctx).NotifyFrom(contract.OriginHostSet, tdef.AttrActiveScheduleHandle)
+		changetx.Or(tx, &s.changes).NotifyFrom(contract.OriginHostSet, tdef.AttrActiveScheduleHandle)
 		s.emitActiveScheduleChange(ctx, previous, handle)
 	}
 	return nil
@@ -334,7 +335,7 @@ func (s *ThermostatServer) handleSetActiveScheduleRequest(ctx context.Context, f
 	s.activeScheduleHandle = handle
 	s.mu.Unlock()
 	s.logger().Info("matter.thermostat.active_schedule", slog.String("schedule_handle", handleKey(handle)))
-	s.txOf(ctx).NotifyFrom(contract.OriginFrom(ctx), tdef.AttrActiveScheduleHandle)
+	s.changes.NotifyFrom(contract.OriginFrom(ctx), tdef.AttrActiveScheduleHandle)
 	s.emitActiveScheduleChange(ctx, previous, handle)
 	return nil
 }

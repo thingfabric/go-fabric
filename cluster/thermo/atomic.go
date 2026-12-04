@@ -501,7 +501,7 @@ func (s *ThermostatServer) commitWrite(ctx context.Context, req tdef.AtomicReque
 		// Once the whole unit committed: a reverted Presets commit leaves
 		// the suggestions as they were, as matter.js's rolled-back
 		// transaction does (ThermostatServer.ts:1792-1794 at b25ed960).
-		s.reevaluateOnPresetsChange(ctx)
+		s.reevaluateOnPresetsChange(ctx, nil)
 	}
 	command := tdef.StatusSuccess
 	if !done {
@@ -570,7 +570,7 @@ func (s *ThermostatServer) revertAtomic(ctx context.Context, attr uint32, preset
 		s.presets = presets
 		s.mu.Unlock()
 		s.unlockPersist()
-		s.txOf(ctx).NotifyFrom(contract.OriginFrom(ctx), tdef.AttrPresets)
+		s.changes.NotifyFrom(contract.OriginFrom(ctx), tdef.AttrPresets)
 	case tdef.AttrSchedules:
 		if s.schedulePort != nil {
 			err = s.schedulePort.CommitSchedules(ctx, deepcopy.Each(schedules))
@@ -580,7 +580,7 @@ func (s *ThermostatServer) revertAtomic(ctx context.Context, attr uint32, preset
 		s.schedules = schedules
 		s.mu.Unlock()
 		if changed {
-			s.txOf(ctx).NotifyFrom(contract.OriginFrom(ctx), tdef.AttrSchedules)
+			s.changes.NotifyFrom(contract.OriginFrom(ctx), tdef.AttrSchedules)
 		}
 	}
 	if err != nil {

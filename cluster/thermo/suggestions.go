@@ -16,6 +16,7 @@ import (
 	tdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/changetx"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -491,8 +492,8 @@ func (s *ThermostatServer) handleAddThermostatSuggestion(ctx context.Context, fi
 	if currentGone {
 		ids = append(ids, tdef.AttrCurrentThermostatSuggestion)
 	}
-	s.txOf(ctx).NotifyFrom(contract.OriginFrom(ctx), ids...)
-	s.reevaluateSuggestions(ctx)
+	s.changes.NotifyFrom(contract.OriginFrom(ctx), ids...)
+	s.reevaluateSuggestions(ctx, nil)
 	return tdef.AddThermostatSuggestionResponse{UniqueId: id}, nil
 }
 
@@ -533,8 +534,8 @@ func (s *ThermostatServer) handleRemoveThermostatSuggestion(ctx context.Context,
 	if currentGone {
 		ids = append(ids, tdef.AttrCurrentThermostatSuggestion)
 	}
-	s.txOf(ctx).NotifyFrom(contract.OriginFrom(ctx), ids...)
-	s.reevaluateSuggestions(ctx)
+	s.changes.NotifyFrom(contract.OriginFrom(ctx), ids...)
+	s.reevaluateSuggestions(ctx, nil)
 	return nil
 }
 
@@ -591,7 +592,7 @@ func (s *ThermostatServer) nextSuggestionIDLocked() uint8 {
 // ends the override (:2467-2477). The timer is armed for the earliest
 // EffectiveTime or ExpirationTime of all entries still ahead (:2505-2510).
 // The caller holds s.op.
-func (s *ThermostatServer) reevaluateSuggestions(ctx context.Context) {
+func (s *ThermostatServer) reevaluateSuggestions(ctx context.Context, tx *changetx.Tx) {
 	if s.features&ThermostatFeatureTSUGGEST == 0 {
 		return
 	}
@@ -617,7 +618,7 @@ func (s *ThermostatServer) reevaluateSuggestions(ctx context.Context) {
 		s.suggest.reason = nil
 		s.armSuggestionTimerLocked(0, 0)
 		s.mu.Unlock()
-		s.notifySuggestionChanges(ctx, false, hadBefore, reasonChanged)
+		s.notifySuggestionChanges(ctx, tx, false, hadBefore, reasonChanged)
 		return
 	}
 	removed, _ := s.removeExpiredLocked(now)
@@ -628,7 +629,7 @@ func (s *ThermostatServer) reevaluateSuggestions(ctx context.Context) {
 	s.armSuggestionTimerLocked(now, wake)
 	s.mu.Unlock()
 
-	s.notifySuggestionChanges(ctx, removed, currentChanged, reasonChanged)
+	s.notifySuggestionChanges(ctx, tx, removed, currentChanged, reasonChanged)
 	if follow != nil {
 		if err := s.activatePreset(ctx, follow); err != nil {
 			s.logger().Warn("matter.thermostat.suggestion_not_followed",
@@ -693,7 +694,7 @@ func (s *ThermostatServer) determineCurrentLocked(now uint32, written bool) (fol
 
 // notifySuggestionChanges reports the suggestion attributes a
 // re-evaluation changed.
-func (s *ThermostatServer) notifySuggestionChanges(ctx context.Context, list, current, reason bool) {
+func (s *ThermostatServer) notifySuggestionChanges(ctx context.Context, tx *changetx.Tx, list, current, reason bool) {
 	var ids []uint32
 	if list {
 		ids = append(ids, tdef.AttrThermostatSuggestions)
@@ -705,7 +706,7 @@ func (s *ThermostatServer) notifySuggestionChanges(ctx context.Context, list, cu
 		ids = append(ids, tdef.AttrThermostatSuggestionNotFollowingReason)
 	}
 	if len(ids) > 0 {
-		s.txOf(ctx).NotifyFrom(contract.OriginFrom(ctx), ids...)
+		changetx.Or(tx, &s.changes).NotifyFrom(contract.OriginFrom(ctx), ids...)
 	}
 }
 
@@ -759,7 +760,7 @@ func (s *ThermostatServer) trackOverrideLocked(handle []byte, setpointWrite bool
 // presets no longer carry and re-evaluates. Mirrors matter.js
 // ThermostatServer.ts:2556-2565 at b25ed960 (#reevaluateOnPresetsChange,
 // called from the presets' commit, :1792-1794). The caller holds s.op.
-func (s *ThermostatServer) reevaluateOnPresetsChange(ctx context.Context) {
+func (s *ThermostatServer) reevaluateOnPresetsChange(ctx context.Context, tx *changetx.Tx) {
 	if s.features&ThermostatFeatureTSUGGEST == 0 {
 		return
 	}
@@ -777,8 +778,8 @@ func (s *ThermostatServer) reevaluateOnPresetsChange(ctx context.Context) {
 	})
 	removed := len(s.suggest.list) != n
 	s.mu.Unlock()
-	s.notifySuggestionChanges(ctx, removed, currentGone, false)
-	s.reevaluateSuggestions(ctx)
+	s.notifySuggestionChanges(ctx, tx, removed, currentGone, false)
+	s.reevaluateSuggestions(ctx, tx)
 }
 
 // presetFor reports whether a stored preset carries handle (matter.js
@@ -833,7 +834,7 @@ func (s *ThermostatServer) suggestionTimerFired() {
 		// a re-evaluation that found nothing due.
 		return
 	}
-	s.reevaluateSuggestions(contract.WithOrigin(context.Background(), contract.OriginCommand))
+	s.reevaluateSuggestions(contract.WithOrigin(context.Background(), contract.OriginCommand), nil)
 }
 
 // scheduleSuggestionReevaluation re-evaluates the suggestions on the
