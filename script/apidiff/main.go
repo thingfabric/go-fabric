@@ -258,9 +258,14 @@ func compare(t target, base, head, tmp, tool string, check bool, changelog strin
 	if err := runIn(t.Dir, tool, "-m", "-w", newExport, t.Path); err != nil {
 		return false, fmt.Errorf("export the working tree: %w", err)
 	}
-	out, err := output(tool, "-m", "-incompatible", oldExport, newExport)
+	full, err := output(tool, "-m", oldExport, newExport)
 	if err != nil {
 		return false, fmt.Errorf("compare: %w", err)
+	}
+	incompatible, compatible := sections(full)
+	out := ""
+	for _, l := range incompatible {
+		out += "- " + l + "\n"
 	}
 	oldRoot, err := modulePath(old)
 	if err != nil {
@@ -277,6 +282,29 @@ func compare(t target, base, head, tmp, tool string, check bool, changelog strin
 			if !word(module).MatchString(text) {
 				fmt.Printf("apidiff: %s: the move to %s is not named under [Unreleased] or a release newer than %s (### Changed, ### Removed or ### Deprecated) in CHANGELOG.md\n", t.Path, module, base)
 				return false, nil
+			}
+		}
+	}
+	if t.Dir == "." {
+		var pmoves []change
+		var to []string
+		changes, pmoves, to, err = splitPackageMoves(changes, compatible, module, ".")
+		if err != nil {
+			return false, err
+		}
+		if len(pmoves) > 0 {
+			fmt.Printf("apidiff: %s: %d change(s) against %s only follow the move to %s\n", t.Path, len(pmoves), base, strings.Join(to, ", "))
+			if check {
+				text, err := unreleased(changelog, base)
+				if err != nil {
+					return false, err
+				}
+				for _, p := range to {
+					if !strings.Contains(text, "`"+p+"`") {
+						fmt.Printf("apidiff: %s: the move to %s is not named under [Unreleased] or a release newer than %s (### Changed, ### Removed or ### Deprecated) in CHANGELOG.md\n", t.Path, p, base)
+						return false, nil
+					}
+				}
 			}
 		}
 	}
