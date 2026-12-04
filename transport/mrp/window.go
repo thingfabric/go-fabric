@@ -31,7 +31,7 @@ const maxCounter32 = int64(0xFFFFFFFF)
 //     Only the 32 counters directly below max count as "behind";
 //     everything further back is a restarted free-running counter and
 //     rolls the window forward onto it. See [Window.diff].
-//   - [NewWindowNoRollover] and [NewWindowNoRolloverAt] — the
+//   - [NewWindowNoRolloverAt] — the
 //     no-rollover variant, mirroring matter.js
 //     MessageReceptionStateEncryptedWithoutRollover. Diffs are plain
 //     subtraction: a counter that appears to roll over is rejected as a

@@ -768,10 +768,10 @@ func (s *Server) Handle(cmdID uint32, fn spec.CommandHandler) error {
 	return s.host.Register(s.Instance, cmdID, fn)
 }
 
-// Emit implements [spec.EventEmitting]. OnOff defines no event, so every
-// event is refused with [spec.ErrNotEmitted].
-func (s *Server) Emit(endpoint uint16, eventID uint32, data any) error {
-	return s.srv.Emit(endpoint, eventID, data) //nolint:staticcheck // implements EventEmitting for the deprecated spec.EmitOn
+// EmitEvent implements [spec.EventEmitting]. OnOff defines no event, so
+// every event is refused with [spec.ErrNotEmitted].
+func (s *Server) EmitEvent(eventID uint32, data any) error {
+	return s.srv.EmitEvent(eventID, data)
 }
 
 // SetMatterEventEmitter implements [contract.EventReceiver].

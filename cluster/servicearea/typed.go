@@ -145,10 +145,10 @@ func uint32Ptr(v any) *uint32 {
 // Handle implements [spec.CommandRegistrar] ([spec.SelfHeld.Handle]).
 func (s *Server) Handle(cmdID uint32, fn spec.CommandHandler) error { return s.held.Handle(cmdID, fn) }
 
-// Emit implements [spec.EventEmitting]: ServiceArea defines no event, so
-// every one is [spec.ErrNotEmitted].
-func (s *Server) Emit(endpoint uint16, eventID uint32, data any) error {
-	return s.events.Emit(s.Instance, endpoint, eventID, data)
+// EmitEvent implements [spec.EventEmitting]. ServiceArea defines no event, so
+// every event is refused with [spec.ErrNotEmitted].
+func (s *Server) EmitEvent(eventID uint32, data any) error {
+	return s.events.EmitEvent(s.Instance, eventID, data)
 }
 
 // SetBeforeWrite implements [spec.BeforeWriteSetter] ([spec.WriteVeto]).

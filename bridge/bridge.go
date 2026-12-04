@@ -77,16 +77,13 @@
 //   - AttachSessionLookup — silent. The default noopSessionLookup misses
 //     on every id, so each encrypted datagram is dropped as
 //     ErrSessionMissing. CASE can complete and still carry no traffic.
-//   - AttachPaseHandlerProvider (or the singleton AttachPaseHandler) —
-//     fails closed. The noop returns ErrPaseHandlerMissing for all three
-//     PASE opcodes, so commissioning cannot begin. The provider wins
-//     when both are wired; prefer it, since the singleton serialises
-//     commissioners onto one handler.
-//   - AttachCaseHandlerProvider (or the singleton AttachCaseHandler) —
-//     fails closed via ErrCaseHandlerMissing. Use the provider: a
-//     singleton CaseAdapter sticks in Finished after the first Sigma3
-//     and rejects the parallel CASE sessions Apple Home opens from two
-//     addresses at once.
+//   - AttachPaseHandlerProvider — fails closed. The noop returns
+//     ErrPaseHandlerMissing for all three PASE opcodes, so commissioning
+//     cannot begin.
+//   - AttachCaseHandlerProvider — fails closed via ErrCaseHandlerMissing.
+//     The provider gives each exchange its own CaseAdapter, so the
+//     parallel CASE sessions Apple Home opens from two addresses at once
+//     do not share one.
 //   - AttachAckTracker — silent, and wider than its name suggests. It
 //     also constructs the outbound reliability tracker, so without it
 //     sendReply never sets NeedsAck (reply.go, sendReply's

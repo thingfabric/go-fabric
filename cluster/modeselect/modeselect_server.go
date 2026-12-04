@@ -215,10 +215,10 @@ func (*Server) SetAttributes(values map[uint32]any) error {
 // Handle implements [spec.CommandRegistrar] ([spec.SelfHeld]).
 func (s *Server) Handle(cmdID uint32, fn spec.CommandHandler) error { return s.held.Handle(cmdID, fn) }
 
-// Emit implements [spec.EventEmitting]: ModeSelect defines no event, so
-// every one is [spec.ErrNotEmitted].
-func (s *Server) Emit(endpoint uint16, eventID uint32, data any) error {
-	return s.held.Emit(endpoint, eventID, data)
+// EmitEvent implements [spec.EventEmitting]. ModeSelect defines no event, so
+// every event is refused with [spec.ErrNotEmitted].
+func (s *Server) EmitEvent(eventID uint32, data any) error {
+	return s.held.EmitEvent(eventID, data)
 }
 
 // SetBeforeWrite implements [spec.BeforeWriteSetter] ([spec.SelfHeld]);

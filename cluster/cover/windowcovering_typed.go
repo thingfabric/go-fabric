@@ -103,10 +103,10 @@ func (s *WindowCoveringServer) Handle(cmdID uint32, fn spec.CommandHandler) erro
 	return s.host.Register(s.inst, cmdID, fn)
 }
 
-// Emit implements [spec.EventEmitting]. WindowCovering defines no event,
-// so every event is refused with [spec.ErrNotEmitted].
-func (s *WindowCoveringServer) Emit(endpoint uint16, eventID uint32, data any) error {
-	return s.events.Emit(s.inst, endpoint, eventID, data)
+// EmitEvent implements [spec.EventEmitting]. WindowCovering defines no event, so
+// every event is refused with [spec.ErrNotEmitted].
+func (s *WindowCoveringServer) EmitEvent(eventID uint32, data any) error {
+	return s.events.EmitEvent(s.inst, eventID, data)
 }
 
 // SetMatterEventEmitter implements [contract.EventReceiver].

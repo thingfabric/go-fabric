@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/spec/rvcrunmode"
+	"thingfabric.dev/go-fabric/im"
 )
 
 type heldChanger struct{}
@@ -45,11 +46,11 @@ func TestStoreReadsTheServersValues(t *testing.T) {
 	}
 }
 
-// TestDeprecatedHooksKeepTheirBehaviour: the Hooks surface kept for its
-// deprecation window (decision 154) behaves as before — a handler
-// registered with Handle runs through Invoke and through MatterInvoke, and
-// CheckWrite runs the veto SetBeforeWrite installed.
-func TestDeprecatedHooksKeepTheirBehaviour(t *testing.T) {
+// TestHostHandlerAndEvents: a handler registered with Handle runs through
+// MatterInvoke, and Handle(nil) hands ChangeToMode back to the server's
+// own logic; ModeBase defines no event, so EmitEvent refuses, endpoint and
+// emitter set or not.
+func TestHostHandlerAndEvents(t *testing.T) {
 	s, err := NewRvcRunMode(Config{Changer: heldChanger{}, SupportedModes: []ModeOption{
 		{Label: "Idle", Mode: 0, Tags: []ModeTag{{Value: RvcRunTagIdle}}},
 		{Label: "Cleaning", Mode: 1, Tags: []ModeTag{{Value: RvcRunTagCleaning}}},
@@ -62,74 +63,25 @@ func TestDeprecatedHooksKeepTheirBehaviour(t *testing.T) {
 		t.Fatal(err)
 	}
 	req := rvcrunmode.ChangeToModeRequest{NewMode: 1}
-	if _, handled, err := s.Invoke(context.Background(), CmdChangeToMode, req); !handled || err != nil {
-		t.Errorf("Invoke: handled %v, err %v; want the host's handler", handled, err)
-	}
-	if _, err := s.MatterInvoke(context.Background(), CmdChangeToMode, req); err != nil {
-		t.Fatal(err)
-	}
-	if calls != 2 {
-		t.Errorf("the host's handler ran %d times, want 2", calls)
-	}
-	veto := errors.New("vetoed")
-	s.SetBeforeWrite(func(context.Context, uint32, any) error { return veto })
-	if err := s.CheckWrite(context.Background(), AttrCurrentMode, uint8(1)); !errors.Is(err, veto) {
-		t.Errorf("CheckWrite = %v, want the veto", err)
-	}
-	s.Init(s.inst)
-	// ModeBase defines no event: both emit paths refuse, endpoint and
-	// emitter set or not.
-	s.SetEndpoint(3)
-	s.SetMatterEventEmitter(nil)
-	if s.Emit(3, 0, nil) == nil || s.EmitEvent(0, nil) == nil {
-		t.Error("an event ModeBase does not define was emitted")
-	}
-}
-
-// TestDeprecatedHooksHandlerAnswersChangeToMode (decision 177): a handler
-// registered through the deprecated Hooks field answers ChangeToMode when
-// no handler is registered with Handle, as it did before decision 154;
-// with both registered, Handle's runs, and Handle(nil) — mirrored into the
-// field — hands the command back to the server's own logic.
-func TestDeprecatedHooksHandlerAnswersChangeToMode(t *testing.T) {
-	s, err := NewRvcRunMode(Config{Changer: heldChanger{}, SupportedModes: []ModeOption{
-		{Label: "Idle", Mode: 0, Tags: []ModeTag{{Value: RvcRunTagIdle}}},
-		{Label: "Cleaning", Mode: 1, Tags: []ModeTag{{Value: RvcRunTagCleaning}}},
-	}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	var ran []string
-	if err := s.Hooks.Handle(CmdChangeToMode, func(context.Context, any) (any, error) { //nolint:staticcheck // the deprecated field is the subject
-		ran = append(ran, "Hooks")
-		return rvcrunmode.ChangeToModeResponse{}, nil
-	}); err != nil {
-		t.Fatal(err)
-	}
-	req := rvcrunmode.ChangeToModeRequest{NewMode: 1}
-	if _, err := s.MatterInvoke(context.Background(), CmdChangeToMode, req); err != nil || len(ran) != 1 || currentOf(s) != 0 {
-		t.Fatalf("ChangeToMode with a handler on the deprecated field: %v, ran %v, CurrentMode %d; want the field's handler and no change", err, ran, currentOf(s))
-	}
-	if err := s.Handle(CmdChangeToMode, func(context.Context, any) (any, error) {
-		ran = append(ran, "Handle")
-		return rvcrunmode.ChangeToModeResponse{}, nil
-	}); err != nil {
-		t.Fatal(err)
-	}
-	if err := s.Hooks.Handle(CmdChangeToMode, func(context.Context, any) (any, error) { //nolint:staticcheck // the deprecated field is the subject
-		ran = append(ran, "Hooks")
-		return rvcrunmode.ChangeToModeResponse{}, nil
-	}); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := s.MatterInvoke(context.Background(), CmdChangeToMode, req); err != nil || len(ran) != 2 || ran[1] != "Handle" {
-		t.Fatalf("ChangeToMode with both handlers: %v, ran %v; want Handle's", err, ran)
+	if _, err := s.MatterInvoke(context.Background(), CmdChangeToMode, req); err != nil || calls != 1 || currentOf(s) != 0 {
+		t.Fatalf("ChangeToMode with a host handler: %v, handler calls %d, CurrentMode %d; want the handler and no change", err, calls, currentOf(s))
 	}
 	if err := s.Handle(CmdChangeToMode, nil); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.MatterInvoke(context.Background(), CmdChangeToMode, req); err != nil || len(ran) != 2 || currentOf(s) != 1 {
-		t.Errorf("ChangeToMode after Handle(nil): %v, ran %v, CurrentMode %d; want the server's own change to 1", err, ran, currentOf(s))
+	if _, err := s.MatterInvoke(context.Background(), CmdChangeToMode, req); err != nil || calls != 1 || currentOf(s) != 1 {
+		t.Errorf("ChangeToMode after Handle(nil): %v, handler calls %d, CurrentMode %d; want the server's own change to 1", err, calls, currentOf(s))
+	}
+	veto := errors.New("vetoed")
+	s.SetBeforeWrite(func(context.Context, uint32, any) error { return veto })
+	var sce im.StatusCodeError
+	if err := s.MatterWrite(context.Background(), AttrCurrentMode, uint8(0)); !errors.As(err, &sce) || sce.MatterStatusCode() != im.StatusUnsupportedWrite {
+		t.Errorf("a write of the read-only CurrentMode: %v, want UNSUPPORTED_WRITE before the veto", err)
+	}
+	s.SetEndpoint(3)
+	s.SetMatterEventEmitter(nil)
+	if s.EmitEvent(0, nil) == nil {
+		t.Error("an event ModeBase does not define was emitted")
 	}
 }
 

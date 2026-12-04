@@ -12,6 +12,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/pump"
+	"thingfabric.dev/go-fabric/cluster/spec"
 	clusterwire "thingfabric.dev/go-fabric/cluster/wire"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
@@ -332,19 +333,25 @@ func TestLifetimeCounterWrites(t *testing.T) {
 func TestEmitRaisesDeclaredEventsAtTheirPriority(t *testing.T) {
 	t.Parallel()
 	srv := newFull(t, &device{})
-	if err := srv.Emit(srv.Endpoint(), pump.EventDryRunning, nil); err != nil {
-		t.Fatalf("Emit before an emitter is wired: %v", err)
+	if err := srv.EmitEvent(pump.EventDryRunning, nil); !errors.Is(err, spec.ErrNotMounted) {
+		t.Fatalf("EmitEvent before an emitter is wired: %v, want ErrNotMounted", err)
 	}
 	rec := &recorder{}
 	srv.SetMatterEventEmitter(rec)
+	if got := srv.Endpoint(); got != 0 {
+		t.Errorf("Endpoint before SetEndpoint = %d, want 0", got)
+	}
 	srv.SetEndpoint(4)
-	if err := srv.Emit(srv.Endpoint(), pump.EventDryRunning, nil); err != nil {
+	if got := srv.Endpoint(); got != 4 {
+		t.Errorf("Endpoint after SetEndpoint(4) = %d, want 4", got)
+	}
+	if err := srv.EmitEvent(pump.EventDryRunning, nil); err != nil {
 		t.Fatal(err)
 	}
-	if err := srv.Emit(srv.Endpoint(), pump.EventSupplyVoltageLow, nil); err != nil {
+	if err := srv.EmitEvent(pump.EventSupplyVoltageLow, nil); err != nil {
 		t.Fatal(err)
 	}
-	if err := srv.Emit(srv.Endpoint(), pump.EventPumpBlocked, nil); !errors.Is(err, pump.ErrEventUndeclared) {
+	if err := srv.EmitEvent(pump.EventPumpBlocked, nil); !errors.Is(err, pump.ErrEventUndeclared) {
 		t.Errorf("undeclared event: %v", err)
 	}
 	if len(rec.events) != 2 {

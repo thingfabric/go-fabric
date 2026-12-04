@@ -196,7 +196,7 @@ func (m *Manager) SetOnSubscriptionClosed(fn func(subID uint32)) {
 // (KeepSubscriptions=false, [Manager.ClosePeer], a same-session
 // re-subscribe), the peer rejected or stopped acknowledging its reports
 // ([Manager.Close]), its endpoint or fabric went away
-// ([Manager.CloseEndpoint], [Manager.CloseFabric]).
+// ([Manager.CloseFabric]).
 //
 // A subscription that ends because its session closed
 // ([Manager.CloseSession], [Manager.CloseFabricExcept]) or that the

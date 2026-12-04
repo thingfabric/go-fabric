@@ -1039,7 +1039,10 @@ func (s *Server) SetEndpoint(endpoint uint16) {
 }
 
 // EmitEvent emits eventID on the endpoint the server is mounted on — the
-// call the typed Record<Event> makes — with [Server.Emit]'s checks; one
+// call the typed Record<Event> makes — with the checks of the host's own
+// event (an event outside the EventList is [spec.ErrNotEmitted], an
+// OperationCompletion's CompletionErrorCode must be one of the cluster's
+// error states); one
 // while the server is not in the topology (no endpoint or no emitter) is
 // [spec.ErrNotMounted].
 func (s *Server) EmitEvent(eventID uint32, data any) error {
@@ -1049,7 +1052,7 @@ func (s *Server) EmitEvent(eventID uint32, data any) error {
 	if s.inst.Emits(eventID) && !mounted {
 		return fmt.Errorf("%w: %s event 0x%02X", spec.ErrNotMounted, s.v.def.Name, eventID)
 	}
-	return s.Emit(endpoint, eventID, data)
+	return s.emit(endpoint, eventID, data)
 }
 
 // statusError carries an exact IM status to the dispatcher.

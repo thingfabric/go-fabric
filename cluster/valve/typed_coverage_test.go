@@ -108,21 +108,23 @@ func TestEmitReachesTheEmitterOfADeclaredEvent(t *testing.T) {
 	if got := srv.MatterEvents(); !slices.Equal(got, []uint32{valvedef.EventValveFault}) {
 		t.Fatalf("MatterEvents = %v, want [ValveFault]", got)
 	}
-	// Without an emitter a declared event is dropped without an error.
-	if err := srv.Emit(1, valvedef.EventValveFault, nil); err != nil {
-		t.Errorf("Emit without an emitter = %v", err)
+	// Without an emitter a declared event is not emitted: the server is not
+	// in the topology.
+	if err := srv.EmitEvent(valvedef.EventValveFault, nil); !errors.Is(err, spec.ErrNotMounted) {
+		t.Errorf("EmitEvent without an emitter = %v, want ErrNotMounted", err)
 	}
 	log := &eventLog{}
 	srv.SetMatterEventEmitter(log)
+	srv.SetEndpoint(4)
 	data := valvedef.ValveFaultEvent{}
-	if err := srv.Emit(4, valvedef.EventValveFault, data); err != nil {
+	if err := srv.EmitEvent(valvedef.EventValveFault, data); err != nil {
 		t.Fatalf("Emit(ValveFault) = %v", err)
 	}
 	got := log.all()
 	if len(got) != 1 || got[0].endpoint != 4 || got[0].event != valvedef.EventValveFault || got[0].cluster != valve.ClusterID {
 		t.Errorf("emitted %+v, want one ValveFault of the valve cluster on endpoint 4", got)
 	}
-	if err := srv.Emit(4, valvedef.EventValveStateChanged, nil); !errors.Is(err, spec.ErrNotEmitted) {
+	if err := srv.EmitEvent(valvedef.EventValveStateChanged, nil); !errors.Is(err, spec.ErrNotEmitted) {
 		t.Errorf("Emit(ValveStateChanged) = %v, want ErrNotEmitted", err)
 	}
 

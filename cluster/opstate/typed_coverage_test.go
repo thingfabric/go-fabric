@@ -129,28 +129,32 @@ func TestEmitRefusesWhatTheEventListDoesNot(t *testing.T) {
 	t.Parallel()
 
 	plain := newWasher(t, &device{}, nil)
-	if err := plain.Emit(1, opdef.EventOperationCompletion, nil); !errors.Is(err, spec.ErrNotEmitted) {
+	if err := plain.EmitEvent(opdef.EventOperationCompletion, nil); !errors.Is(err, spec.ErrNotEmitted) {
 		t.Errorf("Emit(OperationCompletion) on a server without it = %v, want ErrNotEmitted", err)
 	}
 
 	srv, rec := phasedWasher(t)
 	srv.SetMatterEventEmitter(nil)
-	// A payload without a completion code is not held to the error states,
-	// and without an emitter it is dropped.
-	for _, data := range []any{nil, struct{ Other uint8 }{}, &struct{ CompletionErrorCode *uint8 }{}} {
-		if err := srv.Emit(1, opdef.EventOperationCompletion, data); err != nil {
-			t.Errorf("Emit(%T) = %v", data, err)
-		}
+	// Without an emitter the server is not in the topology.
+	if err := srv.EmitEvent(opdef.EventOperationCompletion, nil); !errors.Is(err, spec.ErrNotMounted) {
+		t.Errorf("EmitEvent without an emitter = %v, want ErrNotMounted", err)
 	}
 	srv.SetMatterEventEmitter(rec)
+	srv.SetEndpoint(2)
+	// A payload without a completion code is not held to the error states.
+	for _, data := range []any{nil, struct{ Other uint8 }{}, &struct{ CompletionErrorCode *uint8 }{}} {
+		if err := srv.EmitEvent(opdef.EventOperationCompletion, data); err != nil {
+			t.Errorf("EmitEvent(%T) = %v", data, err)
+		}
+	}
 	code := uint8(opdef.ErrorStateNoError)
-	if err := srv.Emit(2, opdef.EventOperationCompletion, &struct{ CompletionErrorCode *uint8 }{&code}); err != nil {
+	if err := srv.EmitEvent(opdef.EventOperationCompletion, &struct{ CompletionErrorCode *uint8 }{&code}); err != nil {
 		t.Fatalf("Emit(pointer payload) = %v", err)
 	}
-	if evs := rec.all(); len(evs) != 1 || evs[0].endpoint != 2 {
-		t.Errorf("events %+v, want one on endpoint 2", evs)
+	if evs := rec.all(); len(evs) != 4 || evs[3].endpoint != 2 {
+		t.Errorf("events %+v, want four on endpoint 2", evs)
 	}
-	if err := srv.Emit(2, opdef.EventOperationCompletion, struct{ CompletionErrorCode uint8 }{0x7F}); !errors.Is(err, opstate.ErrUnknownError) {
+	if err := srv.EmitEvent(opdef.EventOperationCompletion, struct{ CompletionErrorCode uint8 }{0x7F}); !errors.Is(err, opstate.ErrUnknownError) {
 		t.Errorf("Emit(unknown code) = %v, want ErrUnknownError", err)
 	}
 }

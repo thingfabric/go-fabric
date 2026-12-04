@@ -13,7 +13,6 @@ import (
 	"thingfabric.dev/go-fabric/internal/deepcopy"
 
 	"thingfabric.dev/go-fabric/clock"
-	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	evse "thingfabric.dev/go-fabric/cluster/spec/energyevse"
 	"thingfabric.dev/go-fabric/contract"
@@ -183,12 +182,10 @@ type EvseServer struct {
 	// write veto over srv (evse_typed.go).
 	spec.SelfHeld
 
-	srv     *spec.Server
-	version *cluster.DataVersionTracker
-	own     cluster.DataVersionTracker
-	host    EvseHost
-	now     func() time.Time
-	clock   clock.Clock // the enable timer's clock
+	srv   *spec.Server
+	host  EvseHost
+	now   func() time.Time
+	clock clock.Clock // the enable timer's clock
 
 	// mu serialises the state machine, as chip's single-threaded stack
 	// does. pending holds the changes to report once it is released.
@@ -255,7 +252,6 @@ func NewEnergyEvse(cfg EvseConfig) (*EvseServer, error) {
 	}
 	s := &EvseServer{host: cfg.Host, clock: clock.Or(cfg.Clock), nominalVoltage: evseDefaultMainsVoltage}
 	s.now = s.clock.Now
-	s.version = &s.own
 	handlers := map[uint32]spec.CommandHandler{
 		evse.CmdDisable:           s.disable,
 		evse.CmdEnableCharging:    s.enableCharging,
@@ -265,7 +261,7 @@ func NewEnergyEvse(cfg EvseConfig) (*EvseServer, error) {
 		evse.CmdGetTargets:        s.getTargets,
 		evse.CmdClearTargets:      s.clearTargets,
 	}
-	srv, err := spec.NewServer(evse.Definition, opts, spec.ServerConfig{Handlers: handlers, DataVersion: s.version, Sink: s}) //nolint:staticcheck // the deprecated tracker is passed on for its window (decision 165)
+	srv, err := spec.NewServer(evse.Definition, opts, spec.ServerConfig{Handlers: handlers, Sink: s})
 	if err != nil {
 		return nil, fmt.Errorf("energy: %w", err)
 	}
@@ -393,8 +389,18 @@ func (s *EvseServer) forceLocked(attrID uint32, v any) {
 	old, _ := s.srv.Value(attrID)
 	_ = s.srv.Set(attrID, v)
 	if now, _ := s.srv.Value(attrID); now == old {
-		s.version.Bump()
-		s.srv.AttributeChanges.Notify(attrID)
+		s.markUnchanged(attrID)
+	}
+}
+
+// markUnchanged reports attrID although its value did not change, as the
+// replacements of the removed direct notification do: a quieter ("Q")
+// attribute through its throttle ([spec.Server.MarkQuietChanged]), any
+// other at once ([spec.Server.MarkChanged]); each advances the data
+// version.
+func (s *EvseServer) markUnchanged(attrID uint32) {
+	if err := s.srv.MarkQuietChanged(attrID); errors.Is(err, spec.ErrNotReportable) {
+		_ = s.srv.MarkChanged(attrID)
 	}
 }
 

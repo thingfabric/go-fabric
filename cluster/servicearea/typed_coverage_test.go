@@ -222,8 +222,8 @@ func TestEmitRefusesEveryEvent(t *testing.T) {
 	t.Parallel()
 
 	srv := newServer(t, vacuum(&device{}))
-	if err := srv.Emit(1, 0, nil); !errors.Is(err, spec.ErrNotEmitted) {
-		t.Errorf("Emit = %v, want ErrNotEmitted", err)
+	if err := srv.EmitEvent(0, nil); !errors.Is(err, spec.ErrNotEmitted) {
+		t.Errorf("EmitEvent = %v, want ErrNotEmitted", err)
 	}
 }
 

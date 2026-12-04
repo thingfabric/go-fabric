@@ -66,8 +66,8 @@ func TestTypedBindingServer(t *testing.T) {
 	if err := b.Handle(0x00, nil); !errors.Is(err, spec.ErrNotAccepted) {
 		t.Errorf("Handle: %v, want ErrNotAccepted", err)
 	}
-	if err := b.Emit(1, 0, nil); !errors.Is(err, spec.ErrNotEmitted) {
-		t.Errorf("Emit: %v, want ErrNotEmitted", err)
+	if err := b.EmitEvent(0, nil); !errors.Is(err, spec.ErrNotEmitted) {
+		t.Errorf("EmitEvent: %v, want ErrNotEmitted", err)
 	}
 
 	// A controller write on fabric 1: the veto sees the entries as they

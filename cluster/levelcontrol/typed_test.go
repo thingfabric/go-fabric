@@ -192,7 +192,7 @@ func TestHeldTypedHandleEmitOnWrite(t *testing.T) {
 	if err := srv.Handle(0x7F, nil); !errors.Is(err, spec.ErrNotAccepted) {
 		t.Errorf("an unaccepted command: %v", err)
 	}
-	if err := srv.Emit(1, 0x00, nil); !errors.Is(err, spec.ErrNotEmitted) {
+	if err := srv.EmitEvent(0, nil); !errors.Is(err, spec.ErrNotEmitted) {
 		t.Errorf("an event LevelControl does not define: %v", err)
 	}
 

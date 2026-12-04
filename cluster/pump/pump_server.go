@@ -712,7 +712,7 @@ func (s *Server) SetEndpoint(endpoint uint16) {
 
 // EmitEvent emits eventID on the endpoint the server is mounted on — the
 // call the typed Record<Event> makes: an event the selection does not
-// emit is refused as [Server.Emit] refuses it, one while the server is not
+// emit is refused as emit refuses it ([ErrEventUndeclared]), one while the server is not
 // in the topology (no endpoint or no emitter) is [spec.ErrNotMounted].
 func (s *Server) EmitEvent(eventID uint32, data any) error {
 	s.mu.Lock()
@@ -721,7 +721,7 @@ func (s *Server) EmitEvent(eventID uint32, data any) error {
 	if s.inst.Emits(eventID) && !mounted {
 		return fmt.Errorf("%w: PumpConfigurationAndControl event 0x%02X", spec.ErrNotMounted, eventID)
 	}
-	return s.Emit(endpoint, eventID, data)
+	return s.emit(endpoint, eventID, data)
 }
 
 // Endpoint returns the endpoint the server is mounted on, as stamped by
@@ -732,14 +732,14 @@ func (s *Server) Endpoint() uint16 {
 	return s.endpoint
 }
 
-// Emit implements [spec.EventEmitting]: it raises one of the declared
+// emit is [Server.EmitEvent]'s emission: it raises one of the declared
 // alarm events on endpoint, at the priority matter.js declares for it.
 // Every alarm event of the cluster is fieldless: data nil (or a
 // [clusterwire.FieldlessEvent] or the generated event struct) sends the
 // empty structure. Without an emitter wired the event is dropped; an
 // event not in Config.Events is refused ([ErrEventUndeclared]), so
 // EventList never under-reports what the server sends.
-func (s *Server) Emit(endpoint uint16, eventID uint32, data any) error {
+func (s *Server) emit(endpoint uint16, eventID uint32, data any) error {
 	if !s.inst.Emits(eventID) {
 		return fmt.Errorf("%w: %w: 0x%02X", ErrEventUndeclared, spec.ErrNotEmitted, eventID)
 	}

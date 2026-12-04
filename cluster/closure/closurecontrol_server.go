@@ -270,26 +270,14 @@ func New(cfg Config) (*ControlServer, error) {
 		cur, tgt := closuredef.ThreeLevelAutoAuto, closuredef.ThreeLevelAutoAuto
 		s.currentSpeed, s.targetSpeed = &cur, &tgt
 	}
-	s.Init(s.inst) //nolint:staticcheck // the deprecated Hooks field stays bound for its window
 	return s, nil
 }
 
 // Handle implements [spec.CommandRegistrar] ([spec.SelfHeld.Handle]): the
-// host's handler of cmdID replaces the server's own handling of it, and a
-// handler registered on the deprecated [ControlServer.Hooks] field; nil
-// hands it back. It is mirrored into that field, so the promoted Invoke
-// runs it as before.
+// host's handler of cmdID replaces the server's own handling of it; nil
+// hands it back.
 func (s *ControlServer) Handle(cmdID uint32, fn spec.CommandHandler) error {
-	if err := s.held.Handle(cmdID, fn); err != nil {
-		return err
-	}
-	return s.Hooks.Handle(cmdID, fn) //nolint:staticcheck // mirrored into the deprecated field for its window
-}
-
-// Emit implements [spec.EventEmitting]: eventID with data on endpoint at
-// the priority the definition gives it ([spec.Events.Emit]).
-func (s *ControlServer) Emit(endpoint uint16, eventID uint32, data any) error {
-	return s.events.Emit(s.inst, endpoint, eventID, data)
+	return s.held.Handle(cmdID, fn)
 }
 
 // EmitEvent emits eventID with data on the endpoint the server is mounted
@@ -299,12 +287,9 @@ func (s *ControlServer) EmitEvent(eventID uint32, data any) error {
 }
 
 // SetBeforeWrite implements [spec.BeforeWriteSetter] ([spec.WriteVeto]).
-// Every ClosureControl attribute is read-only, so no write reaches it. It
-// is mirrored into the deprecated [ControlServer.Hooks] field, so the
-// promoted CheckWrite runs it as before.
+// Every ClosureControl attribute is read-only, so no write reaches it.
 func (s *ControlServer) SetBeforeWrite(fn func(ctx context.Context, attrID uint32, value any) error) {
 	s.veto.Set(fn)
-	s.Hooks.SetBeforeWrite(fn) //nolint:staticcheck // mirrored into the deprecated field for its window
 }
 
 // has reports whether the advertised FeatureMap carries feature.
@@ -418,14 +403,9 @@ func (s *ControlServer) MatterInvoke(
 
 // invoke is the server's own MoveTo, Stop and Calibrate, which
 // [spec.InvokeHeld] runs when the host registered no handler with
-// [ControlServer.Handle]; the commands run one at a time (op). A handler
-// registered on the deprecated [ControlServer.Hooks] field answers first,
-// outside op as before decision 154 (decision 177); the request's
-// model check is the endpoint dispatcher's ([spec.AdmitRequest]).
+// [ControlServer.Handle]; the commands run one at a time (op); the
+// request's model check is the endpoint dispatcher's ([spec.AdmitRequest]).
 func (s *ControlServer) invoke(ctx context.Context, cmdID uint32, fields any) (response any, err error) {
-	if resp, handled, err := s.Hooks.Invoke(ctx, cmdID, fields); handled { //nolint:staticcheck // the deprecated field's handler, honoured for its window
-		return resp, err
-	}
 	s.op <- struct{}{}
 	defer func() { <-s.op }()
 	// [spec.InvokeHeld] hands over an accepted command only: MoveTo,

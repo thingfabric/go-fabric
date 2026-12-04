@@ -51,8 +51,8 @@ func TestTypedEcosystemInformationServer(t *testing.T) {
 	if err := e.Handle(0x00, nil); !errors.Is(err, spec.ErrNotAccepted) {
 		t.Errorf("Handle: %v, want ErrNotAccepted", err)
 	}
-	if err := e.Emit(1, 0, nil); !errors.Is(err, spec.ErrNotEmitted) {
-		t.Errorf("Emit: %v, want ErrNotEmitted", err)
+	if err := e.EmitEvent(0, nil); !errors.Is(err, spec.ErrNotEmitted) {
+		t.Errorf("EmitEvent: %v, want ErrNotEmitted", err)
 	}
 	if err := s.OnWrite(func(context.Context, ecodef.State, uint32) error { return nil }); err != nil {
 		t.Errorf("OnWrite: %v", err)

@@ -473,13 +473,6 @@ func (*Server) SetAttributes(values map[uint32]any) error {
 // Handle implements spec.CommandRegistrar ([spec.SelfHeld.Handle]).
 func (s *Server) Handle(cmdID uint32, fn spec.CommandHandler) error { return s.held.Handle(cmdID, fn) }
 
-// Emit implements spec.EventEmitting: an event of the EventList the host
-// raises itself ([spec.Events.Emit]); the state's events are the
-// server's ([Server.Refresh]).
-func (s *Server) Emit(endpoint uint16, eventID uint32, data any) error {
-	return s.events.Emit(s.inst, endpoint, eventID, data)
-}
-
 // SetBeforeWrite implements spec.BeforeWriteSetter: the veto of a
 // controller's SmokeSensitivityLevel write, before the source takes it.
 func (s *Server) SetBeforeWrite(fn func(ctx context.Context, attrID uint32, value any) error) {

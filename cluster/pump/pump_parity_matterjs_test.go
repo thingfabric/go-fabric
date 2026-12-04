@@ -187,9 +187,10 @@ func TestParityMatterJS_PumpEventsAndPriorities(t *testing.T) {
 	}
 	rec := &recorder{}
 	srv.SetMatterEventEmitter(rec)
+	srv.SetEndpoint(0)
 	for _, id := range all {
-		if err := srv.Emit(0, id, nil); err != nil {
-			t.Fatalf("Emit(0x%02X): %v", id, err)
+		if err := srv.EmitEvent(id, nil); err != nil {
+			t.Fatalf("EmitEvent(0x%02X): %v", id, err)
 		}
 	}
 	for _, e := range rec.events {

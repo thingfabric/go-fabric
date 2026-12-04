@@ -20,7 +20,9 @@ import (
 	"testing"
 
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
+	acldef "thingfabric.dev/go-fabric/cluster/spec/accesscontrol"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -70,6 +72,27 @@ func encodeValue(t *testing.T, v any) string {
 		t.Fatalf("encode: %v", err)
 	}
 	return hex.EncodeToString(b)
+}
+
+// encodeScoped encodes an AccessControl attribute's value as fabric 1
+// reads it unfiltered: the value writer's bytes with the read's scope
+// applied (im.MaskFabricScoped over schema.AttributeFabricScope), so
+// another fabric's entry keeps its FabricIndex alone.
+func encodeScoped(t *testing.T, v any, attrID uint32) string {
+	t.Helper()
+	b, err := hex.DecodeString(encodeValue(t, v))
+	if err != nil {
+		t.Fatal(err)
+	}
+	scope, ok := schema.AttributeFabricScope(acldef.ClusterID, attrID)
+	if !ok {
+		t.Fatalf("AccessControl 0x%04X has no fabric scope", attrID)
+	}
+	masked, ok := im.MaskFabricScoped(b, im.FabricScope{Fabric: 1, Sensitive: scope.Sensitive, Fields: scope.Fields})
+	if !ok {
+		t.Fatalf("AccessControl 0x%04X: the value cannot be scoped", attrID)
+	}
+	return hex.EncodeToString(masked)
 }
 
 func TestGroupcastPayloadsMatchMatterJS(t *testing.T) {
@@ -188,9 +211,10 @@ func checkGroupcastAttributeFixture(t *testing.T, f groupcastWireFixture) {
 		v := make([]mattercore.AccessControlAuxiliaryEntryStruct, 0, len(fx))
 		for _, e := range fx {
 			entry := mattercore.AccessControlAuxiliaryEntryStruct{Entry: mattercore.AccessControlEntryStruct{FabricIndex: e.FabricIndex}}
-			if e.AuxiliaryType == nil {
-				entry.Redacted = true //nolint:staticcheck // SA1019: the writer's deprecated Redacted branch, held until its removal
-			} else {
+			// An entry fixture redacted to its FabricIndex is another
+			// fabric's: it carries its fields here, and the read's scope
+			// withholds them (encodeScoped).
+			if e.AuxiliaryType != nil {
 				entry.AuxiliaryType = *e.AuxiliaryType
 				entry.Entry.Privilege, entry.Entry.AuthMode, entry.Entry.Subjects = e.Privilege, e.AuthMode, e.Subjects
 				for _, tg := range e.Targets {
@@ -199,7 +223,7 @@ func checkGroupcastAttributeFixture(t *testing.T, f groupcastWireFixture) {
 			}
 			v = append(v, entry)
 		}
-		if got := encodeValue(t, v); got != f.BytesHex {
+		if got := encodeScoped(t, v, 0x0007); got != f.BytesHex {
 			t.Fatalf("encoded %s\n  matter.js %s", got, f.BytesHex)
 		}
 	case "Acl":
@@ -214,13 +238,13 @@ func checkGroupcastAttributeFixture(t *testing.T, f groupcastWireFixture) {
 		}
 		v := make([]mattercore.AccessControlExtensionEntry, 0, len(fx))
 		for _, e := range fx {
-			entry := mattercore.AccessControlExtensionEntry{FabricIndex: e.FabricIndex, Redacted: e.Data == nil} //nolint:staticcheck // SA1019: the writer's deprecated Redacted branch, held until its removal
+			entry := mattercore.AccessControlExtensionEntry{FabricIndex: e.FabricIndex, Data: []byte{0xAA}}
 			if e.Data != nil {
 				entry.Data = hexBytes(t, *e.Data)
 			}
 			v = append(v, entry)
 		}
-		if got := encodeValue(t, v); got != f.BytesHex {
+		if got := encodeScoped(t, v, 0x0001); got != f.BytesHex {
 			t.Fatalf("encoded %s\n  matter.js %s", got, f.BytesHex)
 		}
 	case "GroupTable":
@@ -283,7 +307,7 @@ func checkACLAttributeFixture(t *testing.T, f groupcastWireFixture) {
 	v := make([]mattercore.AccessControlEntryStruct, 0, len(fx))
 	for _, e := range fx {
 		if e.Privilege == nil {
-			v = append(v, mattercore.AccessControlEntryStruct{FabricIndex: e.FabricIndex, Redacted: true}) //nolint:staticcheck // SA1019: the writer's deprecated Redacted branch, held until its removal
+			v = append(v, mattercore.AccessControlEntryStruct{Privilege: 5, AuthMode: 2, Subjects: []uint64{1}, FabricIndex: e.FabricIndex})
 			continue
 		}
 		entry := mattercore.AccessControlEntryStruct{Privilege: *e.Privilege, AuthMode: e.AuthMode, FabricIndex: e.FabricIndex}
@@ -299,7 +323,7 @@ func checkACLAttributeFixture(t *testing.T, f groupcastWireFixture) {
 		}
 		v = append(v, entry)
 	}
-	if got := encodeValue(t, v); got != f.BytesHex {
+	if got := encodeScoped(t, v, 0x0000); got != f.BytesHex {
 		t.Fatalf("encoded %s\n  matter.js %s", got, f.BytesHex)
 	}
 }

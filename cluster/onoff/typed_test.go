@@ -84,8 +84,8 @@ func TestTypedOnOffServer(t *testing.T) {
 
 	em := &nopEmitter{}
 	srv.SetMatterEventEmitter(em)
-	if err := srv.Emit(1, 0x00, nil); !errors.Is(err, spec.ErrNotEmitted) || em.n != 0 {
-		t.Errorf("Emit: %v, emitted %d", err, em.n)
+	if err := srv.EmitEvent(0, nil); !errors.Is(err, spec.ErrNotEmitted) || em.n != 0 {
+		t.Errorf("EmitEvent: %v, emitted %d", err, em.n)
 	}
 
 	refusal := errors.New("not now")

@@ -1262,7 +1262,7 @@ func (b *Bridge) recordFailedAttempt(reason failedAttempt) {
 	if win != nil {
 		// EndCommissioning runs the window's restore closure synchronously, and
 		// every production restore closure re-attaches the configured PASE
-		// acceptor via AttachPaseHandler / AttachPaseHandlerProvider — each of
+		// acceptor via AttachPaseHandlerProvider — each of
 		// which calls resetPaseFailures(). Without this guard that reset
 		// clears the lockout we just engaged, so the refusal lives only
 		// microseconds and guessing continues at full rate with the backoff

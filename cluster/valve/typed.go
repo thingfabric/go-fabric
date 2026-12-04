@@ -35,12 +35,6 @@ func (*Server) SetAttributes(values map[uint32]any) error {
 // Handle implements [spec.CommandRegistrar] ([spec.SelfHeld.Handle]).
 func (s *Server) Handle(cmdID uint32, fn spec.CommandHandler) error { return s.held.Handle(cmdID, fn) }
 
-// Emit implements [spec.EventEmitting]: the host's ValveStateChanged or
-// ValveFault ([spec.Events.Emit]).
-func (s *Server) Emit(endpoint uint16, eventID uint32, data any) error {
-	return s.events.Emit(s.inst, endpoint, eventID, data)
-}
-
 // EmitEvent emits eventID on the endpoint the server is mounted on
 // ([spec.Events.EmitEvent]) — the call the typed Record<Event> makes.
 func (s *Server) EmitEvent(eventID uint32, data any) error {

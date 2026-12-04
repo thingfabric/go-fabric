@@ -418,10 +418,10 @@ func (s *DimensionServer) Handle(cmdID uint32, fn spec.CommandHandler) error {
 	return s.held.Handle(cmdID, fn)
 }
 
-// Emit implements [spec.EventEmitting]: ClosureDimension defines no
-// event, so every one is [spec.ErrNotEmitted].
-func (s *DimensionServer) Emit(endpoint uint16, eventID uint32, data any) error {
-	return s.events.Emit(s.Instance, endpoint, eventID, data)
+// EmitEvent implements [spec.EventEmitting]. ClosureDimension defines no event, so
+// every event is refused with [spec.ErrNotEmitted].
+func (s *DimensionServer) EmitEvent(eventID uint32, data any) error {
+	return s.events.EmitEvent(s.Instance, eventID, data)
 }
 
 // SetBeforeWrite implements [spec.BeforeWriteSetter] ([spec.WriteVeto]).

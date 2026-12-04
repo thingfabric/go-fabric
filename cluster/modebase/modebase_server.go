@@ -456,53 +456,6 @@ type Server struct {
 	current uint8
 }
 
-// Handle implements [spec.CommandRegistrar]: the host's handler of cmdID
-// replaces the server's own ChangeToMode on the command path
-// ([spec.SelfHeld.Handle]), and a handler registered on the deprecated
-// [Server.Hooks] field; it is mirrored into that field so that
-// [Server.Invoke] runs it as before, and nil hands the command back on
-// both.
-func (s *Server) Handle(cmdID uint32, fn spec.CommandHandler) error {
-	if err := s.SelfHeld.Handle(cmdID, fn); err != nil {
-		return err
-	}
-	return s.Hooks.Handle(cmdID, fn) //nolint:staticcheck // mirrored into the deprecated field
-}
-
-// Emit implements [spec.EventEmitting] ([spec.SelfHeld.Emit]); ModeBase
-// defines no event.
-func (s *Server) Emit(endpoint uint16, eventID uint32, data any) error {
-	return s.SelfHeld.Emit(endpoint, eventID, data)
-}
-
-// EmitEvent emits on the endpoint the server is mounted on
-// ([spec.SelfHeld.EmitEvent]).
-func (s *Server) EmitEvent(eventID uint32, data any) error {
-	return s.SelfHeld.EmitEvent(eventID, data)
-}
-
-// SetEndpoint implements [contract.EndpointReceiver] for the store and the
-// Hooks field ([Server.Hooks]).
-func (s *Server) SetEndpoint(endpoint uint16) {
-	s.SelfHeld.SetEndpoint(endpoint)
-	s.Hooks.SetEndpoint(endpoint) //nolint:staticcheck // mirrored into the deprecated field
-}
-
-// SetMatterEventEmitter implements [contract.EventReceiver] for the store
-// and the deprecated [Server.Hooks].
-func (s *Server) SetMatterEventEmitter(emitter contract.EventEmitter) {
-	s.SelfHeld.SetMatterEventEmitter(emitter)
-	s.Hooks.SetMatterEventEmitter(emitter) //nolint:staticcheck // mirrored into the deprecated field
-}
-
-// SetBeforeWrite implements [spec.BeforeWriteSetter]; the served
-// attributes are read-only, so no controller write reaches the veto. It
-// is mirrored into the deprecated [Server.Hooks] for [Server.CheckWrite].
-func (s *Server) SetBeforeWrite(fn func(ctx context.Context, attrID uint32, value any) error) {
-	s.SelfHeld.SetBeforeWrite(fn)
-	s.Hooks.SetBeforeWrite(fn) //nolint:staticcheck // mirrored into the deprecated field
-}
-
 // modeSource answers the store's reads from the server's own state.
 type modeSource struct{ s *Server }
 
@@ -589,7 +542,6 @@ func newServer(k kind, cfg Config) (*Server, error) {
 		return nil, fmt.Errorf("%w: %w", ErrUnknownFeature, err)
 	}
 	s.srv, s.inst, s.SelfHeld = srv, srv.Instance, spec.NewSelfHeld(srv)
-	s.Hooks.Init(srv.Instance) //nolint:staticcheck // the deprecated field, bound as before
 	// The mode servers' initialize: ModeUtils.assertMode(supportedModes,
 	// currentMode).
 	if !s.supports(cfg.CurrentMode) {
@@ -761,15 +713,10 @@ func (s *Server) MatterInvoke(ctx context.Context, cmdID uint32, fields any) (an
 }
 
 // changeToMode is the server's own ChangeToMode, which [spec.InvokeHeld]
-// runs when the host registered no handler with [Server.Handle]. A
-// handler registered on the deprecated [Server.Hooks] field answers
-// first, ahead of the request's decoding and outside cmd as before
-// decision 154 (decision 177); the request's model check is the endpoint
-// dispatcher's ([spec.AdmitRequest]).
+// runs when the host registered no handler with [spec.SelfHeld.Handle];
+// the request's model check is the endpoint dispatcher's
+// ([spec.AdmitRequest]).
 func (s *Server) changeToMode(ctx context.Context, fields any) (any, error) {
-	if resp, handled, err := s.Hooks.Invoke(ctx, CmdChangeToMode, fields); handled { //nolint:staticcheck // the deprecated field's handler, honoured for its window
-		return resp, err
-	}
 	newMode, ok := changeToModeRequest(fields)
 	if !ok {
 		return nil, statusError{im.StatusInvalidCommand, fmt.Sprintf("modebase: ChangeToMode fields %T", fields)}

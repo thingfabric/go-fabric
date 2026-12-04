@@ -104,8 +104,8 @@ func TestTypedFanServer(t *testing.T) {
 		t.Errorf("the veto saw %v", seen)
 	}
 
-	if err := s.Underlying().(*fan.Server).Emit(1, 0, nil); !errors.Is(err, spec.ErrNotEmitted) {
-		t.Errorf("Emit: %v, want ErrNotEmitted", err)
+	if err := s.Underlying().(*fan.Server).EmitEvent(0, nil); !errors.Is(err, spec.ErrNotEmitted) {
+		t.Errorf("EmitEvent: %v, want ErrNotEmitted", err)
 	}
 }
 

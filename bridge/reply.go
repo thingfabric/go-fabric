@@ -809,17 +809,10 @@ func defaultAttributeValueWriter(enc *tlv.Encoder, tag tlv.Tag, v im.AttributeVa
 		// surfaces as ACCESS_DENIED on every follow-up read and Apple
 		// tears the fabric down via RemoveFabric.
 		// The dispatcher withholds another fabric's fabric-sensitive
-		// fields from a request (im.MaskFabricScoped); an entry with the
-		// deprecated Redacted set is still written as its FabricIndex
-		// alone.
+		// fields from a request (im.MaskFabricScoped).
 		enc.StartArray(tag)
 		for _, e := range x {
 			enc.StartStruct(tlv.AnonymousTag())
-			if e.Redacted { //nolint:staticcheck // SA1019: the deprecated Redacted branch is honoured until its removal
-				enc.PutUint(tlv.ContextTag(254), uint64(e.FabricIndex))
-				_ = enc.EndContainer()
-				continue
-			}
 			encodeACLEntryFields(enc, e)
 			if e.AuxiliaryType != nil {
 				enc.PutUint(tlv.ContextTag(5), uint64(*e.AuxiliaryType))
@@ -830,16 +823,13 @@ func defaultAttributeValueWriter(enc *tlv.Encoder, tag tlv.Tag, v im.AttributeVa
 		_ = enc.EndContainer()
 	case []mattercore.AccessControlAuxiliaryEntryStruct:
 		// AccessControl.AuxiliaryAcl (0x0007): AccessControlEntryStruct
-		// with [5] AuxiliaryType. An entry with the deprecated Redacted
-		// set is written as its FabricIndex alone; the dispatcher scopes
-		// the fields (im.MaskFabricScoped).
+		// with [5] AuxiliaryType. The dispatcher scopes the fields
+		// (im.MaskFabricScoped).
 		enc.StartArray(tag)
 		for _, e := range x {
 			enc.StartStruct(tlv.AnonymousTag())
-			if !e.Redacted { //nolint:staticcheck // SA1019: the deprecated Redacted branch is honoured until its removal
-				encodeACLEntryFields(enc, e.Entry)
-				enc.PutUint(tlv.ContextTag(5), uint64(e.AuxiliaryType))
-			}
+			encodeACLEntryFields(enc, e.Entry)
+			enc.PutUint(tlv.ContextTag(5), uint64(e.AuxiliaryType))
 			enc.PutUint(tlv.ContextTag(254), uint64(e.Entry.FabricIndex))
 			_ = enc.EndContainer()
 		}
@@ -947,14 +937,11 @@ func defaultAttributeValueWriter(enc *tlv.Encoder, tag tlv.Tag, v im.AttributeVa
 		// without this case every read/subscribe of 0x001F:0x0001 fell
 		// through to `default:` and returned TLV null regardless of
 		// what AccessControl.MatterWrite had stored.
-		// An entry with the deprecated Redacted set is written without
-		// Data; the dispatcher scopes the fields (im.MaskFabricScoped).
+		// The dispatcher scopes the fields (im.MaskFabricScoped).
 		enc.StartArray(tag)
 		for _, e := range x {
 			enc.StartStruct(tlv.AnonymousTag())
-			if !e.Redacted { //nolint:staticcheck // SA1019: the deprecated Redacted branch is honoured until its removal
-				enc.PutOctets(tlv.ContextTag(1), e.Data)
-			}
+			enc.PutOctets(tlv.ContextTag(1), e.Data)
 			enc.PutUint(tlv.ContextTag(254), uint64(e.FabricIndex))
 			_ = enc.EndContainer()
 		}

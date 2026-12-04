@@ -33,17 +33,26 @@ func TestPASESessionWhoseFailSafeArmIsRefusedIsClosed(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// The rollback ends the PASE sessions (the bridge wires its PASE
-	// close here); this one names none, as a close whose list was taken
-	// before the new session existed.
-	gc.SetOnFailSafeRolledBack(func(context.Context) {}) //nolint:staticcheck // the deprecated close, kept for its window
+	// The rollback ends every PASE session (the bridge wires its PASE
+	// close here): this closer names each PASE session the manager holds,
+	// the new one included, and leaves the close itself to the node.
+	var sessions *operational.Manager
+	gc.SetFailSafeSessionCloser(func(context.Context) []uint16 {
+		var named []uint16
+		for _, s := range sessions.Sessions() {
+			if s.IsPASE {
+				named = append(named, s.SessionID)
+			}
+		}
+		return named
+	})
 	ctx := context.Background()
 	if err := gc.ArmFailSafeFor(ctx, 1, 0); err != nil {
 		t.Fatal(err)
 	}
 	clk.StepWall(2 * time.Second) // the fail-safe is due; its watcher has not run
 
-	sessions := operational.NewManager(testStore(t))
+	sessions = operational.NewManager(testStore(t))
 	vc, err := spake2.NewVerifierContext(passcode, salt, iterations)
 	if err != nil {
 		t.Fatal(err)

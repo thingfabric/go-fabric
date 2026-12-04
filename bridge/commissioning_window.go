@@ -706,7 +706,7 @@ func (w *CommissioningWindow) currentWindowLocked() wire.WindowStatusSnapshot {
 //
 // Opening a window arms no fail-safe (owner decision 47): the
 // commissioner's ArmFailSafe or the 60 s arm of its PASE session
-// (GeneralCommissioning.AutoArmOnPaseEstablished) does, as in matter.js.
+// (GeneralCommissioning.ArmOnPaseSession) does, as in matter.js.
 func (w *CommissioningWindow) OpenWindow(ctx context.Context, params wire.OpenWindowParams) error {
 	if err := w.openRefusedEarly(); err != nil {
 		return err

@@ -117,13 +117,15 @@ func TestEmitServedAndUnservedEvents(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// Without an emitter a served event is dropped without an error.
-	if err := srv.Emit(1, alarm.EventLowBattery, nil); err != nil {
-		t.Errorf("Emit without an emitter = %v", err)
+	// Without an emitter a served event is not emitted: the server is not
+	// in the topology.
+	if err := srv.EmitEvent(alarm.EventLowBattery, nil); !errors.Is(err, spec.ErrNotMounted) {
+		t.Errorf("EmitEvent without an emitter = %v, want ErrNotMounted", err)
 	}
 	rec := &recorder{}
 	srv.SetMatterEventEmitter(rec)
-	if err := srv.Emit(3, alarm.EventLowBattery, "data"); err != nil {
+	srv.SetEndpoint(3)
+	if err := srv.EmitEvent(alarm.EventLowBattery, "data"); err != nil {
 		t.Fatalf("Emit(LowBattery) = %v", err)
 	}
 	got := rec.take()
@@ -131,7 +133,7 @@ func TestEmitServedAndUnservedEvents(t *testing.T) {
 		t.Errorf("emitted %+v, want one LowBattery on endpoint 3", got)
 	}
 	// SmokeAlarm needs the SMOKE feature, which this server lacks.
-	if err := srv.Emit(3, alarm.EventSmokeAlarm, nil); !errors.Is(err, spec.ErrNotEmitted) {
+	if err := srv.EmitEvent(alarm.EventSmokeAlarm, nil); !errors.Is(err, spec.ErrNotEmitted) {
 		t.Errorf("Emit(SmokeAlarm) = %v, want ErrNotEmitted", err)
 	}
 	if got := rec.take(); len(got) != 0 {

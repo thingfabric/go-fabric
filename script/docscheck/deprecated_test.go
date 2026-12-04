@@ -176,8 +176,8 @@ var skippedDirs = map[string]bool{"internal": true, "script": true, "examples": 
 // the nested modules (ble/bluez, ble/esphome, wifi/wpasupplicant are below
 // the root and walked with it), outside internal/, script/, examples/,
 // testdata and hidden directories, and returns the deprecated exported
-// identifiers, sorted by name.
-func treeDeprecations(t *testing.T) []deprecatedIdent {
+// identifiers, sorted by name, and the number of files it parsed.
+func treeDeprecations(t *testing.T) ([]deprecatedIdent, int) {
 	t.Helper()
 	root, err := filepath.Abs(repoRoot)
 	if err != nil {
@@ -185,6 +185,7 @@ func treeDeprecations(t *testing.T) []deprecatedIdent {
 	}
 	fset := token.NewFileSet()
 	var out []deprecatedIdent
+	files := 0
 	err = filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
@@ -208,6 +209,7 @@ func treeDeprecations(t *testing.T) []deprecatedIdent {
 		if f.Name.Name == "main" {
 			return nil
 		}
+		files++
 		dir := filepath.ToSlash(filepath.Dir(rel))
 		out = append(out, deprecatedIn(fset, f, dir, rel)...)
 		return nil
@@ -216,7 +218,7 @@ func treeDeprecations(t *testing.T) []deprecatedIdent {
 		t.Fatal(err)
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].name < out[j].name })
-	return out
+	return out, files
 }
 
 // tableRow is one row of README's "Currently deprecated" table: the
@@ -328,21 +330,7 @@ func isGroupPattern(name string) bool {
 // table prints is resolved by this list only, never by a convention: a
 // name that is neither qualified nor listed here fails the test, and a
 // listed group whose count moved fails it too.
-var deprecatedGroups = map[string]int{
-	"cluster/spec/<cluster>.Feature":             39,  // the generated clusters without features
-	"cluster/spec/<cluster>.Server.Emit<Event>":  133, // script/clustergen's typed emit
-	"cluster/<package>.<Config>.DataVersion":     58,  // decision 165's host-owned trackers
-	"cluster/<package>.Server.MatterDataVersion": 3,
-	"controller/dcl.*":                           40, // the forwarders of the moved ledger client (decision 553)
-	"cluster/wire.Schedules*":                    12,
-	"cluster/wire.Color*":                        39,
-	"cluster/wire.FanControl*":                   2,
-	"cluster/wire.MatterEvent*":                  7,
-	"cluster/wire.OperationalState*":             6,
-	"cluster/wire.RvcOperationalState*":          2,
-	"cluster/wire.ThermostatSetpointMode*":       3,
-	"cluster/wire.WindowCoveringAttr*":           9,
-}
+var deprecatedGroups = map[string]int{}
 
 // releaseNotStated are the deprecated identifiers whose Deprecated:
 // paragraph names no "Removable in vX.Y.Z": their row's release is not
@@ -445,9 +433,9 @@ func checkDeprecatedTable(idents []deprecatedIdent, rows []tableRow, groups map[
 // marked an identifier and announced it in CHANGELOG.md, but whose row
 // nothing asked for.
 func TestReadmeDeprecatedTable(t *testing.T) {
-	idents := treeDeprecations(t)
-	if len(idents) < 100 {
-		t.Fatalf("only %d deprecated identifiers in the tree; the walk is broken", len(idents))
+	idents, files := treeDeprecations(t)
+	if files < 500 {
+		t.Fatalf("the walk parsed only %d files; the walk is broken", files)
 	}
 	raw, err := os.ReadFile(filepath.Join(repoRoot, "README.md"))
 	if err != nil {

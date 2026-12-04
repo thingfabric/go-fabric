@@ -294,10 +294,10 @@ func (e *EcosystemInformation) Handle(cmdID uint32, fn spec.CommandHandler) erro
 	return e.host.Register(e.Instance, cmdID, fn)
 }
 
-// Emit implements [spec.EventEmitting]. EcosystemInformation defines no
-// event, so every event is refused with [spec.ErrNotEmitted].
-func (e *EcosystemInformation) Emit(endpoint uint16, eventID uint32, data any) error {
-	return e.events.Emit(e.Instance, endpoint, eventID, data)
+// EmitEvent implements [spec.EventEmitting]. EcosystemInformation defines no event, so
+// every event is refused with [spec.ErrNotEmitted].
+func (e *EcosystemInformation) EmitEvent(eventID uint32, data any) error {
+	return e.events.EmitEvent(e.Instance, eventID, data)
 }
 
 // SetMatterEventEmitter implements [contract.EventReceiver].

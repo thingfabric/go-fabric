@@ -547,13 +547,6 @@ func (s *ThermostatServer) Handle(cmdID uint32, fn spec.CommandHandler) error {
 	return s.host.Register(s.inst, cmdID, fn)
 }
 
-// Emit implements [spec.EventEmitting]: an event of the selection's
-// EventList ([spec.ErrNotEmitted] otherwise — with the Events feature
-// TEVT the list holds the TEVT events of the selection, events.go).
-func (s *ThermostatServer) Emit(endpoint uint16, eventID uint32, data any) error {
-	return s.events.Emit(s.inst, endpoint, eventID, data)
-}
-
 // EmitEvent emits eventID on the endpoint the server is mounted on
 // ([spec.Events.EmitEvent]) — the call the typed Record<Event> makes.
 func (s *ThermostatServer) EmitEvent(eventID uint32, data any) error {
