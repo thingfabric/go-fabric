@@ -99,7 +99,7 @@ func (s *ControlServer) SetAttributes(values map[uint32]any) error {
 		}
 	}
 	// One set, one commit (F-db91886c-10).
-	return s.AttributeChanges.Commit(func() error {
+	return s.Commit(func() error {
 		if setPos {
 			cur.position, cur.setPosition = pos, true
 			s.setCurrent(cur)

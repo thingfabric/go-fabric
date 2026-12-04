@@ -76,7 +76,7 @@ func (s *DimensionServer) SetAttributes(values map[uint32]any) error {
 		}
 	}
 	// One set, one commit (F-db91886c-10).
-	return s.AttributeChanges.Commit(func() error {
+	return s.Commit(func() error {
 		for _, fn := range apply {
 			if err := fn(); err != nil {
 				return err

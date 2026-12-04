@@ -89,7 +89,7 @@ func (s *Server) SetAttributes(values map[uint32]any) error {
 		return err
 	}
 	// One set, one commit (F-db91886c-10).
-	return s.AttributeChanges.Commit(func() error {
+	return s.Commit(func() error {
 		if setPhases {
 			if !setCur {
 				cur = s.phase()

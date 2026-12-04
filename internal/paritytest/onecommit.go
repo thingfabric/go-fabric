@@ -24,7 +24,7 @@ type OneCommitSetter interface {
 
 // SetIsOneCommit is the guard behind F-db91886c-10: one host set is one
 // commit. It sets values — at least two attributes — on srv in one
-// SetAttributes and fails t unless srv is of type name (as %T prints it),
+// SetAttributes and fails tb unless srv is of type name (as %T prints it),
 // the set is accepted, every attribute of values reads differently after
 // it than before (the premise: the set changes each of them), and the
 // change listeners heard exactly one [contract.Change], naming every
@@ -35,13 +35,13 @@ type OneCommitSetter interface {
 // The coverage test in this package holds every SetAttributes of a
 // cluster server under cluster/ to a call of this function naming its
 // type, or to an entry that says why the measurement is not performable.
-func SetIsOneCommit(t testing.TB, name string, srv OneCommitSetter, values map[uint32]any) {
-	t.Helper()
+func SetIsOneCommit(tb testing.TB, name string, srv OneCommitSetter, values map[uint32]any) {
+	tb.Helper()
 	if got := fmt.Sprintf("%T", srv); got != name {
-		t.Fatalf("SetIsOneCommit: the server is %s, the call names %s", got, name)
+		tb.Fatalf("SetIsOneCommit: the server is %s, the call names %s", got, name)
 	}
 	if len(values) < 2 {
-		t.Fatalf("%s: SetIsOneCommit needs a set of two attributes or more, got %d", name, len(values))
+		tb.Fatalf("%s: SetIsOneCommit needs a set of two attributes or more, got %d", name, len(values))
 	}
 	ids := slices.Sorted(func(yield func(uint32) bool) {
 		for id := range values {
@@ -68,19 +68,19 @@ func SetIsOneCommit(t testing.TB, name string, srv OneCommitSetter, values map[u
 	mu.Lock()
 	defer mu.Unlock()
 	if err != nil {
-		t.Fatalf("%s: SetAttributes(%v): %v", name, values, err)
+		tb.Fatalf("%s: SetAttributes(%v): %v", name, values, err)
 	}
 	for _, id := range ids {
 		if after, _ := srv.MatterRead(id); reflect.DeepEqual(after, before[id]) {
-			t.Fatalf("%s: attribute 0x%04X reads %v before and after the set: the set does not change it", name, id, after)
+			tb.Fatalf("%s: attribute 0x%04X reads %v before and after the set: the set does not change it", name, id, after)
 		}
 	}
 	if len(changes) != 1 {
-		t.Fatalf("%s: one SetAttributes of %04X fired OnAttributeChange %d times (%v), want 1", name, ids, len(changes), changes)
+		tb.Fatalf("%s: one SetAttributes of %04X fired OnAttributeChange %d times (%v), want 1", name, ids, len(changes), changes)
 	}
 	for _, id := range ids {
 		if !slices.Contains(changes[0].Attributes, id) {
-			t.Errorf("%s: the one Change %v does not name attribute 0x%04X", name, changes[0].Attributes, id)
+			tb.Errorf("%s: the one Change %v does not name attribute 0x%04X", name, changes[0].Attributes, id)
 		}
 	}
 }

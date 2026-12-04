@@ -68,7 +68,7 @@ func (s *Server) SetAttributes(values map[uint32]any) error {
 		set[id] = true
 	}
 	// One set, one commit (F-db91886c-10).
-	return s.AttributeChanges.Commit(func() error {
+	return s.Commit(func() error {
 		if err := s.setState(set, areas, mapList, selected, current, progress); err != nil {
 			return err
 		}

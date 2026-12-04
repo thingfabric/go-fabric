@@ -29,10 +29,11 @@ func TestSetAttributesIsOneCommit(t *testing.T) {
 		srv    func(t *testing.T) paritytest.OneCommitSetter
 		values map[uint32]any
 	}{
-		{"*media.AppBasicServer", func(t *testing.T) paritytest.OneCommitSetter { return newApp(t) }, map[uint32]any{
+		{"*media.AppBasicServer", func(t *testing.T) paritytest.OneCommitSetter { t.Helper(); return newApp(t) }, map[uint32]any{
 			basicdef.AttrVendorName: "Other", basicdef.AttrApplicationName: "Other App",
 		}},
 		{"*media.AppLauncherServer", func(t *testing.T) paritytest.OneCommitSetter {
+			t.Helper()
 			return mustSetter(t)(media.NewAppLauncher(media.AppLauncherConfig{
 				Port: &platform{app: newApp(t)}, Features: launcherdef.FeatureApplicationPlatform,
 				Attributes: []uint32{launcherdef.AttrCurrentApp}, Initial: media.AppLauncherState{CatalogList: []uint16{123, 456}},
@@ -42,12 +43,14 @@ func TestSetAttributesIsOneCommit(t *testing.T) {
 			launcherdef.AttrCurrentApp:  launcherdef.ApplicationEPStruct{Application: launcherdef.ApplicationStruct{CatalogVendorId: 123, ApplicationId: "exampleid"}},
 		}},
 		{"*media.ChannelsServer", func(t *testing.T) paritytest.OneCommitSetter {
+			t.Helper()
 			return mustSetter(t)(media.NewChannels(media.ChannelsConfig{Port: &tuner{}, Features: 0xF, Attributes: []uint32{channeldef.AttrCurrentChannel}}))
 		}, map[uint32]any{
 			channeldef.AttrChannelList:    []channeldef.ChannelInfoStruct{{MajorNumber: 1}},
 			channeldef.AttrCurrentChannel: channeldef.ChannelInfoStruct{MajorNumber: 1},
 		}},
 		{"*media.ContentControlServer", func(t *testing.T) paritytest.OneCommitSetter {
+			t.Helper()
 			return mustSetter(t)(media.NewContentControl(media.ContentControlConfig{
 				Port: &parental{pin: "123456"}, Features: allContentControl,
 				Initial: media.ContentControlState{
@@ -57,30 +60,34 @@ func TestSetAttributesIsOneCommit(t *testing.T) {
 			}))
 		}, map[uint32]any{ccdef.AttrEnabled: true, ccdef.AttrBlockUnrated: true}},
 		{"*media.ContentLauncherServer", func(t *testing.T) paritytest.OneCommitSetter {
+			t.Helper()
 			return mustSetter(t)(media.NewContentLauncher(media.ContentLauncherConfig{Port: &launcher{}, Features: 0x1F}))
 		}, map[uint32]any{
 			launchdef.AttrAcceptHeader: []string{"text/html"}, launchdef.AttrSupportedStreamingProtocols: launchdef.SupportedProtocolsDash,
 		}},
 		{"*media.InputsServer", func(t *testing.T) paritytest.OneCommitSetter {
+			t.Helper()
 			return mustSetter(t)(media.NewInputs(media.InputsConfig{Port: &inputs{}, Features: 1, Initial: media.InputState{InputList: []inputdef.InputInfoStruct{}}}))
 		}, map[uint32]any{
 			inputdef.AttrInputList:    []inputdef.InputInfoStruct{{Index: 1, InputType: inputdef.InputTypeHdmi, Name: "HDMI"}},
 			inputdef.AttrCurrentInput: uint8(1),
 		}},
 		{"*media.OutputsServer", func(t *testing.T) paritytest.OneCommitSetter {
+			t.Helper()
 			return mustSetter(t)(media.NewOutputs(media.OutputsConfig{Port: &outputs{}, Features: 1, Initial: media.OutputState{OutputList: hdmiOutputs()}}))
 		}, map[uint32]any{
 			outputdef.AttrOutputList:    []outputdef.OutputInfoStruct{{Index: 1, OutputType: outputdef.OutputTypeHdmi, Name: "TV"}},
 			outputdef.AttrCurrentOutput: uint8(1),
 		}},
-		{"*media.PlaybackServer", func(t *testing.T) paritytest.OneCommitSetter { p, _ := newPlayer(t); return p }, map[uint32]any{
+		{"*media.PlaybackServer", func(t *testing.T) paritytest.OneCommitSetter { t.Helper(); p, _ := newPlayer(t); return p }, map[uint32]any{
 			mpdef.AttrCurrentState: mpdef.PlaybackStatePlaying, mpdef.AttrPlaybackSpeed: float32(1),
 		}},
-		{"*media.TargetsServer", func(t *testing.T) paritytest.OneCommitSetter { return newTargets(t) }, map[uint32]any{
+		{"*media.TargetsServer", func(t *testing.T) paritytest.OneCommitSetter { t.Helper(); return newTargets(t) }, map[uint32]any{
 			targetdef.AttrTargetList:    []targetdef.TargetInfoStruct{{Identifier: 1, Name: "home"}},
 			targetdef.AttrCurrentTarget: uint8(1),
 		}},
 		{"*media.WakeOnLanServer", func(t *testing.T) paritytest.OneCommitSetter {
+			t.Helper()
 			return mustSetter(t)(media.NewWakeOnLan(media.WakeOnLanConfig{
 				Attributes: []uint32{woldef.AttrMacAddress, woldef.AttrLinkLocalAddress},
 				Initial:    media.WakeOnLanState{MacAddress: "02005E102001", LinkLocalAddress: []byte{0xfe, 0x80, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1}},
