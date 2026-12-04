@@ -107,11 +107,10 @@ func redactionSites(fset *token.FileSet, rel string, f *ast.File) []string {
 // scanRedactions walks the module's non-test, non-generated Go files —
 // outside script, docs and notes — and returns what (a) finds and the
 // number of files it parsed.
-func scanRedactions(root string) ([]string, int, error) {
+func scanRedactions(root string) (sites []string, files int, err error) {
 	var out []string
-	files := 0
 	fset := token.NewFileSet()
-	err := filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
+	err = filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}

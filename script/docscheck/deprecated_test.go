@@ -177,7 +177,7 @@ var skippedDirs = map[string]bool{"internal": true, "script": true, "examples": 
 // the root and walked with it), outside internal/, script/, examples/,
 // testdata and hidden directories, and returns the deprecated exported
 // identifiers, sorted by name, and the number of files it parsed.
-func treeDeprecations(t *testing.T) ([]deprecatedIdent, int) {
+func treeDeprecations(t *testing.T) (idents []deprecatedIdent, files int) {
 	t.Helper()
 	root, err := filepath.Abs(repoRoot)
 	if err != nil {
@@ -185,7 +185,6 @@ func treeDeprecations(t *testing.T) ([]deprecatedIdent, int) {
 	}
 	fset := token.NewFileSet()
 	var out []deprecatedIdent
-	files := 0
 	err = filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err

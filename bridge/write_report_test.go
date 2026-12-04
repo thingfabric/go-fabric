@@ -584,20 +584,17 @@ func TestWrittenAttributeIsNotReportedBeforeTheWriteAdvances(t *testing.T) {
 	})
 }
 
-// reportViewHidden shadows the embedded server's OnAttributeReport in
-// [noReportViewServer] with a method of another signature, so the wrapper
-// is a server with a change view and no report view.
-type reportViewHidden struct{}
-
-func (reportViewHidden) OnAttributeReport() {}
-
 // noReportViewServer is a generated server seen without its report view
 // ([contract.AttributeReportNotifier]): its changes, a write's own
 // included, reach the bridge through OnAttributeChange alone.
 type noReportViewServer struct {
 	*spec.Server
-	reportViewHidden
 }
+
+// OnAttributeReport shadows the embedded server's with a method of another
+// signature, so the wrapper is a server with a change view and no report
+// view.
+func (noReportViewServer) OnAttributeReport() {}
 
 // TestWrittenAttributeOfAServerWithoutReportViewWaitsForTheAdvance
 // (F-db021da0-59): the sibling of
