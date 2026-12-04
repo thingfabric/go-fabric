@@ -284,7 +284,7 @@ const citecheckDriftRatchet = 406
 // citation moves to the pin: 3291. Issue 668: node/reserve.go's Endpoint.ts
 // citations move from b25ed960 to the pin: 3289.
 // Issue 682 removes the deprecated surface and the citations on it: 3275.
-const citecheckOffPinRatchet = 3237
+const citecheckOffPinRatchet = 3227
 
 // offPinRowRE reads the off-pin row of summary.md.
 var offPinRowRE = regexp.MustCompile(`(?m)^\| ` + regexp.QuoteMeta(offPinRow) + ` \| (\d+) \|$`)

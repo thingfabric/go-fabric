@@ -1179,7 +1179,7 @@
   },
   {
     "file": "cluster/attribute_changes.go",
-    "line": 167,
+    "line": 266,
     "citation": "Datasource.ts:679-688",
     "resolved": "packages/node/src/behavior/state/managed/Datasource.ts",
     "identifier": "advanceVersionFor",
@@ -1853,7 +1853,7 @@
   },
   {
     "file": "cluster/thermo/thermostat_typed.go",
-    "line": 349,
+    "line": 352,
     "citation": "ThermostatServer.ts:2296-2307",
     "resolved": "packages/node/src/behaviors/thermostat/ThermostatServer.ts",
     "at": "b25ed960",
