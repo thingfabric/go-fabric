@@ -10,6 +10,10 @@ pseudo-version of `main`.
 
 ## [Unreleased]
 
+## [0.34.0] — 2026-12-05
+
+After v0.33.0, and breaking (#688, #691, #696): every deprecated identifier is removed, by the policy of no deprecation window before v1.0.0 (#684); the server runtime of `cluster/spec` moves to `cluster/specserver` ([ADR 0033](docs/adr/0033-cluster-spec-split-vocabulary-and-server-runtime.md), #691); the servers drop their data-version trackers. New: `controller.ValidatePasscode` (#681), `specjson` lookup by ids, `CommissionOptions.CommissionTimeout` and `topology.Service.Snapshot` (#677), the `secure/mattercert` serial helpers. #699 ends a CASE record with its handshake, writes certificate serials with their DER sign byte, makes `Aggregator.Batch` linear and a host's `SetAttributes` one commit. Each removal names its migration below.
+
 ### Added
 
 - `controller`: `ValidatePasscode(passcode)` refuses a setup passcode `PairDiscovered` would refuse, with the same error (`ErrConfiguration`, without the value), so a host refuses a request's passcode before its discovery, as it refuses a pairing code with `ParsePairingCode` (issue 679). The rule is `setup.IsValidPasscode`'s, and `PairDiscovered` now calls it.
@@ -7482,7 +7486,8 @@ consumer of an older pseudo-version should read.
   earlier than it was. Both fields are gone; the commit holding the file is
   its provenance.
 
-[Unreleased]: https://github.com/thingfabric/go-fabric/compare/v0.33.0...HEAD
+[Unreleased]: https://github.com/thingfabric/go-fabric/compare/v0.34.0...HEAD
+[0.34.0]: https://github.com/thingfabric/go-fabric/compare/v0.33.0...v0.34.0
 [0.33.0]: https://github.com/thingfabric/go-fabric/compare/v0.32.0...v0.33.0
 [0.32.0]: https://github.com/thingfabric/go-fabric/compare/v0.31.0...v0.32.0
 [0.31.0]: https://github.com/thingfabric/go-fabric/compare/v0.30.0...v0.31.0
