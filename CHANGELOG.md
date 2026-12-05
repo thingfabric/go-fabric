@@ -10,6 +10,10 @@ pseudo-version of `main`.
 
 ## [Unreleased]
 
+### Changed
+
+- `ble/bluez`, `ble/esphome`, `wifi/wpasupplicant`: the nested modules require go-fabric `v0.34.0` (was `v0.30.0`), which removes identifiers `v0.30.0` still carried, and are tagged `ble/bluez/v0.34.0`, `ble/esphome/v0.34.0` and `wifi/wpasupplicant/v0.34.0` at this commit; `examples/ble-wifi-light` requires the three at `v0.34.0`. Their own code changed since `v0.30.0` only in one `ble/bluez` comment (#688); `make apidiff` reports no incompatible change in them against their `v0.30.0` tags. The root `go.mod` and `go.sum` did not change between `v0.30.0` and `v0.34.0`.
+
 ## [0.34.0] — 2026-12-05
 
 After v0.33.0, and breaking (#688, #691, #696): every deprecated identifier is removed, by the policy of no deprecation window before v1.0.0 (#684); the server runtime of `cluster/spec` moves to `cluster/specserver` ([ADR 0033](docs/adr/0033-cluster-spec-split-vocabulary-and-server-runtime.md), #691); the servers drop their data-version trackers. New: `controller.ValidatePasscode` (#681), `specjson` lookup by ids, `CommissionOptions.CommissionTimeout` and `topology.Service.Snapshot` (#677), the `secure/mattercert` serial helpers. #699 ends a CASE record with its handshake, writes certificate serials with their DER sign byte, makes `Aggregator.Batch` linear and a host's `SetAttributes` one commit. Each removal names its migration below.
