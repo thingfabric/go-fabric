@@ -130,7 +130,7 @@ and test support (`paritytest`, `chipdm`, the chip-tool suite `chiptool`). Nothi
 else may be changed as if it were.
 
 Depend freely on `bdx/`, `binding/`, `bootid/`, `bridge/`, `client/…`, `clock/`, `cluster/…`,
-`contract/`, `controller/…`, `dcl/`, `device/`, `diag/`, `diagevent/`,
+`contract/`, `controller/…`, `datatype/`, `dcl/`, `device/`, `diag/`, `diagevent/`,
 `eligibility/`, `endpoint/` (including `endpoint/sqlitestore`), `groups/`,
 `icd/`, `im/`, `im/subscription`, `logring/`, `mdns/`, `node/`,
 `parity/`, `schema/`, `secure/…`, `store/`, `surface/`, `thread/`, `tlv/` and `transport/…`. The

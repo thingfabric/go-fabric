@@ -10,6 +10,10 @@ pseudo-version of `main`.
 
 ## [Unreleased]
 
+### Added
+
+- `datatype`: a new leaf package with the Matter identifier types — `ClusterID`, `AttributeID`, `CommandID`, `EventID` (`uint32`), `EndpointNumber` (`uint16`), `FabricIndex` (`uint8`), `NodeID` (`uint64`), `DeviceTypeID` (`uint32`), `VendorID`, `GroupID` (`uint16`), `FabricID`, `EventNumber` (`uint64`) and `DataVersion` (`uint32`) — named and sized as matter.js's `packages/types/src/datatype`, with the special values matter.js names (`NoFabric`, `UnspecifiedNodeID`, `NoGroupID`, `AllNodesGroupID`, `AllNonICDNodesGroupID`, `NoFabricID`, the operational node-id bounds) and the predicates it checks (`EndpointNumber.IsValid`, `FabricIndex.IsValid`, `NodeID.IsOperational`, `VendorID.IsValid`/`IsOperational`, `GroupID.IsApplication`). A conversion does not check, as matter.js does not check on decode. `script/archcheck/layers.json` gains `only` rules: `datatype` imports nothing from the repository, `contract` only `datatype`.
+
 ### Changed
 
 - `ble/bluez`, `ble/esphome`, `wifi/wpasupplicant`: the nested modules require go-fabric `v0.34.0` (was `v0.30.0`), which removes identifiers `v0.30.0` still carried, and are tagged `ble/bluez/v0.34.0`, `ble/esphome/v0.34.0` and `wifi/wpasupplicant/v0.34.0` at this commit; `examples/ble-wifi-light` requires the three at `v0.34.0`. Their own code changed since `v0.30.0` only in one `ble/bluez` comment (#688); `make apidiff` reports no incompatible change in them against their `v0.30.0` tags. The root `go.mod` and `go.sum` did not change between `v0.30.0` and `v0.34.0`.

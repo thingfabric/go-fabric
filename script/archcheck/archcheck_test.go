@@ -55,10 +55,21 @@ type forbiddenExcept struct {
 	Reason  string `json:"reason"`
 }
 
+// only is a rule stricter than any layer: Package (an exact module-relative
+// path) imports from the repository nothing but the packages May names —
+// none for a leaf. The standard library is outside the repository and not
+// judged.
+type only struct {
+	Package string   `json:"package"`
+	May     []string `json:"may"`
+	Reason  string   `json:"reason"`
+}
+
 type rules struct {
 	Layers     []layerDef  `json:"layers"`
 	Exceptions []exception `json:"exceptions"`
 	Forbidden  []forbidden `json:"forbidden"`
+	Only       []only      `json:"only"`
 }
 
 // matchesAny reports whether path matches one of patterns.
@@ -175,6 +186,13 @@ func check(r rules, graph map[string][]string) []string {
 			}
 		}
 	}
+	for _, o := range r.Only {
+		for _, to := range graph[o.Package] {
+			if !slices.Contains(o.May, to) {
+				out = append(out, fmt.Sprintf("only: %s -> %s, but %s may import only %q from the repository (%s)", o.Package, to, o.Package, o.May, o.Reason))
+			}
+		}
+	}
 	for _, f := range r.Forbidden {
 		for _, e := range f.Except {
 			if !usedExcept[[2]string{f.Reason, e.Package}] {
@@ -263,6 +281,11 @@ func loadRules(t *testing.T) rules {
 			if !matchesAny(f.From, e.Package) {
 				t.Fatalf("layers.json: forbidden exception %s matches none of the rule's from-patterns %q", e.Package, f.From)
 			}
+		}
+	}
+	for _, o := range r.Only {
+		if o.Package == "" || strings.HasSuffix(o.Package, "/...") || strings.TrimSpace(o.Reason) == "" {
+			t.Fatalf("layers.json: only rule %+v needs an exact package and a reason", o)
 		}
 	}
 	return r
@@ -357,6 +380,27 @@ func TestLayering(t *testing.T) {
 	r := loadRules(t)
 	if v := check(r, moduleGraph(t)); len(v) > 0 {
 		t.Errorf("%d layering violation(s):\n%s", len(v), strings.Join(v, "\n"))
+	}
+}
+
+// TestCheckReportsOnly is the fixture of the only rule: a leaf that imports
+// anything from the repository, and a package that imports beyond its list,
+// are reported; what the list names is not.
+func TestCheckReportsOnly(t *testing.T) {
+	r := rules{
+		Layers: []layerDef{{Name: "low", Packages: []string{"leaf", "port", "other"}}},
+		Only: []only{
+			{Package: "leaf", Reason: "r"},
+			{Package: "port", May: []string{"leaf"}, Reason: "r"},
+		},
+	}
+	got := check(r, map[string][]string{"leaf": {"other"}, "port": {"leaf", "other"}, "other": nil})
+	want := []string{
+		`only: leaf -> other, but leaf may import only [] from the repository (r)`,
+		`only: port -> other, but port may import only ["leaf"] from the repository (r)`,
+	}
+	if strings.Join(got, "\n") != strings.Join(want, "\n") {
+		t.Errorf("check = %q, want %q", got, want)
 	}
 }
 

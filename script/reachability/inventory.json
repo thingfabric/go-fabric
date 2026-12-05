@@ -1,7 +1,7 @@
 {
   "root_set": "test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)",
-  "entry_points": 11090,
-  "initializers": 378,
+  "entry_points": 11096,
+  "initializers": 379,
   "entry_packages": [
     ".",
     "bdx",
@@ -207,6 +207,7 @@
     "controller/dcl/snapshot",
     "controller/softwareupdate",
     "controller/topology",
+    "datatype",
     "dcl",
     "device",
     "diag",
@@ -302,9 +303,9 @@
     "transport/udp"
   ],
   "summary": {
-    "total_exported": 28468,
-    "reachable": 22029,
-    "whitelisted": 6419,
+    "total_exported": 28500,
+    "reachable": 22056,
+    "whitelisted": 6424,
     "unreachable": 20
   },
   "by_package": [
@@ -28629,6 +28630,41 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/topology/build_internal_test.go",
       "line": 445
+    },
+    {
+      "package": "datatype",
+      "identifier": "TestConversionDoesNotCheck",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "datatype/datatype_test.go",
+      "line": 26
+    },
+    {
+      "package": "datatype",
+      "identifier": "TestDatatypeBoundsParityMatterJS",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "datatype/datatype_parity_matterjs_test.go",
+      "line": 69
+    },
+    {
+      "package": "datatype",
+      "identifier": "TestDatatypeImportsNothing",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "datatype/datatype_test.go",
+      "line": 13
+    },
+    {
+      "package": "datatype",
+      "identifier": "TestDatatypeSpecialValuesParityMatterJS",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "datatype/datatype_parity_matterjs_test.go",
+      "line": 45
+    },
+    {
+      "package": "datatype",
+      "identifier": "TestDatatypeWidthParityMatterJS",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "datatype/datatype_parity_matterjs_test.go",
+      "line": 15
     },
     {
       "package": "dcl",
