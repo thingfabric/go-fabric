@@ -23,3 +23,24 @@ implementiert, Fable liest Referenz-/Sicherheitspfade, Opus-Review. ADRs neu/ge�
 
 Offen vor Start: Konsumenten-Grep (vier Repos, Commit je Repo) für die Migrationsnotizen;
 Reihenfolge innerhalb von A beginnt mit den ID-Typen (alle späteren Signaturen bauen darauf).
+
+## PR A — Entscheidungen vor der Umsetzung (Owner, 2026-12-05, Wizard)
+
+Fable-Faktennotizen: `notes/review/fact-typed-ids.md`, `notes/review/fact-e6.md` (Stichproben der
+tragenden Zeilen am Pin `db91886c` / chip `6170af84` vom Koordinator nachgelesen).
+
+- **A1 Umfang:** 13 Typen — `ClusterID`, `AttributeID`, `CommandID`, `EventID` (uint32),
+  `EndpointNumber` (uint16), `FabricIndex` (uint8), `NodeID` (uint64), `DeviceTypeID` (uint32;
+  heute uint16 in `schema/devicetypes.go:15`, verbreitert), `VendorID`, `GroupID` (uint16),
+  `FabricID`, `EventNumber` (uint64), `DataVersion` (uint32). Namen = matter.js mit Go-Initialismus.
+  Nicht in A: SubjectID, CaseAuthenticatedTag, FieldID, EntryIndex, GlobalFabricId.
+  Sonderwerte nur, wo matter.js sie führt (fact-typed-ids.md); keine chip-`kInvalid*`.
+- **A2 Ort:** neues Blattpaket `datatype/` ohne Importe (matter.js `packages/types/src/datatype`);
+  `contract` darf es importieren (archcheck: contract = stdlib + datatype), `schema` ebenso.
+- **A3 E6:** `im.AttributeValueWriter` gibt `error` zurück (kehrt Entscheidung 695 um); der
+  unbekannte Typ und nicht leeres `[]any` scheitern → AttributeStatusIB `Failure`; die drei
+  direkten Aufrufer `im/read.go:512`, `im/event_report.go:286`, `im/client.go:204` ziehen mit.
+  Neuer `by_design`-Eintrag; die Begründung zu 701 wird korrigiert (Zeitpunkt der Kodierung,
+  nicht fehlender Antwortpfad — Event-Reads haben EventStatusIB).
+- Nebenbefund für das Register: Admin-CAT-Identifier 0xfffd (matter.js
+  `CaseAuthenticatedTag.ts:56`) vs. 0xFFFF (chip `CASEAuthTag.h:35`) — nicht Teil von A.
