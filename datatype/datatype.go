@@ -86,9 +86,10 @@ type VendorID uint16
 // it constructs a VendorId (packages/types/src/datatype/VendorId.ts:22).
 func (v VendorID) IsValid() bool { return v <= 0xfff4 }
 
-// IsOperational reports whether v is not 0. Mirrors matter.js
-// packages/types/src/datatype/VendorId.ts:44 (isOperational).
-func (v VendorID) IsOperational() bool { return v != 0 }
+// IsOperational reports whether v is a valid vendor id other than 0.
+// Mirrors matter.js packages/types/src/datatype/VendorId.ts:44
+// (isOperational).
+func (v VendorID) IsOperational() bool { return v != 0 && v.IsValid() }
 
 // GroupID identifies a group. Mirrors matter.js
 // packages/types/src/datatype/GroupId.ts:25 (GroupId), encoded as TlvUInt16

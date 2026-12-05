@@ -94,6 +94,8 @@ func TestDatatypeBoundsParityMatterJS(t *testing.T) {
 		// packages/types/src/datatype/VendorId.ts:44: not 0.
 		{"VendorID(0).IsOperational", VendorID(0).IsOperational(), false},
 		{"VendorID(1).IsOperational", VendorID(1).IsOperational(), true},
+		{"VendorID(0xFFF4).IsOperational", VendorID(0xFFF4).IsOperational(), true},
+		{"VendorID(0xFFF5).IsOperational", VendorID(0xFFF5).IsOperational(), false},
 		// packages/types/src/datatype/GroupId.ts:50-51: 0x0001–0xfeff.
 		{"GroupID(0).IsApplication", GroupID(0).IsApplication(), false},
 		{"GroupID(1).IsApplication", GroupID(1).IsApplication(), true},
