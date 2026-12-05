@@ -10,6 +10,7 @@ import (
 
 	channeldef "thingfabric.dev/go-fabric/cluster/spec/channel"
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // errTunerRefused is the refusal of cloneChannels.
@@ -44,7 +45,7 @@ func TestRefusedCommandLeavesTheCommittedState(t *testing.T) {
 	s, err := NewChannels(ChannelsConfig{
 		Port:       cloneChannels{},
 		Features:   channeldef.FeatureChannelList,
-		Attributes: []uint32{channeldef.AttrCurrentChannel},
+		Attributes: []datatype.AttributeID{channeldef.AttrCurrentChannel},
 		Initial: ChannelState{
 			ChannelList:    []channeldef.ChannelInfoStruct{{MajorNumber: 1, Name: &name}},
 			CurrentChannel: &channeldef.ChannelInfoStruct{MajorNumber: 1},

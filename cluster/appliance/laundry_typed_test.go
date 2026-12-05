@@ -13,6 +13,7 @@ import (
 	lwc "thingfabric.dev/go-fabric/cluster/spec/laundrywashercontrols"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 func ptrTo[T any](v T) *T { return &v }
@@ -53,7 +54,7 @@ func TestTypedLaundryWasherControls(t *testing.T) {
 		t.Errorf("an event the cluster does not define: %v", err)
 	}
 	refusal := errors.New("not now")
-	if err := s.OnWrite(func(context.Context, lwc.State, uint32) error { return refusal }); err != nil {
+	if err := s.OnWrite(func(context.Context, lwc.State, datatype.AttributeID) error { return refusal }); err != nil {
 		t.Fatal(err)
 	}
 	if err := srv.MatterWrite(context.Background(), lwc.AttrSpinSpeedCurrent, uint64(0)); !errors.Is(err, refusal) {

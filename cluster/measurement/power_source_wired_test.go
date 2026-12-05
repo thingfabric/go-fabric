@@ -11,6 +11,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/measurement"
 	psdef "thingfabric.dev/go-fabric/cluster/spec/powersource"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // mainsSource is a mains-powered device's power source: it states the
@@ -68,7 +69,7 @@ func TestPowerSourceProjectionWired(t *testing.T) {
 		if v, ok := s.MatterRead(psdef.AttrBatChargeLevel); ok {
 			t.Errorf("BatChargeLevel reads %v on a wired source", v)
 		}
-		if v, _ := s.MatterRead(psdef.AttrEndpointList); !slices.Equal(v.([]uint16), []uint16{7}) {
+		if v, _ := s.MatterRead(psdef.AttrEndpointList); !slices.Equal(v.([]datatype.EndpointNumber), []datatype.EndpointNumber{7}) {
 			t.Errorf("EndpointList %v, want [7]", v)
 		}
 	}

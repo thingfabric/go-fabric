@@ -13,6 +13,7 @@ import (
 	"sync"
 	"time"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/changetx"
 	"thingfabric.dev/go-fabric/internal/deepcopy"
 	"thingfabric.dev/go-fabric/internal/specseam"
@@ -184,7 +185,7 @@ func (st acState) clone() acState {
 
 // event is an event a mutation emits once it is committed.
 type event struct {
-	id   uint32
+	id   datatype.EventID
 	data any
 }
 
@@ -204,7 +205,7 @@ type AmbientContext struct {
 
 	// mu guards endpoint, st, timer and gen.
 	mu       sync.Mutex
-	endpoint uint16
+	endpoint datatype.EndpointNumber
 	st       acState
 	timer    clock.Timer
 	gen      uint64
@@ -228,7 +229,7 @@ var (
 // sourced are the attributes the server answers from its state; HoldTime
 // and ObjectCountConfig, which a controller writes, are the generated
 // server's stored values, kept equal to the state.
-var sourced = []uint32{
+var sourced = []datatype.AttributeID{
 	def.AttrHumanActivityDetected, def.AttrObjectIdentified, def.AttrAudioContextDetected,
 	def.AttrAmbientContextType, def.AttrAmbientContextTypeSupported, def.AttrObjectCountThresholdReached,
 	def.AttrObjectCount, def.AttrSimultaneousDetectionLimit, def.AttrHoldTimeLimits, def.AttrPredictedActivity,
@@ -246,7 +247,7 @@ func NewAmbientContext(cfg AmbientContextConfig) (*AmbientContext, error) {
 	opts := specserver.Selection{Features: uint32(f), Attributes: servedAttributes(f, cfg.ServeObjectCount)}
 	counting := f&FeatureObjectCounting != 0 && f&FeatureObjectIdentification != 0
 	if f&(FeatureHumanActivity|FeatureObjectIdentification|FeatureSoundIdentification) != 0 || counting {
-		opts.Events = []uint32{def.EventAmbientContextDetectStarted, def.EventAmbientContextDetectEnded}
+		opts.Events = []datatype.EventID{def.EventAmbientContextDetectStarted, def.EventAmbientContextDetectEnded}
 	}
 	c := &AmbientContext{clock: clock.Or(cfg.Clock)}
 	c.boot = c.clock.Now()
@@ -298,13 +299,13 @@ func NewAmbientContext(cfg AmbientContextConfig) (*AmbientContext, error) {
 // server opts in what chip serves for the feature selection — the three
 // mandatory ones, the detection attributes of HA, OI and AUD, the counting
 // ones of OC & OI (ObjectCount when asked for), PredictedActivity of PRED.
-func servedAttributes(f AmbientContextFeature, objectCount bool) []uint32 {
+func servedAttributes(f AmbientContextFeature, objectCount bool) []datatype.AttributeID {
 	ha, oi, aud := f&FeatureHumanActivity != 0, f&FeatureObjectIdentification != 0, f&FeatureSoundIdentification != 0
 	counting := f&FeatureObjectCounting != 0 && oi
-	attrs := []uint32{def.AttrSimultaneousDetectionLimit, def.AttrHoldTime, def.AttrHoldTimeLimits}
+	attrs := []datatype.AttributeID{def.AttrSimultaneousDetectionLimit, def.AttrHoldTime, def.AttrHoldTimeLimits}
 	for _, a := range []struct {
 		on bool
-		id uint32
+		id datatype.AttributeID
 	}{
 		{ha, def.AttrHumanActivityDetected},
 		{oi, def.AttrObjectIdentified},
@@ -328,7 +329,7 @@ func servedAttributes(f AmbientContextFeature, objectCount bool) []uint32 {
 func defaultObjectCountConfig() ObjectCountConfig {
 	threshold := DefaultCountThreshold
 	return ObjectCountConfig{
-		CountingObject:       &SemanticTag{MfgCode: spec.NullOf[uint16](), NamespaceId: NamespaceIdentifiedObject},
+		CountingObject:       &SemanticTag{MfgCode: spec.NullOf[datatype.VendorID](), NamespaceId: NamespaceIdentifiedObject},
 		ObjectCountThreshold: &threshold,
 	}
 }
@@ -353,8 +354,8 @@ func deref[T any](p *T) T {
 
 // storedValues are the attributes the generated server stores: HoldTime
 // and, when served, ObjectCountConfig.
-func (c *AmbientContext) storedValues(st acState) map[uint32]any {
-	v := map[uint32]any{def.AttrHoldTime: st.holdTime}
+func (c *AmbientContext) storedValues(st acState) map[datatype.AttributeID]any {
+	v := map[datatype.AttributeID]any{def.AttrHoldTime: st.holdTime}
 	if c.Serves(def.AttrObjectCountConfig) {
 		v[def.AttrObjectCountConfig] = st.occ.Clone()
 	}
@@ -365,7 +366,7 @@ func (c *AmbientContext) storedValues(st acState) map[uint32]any {
 // ReadAttribute (.cpp:100-138) with ReadAmbientContextType (:543-556),
 // ReadAmbientContextTypeSupported (:529-541) and ReadPredictedActivity
 // (:894-904).
-func attr(st *acState, id uint32) any {
+func attr(st *acState, id datatype.AttributeID) any {
 	switch id {
 	case def.AttrHumanActivityDetected:
 		return st.human
@@ -402,7 +403,7 @@ func attr(st *acState, id uint32) any {
 type acSource struct{ c *AmbientContext }
 
 // MatterAttribute implements [specserver.Source].
-func (s acSource) MatterAttribute(attrID uint32) (any, bool) {
+func (s acSource) MatterAttribute(attrID datatype.AttributeID) (any, bool) {
 	if !slices.Contains(sourced, attrID) {
 		return nil, false
 	}
@@ -417,7 +418,7 @@ func (s acSource) MatterAttribute(attrID uint32) (any, bool) {
 type acSink struct{ c *AmbientContext }
 
 // MatterWriteAttribute implements [specserver.Sink].
-func (k acSink) MatterWriteAttribute(_ context.Context, attrID uint32, value any) error {
+func (k acSink) MatterWriteAttribute(_ context.Context, attrID datatype.AttributeID, value any) error {
 	c := k.c
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -604,7 +605,7 @@ func (c *AmbientContext) mutateIn(tx *changetx.Tx, fn func(st *acState, events *
 	}
 	c.st = next
 	c.rearmLocked()
-	var marked []uint32
+	var marked []datatype.AttributeID
 	for _, id := range sourced {
 		if c.Serves(id) && !reflect.DeepEqual(attr(&before, id), attr(&next, id)) {
 			marked = append(marked, id)
@@ -792,7 +793,7 @@ func (c *AmbientContext) SetObjectCount(count uint16) error {
 		st.count, st.countStart, st.countEnd, st.countEpoch = count, now, now.Add(time.Duration(st.holdTime)*time.Second), epochMS(now)
 		updateDetections(st)
 		tag := deref(st.occ.CountingObject)
-		tags := []SemanticTag{{MfgCode: spec.NullOf[uint16](), NamespaceId: tag.NamespaceId, Tag: tag.Tag}}
+		tags := []SemanticTag{{MfgCode: spec.NullOf[datatype.VendorID](), NamespaceId: tag.NamespaceId, Tag: tag.Tag}}
 		reached := st.reached
 		*events = append(*events, event{def.EventAmbientContextDetectStarted, def.AmbientContextDetectStartedEvent{
 			AmbientContextDetected: &Detection{AmbientContextSensed: &tags}, ObjectCountThresholdReached: &reached, ObjectCount: &count,
@@ -811,7 +812,7 @@ func (c *AmbientContext) SetObjectCount(count uint16) error {
 // (:468-478). The detections and the attributes derived from them are the
 // server's ([specserver.ErrNotHeld]); ObjectCount is [AmbientContext.SetObjectCount].
 // All or nothing, in that order.
-func (c *AmbientContext) SetAttributes(values map[uint32]any) error {
+func (c *AmbientContext) SetAttributes(values map[datatype.AttributeID]any) error {
 	for _, id := range slices.Sorted(maps.Keys(values)) {
 		if !c.Serves(id) {
 			return fmt.Errorf("%w: AmbientContextSensing 0x%04X", specserver.ErrNotServed, id)
@@ -828,7 +829,7 @@ func (c *AmbientContext) SetAttributes(values map[uint32]any) error {
 	tx := specseam.Begin(c.srv)
 	defer tx.Close()
 	return c.mutateIn(tx, func(st *acState, _ *[]event) error {
-		for _, id := range []uint32{
+		for _, id := range []datatype.AttributeID{
 			def.AttrHoldTimeLimits, def.AttrHoldTime, def.AttrAmbientContextTypeSupported,
 			def.AttrObjectCountConfig, def.AttrSimultaneousDetectionLimit, def.AttrPredictedActivity,
 		} {
@@ -845,7 +846,7 @@ func (c *AmbientContext) SetAttributes(values map[uint32]any) error {
 }
 
 // set applies one configuration attribute to st.
-func (c *AmbientContext) set(st *acState, id uint32, v any) error {
+func (c *AmbientContext) set(st *acState, id datatype.AttributeID, v any) error {
 	host := func(err error) error { return fmt.Errorf("%w: %w", specserver.ErrInvalidValue, err) }
 	switch id {
 	case def.AttrHoldTimeLimits:
@@ -937,7 +938,7 @@ func (c *AmbientContext) ObjectCountConfig() ObjectCountConfig {
 }
 
 // MatterDataVersion implements [contract.ClusterDataVersion].
-func (c *AmbientContext) MatterDataVersion() uint32 { return c.srv.MatterDataVersion() }
+func (c *AmbientContext) MatterDataVersion() datatype.DataVersion { return c.srv.MatterDataVersion() }
 
 // OnAttributeChange implements [contract.AttributeChangeNotifier].
 func (c *AmbientContext) OnAttributeChange(cb func(change contract.Change)) (unsubscribe func()) {
@@ -945,21 +946,23 @@ func (c *AmbientContext) OnAttributeChange(cb func(change contract.Change)) (uns
 }
 
 // MatterRead resolves an attribute.
-func (c *AmbientContext) MatterRead(attrID uint32) (any, bool) { return c.srv.MatterRead(attrID) }
+func (c *AmbientContext) MatterRead(attrID datatype.AttributeID) (any, bool) {
+	return c.srv.MatterRead(attrID)
+}
 
 // MatterWrite applies a write of ObjectCountConfig or HoldTime.
-func (c *AmbientContext) MatterWrite(ctx context.Context, attrID uint32, value any) error {
+func (c *AmbientContext) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) error {
 	return c.srv.MatterWrite(ctx, attrID, value)
 }
 
 // MatterWriteChanged implements [contract.ChangeReportingWriter]: the
 // generated server's write and its verdict.
-func (c *AmbientContext) MatterWriteChanged(ctx context.Context, attrID uint32, value any) (bool, error) {
+func (c *AmbientContext) MatterWriteChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
 	return c.srv.MatterWriteChanged(ctx, attrID, value)
 }
 
 // MatterInvoke answers every command: the cluster has none.
-func (c *AmbientContext) MatterInvoke(ctx context.Context, cmdID uint32, fields any) (any, error) {
+func (c *AmbientContext) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, fields any) (any, error) {
 	return specserver.InvokeHeld(ctx, &c.SelfHeld, cmdID, fields)
 }
 
@@ -970,7 +973,7 @@ func (c *AmbientContext) SetMatterEventEmitter(emitter contract.EventEmitter) {
 
 // SetEndpoint stamps the endpoint the events are addressed to; the bridge
 // calls it at reassembly.
-func (c *AmbientContext) SetEndpoint(endpoint uint16) {
+func (c *AmbientContext) SetEndpoint(endpoint datatype.EndpointNumber) {
 	c.mu.Lock()
 	c.endpoint = endpoint
 	c.mu.Unlock()

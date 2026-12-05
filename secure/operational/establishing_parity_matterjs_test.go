@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/clock/clocktest"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/secure/channel"
 )
 
@@ -26,7 +27,7 @@ const establishingPeer uint64 = 0x1234
 // session the peer established, its handshake still running.
 func openEstablishing(t *testing.T, m *Manager, id uint16, peer uint64) *Entry {
 	t.Helper()
-	e, err := m.openFromSigma(id, nil, sessionManagerFabric, sessionManagerLocal, peer, id, nil, closeParityKeys(byte(id)), false, true)
+	e, err := m.openFromSigma(id, nil, sessionManagerFabric, datatype.NodeID(sessionManagerLocal), datatype.NodeID(peer), id, nil, closeParityKeys(byte(id)), false, true)
 	if err != nil {
 		t.Fatalf("open establishing session %#x: %v", id, err)
 	}
@@ -35,7 +36,7 @@ func openEstablishing(t *testing.T, m *Manager, id uint16, peer uint64) *Entry {
 
 // newestOf is maybeSessionFor: the session a picker hands out for peer.
 func newestOf(m *Manager, peer uint64) (uint16, bool) {
-	return m.NewestSessionForPeer(sessionManagerFabric, peer, nil)
+	return m.NewestSessionForPeer(sessionManagerFabric, datatype.NodeID(peer), nil)
 }
 
 // listed reports whether the session listing — getActiveSessionInformation —
@@ -122,7 +123,7 @@ func TestSessionManagerEstablishing(t *testing.T) {
 		t.Parallel()
 		m, _ := newEstablishingManager(t)
 		var reannounced int
-		m.SetReannounceTrigger(func(uint8) { reannounced++ })
+		m.SetReannounceTrigger(func(datatype.FabricIndex) { reannounced++ })
 		establishing := openEstablishing(t, m, 0x0101, establishingPeer)
 		if err := m.Close(establishing.SessionID); err != nil {
 			t.Fatal(err)
@@ -276,7 +277,7 @@ func TestSessionViews(t *testing.T) {
 	t.Run("SessionManager.handlePeerLoss() sees both sessions", func(t *testing.T) {
 		t.Parallel()
 		m, _, establishing, established := sessionViews(t)
-		m.ClosePeerLostBefore(sessionManagerFabric, establishingPeer, m.RegistrationCount())
+		m.ClosePeerLostBefore(sessionManagerFabric, datatype.NodeID(establishingPeer), m.RegistrationCount())
 		expect(t, gone(m, establishing, established), establishing, established)
 	})
 	t.Run("SessionManager.getActiveSessionInformation() sees the established session", func(t *testing.T) {

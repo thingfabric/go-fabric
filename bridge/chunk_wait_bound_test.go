@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/internal/memnet"
@@ -280,7 +281,7 @@ func TestReestablishPrimingWaitEnds(t *testing.T) {
 				reports := make([]im.AttributeReport, 200)
 				for i := range reports {
 					reports[i] = im.AttributeReport{
-						Path:  im.ConcreteAttributePath{Endpoint: 1, Cluster: 6, Attribute: uint32(i), HasEndpoint: true, HasCluster: true, HasAttribute: true},
+						Path:  im.ConcreteAttributePath{Endpoint: 1, Cluster: 6, Attribute: datatype.AttributeID(i), HasEndpoint: true, HasCluster: true, HasAttribute: true},
 						Value: im.AttributeValue{Value: uint32(i)},
 					}
 				}

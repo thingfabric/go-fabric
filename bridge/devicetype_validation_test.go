@@ -15,6 +15,7 @@ import (
 	"thingfabric.dev/go-fabric/bridge"
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/endpoint/endpointtest"
 	"thingfabric.dev/go-fabric/mdns"
@@ -23,11 +24,16 @@ import (
 // singletonServer is a BasicInformation-id server: a RootNode singleton.
 type singletonServer struct{}
 
-func (singletonServer) MatterClusterID() uint32                                { return 0x0028 }
-func (singletonServer) MatterRead(uint32) (any, bool)                          { return nil, false }
-func (singletonServer) MatterWrite(context.Context, uint32, any) error         { return nil }
-func (singletonServer) MatterInvoke(context.Context, uint32, any) (any, error) { return nil, nil }
-func (singletonServer) MatterReportable() []uint32                             { return nil }
+func (singletonServer) MatterClusterID() datatype.ClusterID         { return 0x0028 }
+func (singletonServer) MatterRead(datatype.AttributeID) (any, bool) { return nil, false }
+
+func (singletonServer) MatterWrite(context.Context, datatype.AttributeID, any) error { return nil }
+
+func (singletonServer) MatterInvoke(context.Context, datatype.CommandID, any) (any, error) {
+	return nil, nil
+}
+
+func (singletonServer) MatterReportable() []datatype.AttributeID { return nil }
 
 func stopBridge(t *testing.T, b *bridge.Bridge) {
 	t.Helper()
@@ -163,7 +169,7 @@ func (h *levelRecorder) requirements(msg string, level slog.Level, ep int64) []s
 // (R2-C2-err-0453, decision 528).
 type lightSource struct{}
 
-func (lightSource) MatterDeviceType() uint16                       { return 0x0100 }
+func (lightSource) MatterDeviceType() datatype.DeviceTypeID        { return 0x0100 }
 func (lightSource) MatterClusterServers() []contract.ClusterServer { return nil }
 
 func TestDeviceTypeValidationLogsRootAssertedAtDebug(t *testing.T) {

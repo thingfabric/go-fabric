@@ -19,6 +19,7 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/datatype"
 	endpointpkg "thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
@@ -102,8 +103,8 @@ func chunkTestPeer(t *testing.T, b *Bridge, n *memnet.Network, sessionID uint16)
 	bridgeKey := bytes.Repeat([]byte{0x33}, 16)
 	peerKey := bytes.Repeat([]byte{0x44}, 16)
 	const (
-		bridgeNodeID uint64 = 0xAAAA3333
-		peerNodeID   uint64 = 0xBBBB4444
+		bridgeNodeID datatype.NodeID = 0xAAAA3333
+		peerNodeID   datatype.NodeID = 0xBBBB4444
 	)
 	bridgeSess, err := channel.New(channel.Config{
 		EncryptKey:     bridgeKey,
@@ -315,9 +316,9 @@ func TestReportSubscriptionEventsChunksAnOversizedReport(t *testing.T) {
 			events = append(events, im.EventReport{
 				Path: im.ConcreteEventPath{
 					HasEndpoint: true, HasCluster: true, HasEvent: true,
-					Endpoint: uint16(i + 1), Cluster: 0x003B, Event: 0x01,
+					Endpoint: datatype.EndpointNumber(i + 1), Cluster: 0x003B, Event: 0x01,
 				},
-				Number:    uint64(i + 1),
+				Number:    datatype.EventNumber(i + 1),
 				Priority:  im.EventPriorityInfo,
 				Timestamp: 1_700_000_000_000,
 				Data:      im.AttributeValue{Value: uint64(i)},

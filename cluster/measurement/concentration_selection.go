@@ -24,6 +24,7 @@ import (
 	co2def "thingfabric.dev/go-fabric/cluster/spec/carbondioxideconcentrationmeasurement"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // The concentration attributes the selection gates; the ten clusters
@@ -83,7 +84,7 @@ func concentrationFeatures(sel contract.ConcentrationSelection) uint32 {
 
 // concInstKey names one bound concentration definition.
 type concInstKey struct {
-	cluster  uint32
+	cluster  datatype.ClusterID
 	features uint32
 }
 

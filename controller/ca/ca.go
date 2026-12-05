@@ -20,6 +20,7 @@ import (
 	"sync"
 
 	"thingfabric.dev/go-fabric/clock"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/secure/mattercert"
 )
 
@@ -692,7 +693,7 @@ func (c *CA) Verifier() *mattercert.Verifier { return c.verifier }
 // Unlike matter.js, which writes the counter only when it creates the
 // root (:181-183), the CA saves after each issue so serial numbers do not
 // repeat after a restart; a save error fails the issue.
-func (c *CA) GenerateNOC(pub []byte, fabricID, nodeID uint64, cats []uint32) ([]byte, error) {
+func (c *CA) GenerateNOC(pub []byte, fabricID datatype.FabricID, nodeID datatype.NodeID, cats []uint32) ([]byte, error) {
 	if _, err := ecdh.P256().NewPublicKey(pub); err != nil {
 		return nil, fmt.Errorf("ca: NOC subject key: %w", err)
 	}
@@ -714,7 +715,7 @@ func (c *CA) GenerateNOC(pub []byte, fabricID, nodeID uint64, cats []uint32) ([]
 	if err != nil {
 		return nil, err
 	}
-	subject := []dnAttr{{dnTagFabricID, fabricID}, {dnTagNodeID, nodeID}}
+	subject := []dnAttr{{dnTagFabricID, uint64(fabricID)}, {dnTagNodeID, uint64(nodeID)}}
 	for _, cat := range cats {
 		subject = append(subject, dnAttr{dnTagCAT, uint64(cat)})
 	}
@@ -761,13 +762,13 @@ func KeyIdentifier(pub []byte) []byte {
 // packages/types/src/datatype/GlobalFabricId.ts:11, :36-47
 // (GlobalFabricId.compute; DataWriter is big-endian by default,
 // general/src/util/DataWriter.ts:12-19) at db021da0.
-func CompressedFabricID(rootPub []byte, fabricID uint64) ([8]byte, error) {
+func CompressedFabricID(rootPub []byte, fabricID datatype.FabricID) ([8]byte, error) {
 	var id [8]byte
 	if len(rootPub) != 65 || rootPub[0] != 0x04 {
 		return id, errors.New("ca: root public key is not a 65-byte uncompressed point")
 	}
 	var salt [8]byte
-	binary.BigEndian.PutUint64(salt[:], fabricID)
+	binary.BigEndian.PutUint64(salt[:], uint64(fabricID))
 	out, err := hkdf.Key(sha256.New, rootPub[1:], salt[:], "CompressedFabric", 8)
 	if err != nil {
 		return id, err

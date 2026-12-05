@@ -14,6 +14,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec/smokecoalarm"
 	"thingfabric.dev/go-fabric/cluster/spec/temperaturemeasurement"
 	"thingfabric.dev/go-fabric/cluster/specserver"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -22,7 +23,7 @@ import (
 // whose definition states no default absent.
 func TestServerDefaults(t *testing.T) {
 	t.Parallel()
-	temp, err := specserver.New(temperaturemeasurement.Definition, specserver.Selection{Attributes: []uint32{temperaturemeasurement.AttrTolerance}}, specserver.Config{})
+	temp, err := specserver.New(temperaturemeasurement.Definition, specserver.Selection{Attributes: []datatype.AttributeID{temperaturemeasurement.AttrTolerance}}, specserver.Config{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -32,7 +33,7 @@ func TestServerDefaults(t *testing.T) {
 	if v, ok := temp.MatterRead(temperaturemeasurement.AttrMeasuredValue); ok {
 		t.Errorf("MeasuredValue states no default, got %#v", v)
 	}
-	smoke, err := specserver.New(smokecoalarm.Definition, specserver.Selection{Features: uint32(smokecoalarm.FeatureSmokeAlarm), Attributes: []uint32{smokecoalarm.AttrUnmounted}}, specserver.Config{})
+	smoke, err := specserver.New(smokecoalarm.Definition, specserver.Selection{Features: uint32(smokecoalarm.FeatureSmokeAlarm), Attributes: []datatype.AttributeID{smokecoalarm.AttrUnmounted}}, specserver.Config{})
 	if err != nil {
 		t.Fatal(err)
 	}

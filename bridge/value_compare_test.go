@@ -11,6 +11,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/wire"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	endpointpkg "thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
@@ -24,9 +25,9 @@ type freshStructServer struct {
 	latch bool
 }
 
-func (s *freshStructServer) MatterClusterID() uint32 { return 0x0104 }
+func (s *freshStructServer) MatterClusterID() datatype.ClusterID { return 0x0104 }
 
-func (s *freshStructServer) MatterRead(attrID uint32) (any, bool) {
+func (s *freshStructServer) MatterRead(attrID datatype.AttributeID) (any, bool) {
 	if attrID != 0 {
 		return nil, false
 	}
@@ -36,9 +37,9 @@ func (s *freshStructServer) MatterRead(attrID uint32) (any, bool) {
 	return &wire.ClosureOverallCurrentState{Latch: &latch, SecureState: &secure, HasLatch: true}, true
 }
 
-func (s *freshStructServer) MatterWrite(context.Context, uint32, any) error { return nil }
+func (s *freshStructServer) MatterWrite(context.Context, datatype.AttributeID, any) error { return nil }
 
-func (s *freshStructServer) MatterInvoke(_ context.Context, cmdID uint32, _ any) (any, error) {
+func (s *freshStructServer) MatterInvoke(_ context.Context, cmdID datatype.CommandID, _ any) (any, error) {
 	if cmdID == 1 {
 		s.mu.Lock()
 		s.latch = !s.latch
@@ -47,7 +48,9 @@ func (s *freshStructServer) MatterInvoke(_ context.Context, cmdID uint32, _ any)
 	return nil, nil
 }
 
-func (s *freshStructServer) MatterReportable() []uint32 { return []uint32{0} }
+func (s *freshStructServer) MatterReportable() []datatype.AttributeID {
+	return []datatype.AttributeID{0}
+}
 
 var _ contract.ClusterServer = (*freshStructServer)(nil)
 
@@ -95,7 +98,7 @@ func TestInvokeChangesCompareByValue(t *testing.T) {
 		attachSpied(b, mgr)
 		d := freshStructDispatcher{srv: &freshStructServer{}}
 
-		invoke := func(cmd uint32) int {
+		invoke := func(cmd datatype.CommandID) int {
 			t.Helper()
 			ctx, cancel := context.WithTimeout(im.WithAuthModePASE(t.Context()), 5*time.Second)
 			defer cancel()

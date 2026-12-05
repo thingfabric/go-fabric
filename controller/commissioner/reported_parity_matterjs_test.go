@@ -15,6 +15,7 @@ import (
 	gencomm "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
 	jfadef "thingfabric.dev/go-fabric/cluster/spec/jointfabricadministrator"
 	opcredsdef "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -116,7 +117,7 @@ func TestReportedValueDecodedByShapeParityMatterjs(t *testing.T) {
 				a.Value = nodeOf(t, func(e *tlv.Encoder) { e.PutInt(anon, int64(f.index)) })
 			}
 		}
-		if err := tr.parseAdminFabricIndexAndEndpointID(r); err != nil || tr.info.AdminFabricIndex != f.index {
+		if err := tr.parseAdminFabricIndexAndEndpointID(r); err != nil || tr.info.AdminFabricIndex != datatype.FabricIndex(f.index) {
 			t.Fatalf("parse: %v, index %d", err, tr.info.AdminFabricIndex)
 		}
 	})
@@ -136,10 +137,10 @@ func TestReportedValueDecodedByShapeParityMatterjs(t *testing.T) {
 			switch a.Path.Attribute {
 			case opcredsdef.AttrFabrics:
 				a.Value = nodeOf(t, func(e *tlv.Encoder) {
-					spec.List[opcredsdef.FabricDescriptorStruct]{{RootPublicKey: f.rootPub, VendorId: f.vendorID, FabricId: f.fabricID, NodeId: f.nodeID, Label: strings.Repeat("l", 40), FabricIndex: f.index}}.EncodeTLV(e, anon)
+					spec.List[opcredsdef.FabricDescriptorStruct]{{RootPublicKey: f.rootPub, VendorId: f.vendorID, FabricId: f.fabricID, NodeId: f.nodeID, Label: strings.Repeat("l", 40), FabricIndex: datatype.FabricIndex(f.index)}}.EncodeTLV(e, anon)
 				})
 			case opcredsdef.AttrNocs:
-				n := opcredsdef.NOCStruct{Noc: noc, FabricIndex: f.index}
+				n := opcredsdef.NOCStruct{Noc: noc, FabricIndex: datatype.FabricIndex(f.index)}
 				n.Icac.Value = f.icac
 				a.Value = nodeOf(t, func(e *tlv.Encoder) { spec.List[opcredsdef.NOCStruct]{n}.EncodeTLV(e, anon) })
 			}

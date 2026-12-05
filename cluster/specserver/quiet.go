@@ -9,6 +9,7 @@ import (
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/changetx"
 )
 
@@ -34,7 +35,7 @@ func (s *Server) initQuiet(clk clock.Clock) {
 			continue
 		}
 		if s.quiet == nil {
-			s.quiet = map[uint32]*quietAttr{}
+			s.quiet = map[datatype.AttributeID]*quietAttr{}
 		}
 		qa := &quietAttr{}
 		qa.q = &cluster.Quieter{Clock: clk, Interval: a.QuietInterval, Report: func() { s.quietReport(id, qa) }}
@@ -53,7 +54,7 @@ func (s *Server) initQuiet(clk clock.Clock) {
 // only (behavior/state/managed/Datasource.ts:679-688, :705-713); a stored
 // property's change advanced it at the commit, whatever its quality
 // (Datasource.ts:1446-1457).
-func (s *Server) quietReport(attrID uint32, qa *quietAttr) {
+func (s *Server) quietReport(attrID datatype.AttributeID, qa *quietAttr) {
 	s.mu.Lock()
 	origin, computed := qa.origin, qa.computed
 	qa.computed = false
@@ -73,7 +74,7 @@ func (s *Server) quietReport(attrID uint32, qa *quietAttr) {
 // property's version on the quiet emit (Datasource.ts:679-688). An attribute the server does not serve is
 // refused ([ErrNotServed]), one without the Q quality too
 // ([ErrNotReportable]: [Server.MarkChanged] reports it).
-func (s *Server) MarkQuietChanged(attrID uint32) error {
+func (s *Server) MarkQuietChanged(attrID datatype.AttributeID) error {
 	return s.markQuietChanged(nil, attrID)
 }
 
@@ -82,7 +83,7 @@ func (s *Server) MarkQuietChanged(attrID uint32) error {
 // of the change when the host set closes tx, and the throttle runs after
 // them. Reached from outside the package through
 // internal/specseam.MarkQuietChangedIn.
-func (s *Server) markQuietChanged(tx *changetx.Tx, attrID uint32) error {
+func (s *Server) markQuietChanged(tx *changetx.Tx, attrID datatype.AttributeID) error {
 	if !s.Serves(attrID) {
 		return fmt.Errorf("%w: %s cannot report 0x%04X, which is not an attribute it supports", ErrNotServed, s.def.Name, attrID)
 	}

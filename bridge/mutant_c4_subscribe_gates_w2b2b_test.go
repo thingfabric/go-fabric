@@ -15,6 +15,7 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/mdns"
@@ -54,7 +55,7 @@ func onlyStatusW2B2b(t *testing.T, c *fakeConn) im.StatusCode {
 func noMatchPathsW2B2b(n int) []im.ConcreteAttributePath {
 	out := make([]im.ConcreteAttributePath, n)
 	for i := range out {
-		out[i] = im.ConcreteAttributePath{HasCluster: true, Cluster: noMatchClusterW2B2b}
+		out[i] = im.ConcreteAttributePath{HasCluster: true, Cluster: datatype.ClusterID(noMatchClusterW2B2b)}
 	}
 	return out
 }

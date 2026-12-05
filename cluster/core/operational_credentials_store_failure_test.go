@@ -11,6 +11,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/cluster/specserver"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	mstore "thingfabric.dev/go-fabric/store"
 )
@@ -31,21 +32,21 @@ func (s *ioFailStore) ListFabrics(ctx context.Context) ([]mstore.FabricRecord, e
 	return s.fakeStore.ListFabrics(ctx)
 }
 
-func (s *ioFailStore) UpdateFabricLabel(ctx context.Context, idx uint8, label string) error {
+func (s *ioFailStore) UpdateFabricLabel(ctx context.Context, idx datatype.FabricIndex, label string) error {
 	if s.failLabel.Load() {
 		return errInjectedIO
 	}
 	return s.fakeStore.UpdateFabricLabel(ctx, idx, label)
 }
 
-func (s *ioFailStore) GetFabric(ctx context.Context, idx uint8) (mstore.FabricRecord, error) {
+func (s *ioFailStore) GetFabric(ctx context.Context, idx datatype.FabricIndex) (mstore.FabricRecord, error) {
 	if s.failGetFabric.Load() {
 		return mstore.FabricRecord{}, errInjectedIO
 	}
 	return s.fakeStore.GetFabric(ctx, idx)
 }
 
-func (s *ioFailStore) GetIdentity(ctx context.Context, idx uint8) (mstore.IdentityRecord, error) {
+func (s *ioFailStore) GetIdentity(ctx context.Context, idx datatype.FabricIndex) (mstore.IdentityRecord, error) {
 	if s.failGetIdentity.Load() {
 		return mstore.IdentityRecord{}, errInjectedIO
 	}

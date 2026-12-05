@@ -16,6 +16,7 @@ import (
 	jfadef "thingfabric.dev/go-fabric/cluster/spec/jointfabricadministrator"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/store"
 )
@@ -23,7 +24,7 @@ import (
 // AdministratorCmdAnnounce is AnnounceJointFabricAdministrator's id.
 const AdministratorCmdAnnounce = jfadef.CmdAnnounceJointFabricAdministrator
 
-func announce(endpoint uint16) jfadef.AnnounceJointFabricAdministratorRequest {
+func announce(endpoint datatype.EndpointNumber) jfadef.AnnounceJointFabricAdministratorRequest {
 	return jfadef.AnnounceJointFabricAdministratorRequest{EndpointId: endpoint}
 }
 
@@ -39,9 +40,9 @@ func ojcw() jfadef.OpenJointCommissioningWindowRequest {
 	return jfadef.OpenJointCommissioningWindowRequest{CommissioningTimeout: 180, PakePasscodeVerifier: make([]byte, 97), Discriminator: 3840, Iterations: 1000, Salt: make([]byte, 16)}
 }
 
-func setAdminIndex(t *testing.T, a *Administrator, idx uint8) {
+func setAdminIndex(t *testing.T, a *Administrator, idx datatype.FabricIndex) {
 	t.Helper()
-	if err := a.SetAttributes(map[uint32]any{jfadef.AttrAdministratorFabricIndex: idx}); err != nil {
+	if err := a.SetAttributes(map[datatype.AttributeID]any{jfadef.AttrAdministratorFabricIndex: idx}); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -289,7 +290,7 @@ func TestAnchorOnCommissioningComplete(t *testing.T) {
 // ask `IsFailSafeArmed(ctx.mCommandHandler.GetAccessingFabricIndex())`.
 func TestICACCommandsNeedTheAccessingFabricsFailSafe(t *testing.T) {
 	fx := newAdminFixture(t, AdministratorConfig{})
-	fx.a.AttachFailSafe(func() (uint8, bool) { return 5, true }, nil) // the fixture's CASE fabric is 3
+	fx.a.AttachFailSafe(func() (datatype.FabricIndex, bool) { return 5, true }, nil) // the fixture's CASE fabric is 3
 	ctx := caseCtx(t.Context(), 3)
 	if _, err := fx.a.MatterInvoke(ctx, jfadef.CmdIcaccsrRequest, jfadef.IcaccsrRequestRequest{}); statusOf(err) != im.StatusFailsafeRequired {
 		t.Errorf("ICACCSRRequest under fabric 5's fail-safe = %v, want FailsafeRequired", err)

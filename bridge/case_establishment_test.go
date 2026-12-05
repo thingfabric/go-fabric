@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/clock"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/transport/mrp"
 )
 
@@ -50,7 +51,7 @@ func TestCASEResponderEstablishment(t *testing.T) {
 		t.Parallel()
 		inBubble(t, func(t *testing.T) {
 			c := beginCASE(t, newUnsecuredRig(t), clock.System{})
-			a, _ := c.provider.Resolve(HandshakeKey{InitiatorNodeID: completedCaseInitiator, ExchangeID: completedCaseExchange}).(*CaseAdapter)
+			a, _ := c.provider.Resolve(HandshakeKey{InitiatorNodeID: datatype.NodeID(completedCaseInitiator), ExchangeID: completedCaseExchange}).(*CaseAdapter)
 			if a == nil {
 				t.Fatal("no CASE adapter for the handshake")
 			}

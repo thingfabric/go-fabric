@@ -17,32 +17,33 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
 // Cluster identity.
 const (
-	ClusterID uint32 = 0x0150
-	Name             = "ServiceArea"
-	Revision  uint16 = 2
+	ClusterID datatype.ClusterID = 0x0150
+	Name                         = "ServiceArea"
+	Revision  uint16             = 2
 )
 
 // Attribute ids.
 const (
-	AttrSupportedAreas   uint32 = 0x0000 // list[AreaStruct], M, R V
-	AttrSupportedMaps    uint32 = 0x0001 // list[MapStruct], MAPS, R V
-	AttrSelectedAreas    uint32 = 0x0002 // list[uint32], M, R V
-	AttrCurrentArea      uint32 = 0x0003 // uint32, desc, R V, X
-	AttrEstimatedEndTime uint32 = 0x0004 // epoch-s, [CurrentArea], R V, X Q
-	AttrProgress         uint32 = 0x0005 // list[ProgressStruct], PROG, R V
+	AttrSupportedAreas   datatype.AttributeID = 0x0000 // list[AreaStruct], M, R V
+	AttrSupportedMaps    datatype.AttributeID = 0x0001 // list[MapStruct], MAPS, R V
+	AttrSelectedAreas    datatype.AttributeID = 0x0002 // list[uint32], M, R V
+	AttrCurrentArea      datatype.AttributeID = 0x0003 // uint32, desc, R V, X
+	AttrEstimatedEndTime datatype.AttributeID = 0x0004 // epoch-s, [CurrentArea], R V, X Q
+	AttrProgress         datatype.AttributeID = 0x0005 // list[ProgressStruct], PROG, R V
 )
 
 // Command ids.
 const (
-	CmdSelectAreas         uint32 = 0x00 // request → SelectAreasResponse, M
-	CmdSelectAreasResponse uint32 = 0x01 // response, M
-	CmdSkipArea            uint32 = 0x02 // request → SkipAreaResponse, [CurrentArea | Progress]
-	CmdSkipAreaResponse    uint32 = 0x03 // response, SkipArea
+	CmdSelectAreas         datatype.CommandID = 0x00 // request → SelectAreasResponse, M
+	CmdSelectAreasResponse datatype.CommandID = 0x01 // response, M
+	CmdSkipArea            datatype.CommandID = 0x02 // request → SkipAreaResponse, [CurrentArea | Progress]
+	CmdSkipAreaResponse    datatype.CommandID = 0x03 // response, SkipArea
 )
 
 // Feature is a ServiceArea FeatureMap bit.
@@ -376,7 +377,7 @@ func (v *SelectAreasResponse) DecodeTLV(n spec.Node) error {
 }
 
 // ResponseCommand implements spec.ResponsePayload.
-func (SelectAreasResponse) ResponseCommand() (clusterID, commandID uint32) {
+func (SelectAreasResponse) ResponseCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
 	return ClusterID, CmdSelectAreasResponse
 }
 
@@ -422,7 +423,7 @@ func (v *SkipAreaResponse) DecodeTLV(n spec.Node) error {
 }
 
 // ResponseCommand implements spec.ResponsePayload.
-func (SkipAreaResponse) ResponseCommand() (clusterID, commandID uint32) {
+func (SkipAreaResponse) ResponseCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
 	return ClusterID, CmdSkipAreaResponse
 }
 

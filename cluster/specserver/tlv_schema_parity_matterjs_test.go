@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // nullableCluster carries the nullable values of
@@ -44,7 +45,7 @@ func TestTlvNullableParityMatterJS(t *testing.T) {
 	inst := mustInstance(t, nullableCluster, 0)
 	for _, c := range []struct {
 		name  string
-		attr  uint32
+		attr  datatype.AttributeID
 		value any
 		ok    bool
 	}{

@@ -11,6 +11,7 @@ import (
 	"slices"
 	"sync"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/deepcopy"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -124,7 +125,7 @@ type Zones struct {
 	op          sync.Mutex
 	pub         sync.Mutex
 	mu          sync.Mutex
-	endpoint    uint16
+	endpoint    datatype.EndpointNumber
 	zones       []Zone
 	triggers    []ZoneTrigger
 	lastZoneID  *uint16
@@ -192,7 +193,7 @@ func NewZones(cfg ZonesConfig) (*Zones, error) {
 			z.lastZoneID = &last
 		}
 	}
-	handlers := map[uint32]specserver.CommandHandler{
+	handlers := map[datatype.CommandID]specserver.CommandHandler{
 		zmdef.CmdCreateTwoDCartesianZone: serial(&z.op, z.createTwoDCartesianZone),
 		zmdef.CmdUpdateTwoDCartesianZone: serial(&z.op, z.updateTwoDCartesianZone),
 		zmdef.CmdRemoveZone:              serial(&z.op, z.removeZone),
@@ -206,7 +207,7 @@ func NewZones(cfg ZonesConfig) (*Zones, error) {
 		return nil, fmt.Errorf("%w: %w", ErrZonesConfig, err)
 	}
 	z.srv, z.Elements, z.SelfHeld = srv, srv.Elements, specserver.NewSelfHeld(srv)
-	values := map[uint32]any{
+	values := map[datatype.AttributeID]any{
 		zmdef.AttrMaxUserDefinedZones: cfg.MaxUserDefinedZones,
 		zmdef.AttrMaxZones:            cfg.MaxZones,
 		zmdef.AttrSensitivityMax:      cfg.SensitivityMax,
@@ -215,7 +216,7 @@ func NewZones(cfg ZonesConfig) (*Zones, error) {
 		zmdef.AttrZones:               spec.List[Zone](nonNil(z.zones)),
 		zmdef.AttrTriggers:            spec.List[ZoneTrigger](nonNil(z.triggers)),
 	}
-	served := make(map[uint32]any, len(values))
+	served := make(map[datatype.AttributeID]any, len(values))
 	for id, v := range values {
 		if z.Serves(id) {
 			served[id] = v
@@ -337,7 +338,7 @@ func (z *Zones) Sensitivity() uint8 {
 // (CONSTRAINT_ERROR). Mirrors chip WriteAttribute
 // (ZoneManagementCluster.cpp:259-284); the definition's own constraint
 // says the same.
-func (z *Zones) writeRule(_ context.Context, attrID uint32, value any) error {
+func (z *Zones) writeRule(_ context.Context, attrID datatype.AttributeID, value any) error {
 	if attrID != zmdef.AttrSensitivity {
 		return nil
 	}
@@ -352,7 +353,7 @@ func (z *Zones) writeRule(_ context.Context, attrID uint32, value any) error {
 type zonesSink struct{ z *Zones }
 
 // MatterWriteAttribute implements [specserver.Sink].
-func (k zonesSink) MatterWriteAttribute(_ context.Context, attrID uint32, value any) error {
+func (k zonesSink) MatterWriteAttribute(_ context.Context, attrID datatype.AttributeID, value any) error {
 	if attrID == zmdef.AttrSensitivity {
 		v, _ := value.(uint8)
 		k.z.mu.Lock()
@@ -365,13 +366,13 @@ func (k zonesSink) MatterWriteAttribute(_ context.Context, attrID uint32, value 
 // SetSensitivity is chip's SetSensitivity (:207-224): the host's change,
 // 1 to SensitivityMax ([specserver.ErrInvalidValue] otherwise).
 func (z *Zones) SetSensitivity(v uint8) error {
-	return z.SetAttributes(map[uint32]any{zmdef.AttrSensitivity: v})
+	return z.SetAttributes(map[datatype.AttributeID]any{zmdef.AttrSensitivity: v})
 }
 
 // SetAttributes implements [specserver.AttributeSetter]: the host's own change
 // of Sensitivity (1 to SensitivityMax); the limits are the
 // configuration's and Zones and Triggers the server's ([specserver.ErrNotHeld]).
-func (z *Zones) SetAttributes(values map[uint32]any) error {
+func (z *Zones) SetAttributes(values map[datatype.AttributeID]any) error {
 	for _, id := range slices.Sorted(maps.Keys(values)) {
 		if id != zmdef.AttrSensitivity {
 			return fmt.Errorf("%w: camera: ZoneManagement attribute 0x%04X is the server's", specserver.ErrNotHeld, id)
@@ -392,7 +393,7 @@ func (z *Zones) SetAttributes(values map[uint32]any) error {
 	z.mu.Lock()
 	z.sensitivity = s
 	z.mu.Unlock()
-	return z.srv.SetAttributes(map[uint32]any{zmdef.AttrSensitivity: s})
+	return z.srv.SetAttributes(map[datatype.AttributeID]any{zmdef.AttrSensitivity: s})
 }
 
 // zoneTables is the state a command changes: Zones, Triggers and the
@@ -407,7 +408,7 @@ type zoneTables struct {
 // attrID names (Zones or Triggers) and keeps the result — both under pub;
 // a table the schema refuses is neither published nor kept, and the
 // command answers FAILURE (review II, R2-P6-err-1611).
-func (z *Zones) change(attrID uint32, edit func(*zoneTables)) error {
+func (z *Zones) change(attrID datatype.AttributeID, edit func(*zoneTables)) error {
 	z.pub.Lock()
 	defer z.pub.Unlock()
 	z.mu.Lock()
@@ -423,7 +424,7 @@ func (z *Zones) change(attrID uint32, edit func(*zoneTables)) error {
 	if attrID == zmdef.AttrTriggers {
 		v = spec.List[ZoneTrigger](nonNil(t.triggers))
 	}
-	if err := z.srv.SetAttributesFrom(contract.OriginCommand, map[uint32]any{attrID: v}); err != nil {
+	if err := z.srv.SetAttributesFrom(contract.OriginCommand, map[datatype.AttributeID]any{attrID: v}); err != nil {
 		return commitError(fmt.Errorf("camera: ZoneManagement: %w", err))
 	}
 	z.mu.Lock()
@@ -748,7 +749,7 @@ func (z *Zones) ZoneStopped(zoneID uint16, reason ZoneStoppedReason) error {
 }
 
 // MatterDataVersion implements [contract.ClusterDataVersion].
-func (z *Zones) MatterDataVersion() uint32 { return z.srv.MatterDataVersion() }
+func (z *Zones) MatterDataVersion() datatype.DataVersion { return z.srv.MatterDataVersion() }
 
 // OnAttributeChange implements [contract.AttributeChangeNotifier].
 func (z *Zones) OnAttributeChange(cb func(change contract.Change)) (unsubscribe func()) {
@@ -756,22 +757,22 @@ func (z *Zones) OnAttributeChange(cb func(change contract.Change)) (unsubscribe 
 }
 
 // MatterRead resolves an attribute.
-func (z *Zones) MatterRead(attrID uint32) (any, bool) { return z.srv.MatterRead(attrID) }
+func (z *Zones) MatterRead(attrID datatype.AttributeID) (any, bool) { return z.srv.MatterRead(attrID) }
 
 // MatterWrite applies a write of Sensitivity.
-func (z *Zones) MatterWrite(ctx context.Context, attrID uint32, value any) error {
+func (z *Zones) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) error {
 	return z.srv.MatterWrite(ctx, attrID, value)
 }
 
 // MatterWriteChanged implements [contract.ChangeReportingWriter]: the
 // generated server's write and its verdict.
-func (z *Zones) MatterWriteChanged(ctx context.Context, attrID uint32, value any) (bool, error) {
+func (z *Zones) MatterWriteChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
 	return z.srv.MatterWriteChanged(ctx, attrID, value)
 }
 
 // MatterInvoke dispatches an accepted command; a host's handler runs in
 // its place ([specserver.SelfHeld.Handle]).
-func (z *Zones) MatterInvoke(ctx context.Context, cmdID uint32, fields any) (any, error) {
+func (z *Zones) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, fields any) (any, error) {
 	return specserver.InvokeHeld(ctx, &z.SelfHeld, cmdID, fields)
 }
 
@@ -782,7 +783,7 @@ func (z *Zones) SetMatterEventEmitter(emitter contract.EventEmitter) {
 
 // SetEndpoint stamps the endpoint the events are addressed to; the bridge
 // calls it at reassembly.
-func (z *Zones) SetEndpoint(endpoint uint16) {
+func (z *Zones) SetEndpoint(endpoint datatype.EndpointNumber) {
 	z.mu.Lock()
 	z.endpoint = endpoint
 	z.mu.Unlock()

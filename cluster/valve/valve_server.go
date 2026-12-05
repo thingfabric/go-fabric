@@ -43,6 +43,7 @@ import (
 	valvedef "thingfabric.dev/go-fabric/cluster/spec/valveconfigurationandcontrol"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -182,7 +183,7 @@ type Config struct {
 	// Events are the optional events the server declares
 	// (ValveStateChanged, ValveFault), which the host emits through the
 	// typed server's Emit.
-	Events []uint32
+	Events []datatype.EventID
 	// Features is the FeatureMap: zero, [FeatureLevel] (the Source
 	// implements [LevelSource]) and [FeatureTimeSync] (AutoCloseTime on the
 	// node's Matter time).
@@ -190,7 +191,7 @@ type Config struct {
 	// Attributes are the optional attributes the server serves beyond the
 	// selection's mandatory ones: DefaultOpenLevel (the Source implements
 	// [DefaultOpenLevelSource]) and LevelStep, both "[LVL]".
-	Attributes []uint32
+	Attributes []datatype.AttributeID
 	// LevelStep is the LevelStep attribute (fixed, 1 to 50; the
 	// definition's default 1 when zero) where Attributes carries it: a
 	// TargetLevel or DefaultOpenLevel must then be 100 or a multiple of it.
@@ -300,7 +301,7 @@ func NewServer(cfg Config) *Server {
 
 // MatterEvents implements [contract.ClusterEventLister]: the optional
 // events Config.Events declares.
-func (s *Server) MatterEvents() []uint32 { return s.inst.MatterEvents() }
+func (s *Server) MatterEvents() []datatype.EventID { return s.inst.MatterEvents() }
 
 // tracker returns the server's DataVersion counter.
 func (s *Server) tracker() *cluster.DataVersionTracker {
@@ -313,14 +314,14 @@ func (s *Server) tracker() *cluster.DataVersionTracker {
 func Revision() uint16 { return valvedef.Revision }
 
 // MatterClusterID returns 0x0081.
-func (*Server) MatterClusterID() uint32 { return ClusterID }
+func (*Server) MatterClusterID() datatype.ClusterID { return ClusterID }
 
 // MatterDataVersion implements [contract.ClusterDataVersion].
-func (s *Server) MatterDataVersion() uint32 { return s.tracker().Current() }
+func (s *Server) MatterDataVersion() datatype.DataVersion { return s.tracker().Current() }
 
 // MatterRead resolves the served attributes plus the two universal
 // globals every cluster server answers itself.
-func (s *Server) MatterRead(attrID uint32) (value any, ok bool) {
+func (s *Server) MatterRead(attrID datatype.AttributeID) (value any, ok bool) {
 	if v, ok := s.inst.ReadGlobal(attrID); ok {
 		return v, true
 	}
@@ -382,7 +383,7 @@ func nullablePercent(percent uint8, known bool) (any, bool) {
 // the encoder expects: elapsed-s as uint32 (4-byte TLV uint) and
 // ValveStateEnum as uint8. Returning the named [State] type instead
 // would fall through the encoder's type switch.
-func (s *Server) readFromSource(attrID uint32) (any, bool) {
+func (s *Server) readFromSource(attrID datatype.AttributeID) (any, bool) {
 	switch attrID {
 	case AttrOpenDuration:
 		return nullableSeconds(s.src.OpenDuration())
@@ -418,7 +419,7 @@ func (*Server) logger() *slog.Logger { return slog.Default() }
 // ValveStateEnum: an undefined host value is logged and the last defined
 // one served instead, null before any (R2-C2-wire-1553). last holds that
 // value plus one.
-func (s *Server) admitState(attrID uint32, last *atomic.Uint32, state State, known bool) (any, bool) {
+func (s *Server) admitState(attrID datatype.AttributeID, last *atomic.Uint32, state State, known bool) (any, bool) {
 	if !known {
 		return nil, true
 	}
@@ -444,7 +445,7 @@ func (s *Server) admitState(attrID uint32, last *atomic.Uint32, state State, kno
 // null DefaultOpenDuration clears the default (resource :50-52), any other
 // value must satisfy constraint "min 1", so zero is a CONSTRAINT_ERROR
 // rather than a duration of no seconds; DefaultOpenLevel is 1 to 100.
-func (s *Server) MatterWrite(ctx context.Context, attrID uint32, value any) error {
+func (s *Server) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) error {
 	_, err := s.MatterWriteChanged(ctx, attrID, value)
 	return err
 }
@@ -452,7 +453,7 @@ func (s *Server) MatterWrite(ctx context.Context, attrID uint32, value any) erro
 // MatterWriteChanged implements [contract.ChangeReportingWriter]: the
 // write of [Server.MatterWrite], unchanged for the value in effect (chip's
 // no-op) — the comparison that leaves the server's own version.
-func (s *Server) MatterWriteChanged(ctx context.Context, attrID uint32, value any) (bool, error) {
+func (s *Server) MatterWriteChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
 	v, err := s.inst.ValidateWrite(attrID, value, nil)
 	if err != nil {
 		return false, err
@@ -529,13 +530,13 @@ func (s *Server) compliesWithLevelStep(level uint8) bool {
 // StatusCodeEnum carries FailureDueToFault (0x2, element :83-85), but
 // nothing in the port says a refusal came from a valve fault, and
 // claiming one would put a diagnosis on the wire that was never measured.
-func (s *Server) MatterInvoke(ctx context.Context, cmdID uint32, fields any) (any, error) {
+func (s *Server) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, fields any) (any, error) {
 	return specserver.InvokeHeld(ctx, &s.held, cmdID, fields)
 }
 
 // invoke is the server's own Open and Close, which [specserver.InvokeHeld] runs
 // when the host registered no handler.
-func (s *Server) invoke(ctx context.Context, cmdID uint32, fields any) (any, error) {
+func (s *Server) invoke(ctx context.Context, cmdID datatype.CommandID, fields any) (any, error) {
 	switch cmdID {
 	case CmdOpen:
 		req, err := openRequestFrom(fields)
@@ -820,8 +821,8 @@ func asUint32(v any) (uint32, bool) {
 // two levels. DefaultOpenDuration and DefaultOpenLevel are absent: they
 // change only through a write, which the dispatcher already reflects in
 // the endpoint's DataVersion; LevelStep is fixed.
-func (s *Server) MatterReportable() []uint32 {
-	out := []uint32{AttrOpenDuration}
+func (s *Server) MatterReportable() []datatype.AttributeID {
+	out := []datatype.AttributeID{AttrOpenDuration}
 	if s.timeSync {
 		out = append(out, valvedef.AttrAutoCloseTime)
 	}
@@ -834,15 +835,19 @@ func (s *Server) MatterReportable() []uint32 {
 
 // MatterAttributes implements [contract.ClusterAttributeLister], in id
 // order and without the universal globals — the dispatcher merges those.
-func (s *Server) MatterAttributes() []uint32 { return s.inst.MatterAttributes() }
+func (s *Server) MatterAttributes() []datatype.AttributeID { return s.inst.MatterAttributes() }
 
 // MatterAcceptedCommands implements [contract.ClusterCommandLister].
-func (s *Server) MatterAcceptedCommands() []uint32 { return s.inst.MatterAcceptedCommands() }
+func (s *Server) MatterAcceptedCommands() []datatype.CommandID {
+	return s.inst.MatterAcceptedCommands()
+}
 
 // MatterGeneratedCommands implements [contract.ClusterCommandLister].
 // Open and Close both declare response "status", so the server emits no
 // command payloads.
-func (s *Server) MatterGeneratedCommands() []uint32 { return s.inst.MatterGeneratedCommands() }
+func (s *Server) MatterGeneratedCommands() []datatype.CommandID {
+	return s.inst.MatterGeneratedCommands()
+}
 
 // FeatureMap reports the advertised feature set.
 func (s *Server) FeatureMap() uint32 { return s.inst.FeatureMap() }

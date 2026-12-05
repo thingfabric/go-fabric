@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/core"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	mstore "thingfabric.dev/go-fabric/store"
 )
@@ -25,7 +26,7 @@ type failingAuxSource struct {
 	failing bool
 }
 
-func (s *failingAuxSource) AuxiliaryACL(ctx context.Context, fabric uint8) ([]mstore.ACLEntry, error) {
+func (s *failingAuxSource) AuxiliaryACL(ctx context.Context, fabric datatype.FabricIndex) ([]mstore.ACLEntry, error) {
 	s.mu.Lock()
 	failing := s.failing
 	s.mu.Unlock()
@@ -64,13 +65,13 @@ func newAuxACL(t *testing.T, src core.AuxiliaryACLSource) (*core.AccessControl, 
 // at its outer end.
 func TestAuxiliaryBatchEndWithoutABeginOpensNothing(t *testing.T) {
 	t.Parallel()
-	src := &auxSource{fabrics: []uint8{1}}
+	src := &auxSource{fabrics: []datatype.FabricIndex{1}}
 	acl, em := newAuxACL(t, src)
 	ctx := context.Background()
 	acl.EndAuxiliaryBatch(ctx)
 	acl.BeginAuxiliaryBatch()
 	acl.BeginAuxiliaryBatch()
-	src.emit(auxEntry(1, []uint16{1}))
+	src.emit(auxEntry(1, []datatype.EndpointNumber{1}))
 	acl.EndAuxiliaryBatch(ctx)
 	if got := auxUpdates(em); len(got) != 0 {
 		t.Fatalf("events after the inner end of a nested batch: %+v, want none", got)
@@ -99,15 +100,15 @@ func TestAuxiliaryBatchWithoutASource(t *testing.T) {
 // AuxiliaryAcl read fails rather than answering an empty list.
 func TestAuxiliarySyncOnASourceErrorKeepsTheState(t *testing.T) {
 	t.Parallel()
-	src := &failingAuxSource{auxSource: auxSource{fabrics: []uint8{1}}}
+	src := &failingAuxSource{auxSource: auxSource{fabrics: []datatype.FabricIndex{1}}}
 	acl, em := newAuxACL(t, src)
-	src.emit(auxEntry(1, []uint16{1}))
+	src.emit(auxEntry(1, []datatype.EndpointNumber{1}))
 	_ = auxUpdates(em)
 	before := acl.MatterDataVersion()
 	src.mu.Lock()
 	src.failing = true
 	src.mu.Unlock()
-	src.emit(auxEntry(1, []uint16{1}))
+	src.emit(auxEntry(1, []datatype.EndpointNumber{1}))
 	if acl.MatterDataVersion() != before {
 		t.Error("a failing source moved the DataVersion")
 	}
@@ -123,12 +124,12 @@ func TestAuxiliarySyncOnASourceErrorKeepsTheState(t *testing.T) {
 // keeps the DataVersion and emits nothing.
 func TestAuxiliarySyncWithoutAChange(t *testing.T) {
 	t.Parallel()
-	src := &auxSource{fabrics: []uint8{1}}
+	src := &auxSource{fabrics: []datatype.FabricIndex{1}}
 	acl, em := newAuxACL(t, src)
-	src.emit(auxEntry(1, []uint16{1}))
+	src.emit(auxEntry(1, []datatype.EndpointNumber{1}))
 	_ = auxUpdates(em)
 	before := acl.MatterDataVersion()
-	src.emit(auxEntry(1, []uint16{1}))
+	src.emit(auxEntry(1, []datatype.EndpointNumber{1}))
 	if acl.MatterDataVersion() != before {
 		t.Error("an unchanged signal moved the DataVersion")
 	}
@@ -141,9 +142,9 @@ func TestAuxiliarySyncWithoutAChange(t *testing.T) {
 // not hold change nothing anyone is told of.
 func TestAuxiliaryEventOnlyForAKnownFabric(t *testing.T) {
 	t.Parallel()
-	src := &auxSource{fabrics: []uint8{1}}
+	src := &auxSource{fabrics: []datatype.FabricIndex{1}}
 	_, em := newAuxACL(t, src)
-	src.emit(auxEntry(1, []uint16{1}), auxEntry(3, []uint16{1}))
+	src.emit(auxEntry(1, []datatype.EndpointNumber{1}), auxEntry(3, []datatype.EndpointNumber{1}))
 	got := auxUpdates(em)
 	if len(got) != 1 || got[0].FabricIndex != 1 {
 		t.Fatalf("events %+v, want one for fabric 1", got)
@@ -159,16 +160,16 @@ func TestAuxiliaryEventAdminNode(t *testing.T) {
 	for _, tc := range []struct {
 		name string
 		ctx  context.Context
-		want uint64 // 0: none
+		want datatype.NodeID // 0: none
 	}{
 		{"CASE subject", im.WithSubject(base, 0xA1, nil), 0xA1},
 		{"PASE", im.WithAuthModePASE(im.WithSubject(base, 0xA1, nil)), 0},
 		{"no subject", base, 0},
 	} {
-		src := &auxSource{fabrics: []uint8{1}}
+		src := &auxSource{fabrics: []datatype.FabricIndex{1}}
 		acl, em := newAuxACL(t, src)
 		acl.BeginAuxiliaryBatch()
-		src.emit(auxEntry(1, []uint16{1}))
+		src.emit(auxEntry(1, []datatype.EndpointNumber{1}))
 		acl.EndAuxiliaryBatch(tc.ctx)
 		got := auxUpdates(em)
 		if len(got) != 1 {
@@ -187,11 +188,11 @@ func TestAuxiliaryEventAdminNode(t *testing.T) {
 // entry, and a subject list of exactly twice the limit splits into two.
 func TestAuxiliaryACLSplitEdges(t *testing.T) {
 	t.Parallel()
-	src := &auxSource{fabrics: []uint8{1}}
+	src := &auxSource{fabrics: []datatype.FabricIndex{1}}
 	acl, _ := newAuxACL(t, src)
-	wildcard := auxEntry(1, []uint16{1})
+	wildcard := auxEntry(1, []datatype.EndpointNumber{1})
 	wildcard.Subjects = nil
-	src.emit(wildcard, auxEntry(1, []uint16{2}, 1, 2, 3, 4, 5, 6, 7, 8))
+	src.emit(wildcard, auxEntry(1, []datatype.EndpointNumber{2}, 1, 2, 3, 4, 5, 6, 7, 8))
 	v, ok := acl.MatterRead(0x0007)
 	if !ok {
 		t.Fatal("AuxiliaryAcl unreadable")

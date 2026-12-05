@@ -7,6 +7,7 @@ import (
 	"context"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/secure/channel"
@@ -54,7 +55,7 @@ func TestRefusedSubscribeTearsDownFirst(t *testing.T) {
 				})
 				mgr := subscription.NewManager(subscription.Config{}, nil)
 				b.AttachSubscriptionManager(mgr)
-				earlier, err := mgr.Subscribe(subscription.SubscribeArgs{FabricIndex: 1, PeerNodeID: peerNode, SessionID: sess, MaxIntervalCeiling: 60, AttributePaths: []im.ConcreteAttributePath{good}})
+				earlier, err := mgr.Subscribe(subscription.SubscribeArgs{FabricIndex: 1, PeerNodeID: datatype.NodeID(peerNode), SessionID: sess, MaxIntervalCeiling: 60, AttributePaths: []im.ConcreteAttributePath{good}})
 				if err != nil {
 					t.Fatal(err)
 				}

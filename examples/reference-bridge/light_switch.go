@@ -18,6 +18,7 @@ import (
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	bindingdef "thingfabric.dev/go-fabric/cluster/spec/binding"
 	"thingfabric.dev/go-fabric/cluster/spec/onoff"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/node"
@@ -63,7 +64,7 @@ type demoLightSwitch struct {
 
 // resolutionKey is a resolution's source endpoint and entry.
 type resolutionKey struct {
-	source uint16
+	source datatype.EndpointNumber
 	entry  string
 }
 
@@ -78,7 +79,7 @@ func newDemoLightSwitch(f *fleet, logger *slog.Logger) (*demoLightSwitch, error)
 // sendOnOff is #sendOnOffToBindings (LightSwitchTestInstance.ts:181-210):
 // the command to every resolved target the switch's Binding attribute
 // names for OnOff, each failure collected.
-func (s *demoLightSwitch) sendOnOff(ctx context.Context, endpointID uint16, command string) error {
+func (s *demoLightSwitch) sendOnOff(ctx context.Context, endpointID datatype.EndpointNumber, command string) error {
 	if s == nil {
 		return errors.New("SendOnOffToBindings needs --light-switch")
 	}
@@ -89,7 +90,7 @@ func (s *demoLightSwitch) sendOnOff(ctx context.Context, endpointID uint16, comm
 	if endpointID != ep {
 		return fmt.Errorf("the light switch sends bound commands from endpoint %d, not %d", ep, endpointID)
 	}
-	var cmd uint32
+	var cmd datatype.CommandID
 	switch command {
 	case "on":
 		cmd = onoff.CmdOn
@@ -118,7 +119,7 @@ func (s *demoLightSwitch) sendOnOff(ctx context.Context, endpointID uint16, comm
 
 // sendTo invokes cmd on one resolved target: a client's endpoint through
 // its interaction, a group through the group sender.
-func sendTo(ctx context.Context, r binding.Resolution, cmd uint32) error {
+func sendTo(ctx context.Context, r binding.Resolution, cmd datatype.CommandID) error {
 	path := im.ConcreteCommandPath{Endpoint: r.Endpoint, Cluster: onoff.ClusterID, Command: cmd}
 	switch r.Kind {
 	case binding.KindClient:
@@ -140,7 +141,7 @@ func sendTo(ctx context.Context, r binding.Resolution, cmd uint32) error {
 // resolveTargets is #resolveTargets (LightSwitchTestInstance.ts:216-246):
 // the resolutions of every entry for OnOff (or for no cluster), waiting
 // until each resolved, at most [lightSwitchResolutionTimeout].
-func (s *demoLightSwitch) resolveTargets(ctx context.Context, ep uint16) ([]binding.Resolution, error) {
+func (s *demoLightSwitch) resolveTargets(ctx context.Context, ep datatype.EndpointNumber) ([]binding.Resolution, error) {
 	b, ok := s.dev.Server(bindingdef.ClusterID).(*mattercore.Binding)
 	s.mu.Lock()
 	attached := s.attached
@@ -193,9 +194,12 @@ func entryKey(e mattercore.TargetStruct) string {
 }
 
 func defEntryKey(e bindingdef.TargetStruct) string {
-	var nodeID uint64
-	var group, ep uint16
-	var cluster uint32
+	var nodeID datatype.NodeID
+	var (
+		group datatype.GroupID
+		ep    datatype.EndpointNumber
+	)
+	var cluster datatype.ClusterID
 	if e.Node != nil {
 		nodeID = *e.Node
 	}
@@ -211,7 +215,7 @@ func defEntryKey(e bindingdef.TargetStruct) string {
 	return keyOf(e.FabricIndex, e.Node != nil, nodeID, e.Group != nil, group, e.Endpoint != nil, ep, e.Cluster != nil, cluster)
 }
 
-func keyOf(fabric uint8, hasNode bool, nodeID uint64, hasGroup bool, group uint16, hasEP bool, ep uint16, hasCluster bool, cluster uint32) string {
+func keyOf(fabric datatype.FabricIndex, hasNode bool, nodeID datatype.NodeID, hasGroup bool, group datatype.GroupID, hasEP bool, ep datatype.EndpointNumber, hasCluster bool, cluster datatype.ClusterID) string {
 	field := func(has bool, v uint64) string {
 		if !has {
 			return ""
@@ -219,7 +223,7 @@ func keyOf(fabric uint8, hasNode bool, nodeID uint64, hasGroup bool, group uint1
 		return strconv.FormatUint(v, 10)
 	}
 	return strings.Join([]string{
-		strconv.Itoa(int(fabric)), field(hasNode, nodeID), field(hasGroup, uint64(group)), field(hasEP, uint64(ep)), field(hasCluster, uint64(cluster)),
+		strconv.Itoa(int(fabric)), field(hasNode, uint64(nodeID)), field(hasGroup, uint64(group)), field(hasEP, uint64(ep)), field(hasCluster, uint64(cluster)),
 	}, "/")
 }
 

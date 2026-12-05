@@ -3,6 +3,8 @@
 
 package schema
 
+import "thingfabric.dev/go-fabric/datatype"
+
 // The Large Message quality ("L"). A command whose matter.js
 // model element carries it (Quality.largeMessage —
 // ../matter.js/packages/model/src/aspects/Quality.ts:71, the "L" flag at
@@ -23,7 +25,7 @@ package schema
 // carries the matter.js Large Message quality ("L"). Mirrors the
 // `command.schema?.effectiveQuality?.largeMessage` probe of matter.js
 // ClientInteraction.ts:111-127 (inferLargeMessage).
-func CommandLargeMessage(clusterID, commandID uint32) bool {
+func CommandLargeMessage(clusterID datatype.ClusterID, commandID datatype.CommandID) bool {
 	_, ok := largeMessageCommands[clusterID][commandID]
 	return ok
 }

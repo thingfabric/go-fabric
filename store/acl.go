@@ -8,6 +8,8 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
+
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // Privilege mirrors Matter §11.2.12 AccessControlEntryPrivilege.
@@ -36,9 +38,9 @@ const (
 // is optional (nullable) per Matter §11.2.12.4: a missing field
 // matches anything in that dimension.
 type ACLTarget struct {
-	Cluster    *uint32 `json:"cluster,omitempty"`
-	Endpoint   *uint16 `json:"endpoint,omitempty"`
-	DeviceType *uint32 `json:"deviceType,omitempty"`
+	Cluster    *datatype.ClusterID      `json:"cluster,omitempty"`
+	Endpoint   *datatype.EndpointNumber `json:"endpoint,omitempty"`
+	DeviceType *datatype.DeviceTypeID   `json:"deviceType,omitempty"`
 }
 
 // ACLEntry is one access-control entry. The list of entries per
@@ -46,7 +48,7 @@ type ACLTarget struct {
 // list order.
 type ACLEntry struct {
 	ID          int64
-	FabricIndex uint8
+	FabricIndex datatype.FabricIndex
 	Privilege   Privilege
 	AuthMode    AuthMode
 	Subjects    []uint64
@@ -56,7 +58,7 @@ type ACLEntry struct {
 
 // ListACL returns every ACE for fabricIndex ordered by position
 // ascending.
-func (s *Store) ListACL(ctx context.Context, fabricIndex uint8) ([]ACLEntry, error) {
+func (s *Store) ListACL(ctx context.Context, fabricIndex datatype.FabricIndex) ([]ACLEntry, error) {
 	rows, err := s.db.QueryContext(ctx, `
 SELECT id, fabric_index, privilege, auth_mode, subjects_json, targets_json, position
 FROM matter_acl_entries WHERE fabric_index = ?
@@ -83,7 +85,7 @@ ORDER BY position ASC`, fabricIndex)
 // ReplaceACL atomically swaps the ACL of fabricIndex with entries.
 // Position values are rewritten to be 0..len(entries)-1 in input
 // order; callers do not need to set Position themselves.
-func (s *Store) ReplaceACL(ctx context.Context, fabricIndex uint8, entries []ACLEntry) error {
+func (s *Store) ReplaceACL(ctx context.Context, fabricIndex datatype.FabricIndex, entries []ACLEntry) error {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return fmt.Errorf("store: replace acl: begin tx: %w", err)

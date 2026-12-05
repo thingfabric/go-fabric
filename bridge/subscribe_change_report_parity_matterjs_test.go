@@ -11,6 +11,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/onoff"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	endpointpkg "thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
@@ -117,11 +118,11 @@ func TestPrimingReportReadsEachPathOnce(t *testing.T) {
 		}
 		h := newAppHarness(t, appDevice{deviceType: 0x0100, servers: []contract.ClusterServer{srv}})
 		epID := h.endpoints[0x0100]
-		at := func(ep uint16, cluster, attr uint32) im.ConcreteAttributePath {
+		at := func(ep datatype.EndpointNumber, cluster datatype.ClusterID, attr datatype.AttributeID) im.ConcreteAttributePath {
 			return im.ConcreteAttributePath{Endpoint: ep, Cluster: cluster, Attribute: attr, HasEndpoint: true, HasCluster: true, HasAttribute: true}
 		}
-		onOff, onTime := at(epID, onoff.ClusterID, onoff.AttrOnOff), at(epID, onoff.ClusterID, onoff.AttrOnTime)
-		noCluster, noEndpoint := at(epID, 0x0999, 0), at(99, onoff.ClusterID, onoff.AttrOnOff)
+		onOff, onTime := at(datatype.EndpointNumber(epID), onoff.ClusterID, onoff.AttrOnOff), at(datatype.EndpointNumber(epID), onoff.ClusterID, onoff.AttrOnTime)
+		noCluster, noEndpoint := at(datatype.EndpointNumber(epID), 0x0999, 0), at(99, onoff.ClusterID, onoff.AttrOnOff)
 		d := &countingTopology{TopologyDispatcher: endpointpkg.NewTopologyDispatcher(h.bridge.Topology()), reads: map[im.ConcreteAttributePath]int{}}
 		report, matched := h.bridge.buildInitialReport(im.WithAuthModePASE(context.Background()), d, im.SubscribeRequest{
 			AttributeRequests: []im.ConcreteAttributePath{onOff, noCluster, onTime, noEndpoint},

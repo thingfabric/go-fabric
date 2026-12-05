@@ -9,6 +9,7 @@ import (
 
 	thermostatdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/surface"
 )
@@ -20,7 +21,7 @@ type localTempEvents struct {
 	n  int
 }
 
-func (e *localTempEvents) MatterEmitEvent(_ uint16, _, eventID uint32, _ any, _ contract.EventPriority) {
+func (e *localTempEvents) MatterEmitEvent(_ datatype.EndpointNumber, _ datatype.ClusterID, eventID datatype.EventID, _ any, _ contract.EventPriority) {
 	if eventID != thermostatdef.EventLocalTemperatureChange {
 		return
 	}

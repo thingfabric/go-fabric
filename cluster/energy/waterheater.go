@@ -12,6 +12,7 @@ import (
 	whm "thingfabric.dev/go-fabric/cluster/spec/waterheatermanagement"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -120,7 +121,7 @@ type WaterHeaterManagementServer struct {
 	// mu serialises the BoostState transitions and their events; it is
 	// never held across a host call.
 	mu       sync.Mutex
-	endpoint uint16
+	endpoint datatype.EndpointNumber
 }
 
 // Compile-time assertions.
@@ -143,7 +144,7 @@ func NewWaterHeaterManagement(cfg WaterHeaterConfig) (*WaterHeaterManagementServ
 		return nil, ErrNoBooster
 	}
 	s := &WaterHeaterManagementServer{booster: cfg.Booster, op: make(chan struct{}, 1)}
-	handlers := map[uint32]specserver.CommandHandler{
+	handlers := map[datatype.CommandID]specserver.CommandHandler{
 		whm.CmdBoost:       s.boost,
 		whm.CmdCancelBoost: s.cancelBoost,
 	}
@@ -162,8 +163,8 @@ func NewWaterHeaterManagement(cfg WaterHeaterConfig) (*WaterHeaterManagementServ
 }
 
 // stateValues maps the served attributes of st to their values.
-func (s *WaterHeaterManagementServer) stateValues(st WaterHeaterState) map[uint32]any {
-	out := map[uint32]any{whm.AttrHeatDemand: st.HeatDemand}
+func (s *WaterHeaterManagementServer) stateValues(st WaterHeaterState) map[datatype.AttributeID]any {
+	out := map[datatype.AttributeID]any{whm.AttrHeatDemand: st.HeatDemand}
 	if s.Serves(whm.AttrTankVolume) {
 		out[whm.AttrTankVolume] = st.TankVolume
 		out[whm.AttrEstimatedHeatRequired] = st.EstimatedHeatRequired
@@ -177,7 +178,7 @@ func (s *WaterHeaterManagementServer) stateValues(st WaterHeaterState) map[uint3
 // set checks values against the definition (bitmap bits, "min 0",
 // "max 100") and stores them as the host's; HeatDemand must lie inside
 // HeaterTypes.
-func (s *WaterHeaterManagementServer) set(values map[uint32]any) error {
+func (s *WaterHeaterManagementServer) set(values map[datatype.AttributeID]any) error {
 	if d, ok := values[whm.AttrHeatDemand]; ok {
 		types := s.heaterTypes()
 		if t, set := values[whm.AttrHeaterTypes]; set {
@@ -221,22 +222,22 @@ func (s *WaterHeaterManagementServer) State() WaterHeaterState {
 // SetHeatDemand records which heat sources are heating; a source outside
 // HeaterTypes is refused.
 func (s *WaterHeaterManagementServer) SetHeatDemand(demand HeatSource) error {
-	return s.set(map[uint32]any{whm.AttrHeatDemand: demand})
+	return s.set(map[datatype.AttributeID]any{whm.AttrHeatDemand: demand})
 }
 
 // SetTankPercentage records the hot-water share of the tank (TP).
 func (s *WaterHeaterManagementServer) SetTankPercentage(percent uint8) error {
-	return s.set(map[uint32]any{whm.AttrTankPercentage: percent})
+	return s.set(map[datatype.AttributeID]any{whm.AttrTankPercentage: percent})
 }
 
 // SetTankVolume records the tank volume in litres (EM).
 func (s *WaterHeaterManagementServer) SetTankVolume(litres uint16) error {
-	return s.set(map[uint32]any{whm.AttrTankVolume: litres})
+	return s.set(map[datatype.AttributeID]any{whm.AttrTankVolume: litres})
 }
 
 // SetEstimatedHeatRequired records the energy still needed, in mWh (EM).
 func (s *WaterHeaterManagementServer) SetEstimatedHeatRequired(mWh int64) error {
-	return s.set(map[uint32]any{whm.AttrEstimatedHeatRequired: mWh})
+	return s.set(map[datatype.AttributeID]any{whm.AttrEstimatedHeatRequired: mWh})
 }
 
 // BoostState returns the current BoostState.
@@ -266,8 +267,8 @@ func (s *WaterHeaterManagementServer) endBoost(origin contract.Origin) error {
 }
 
 // transitionLocked stores state and emits the event that goes with it.
-func (s *WaterHeaterManagementServer) transitionLocked(origin contract.Origin, state BoostState, eventID uint32, data any) error {
-	if err := s.srv.SetAttributesFrom(origin, map[uint32]any{whm.AttrBoostState: state}); err != nil {
+func (s *WaterHeaterManagementServer) transitionLocked(origin contract.Origin, state BoostState, eventID datatype.EventID, data any) error {
+	if err := s.srv.SetAttributesFrom(origin, map[datatype.AttributeID]any{whm.AttrBoostState: state}); err != nil {
 		return fmt.Errorf("energy: BoostState: %w", err)
 	}
 	// A server not in the topology (specserver.ErrNotMounted) has no event log
@@ -359,7 +360,7 @@ func (s *WaterHeaterManagementServer) cancelBoost(ctx context.Context, _ any) (a
 
 // SetEndpoint stamps the endpoint the events are addressed to; the bridge
 // calls it at reassembly.
-func (s *WaterHeaterManagementServer) SetEndpoint(endpoint uint16) {
+func (s *WaterHeaterManagementServer) SetEndpoint(endpoint datatype.EndpointNumber) {
 	s.mu.Lock()
 	s.endpoint = endpoint
 	s.mu.Unlock()
@@ -372,7 +373,9 @@ func (s *WaterHeaterManagementServer) SetMatterEventEmitter(emitter contract.Eve
 }
 
 // MatterDataVersion implements [contract.ClusterDataVersion].
-func (s *WaterHeaterManagementServer) MatterDataVersion() uint32 { return s.srv.MatterDataVersion() }
+func (s *WaterHeaterManagementServer) MatterDataVersion() datatype.DataVersion {
+	return s.srv.MatterDataVersion()
+}
 
 // OnAttributeChange implements [contract.AttributeChangeNotifier].
 func (s *WaterHeaterManagementServer) OnAttributeChange(cb func(change contract.Change)) (unsubscribe func()) {
@@ -380,24 +383,24 @@ func (s *WaterHeaterManagementServer) OnAttributeChange(cb func(change contract.
 }
 
 // MatterRead resolves an attribute.
-func (s *WaterHeaterManagementServer) MatterRead(attrID uint32) (any, bool) {
+func (s *WaterHeaterManagementServer) MatterRead(attrID datatype.AttributeID) (any, bool) {
 	return s.srv.MatterRead(attrID)
 }
 
 // MatterWrite answers every write: the cluster has no writable attribute.
-func (s *WaterHeaterManagementServer) MatterWrite(ctx context.Context, attrID uint32, value any) error {
+func (s *WaterHeaterManagementServer) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) error {
 	return s.srv.MatterWrite(ctx, attrID, value)
 }
 
 // MatterWriteChanged implements [contract.ChangeReportingWriter]: the
 // generated server's write and its verdict.
-func (s *WaterHeaterManagementServer) MatterWriteChanged(ctx context.Context, attrID uint32, value any) (bool, error) {
+func (s *WaterHeaterManagementServer) MatterWriteChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
 	return s.srv.MatterWriteChanged(ctx, attrID, value)
 }
 
 // MatterInvoke dispatches Boost and CancelBoost: the host's handler where
 // it registered one ([specserver.SelfHeld]), the server's own otherwise.
-func (s *WaterHeaterManagementServer) MatterInvoke(ctx context.Context, cmdID uint32, fields any) (any, error) {
+func (s *WaterHeaterManagementServer) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, fields any) (any, error) {
 	return specserver.InvokeHeld(ctx, &s.SelfHeld, cmdID, fields)
 }
 
@@ -407,8 +410,8 @@ func (s *WaterHeaterManagementServer) MatterInvoke(ctx context.Context, cmdID ui
 // Inactive ends a running boost ([WaterHeaterManagementServer.EndBoost],
 // the BoostEnded event); a boost starts only with the Boost command, and
 // HeaterTypes is the configuration's ([specserver.ErrNotHeld]).
-func (s *WaterHeaterManagementServer) SetAttributes(values map[uint32]any) error {
-	state := map[uint32]any{}
+func (s *WaterHeaterManagementServer) SetAttributes(values map[datatype.AttributeID]any) error {
+	state := map[datatype.AttributeID]any{}
 	end := false
 	for id, v := range values {
 		switch id {

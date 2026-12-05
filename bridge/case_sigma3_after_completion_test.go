@@ -16,6 +16,7 @@ import (
 
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/clock/clocktest"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/diagevent"
 	"thingfabric.dev/go-fabric/secure/sigma"
 	"thingfabric.dev/go-fabric/transport/message"
@@ -107,7 +108,7 @@ func prepareCASE(t *testing.T, r *unsecuredRig, clk clock.Clock) *completedCase 
 	rootPub := elliptic.Marshal(elliptic.P256(), root.X, root.Y) //nolint:staticcheck // the uncompressed point the CASE destination id hashes
 	ipk := newCaseTestIPK(t)
 	ours := newCaseTestIdentity(t, 0xBBBB, 1, ipk)
-	ours.FabricIndex = completedCaseFabricIndex
+	ours.FabricIndex = datatype.FabricIndex(completedCaseFabricIndex)
 	sessions, released := new(atomic.Int32), new(atomic.Int32)
 	newAdapter := func() *CaseAdapter {
 		responder := sigma.NewResponder(ours, caseTestVerifier{}, completedCaseSessionID)
@@ -123,7 +124,7 @@ func prepareCASE(t *testing.T, r *unsecuredRig, clk clock.Clock) *completedCase 
 	c.provider.SetOnEvict(r.b.ForgetSigma1Replied)
 	r.b.AttachCaseHandlerProvider(c.provider.Resolve)
 
-	c.controller = newPipelinePeer(t, r.b, r.net, completedCaseInitiator)
+	c.controller = newPipelinePeer(t, r.b, r.net, datatype.NodeID(completedCaseInitiator))
 	c.initiatorConfig = sigma.InitiatorConfig{
 		Identity: newCaseTestIdentity(t, 0xAAAA, 1, ipk), Verifier: caseTestVerifier{},
 		SessionID: 0x1002, PeerNodeID: 0xBBBB, RootPublicKey: rootPub,
@@ -163,7 +164,7 @@ func (c *completedCase) completedEvents() int {
 // initiator node id, its counter ahead of the controller's.
 func (c *completedCase) otherPeer(t *testing.T) *pipelinePeer {
 	t.Helper()
-	p := newPipelinePeer(t, c.r.b, c.r.net, completedCaseInitiator)
+	p := newPipelinePeer(t, c.r.b, c.r.net, datatype.NodeID(completedCaseInitiator))
 	p.counter = c.controller.counter + 10_000
 	c.controller.counter = p.counter + 10_000
 	return p
@@ -381,7 +382,7 @@ func TestSigma3RetransmissionKeepsNoRecordAlive(t *testing.T) {
 			t.Fatalf("the provider holds %d adapters one TTL after the handshake, want 0", got)
 		}
 		c.r.b.mu.RLock()
-		_, held := c.r.b.sigma1Replied[HandshakeKey{InitiatorNodeID: completedCaseInitiator, ExchangeID: completedCaseExchange}]
+		_, held := c.r.b.sigma1Replied[HandshakeKey{InitiatorNodeID: datatype.NodeID(completedCaseInitiator), ExchangeID: completedCaseExchange}]
 		c.r.b.mu.RUnlock()
 		if held {
 			t.Fatal("the completed handshake's record outlived its adapter")
@@ -446,7 +447,7 @@ func TestSigma3AfterCompletionKeepsTheSuccessReportPending(t *testing.T) {
 						t.Fatalf("opcode %#x of %d bytes from another sender left the replies waiting for an acknowledgement going to %v, want the report to %s", tc.opcode, len(payload), got, want)
 					}
 				}
-				if ok := c.r.b.handshakeCompleted(HandshakeKey{InitiatorNodeID: completedCaseInitiator, ExchangeID: completedCaseExchange}); !ok {
+				if ok := c.r.b.handshakeCompleted(HandshakeKey{InitiatorNodeID: datatype.NodeID(completedCaseInitiator), ExchangeID: completedCaseExchange}); !ok {
 					t.Fatal("the completed handshake's record did not outlive the messages from another sender")
 				}
 				err := c.controller.send(mrp.SCOpcodeSigma3, completedCaseExchange, c.sigma3, &c.sigma2Counter)
@@ -483,7 +484,7 @@ func TestSigma1ThatBeginsNothingKeepsACompletedHandshake(t *testing.T) {
 		other := c.otherPeer(t)
 		err := other.send(mrp.SCOpcodeSigma1, completedCaseExchange, []byte{0x15, 0x18}, nil)
 		c.expectRefused(t, err, errPreviousAckMissing, 1, "a Sigma1 that began nothing")
-		if ok := c.r.b.handshakeCompleted(HandshakeKey{InitiatorNodeID: completedCaseInitiator, ExchangeID: completedCaseExchange}); !ok {
+		if ok := c.r.b.handshakeCompleted(HandshakeKey{InitiatorNodeID: datatype.NodeID(completedCaseInitiator), ExchangeID: completedCaseExchange}); !ok {
 			t.Fatal("a Sigma1 that began nothing ended the completed handshake's record")
 		}
 		if !c.successReportPending() {
@@ -510,7 +511,7 @@ func TestSigma1ThatBeginsNothingKeepsACompletedHandshake(t *testing.T) {
 // ([Bridge.ForgetSigma1Replied]), and the sweep drops the unsecured windows
 // that held nothing else.
 func (c *completedCase) forgetAdapter() {
-	c.provider.Forget(HandshakeKey{InitiatorNodeID: completedCaseInitiator, ExchangeID: completedCaseExchange})
+	c.provider.Forget(HandshakeKey{InitiatorNodeID: datatype.NodeID(completedCaseInitiator), ExchangeID: completedCaseExchange})
 	c.r.b.sweepUnsecuredWindows()
 }
 
@@ -519,7 +520,7 @@ func (c *completedCase) forgetAdapter() {
 func (c *completedCase) recordHeld() bool {
 	c.r.b.mu.RLock()
 	defer c.r.b.mu.RUnlock()
-	_, held := c.r.b.sigma1Replied[HandshakeKey{InitiatorNodeID: completedCaseInitiator, ExchangeID: completedCaseExchange}]
+	_, held := c.r.b.sigma1Replied[HandshakeKey{InitiatorNodeID: datatype.NodeID(completedCaseInitiator), ExchangeID: completedCaseExchange}]
 	return held
 }
 
@@ -560,7 +561,7 @@ func expectNoHandshakeState(t *testing.T, b *Bridge, when string) {
 // :102-146, :236, :241).
 func TestSigma1AgainAfterCompletionBeginsAfresh(t *testing.T) {
 	t.Parallel()
-	key := HandshakeKey{InitiatorNodeID: completedCaseInitiator, ExchangeID: completedCaseExchange}
+	key := HandshakeKey{InitiatorNodeID: datatype.NodeID(completedCaseInitiator), ExchangeID: completedCaseExchange}
 	inBubble(t, func(t *testing.T) {
 		c := completeCASE(t, clocktest.New(time.Unix(1_700_000_000, 0)))
 		controllerRoute := c.route(t)

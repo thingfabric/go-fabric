@@ -7,6 +7,7 @@ import (
 	"slices"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/node"
 )
@@ -20,14 +21,14 @@ import (
 // ([Device.EndpointOf] finds its number by it), its device address and its
 // NodeLabel. The servers are the test's: it changes them locally between
 // interactions ([Device.Act]).
-func Endpoint(key string, deviceType uint16, servers ...contract.ClusterServer) node.Endpoint {
+func Endpoint(key string, deviceType datatype.DeviceTypeID, servers ...contract.ClusterServer) node.Endpoint {
 	return &bridgedEndpoint{key: key, deviceType: deviceType, servers: slices.Clone(servers)}
 }
 
 // bridgedEndpoint is the [contract.EndpointSource] of [Endpoint].
 type bridgedEndpoint struct {
 	key        string
-	deviceType uint16
+	deviceType datatype.DeviceTypeID
 	servers    []contract.ClusterServer
 }
 
@@ -38,7 +39,7 @@ func (e *bridgedEndpoint) Spec() endpoint.Spec {
 	}
 }
 
-func (e *bridgedEndpoint) MatterDeviceType() uint16 { return e.deviceType }
+func (e *bridgedEndpoint) MatterDeviceType() datatype.DeviceTypeID { return e.deviceType }
 
 func (e *bridgedEndpoint) MatterClusterServers() []contract.ClusterServer {
 	return slices.Clone(e.servers)

@@ -8,6 +8,7 @@ import (
 	"log/slog"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 )
 
@@ -69,7 +70,7 @@ func (n *Node) fabricStateServers(ts ...*endpoint.Topology) []contract.FabricSco
 // been observed, and the bridge then keeps serving the topology it had
 // (review II, R2-P2-dr-node-03). The binding manager reads the observed
 // one only.
-func (n *Node) dropFabricState(ctx context.Context, fabricIndex uint8) {
+func (n *Node) dropFabricState(ctx context.Context, fabricIndex datatype.FabricIndex) {
 	var served *endpoint.Topology
 	if n.br != nil {
 		served = n.br.Topology()
@@ -100,7 +101,7 @@ func (n *Node) dropFabricState(ctx context.Context, fabricIndex uint8) {
 // meanwhile is not dropped.
 func (n *Node) reconcileFabricState(ctx context.Context, t *endpoint.Topology) {
 	servers := n.fabricStateServers(t)
-	held := make([][]uint8, len(servers))
+	held := make([][]datatype.FabricIndex, len(servers))
 	holds := false
 	for i, s := range servers {
 		held[i] = s.MatterHeldFabrics()
@@ -114,7 +115,7 @@ func (n *Node) reconcileFabricState(ctx context.Context, t *endpoint.Topology) {
 		n.logger.Warn("fabric.state.reconcile_failed", slog.Any("err", err))
 		return
 	}
-	live := make(map[uint8]bool, len(fabrics))
+	live := make(map[datatype.FabricIndex]bool, len(fabrics))
 	for i := range fabrics {
 		live[fabrics[i].FabricIndex] = true
 	}

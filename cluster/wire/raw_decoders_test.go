@@ -13,6 +13,7 @@ import (
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
 	"thingfabric.dev/go-fabric/cluster/wire"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -46,7 +47,7 @@ var rawDecoders = []struct {
 	tags    []uint8
 	raw     func([]byte) error
 	def     *spec.Cluster
-	command uint32
+	command datatype.CommandID
 	// lenient are the mandatory tags the raw decoder accepts absent:
 	// TransitionTime, read as null as the bridge's definition path fills
 	// it (BD-Matter-LevelControl-LenientDecoders; R2-P6-wire-1209,

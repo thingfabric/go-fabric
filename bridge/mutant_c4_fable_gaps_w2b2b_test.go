@@ -18,6 +18,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/endpoint/endpointtest"
 	"thingfabric.dev/go-fabric/im"
@@ -148,19 +149,23 @@ func (openContainersW2B2b) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 // valuesServerW2B2b serves fixed attribute values.
 type valuesServerW2B2b struct {
 	id     uint32
-	values map[uint32]any
+	values map[datatype.AttributeID]any
 }
 
-func (s valuesServerW2B2b) MatterClusterID() uint32 { return s.id }
+func (s valuesServerW2B2b) MatterClusterID() datatype.ClusterID { return datatype.ClusterID(s.id) }
 
-func (s valuesServerW2B2b) MatterRead(attrID uint32) (any, bool) {
+func (s valuesServerW2B2b) MatterRead(attrID datatype.AttributeID) (any, bool) {
 	v, ok := s.values[attrID]
 	return v, ok
 }
 
-func (valuesServerW2B2b) MatterWrite(context.Context, uint32, any) error         { return nil }
-func (valuesServerW2B2b) MatterInvoke(context.Context, uint32, any) (any, error) { return nil, nil }
-func (valuesServerW2B2b) MatterReportable() []uint32                             { return nil }
+func (valuesServerW2B2b) MatterWrite(context.Context, datatype.AttributeID, any) error { return nil }
+
+func (valuesServerW2B2b) MatterInvoke(context.Context, datatype.CommandID, any) (any, error) {
+	return nil, nil
+}
+
+func (valuesServerW2B2b) MatterReportable() []datatype.AttributeID { return nil }
 
 // udpLikeConnW2B2b is a connection with a UDP peer address — the priming
 // report is cut at the UDP budget — that answers every send with the
@@ -199,7 +204,7 @@ func TestPrimingReportWithAValueThatCannotBeEncodedEstablishesTheSubscriptionW2B
 	inBubble(t, func(t *testing.T) {
 		const cluster = uint32(0xFFF6)
 		big := strings.Repeat("x", 900)
-		srv := valuesServerW2B2b{id: cluster, values: map[uint32]any{0: big, 1: big, 2: openContainersW2B2b{}}}
+		srv := valuesServerW2B2b{id: cluster, values: map[datatype.AttributeID]any{0: big, 1: big, 2: openContainersW2B2b{}}}
 		src := notifierSourceW2B2b{registrationsW2B2b: &registrationsW2B2b{}, servers: []contract.ClusterServer{srv}}
 		asm, err := endpoint.New(endpointtest.NewFakeStore(), endpointtest.AssemblerConfig(), nil)
 		if err != nil {
@@ -213,7 +218,7 @@ func TestPrimingReportWithAValueThatCannotBeEncodedEstablishesTheSubscriptionW2B
 		attachPASETestPeer(t, b)
 		ep := b.Topology().Bridged()[0].ID
 		attr := func(a uint32) im.ConcreteAttributePath {
-			return im.ConcreteAttributePath{HasEndpoint: true, Endpoint: ep, HasCluster: true, Cluster: cluster, HasAttribute: true, Attribute: a}
+			return im.ConcreteAttributePath{HasEndpoint: true, Endpoint: ep, HasCluster: true, Cluster: datatype.ClusterID(cluster), HasAttribute: true, Attribute: datatype.AttributeID(a)}
 		}
 		for i, tc := range []struct {
 			paths  []im.ConcreteAttributePath

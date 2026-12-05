@@ -13,28 +13,31 @@
 // bridge decodes the cluster's request payloads.
 package pm1concentrationmeasurement
 
-import "thingfabric.dev/go-fabric/cluster/spec"
+import (
+	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/datatype"
+)
 
 // Cluster identity.
 const (
-	ClusterID uint32 = 0x042C
-	Name             = "Pm1ConcentrationMeasurement"
-	Revision  uint16 = 5
+	ClusterID datatype.ClusterID = 0x042C
+	Name                         = "Pm1ConcentrationMeasurement"
+	Revision  uint16             = 5
 )
 
 // Attribute ids.
 const (
-	AttrMeasuredValue              uint32 = 0x0000 // single, MEA, R V, X
-	AttrMinMeasuredValue           uint32 = 0x0001 // single, MEA, R V, X F
-	AttrMaxMeasuredValue           uint32 = 0x0002 // single, MEA, R V, X F
-	AttrPeakMeasuredValue          uint32 = 0x0003 // single, PEA, R V, X
-	AttrPeakMeasuredValueWindow    uint32 = 0x0004 // elapsed-s, PEA, R V
-	AttrAverageMeasuredValue       uint32 = 0x0005 // single, AVG, R V, X
-	AttrAverageMeasuredValueWindow uint32 = 0x0006 // elapsed-s, AVG, R V
-	AttrUncertainty                uint32 = 0x0007 // single, [MEA], R V, F
-	AttrMeasurementUnit            uint32 = 0x0008 // MeasurementUnitEnum, MEA, R V, F
-	AttrMeasurementMedium          uint32 = 0x0009 // MeasurementMediumEnum, M, R V, F
-	AttrLevelValue                 uint32 = 0x000A // LevelValueEnum, LEV, R V
+	AttrMeasuredValue              datatype.AttributeID = 0x0000 // single, MEA, R V, X
+	AttrMinMeasuredValue           datatype.AttributeID = 0x0001 // single, MEA, R V, X F
+	AttrMaxMeasuredValue           datatype.AttributeID = 0x0002 // single, MEA, R V, X F
+	AttrPeakMeasuredValue          datatype.AttributeID = 0x0003 // single, PEA, R V, X
+	AttrPeakMeasuredValueWindow    datatype.AttributeID = 0x0004 // elapsed-s, PEA, R V
+	AttrAverageMeasuredValue       datatype.AttributeID = 0x0005 // single, AVG, R V, X
+	AttrAverageMeasuredValueWindow datatype.AttributeID = 0x0006 // elapsed-s, AVG, R V
+	AttrUncertainty                datatype.AttributeID = 0x0007 // single, [MEA], R V, F
+	AttrMeasurementUnit            datatype.AttributeID = 0x0008 // MeasurementUnitEnum, MEA, R V, F
+	AttrMeasurementMedium          datatype.AttributeID = 0x0009 // MeasurementMediumEnum, M, R V, F
+	AttrLevelValue                 datatype.AttributeID = 0x000A // LevelValueEnum, LEV, R V
 )
 
 // Feature is a Pm1ConcentrationMeasurement FeatureMap bit.

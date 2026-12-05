@@ -10,6 +10,7 @@ import (
 	identifydef "thingfabric.dev/go-fabric/cluster/spec/identify"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // The endpoint assembler mounts Identify on every bridged endpoint and
@@ -54,7 +55,7 @@ func (s *settings) declareIdentify(d Declaration, decl specserver.ClusterDeclara
 // a generated Identify server that is never mounted, whose commands are
 // unimplemented until a handler is installed.
 func newIdentifyHandlers(s *settings) (*specserver.Server, error) {
-	srv, err := specserver.New(identifydef.Definition, specserver.Selection{Commands: []uint32{identifydef.CmdTriggerEffect}}, specserver.Config{Unimplemented: true})
+	srv, err := specserver.New(identifydef.Definition, specserver.Selection{Commands: []datatype.CommandID{identifydef.CmdTriggerEffect}}, specserver.Config{Unimplemented: true})
 	if err != nil {
 		return nil, err
 	}

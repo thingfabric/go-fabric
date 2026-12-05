@@ -8,6 +8,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster"
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/secure/sigma"
 )
@@ -31,7 +32,7 @@ func TestNewCaseAdapterDefaultsSessionParameters(t *testing.T) {
 		t.Fatal(err)
 	}
 	read := func(id uint32) uint64 {
-		v, _ := bi.MatterRead(id)
+		v, _ := bi.MatterRead(datatype.AttributeID(id))
 		switch x := v.(type) {
 		case uint16:
 			return uint64(x)

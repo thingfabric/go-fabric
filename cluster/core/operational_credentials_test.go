@@ -16,6 +16,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/cluster/specserver"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	mstore "thingfabric.dev/go-fabric/store"
 )
@@ -70,7 +71,7 @@ func TestOpcreds_MinReadPrivilege_OtherAttributesAreView(t *testing.T) {
 	t.Parallel()
 	oc := newOpcreds(t)
 	for _, attrID := range []uint32{0x0001, 0x0002, 0x0004} {
-		if got := oc.MinReadPrivilege(attrID); got != 1 {
+		if got := oc.MinReadPrivilege(datatype.AttributeID(attrID)); got != 1 {
 			t.Errorf("MinReadPrivilege(0x%04X) = %d, want 1 (View)", attrID, got)
 		}
 	}
@@ -166,8 +167,8 @@ func TestOpcreds_ReadCurrentFabricIndexInitial(t *testing.T) {
 	if !ok {
 		t.Fatal("CurrentFabricIndex: ok=false")
 	}
-	if v.(uint8) != 0 {
-		t.Fatalf("CurrentFabricIndex = %d, want 0", v.(uint8))
+	if v.(datatype.FabricIndex) != 0 {
+		t.Fatalf("CurrentFabricIndex = %d, want 0", v.(datatype.FabricIndex))
 	}
 }
 
@@ -438,7 +439,7 @@ func TestOpcreds_CSRBindsToTheSessionIdentity(t *testing.T) {
 func TestOpcreds_UpdateNOCConsumesTheCSRFromAnySessionOfTheFabric(t *testing.T) {
 	t.Parallel()
 	type clientSession struct{ n int }
-	setup := func(t *testing.T) (*core.OperationalCredentials, context.Context, uint8) {
+	setup := func(t *testing.T) (*core.OperationalCredentials, context.Context, datatype.FabricIndex) {
 		t.Helper()
 		ctx := context.Background()
 		oc, err := core.NewOperationalCredentials(newFakeStore(), core.OpcredsConfig{SupportedFabrics: 5, FailSafe: armedFailSafe(0)})
@@ -446,7 +447,7 @@ func TestOpcreds_UpdateNOCConsumesTheCSRFromAnySessionOfTheFabric(t *testing.T) 
 			t.Fatal(err)
 		}
 		_, _, fabricIndex := commissionTestFabric(ctx, t, oc)
-		oc.SetFailSafe(func() (uint8, bool) { return fabricIndex, true })
+		oc.SetFailSafe(func() (datatype.FabricIndex, bool) { return fabricIndex, true })
 		commitForTest(t, oc)
 		oc.ClearPendingState()
 		fabCtx := im.WithFabricFilter(ctx, true, fabricIndex)
@@ -793,9 +794,9 @@ func TestRemoveFabric_FiresCleanupCallbacks(t *testing.T) {
 	oc, err := core.NewOperationalCredentials(fs, core.OpcredsConfig{
 		FailSafe:         armedFailSafe(0),
 		SupportedFabrics: 5,
-		OnFabricRemoved: func(_ context.Context, fi uint8) {
+		OnFabricRemoved: func(_ context.Context, fi datatype.FabricIndex) {
 			hookFired = true
-			hookedFabric = fi
+			hookedFabric = uint8(fi)
 		},
 	})
 	if err != nil {
@@ -822,7 +823,7 @@ func TestRemoveFabric_FiresCleanupCallbacks(t *testing.T) {
 	if !hookFired {
 		t.Error("onFabricRemoved hook did not fire after RemoveFabric")
 	}
-	if hookedFabric != installedFabric {
+	if datatype.FabricIndex(hookedFabric) != installedFabric {
 		t.Errorf("onFabricRemoved hook fabricIndex = %d, want %d", hookedFabric, installedFabric)
 	}
 
@@ -952,7 +953,7 @@ func TestOpcreds_GlobalAttributes_Served(t *testing.T) {
 
 	cases := []struct {
 		name   string
-		attrID uint32
+		attrID datatype.AttributeID
 	}{
 		{"GeneratedCommandList", 0xFFF8},
 		{"AcceptedCommandList", 0xFFF9},
@@ -984,7 +985,7 @@ func TestOpcreds_MatterAttributes_IncludesGlobals(t *testing.T) {
 	wantIDs := []uint32{0xFFF8, 0xFFF9, 0xFFFB}
 	attrSet := make(map[uint32]bool, len(attrs))
 	for _, a := range attrs {
-		attrSet[a] = true
+		attrSet[uint32(a)] = true
 	}
 	for _, id := range wantIDs {
 		if !attrSet[id] {
@@ -1014,9 +1015,9 @@ func TestUpdateNOC_FiresOnFabricUpdatedHook(t *testing.T) {
 	oc, err := core.NewOperationalCredentials(fs, core.OpcredsConfig{
 		FailSafe:         armedFailSafe(0),
 		SupportedFabrics: 5,
-		OnFabricUpdated: func(_ context.Context, fi uint8) {
+		OnFabricUpdated: func(_ context.Context, fi datatype.FabricIndex) {
 			hookFired = true
-			hookedFabric = fi
+			hookedFabric = uint8(fi)
 		},
 	})
 	if err != nil {
@@ -1047,7 +1048,7 @@ func TestUpdateNOC_FiresOnFabricUpdatedHook(t *testing.T) {
 	if !hookFired {
 		t.Error("onFabricUpdated hook did not fire after UpdateNOC")
 	}
-	if hookedFabric != installedFabric {
+	if datatype.FabricIndex(hookedFabric) != installedFabric {
 		t.Errorf("onFabricUpdated hook fabricIndex = %d, want %d", hookedFabric, installedFabric)
 	}
 }
@@ -1217,11 +1218,11 @@ func TestOpcreds_VidVerificationCommandsInAcceptedList(t *testing.T) {
 	if !ok {
 		t.Fatal("AcceptedCommandList read returned ok=false")
 	}
-	accepted, ok := val.([]uint32)
+	accepted, ok := val.([]datatype.CommandID)
 	if !ok {
 		t.Fatalf("AcceptedCommandList type = %T, want []uint32", val)
 	}
-	wantAccepted := map[uint32]string{
+	wantAccepted := map[datatype.CommandID]string{
 		0x0C: "SetVidVerificationStatement",
 		0x0D: "SignVidVerificationRequest",
 	}
@@ -1237,7 +1238,7 @@ func TestOpcreds_VidVerificationCommandsInAcceptedList(t *testing.T) {
 	if !ok {
 		t.Fatal("GeneratedCommandList read returned ok=false")
 	}
-	generated, ok := genVal.([]uint32)
+	generated, ok := genVal.([]datatype.CommandID)
 	if !ok {
 		t.Fatalf("GeneratedCommandList type = %T, want []uint32", genVal)
 	}
@@ -1327,7 +1328,7 @@ func TestFabricDescriptorStruct_VidVerificationStatementField(t *testing.T) {
 func TestOpcreds_SetOnFabricRemovedNoOp(t *testing.T) {
 	t.Parallel()
 	oc := newOpcreds(t)
-	oc.SetOnFabricRemoved(func(_ context.Context, _ uint8) {})
+	oc.SetOnFabricRemoved(func(_ context.Context, _ datatype.FabricIndex) {})
 	oc.SetOnFabricRemoved(nil)
 }
 
@@ -1336,7 +1337,7 @@ func TestOpcreds_SetOnFabricRemovedNoOp(t *testing.T) {
 func TestOpcreds_SetOnFabricUpdatedNoOp(t *testing.T) {
 	t.Parallel()
 	oc := newOpcreds(t)
-	oc.SetOnFabricUpdated(func(_ context.Context, _ uint8) {})
+	oc.SetOnFabricUpdated(func(_ context.Context, _ datatype.FabricIndex) {})
 	oc.SetOnFabricUpdated(nil)
 }
 
@@ -1345,7 +1346,7 @@ func TestOpcreds_SetOnFabricUpdatedNoOp(t *testing.T) {
 func TestOpcreds_SetFailSafeNoOp(t *testing.T) {
 	t.Parallel()
 	oc := newOpcreds(t)
-	oc.SetFailSafe(func() (uint8, bool) { return 0, true })
+	oc.SetFailSafe(func() (datatype.FabricIndex, bool) { return 0, true })
 	oc.SetFailSafe(nil)
 }
 
@@ -1409,7 +1410,7 @@ func TestOpcreds_MalformedArgsReturnInvalidCommand(t *testing.T) {
 
 	cases := []struct {
 		name   string
-		cmd    uint32
+		cmd    datatype.CommandID
 		fields any
 	}{
 		{"AttestationRequest_bad_nonce", 0x00, core.AttestationRequest{AttestationNonce: make([]byte, 8)}},
@@ -1479,7 +1480,7 @@ func TestOpcreds_CSRRequestRequiresArmedFailSafe(t *testing.T) {
 	t.Parallel()
 	oc, err := core.NewOperationalCredentials(newFakeStore(), core.OpcredsConfig{
 		SupportedFabrics: 5,
-		FailSafe:         func() (uint8, bool) { return 0, false }, // FailSafe NOT armed
+		FailSafe:         func() (datatype.FabricIndex, bool) { return 0, false }, // FailSafe NOT armed
 	})
 	if err != nil {
 		t.Fatalf("NewOperationalCredentials: %v", err)

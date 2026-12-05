@@ -25,6 +25,7 @@ import (
 	tuidef "thingfabric.dev/go-fabric/cluster/spec/thermostatuserinterfaceconfiguration"
 	"thingfabric.dev/go-fabric/cluster/thermo"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // The appliance, sensor-configuration and energy servers of the
@@ -46,7 +47,7 @@ func alarmServer(build func(alarmbase.Config) (*alarmbase.Server, error)) server
 			Delegate:            alarmDelegateOf(b.ports),
 		}
 		configFrom(&cfg, b.def, b.initial)
-		for _, id := range []uint32{
+		for _, id := range []datatype.AttributeID{
 			tadef.AttrCriticalOverTemperatureThreshold, tadef.AttrMajorOverTemperatureThreshold, tadef.AttrMinorOverTemperatureThreshold,
 			tadef.AttrMinorUnderTemperatureThreshold, tadef.AttrMajorUnderTemperatureThreshold, tadef.AttrCriticalUnderTemperatureThreshold,
 		} {
@@ -55,7 +56,7 @@ func alarmServer(build func(alarmbase.Config) (*alarmbase.Server, error)) server
 			}
 			if v, ok := b.initial[id].(int16); ok {
 				if cfg.Thresholds == nil {
-					cfg.Thresholds = map[uint32]int16{}
+					cfg.Thresholds = map[datatype.AttributeID]int16{}
 				}
 				cfg.Thresholds[id] = v
 				delete(b.initial, id)
@@ -94,7 +95,7 @@ func alarmDelegateOf(ports any) alarmbase.Delegate {
 // with the optional attributes the selection mandates.
 func newBooleanStateConfigurationServer(b defaultBuild) (contract.ClusterServer, error) {
 	var optional boolcfg.Optional
-	for id, o := range map[uint32]boolcfg.Optional{
+	for id, o := range map[datatype.AttributeID]boolcfg.Optional{
 		bscdef.AttrDefaultSensitivityLevel: boolcfg.OptionalDefaultSensitivityLevel,
 		bscdef.AttrAlarmsEnabled:           boolcfg.OptionalAlarmsEnabled,
 		bscdef.AttrSensorFault:             boolcfg.OptionalSensorFault,

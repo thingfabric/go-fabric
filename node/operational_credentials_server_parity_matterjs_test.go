@@ -48,6 +48,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	gencommdef "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/groups"
 	"thingfabric.dev/go-fabric/im"
@@ -58,14 +59,14 @@ import (
 
 // OperationalCredentials and GeneralCommissioning command ids.
 const (
-	ocCluster        uint32 = 0x003E
-	ocCSRRequest     uint32 = 0x04
-	ocAddNOC         uint32 = 0x06
-	ocUpdateNOC      uint32 = 0x07
-	ocAddTrustedRoot uint32 = 0x0B
-	ocSetVIDStmt     uint32 = 0x0C
-	gcCluster        uint32 = 0x0030
-	gcArmFailSafe    uint32 = 0x00
+	ocCluster        datatype.ClusterID = 0x003E
+	ocCSRRequest     datatype.CommandID = 0x04
+	ocAddNOC         datatype.CommandID = 0x06
+	ocUpdateNOC      datatype.CommandID = 0x07
+	ocAddTrustedRoot datatype.CommandID = 0x0B
+	ocSetVIDStmt     datatype.CommandID = 0x0C
+	gcCluster        datatype.ClusterID = 0x0030
+	gcArmFailSafe    datatype.CommandID = 0x00
 	// failsafeLengthS is node-helpers.ts FAILSAFE_LENGTH_S (:104).
 	failsafeLengthS uint16 = 60
 )
@@ -104,7 +105,7 @@ func imStatus(t *testing.T, err error) im.StatusCode {
 }
 
 // invokeOC invokes an OperationalCredentials command on the root.
-func invokeOC(t *testing.T, p *fabrictest.Pair, cmd uint32, fields spec.Encodable) (interaction.Result, error) {
+func invokeOC(t *testing.T, p *fabrictest.Pair, cmd datatype.CommandID, fields spec.Encodable) (interaction.Result, error) {
 	t.Helper()
 	return fabrictest.Invoke(parityCtx(t), p, im.ConcreteCommandPath{Endpoint: 0, Cluster: ocCluster, Command: cmd}, fields)
 }
@@ -185,7 +186,7 @@ func csrPublicKey(t *testing.T, p *fabrictest.Pair, forUpdate bool) []byte {
 }
 
 // addNOC is AddNOC with the given fields.
-func addNOC(noc, icac, ipk []byte, caseAdminSubject uint64, adminVendorID uint16) tlvFields {
+func addNOC(noc, icac, ipk []byte, caseAdminSubject uint64, adminVendorID datatype.VendorID) tlvFields {
 	return func(enc *tlv.Encoder) {
 		enc.PutOctets(tlv.ContextTag(0), noc)
 		if icac != nil {
@@ -207,7 +208,7 @@ func TestOperationalCredentialsAddNOCAdminVendor(t *testing.T) {
 	holdSite(t)
 	for _, tc := range []struct {
 		name   string
-		vendor uint16
+		vendor datatype.VendorID
 		want   im.StatusCode
 	}{
 		{"refuses the Matter Standard vendor ID as admin vendor ID", 0x0000, im.StatusInvalidCommand},
@@ -234,7 +235,7 @@ func TestOperationalCredentialsAddNOCAdminVendor(t *testing.T) {
 // #mapNocErrors :168-206).
 func TestOperationalCredentialsAddNOCCertificateChecks(t *testing.T) {
 	holdSite(t)
-	addNOCStatus := func(t *testing.T, nocNodeID, caseAdminSubject uint64) uint64 {
+	addNOCStatus := func(t *testing.T, nocNodeID datatype.NodeID, caseAdminSubject uint64) uint64 {
 		t.Helper()
 		site := quietSite(t)
 		c := site.AddController(fabrictest.ControllerOptions{})
@@ -291,7 +292,7 @@ func TestOperationalCredentialsSetVIDVerificationStatementVendor(t *testing.T) {
 }
 
 // updateNOCGroup is the describe's GROUP, 0x0001.
-const updateNOCGroup uint16 = 0x0001
+const updateNOCGroup datatype.GroupID = 0x0001
 
 // groupState is groupStateOf (OperationalCredentialsServerTest.ts:212-229):
 // what a group message for the group meets on the fabric — the key set
@@ -300,13 +301,13 @@ const updateNOCGroup uint16 = 0x0001
 // Operate granted, Manage not).
 type groupState struct {
 	keySetID  uint16
-	endpoints []uint16
+	endpoints []datatype.EndpointNumber
 	address   string
 	operate   bool
 	manage    bool
 }
 
-func groupStateOf(t *testing.T, n *node.Node, fabric uint8, ep uint16) groupState {
+func groupStateOf(t *testing.T, n *node.Node, fabric datatype.FabricIndex, ep datatype.EndpointNumber) groupState {
 	t.Helper()
 	ctx := context.Background()
 	var gs groupState
@@ -332,7 +333,7 @@ func groupStateOf(t *testing.T, n *node.Node, fabric uint8, ep uint16) groupStat
 		gs.address = addr.String()
 	}
 	checker := n.Bridge().Dispatcher().(im.ACLChecker)
-	group := im.WithGroupSubject(ctx, im.GroupSubject{GroupID: updateNOCGroup, HasValidMapping: true, Endpoints: []uint16{ep}})
+	group := im.WithGroupSubject(ctx, im.GroupSubject{GroupID: updateNOCGroup, HasValidMapping: true, Endpoints: []datatype.EndpointNumber{ep}})
 	gs.operate = checker.CheckACL(group, fabric, 0, nil, ep, 0x0006, 3) == im.StatusSuccess
 	gs.manage = checker.CheckACL(group, fabric, 0, nil, ep, 0x0006, 4) == im.StatusSuccess
 	return gs
@@ -345,7 +346,7 @@ func (g groupState) equal(o groupState) bool {
 
 // expectedGroupState is the describe's expectedGroupState (:231-236) for
 // the group on ep.
-func expectedGroupState(endpoints ...uint16) groupState {
+func expectedGroupState(endpoints ...datatype.EndpointNumber) groupState {
 	return groupState{keySetID: 1, endpoints: endpoints, address: groups.IANAGroupcastAddress.String(), operate: true}
 }
 
@@ -356,9 +357,9 @@ func expectedGroupState(endpoints ...uint16) groupState {
 type groupDevice struct {
 	site    *fabrictest.Site
 	pair    *fabrictest.Pair
-	fabric  uint8
-	nodeID  uint64
-	ep      uint16
+	fabric  datatype.FabricIndex
+	nodeID  datatype.NodeID
+	ep      datatype.EndpointNumber
 	mu      sync.Mutex
 	updated []groupState // group state at each OnFabricUpdated
 	removed []uint8
@@ -380,7 +381,7 @@ func newGroupDevice(t *testing.T) *groupDevice {
 			}
 			cfg.Observers.OnFabricRemoved = func(f node.FabricInfo) {
 				g.mu.Lock()
-				g.removed = append(g.removed, f.FabricIndex)
+				g.removed = append(g.removed, uint8(f.FabricIndex))
 				g.mu.Unlock()
 			}
 		},
@@ -399,7 +400,7 @@ func newGroupDevice(t *testing.T) *groupDevice {
 	policy := groups.PolicyIanaAddr
 	if err := dev.Act(func(n *node.Node) error {
 		_, err := n.Root().Groupcast.MatterInvoke(adminContext(g.fabric), 0x00, core.JoinGroupRequest{
-			GroupID: updateNOCGroup, Endpoints: []uint16{ep}, KeySetID: 1, Key: make([]byte, 16),
+			GroupID: updateNOCGroup, Endpoints: []datatype.EndpointNumber{ep}, KeySetID: 1, Key: make([]byte, 16),
 			UseAuxiliaryACL: &[]bool{true}[0], McastAddrPolicy: &policy,
 		})
 		return err
@@ -410,15 +411,15 @@ func newGroupDevice(t *testing.T) *groupDevice {
 }
 
 // adminContext is a CASE request of the fabric's administrator.
-func adminContext(fabric uint8) context.Context {
+func adminContext(fabric datatype.FabricIndex) context.Context {
 	ctx := im.WithSubject(im.WithFabricFilter(context.Background(), true, fabric), 112233, nil)
-	return im.WithAuthority(ctx, func(uint16, uint32, uint8) im.StatusCode { return im.StatusSuccess })
+	return im.WithAuthority(ctx, func(datatype.EndpointNumber, datatype.ClusterID, uint8) im.StatusCode { return im.StatusSuccess })
 }
 
 // updateNOC is the describe's updateNoc (:183-189): ArmFailSafe, CSRRequest
 // for UpdateNOC, UpdateNOC with the controller's NOC for the CSR key on
 // fabricID and the device's node id.
-func updateNOC(t *testing.T, p *fabrictest.Pair, fabricID, nodeID uint64) uint64 {
+func updateNOC(t *testing.T, p *fabrictest.Pair, fabricID datatype.FabricID, nodeID datatype.NodeID) uint64 {
 	t.Helper()
 	armFailSafe(t, p)
 	pub := csrPublicKey(t, p, true)
@@ -437,7 +438,7 @@ func updateNOC(t *testing.T, p *fabrictest.Pair, fabricID, nodeID uint64) uint64
 }
 
 // identity is the fabric's operational credentials as the device holds them.
-func identity(t *testing.T, d *fabrictest.Device, fabric uint8) store.IdentityRecord {
+func identity(t *testing.T, d *fabrictest.Device, fabric datatype.FabricIndex) store.IdentityRecord {
 	t.Helper()
 	id, err := d.Node().Store().GetIdentity(context.Background(), fabric)
 	if err != nil {
@@ -525,7 +526,7 @@ func TestOperationalCredentialsUpdateNOC(t *testing.T) {
 			t.Fatal(err)
 		}
 
-		want := expectedGroupState(slices.Sorted(slices.Values([]uint16{g.ep, ep2}))...)
+		want := expectedGroupState(slices.Sorted(slices.Values([]datatype.EndpointNumber{g.ep, ep2}))...)
 		if got := groupStateOf(t, dev.Node(), g.fabric, g.ep); !got.equal(want) {
 			t.Errorf("group state after the restore = %+v, want %+v", got, want)
 		}
@@ -538,7 +539,7 @@ func TestOperationalCredentialsUpdateNOC(t *testing.T) {
 		g.mu.Lock()
 		removed := slices.Clone(g.removed)
 		g.mu.Unlock()
-		if !slices.Equal(removed, []uint8{g.fabric}) {
+		if !slices.Equal(removed, []uint8{uint8(g.fabric)}) {
 			t.Errorf("fabric removals %v, want [%d]", removed, g.fabric)
 		}
 	})
@@ -572,7 +573,7 @@ func sameFabric(a, b node.FabricInfo) bool {
 }
 
 // ocUpdateFabricLabel is UpdateFabricLabel's command id.
-const ocUpdateFabricLabel uint32 = 0x09
+const ocUpdateFabricLabel datatype.CommandID = 0x09
 
 // TestOperationalCredentialsFinalFabricChange ports the describe "while a
 // fail-safe without AddNOC or UpdateNOC is armed"
@@ -584,7 +585,7 @@ const ocUpdateFabricLabel uint32 = 0x09
 // its one fabric.
 func TestOperationalCredentialsFinalFabricChange(t *testing.T) {
 	holdSite(t)
-	changeFabric := func(t *testing.T, cmd uint32, fields spec.Encodable) node.FabricInfo {
+	changeFabric := func(t *testing.T, cmd datatype.CommandID, fields spec.Encodable) node.FabricInfo {
 		t.Helper()
 		var mu sync.Mutex
 		var changes []uint8
@@ -593,7 +594,7 @@ func TestOperationalCredentialsFinalFabricChange(t *testing.T) {
 			cfg.Logger = slog.New(&bqHandler{log: errLog})
 			cfg.Observers.OnFabricUpdated = func(f node.FabricInfo) {
 				mu.Lock()
-				changes = append(changes, f.FabricIndex)
+				changes = append(changes, uint8(f.FabricIndex))
 				mu.Unlock()
 			}
 		}}})
@@ -622,7 +623,7 @@ func TestOperationalCredentialsFinalFabricChange(t *testing.T) {
 		mu.Lock()
 		got := slices.Clone(changes[before:])
 		mu.Unlock()
-		if !slices.Equal(got, []uint8{fabrics[0].FabricIndex}) {
+		if !slices.Equal(got, []uint8{uint8(fabrics[0].FabricIndex)}) {
 			t.Errorf("fabric changes %v, want [%d updated]", got, fabrics[0].FabricIndex)
 		}
 		return fabrics[0]

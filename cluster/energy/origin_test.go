@@ -15,6 +15,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
 	whm "thingfabric.dev/go-fabric/cluster/spec/waterheatermanagement"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // TestWaterHeaterManagementOrigins is the origin audit of the
@@ -169,13 +170,13 @@ func TestEvseOrigins(t *testing.T) {
 		enableCharging(t, srv, nil, 6000, 12000)
 		return srv
 	},
-		spectest.OriginCase{Name: "host set", Want: contract.OriginHostSet, Attributes: []uint32{evse.AttrMaximumChargeCurrent}, Act: func(tb testing.TB, srv contract.ClusterServer) {
+		spectest.OriginCase{Name: "host set", Want: contract.OriginHostSet, Attributes: []datatype.AttributeID{evse.AttrMaximumChargeCurrent}, Act: func(tb testing.TB, srv contract.ClusterServer) {
 			tb.Helper()
 			if err := srv.(*energy.EvseServer).SetCircuitCapacity(10000); err != nil {
 				tb.Fatal(err)
 			}
 		}},
-		spectest.OriginCase{Name: "controller write", Want: contract.OriginControllerWrite, Attributes: []uint32{evse.AttrUserMaximumChargeCurrent, evse.AttrMaximumChargeCurrent}, Act: func(tb testing.TB, srv contract.ClusterServer) {
+		spectest.OriginCase{Name: "controller write", Want: contract.OriginControllerWrite, Attributes: []datatype.AttributeID{evse.AttrUserMaximumChargeCurrent, evse.AttrMaximumChargeCurrent}, Act: func(tb testing.TB, srv contract.ClusterServer) {
 			tb.Helper()
 			ctx := contract.WithOrigin(context.Background(), contract.OriginControllerWrite)
 			if err := srv.MatterWrite(ctx, evse.AttrUserMaximumChargeCurrent, int64(6000)); err != nil {

@@ -19,6 +19,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	descriptordef "thingfabric.dev/go-fabric/cluster/spec/descriptor"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/schema"
 )
@@ -50,7 +51,7 @@ func deviceTypeList(t *testing.T, desc contract.ClusterServer) []mattercore.Devi
 	return l
 }
 
-func revisionOf(t *testing.T, id schema.DeviceTypeID) uint16 {
+func revisionOf(t *testing.T, id datatype.DeviceTypeID) uint16 {
 	t.Helper()
 	r, ok := schema.DeviceTypeRevision(id)
 	if !ok {
@@ -60,7 +61,7 @@ func revisionOf(t *testing.T, id schema.DeviceTypeID) uint16 {
 }
 
 func numberTag(n uint8, label string) SemanticTag {
-	return SemanticTag{MfgCode: spec.Nullable[uint16]{Null: true}, NamespaceId: descriptordef.NamespaceCommonNumber, Tag: n, Label: &spec.Nullable[string]{Value: label}}
+	return SemanticTag{MfgCode: spec.Nullable[datatype.VendorID]{Null: true}, NamespaceId: descriptordef.NamespaceCommonNumber, Tag: n, Label: &spec.Nullable[string]{Value: label}}
 }
 
 func TestDescriptorDeviceTypesAndTagsParity(t *testing.T) {
@@ -71,15 +72,15 @@ func TestDescriptorDeviceTypesAndTagsParity(t *testing.T) {
 	t.Run("further device types after the own, deduplicated, with the schema's revision", func(t *testing.T) {
 		t.Parallel()
 		opts := testOptions("composed")
-		opts.DeviceTypes = []schema.DeviceTypeID{PowerSourceID, PowerSourceID, BridgedNodeID}
+		opts.DeviceTypes = []datatype.DeviceTypeID{PowerSourceID, PowerSourceID, BridgedNodeID}
 		composed, err := NewBridgedNode(opts)
 		if err != nil {
 			t.Fatal(err)
 		}
 		got := deviceTypeList(t, descriptorOf(t, assemble(t, composed.Device), composed.Device))
 		want := []mattercore.DeviceTypeStruct{
-			{DeviceType: uint32(BridgedNodeID), Revision: revisionOf(t, BridgedNodeID)},
-			{DeviceType: uint32(PowerSourceID), Revision: revisionOf(t, PowerSourceID)},
+			{DeviceType: BridgedNodeID, Revision: revisionOf(t, BridgedNodeID)},
+			{DeviceType: PowerSourceID, Revision: revisionOf(t, PowerSourceID)},
 		}
 		if len(got) != len(want) || got[0] != want[0] || got[1] != want[1] {
 			t.Fatalf("DeviceTypeList = %+v, want %+v", got, want)
@@ -95,19 +96,19 @@ func TestDescriptorDeviceTypesAndTagsParity(t *testing.T) {
 	t.Run("between the own type and Bridged Node; the listed type's clusters are required", func(t *testing.T) {
 		t.Parallel()
 		opts := testOptions("sensor")
-		opts.DeviceTypes = []schema.DeviceTypeID{PowerSourceID}
+		opts.DeviceTypes = []datatype.DeviceTypeID{PowerSourceID}
 		sensor, err := NewTemperatureSensor(opts)
 		if err != nil {
 			t.Fatal(err)
 		}
 		topo := assemble(t, sensor.Device)
 		got := deviceTypeList(t, descriptorOf(t, topo, sensor.Device))
-		if len(got) != 3 || got[0].DeviceType != uint32(TemperatureSensorID) || got[1].DeviceType != uint32(PowerSourceID) || got[2].DeviceType != uint32(BridgedNodeID) {
+		if len(got) != 3 || got[0].DeviceType != TemperatureSensorID || got[1].DeviceType != PowerSourceID || got[2].DeviceType != BridgedNodeID {
 			t.Fatalf("DeviceTypeList = %+v, want TemperatureSensor, PowerSource, BridgedNode", got)
 		}
 		found := false
 		for _, v := range violationsOf(topo) {
-			if v.DeviceTypeID == uint32(PowerSourceID) && v.Requirement == "PowerSource" {
+			if v.DeviceTypeID == PowerSourceID && v.Requirement == "PowerSource" {
 				found = true
 			}
 		}
@@ -119,7 +120,7 @@ func TestDescriptorDeviceTypesAndTagsParity(t *testing.T) {
 	t.Run("an unknown device type is refused", func(t *testing.T) {
 		t.Parallel()
 		opts := testOptions("unknown")
-		opts.DeviceTypes = []schema.DeviceTypeID{0xFFF1}
+		opts.DeviceTypes = []datatype.DeviceTypeID{0xFFF1}
 		if _, err := NewTemperatureSensor(opts); err == nil {
 			t.Fatal("device type 0xFFF1 accepted")
 		}

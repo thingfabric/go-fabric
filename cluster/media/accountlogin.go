@@ -9,6 +9,7 @@ import (
 
 	logindef "thingfabric.dev/go-fabric/cluster/spec/accountlogin"
 	"thingfabric.dev/go-fabric/cluster/specserver"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // AccountLogin is the AccountLogin host port (the generated
@@ -27,7 +28,7 @@ type AccountLoginConfig struct {
 	// Port carries out the commands; required.
 	Port AccountLogin
 	// Events lists the optional events emitted: EventLoggedOut.
-	Events []uint32
+	Events []datatype.EventID
 }
 
 // AccountLoginServer is an AccountLogin (0x050E) server; the cluster has no
@@ -67,4 +68,6 @@ func (s *AccountLoginServer) EmitLoggedOut(ev logindef.LoggedOutEvent) error {
 
 // SetEndpoint implements [contract.EndpointReceiver]: the endpoint the
 // server's events are addressed to, the store's ([specserver.Server.EmitEvent]).
-func (s *AccountLoginServer) SetEndpoint(endpoint uint16) { s.Server.SetEndpoint(endpoint) }
+func (s *AccountLoginServer) SetEndpoint(endpoint datatype.EndpointNumber) {
+	s.Server.SetEndpoint(endpoint)
+}

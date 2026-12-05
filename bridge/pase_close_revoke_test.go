@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/cluster/core"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/secure/operational"
@@ -53,7 +54,7 @@ func revokePASEDeviceWith(t *testing.T, configure func(*Bridge, *operational.Man
 		peerNodeID    = uint64(2)
 	)
 	secret := []byte("pase-shared-secret")
-	e, err := dev.sessions.OpenFromPase(bridgeNodeID, peerNodeID, peerSessionID, secret)
+	e, err := dev.sessions.OpenFromPase(datatype.NodeID(bridgeNodeID), datatype.NodeID(peerNodeID), peerSessionID, secret)
 	if err != nil {
 		t.Fatalf("OpenFromPase: %v", err)
 	}
@@ -63,7 +64,7 @@ func revokePASEDeviceWith(t *testing.T, configure func(*Bridge, *operational.Man
 	}
 	peerSess, err := channel.New(channel.Config{
 		EncryptKey: derived[0:16], DecryptKey: derived[16:32],
-		LocalNodeID: peerNodeID, PeerNodeID: bridgeNodeID, InitialCounter: 3000,
+		LocalNodeID: datatype.NodeID(peerNodeID), PeerNodeID: datatype.NodeID(bridgeNodeID), InitialCounter: 3000,
 	})
 	if err != nil {
 		t.Fatal(err)

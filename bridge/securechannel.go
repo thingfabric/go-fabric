@@ -16,6 +16,7 @@ import (
 
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/diagevent"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/secure/channel"
@@ -150,7 +151,7 @@ type HandshakeKey struct {
 	// the initiator there — else its source node id
 	// (ExchangeManager.ts:308, `packet.header.destNodeId ??
 	// packet.header.sourceNodeId`). Zero for a message that carries neither.
-	InitiatorNodeID uint64
+	InitiatorNodeID datatype.NodeID
 	// ExchangeID is the exchange the initiator opened the handshake on.
 	ExchangeID uint16
 }
@@ -161,9 +162,9 @@ func handshakeKeyOf(hdr *message.Header, exchangeID uint16) HandshakeKey {
 	key := HandshakeKey{ExchangeID: exchangeID}
 	switch {
 	case hdr.DestSize == message.DestNodeID:
-		key.InitiatorNodeID = hdr.DestNodeID
+		key.InitiatorNodeID = datatype.NodeID(hdr.DestNodeID)
 	case hdr.HasSourceNodeID:
-		key.InitiatorNodeID = hdr.SourceNodeID
+		key.InitiatorNodeID = datatype.NodeID(hdr.SourceNodeID)
 	}
 	return key
 }
@@ -2027,7 +2028,7 @@ func (b *Bridge) endUnrecordedHandshake(key HandshakeKey, adapter *CaseAdapter, 
 // (the Fabrics attribute and the commissioning state) and
 // DeviceAdvertiser.ts:80 (the operational advertisement).
 // Returns how many it ended. Review II, R2-P6-sec-2412.
-func (b *Bridge) abortFabricHandshakes(fabricIndex uint8) int {
+func (b *Bridge) abortFabricHandshakes(fabricIndex datatype.FabricIndex) int {
 	type pending struct {
 		key HandshakeKey
 		rec sigma1Record
@@ -2790,7 +2791,7 @@ type gracefulCloseNotifierSetter interface {
 // (matter.js packages/protocol/src/protocol/DeviceAdvertiser.ts:131-150
 // at db021da0).
 type reannounceTriggerSetter interface {
-	SetReannounceTrigger(fn func(fabricIndex uint8))
+	SetReannounceTrigger(fn func(fabricIndex datatype.FabricIndex))
 }
 
 // AttachSessionRegistry wires the operational session manager into the
@@ -3135,7 +3136,7 @@ type serviceRetransmitter interface {
 // stopped — matter.js shuts the advertiser down before removing
 // sessions to prevent exactly this re-announce
 // (ServerNetworkRuntime.ts:450-453 at db91886c).
-func (b *Bridge) triggerSessionReannounce(fabricIndex uint8) {
+func (b *Bridge) triggerSessionReannounce(fabricIndex datatype.FabricIndex) {
 	if fabricIndex == 0 {
 		return
 	}

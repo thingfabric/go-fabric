@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/bdx"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/sessionseam"
 	"thingfabric.dev/go-fabric/mdns"
@@ -66,7 +67,7 @@ func newExchangeSessionRig(t *testing.T) *exchangeSessionRig {
 	peer.setBridge(dev.addr(t))
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	s, err := connectPeerForTest(ctx, dev.br, resumeFabricIndex, resumeCtrlNode)
+	s, err := connectPeerForTest(ctx, dev.br, resumeFabricIndex, datatype.NodeID(resumeCtrlNode))
 	if err != nil {
 		t.Fatalf("CASE to the peer: %v", err)
 	}

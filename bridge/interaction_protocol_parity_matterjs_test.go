@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/endpoint/endpointtest"
 	"thingfabric.dev/go-fabric/groups"
@@ -22,10 +23,10 @@ import (
 // Commands of scriptedOnOff beyond OnOff's own: one that fails, one that
 // answers with a response command, one that answers BUSY.
 const (
-	cmdThrows       uint32 = 0x40
-	cmdData         uint32 = 0x41
-	cmdDataResponse uint32 = 0x42
-	cmdBusy         uint32 = 0x43
+	cmdThrows       datatype.CommandID = 0x40
+	cmdData         datatype.CommandID = 0x41
+	cmdDataResponse uint32             = 0x42
+	cmdBusy         datatype.CommandID = 0x43
 )
 
 // scriptedOnOff is an OnOff server whose extra commands play the
@@ -37,9 +38,9 @@ type scriptedOnOff struct {
 	dataRuns int // cmdData invocations: the effect a response command had
 }
 
-func (s *scriptedOnOff) MatterClusterID() uint32 { return 0x0006 }
+func (s *scriptedOnOff) MatterClusterID() datatype.ClusterID { return 0x0006 }
 
-func (s *scriptedOnOff) MatterRead(attrID uint32) (any, bool) {
+func (s *scriptedOnOff) MatterRead(attrID datatype.AttributeID) (any, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if attrID == 0x0000 {
@@ -48,7 +49,7 @@ func (s *scriptedOnOff) MatterRead(attrID uint32) (any, bool) {
 	return nil, false
 }
 
-func (s *scriptedOnOff) MatterWrite(context.Context, uint32, any) error {
+func (s *scriptedOnOff) MatterWrite(context.Context, datatype.AttributeID, any) error {
 	return errors.New("read-only")
 }
 
@@ -66,9 +67,11 @@ func (dataResponse) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 	_ = enc.EndContainer()
 }
 
-func (dataResponse) ResponseCommand() (clusterID, commandID uint32) { return 0x0006, cmdDataResponse }
+func (dataResponse) ResponseCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
+	return 0x0006, datatype.CommandID(cmdDataResponse)
+}
 
-func (s *scriptedOnOff) MatterInvoke(_ context.Context, cmdID uint32, _ any) (any, error) {
+func (s *scriptedOnOff) MatterInvoke(_ context.Context, cmdID datatype.CommandID, _ any) (any, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	switch cmdID {
@@ -89,11 +92,17 @@ func (s *scriptedOnOff) MatterInvoke(_ context.Context, cmdID uint32, _ any) (an
 	return nil, nil
 }
 
-func (s *scriptedOnOff) MatterReportable() []uint32 { return []uint32{0x0000} }
-func (s *scriptedOnOff) MatterAcceptedCommands() []uint32 {
-	return []uint32{0x00, 0x01, cmdThrows, cmdData, cmdBusy}
+func (s *scriptedOnOff) MatterReportable() []datatype.AttributeID {
+	return []datatype.AttributeID{0x0000}
 }
-func (s *scriptedOnOff) MatterGeneratedCommands() []uint32 { return []uint32{cmdDataResponse} }
+
+func (s *scriptedOnOff) MatterAcceptedCommands() []datatype.CommandID {
+	return []datatype.CommandID{0x00, 0x01, cmdThrows, cmdData, cmdBusy}
+}
+
+func (s *scriptedOnOff) MatterGeneratedCommands() []datatype.CommandID {
+	return []datatype.CommandID{datatype.CommandID(cmdDataResponse)}
+}
 
 func (s *scriptedOnOff) isOn() bool {
 	s.mu.Lock()
@@ -109,7 +118,7 @@ func (s *scriptedOnOff) dataCalls() int {
 
 type scriptedSource struct{ srv *scriptedOnOff }
 
-func (scriptedSource) MatterDeviceType() uint16 { return 0x0100 }
+func (scriptedSource) MatterDeviceType() datatype.DeviceTypeID { return 0x0100 }
 func (s scriptedSource) MatterClusterServers() []contract.ClusterServer {
 	return []contract.ClusterServer{s.srv}
 }
@@ -119,7 +128,7 @@ func (s scriptedSource) MatterClusterServers() []contract.ClusterServer {
 func newScriptedHarness(t *testing.T) (*secureHarness, *scriptedOnOff, uint16) {
 	t.Helper()
 	srv := &scriptedOnOff{}
-	h := newSecureHarnessWith(t, func(*store.Store, uint8) (Snapshotter, []contract.ClusterServer) {
+	h := newSecureHarnessWith(t, func(*store.Store, datatype.FabricIndex) (Snapshotter, []contract.ClusterServer) {
 		asm, err := endpoint.New(endpointtest.NewFakeStore(), endpointtest.AssemblerConfig(), nil)
 		if err != nil {
 			t.Fatal(err)
@@ -134,19 +143,19 @@ func newScriptedHarness(t *testing.T) (*secureHarness, *scriptedOnOff, uint16) {
 	if len(bridged) != 1 {
 		t.Fatalf("%d bridged endpoints, want 1", len(bridged))
 	}
-	return h, srv, bridged[0].ID
+	return h, srv, uint16(bridged[0].ID)
 }
 
 // invokeEntry is one CommandDataIB of an InvokeRequest; fields nil omits
 // CommandFields.
 type invokeEntry struct {
-	cmd    uint32
+	cmd    datatype.CommandID
 	fields bool
 	ref    uint16
 	hasRef bool
 }
 
-func encodeInvokeEntries(t *testing.T, suppress bool, ep uint16, entries ...invokeEntry) []byte {
+func encodeInvokeEntries(t *testing.T, suppress bool, ep datatype.EndpointNumber, entries ...invokeEntry) []byte {
 	t.Helper()
 	enc := tlv.NewEncoder()
 	enc.StartStruct(tlv.AnonymousTag())
@@ -195,7 +204,7 @@ func TestInteractionProtocolBridgeParityMatterJS(t *testing.T) {
 		t.Parallel()
 		inBubble(t, func(t *testing.T) {
 			h, srv, ep := newScriptedHarness(t)
-			op, payload, ok := h.exchange(im.OpcodeInvokeRequest, encodeInvokeEntries(t, false, ep, invokeEntry{cmd: 0x01}))
+			op, payload, ok := h.exchange(im.OpcodeInvokeRequest, encodeInvokeEntries(t, false, datatype.EndpointNumber(ep), invokeEntry{cmd: 0x01}))
 			if !ok || op != im.OpcodeInvokeResponse {
 				t.Fatalf("reply opcode 0x%02X (ok=%v), want InvokeResponse", op, ok)
 			}
@@ -213,7 +222,7 @@ func TestInteractionProtocolBridgeParityMatterJS(t *testing.T) {
 		t.Parallel()
 		inBubble(t, func(t *testing.T) {
 			h, srv, ep := newScriptedHarness(t)
-			if op, _, ok := h.exchange(im.OpcodeInvokeRequest, encodeInvokeEntries(t, true, ep, invokeEntry{cmd: cmdThrows, fields: true})); ok {
+			if op, _, ok := h.exchange(im.OpcodeInvokeRequest, encodeInvokeEntries(t, true, datatype.EndpointNumber(ep), invokeEntry{cmd: cmdThrows, fields: true})); ok {
 				t.Fatalf("reply opcode 0x%02X, want none", op)
 			}
 			if srv.isOn() {
@@ -228,7 +237,7 @@ func TestInteractionProtocolBridgeParityMatterJS(t *testing.T) {
 		t.Parallel()
 		inBubble(t, func(t *testing.T) {
 			h, srv, ep := newScriptedHarness(t)
-			if op, _, ok := h.exchange(im.OpcodeInvokeRequest, encodeInvokeEntries(t, true, ep, invokeEntry{cmd: 0x01, fields: true})); ok {
+			if op, _, ok := h.exchange(im.OpcodeInvokeRequest, encodeInvokeEntries(t, true, datatype.EndpointNumber(ep), invokeEntry{cmd: 0x01, fields: true})); ok {
 				t.Fatalf("reply opcode 0x%02X, want none", op)
 			}
 			if !srv.isOn() {
@@ -246,7 +255,7 @@ func TestInteractionProtocolBridgeParityMatterJS(t *testing.T) {
 		t.Parallel()
 		inBubble(t, func(t *testing.T) {
 			h, srv, ep := newScriptedHarness(t)
-			if op, _, ok := h.exchange(im.OpcodeInvokeRequest, encodeInvokeEntries(t, true, ep,
+			if op, _, ok := h.exchange(im.OpcodeInvokeRequest, encodeInvokeEntries(t, true, datatype.EndpointNumber(ep),
 				invokeEntry{cmd: 0x01, fields: true, ref: 0, hasRef: true},
 				invokeEntry{cmd: cmdData, fields: true, ref: 1, hasRef: true})); ok {
 				t.Fatalf("reply opcode 0x%02X, want none", op)
@@ -262,7 +271,7 @@ func TestInteractionProtocolBridgeParityMatterJS(t *testing.T) {
 		t.Parallel()
 		inBubble(t, func(t *testing.T) {
 			h, _, ep := newScriptedHarness(t)
-			op, payload, ok := h.exchange(im.OpcodeInvokeRequest, encodeInvokeEntries(t, false, ep, invokeEntry{cmd: cmdBusy, fields: true}))
+			op, payload, ok := h.exchange(im.OpcodeInvokeRequest, encodeInvokeEntries(t, false, datatype.EndpointNumber(ep), invokeEntry{cmd: cmdBusy, fields: true}))
 			if !ok || op != im.OpcodeInvokeResponse {
 				t.Fatalf("reply opcode 0x%02X (ok=%v), want InvokeResponse", op, ok)
 			}
@@ -282,7 +291,7 @@ func TestInteractionProtocolBridgeParityMatterJS(t *testing.T) {
 			src := net.ParseIP("fd00::7")
 			path := im.ConcreteCommandPath{Cluster: 6, Command: 1, HasCluster: true, HasCommand: true}
 			ran := im.InvokeResult{Path: im.ConcreteCommandPath{Endpoint: 3, Cluster: 6, Command: 1, HasEndpoint: true, HasCluster: true, HasCommand: true}, Status: im.StatusBusy}
-			evs := invokeOutcomeEvents(&groups.Message{FabricIndex: 1, GroupID: 7, HasValidMapping: true, Endpoints: []uint16{3}}, src,
+			evs := invokeOutcomeEvents(&groups.Message{FabricIndex: 1, GroupID: 7, HasValidMapping: true, Endpoints: []datatype.EndpointNumber{3}}, src,
 				im.GroupInvokeReport{Processed: true, Requested: []im.ConcreteCommandPath{path}, Dispatched: []im.InvokeResult{ran}})
 			if len(evs) != 1 || evs[0].AccessAllowed == nil || !*evs[0].AccessAllowed {
 				t.Fatalf("events %+v, want one with AccessAllowed true", evs)
@@ -348,7 +357,7 @@ func TestChunkedWriteAcrossMessagesParityMatterJS(t *testing.T) {
 			_ = enc.EndContainer()
 		})
 		second := chunk(false, func(enc *tlv.Encoder) {
-			for _, e := range []struct{ privilege, authMode, subject uint64 }{{5, 2, harnessControllerNodeID}, {1, 3, 0}} {
+			for _, e := range []struct{ privilege, authMode, subject uint64 }{{5, 2, uint64(harnessControllerNodeID)}, {1, 3, 0}} {
 				enc.StartStruct(tlv.AnonymousTag())
 				aclPath(true).MarshalTLV(enc, tlv.ContextTag(1))
 				entry(enc, tlv.ContextTag(2), e.privilege, e.authMode, e.subject)

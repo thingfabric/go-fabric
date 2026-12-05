@@ -33,6 +33,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/levelcontrol"
 	"thingfabric.dev/go-fabric/cluster/wire"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/node"
 )
@@ -93,7 +94,7 @@ func testAnonymousClass(t *testing.T) {
 		Source: d, Lighting: true, Transitions: &levelcontrol.Transitions{OnOff: d, Clock: site.Clock()},
 	})}
 	dev := site.AddDevice(fabrictest.Topology{Bridged: []node.Endpoint{
-		fabrictest.Endpoint("light:1", deviceTypeDimmableLight, []contract.ClusterServer{srv}...),
+		fabrictest.Endpoint("light:1", datatype.DeviceTypeID(deviceTypeDimmableLight), []contract.ClusterServer{srv}...),
 	}})
 	if _, ok := dev.EndpointOf("light:1"); !ok {
 		t.Fatal("the light has no endpoint")

@@ -13,6 +13,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	lvldef "thingfabric.dev/go-fabric/cluster/spec/levelcontrol"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/groups"
 	"thingfabric.dev/go-fabric/im"
 )
@@ -22,7 +23,7 @@ type levelOnOff struct{ srv *onoffsrv.Server }
 
 func (p levelOnOff) OnOff() bool { return p.srv.OnOff() }
 func (p levelOnOff) SetOnOff(_ context.Context, on bool) error {
-	return p.srv.SetAttributes(map[uint32]any{onoffsrv.AttrOnOff: on})
+	return p.srv.SetAttributes(map[datatype.AttributeID]any{onoffsrv.AttrOnOff: on})
 }
 
 // TestScenesMountWiresLevelControlScenesPort pins the LevelControl
@@ -76,7 +77,7 @@ func TestScenesMountWiresLevelControlScenesPort(t *testing.T) {
 		v, _ := level.MatterRead(lvldef.AttrCurrentLevel)
 		return v
 	}
-	invoke := func(cmd uint32) {
+	invoke := func(cmd datatype.CommandID) {
 		t.Helper()
 		res := d.Invoke(ctx, im.ConcreteCommandPath{Endpoint: 7, HasEndpoint: true, Cluster: 0x0008, Command: cmd},
 			lvldef.MoveToLevelRequest{Level: 200, TransitionTime: spec.ValueOf(uint16(0))})

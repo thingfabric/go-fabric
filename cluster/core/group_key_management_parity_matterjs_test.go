@@ -14,6 +14,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/core"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -154,7 +155,7 @@ func TestGroupKeyManagementParityMatterJS(t *testing.T) {
 // local write — no request context — has no fabric and is refused too.
 func TestGroupKeyMapWriteWithoutAccessingFabricIsUnsupportedAccess(t *testing.T) {
 	t.Parallel()
-	keySet := func(t *testing.T, gkm *core.GroupKeyManagement, fabric uint8) {
+	keySet := func(t *testing.T, gkm *core.GroupKeyManagement, fabric datatype.FabricIndex) {
 		t.Helper()
 		if _, err := gkm.MatterInvoke(im.WithFabricFilter(context.Background(), true, fabric), 0x00, core.KeySetWriteRequest{GroupKeySet: core.GroupKeySetStruct{
 			GroupKeySetID: 1, EpochKey0: make([]byte, 16), EpochStartTime0: 1,
@@ -166,7 +167,7 @@ func TestGroupKeyMapWriteWithoutAccessingFabricIsUnsupportedAccess(t *testing.T)
 		t.Helper()
 		n := 0
 		for fabric := range 4 {
-			list, err := fs.ListGroupKeyMappings(context.Background(), uint8(fabric))
+			list, err := fs.ListGroupKeyMappings(context.Background(), datatype.FabricIndex(fabric))
 			if err != nil {
 				t.Fatal(err)
 			}

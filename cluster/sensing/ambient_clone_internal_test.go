@@ -8,6 +8,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	def "thingfabric.dev/go-fabric/cluster/spec/ambientcontextsensing"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // TestObjectCountConfigIsTheServers holds R2-P6-api-1461: the server keeps
@@ -18,7 +19,7 @@ import (
 func TestObjectCountConfigIsTheServers(t *testing.T) {
 	threshold := uint16(5)
 	cfg := ObjectCountConfig{
-		CountingObject:       &SemanticTag{MfgCode: spec.NullOf[uint16](), NamespaceId: NamespaceIdentifiedObject},
+		CountingObject:       &SemanticTag{MfgCode: spec.NullOf[datatype.VendorID](), NamespaceId: NamespaceIdentifiedObject},
 		ObjectCountThreshold: &threshold,
 	}
 	c, err := NewAmbientContext(AmbientContextConfig{

@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/core"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	mstore "thingfabric.dev/go-fabric/store"
 )
@@ -113,14 +114,14 @@ type nodeIDFailingStore struct {
 	fail atomic.Bool
 }
 
-func (s *nodeIDFailingStore) UpdateFabricNodeID(ctx context.Context, fabricIndex uint8, nodeID uint64) error {
+func (s *nodeIDFailingStore) UpdateFabricNodeID(ctx context.Context, fabricIndex datatype.FabricIndex, nodeID datatype.NodeID) error {
 	if s.fail.Load() {
 		return errors.New("node id: busy")
 	}
 	return s.restartStore.UpdateFabricNodeID(ctx, fabricIndex, nodeID)
 }
 
-func (s *nodeIDFailingStore) UpdateFabricCredentials(ctx context.Context, fabricIndex uint8, c mstore.FabricCredentials) error {
+func (s *nodeIDFailingStore) UpdateFabricCredentials(ctx context.Context, fabricIndex datatype.FabricIndex, c mstore.FabricCredentials) error {
 	if s.fail.Load() {
 		return errors.New("node id: busy")
 	}

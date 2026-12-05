@@ -11,6 +11,7 @@ import (
 
 	clusterwire "thingfabric.dev/go-fabric/cluster/wire"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/endpoint/endpointtest"
 	"thingfabric.dev/go-fabric/store"
@@ -61,7 +62,7 @@ func TestSwitchPositionsReachTheWire(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		src := &positionSource{}
-		h := newSecureHarnessWith(t, func(*store.Store, uint8) (Snapshotter, []contract.ClusterServer) {
+		h := newSecureHarnessWith(t, func(*store.Store, datatype.FabricIndex) (Snapshotter, []contract.ClusterServer) {
 			asm, err := endpoint.New(endpointtest.NewFakeStore(), endpointtest.AssemblerConfig(), nil)
 			if err != nil {
 				t.Fatalf("endpoint.New: %v", err)

@@ -10,13 +10,14 @@ import (
 	groupsdef "thingfabric.dev/go-fabric/cluster/spec/groups"
 	identifydef "thingfabric.dev/go-fabric/cluster/spec/identify"
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
 
 // Fan device type identity: 0x002B, revision 5.
 const (
-	FanID       schema.DeviceTypeID = 0x002B
-	FanRevision uint16              = 5
+	FanID       datatype.DeviceTypeID = 0x002B
+	FanRevision uint16                = 5
 )
 
 // FanType returns the Fan device type, matter.js's packages/node/src/devices/fan.ts;

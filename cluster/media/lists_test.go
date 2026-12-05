@@ -16,6 +16,7 @@ import (
 	inputdef "thingfabric.dev/go-fabric/cluster/spec/mediainput"
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
 	targetdef "thingfabric.dev/go-fabric/cluster/spec/targetnavigator"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -193,7 +194,7 @@ func TestMediaInput(t *testing.T) {
 	if v := read(t, srv, inputdef.AttrCurrentInput); v != uint8(2) {
 		t.Errorf("CurrentInput %v", v)
 	}
-	for _, cmd := range []uint32{inputdef.CmdShowInputStatus, inputdef.CmdHideInputStatus} {
+	for _, cmd := range []datatype.CommandID{inputdef.CmdShowInputStatus, inputdef.CmdHideInputStatus} {
 		var req spec.Encodable = inputdef.ShowInputStatusRequest{}
 		if cmd == inputdef.CmdHideInputStatus {
 			req = inputdef.HideInputStatusRequest{}
@@ -248,8 +249,8 @@ func TestTargetNavigator(t *testing.T) {
 	t.Parallel()
 	srv, err := media.NewTargets(media.TargetsConfig{
 		Port:       targets{},
-		Attributes: []uint32{targetdef.AttrCurrentTarget},
-		Events:     []uint32{targetdef.EventTargetUpdated},
+		Attributes: []datatype.AttributeID{targetdef.AttrCurrentTarget},
+		Events:     []datatype.EventID{targetdef.EventTargetUpdated},
 		Initial: media.TargetState{
 			TargetList:    []targetdef.TargetInfoStruct{{Identifier: 1, Name: "home"}, {Identifier: 2, Name: "settings"}},
 			CurrentTarget: 0xFF,
@@ -266,7 +267,7 @@ func TestTargetNavigator(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	wantResponse(t, targetdef.Definition, targetdef.CmdNavigateTargetResponse, resp.(targetdef.NavigateTargetResponse),
+	wantResponse(t, targetdef.Definition, uint32(targetdef.CmdNavigateTargetResponse), resp.(targetdef.NavigateTargetResponse),
 		targetdef.NavigateTargetResponse{Status: targetdef.StatusSuccess, Data: spectest.Ptr("data response")})
 	if v := read(t, srv, targetdef.AttrCurrentTarget); v != uint8(2) {
 		t.Errorf("CurrentTarget %v", v)
@@ -376,7 +377,7 @@ func TestChannel(t *testing.T) {
 	srv, err := media.NewChannels(media.ChannelsConfig{
 		Port:       port,
 		Features:   channeldef.FeatureChannelList | channeldef.FeatureLineupInfo | channeldef.FeatureElectronicGuide | channeldef.FeatureRecordProgram,
-		Attributes: []uint32{channeldef.AttrCurrentChannel},
+		Attributes: []datatype.AttributeID{channeldef.AttrCurrentChannel},
 		Initial: media.ChannelState{
 			ChannelList:    list,
 			Lineup:         &channeldef.LineupInfoStruct{OperatorName: "Comcast", LineupInfoType: channeldef.LineupInfoTypeMso},
@@ -405,7 +406,7 @@ func TestChannel(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	wantResponse(t, channeldef.Definition, channeldef.CmdChangeChannelResponse, resp.(channeldef.ChangeChannelResponse),
+	wantResponse(t, channeldef.Definition, uint32(channeldef.CmdChangeChannelResponse), resp.(channeldef.ChangeChannelResponse),
 		channeldef.ChangeChannelResponse{Status: channeldef.StatusSuccess})
 	resp, _ = invoke(t, srv, channeldef.Definition, channeldef.CmdChangeChannel, channeldef.ChangeChannelRequest{Match: "none"})
 	if resp.(channeldef.ChangeChannelResponse).Status != channeldef.StatusNoMatches {
@@ -438,7 +439,7 @@ func TestChannelDefaults(t *testing.T) {
 	t.Parallel()
 	srv, err := media.NewChannels(media.ChannelsConfig{
 		Port: &basicTuner{}, Features: channeldef.FeatureChannelList | channeldef.FeatureLineupInfo,
-		Attributes: []uint32{channeldef.AttrCurrentChannel},
+		Attributes: []datatype.AttributeID{channeldef.AttrCurrentChannel},
 	})
 	if err != nil {
 		t.Fatal(err)

@@ -106,10 +106,10 @@ func TestOpcredsSignaturesNeedTheSessionChallenge(t *testing.T) {
 		tbs := []byte{1}
 		tbs = append(tbs, clientChallenge...)
 		tbs = append(tbs, challenge...)
-		tbs = append(tbs, fabricIndex, 1)
+		tbs = append(tbs, byte(fabricIndex), 1)
 		tbs = append(tbs, fabric.RootPublicKey...)
-		tbs = binary.BigEndian.AppendUint64(tbs, fabric.FabricID)
-		tbs = binary.BigEndian.AppendUint16(tbs, fabric.VendorID)
+		tbs = binary.BigEndian.AppendUint64(tbs, uint64(fabric.FabricID))
+		tbs = binary.BigEndian.AppendUint16(tbs, uint16(fabric.VendorID))
 		digest := sha256.Sum256(tbs)
 		rr, ss := new(big.Int).SetBytes(r.Signature[:32]), new(big.Int).SetBytes(r.Signature[32:])
 		if !ecdsa.Verify(&priv.PublicKey, digest[:], rr, ss) {

@@ -7,13 +7,14 @@ package device
 
 import (
 	otasoftwareupdaterequestordef "thingfabric.dev/go-fabric/cluster/spec/otasoftwareupdaterequestor"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
 
 // OtaRequestor device type identity: 0x0012, revision 1.
 const (
-	OtaRequestorID       schema.DeviceTypeID = 0x0012
-	OtaRequestorRevision uint16              = 1
+	OtaRequestorID       datatype.DeviceTypeID = 0x0012
+	OtaRequestorRevision uint16                = 1
 )
 
 // OtaRequestorType returns the OtaRequestor device type, matter.js's packages/node/src/endpoints/ota-requestor.ts;

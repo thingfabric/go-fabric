@@ -17,6 +17,7 @@ import (
 	"testing"
 
 	msdef "thingfabric.dev/go-fabric/cluster/spec/modeselect"
+	"thingfabric.dev/go-fabric/datatype"
 
 	mattermodeselect "thingfabric.dev/go-fabric/cluster/modeselect"
 	"thingfabric.dev/go-fabric/im"
@@ -215,7 +216,7 @@ func TestDefaultAttrWriter_ModeSelectSupportedModes(t *testing.T) {
 				"and must ride even when empty", i, len(got[i].tags), len(want.SemanticTags))
 		}
 		for j, wantTag := range want.SemanticTags {
-			if got[i].tags[j].mfgCode != wantTag.MfgCode {
+			if datatype.VendorID(got[i].tags[j].mfgCode) != wantTag.MfgCode {
 				t.Errorf("mode %d tag %d MfgCode = %#04x, want %#04x", i, j, got[i].tags[j].mfgCode, wantTag.MfgCode)
 			}
 			if got[i].tags[j].value != wantTag.Value {

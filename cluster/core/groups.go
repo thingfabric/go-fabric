@@ -14,6 +14,7 @@ import (
 	groupsdef "thingfabric.dev/go-fabric/cluster/spec/groups"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/groups"
 	"thingfabric.dev/go-fabric/im"
 )
@@ -50,31 +51,31 @@ const (
 
 // AddGroupRequest is Groups AddGroup (Matter §1.3.7.1).
 type AddGroupRequest struct {
-	GroupID   uint16
+	GroupID   datatype.GroupID
 	GroupName string
 }
 
 // AddGroupResponse is Groups AddGroupResponse (Matter §1.3.7.7).
 type AddGroupResponse struct {
 	Status  im.StatusCode
-	GroupID uint16
+	GroupID datatype.GroupID
 }
 
 // ViewGroupRequest is Groups ViewGroup (Matter §1.3.7.2).
 type ViewGroupRequest struct {
-	GroupID uint16
+	GroupID datatype.GroupID
 }
 
 // ViewGroupResponse is Groups ViewGroupResponse (Matter §1.3.7.8).
 type ViewGroupResponse struct {
 	Status    im.StatusCode
-	GroupID   uint16
+	GroupID   datatype.GroupID
 	GroupName string
 }
 
 // GetGroupMembershipRequest is Groups GetGroupMembership (Matter §1.3.7.3).
 type GetGroupMembershipRequest struct {
-	GroupList []uint16
+	GroupList []datatype.GroupID
 }
 
 // GetGroupMembershipResponse is Groups GetGroupMembershipResponse (Matter
@@ -82,24 +83,24 @@ type GetGroupMembershipRequest struct {
 // a value, as matter.js does.
 type GetGroupMembershipResponse struct {
 	Capacity  uint8
-	GroupList []uint16
+	GroupList []datatype.GroupID
 }
 
 // RemoveGroupRequest is Groups RemoveGroup (Matter §1.3.7.4).
 type RemoveGroupRequest struct {
-	GroupID uint16
+	GroupID datatype.GroupID
 }
 
 // RemoveGroupResponse is Groups RemoveGroupResponse (Matter §1.3.7.10).
 type RemoveGroupResponse struct {
 	Status  im.StatusCode
-	GroupID uint16
+	GroupID datatype.GroupID
 }
 
 // AddGroupIfIdentifyingRequest is Groups AddGroupIfIdentifying (Matter
 // §1.3.7.6).
 type AddGroupIfIdentifyingRequest struct {
-	GroupID   uint16
+	GroupID   datatype.GroupID
 	GroupName string
 }
 
@@ -128,7 +129,7 @@ func (e groupsStatusError) MatterStatusCode() im.StatusCode { return e.code }
 // paths) is inert there with the default GroupKeyManagementServer and is
 // not modelled here.
 type Groups struct {
-	endpoint     uint16
+	endpoint     datatype.EndpointNumber
 	groups       *groups.Manager
 	identifyTime func() uint16
 	// scenes is the endpoint's scene table, whose scenes of a removed
@@ -143,7 +144,7 @@ func (s *Groups) SetScenes(st *ScenesState) { s.scenes = st }
 
 // NewGroups returns the Groups server of endpoint. identifyTime reports the
 // endpoint's Identify.IdentifyTime and may be nil (never identifying).
-func NewGroups(endpoint uint16, m *groups.Manager, identifyTime func() uint16) (*Groups, error) {
+func NewGroups(endpoint datatype.EndpointNumber, m *groups.Manager, identifyTime func() uint16) (*Groups, error) {
 	if m == nil {
 		return nil, errors.New("core: Groups: group manager is required")
 	}
@@ -163,10 +164,10 @@ var (
 )
 
 // MatterClusterID implements [contract.ClusterServer].
-func (s *Groups) MatterClusterID() uint32 { return GroupsClusterID }
+func (s *Groups) MatterClusterID() datatype.ClusterID { return GroupsClusterID }
 
 // MatterRead implements [contract.ClusterServer].
-func (s *Groups) MatterRead(attrID uint32) (any, bool) {
+func (s *Groups) MatterRead(attrID datatype.AttributeID) (any, bool) {
 	switch attrID {
 	case groupsAttrNameSupport:
 		// GroupsServer.initialize: nameSupport.groupNames follows the
@@ -193,41 +194,49 @@ func (s *Groups) MatterRead(attrID uint32) (any, bool) {
 
 // MatterWrite implements [contract.ClusterServer]: Groups has no writable
 // attribute.
-func (s *Groups) MatterWrite(_ context.Context, attrID uint32, value any) error {
+func (s *Groups) MatterWrite(_ context.Context, attrID datatype.AttributeID, value any) error {
 	_, err := groupsInst.ValidateWrite(attrID, value, nil)
 	return refusedWrite{sentinel: fmt.Errorf("core: Groups attribute 0x%04X is read-only", attrID), status: err}
 }
 
 // MatterWriteChanged implements [contract.ChangeReportingWriter]: the
 // server stores no written value, so no write changes it.
-func (s *Groups) MatterWriteChanged(ctx context.Context, attrID uint32, value any) (bool, error) {
+func (s *Groups) MatterWriteChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
 	return false, s.MatterWrite(ctx, attrID, value)
 }
 
 // MatterReportable implements [contract.ClusterServer].
-func (s *Groups) MatterReportable() []uint32 { return []uint32{groupsAttrNameSupport} }
+func (s *Groups) MatterReportable() []datatype.AttributeID {
+	return []datatype.AttributeID{groupsAttrNameSupport}
+}
 
 // MatterAttributes implements [contract.ClusterAttributeLister].
-func (s *Groups) MatterAttributes() []uint32 { return groupsInst.MatterAttributes() }
+func (s *Groups) MatterAttributes() []datatype.AttributeID { return groupsInst.MatterAttributes() }
 
 // MatterAcceptedCommands implements [contract.ClusterCommandLister].
-func (s *Groups) MatterAcceptedCommands() []uint32 { return groupsInst.MatterAcceptedCommands() }
+func (s *Groups) MatterAcceptedCommands() []datatype.CommandID {
+	return groupsInst.MatterAcceptedCommands()
+}
 
 // MatterGeneratedCommands implements [contract.ClusterCommandLister]: the
 // four responses share their request's id.
-func (s *Groups) MatterGeneratedCommands() []uint32 { return groupsInst.MatterGeneratedCommands() }
+func (s *Groups) MatterGeneratedCommands() []datatype.CommandID {
+	return groupsInst.MatterGeneratedCommands()
+}
 
 // MinInvokePrivilege implements [contract.ClusterCommandInvokePrivilege]:
 // the definition's — AddGroup, RemoveGroup, RemoveAllGroups and
 // AddGroupIfIdentifying need Manage, ViewGroup and GetGroupMembership
 // Operate (access "F M" / "F O").
-func (s *Groups) MinInvokePrivilege(cmdID uint32) uint8 { return groupsInst.MinInvokePrivilege(cmdID) }
+func (s *Groups) MinInvokePrivilege(cmdID datatype.CommandID) uint8 {
+	return groupsInst.MinInvokePrivilege(cmdID)
+}
 
 // MatterInvoke implements [contract.ClusterServer]. Every command is
 // fabric-scoped; without an accessing fabric it answers UnsupportedAccess,
 // the status matter.js's invoke path gives a fabric-scoped command on a
 // session without one.
-func (s *Groups) MatterInvoke(ctx context.Context, cmdID uint32, fields any) (any, error) {
+func (s *Groups) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, fields any) (any, error) {
 	_, fabric := im.FabricFilterFromContext(ctx)
 	if fabric == 0 {
 		return nil, groupsStatusError{im.StatusUnsupportedAccess, "command requires an accessing fabric"}
@@ -279,7 +288,7 @@ func nameLength(name string) int { return spec.StringLength(name) }
 // 16 answer ConstraintError in the response (the server relaxes the model
 // constraints so it can), a group without a GroupKeyMap entry
 // UnsupportedAccess, a fabric at MaxGroupsPerFabric ResourceExhausted.
-func (s *Groups) addGroup(ctx context.Context, fabric uint8, groupID uint16, name string) (any, error) {
+func (s *Groups) addGroup(ctx context.Context, fabric datatype.FabricIndex, groupID datatype.GroupID, name string) (any, error) {
 	if groupID < 1 || nameLength(name) > groupsMaxNameLength {
 		return AddGroupResponse{Status: im.StatusConstraintError, GroupID: groupID}, nil
 	}
@@ -300,7 +309,7 @@ func (s *Groups) addGroup(ctx context.Context, fabric uint8, groupID uint16, nam
 }
 
 // viewGroup mirrors GroupsServer.viewGroup.
-func (s *Groups) viewGroup(ctx context.Context, fabric uint8, groupID uint16) (any, error) {
+func (s *Groups) viewGroup(ctx context.Context, fabric datatype.FabricIndex, groupID datatype.GroupID) (any, error) {
 	if groupID < 1 {
 		return ViewGroupResponse{Status: im.StatusConstraintError, GroupID: groupID}, nil
 	}
@@ -321,7 +330,7 @@ func (s *Groups) viewGroup(ctx context.Context, fabric uint8, groupID uint16) (a
 // listed groups the endpoint is in (in request order); Capacity is 0xFE
 // minus the endpoint's group count. A listed group id 0 violates the
 // model's "all[min 1]" constraint, which this command keeps.
-func (s *Groups) getGroupMembership(ctx context.Context, fabric uint8, list []uint16) (any, error) {
+func (s *Groups) getGroupMembership(ctx context.Context, fabric datatype.FabricIndex, list []datatype.GroupID) (any, error) {
 	if slices.Contains(list, 0) {
 		return nil, groupsStatusError{im.StatusConstraintError, "GetGroupMembership: GroupList entries must be at least 1"}
 	}
@@ -329,7 +338,7 @@ func (s *Groups) getGroupMembership(ctx context.Context, fabric uint8, list []ui
 	if err != nil {
 		return nil, fmt.Errorf("core: Groups.GetGroupMembership: %w", err)
 	}
-	member := make([]uint16, 0, len(table))
+	member := make([]datatype.GroupID, 0, len(table))
 	for _, e := range table {
 		if slices.Contains(e.Endpoints, s.endpoint) {
 			member = append(member, e.GroupID)
@@ -339,7 +348,7 @@ func (s *Groups) getGroupMembership(ctx context.Context, fabric uint8, list []ui
 	if len(list) == 0 {
 		return GetGroupMembershipResponse{Capacity: capacity, GroupList: member}, nil
 	}
-	filtered := make([]uint16, 0, len(list))
+	filtered := make([]datatype.GroupID, 0, len(list))
 	for _, gid := range list {
 		if slices.Contains(member, gid) {
 			filtered = append(filtered, gid)
@@ -351,7 +360,7 @@ func (s *Groups) getGroupMembership(ctx context.Context, fabric uint8, list []ui
 // removeGroup mirrors GroupsServer.removeGroup. The scenes of the group go
 // with it (removeScenesForGroupOnFabric) when a ScenesManagement server is
 // attached.
-func (s *Groups) removeGroup(ctx context.Context, fabric uint8, groupID uint16) (any, error) {
+func (s *Groups) removeGroup(ctx context.Context, fabric datatype.FabricIndex, groupID datatype.GroupID) (any, error) {
 	if groupID < 1 {
 		return RemoveGroupResponse{Status: im.StatusConstraintError, GroupID: groupID}, nil
 	}
@@ -369,7 +378,7 @@ func (s *Groups) removeGroup(ctx context.Context, fabric uint8, groupID uint16) 
 }
 
 // removeAllGroups mirrors GroupsServer.removeAllGroups.
-func (s *Groups) removeAllGroups(ctx context.Context, fabric uint8) (any, error) {
+func (s *Groups) removeAllGroups(ctx context.Context, fabric datatype.FabricIndex) (any, error) {
 	if _, err := s.groups.RemoveEndpoint(ctx, fabric, s.endpoint, 0, true); err != nil {
 		return nil, fmt.Errorf("core: Groups.RemoveAllGroups: %w", err)
 	}
@@ -383,7 +392,7 @@ func (s *Groups) removeAllGroups(ctx context.Context, fabric uint8) (any, error)
 // the endpoint identifies it adds the group and turns a non-success
 // AddGroup status into the command's status; otherwise it does nothing and
 // succeeds.
-func (s *Groups) addGroupIfIdentifying(ctx context.Context, fabric uint8, groupID uint16, name string) (any, error) {
+func (s *Groups) addGroupIfIdentifying(ctx context.Context, fabric datatype.FabricIndex, groupID datatype.GroupID, name string) (any, error) {
 	if s.identifyTime == nil || s.identifyTime() == 0 {
 		return nil, nil
 	}

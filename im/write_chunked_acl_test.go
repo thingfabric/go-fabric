@@ -6,6 +6,8 @@ package im
 import (
 	"context"
 	"testing"
+
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // lockoutACL is a dispatcher whose ACL grants Administer until the ACL
@@ -30,7 +32,7 @@ func (d *lockoutACL) Invoke(context.Context, ConcreteCommandPath, any) InvokeRes
 	return InvokeResult{}
 }
 
-func (d *lockoutACL) CheckACL(context.Context, uint8, uint64, []uint32, uint16, uint32, uint8) StatusCode {
+func (d *lockoutACL) CheckACL(context.Context, datatype.FabricIndex, datatype.NodeID, []uint32, datatype.EndpointNumber, datatype.ClusterID, uint8) StatusCode {
 	if d.emptied {
 		return StatusUnsupportedAccess
 	}

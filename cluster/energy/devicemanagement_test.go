@@ -16,13 +16,14 @@ import (
 	dem "thingfabric.dev/go-fabric/cluster/spec/deviceenergymanagement"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
 // energyEvent is one emitted event.
 type energyEvent struct {
-	cluster uint32
-	id      uint32
+	cluster datatype.ClusterID
+	id      datatype.EventID
 	data    any
 }
 
@@ -32,7 +33,7 @@ type energyEvents struct {
 	events []energyEvent
 }
 
-func (e *energyEvents) MatterEmitEvent(_ uint16, cluster, id uint32, data any, _ contract.EventPriority) {
+func (e *energyEvents) MatterEmitEvent(_ datatype.EndpointNumber, cluster datatype.ClusterID, id datatype.EventID, data any, _ contract.EventPriority) {
 	e.mu.Lock()
 	e.events = append(e.events, energyEvent{cluster, id, data})
 	e.mu.Unlock()
@@ -47,9 +48,9 @@ func (e *energyEvents) take() []energyEvent {
 }
 
 // ids returns the event ids taken.
-func (e *energyEvents) ids() []uint32 {
+func (e *energyEvents) ids() []datatype.EventID {
 	taken := e.take()
-	out := make([]uint32, 0, len(taken))
+	out := make([]datatype.EventID, 0, len(taken))
 	for _, ev := range taken {
 		out = append(out, ev.id)
 	}
@@ -124,7 +125,7 @@ func demWantStatus(t *testing.T, what string, err error, status im.StatusCode) {
 	}
 }
 
-func demInvoke(srv contract.ClusterServer, cmd uint32, fields any) error {
+func demInvoke(srv contract.ClusterServer, cmd datatype.CommandID, fields any) error {
 	_, err := srv.MatterInvoke(context.Background(), cmd, fields)
 	return err
 }

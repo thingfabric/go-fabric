@@ -17,6 +17,7 @@ import (
 	"errors"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	store "thingfabric.dev/go-fabric/store"
 )
 
@@ -34,13 +35,13 @@ func newFabricManagerTable(t *testing.T) *fabricManagerTable {
 
 // add is TestFabric({ fabrics }): it allocates the next index and adds a
 // fabric there.
-func (f *fabricManagerTable) add() (uint8, error) {
+func (f *fabricManagerTable) add() (datatype.FabricIndex, error) {
 	f.t.Helper()
 	f.seed++
 	return f.s.AddFabric(context.Background(), newFabricRecord(0, f.seed))
 }
 
-func (f *fabricManagerTable) mustAdd() uint8 {
+func (f *fabricManagerTable) mustAdd() datatype.FabricIndex {
 	f.t.Helper()
 	idx, err := f.add()
 	if err != nil {
@@ -49,7 +50,7 @@ func (f *fabricManagerTable) mustAdd() uint8 {
 	return idx
 }
 
-func (f *fabricManagerTable) remove(idx uint8) {
+func (f *fabricManagerTable) remove(idx datatype.FabricIndex) {
 	f.t.Helper()
 	if err := f.s.RemoveFabric(context.Background(), idx); err != nil {
 		f.t.Fatalf("RemoveFabric(%d): %v", idx, err)
@@ -66,7 +67,7 @@ func (f *fabricManagerTable) fill() {
 
 func (f *fabricManagerTable) wantNext(want uint8) {
 	f.t.Helper()
-	if got := f.mustAdd(); got != want {
+	if got := f.mustAdd(); got != datatype.FabricIndex(want) {
 		f.t.Fatalf("allocateFabricIndex() = %d, want %d", got, want)
 	}
 }

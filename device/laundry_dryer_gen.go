@@ -12,13 +12,14 @@ import (
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
 	operationalstatedef "thingfabric.dev/go-fabric/cluster/spec/operationalstate"
 	temperaturecontroldef "thingfabric.dev/go-fabric/cluster/spec/temperaturecontrol"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
 
 // LaundryDryer device type identity: 0x007C, revision 2.
 const (
-	LaundryDryerID       schema.DeviceTypeID = 0x007C
-	LaundryDryerRevision uint16              = 2
+	LaundryDryerID       datatype.DeviceTypeID = 0x007C
+	LaundryDryerRevision uint16                = 2
 )
 
 // LaundryDryerType returns the LaundryDryer device type, matter.js's packages/node/src/devices/laundry-dryer.ts;

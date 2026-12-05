@@ -8,6 +8,7 @@ import (
 	"errors"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -27,12 +28,12 @@ func (d *statusDispatcher) Read(_ context.Context, p ConcreteAttributePath) []Re
 func TestReachesWriteGates(t *testing.T) {
 	t.Parallel()
 	const basicInformation = 0x0028
-	path := func(attr uint32) ConcreteAttributePath {
+	path := func(attr datatype.AttributeID) ConcreteAttributePath {
 		return ConcreteAttributePath{Endpoint: 0, Cluster: basicInformation, Attribute: attr, HasEndpoint: true, HasCluster: true, HasAttribute: true}
 	}
 	cases := []struct {
 		name   string
-		attr   uint32
+		attr   datatype.AttributeID
 		status StatusCode
 		want   bool
 	}{

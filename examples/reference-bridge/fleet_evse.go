@@ -18,6 +18,7 @@ import (
 	evse "thingfabric.dev/go-fabric/cluster/spec/energyevse"
 	evsemdef "thingfabric.dev/go-fabric/cluster/spec/energyevsemode"
 	psdef "thingfabric.dev/go-fabric/cluster/spec/powersource"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
 )
 
@@ -799,6 +800,6 @@ func wiredPowerSource() device.Declaration {
 	current, voltage, maximum := psdef.WiredCurrentTypeAc, uint32(230000), uint32(32000)
 	return psdef.Declare{Features: psdef.FeatureWired, Initial: psdef.Patch{
 		Status: &status, Order: &order, Description: &description, WiredCurrentType: &current,
-		WiredNominalVoltage: &voltage, WiredMaximumCurrent: &maximum, EndpointList: &[]uint16{},
+		WiredNominalVoltage: &voltage, WiredMaximumCurrent: &maximum, EndpointList: &[]datatype.EndpointNumber{},
 	}}
 }

@@ -23,6 +23,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/tls"
 	"thingfabric.dev/go-fabric/cluster/wire"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/groups"
 	"thingfabric.dev/go-fabric/internal/coreseam"
 	"thingfabric.dev/go-fabric/internal/facadeseam"
@@ -33,8 +34,8 @@ import (
 
 // Device types of the two system endpoints.
 const (
-	deviceTypeRootNode   uint32 = 0x0016 // Matter §10.3
-	deviceTypeAggregator uint32 = 0x000E // Matter §13.2
+	deviceTypeRootNode   datatype.DeviceTypeID = 0x0016 // Matter §10.3
+	deviceTypeAggregator datatype.DeviceTypeID = 0x000E // Matter §13.2
 )
 
 // Settings keys of the root's and the Aggregator's UserLabel lists, the
@@ -48,7 +49,7 @@ const (
 // deviceTypeRevision reads a device type's revision from the generated
 // matter.js snapshot (schema.DeviceTypeRevision), so a regeneration
 // propagates without an edit.
-func deviceTypeRevision(id schema.DeviceTypeID) uint16 {
+func deviceTypeRevision(id datatype.DeviceTypeID) uint16 {
 	rev, _ := schema.DeviceTypeRevision(id) // both system types are in every snapshot
 	return rev
 }
@@ -141,13 +142,13 @@ type rootDeps struct {
 	// (Node.wifiConnected).
 	wifiDriver        contract.WiFiDriver
 	onWiFiConnected   func(ctx context.Context)
-	onFabricInstalled func(ctx context.Context, fabricIndex uint8, fabricID, nodeID uint64, rootPublicKey []byte)
+	onFabricInstalled func(ctx context.Context, fabricIndex datatype.FabricIndex, fabricID datatype.FabricID, nodeID datatype.NodeID, rootPublicKey []byte)
 	// onCommissioningComplete runs after the root's own
 	// CommissioningComplete handling (the host's observer).
-	onCommissioningComplete func(ctx context.Context, fabricIndex uint8)
+	onCommissioningComplete func(ctx context.Context, fabricIndex datatype.FabricIndex)
 	// onFailSafeExpired runs after the root's own fail-safe expiry:
 	// the topology's fail-safe participants revert (failsafe.go).
-	onFailSafeExpired func(ctx context.Context, fabricIndex uint8)
+	onFailSafeExpired func(ctx context.Context, fabricIndex datatype.FabricIndex)
 }
 
 // buildRoot constructs endpoint 0's cluster surface and cross-wires the
@@ -239,7 +240,7 @@ func buildRoot(ctx context.Context, d rootDeps) (*RootClusters, error) { //nolin
 	without := cfg.withoutFailSafeHooks
 	expired := wireFailSafeHooks(generalCom, opCreds, d.onFailSafeExpired, without)
 
-	deviceTypes := []mattercore.DeviceTypeStruct{{DeviceType: deviceTypeRootNode, Revision: deviceTypeRevision(schema.DeviceTypeID(deviceTypeRootNode))}}
+	deviceTypes := []mattercore.DeviceTypeStruct{{DeviceType: deviceTypeRootNode, Revision: deviceTypeRevision(deviceTypeRootNode)}}
 	if cfg.OTA != nil {
 		r.OTARequestor, r.otaApplier, err = buildOtaRequestor(cfg, d.connector, basicInfo)
 		if err != nil {
@@ -249,7 +250,7 @@ func buildRoot(ctx context.Context, d rootDeps) (*RootClusters, error) { //nolin
 	}
 	otaRequestor := r.OTARequestor
 	observer := d.onCommissioningComplete
-	commissioned := func(ctx context.Context, fabricIndex uint8) {
+	commissioned := func(ctx context.Context, fabricIndex datatype.FabricIndex) {
 		if otaRequestor != nil {
 			// A query 30 s after a commissioning (wiring.go:210-215 at b4ea1f96^).
 			otaRequestor.Commissioned()
@@ -317,7 +318,7 @@ func buildRoot(ctx context.Context, d rootDeps) (*RootClusters, error) { //nolin
 			expired(ctx, expiredFabric(e))
 			wifiNC.OnFailSafeExpired()
 		})
-		facadeSlot(facadeseam.SetOnCommissioningComplete(generalCom, func(ctx context.Context, fi uint8) {
+		facadeSlot(facadeseam.SetOnCommissioningComplete(generalCom, func(ctx context.Context, fi datatype.FabricIndex) {
 			wifiNC.OnCommissioningComplete(ctx)
 			commissioned(ctx, fi)
 		}), "GeneralCommissioning commissioning complete")
@@ -514,7 +515,7 @@ func buildRootOptional(ctx context.Context, st store.Settings, logger *slog.Logg
 	}
 	ethernet, err := mattercore.NewEthernetNetworkDiagnostics(mattercore.EthernetNetworkDiagnosticsConfig{
 		Reporter:   unknownEthernet{},
-		Attributes: []uint32{ethdiagdef.AttrPhyRate, ethdiagdef.AttrFullDuplex, ethdiagdef.AttrCarrierDetect},
+		Attributes: []datatype.AttributeID{ethdiagdef.AttrPhyRate, ethdiagdef.AttrFullDuplex, ethdiagdef.AttrCarrierDetect},
 	})
 	if err != nil {
 		return nil, err
@@ -572,7 +573,7 @@ func buildLabels(ctx context.Context, st store.Settings, logger *slog.Logger, ke
 // node's clock.
 func buildAggregatorClusters(ctx context.Context, st store.Settings, logger *slog.Logger, extra []contract.ClusterServer, clk clock.Clock) ([]contract.ClusterServer, error) {
 	descriptor, err := mattercore.NewDescriptor(
-		[]mattercore.DeviceTypeStruct{{DeviceType: deviceTypeAggregator, Revision: deviceTypeRevision(schema.DeviceTypeID(deviceTypeAggregator))}},
+		[]mattercore.DeviceTypeStruct{{DeviceType: deviceTypeAggregator, Revision: deviceTypeRevision(deviceTypeAggregator)}},
 		nil, nil, nil,
 	)
 	if err != nil {
@@ -620,10 +621,10 @@ func withHostServers(servers, extra []contract.ClusterServer, where, field strin
 
 // clusterIDsOf returns a provider over the cluster ids of the mounted
 // set, deduplicated and in mount order (wiring.go:348-363 at b4ea1f96^).
-func clusterIDsOf(servers []contract.ClusterServer) func() []uint32 {
-	return func() []uint32 {
-		ids := make([]uint32, 0, len(servers))
-		seen := make(map[uint32]struct{}, len(servers))
+func clusterIDsOf(servers []contract.ClusterServer) func() []datatype.ClusterID {
+	return func() []datatype.ClusterID {
+		ids := make([]datatype.ClusterID, 0, len(servers))
+		seen := make(map[datatype.ClusterID]struct{}, len(servers))
 		for _, srv := range servers {
 			id := srv.MatterClusterID()
 			if _, dup := seen[id]; dup {
@@ -770,14 +771,14 @@ func newGeneralCommissioning(ctx context.Context, d rootDeps) (*mattercore.Gener
 // 36); a Wi-Fi node stores its network list before it (buildRoot). The
 // topology's fail-safe participants revert after the root's own rollback
 // (failsafe.go).
-func wireFailSafeHooks(generalCom *mattercore.GeneralCommissioning, opCreds *mattercore.OperationalCredentials, participants func(ctx context.Context, fabricIndex uint8), without failSafeHooks) func(ctx context.Context, fabricIndex uint8) {
+func wireFailSafeHooks(generalCom *mattercore.GeneralCommissioning, opCreds *mattercore.OperationalCredentials, participants func(ctx context.Context, fabricIndex datatype.FabricIndex), without failSafeHooks) func(ctx context.Context, fabricIndex datatype.FabricIndex) {
 	if !without.has(failSafeHookStarting) {
 		generalCom.SetOnFailSafeStarting(opCreds.PrepareFreshFailSafe)
 	}
 	if !without.has(failSafeHookCommit) {
 		generalCom.SetFailSafeCommit(opCreds.CommitFailSafe)
 	}
-	expired := func(ctx context.Context, fi uint8) {
+	expired := func(ctx context.Context, fi datatype.FabricIndex) {
 		if !without.has(failSafeHookExpiry) {
 			opCreds.OnFailSafeExpiry(ctx, fi)
 		}
@@ -797,7 +798,7 @@ func wireFailSafeHooks(generalCom *mattercore.GeneralCommissioning, opCreds *mat
 // own state. So an AddNOC the expiry overtook before it re-stamped the
 // fail-safe — reported as the armed fabric, its row pending — is rolled
 // back all the same (review II, R2-P6-fsm-1024).
-func expiredFabric(e mattercore.FailSafeExpiry) uint8 {
+func expiredFabric(e mattercore.FailSafeExpiry) datatype.FabricIndex {
 	if e.AddedFabric != 0 {
 		return e.AddedFabric
 	}

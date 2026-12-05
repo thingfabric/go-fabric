@@ -19,6 +19,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
 	"thingfabric.dev/go-fabric/cluster/specserver"
+	matterid "thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/parity"
 	"thingfabric.dev/go-fabric/schema"
 
@@ -208,7 +209,7 @@ type Entry struct {
 	Redacted bool
 }
 
-type redactedEntry struct{ fabricIndex uint8 }
+type redactedEntry struct{ fabricIndex matterid.FabricIndex }
 
 func read(own bool) []Entry {
 	e := Entry{Data: []byte{1}}
@@ -249,8 +250,9 @@ func TestCheckFindsAHandWrittenRedaction(t *testing.T) {
 
 // sensitivePath is a list of the snapshot with fabric-sensitive data.
 type sensitivePath struct {
-	cluster, attribute uint32
-	name               string
+	cluster   matterid.ClusterID
+	attribute matterid.AttributeID
+	name      string
 }
 
 // fabricSensitivePaths derives classes A and B from parity/schema.json:
@@ -324,7 +326,7 @@ func fabricSensitivePaths(snapshot []byte) ([]sensitivePath, error) {
 				}
 			}
 			if sensitive {
-				out = append(out, sensitivePath{c.ID, a.ID, c.Name + "." + a.Name})
+				out = append(out, sensitivePath{matterid.ClusterID(c.ID), matterid.AttributeID(a.ID), c.Name + "." + a.Name})
 			}
 		}
 	}
@@ -333,7 +335,7 @@ func fabricSensitivePaths(snapshot []byte) ([]sensitivePath, error) {
 
 // checkSensitivePaths returns the paths without a scope row (row) or not
 // selected by the node walk (walked), sorted.
-func checkSensitivePaths(paths []sensitivePath, row, walked func(cluster, attribute uint32) bool) []string {
+func checkSensitivePaths(paths []sensitivePath, row, walked func(cluster matterid.ClusterID, attribute matterid.AttributeID) bool) []string {
 	var out []string
 	for _, p := range paths {
 		if !row(p.cluster, p.attribute) {
@@ -349,7 +351,7 @@ func checkSensitivePaths(paths []sensitivePath, row, walked func(cluster, attrib
 
 // walkSelects reports whether the node walk selects the list: its
 // generated definition's spectest.FabricSensitiveLists names it.
-func walkSelects(cluster, attribute uint32) bool {
+func walkSelects(cluster matterid.ClusterID, attribute matterid.AttributeID) bool {
 	def := spec.Lookup(cluster)
 	if def == nil {
 		return false
@@ -367,7 +369,10 @@ func TestEveryFabricSensitivePathHasARowAndAWalkCase(t *testing.T) {
 	if len(paths) != 16 {
 		t.Errorf("%d lists with fabric-sensitive data in the snapshot, the pin's 16 (10 class A, 6 class B): read the moved ones", len(paths))
 	}
-	row := func(c, a uint32) bool { _, ok := schema.AttributeFabricScope(c, a); return ok }
+	row := func(c matterid.ClusterID, a matterid.AttributeID) bool {
+		_, ok := schema.AttributeFabricScope(c, a)
+		return ok
+	}
 	for _, v := range checkSensitivePaths(paths, row, walkSelects) {
 		t.Error(v)
 	}
@@ -377,7 +382,7 @@ func TestEveryFabricSensitivePathHasARowAndAWalkCase(t *testing.T) {
 func TestCheckFindsAPathWithoutARowOrAWalkCase(t *testing.T) {
 	t.Parallel()
 	paths := []sensitivePath{{0x0097, 0x0000, "Messages.Messages"}, {0xFFF1, 0x0001, "Vendor.List"}}
-	got := checkSensitivePaths(paths, func(c, _ uint32) bool { return c == 0x0097 }, walkSelects)
+	got := checkSensitivePaths(paths, func(c matterid.ClusterID, _ matterid.AttributeID) bool { return c == 0x0097 }, walkSelects)
 	want := []string{
 		"Vendor.List (0xFFF1/0x0001): no row in the generated scope table — regenerate schema/",
 		"Vendor.List (0xFFF1/0x0001): the node walk does not select it (no generated definition, or spectest.FabricSensitiveLists leaves it out)",

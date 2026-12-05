@@ -8,6 +8,7 @@ import (
 	"log/slog"
 
 	"thingfabric.dev/go-fabric/cluster/camera"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 )
 
@@ -68,7 +69,7 @@ func (n *Node) ensureRequestorACL(ctx context.Context) {
 	if topo == nil {
 		return
 	}
-	var endpoints []uint16
+	var endpoints []datatype.EndpointNumber
 	for _, ep := range topo.Endpoints {
 		for _, srv := range endpoint.ClusterServers(ep) {
 			if _, ok := srv.(*camera.Requestor); ok {
@@ -104,7 +105,7 @@ func (n *Node) ensureRequestorACL(ctx context.Context) {
 // fabricIndex's ACL unless it is there (the duplicate check :154-167, the
 // entry :168-177), under the AccessControl server's write lock
 // (addLocalOperateEntry).
-func (n *Node) ensureRequestorACLOn(ctx context.Context, fabricIndex uint8, epID uint16) {
+func (n *Node) ensureRequestorACLOn(ctx context.Context, fabricIndex datatype.FabricIndex, epID datatype.EndpointNumber) {
 	if !n.addLocalOperateEntry(ctx, fabricIndex, epID, camera.RequestorClusterID, "webrtc.requestor.acl") {
 		return
 	}

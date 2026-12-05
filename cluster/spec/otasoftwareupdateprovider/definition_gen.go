@@ -15,23 +15,24 @@ package otasoftwareupdateprovider
 
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
 // Cluster identity.
 const (
-	ClusterID uint32 = 0x0029
-	Name             = "OtaSoftwareUpdateProvider"
-	Revision  uint16 = 1
+	ClusterID datatype.ClusterID = 0x0029
+	Name                         = "OtaSoftwareUpdateProvider"
+	Revision  uint16             = 1
 )
 
 // Command ids.
 const (
-	CmdQueryImage          uint32 = 0x00 // request → QueryImageResponse, M
-	CmdQueryImageResponse  uint32 = 0x01 // response, M
-	CmdApplyUpdateRequest  uint32 = 0x02 // request → ApplyUpdateResponse, M
-	CmdApplyUpdateResponse uint32 = 0x03 // response, M
-	CmdNotifyUpdateApplied uint32 = 0x04 // request → status, M
+	CmdQueryImage          datatype.CommandID = 0x00 // request → QueryImageResponse, M
+	CmdQueryImageResponse  datatype.CommandID = 0x01 // response, M
+	CmdApplyUpdateRequest  datatype.CommandID = 0x02 // request → ApplyUpdateResponse, M
+	CmdApplyUpdateResponse datatype.CommandID = 0x03 // response, M
+	CmdNotifyUpdateApplied datatype.CommandID = 0x04 // request → status, M
 )
 
 // ApplyUpdateActionEnum is the ApplyUpdateActionEnum enum8.
@@ -91,7 +92,7 @@ var StatusEnumDef = &spec.Enum{Name: "StatusEnum", Bits: 8, Values: []spec.EnumV
 
 // QueryImageRequest is the QueryImage command payload.
 type QueryImageRequest struct {
-	VendorId            uint16                 // 0: vendor-id, M
+	VendorId            datatype.VendorID      // 0: vendor-id, M
 	ProductId           uint16                 // 1: uint16, M
 	SoftwareVersion     uint32                 // 2: uint32, M
 	ProtocolsSupported  []DownloadProtocolEnum // 3: list[DownloadProtocolEnum], M, max 8
@@ -104,7 +105,7 @@ type QueryImageRequest struct {
 // EncodeTLV implements spec.Encodable.
 func (v QueryImageRequest) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 	enc.StartStruct(tag)
-	spec.PutUint[uint16](enc, tlv.ContextTag(0), v.VendorId)
+	spec.PutUint[datatype.VendorID](enc, tlv.ContextTag(0), v.VendorId)
 	spec.PutUint[uint16](enc, tlv.ContextTag(1), v.ProductId)
 	spec.PutUint[uint32](enc, tlv.ContextTag(2), v.SoftwareVersion)
 	spec.PutList(spec.PutUint[DownloadProtocolEnum])(enc, tlv.ContextTag(3), v.ProtocolsSupported)
@@ -118,7 +119,7 @@ func (v QueryImageRequest) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 // DecodeTLV decodes the structure n into v.
 func (v *QueryImageRequest) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "QueryImage",
-		spec.Bind(0, "VendorId", true, &v.VendorId, spec.DecodeUint[uint16](16)),
+		spec.Bind(0, "VendorId", true, &v.VendorId, spec.DecodeUint[datatype.VendorID](16)),
 		spec.Bind(1, "ProductId", true, &v.ProductId, spec.DecodeUint[uint16](16)),
 		spec.Bind(2, "SoftwareVersion", true, &v.SoftwareVersion, spec.DecodeUint[uint32](32)),
 		spec.Bind(3, "ProtocolsSupported", true, &v.ProtocolsSupported, spec.DecodeListIn(spec.DecodeUint[DownloadProtocolEnum](8), 0, 8)),
@@ -292,7 +293,7 @@ func (v QueryImageResponse) Clone() QueryImageResponse {
 }
 
 // ResponseCommand implements spec.ResponsePayload.
-func (QueryImageResponse) ResponseCommand() (clusterID, commandID uint32) {
+func (QueryImageResponse) ResponseCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
 	return ClusterID, CmdQueryImageResponse
 }
 
@@ -357,7 +358,7 @@ func (v *ApplyUpdateResponse) DecodeTLV(n spec.Node) error {
 }
 
 // ResponseCommand implements spec.ResponsePayload.
-func (ApplyUpdateResponse) ResponseCommand() (clusterID, commandID uint32) {
+func (ApplyUpdateResponse) ResponseCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
 	return ClusterID, CmdApplyUpdateResponse
 }
 

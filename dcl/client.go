@@ -25,6 +25,8 @@ import (
 	"sync/atomic"
 	"syscall"
 	"time"
+
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // The ledger's REST endpoints — matter.js DclConfig.production and
@@ -753,7 +755,7 @@ func (c *Client) RootCertificateBySubject(ctx context.Context, ref SubjectRefere
 // Model returns the device model of vid/pid — DclClient.fetchModelByVidPid
 // (DclClient.ts:171-184): GET /dcl/model/models/{vid}/{pid}, which must
 // answer that vid and pid, schema version 0.
-func (c *Client) Model(ctx context.Context, vid, pid uint16) (DeviceModel, error) {
+func (c *Client) Model(ctx context.Context, vid datatype.VendorID, pid uint16) (DeviceModel, error) {
 	var resp struct {
 		Model *DeviceModel `json:"model"`
 	}
@@ -771,13 +773,13 @@ func (c *Client) Model(ctx context.Context, vid, pid uint16) (DeviceModel, error
 // fetchModelVersionsByVidPid (DclClient.ts:186-199): GET
 // /dcl/model/versions/{vid}/{pid}, which must answer that vid and pid,
 // schema version 0.
-func (c *Client) ModelVersions(ctx context.Context, vid, pid uint16) ([]uint32, error) {
+func (c *Client) ModelVersions(ctx context.Context, vid datatype.VendorID, pid uint16) ([]uint32, error) {
 	var resp struct {
 		ModelVersions *struct {
-			VID              uint16   `json:"vid"`
-			PID              uint16   `json:"pid"`
-			SoftwareVersions []uint32 `json:"softwareVersions"`
-			SchemaVersion    int      `json:"schemaVersion"`
+			VID              datatype.VendorID `json:"vid"`
+			PID              uint16            `json:"pid"`
+			SoftwareVersions []uint32          `json:"softwareVersions"`
+			SchemaVersion    int               `json:"schemaVersion"`
 		} `json:"modelVersions"`
 	}
 	if err := c.fetchJSON(ctx, fmt.Sprintf("/dcl/model/versions/%d/%d", vid, pid), &resp); err != nil {
@@ -794,7 +796,7 @@ func (c *Client) ModelVersions(ctx context.Context, vid, pid uint16) ([]uint32, 
 // fetchModelVersionByVidPidSoftwareVersion (DclClient.ts:201-222): GET
 // /dcl/model/versions/{vid}/{pid}/{softwareVersion}, which must answer that
 // vid, pid and version, schema version 0.
-func (c *Client) ModelVersion(ctx context.Context, vid, pid uint16, softwareVersion uint32) (SoftwareVersion, error) {
+func (c *Client) ModelVersion(ctx context.Context, vid datatype.VendorID, pid uint16, softwareVersion uint32) (SoftwareVersion, error) {
 	var resp struct {
 		ModelVersion *rawSoftwareVersion `json:"modelVersion"`
 	}
@@ -814,7 +816,7 @@ func (c *Client) ModelVersion(ctx context.Context, vid, pid uint16, softwareVers
 // /dcl/compliance/compliance-info/{vid}/{pid}/{softwareVersion}/{certificationType},
 // which must answer that vid, pid, version and program, schema version 0
 // or 1.
-func (c *Client) ComplianceInfo(ctx context.Context, vid, pid uint16, softwareVersion uint32, certificationType string) (ComplianceInfo, error) {
+func (c *Client) ComplianceInfo(ctx context.Context, vid datatype.VendorID, pid uint16, softwareVersion uint32, certificationType string) (ComplianceInfo, error) {
 	var resp struct {
 		ComplianceInfo *ComplianceInfo `json:"complianceInfo"`
 	}

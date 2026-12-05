@@ -25,6 +25,7 @@ import (
 	"hash"
 	"io"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -54,16 +55,16 @@ func invalid(format string, args ...any) error {
 
 // Header is the OTA image header (OtaImageHeader.ts:24-117).
 type Header struct {
-	VendorID                     uint16  // tag 0
-	ProductID                    uint16  // tag 1
-	SoftwareVersion              uint32  // tag 2
-	SoftwareVersionString        string  // tag 3, 1 to 64
-	PayloadSize                  uint64  // tag 4
-	MinApplicableSoftwareVersion *uint32 // tag 5, optional
-	MaxApplicableSoftwareVersion *uint32 // tag 6, optional
-	ReleaseNotesURL              *string // tag 7, optional, 1 to 256
-	ImageDigestType              uint8   // tag 8
-	ImageDigest                  []byte  // tag 9, max 64
+	VendorID                     datatype.VendorID // tag 0
+	ProductID                    uint16            // tag 1
+	SoftwareVersion              uint32            // tag 2
+	SoftwareVersionString        string            // tag 3, 1 to 64
+	PayloadSize                  uint64            // tag 4
+	MinApplicableSoftwareVersion *uint32           // tag 5, optional
+	MaxApplicableSoftwareVersion *uint32           // tag 6, optional
+	ReleaseNotesURL              *string           // tag 7, optional, 1 to 256
+	ImageDigestType              uint8             // tag 8
+	ImageDigest                  []byte            // tag 9, max 64
 }
 
 // EncodeTLV encodes the header as the anonymous TLV structure of the image.
@@ -135,7 +136,7 @@ func decodeHeaderField(h *Header, n uint32, el tlv.Element) error {
 	switch n {
 	case 0:
 		v, err := uintField(el, 16, "vendorId")
-		h.VendorID = uint16(v) //nolint:gosec // bounded by uintField
+		h.VendorID = datatype.VendorID(v) //nolint:gosec // bounded by uintField
 		if err != nil {
 			return err
 		}
@@ -412,7 +413,7 @@ func ExtractPayload(r io.Reader, w io.Writer, expectedTotalSize *uint64) (Header
 // CreateOptions describe an image [Create] writes (OtaImageWriter.create's
 // options).
 type CreateOptions struct {
-	VendorID                     uint16
+	VendorID                     datatype.VendorID
 	ProductID                    uint16
 	SoftwareVersion              uint32
 	SoftwareVersionString        string

@@ -18,6 +18,7 @@ import (
 	"thingfabric.dev/go-fabric/client/interaction"
 	basicinfo "thingfabric.dev/go-fabric/cluster/spec/basicinformation"
 	"thingfabric.dev/go-fabric/controller/client"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/internal/fabrictestseam"
 	"thingfabric.dev/go-fabric/node"
@@ -30,7 +31,7 @@ func TestClientStartUpParity(t *testing.T) {
 		var mu sync.Mutex
 		startUps := 0
 		cp := newClientPair(t, clientPairOptions{controller: fabrictest.ControllerOptions{Registry: func(rc *client.RegistryConfig) {
-			rc.Node.Hooks.Event = func(_ uint16, cluster, event uint32, _ interaction.EventData, _ any) {
+			rc.Node.Hooks.Event = func(_ datatype.EndpointNumber, cluster datatype.ClusterID, event datatype.EventID, _ interaction.EventData, _ any) {
 				if cluster == basicinfo.ClusterID && event == basicinfo.EventStartUp {
 					mu.Lock()
 					startUps++

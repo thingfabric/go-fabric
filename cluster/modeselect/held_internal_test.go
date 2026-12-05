@@ -8,6 +8,8 @@ import (
 	"errors"
 	"reflect"
 	"testing"
+
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // heldSource is a ModeSource with two modes.
@@ -28,9 +30,9 @@ func (heldSource) SupportedModes() []ModeOptionStruct {
 func TestStoreReadsTheServersValues(t *testing.T) {
 	s := NewServer(Config{Source: heldSource{mode: 2}})
 	src := modeSource{s}
-	for _, id := range []uint32{AttrDescription, AttrStandardNamespace, AttrSupportedModes, AttrCurrentMode} {
-		want, _ := s.MatterRead(id)
-		got, ok := src.MatterAttribute(id)
+	for _, id := range []uint32{uint32(AttrDescription), uint32(AttrStandardNamespace), uint32(AttrSupportedModes), uint32(AttrCurrentMode)} {
+		want, _ := s.MatterRead(datatype.AttributeID(id))
+		got, ok := src.MatterAttribute(datatype.AttributeID(id))
 		if !ok || !reflect.DeepEqual(got, want) {
 			t.Errorf("attribute 0x%04X: the store reads %v (%v), the server %v", id, got, ok, want)
 		}

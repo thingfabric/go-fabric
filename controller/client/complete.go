@@ -15,6 +15,7 @@ import (
 	"thingfabric.dev/go-fabric/client/peer"
 	gencomm "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
 	"thingfabric.dev/go-fabric/controller/commissioner"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // CompleteOptions configures [Registry.CompleteCommissioning].
@@ -50,7 +51,7 @@ type CompleteOptions struct {
 // behind (:341-353). On the address of a node that failed to load the
 // fabric operation is refused with its load error and nothing is erased
 // (Peers.ts:278, :282, :641 at b25ed960; [Registry.Forget] drops it).
-func (r *Registry) CompleteCommissioning(ctx context.Context, nodeID uint64, o CompleteOptions) (*Node, error) {
+func (r *Registry) CompleteCommissioning(ctx context.Context, nodeID datatype.NodeID, o CompleteOptions) (*Node, error) {
 	fabric := o.Fabric
 	if fabric == nil {
 		fabric = r.cfg.Fabrics[0]

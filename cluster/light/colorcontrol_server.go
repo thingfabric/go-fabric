@@ -69,6 +69,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/cluster/transition"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -212,7 +213,7 @@ const maxPrimaries = 6
 
 // primaryAttrs are the X, Y and Intensity attributes of Primary1 to
 // Primary6.
-var primaryAttrs = [maxPrimaries][3]uint32{
+var primaryAttrs = [maxPrimaries][3]datatype.AttributeID{
 	{ccdef.AttrPrimary1X, ccdef.AttrPrimary1Y, ccdef.AttrPrimary1Intensity},
 	{ccdef.AttrPrimary2X, ccdef.AttrPrimary2Y, ccdef.AttrPrimary2Intensity},
 	{ccdef.AttrPrimary3X, ccdef.AttrPrimary3Y, ccdef.AttrPrimary3Intensity},
@@ -223,12 +224,12 @@ var primaryAttrs = [maxPrimaries][3]uint32{
 
 // colorPoints maps the primaries, the white point and the colour points
 // cfg supplies onto their attributes, a null intensity onto nil.
-func colorPoints(cfg ColorControlServerConfig) (map[uint32]any, error) {
+func colorPoints(cfg ColorControlServerConfig) (map[datatype.AttributeID]any, error) {
 	if len(cfg.Primaries) > maxPrimaries {
 		return nil, fmt.Errorf("%w: colorcontrol: %d primaries, at most %d", specserver.ErrInvalidValue, len(cfg.Primaries), maxPrimaries)
 	}
-	points := map[uint32]any{}
-	add := func(ids [3]uint32, c Chromaticity) {
+	points := map[datatype.AttributeID]any{}
+	add := func(ids [3]datatype.AttributeID, c Chromaticity) {
 		points[ids[0]], points[ids[1]] = c.X, c.Y
 		if c.Intensity != nil {
 			points[ids[2]] = *c.Intensity
@@ -242,7 +243,7 @@ func colorPoints(cfg ColorControlServerConfig) (map[uint32]any, error) {
 	if wp := cfg.WhitePoint; wp != nil {
 		points[ccdef.AttrWhitePointX], points[ccdef.AttrWhitePointY] = wp.X, wp.Y
 	}
-	for ids, c := range map[[3]uint32]*Chromaticity{
+	for ids, c := range map[[3]datatype.AttributeID]*Chromaticity{
 		{ccdef.AttrColorPointRx, ccdef.AttrColorPointRy, ccdef.AttrColorPointRIntensity}: cfg.ColorPointR,
 		{ccdef.AttrColorPointGx, ccdef.AttrColorPointGy, ccdef.AttrColorPointGIntensity}: cfg.ColorPointG,
 		{ccdef.AttrColorPointBx, ccdef.AttrColorPointBy, ccdef.AttrColorPointBIntensity}: cfg.ColorPointB,
@@ -350,7 +351,7 @@ type ColorControlServer struct {
 	engine *transition.Engine
 	// points are the primaries, white point and colour points the
 	// configuration supplies, by attribute; fixed after construction.
-	points map[uint32]any
+	points map[datatype.AttributeID]any
 	onOff  OnOffState
 	// scenes is the endpoint's ScenesManagement ([ColorControlServer.SetScenes]);
 	// nil leaves the scene invalidation to the endpoint layer.
@@ -374,7 +375,7 @@ type ColorControlServer struct {
 	// cause is the contract.Origin of the last colour change, for the
 	// quieters' reports of it.
 	cause atomic.Uint32
-	quiet map[uint32]*cluster.Quieter
+	quiet map[datatype.AttributeID]*cluster.Quieter
 
 	// mu guards everything below: commands, the transition's steps and
 	// subscription reports reach the server from different goroutines.
@@ -459,7 +460,7 @@ func NewColorControl(cfg ColorControlServerConfig) (*ColorControlServer, error) 
 		// not optional). The supplied colour points are served, as
 		// connectedhomeip lists a descriptor only when the application
 		// supplies it (ColorControlCluster.cpp:1780-1806 at 6170af84).
-		Attributes: append([]uint32{ccdef.AttrRemainingTime}, slices.Sorted(maps.Keys(points))...),
+		Attributes: append([]datatype.AttributeID{ccdef.AttrRemainingTime}, slices.Sorted(maps.Keys(points))...),
 	})
 	if err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrColorFeatures, err)
@@ -503,7 +504,7 @@ func NewColorControl(cfg ColorControlServerConfig) (*ColorControlServer, error) 
 		s.initializeColorTemperature()
 	}
 
-	s.quiet = map[uint32]*cluster.Quieter{}
+	s.quiet = map[datatype.AttributeID]*cluster.Quieter{}
 	for _, id := range quietAttributes {
 		s.quiet[id] = &cluster.Quieter{Report: func() { s.changes.ReportFrom(contract.Origin(s.cause.Load()), id) }, Clock: cfg.Clock} //nolint:gosec // only an Origin is stored
 	}
@@ -634,12 +635,12 @@ func (s *ColorControlServer) Color() Color {
 }
 
 // MatterClusterID returns the ColorControl cluster ID (0x0300).
-func (s *ColorControlServer) MatterClusterID() uint32 { return ccdef.ClusterID }
+func (s *ColorControlServer) MatterClusterID() datatype.ClusterID { return ccdef.ClusterID }
 
 // MatterRead returns the value of a served attribute. Returns (nil, false)
 // for an attribute the feature selection does not serve, so the IM
 // dispatcher can fall back to the global attribute path.
-func (s *ColorControlServer) MatterRead(attrID uint32) (any, bool) {
+func (s *ColorControlServer) MatterRead(attrID datatype.AttributeID) (any, bool) {
 	switch attrID {
 	case cluster.AttrGlobalFeatureMap:
 		return uint32(s.cfg.Features), true
@@ -719,7 +720,7 @@ func (s *ColorControlServer) MatterRead(attrID uint32) (any, bool) {
 // quality X (nullable): the count of the supplied primaries, null without
 // any (connectedhomeip ColorControlCluster.cpp:178-191 counts the
 // supplied table; matter.js leaves the value to the application).
-func (s *ColorControlServer) readColorPoint(attrID uint32) (any, bool) {
+func (s *ColorControlServer) readColorPoint(attrID datatype.AttributeID) (any, bool) {
 	if attrID == ccdef.AttrNumberOfPrimaries {
 		if n := len(s.cfg.Primaries); n > 0 {
 			return uint8(n), true //nolint:gosec // at most maxPrimaries
@@ -742,7 +743,7 @@ func (s *ColorControlServer) readColorPoint(attrID uint32) (any, bool) {
 // carries it back — not on a Bridged endpoint, where matter.js does not
 // apply it (ColorControlServer.ts:376-393 initializeColorTemperature:
 // `!this.endpoint.ownerOfType(AggregatorEndpoint)`).
-func (s *ColorControlServer) MatterWrite(ctx context.Context, attrID uint32, value any) error {
+func (s *ColorControlServer) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) error {
 	_, err := s.MatterWriteChanged(ctx, attrID, value)
 	return err
 }
@@ -751,7 +752,7 @@ func (s *ColorControlServer) MatterWrite(ctx context.Context, attrID uint32, val
 // write of [ColorControlServer.MatterWrite], changed when it moved the
 // attribute — the comparison, made under the server's lock, that decides
 // the change report.
-func (s *ColorControlServer) MatterWriteChanged(ctx context.Context, attrID uint32, value any) (bool, error) {
+func (s *ColorControlServer) MatterWriteChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
 	v, err := s.inst.ValidateWrite(attrID, value, nil)
 	if err != nil {
 		return false, err
@@ -815,7 +816,7 @@ func (s *ColorControlServer) MatterWriteChanged(ctx context.Context, attrID uint
 // MinWritePrivilege implements [contract.ClusterAttributeWritePrivilege]:
 // Options is "RW VO" (Operate), StartUpColorTemperatureMireds "RW VM"
 // (Manage).
-func (s *ColorControlServer) MinWritePrivilege(attrID uint32) uint8 {
+func (s *ColorControlServer) MinWritePrivilege(attrID datatype.AttributeID) uint8 {
 	return s.inst.MinWritePrivilege(attrID)
 }
 
@@ -836,22 +837,26 @@ func (colorControlInvalidCommandErr) MatterStatusCode() im.StatusCode { return i
 // ([ColorControlServer.OnAttributeChange]), the "Q" ones by their
 // quieter rules, so a change notification of the endpoint's source must
 // not report them as well.
-func (s *ColorControlServer) MatterReportable() []uint32 { return []uint32{} }
+func (s *ColorControlServer) MatterReportable() []datatype.AttributeID {
+	return []datatype.AttributeID{}
+}
 
 // MatterAttributes lists the attributes the feature selection serves, by
 // the element file's conformance (the generated definition), with
 // RemainingTime.
-func (s *ColorControlServer) MatterAttributes() []uint32 { return s.inst.MatterAttributes() }
+func (s *ColorControlServer) MatterAttributes() []datatype.AttributeID {
+	return s.inst.MatterAttributes()
+}
 
 // MatterAcceptedCommands lists the commands the feature selection serves
 // (AcceptedCommandList, 0xFFF9).
-func (s *ColorControlServer) MatterAcceptedCommands() []uint32 {
+func (s *ColorControlServer) MatterAcceptedCommands() []datatype.CommandID {
 	return s.inst.MatterAcceptedCommands()
 }
 
 // MatterGeneratedCommands returns nil; ColorControl commands carry no
 // response payload.
-func (s *ColorControlServer) MatterGeneratedCommands() []uint32 { return nil }
+func (s *ColorControlServer) MatterGeneratedCommands() []datatype.CommandID { return nil }
 
 // ColorControlClusterRevision is the cluster revision for ColorControl
 // pinned to matter.js HEAD (the generated definition's).

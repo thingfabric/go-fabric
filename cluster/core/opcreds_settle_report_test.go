@@ -15,6 +15,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/cluster/specserver"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	mstore "thingfabric.dev/go-fabric/store"
 )
@@ -27,8 +28,8 @@ func TestSettleReportRunsWithoutNOCLock(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
 		name   string
-		fabric uint8 // the accessing fabric and the fail-safe's
-		cmd    uint32
+		fabric datatype.FabricIndex // the accessing fabric and the fail-safe's
+		cmd    datatype.CommandID
 		fields any
 	}{
 		{"AddNOC", 0, 0x06, core.AddNOCRequest{IPKValue: make([]byte, 16), AdminVendorID: 0xFFF1}},
@@ -51,7 +52,7 @@ func TestSettleReportRunsWithoutNOCLock(t *testing.T) {
 				t.Fatal(err)
 			}
 			var called, free bool
-			oc.SetOnFabricRemoved(func(context.Context, uint8) {
+			oc.SetOnFabricRemoved(func(context.Context, datatype.FabricIndex) {
 				called = true
 				free = oc.NOCLockFree()
 			})
@@ -89,7 +90,7 @@ func TestAddTrustedRootExpiryInBetweenLeavesNoRoot(t *testing.T) {
 	rootRaw := buildCoreSignedCert(t, rootPriv, true, rootPriv)
 	expired := make(chan struct{})
 	var once sync.Once
-	oc.SetFailSafe(func() (uint8, bool) {
+	oc.SetFailSafe(func() (datatype.FabricIndex, bool) {
 		first := false
 		once.Do(func() { first = true })
 		if !first {
@@ -144,14 +145,14 @@ func TestFabricScopedOpcredsCommandsWithoutFabricAreRefused(t *testing.T) {
 	pendingPub := issueCSRPendingPubKey(ctx, t, oc, false)
 	resp, err := oc.MatterInvoke(ctx, 0x06, core.AddNOCRequest{
 		NOCValue: buildCoreSignedCertForPubKey(t, pendingPub, false, rootPriv, testDefaultFabricID, testDefaultNodeID),
-		IPKValue: make([]byte, 16), CaseAdminSubject: testDefaultNodeID, AdminVendorID: 0xFFF1,
+		IPKValue: make([]byte, 16), CaseAdminSubject: uint64(testDefaultNodeID), AdminVendorID: 0xFFF1,
 	})
 	if noc, ok := resp.(core.NOCResponse); err != nil || !ok || noc.StatusCode != core.NOCStatusOK {
 		t.Fatalf("AddNOC = %#v, %v", resp, err)
 	}
 	for _, c := range []struct {
 		name   string
-		cmd    uint32
+		cmd    datatype.CommandID
 		fields any
 	}{
 		{"UpdateFabricLabel", 0x09, core.UpdateFabricLabelRequest{Label: "relabelled"}},
@@ -177,7 +178,7 @@ type removeFabricFailStore struct {
 	*fakeStore
 }
 
-func (s *removeFabricFailStore) RemoveFabric(ctx context.Context, fabricIndex uint8) error {
+func (s *removeFabricFailStore) RemoveFabric(ctx context.Context, fabricIndex datatype.FabricIndex) error {
 	if _, err := s.GetFabric(ctx, fabricIndex); err != nil {
 		return err
 	}
@@ -242,7 +243,7 @@ func TestFailSafeExpiryRollsBackThePendingRowWhateverFabricItNames(t *testing.T)
 		if err != nil {
 			t.Fatal(err)
 		}
-		oc.OnFailSafeExpiry(ctx, named)
+		oc.OnFailSafeExpiry(ctx, datatype.FabricIndex(named))
 		if _, err := st.GetFabric(ctx, idx); !errors.Is(err, mstore.ErrFabricNotFound) {
 			t.Errorf("expiry naming fabric %d: the pending row %d stays (%v)", named, idx, err)
 		}

@@ -275,6 +275,7 @@ import (
 	"thingfabric.dev/go-fabric/clock"
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/diagevent"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/im"
@@ -460,7 +461,7 @@ type Bridge struct {
 	// for it, so the broadcast events reach the session's fabric only
 	// (matter.js packages/protocol/src/advertisement/Advertiser.ts:69-75 at
 	// db91886c, advertisementForFabric). Guarded by mu.
-	operationalByFabric map[uint8]string
+	operationalByFabric map[datatype.FabricIndex]string
 
 	// rootClusters carry the cluster servers the daemon attached to
 	// endpoint 0 (BasicInformation, GeneralCommissioning, …). Held on
@@ -480,7 +481,7 @@ type Bridge struct {
 	// the attach calls install the bridge's own
 	// (installDefaultPartsListProviders).
 	rootPartsByHost, aggregatorPartsByHost bool
-	rootPartsHost, aggregatorPartsHost     func() []uint16
+	rootPartsHost, aggregatorPartsHost     func() []datatype.EndpointNumber
 	// aggregatorClusters carry the cluster servers attached to the
 	// Aggregator endpoint (EP 1) — Descriptor (mandatory) + optional
 	// Identify. Apple-bridge topology fix: EP 1 hosts the
@@ -822,12 +823,12 @@ type Bridge struct {
 	// OperationalCredentials cluster successfully drops a fabric
 	// (post-RemoveFabric). Wired by the daemon to publish
 	// `matter.fabric_removed` over the WebSocket hub. Nil safe.
-	onFabricRemoved func(fabricIndex uint8)
+	onFabricRemoved func(fabricIndex datatype.FabricIndex)
 
 	// onAttributeChange, when set, hears every change a cluster server's
 	// AttributeChangeNotifier reports (wireAttributeNotifiers).
 	// Atomic: a change fires on its own goroutine, b.mu possibly held.
-	onAttributeChange atomic.Pointer[func(endpoint uint16, cluster uint32, change contract.Change)]
+	onAttributeChange atomic.Pointer[func(endpoint datatype.EndpointNumber, cluster datatype.ClusterID, change contract.Change)]
 
 	// onEvent, when set, hears every event EmitEvent recorded
 	// (SetOnEvent). Atomic: an event fires on the emitter's goroutine.
@@ -1703,19 +1704,19 @@ func (b *Bridge) reassembleLocked(ctx context.Context, run *uint64) error { //no
 // Aggregator always, and every endpoint whose direct parts — the
 // endpoints that name it as their parent — differ, with its ancestors in
 // next, whose PartsList lists descendants. prev may be nil.
-func partsListOwnersChanged(prev, next *endpoint.Topology) []uint16 {
-	out := []uint16{0}
+func partsListOwnersChanged(prev, next *endpoint.Topology) []datatype.EndpointNumber {
+	out := []datatype.EndpointNumber{0}
 	if agg := next.Aggregator(); agg != nil && agg.ID != 0 {
 		out = append(out, agg.ID)
 	}
-	directParts := func(t *endpoint.Topology) map[uint16][]uint16 {
-		parts := map[uint16][]uint16{}
+	directParts := func(t *endpoint.Topology) map[datatype.EndpointNumber][]uint16 {
+		parts := map[datatype.EndpointNumber][]uint16{}
 		if t == nil {
 			return parts
 		}
 		for _, ep := range t.Endpoints {
 			if ep != nil && ep.HasParentEndpointID && ep.ParentEndpointID != ep.ID {
-				parts[ep.ParentEndpointID] = append(parts[ep.ParentEndpointID], ep.ID)
+				parts[ep.ParentEndpointID] = append(parts[ep.ParentEndpointID], uint16(ep.ID))
 			}
 		}
 		for id := range parts {
@@ -1724,17 +1725,17 @@ func partsListOwnersChanged(prev, next *endpoint.Topology) []uint16 {
 		return parts
 	}
 	before, after := directParts(prev), directParts(next)
-	parentOf := map[uint16]uint16{}
+	parentOf := map[datatype.EndpointNumber]uint16{}
 	for _, ep := range next.Endpoints {
 		if ep != nil && ep.HasParentEndpointID {
-			parentOf[ep.ID] = ep.ParentEndpointID
+			parentOf[ep.ID] = uint16(ep.ParentEndpointID)
 		}
 	}
-	seen := map[uint16]bool{}
+	seen := map[datatype.EndpointNumber]bool{}
 	for _, id := range out {
 		seen[id] = true
 	}
-	mark := func(id uint16) {
+	mark := func(id datatype.EndpointNumber) {
 		for !seen[id] {
 			seen[id] = true
 			out = append(out, id)
@@ -1742,20 +1743,20 @@ func partsListOwnersChanged(prev, next *endpoint.Topology) []uint16 {
 			if !ok {
 				return
 			}
-			id = parent
+			id = datatype.EndpointNumber(parent)
 		}
 	}
 	owners := make([]uint16, 0, len(before)+len(after))
 	for id := range before {
-		owners = append(owners, id)
+		owners = append(owners, uint16(id))
 	}
 	for id := range after {
-		owners = append(owners, id)
+		owners = append(owners, uint16(id))
 	}
 	slices.Sort(owners)
 	for _, id := range slices.Compact(owners) {
-		if !slices.Equal(before[id], after[id]) && next.FindByID(id) != nil {
-			mark(id)
+		if !slices.Equal(before[datatype.EndpointNumber(id)], after[datatype.EndpointNumber(id)]) && next.FindByID(datatype.EndpointNumber(id)) != nil {
+			mark(datatype.EndpointNumber(id))
 		}
 	}
 	return out
@@ -1778,7 +1779,7 @@ func (b *Bridge) announceNewEndpoints(ctx context.Context, prev, next *endpoint.
 		return
 	}
 	ctx = withoutValues{ctx}
-	known := make(map[uint16]*endpoint.Endpoint, len(prev.Endpoints))
+	known := make(map[datatype.EndpointNumber]*endpoint.Endpoint, len(prev.Endpoints))
 	for _, ep := range prev.Endpoints {
 		if ep != nil {
 			known[ep.ID] = ep
@@ -1825,7 +1826,7 @@ func (b *Bridge) SetOnReassembled(fn func(endpointCount int)) {
 // the cluster and the change as reported — its attribute ids and
 // origin, no value — after the subscriptions marked it dirty. It runs
 // on the goroutine of the change; nil detaches.
-func (b *Bridge) SetOnAttributeChange(fn func(endpoint uint16, cluster uint32, change contract.Change)) {
+func (b *Bridge) SetOnAttributeChange(fn func(endpoint datatype.EndpointNumber, cluster datatype.ClusterID, change contract.Change)) {
 	if fn == nil {
 		b.onAttributeChange.Store(nil)
 		return
@@ -1867,7 +1868,7 @@ type matterSwitchPositionReporter = contract.SwitchPositionSource
 // SetOnFabricRemoved wires the post-RemoveFabric hook, nil-safe. Used by the daemon's
 // WS-event publisher; the operational + subscription manager
 // cleanup runs separately on [core.OperationalCredentials.SetOnFabricRemoved].
-func (b *Bridge) SetOnFabricRemoved(fn func(fabricIndex uint8)) {
+func (b *Bridge) SetOnFabricRemoved(fn func(fabricIndex datatype.FabricIndex)) {
 	b.mu.Lock()
 	b.onFabricRemoved = fn
 	b.mu.Unlock()
@@ -1876,14 +1877,14 @@ func (b *Bridge) SetOnFabricRemoved(fn func(fabricIndex uint8)) {
 // fabricSessionCloser is the optional capability of a [SessionRegistry]
 // to close every session of one fabric (operational.Manager.CloseFabric).
 type fabricSessionCloser interface {
-	CloseFabric(fabricIndex uint8)
+	CloseFabric(fabricIndex datatype.FabricIndex)
 }
 
 // fabricSessionExceptCloser is the optional capability of a
 // [SessionRegistry] to close every session of one fabric but one
 // (operational.Manager.CloseFabricExcept).
 type fabricSessionExceptCloser interface {
-	CloseFabricExcept(fabricIndex uint8, exceptSessionID uint16)
+	CloseFabricExcept(fabricIndex datatype.FabricIndex, exceptSessionID uint16)
 }
 
 // EmitFabricLeavingContext flushes the subscriptions of a fabric that is
@@ -1912,7 +1913,7 @@ type fabricSessionExceptCloser interface {
 // the subscription ([Bridge.closeRefusedFlush]).
 // Needs the subscription manager attached; without it there is nothing
 // to flush.
-func (b *Bridge) EmitFabricLeavingContext(ctx context.Context, fabricIndex uint8) {
+func (b *Bridge) EmitFabricLeavingContext(ctx context.Context, fabricIndex datatype.FabricIndex) {
 	m := b.subscriptionManagerLocked()
 	if m == nil {
 		return
@@ -1949,7 +1950,7 @@ func (b *Bridge) EmitFabricLeavingContext(ctx context.Context, fabricIndex uint8
 // session peer-lost (NodeSession.ts:379-382), so the deferred close of the
 // invoking session emits no gracefulClose — it closes after its exchange
 // without a CloseSession.
-func (b *Bridge) EmitFabricRemovedContext(ctx context.Context, fabricIndex uint8) {
+func (b *Bridge) EmitFabricRemovedContext(ctx context.Context, fabricIndex datatype.FabricIndex) {
 	b.emitFabricRemoved(ctx, fabricIndex)
 	b.mu.RLock()
 	reg := b.sessionRegistry
@@ -1992,7 +1993,7 @@ func (b *Bridge) EmitFabricRemovedContext(ctx context.Context, fabricIndex uint8
 // NodeSession.ts:379-382, and spares the invoking exchange,
 // Session.ts:336-340); keeping it is the existing rule of
 // operational.Manager.CloseFabricExcept, which this does not change.
-func (b *Bridge) CloseFabricSessionsExcept(fabricIndex uint8, exceptSessionID uint16) {
+func (b *Bridge) CloseFabricSessionsExcept(fabricIndex datatype.FabricIndex, exceptSessionID uint16) {
 	b.mu.RLock()
 	reg := b.sessionRegistry
 	b.mu.RUnlock()
@@ -2023,7 +2024,7 @@ func (b *Bridge) CloseFabricSessionsExcept(fabricIndex uint8, exceptSessionID ui
 // CASESession.cpp:423-433 at 6170af84); matter.js has no listener that
 // ends a handshake in flight (review II, R2-P6-sec-2412, owner decision
 // 233).
-func (b *Bridge) CloseFabricSessionsAfterUpdate(ctx context.Context, fabricIndex uint8) {
+func (b *Bridge) CloseFabricSessionsAfterUpdate(ctx context.Context, fabricIndex datatype.FabricIndex) {
 	b.abortFabricHandshakes(fabricIndex)
 	b.abortFabricInitiations(fabricIndex)
 	invoking := mattercore.InvokeSessionIDFromContext(ctx)
@@ -2047,7 +2048,7 @@ func (b *Bridge) CloseFabricSessionsAfterUpdate(ctx context.Context, fabricIndex
 // but invoking with a CloseSession and, when the registry can, closes
 // them at once; without that capability they close with the rest of the
 // fabric in the caller's CloseFabric.
-func (b *Bridge) closeFabricSessionsGracefully(reg SessionRegistry, fabricIndex uint8, invoking uint16) {
+func (b *Bridge) closeFabricSessionsGracefully(reg SessionRegistry, fabricIndex datatype.FabricIndex, invoking uint16) {
 	b.notifyFabricSessionsClosing(fabricIndex, invoking)
 	if invoking == 0 {
 		return // the caller's CloseFabric closes them all at once
@@ -2063,7 +2064,7 @@ func (b *Bridge) closeFabricSessionsGracefully(reg SessionRegistry, fabricIndex 
 // never routed a message of has no address to tell; it closes silently.
 // The fabric of a session is read from the [SessionLookup]'s
 // [SessionFabricResolver]; without one nothing is sent.
-func (b *Bridge) notifyFabricSessionsClosing(fabricIndex uint8, exceptSessionID uint16) {
+func (b *Bridge) notifyFabricSessionsClosing(fabricIndex datatype.FabricIndex, exceptSessionID uint16) {
 	b.mu.RLock()
 	lookup := b.sessions
 	b.mu.RUnlock()
@@ -2101,14 +2102,14 @@ func (b *Bridge) notifyFabricSessionsClosing(fabricIndex uint8, exceptSessionID 
 // [Bridge.EmitFabricRemovedContext] instead, which forgets the index again
 // after it closed them through a [SessionRegistry] that can close by fabric
 // (review II, R3-sec-3403, decision 584).
-func (b *Bridge) EmitFabricRemoved(fabricIndex uint8) {
+func (b *Bridge) EmitFabricRemoved(fabricIndex datatype.FabricIndex) {
 	b.emitFabricRemoved(context.Background(), fabricIndex)
 }
 
 // emitFabricRemoved is [Bridge.EmitFabricRemoved] under ctx, which bounds
 // the persisted-subscription cleanup (its cancellation does not: the
 // cleanup outlives the command that removed the fabric).
-func (b *Bridge) emitFabricRemoved(ctx context.Context, fabricIndex uint8) {
+func (b *Bridge) emitFabricRemoved(ctx context.Context, fabricIndex datatype.FabricIndex) {
 	// A removed fabric's subscriptions can never be re-established.
 	b.forgetFabricSubscriptions(ctx, fabricIndex)
 	// A window it opened no longer has an admin fabric.
@@ -2151,7 +2152,7 @@ func (b *Bridge) emitFabricRemoved(ctx context.Context, fabricIndex uint8) {
 // dropFabricState drops fabricIndex from every server of ep that holds
 // state by fabric ([contract.FabricScopedState]); a server whose
 // persistence refused is logged — the next reconcile drops what it kept.
-func (b *Bridge) dropFabricState(ctx context.Context, ep *endpoint.Endpoint, fabricIndex uint8) {
+func (b *Bridge) dropFabricState(ctx context.Context, ep *endpoint.Endpoint, fabricIndex datatype.FabricIndex) {
 	for _, srv := range endpoint.ClusterServers(ep) {
 		if s, ok := srv.(contract.FabricScopedState); ok {
 			if err := s.MatterDropFabric(ctx, fabricIndex); err != nil {
@@ -2265,7 +2266,7 @@ func (b *Bridge) AttachCommissioningWindow(w *CommissioningWindow) {
 			}
 			for _, attr := range []uint32{0x0000, 0x0001, 0x0002} {
 				mgr.OnAttributeChanged(im.ConcreteAttributePath{
-					Endpoint: 0, Cluster: administratorCommissioningClusterID, Attribute: attr,
+					Endpoint: 0, Cluster: administratorCommissioningClusterID, Attribute: datatype.AttributeID(attr),
 					HasEndpoint: true, HasCluster: true, HasAttribute: true,
 				})
 			}
@@ -2328,7 +2329,7 @@ func (b *Bridge) AttachRootClusters(servers []contract.ClusterServer) {
 // Defined here (instead of importing the cluster/core package
 // directly) to avoid a bridge → core import cycle.
 type PartsListProviderSetter interface {
-	SetPartsListProvider(func() []uint16)
+	SetPartsListProvider(func() []datatype.EndpointNumber)
 }
 
 // AttachRootPartsListProvider walks the attached root clusters and
@@ -2337,7 +2338,7 @@ type PartsListProviderSetter interface {
 // false when no Descriptor is mounted. It is an override: without it,
 // [Bridge.AttachRootClusters] and [Bridge.Start] install the bridge's own
 // provider, every endpoint of the live topology but the root.
-func (b *Bridge) AttachRootPartsListProvider(provider func() []uint16) bool {
+func (b *Bridge) AttachRootPartsListProvider(provider func() []datatype.EndpointNumber) bool {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	if !setPartsListProvider(b.rootClusters, provider) {
@@ -2349,7 +2350,7 @@ func (b *Bridge) AttachRootPartsListProvider(provider func() []uint16) bool {
 
 // setPartsListProvider installs provider on the Descriptor (0x001D) among
 // servers; false when none is mounted.
-func setPartsListProvider(servers []contract.ClusterServer, provider func() []uint16) bool {
+func setPartsListProvider(servers []contract.ClusterServer, provider func() []datatype.EndpointNumber) bool {
 	for _, s := range servers {
 		if s.MatterClusterID() == 0x001D {
 			if setter, ok := s.(PartsListProviderSetter); ok {
@@ -2382,14 +2383,14 @@ func (b *Bridge) installDefaultPartsListProviders() {
 // rootPartsList is the root Descriptor's default PartsList
 // ([Bridge.installDefaultPartsListProviders]): every endpoint of the live
 // topology but the root.
-func (b *Bridge) rootPartsList() []uint16 {
+func (b *Bridge) rootPartsList() []datatype.EndpointNumber {
 	return b.liveEndpointIDs(func(ep *endpoint.Endpoint) bool { return !ep.IsRoot() })
 }
 
 // aggregatorPartsList is the Aggregator Descriptor's default PartsList
 // ([Bridge.installDefaultPartsListProviders]): every endpoint of the live
 // topology but the root, the Aggregator and the root's other children.
-func (b *Bridge) aggregatorPartsList() []uint16 {
+func (b *Bridge) aggregatorPartsList() []datatype.EndpointNumber {
 	return b.liveEndpointIDs(func(ep *endpoint.Endpoint) bool {
 		return !ep.IsRoot() && !ep.IsAggregator() && (!ep.HasParentEndpointID || ep.ParentEndpointID != 0)
 	})
@@ -2397,12 +2398,12 @@ func (b *Bridge) aggregatorPartsList() []uint16 {
 
 // liveEndpointIDs returns the ids of the live topology's endpoints that
 // pass keep, ascending; nil before the first assembly.
-func (b *Bridge) liveEndpointIDs(keep func(*endpoint.Endpoint) bool) []uint16 {
+func (b *Bridge) liveEndpointIDs(keep func(*endpoint.Endpoint) bool) []datatype.EndpointNumber {
 	topology := b.Topology()
 	if topology == nil {
 		return nil
 	}
-	ids := make([]uint16, 0, len(topology.Endpoints))
+	ids := make([]datatype.EndpointNumber, 0, len(topology.Endpoints))
 	for _, ep := range topology.Endpoints {
 		if ep != nil && keep(ep) {
 			ids = append(ids, ep.ID)
@@ -2454,7 +2455,7 @@ func (b *Bridge) AttachAggregatorClusters(servers []contract.ClusterServer) {
 // the Aggregator. It is an override: without it,
 // [Bridge.AttachAggregatorClusters] and [Bridge.Start] install the bridge's
 // own provider, every bridged endpoint of the live topology.
-func (b *Bridge) AttachAggregatorPartsListProvider(provider func() []uint16) bool {
+func (b *Bridge) AttachAggregatorPartsListProvider(provider func() []datatype.EndpointNumber) bool {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	if !setPartsListProvider(b.aggregatorClusters, provider) {
@@ -2686,7 +2687,7 @@ func (b *Bridge) flushSubscriptionsForShutdown(ctx context.Context) {
 	if !started || m == nil {
 		return
 	}
-	fabrics := map[uint8]struct{}{}
+	fabrics := map[datatype.FabricIndex]struct{}{}
 	for _, info := range m.Snapshot() {
 		fabrics[info.FabricIndex] = struct{}{}
 	}
@@ -2761,7 +2762,7 @@ func (b *Bridge) reconcileQuiescers(touched ...*endpoint.Topology) {
 		b.mu.RUnlock()
 		at := map[contract.ClusterServer]uint16{}
 		for _, srv := range reconciled(served) {
-			at[srv.server] = srv.endpoint
+			at[srv.server] = uint16(srv.endpoint)
 		}
 		done := map[contract.ClusterServer]bool{}
 		for _, topo := range touched {
@@ -2791,7 +2792,7 @@ func (b *Bridge) reconcileQuiescers(touched ...*endpoint.Topology) {
 					continue
 				}
 				if r, ok := srv.(matterEndpointReceiver); ok {
-					r.SetEndpoint(id)
+					r.SetEndpoint(datatype.EndpointNumber(id))
 				}
 			}
 		}
@@ -2808,7 +2809,7 @@ func (b *Bridge) reconcileQuiescers(touched ...*endpoint.Topology) {
 // line, with the endpoint it is on.
 type reconciledServer struct {
 	server   contract.ClusterServer
-	endpoint uint16
+	endpoint datatype.EndpointNumber
 }
 
 // reconciled lists the servers of topo that implement
@@ -3025,7 +3026,7 @@ func (b *Bridge) publishOperationalRecord(ctx context.Context) error { //nolint:
 // Idempotent — calling with the same values overwrites the prior
 // publish. Errors fall back to a debug log; the advertiser itself
 // reports its failure modes.
-func (b *Bridge) AnnounceFabric(ctx context.Context, fabricIndex uint8, compressedFabricID [8]byte, nodeID uint64) {
+func (b *Bridge) AnnounceFabric(ctx context.Context, fabricIndex datatype.FabricIndex, compressedFabricID [8]byte, nodeID datatype.NodeID) {
 	if b.advertiser == nil {
 		return
 	}
@@ -3088,7 +3089,7 @@ func (b *Bridge) AnnounceFabric(ctx context.Context, fabricIndex uint8, compress
 // advertisements on update/delete before re-advertising). fabricIndex
 // is the fabric the identity belonged to: the bridge forgets the
 // instance it recorded for it, so no broadcast event reaches it again.
-func (b *Bridge) WithdrawFabric(ctx context.Context, fabricIndex uint8, compressedFabricID [8]byte, nodeID uint64) {
+func (b *Bridge) WithdrawFabric(ctx context.Context, fabricIndex datatype.FabricIndex, compressedFabricID [8]byte, nodeID datatype.NodeID) {
 	if b.advertiser == nil {
 		return
 	}
@@ -3116,13 +3117,13 @@ func (b *Bridge) WithdrawFabric(ctx context.Context, fabricIndex uint8, compress
 
 // setOperationalInstance records instance as fabricIndex's operational
 // service; index 0 (no fabric) records nothing.
-func (b *Bridge) setOperationalInstance(fabricIndex uint8, instance string) {
+func (b *Bridge) setOperationalInstance(fabricIndex datatype.FabricIndex, instance string) {
 	if fabricIndex == 0 {
 		return
 	}
 	b.mu.Lock()
 	if b.operationalByFabric == nil {
-		b.operationalByFabric = make(map[uint8]string)
+		b.operationalByFabric = make(map[datatype.FabricIndex]string)
 	}
 	b.operationalByFabric[fabricIndex] = instance
 	b.mu.Unlock()
@@ -3132,7 +3133,7 @@ func (b *Bridge) setOperationalInstance(fabricIndex uint8, instance string) {
 // names instance — a later AnnounceFabric for the same fabric (an
 // UpdateNOC that changed the identity) is not undone by the withdraw of
 // the old one.
-func (b *Bridge) forgetOperationalInstance(fabricIndex uint8, instance string) {
+func (b *Bridge) forgetOperationalInstance(fabricIndex datatype.FabricIndex, instance string) {
 	b.mu.Lock()
 	if b.operationalByFabric[fabricIndex] == instance {
 		delete(b.operationalByFabric, fabricIndex)
@@ -3149,7 +3150,7 @@ func (b *Bridge) forgetOperationalInstance(fabricIndex uint8, instance string) {
 // packages/protocol/src/advertisement/Advertiser.ts:69-75 at db91886c
 // (advertisementForFabric) finds no advertisement for a fabric that has
 // none.
-func (b *Bridge) operationalInstanceFor(fabricIndex uint8) (string, bool) {
+func (b *Bridge) operationalInstanceFor(fabricIndex datatype.FabricIndex) (string, bool) {
 	if fabricIndex == 0 {
 		return "", false
 	}
@@ -3167,11 +3168,11 @@ func (b *Bridge) operationalInstanceFor(fabricIndex uint8) (string, bool) {
 // passcodes.
 type CommissioningAdvertisement struct {
 	Discriminator     uint16
-	VendorID          uint16
+	VendorID          datatype.VendorID
 	ProductID         uint16
 	NodeLabel         string
 	CommissioningMode uint8
-	DeviceTypeID      uint32
+	DeviceTypeID      datatype.DeviceTypeID
 	// Hints is the record's pairing hint bitmap (`PH`,
 	// [mdns.CommissionableServiceConfig].Hints); zero sends the default.
 	Hints              mdns.PairingHints

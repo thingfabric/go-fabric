@@ -8,6 +8,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/alarm"
 	smokedef "thingfabric.dev/go-fabric/cluster/spec/smokecoalarm"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // TestReadServesOnlyDefinedEnumValues (R2-C2-wire-1553): a host value
@@ -25,13 +26,13 @@ func TestReadServesOnlyDefinedEnumValues(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	attrs := []uint32{
+	attrs := []datatype.AttributeID{
 		alarm.AttrSmokeState, alarm.AttrCOState, alarm.AttrBatteryAlert, alarm.AttrDeviceMuted,
 		alarm.AttrEndOfServiceAlert, alarm.AttrInterconnectSmokeAlarm, alarm.AttrInterconnectCOAlarm,
 		alarm.AttrContaminationState, alarm.AttrSmokeSensitivityLevel,
 	}
 	read := func(id uint32) uint8 {
-		v, _ := srv.MatterRead(id)
+		v, _ := srv.MatterRead(datatype.AttributeID(id))
 		return v.(uint8)
 	}
 	// Undefined before any defined value: the enum's first value.
@@ -41,7 +42,7 @@ func TestReadServesOnlyDefinedEnumValues(t *testing.T) {
 		st.ContaminationState, st.SmokeSensitivityLevel = 9, 9
 	})
 	for _, id := range attrs {
-		if v := read(id); v != 0 {
+		if v := read(uint32(id)); v != 0 {
 			t.Errorf("attribute 0x%04X reads %d before any defined value, want 0", id, v)
 		}
 	}
@@ -52,7 +53,7 @@ func TestReadServesOnlyDefinedEnumValues(t *testing.T) {
 		st.ContaminationState, st.SmokeSensitivityLevel = 1, 1
 	})
 	for _, id := range attrs {
-		_ = read(id)
+		_ = read(uint32(id))
 	}
 	d.set(func(st *smokedef.State) {
 		st.SmokeState, st.CoState, st.BatteryAlert, st.DeviceMuted = 7, 7, 7, 9
@@ -60,7 +61,7 @@ func TestReadServesOnlyDefinedEnumValues(t *testing.T) {
 		st.ContaminationState, st.SmokeSensitivityLevel = 9, 9
 	})
 	for _, id := range attrs {
-		if v := read(id); v != 1 {
+		if v := read(uint32(id)); v != 1 {
 			t.Errorf("attribute 0x%04X reads %d after an undefined value, want the last defined 1", id, v)
 		}
 	}

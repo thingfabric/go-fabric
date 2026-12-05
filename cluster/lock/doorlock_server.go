@@ -49,6 +49,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/cluster/wire"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/store"
 )
@@ -113,8 +114,8 @@ type LockOperationEvent struct {
 	LockOperationType uint8
 	OperationSource   uint8
 	UserIndex         *uint16
-	FabricIndex       *uint8
-	SourceNode        *uint64
+	FabricIndex       *datatype.FabricIndex
+	SourceNode        *datatype.NodeID
 }
 
 var errUnknownCommand = errors.New("lock: unknown command")
@@ -320,7 +321,7 @@ type DoorLockServer struct {
 
 	// mu guards the fields below.
 	mu       sync.Mutex
-	endpoint uint16
+	endpoint datatype.EndpointNumber
 	data     store.DoorLockAuth
 	dirty    bool
 	queue    []queuedEvent
@@ -341,7 +342,7 @@ type DoorLockServer struct {
 
 // queuedEvent is an event decided under mu and emitted after it.
 type queuedEvent struct {
-	id      uint32
+	id      datatype.EventID
 	payload any
 }
 
@@ -469,7 +470,7 @@ func New(cfg DoorLockConfig) (*DoorLockServer, error) {
 		mode = lockdef.OperatingModeNormal
 	}
 
-	opts := specserver.Selection{Features: uint32(features), Commands: []uint32{lockdef.CmdUnlockWithTimeout}}
+	opts := specserver.Selection{Features: uint32(features), Commands: []datatype.CommandID{lockdef.CmdUnlockWithTimeout}}
 	initial := s.initialAttributes(cfg, mode, supported, &opts)
 	srvCfg := specserver.Config{Initial: initial, Sink: s, Handlers: s.handlers()}
 	if s.src != nil {
@@ -500,8 +501,8 @@ func New(cfg DoorLockConfig) (*DoorLockServer, error) {
 // optional attributes the configuration serves.
 func (s *DoorLockServer) initialAttributes(cfg DoorLockConfig, mode lockdef.OperatingModeEnum,
 	supported lockdef.OperatingModesBitmap, opts *specserver.Selection,
-) map[uint32]any {
-	initial := map[uint32]any{
+) map[datatype.AttributeID]any {
+	initial := map[datatype.AttributeID]any{
 		lockdef.AttrLockType:                uint8(cfg.LockType),
 		lockdef.AttrActuatorEnabled:         true,
 		lockdef.AttrOperatingMode:           uint8(mode),
@@ -657,7 +658,7 @@ func (s *DoorLockServer) storeCredentialKey(ctx context.Context, key []byte) err
 // while jammed, null while the state is unknown.
 type sourceAdapter struct{ src StateSource }
 
-func (a sourceAdapter) MatterAttribute(attrID uint32) (any, bool) {
+func (a sourceAdapter) MatterAttribute(attrID datatype.AttributeID) (any, bool) {
 	if attrID != lockdef.AttrLockState {
 		return nil, false
 	}
@@ -676,8 +677,8 @@ func (a sourceAdapter) MatterAttribute(attrID uint32) (any, bool) {
 }
 
 // handlers are the command handlers, by request command id.
-func (s *DoorLockServer) handlers() map[uint32]specserver.CommandHandler {
-	return map[uint32]specserver.CommandHandler{
+func (s *DoorLockServer) handlers() map[datatype.CommandID]specserver.CommandHandler {
+	return map[datatype.CommandID]specserver.CommandHandler{
 		lockdef.CmdLockDoor:             s.lockCommand(ActuationLock),
 		lockdef.CmdUnlockDoor:           s.lockCommand(ActuationUnlock),
 		lockdef.CmdUnlockWithTimeout:    s.lockCommand(ActuationUnlock),
@@ -701,11 +702,11 @@ func (s *DoorLockServer) handlers() map[uint32]specserver.CommandHandler {
 }
 
 // MatterClusterID returns 0x0101 (DoorLock).
-func (*DoorLockServer) MatterClusterID() uint32 { return lockdef.ClusterID }
+func (*DoorLockServer) MatterClusterID() datatype.ClusterID { return lockdef.ClusterID }
 
 // MatterInvoke implements [contract.ClusterServer]: an accepted command
 // goes to its handler, an unknown one is refused.
-func (s *DoorLockServer) MatterInvoke(ctx context.Context, cmdID uint32, fields any) (any, error) {
+func (s *DoorLockServer) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, fields any) (any, error) {
 	if !s.Accepts(cmdID) {
 		return nil, spec.Errorf(im.StatusUnsupportedCommand, "%w: 0x%02X", errUnknownCommand, cmdID)
 	}
@@ -716,7 +717,7 @@ func (s *DoorLockServer) MatterInvoke(ctx context.Context, cmdID uint32, fields 
 // OperatingMode SupportedOperatingModes does not support is
 // CONSTRAINT_ERROR. Mirrors matter.js DoorLockServer.ts:1197-1201
 // (#assertOperatingModeSupported, the operatingMode$Changing reactor :134).
-func (s *DoorLockServer) MatterWriteAttribute(_ context.Context, attrID uint32, value any) error {
+func (s *DoorLockServer) MatterWriteAttribute(_ context.Context, attrID datatype.AttributeID, value any) error {
 	if attrID != lockdef.AttrOperatingMode {
 		return nil
 	}
@@ -728,8 +729,8 @@ func (s *DoorLockServer) MatterWriteAttribute(_ context.Context, attrID uint32, 
 }
 
 // MatterReportable returns the attribute IDs that change on wire events.
-func (*DoorLockServer) MatterReportable() []uint32 {
-	return []uint32{wire.DoorLockAttrLockState}
+func (*DoorLockServer) MatterReportable() []datatype.AttributeID {
+	return []datatype.AttributeID{wire.DoorLockAttrLockState}
 }
 
 // SetMatterEventEmitter implements [contract.EventReceiver].
@@ -744,7 +745,7 @@ func (s *DoorLockServer) SetMatterEventEmitter(emitter contract.EventEmitter) {
 // on. Matter events carry the (endpoint, cluster, event) triple; the
 // endpoint is captured at assembly time because the server is built by
 // the model layer before the bridge assigns endpoint ids.
-func (s *DoorLockServer) SetEndpoint(endpoint uint16) {
+func (s *DoorLockServer) SetEndpoint(endpoint datatype.EndpointNumber) {
 	s.mu.Lock()
 	s.endpoint = endpoint
 	s.mu.Unlock()
@@ -812,7 +813,7 @@ func (s *DoorLockServer) SetDoorState(state lockdef.DoorStateEnum) error {
 		return err
 	}
 	s.emit([]queuedEvent{{lockdef.EventDoorStateChange, lockdef.DoorStateChangeEvent{DoorState: state}}})
-	var counter uint32
+	var counter datatype.AttributeID
 	switch state {
 	case lockdef.DoorStateDoorOpen:
 		counter = lockdef.AttrDoorOpenEvents
@@ -1088,7 +1089,7 @@ func (s *DoorLockServer) runAutoRelock(t *serverTimer) {
 // emitAuto emits the LockOperation or LockOperationError of an
 // auto-relock: Lock, source Auto, every requester field null
 // (DoorLockServer.ts:984-1010).
-func (s *DoorLockServer) emitAuto(eventID uint32, operationError lockdef.OperationErrorEnum) {
+func (s *DoorLockServer) emitAuto(eventID datatype.EventID, operationError lockdef.OperationErrorEnum) {
 	var payload any
 	if eventID == lockdef.EventLockOperationError {
 		ev := lockdef.LockOperationErrorEvent{
@@ -1096,8 +1097,8 @@ func (s *DoorLockServer) emitAuto(eventID uint32, operationError lockdef.Operati
 			OperationSource:   lockdef.OperationSourceAuto,
 			OperationError:    operationError,
 			UserIndex:         spec.NullOf[uint16](),
-			FabricIndex:       spec.NullOf[uint8](),
-			SourceNode:        spec.NullOf[uint64](),
+			FabricIndex:       spec.NullOf[datatype.FabricIndex](),
+			SourceNode:        spec.NullOf[datatype.NodeID](),
 		}
 		if s.usr {
 			ev.Credentials = nullCredentials()
@@ -1256,7 +1257,7 @@ func (s *DoorLockServer) requirePin() bool {
 }
 
 // uint8Attr returns a served uint8 attribute.
-func (s *DoorLockServer) uint8Attr(attrID uint32) (uint8, bool) {
+func (s *DoorLockServer) uint8Attr(attrID datatype.AttributeID) (uint8, bool) {
 	v, ok := s.Value(attrID)
 	if !ok {
 		return 0, false
@@ -1266,7 +1267,7 @@ func (s *DoorLockServer) uint8Attr(attrID uint32) (uint8, bool) {
 }
 
 // uint16Attr returns a served uint16 attribute.
-func (s *DoorLockServer) uint16Attr(attrID uint32) (uint16, bool) {
+func (s *DoorLockServer) uint16Attr(attrID datatype.AttributeID) (uint16, bool) {
 	v, ok := s.Value(attrID)
 	if !ok {
 		return 0, false
@@ -1317,13 +1318,13 @@ func (s *DoorLockServer) emitLockOperationLocked(ctx context.Context, opType loc
 // lockOperationPayload is the LockOperation payload: the generated event
 // with Credentials for a server with USR, [LockOperationEvent] without.
 func (s *DoorLockServer) lockOperationPayload(opType lockdef.LockOperationTypeEnum, source lockdef.OperationSourceEnum,
-	userIndex *uint16, fabricIndex uint8, sourceNode *uint64, credentials []lockdef.CredentialStruct, remote bool,
+	userIndex *uint16, fabricIndex datatype.FabricIndex, sourceNode *datatype.NodeID, credentials []lockdef.CredentialStruct, remote bool,
 ) any {
-	var fabric *uint8
+	var fabric *datatype.FabricIndex
 	if remote && fabricIndex != 0 {
 		fabric = &fabricIndex
 	}
-	var node *uint64
+	var node *datatype.NodeID
 	if remote && sourceNode != nil && *sourceNode != 0 {
 		node = sourceNode
 	}
@@ -1348,8 +1349,8 @@ func (s *DoorLockServer) emitLockOperationErrorLocked(ctx context.Context, opTyp
 		OperationSource:   lockdef.OperationSourceRemote,
 		OperationError:    operationError,
 		UserIndex:         nullable(req.userIndex()),
-		FabricIndex:       spec.NullOf[uint8](),
-		SourceNode:        spec.NullOf[uint64](),
+		FabricIndex:       spec.NullOf[datatype.FabricIndex](),
+		SourceNode:        spec.NullOf[datatype.NodeID](),
 	}
 	if _, fabricIndex := im.FabricFilterFromContext(ctx); fabricIndex != 0 {
 		ev.FabricIndex = spec.ValueOf(fabricIndex)
@@ -1373,7 +1374,7 @@ func (s *DoorLockServer) emitLockUserChangeLocked(ctx context.Context, dataType 
 		OperationSource:   lockdef.OperationSourceRemote,
 		UserIndex:         nullable(userIndex),
 		FabricIndex:       spec.ValueOf(fabricIndex),
-		SourceNode:        spec.NullOf[uint64](),
+		SourceNode:        spec.NullOf[datatype.NodeID](),
 		DataIndex:         nullable(dataIndex),
 	}
 	if nodeID, _ := im.SubjectFromContext(ctx); nodeID != 0 {

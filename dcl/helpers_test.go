@@ -25,6 +25,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/clock/clocktest"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 var (
@@ -39,7 +40,7 @@ func keyID(pub *ecdsa.PublicKey) []byte {
 	return s[:]
 }
 
-func matterName(cn string, vid, pid *uint16) pkix.Name {
+func matterName(cn string, vid *datatype.VendorID, pid *uint16) pkix.Name {
 	extra := []pkix.AttributeTypeAndValue{{Type: oidCN, Value: cn}}
 	if vid != nil {
 		extra = append(extra, pkix.AttributeTypeAndValue{Type: oidVID, Value: fmt.Sprintf("%04X", *vid)})
@@ -69,7 +70,8 @@ func (c testCert) pem() string {
 // certSpec describes a certificate to mint.
 type certSpec struct {
 	cn       string
-	vid, pid *uint16
+	vid      *datatype.VendorID
+	pid      *uint16
 	ca       bool
 	usage    x509.KeyUsage
 	serial   int64
@@ -298,9 +300,9 @@ type testPKI struct {
 
 func newTestPKI(t *testing.T) testPKI {
 	t.Helper()
-	paa := mint(t, certSpec{cn: "Test PAA", vid: u16(0xFFF1), ca: true, noAKID: true}, nil)
-	pai := mint(t, certSpec{cn: "Test PAI", vid: u16(0xFFF1), pid: u16(0x8000), ca: true, serial: 0x2002}, &paa)
-	dac := mint(t, certSpec{cn: "Test DAC", vid: u16(0xFFF1), pid: u16(0x8000), usage: x509.KeyUsageDigitalSignature, serial: 0xC0FFEE}, &pai)
+	paa := mint(t, certSpec{cn: "Test PAA", vid: new(datatype.VendorID(0xFFF1)), ca: true, noAKID: true}, nil)
+	pai := mint(t, certSpec{cn: "Test PAI", vid: new(datatype.VendorID(0xFFF1)), pid: u16(0x8000), ca: true, serial: 0x2002}, &paa)
+	dac := mint(t, certSpec{cn: "Test DAC", vid: new(datatype.VendorID(0xFFF1)), pid: u16(0x8000), usage: x509.KeyUsageDigitalSignature, serial: 0xC0FFEE}, &pai)
 	return testPKI{paa: paa, pai: pai, dac: dac}
 }
 

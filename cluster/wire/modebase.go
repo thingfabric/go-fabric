@@ -6,6 +6,7 @@ package wire
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	lwmdef "thingfabric.dev/go-fabric/cluster/spec/laundrywashermode"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -14,16 +15,16 @@ import (
 // ModeSelect (0x0050) is not one of them: it predates ModeBase and has its
 // own ModeOptionStruct (cluster/modeselect).
 const (
-	LaundryWasherModeClusterID uint32 = 0x0051
-	RvcRunModeClusterID        uint32 = 0x0054
-	RvcCleanModeClusterID      uint32 = 0x0055
-	DishwasherModeClusterID    uint32 = 0x0059
+	LaundryWasherModeClusterID datatype.ClusterID = 0x0051
+	RvcRunModeClusterID        datatype.ClusterID = 0x0054
+	RvcCleanModeClusterID      datatype.ClusterID = 0x0055
+	DishwasherModeClusterID    datatype.ClusterID = 0x0059
 )
 
 // ModeBase command ids (mode-base.element.ts:44-56).
 const (
-	ModeBaseCmdChangeToMode         uint32 = 0x00
-	ModeBaseCmdChangeToModeResponse uint32 = 0x01
+	ModeBaseCmdChangeToMode         datatype.CommandID = 0x00
+	ModeBaseCmdChangeToModeResponse datatype.CommandID = 0x01
 )
 
 // ChangeToModeFieldNewMode is the context tag of ChangeToMode's NewMode
@@ -34,7 +35,7 @@ const ChangeToModeFieldNewMode uint8 = 0x00
 // vendor-id, optional — nil leaves it out — and [1] Value, the enum16
 // ModeTag.
 type ModeTagStruct struct {
-	MfgCode *uint16
+	MfgCode *datatype.VendorID
 	Value   uint16
 }
 

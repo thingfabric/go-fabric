@@ -62,6 +62,7 @@ import (
 	"sync"
 	"sync/atomic"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/changetx"
 	"thingfabric.dev/go-fabric/internal/deepcopy"
 
@@ -79,7 +80,7 @@ const ClusterID = sa.ClusterID
 
 // DeviceTypeRoboticVacuumCleaner offers ServiceArea (optional) —
 // robotic-vacuum-cleaner.element.ts.
-const DeviceTypeRoboticVacuumCleaner uint16 = 0x0074
+const DeviceTypeRoboticVacuumCleaner datatype.DeviceTypeID = 0x0074
 
 // The ServiceArea datatypes, from the generated definition.
 type (
@@ -259,7 +260,7 @@ func New(cfg Config) (*Server, error) {
 		if !cfg.CurrentArea && cfg.Features&FeatureProgressReporting == 0 {
 			return nil, fmt.Errorf("%w: SkipArea needs CurrentArea or Progress", ErrConfig)
 		}
-		opts.Commands = []uint32{sa.CmdSkipArea}
+		opts.Commands = []datatype.CommandID{sa.CmdSkipArea}
 	}
 	if cfg.InitialCurrentArea != nil && !cfg.CurrentArea {
 		return nil, fmt.Errorf("%w: InitialCurrentArea without CurrentArea", ErrConfig)
@@ -310,7 +311,7 @@ func invalid(format string, args ...any) error {
 }
 
 // checkValue holds a value to the definition's type and constraint.
-func (s *Server) checkValue(attrID uint32, v any) error {
+func (s *Server) checkValue(attrID datatype.AttributeID, v any) error {
 	if _, err := s.CheckValue(attrID, v, nil); err != nil {
 		return fmt.Errorf("%w: %w", ErrInvalidState, err)
 	}
@@ -498,7 +499,7 @@ func (s *Server) tracker() *cluster.DataVersionTracker {
 // makes is the command's, any other the device's own. Inside a host set
 // (tx collects, internal/changetx) the version advances once, and the
 // listeners are told once, when the set closes tx; nil outside one.
-func (s *Server) changed(tx *changetx.Tx, attrIDs ...uint32) {
+func (s *Server) changed(tx *changetx.Tx, attrIDs ...datatype.AttributeID) {
 	tx = changetx.Or(tx, &s.AttributeChanges)
 	tx.Before(s, s.bump)
 	tx.NotifyFrom(s.origin(), attrIDs...)
@@ -517,7 +518,7 @@ func (s *Server) bump() { s.tracker().Bump() }
 // property (packages/node/src/behavior/internal/ServerBehaviorBacking.ts:258-261
 // calls advanceVersionFor, Datasource.ts:679-688), which ServiceAreaServer
 // declares none of.
-func (s *Server) reported(attrIDs ...uint32) {
+func (s *Server) reported(attrIDs ...datatype.AttributeID) {
 	s.ReportFrom(s.origin(), attrIDs...)
 }
 
@@ -531,13 +532,13 @@ func (s *Server) origin() contract.Origin {
 }
 
 // MatterDataVersion implements [contract.ClusterDataVersion].
-func (s *Server) MatterDataVersion() uint32 { return s.tracker().Current() }
+func (s *Server) MatterDataVersion() datatype.DataVersion { return s.tracker().Current() }
 
 // MatterReportable lists the attributes whose change is reported at once:
 // every served one but EstimatedEndTime, whose quality is Q and whose
 // reports go through the quiet throttle.
-func (s *Server) MatterReportable() []uint32 {
-	out := make([]uint32, 0, 6)
+func (s *Server) MatterReportable() []datatype.AttributeID {
+	out := make([]datatype.AttributeID, 0, 6)
 	for _, id := range s.MatterAttributes() {
 		if id != sa.AttrEstimatedEndTime {
 			out = append(out, id)
@@ -547,7 +548,7 @@ func (s *Server) MatterReportable() []uint32 {
 }
 
 // MatterRead resolves an attribute.
-func (s *Server) MatterRead(attrID uint32) (any, bool) {
+func (s *Server) MatterRead(attrID datatype.AttributeID) (any, bool) {
 	if v, ok := s.ReadGlobal(attrID); ok {
 		return v, true
 	}
@@ -582,7 +583,7 @@ func nullable(p *uint32) any {
 
 // MatterWrite refuses every write: every attribute is read-only, and the
 // definition answers each with its status.
-func (s *Server) MatterWrite(ctx context.Context, attrID uint32, value any) error {
+func (s *Server) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) error {
 	v, err := s.ValidateWrite(attrID, value, nil)
 	if err != nil {
 		return err
@@ -592,13 +593,13 @@ func (s *Server) MatterWrite(ctx context.Context, attrID uint32, value any) erro
 
 // MatterWriteChanged implements [contract.ChangeReportingWriter]: every
 // attribute is read-only, so no write changes the server.
-func (s *Server) MatterWriteChanged(ctx context.Context, attrID uint32, value any) (bool, error) {
+func (s *Server) MatterWriteChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
 	return false, s.MatterWrite(ctx, attrID, value)
 }
 
 // MatterInvoke carries out SelectAreas and SkipArea; a host handler
 // registered with [Server.Handle] takes the command instead.
-func (s *Server) MatterInvoke(ctx context.Context, cmdID uint32, fields any) (any, error) {
+func (s *Server) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, fields any) (any, error) {
 	if !s.Accepts(cmdID) {
 		return nil, im.UnsupportedCommandf("servicearea: command 0x%02X is not supported", cmdID)
 	}
@@ -607,7 +608,7 @@ func (s *Server) MatterInvoke(ctx context.Context, cmdID uint32, fields any) (an
 
 // invoke is the server's own SelectAreas and SkipArea, which
 // [specserver.InvokeHeld] runs when the host registered no handler.
-func (s *Server) invoke(ctx context.Context, cmdID uint32, fields any) (any, error) {
+func (s *Server) invoke(ctx context.Context, cmdID datatype.CommandID, fields any) (any, error) {
 	s.op <- struct{}{}
 	defer func() { <-s.op }()
 	s.commands.Add(1)
@@ -666,7 +667,7 @@ func (s *Server) selectAreas(ctx context.Context, newAreas []uint32) (any, error
 	if status != SelectAreasSuccess {
 		return sa.SelectAreasResponse{Status: status, StatusText: text}, nil
 	}
-	changed := []uint32{sa.AttrSelectedAreas}
+	changed := []datatype.AttributeID{sa.AttrSelectedAreas}
 	s.mu.Lock()
 	// The host's setters take no command lock: re-check the selection on
 	// the areas as they are after the port, so a selection never names an
@@ -757,7 +758,7 @@ func (s *Server) SetSupportedMaps(maps []Map) error {
 			gone = append(gone, a.AreaId)
 		}
 	}
-	changed := []uint32{sa.AttrSupportedMaps}
+	changed := []datatype.AttributeID{sa.AttrSupportedMaps}
 	for _, id := range gone {
 		changed = append(changed, s.removeAreaLocked(id)...)
 	}
@@ -866,8 +867,8 @@ func (s *Server) RemoveSupportedAreasEntry(areaID uint32) {
 	s.report(changed)
 }
 
-func (s *Server) removeAreaLocked(areaID uint32) []uint32 {
-	changed := []uint32{sa.AttrSupportedAreas, sa.AttrSelectedAreas}
+func (s *Server) removeAreaLocked(areaID uint32) []datatype.AttributeID {
+	changed := []datatype.AttributeID{sa.AttrSupportedAreas, sa.AttrSelectedAreas}
 	s.selected = slices.DeleteFunc(slices.Clone(s.selected), func(id uint32) bool { return id == areaID })
 	if s.current != nil && *s.current == areaID {
 		s.current = nil
@@ -883,7 +884,7 @@ func (s *Server) removeAreaLocked(areaID uint32) []uint32 {
 
 // report sends one report for the attributes a removal touched, and the
 // EstimatedEndTime reset a null CurrentArea brings.
-func (s *Server) report(changed []uint32) {
+func (s *Server) report(changed []datatype.AttributeID) {
 	slices.Sort(changed)
 	s.changed(nil, slices.Compact(changed)...)
 	if slices.Contains(changed, sa.AttrCurrentArea) && s.Serves(sa.AttrEstimatedEndTime) {
@@ -904,7 +905,7 @@ func (s *Server) RemoveSupportedMapsEntry(mapID uint32) {
 		s.mu.Unlock()
 		return
 	}
-	var changed []uint32
+	var changed []datatype.AttributeID
 	var onMap []uint32
 	for _, a := range s.areas {
 		if !a.MapId.Null && a.MapId.Value == mapID {

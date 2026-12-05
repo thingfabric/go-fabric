@@ -13,6 +13,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/lock"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/cluster/valve"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -116,7 +117,7 @@ func TestServer_MandatoryAttributesReadBackFromPort(t *testing.T) {
 
 	cases := []struct {
 		name   string
-		attrID uint32
+		attrID datatype.AttributeID
 		want   any
 	}{
 		{"OpenDuration", valve.AttrOpenDuration, uint32(600)},
@@ -146,7 +147,7 @@ func TestServer_UnobservedAttributesReadNull(t *testing.T) {
 	t.Parallel()
 	srv := valve.NewServer(valve.Config{Source: &fakeHost{}})
 
-	for _, attrID := range []uint32{
+	for _, attrID := range []datatype.AttributeID{
 		valve.AttrOpenDuration,
 		valve.AttrDefaultOpenDuration,
 		valve.AttrRemainingDuration,
@@ -169,10 +170,10 @@ func TestServer_UnobservedAttributesReadNull(t *testing.T) {
 // UnsupportedAttribute, so all three must agree on that shape.
 func TestServer_UnknownAttributeMatchesSiblingServers(t *testing.T) {
 	t.Parallel()
-	const unknown uint32 = 0x1234
+	const unknown datatype.AttributeID = 0x1234
 
 	servers := map[string]interface {
-		MatterRead(uint32) (any, bool)
+		MatterRead(datatype.AttributeID) (any, bool)
 	}{
 		"valve":          valve.NewServer(valve.Config{Source: fullyObservedHost()}),
 		"closurecontrol": closure.NewControlServer(closure.Config{}),
@@ -368,7 +369,7 @@ func TestServer_WriteStatuses(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
 		name   string
-		attrID uint32
+		attrID datatype.AttributeID
 		value  any
 		want   im.StatusCode
 	}{
@@ -401,7 +402,7 @@ func TestServer_AdvertisedSurface(t *testing.T) {
 	t.Parallel()
 	srv := valve.NewServer(valve.Config{Source: fullyObservedHost()})
 
-	wantAttrs := []uint32{
+	wantAttrs := []datatype.AttributeID{
 		valve.AttrOpenDuration,
 		valve.AttrDefaultOpenDuration,
 		valve.AttrRemainingDuration,

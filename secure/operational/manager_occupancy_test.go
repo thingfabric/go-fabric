@@ -9,6 +9,8 @@ package operational
 
 import (
 	"testing"
+
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // TestOccupancy_SeparatesLiveSessionsFromReservedIDs pins the split the
@@ -92,25 +94,25 @@ func TestSessionIDsForPeer_ListsOnlyThatPeersLiveSessions(t *testing.T) {
 		otherFI = uint8(2)
 	)
 
-	a, err := m.OpenFromSigma(fabric, local, peerA, lifecycleKeys(0x10))
+	a, err := m.OpenFromSigma(datatype.FabricIndex(fabric), datatype.NodeID(local), datatype.NodeID(peerA), lifecycleKeys(0x10))
 	if err != nil {
 		t.Fatalf("OpenFromSigma peer A: %v", err)
 	}
-	if _, err := m.OpenFromSigma(fabric, local, peerB, lifecycleKeys(0x30)); err != nil {
+	if _, err := m.OpenFromSigma(datatype.FabricIndex(fabric), datatype.NodeID(local), datatype.NodeID(peerB), lifecycleKeys(0x30)); err != nil {
 		t.Fatalf("OpenFromSigma peer B: %v", err)
 	}
 	if _, err := m.AllocateStake(); err != nil {
 		t.Fatalf("AllocateStake: %v", err)
 	}
 
-	got := m.SessionIDsForPeer(fabric, peerA)
+	got := m.SessionIDsForPeer(datatype.FabricIndex(fabric), datatype.NodeID(peerA))
 	if len(got) != 1 || got[0] != a.SessionID {
 		t.Fatalf("SessionIDsForPeer(%d, %#x) = %v, want [%d]", fabric, peerA, got, a.SessionID)
 	}
-	if ids := m.SessionIDsForPeer(otherFI, peerA); len(ids) != 0 {
+	if ids := m.SessionIDsForPeer(datatype.FabricIndex(otherFI), datatype.NodeID(peerA)); len(ids) != 0 {
 		t.Errorf("SessionIDsForPeer on the wrong fabric returned %v — a session is scoped to its fabric", ids)
 	}
-	if ids := m.SessionIDsForPeer(fabric, 0xDEAD); len(ids) != 0 {
+	if ids := m.SessionIDsForPeer(datatype.FabricIndex(fabric), 0xDEAD); len(ids) != 0 {
 		t.Errorf("SessionIDsForPeer for an unknown peer returned %v, want none", ids)
 	}
 }

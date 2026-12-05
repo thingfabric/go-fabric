@@ -7,10 +7,12 @@
 
 package schema
 
+import "thingfabric.dev/go-fabric/datatype"
+
 // timedInvokePaths lists every request command whose effective access in
 // parity/schema.json carries the timed quality ("T"): it may only be
 // invoked inside a timed interaction.
-var timedInvokePaths = map[uint32]map[uint32]struct{}{
+var timedInvokePaths = map[datatype.ClusterID]map[datatype.CommandID]struct{}{
 	0x003C: { // AdministratorCommissioning
 		0x00: {}, // OpenCommissioningWindow
 		0x01: {}, // OpenBasicCommissioningWindow
@@ -70,4 +72,4 @@ var timedInvokePaths = map[uint32]map[uint32]struct{}{
 // timedWritePaths lists every attribute whose effective access in
 // parity/schema.json carries the timed quality ("T"): a client writes
 // it inside a timed interaction.
-var timedWritePaths = map[uint32]map[uint32]struct{}{}
+var timedWritePaths = map[datatype.ClusterID]map[datatype.AttributeID]struct{}{}

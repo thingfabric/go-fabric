@@ -21,6 +21,7 @@ import (
 	"testing"
 
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
 	"thingfabric.dev/go-fabric/transport/message"
@@ -406,7 +407,7 @@ func TestSendReply_EncryptedSessionMissingReturnsErr(t *testing.T) {
 
 // makeAttributeReport returns one synthetic AttributeReport sized to land
 // well above zero on the wire so the chunker has something to budget against.
-func makeAttributeReport(endpoint uint16) im.AttributeReport {
+func makeAttributeReport(endpoint datatype.EndpointNumber) im.AttributeReport {
 	return im.AttributeReport{
 		Path: im.ConcreteAttributePath{
 			Endpoint:    endpoint,
@@ -445,7 +446,7 @@ func TestChunkReportData_BudgetSplits(t *testing.T) {
 	reports := make([]im.AttributeReport, 200)
 	for i := range reports {
 		//nolint:gosec // test fixture, range bounded.
-		reports[i] = makeAttributeReport(uint16(i + 1))
+		reports[i] = makeAttributeReport(datatype.EndpointNumber(i + 1))
 	}
 	rd := im.ReportData{Reports: reports}
 	chunks, err := chunkReportData(nil, rd, 200, reportChunkHardCap) // tight budget to force many chunks.
@@ -482,7 +483,7 @@ func TestChunkReportData_SuppressResponseRidesLastChunk(t *testing.T) {
 	reports := make([]im.AttributeReport, 50)
 	for i := range reports {
 		//nolint:gosec // test fixture.
-		reports[i] = makeAttributeReport(uint16(i + 1))
+		reports[i] = makeAttributeReport(datatype.EndpointNumber(i + 1))
 	}
 	rd := im.ReportData{Reports: reports, SuppressResponse: true}
 	chunks, err := chunkReportData(nil, rd, 200, reportChunkHardCap)
@@ -520,10 +521,10 @@ func TestChunkReportData_EmptyInputProducesOneChunk(t *testing.T) {
 }
 
 // makeEventReport returns one synthetic EventReport for testing.
-func makeEventReport(endpoint uint16) im.EventReport {
+func makeEventReport(endpoint datatype.EndpointNumber) im.EventReport {
 	return im.EventReport{
 		Path:     im.ConcreteEventPath{Endpoint: endpoint, Cluster: 0x0028, Event: 0x00, HasEndpoint: true, HasCluster: true, HasEvent: true},
-		Number:   uint64(endpoint),
+		Number:   datatype.EventNumber(endpoint),
 		Priority: im.EventPriorityInfo,
 	}
 }
@@ -554,7 +555,7 @@ func TestChunkReportData_EventReports_Splits(t *testing.T) {
 	t.Parallel()
 	events := make([]im.EventReport, 100)
 	for i := range events {
-		events[i] = makeEventReport(uint16(i + 1)) //nolint:gosec // test fixture
+		events[i] = makeEventReport(datatype.EndpointNumber(i + 1)) //nolint:gosec // test fixture
 	}
 	rd := im.ReportData{HasSubscription: true, SubscriptionID: 2, EventReports: events}
 	chunks, err := chunkReportData(nil, rd, 200, reportChunkHardCap) // tight budget
@@ -580,11 +581,11 @@ func TestChunkReportData_MixedReports_Splits(t *testing.T) {
 	t.Parallel()
 	reports := make([]im.AttributeReport, 20)
 	for i := range reports {
-		reports[i] = makeAttributeReport(uint16(i + 1)) //nolint:gosec // test fixture
+		reports[i] = makeAttributeReport(datatype.EndpointNumber(i + 1)) //nolint:gosec // test fixture
 	}
 	events := make([]im.EventReport, 20)
 	for i := range events {
-		events[i] = makeEventReport(uint16(i + 1)) //nolint:gosec // test fixture
+		events[i] = makeEventReport(datatype.EndpointNumber(i + 1)) //nolint:gosec // test fixture
 	}
 	rd := im.ReportData{Reports: reports, EventReports: events}
 	chunks, err := chunkReportData(nil, rd, 200, reportChunkHardCap)
@@ -601,7 +602,7 @@ func TestChunkReportData_MixedReports_Splits(t *testing.T) {
 // reportChunkHardCap — the shape the finding names: a bridge with
 // enough endpoints that a single AttributeReport can never fit any
 // datagram, oversized or not.
-func bigPartsList(endpoint uint16, n int) im.AttributeReport {
+func bigPartsList(endpoint datatype.EndpointNumber, n int) im.AttributeReport {
 	ids := make([]uint16, n)
 	for i := range ids {
 		ids[i] = uint16(i + 1) //nolint:gosec // test fixture, bounded range.
@@ -619,7 +620,7 @@ func bigPartsList(endpoint uint16, n int) im.AttributeReport {
 // bigOctets returns an AttributeReport whose single octet-string value
 // alone exceeds reportChunkHardCap: an entry that is no list and so
 // cannot be split across chunks.
-func bigOctets(endpoint uint16, n int) im.AttributeReport {
+func bigOctets(endpoint datatype.EndpointNumber, n int) im.AttributeReport {
 	return im.AttributeReport{
 		Path: im.ConcreteAttributePath{
 			Endpoint: endpoint, Cluster: 0x28, Attribute: 0x0001,

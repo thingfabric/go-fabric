@@ -12,6 +12,7 @@ import (
 	wpdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportprovider"
 	wrdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportrequestor"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // lockOrderRoundsW2B6 bounds each goroutine of the lock-order tests.
@@ -32,7 +33,7 @@ func TestProviderKeepUnderServerLockW2B6(t *testing.T) {
 	defer unsub()
 	session := func(id uint16) camera.ProviderSession {
 		return camera.ProviderSession{
-			Id: id, PeerNodeId: sigPeerNode, PeerEndpointId: sigPeerEndpoint, FabricIndex: sigPeerFabric,
+			Id: id, PeerNodeId: datatype.NodeID(sigPeerNode), PeerEndpointId: sigPeerEndpoint, FabricIndex: datatype.FabricIndex(sigPeerFabric),
 			StreamUsage: wpdef.StreamUsageLiveView, VideoStreams: &[]uint16{1},
 		}
 	}

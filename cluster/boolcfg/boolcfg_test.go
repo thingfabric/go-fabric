@@ -14,12 +14,13 @@ import (
 	def "thingfabric.dev/go-fabric/cluster/spec/booleanstateconfiguration"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
 // event is one emitted event.
 type event struct {
-	endpoint uint16
+	endpoint datatype.EndpointNumber
 	id       uint32
 	data     any
 }
@@ -30,12 +31,12 @@ type emitter struct {
 	events []event
 }
 
-func (e *emitter) MatterEmitEvent(endpoint uint16, cluster, id uint32, data any, _ contract.EventPriority) {
+func (e *emitter) MatterEmitEvent(endpoint datatype.EndpointNumber, cluster datatype.ClusterID, id datatype.EventID, data any, _ contract.EventPriority) {
 	if cluster != boolcfg.ClusterID {
 		panic("foreign cluster")
 	}
 	e.mu.Lock()
-	e.events = append(e.events, event{endpoint, id, data})
+	e.events = append(e.events, event{endpoint, uint32(id), data})
 	e.mu.Unlock()
 }
 
@@ -118,7 +119,7 @@ func full(d boolcfg.Delegate) boolcfg.Config {
 	}
 }
 
-func read(t *testing.T, srv *boolcfg.Server, attr uint32) any {
+func read(t *testing.T, srv *boolcfg.Server, attr datatype.AttributeID) any {
 	t.Helper()
 	v, ok := srv.MatterRead(attr)
 	if !ok {
@@ -234,7 +235,7 @@ func TestEnableDisableAlarm(t *testing.T) {
 		t.Errorf("delegate calls %v", d.calls)
 	}
 	evs := em.take()
-	if len(evs) != 1 || evs[0].id != def.EventAlarmsStateChanged || evs[0].endpoint != 7 {
+	if len(evs) != 1 || datatype.EventID(evs[0].id) != def.EventAlarmsStateChanged || evs[0].endpoint != 7 {
 		t.Fatalf("events %+v", evs)
 	}
 	if e := evs[0].data.(def.AlarmsStateChangedEvent); e.AlarmsActive != 0 || e.AlarmsSuppressed == nil || *e.AlarmsSuppressed != 0 {
@@ -423,7 +424,7 @@ func TestSensorFault(t *testing.T) {
 		t.Errorf("SensorFault = %v", v)
 	}
 	evs := em.take()
-	if len(evs) != 1 || evs[0].id != def.EventSensorFault {
+	if len(evs) != 1 || datatype.EventID(evs[0].id) != def.EventSensorFault {
 		t.Errorf("events %+v", evs)
 	}
 	if srv.State().SensorFault != boolcfg.SensorFaultGeneral {
@@ -458,14 +459,14 @@ func TestConfigRefusals(t *testing.T) {
 func TestNotificationsAndVersion(t *testing.T) {
 	t.Parallel()
 	srv, _ := newServer(t, full(nil))
-	var seen []uint32
+	var seen []datatype.AttributeID
 	unsubscribe := srv.OnAttributeChange(func(change contract.Change) { ids := change.Attributes; seen = append(seen, ids...) })
 	before := srv.MatterDataVersion()
 	if err := srv.SetAlarmsActive(boolcfg.AlarmVisual); err != nil {
 		t.Fatal(err)
 	}
 	unsubscribe()
-	if !slices.Equal(seen, []uint32{def.AttrAlarmsActive}) || srv.MatterDataVersion() == before {
+	if !slices.Equal(seen, []datatype.AttributeID{def.AttrAlarmsActive}) || srv.MatterDataVersion() == before {
 		t.Errorf("notified %v, version %d → %d", seen, before, srv.MatterDataVersion())
 	}
 	if _, err := specserver.NewElements(def.Definition, specserver.Selection{}); err != nil {

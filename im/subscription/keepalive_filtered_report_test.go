@@ -142,7 +142,7 @@ func TestKeepAliveAndAReportThatSendsNothing(t *testing.T) {
 		b := newEventReportBench(t, args(urgent(press)), true)
 		n := b.emit(1, switchCluster, initialPress, im.EventPriorityInfo)
 		got := firstReports(b, 50*time.Second)
-		if len(got) != 2 || got[0].hook != "event" || !equalNumbers(got[0].events, n) || got[0].at != time.Second ||
+		if len(got) != 2 || got[0].hook != "event" || !equalNumbers(got[0].events, uint64(n)) || got[0].at != time.Second ||
 			!isKeepAlive(got[1]) || got[1].at != 49*time.Second {
 			t.Fatalf("reports = %+v, want the event at 1s and the keep-alive a send interval after it, at 49s", got)
 		}
@@ -153,7 +153,7 @@ func TestKeepAliveAndAReportThatSendsNothing(t *testing.T) {
 		b := newEventReportBench(t, args(im.ConcreteEventPath{}), true)
 		n := b.emit(1, switchCluster, initialPress, im.EventPriorityInfo)
 		got := firstReports(b, 96*time.Second)
-		if len(got) != 2 || got[0].hook != "event" || !equalNumbers(got[0].events, n) || got[0].at != 48*time.Second ||
+		if len(got) != 2 || got[0].hook != "event" || !equalNumbers(got[0].events, uint64(n)) || got[0].at != 48*time.Second ||
 			!isKeepAlive(got[1]) || got[1].at != 96*time.Second {
 			t.Fatalf("reports = %+v, want the event at 48s with no keep-alive beside it, and the keep-alive at 96s", got)
 		}

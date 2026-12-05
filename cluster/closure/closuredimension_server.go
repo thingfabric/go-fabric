@@ -17,6 +17,7 @@ import (
 	cd "thingfabric.dev/go-fabric/cluster/spec/closuredimension"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/changetx"
 )
@@ -82,7 +83,7 @@ const ClusterIDClosureDimension = cd.ClusterID
 // DeviceTypeClosurePanel is the ClosurePanel device type
 // (closure-panel-device.element.ts:13 at db91886c, id 0x231), which
 // mandates ClosureDimension.
-const DeviceTypeClosurePanel uint16 = 0x0231
+const DeviceTypeClosurePanel datatype.DeviceTypeID = 0x0231
 
 // The ClosureDimension datatypes, from the generated definition.
 type (
@@ -404,7 +405,7 @@ func (s *DimensionServer) tracker() *cluster.DataVersionTracker {
 // Inside a host set (tx collects, internal/changetx) the version advances
 // once, and the listeners are told once, when the set closes tx; nil
 // outside one.
-func (s *DimensionServer) changed(tx *changetx.Tx, attrIDs ...uint32) {
+func (s *DimensionServer) changed(tx *changetx.Tx, attrIDs ...datatype.AttributeID) {
 	tx = changetx.Or(tx, &s.AttributeChanges)
 	tx.Before(s, s.bump)
 	tx.NotifyFrom(s.origin(), attrIDs...)
@@ -423,29 +424,29 @@ func (s *DimensionServer) origin() contract.Origin {
 }
 
 // Handle implements [specserver.CommandRegistrar] ([specserver.SelfHeld.Handle]).
-func (s *DimensionServer) Handle(cmdID uint32, fn specserver.CommandHandler) error {
+func (s *DimensionServer) Handle(cmdID datatype.CommandID, fn specserver.CommandHandler) error {
 	return s.held.Handle(cmdID, fn)
 }
 
 // EmitEvent implements [specserver.EventEmitting]. ClosureDimension defines no event, so
 // every event is refused with [specserver.ErrNotEmitted].
-func (s *DimensionServer) EmitEvent(eventID uint32, data any) error {
+func (s *DimensionServer) EmitEvent(eventID datatype.EventID, data any) error {
 	return s.events.EmitEvent(s.Elements, eventID, data)
 }
 
 // SetBeforeWrite implements [specserver.BeforeWriteSetter] ([specserver.WriteVeto]).
-func (s *DimensionServer) SetBeforeWrite(fn func(ctx context.Context, attrID uint32, value any) error) {
+func (s *DimensionServer) SetBeforeWrite(fn func(ctx context.Context, attrID datatype.AttributeID, value any) error) {
 	s.veto.Set(fn)
 }
 
 // MatterDataVersion implements [contract.ClusterDataVersion].
-func (s *DimensionServer) MatterDataVersion() uint32 { return s.tracker().Current() }
+func (s *DimensionServer) MatterDataVersion() datatype.DataVersion { return s.tracker().Current() }
 
 // MatterReportable lists the attributes whose change is reported at once:
 // every served one but CurrentState, whose quality is Q and whose reports
 // follow chip's rules (see [DimensionServer.SetCurrentState]).
-func (s *DimensionServer) MatterReportable() []uint32 {
-	out := make([]uint32, 0, 8)
+func (s *DimensionServer) MatterReportable() []datatype.AttributeID {
+	out := make([]datatype.AttributeID, 0, 8)
 	for _, id := range s.MatterAttributes() {
 		if id != cd.AttrCurrentState {
 			out = append(out, id)
@@ -455,7 +456,7 @@ func (s *DimensionServer) MatterReportable() []uint32 {
 }
 
 // MatterRead resolves an attribute.
-func (s *DimensionServer) MatterRead(attrID uint32) (any, bool) {
+func (s *DimensionServer) MatterRead(attrID datatype.AttributeID) (any, bool) {
 	if v, ok := s.ReadGlobal(attrID); ok {
 		return v, true
 	}
@@ -508,7 +509,7 @@ func stateValue(p *DimensionState) any {
 
 // MatterWrite refuses every write: every attribute is read-only, and the
 // definition answers each with its status.
-func (s *DimensionServer) MatterWrite(ctx context.Context, attrID uint32, value any) error {
+func (s *DimensionServer) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) error {
 	v, err := s.ValidateWrite(attrID, value, nil)
 	if err != nil {
 		return err
@@ -518,13 +519,13 @@ func (s *DimensionServer) MatterWrite(ctx context.Context, attrID uint32, value 
 
 // MatterWriteChanged implements [contract.ChangeReportingWriter]: every
 // attribute is read-only, so no write changes the server.
-func (s *DimensionServer) MatterWriteChanged(ctx context.Context, attrID uint32, value any) (bool, error) {
+func (s *DimensionServer) MatterWriteChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
 	return false, s.MatterWrite(ctx, attrID, value)
 }
 
 // MatterInvoke carries out SetTarget and Step; both answer with a status
 // only.
-func (s *DimensionServer) MatterInvoke(ctx context.Context, cmdID uint32, fields any) (any, error) {
+func (s *DimensionServer) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, fields any) (any, error) {
 	if !s.Accepts(cmdID) {
 		return nil, im.UnsupportedCommandf("closure: command 0x%02X is not supported", cmdID)
 	}
@@ -533,7 +534,7 @@ func (s *DimensionServer) MatterInvoke(ctx context.Context, cmdID uint32, fields
 
 // invoke is the server's own SetTarget and Step, which [specserver.InvokeHeld]
 // runs when the host registered no handler.
-func (s *DimensionServer) invoke(ctx context.Context, cmdID uint32, fields any) (any, error) {
+func (s *DimensionServer) invoke(ctx context.Context, cmdID datatype.CommandID, fields any) (any, error) {
 	s.commands.Add(1)
 	defer s.commands.Add(-1)
 	if cmdID == cd.CmdSetTarget {

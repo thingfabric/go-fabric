@@ -6,6 +6,8 @@ package im
 import (
 	"context"
 	"testing"
+
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // gateDispatcher serves OnOff (0x0006) on endpoints 1 and 2, the second
@@ -19,7 +21,7 @@ func (*gateDispatcher) Write(context.Context, ConcreteAttributePath, AttributeVa
 }
 
 func (d *gateDispatcher) Invoke(_ context.Context, p ConcreteCommandPath, _ any) InvokeResult {
-	d.invoked = append(d.invoked, p.Endpoint)
+	d.invoked = append(d.invoked, uint16(p.Endpoint))
 	return InvokeResult{Path: p, Status: StatusSuccess}
 }
 
@@ -30,23 +32,23 @@ func (*gateDispatcher) CommandPathStatus(p ConcreteCommandPath) StatusCode {
 	return StatusUnsupportedCluster
 }
 
-func (*gateDispatcher) CheckACL(_ context.Context, _ uint8, _ uint64, _ []uint32, endpoint uint16, _ uint32, privilege uint8) StatusCode {
+func (*gateDispatcher) CheckACL(_ context.Context, _ datatype.FabricIndex, _ datatype.NodeID, _ []uint32, endpoint datatype.EndpointNumber, _ datatype.ClusterID, privilege uint8) StatusCode {
 	if endpoint == 2 || privilege > 3 {
 		return StatusUnsupportedAccess
 	}
 	return StatusSuccess
 }
 
-func (*gateDispatcher) MinInvokePrivilege(_ uint16, cluster, _ uint32) uint8 {
+func (*gateDispatcher) MinInvokePrivilege(_ datatype.EndpointNumber, cluster datatype.ClusterID, _ datatype.CommandID) uint8 {
 	if cluster == 0x0004 {
 		return 4
 	}
 	return 3
 }
 
-func (d *gateDispatcher) targets(p ConcreteCommandPath, authorize CommandAuthorizer) []uint16 {
-	var out []uint16
-	for _, ep := range []uint16{1, 2} {
+func (d *gateDispatcher) targets(p ConcreteCommandPath, authorize CommandAuthorizer) []datatype.EndpointNumber {
+	var out []datatype.EndpointNumber
+	for _, ep := range []datatype.EndpointNumber{1, 2} {
 		if p.Cluster == 0x0006 && authorize(ep, p.Cluster, p.Command).IsSuccess() {
 			out = append(out, ep)
 		}
@@ -54,7 +56,7 @@ func (d *gateDispatcher) targets(p ConcreteCommandPath, authorize CommandAuthori
 	return out
 }
 
-func (d *gateDispatcher) CommandTargets(p ConcreteCommandPath, authorize CommandAuthorizer) []uint16 {
+func (d *gateDispatcher) CommandTargets(p ConcreteCommandPath, authorize CommandAuthorizer) []datatype.EndpointNumber {
 	return d.targets(p, authorize)
 }
 
@@ -85,7 +87,7 @@ func TestDispatchEndpoints(t *testing.T) {
 	t.Parallel()
 	ctx := WithSubject(WithFabricFilter(context.Background(), false, 1), 0x55, nil)
 	d := &gateDispatcher{}
-	cmd := func(ep uint16, has bool, cluster, command uint32) CommandInvocation {
+	cmd := func(ep datatype.EndpointNumber, has bool, cluster datatype.ClusterID, command datatype.CommandID) CommandInvocation {
 		return CommandInvocation{Path: ConcreteCommandPath{Endpoint: ep, Cluster: cluster, Command: command, HasEndpoint: has, HasCluster: true, HasCommand: true}}
 	}
 	got := DispatchEndpoints(ctx, d, InvokeRequest{Invokes: []CommandInvocation{

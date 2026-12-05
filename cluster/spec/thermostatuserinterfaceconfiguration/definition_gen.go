@@ -13,20 +13,23 @@
 // bridge decodes the cluster's request payloads.
 package thermostatuserinterfaceconfiguration
 
-import "thingfabric.dev/go-fabric/cluster/spec"
+import (
+	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/datatype"
+)
 
 // Cluster identity.
 const (
-	ClusterID uint32 = 0x0204
-	Name             = "ThermostatUserInterfaceConfiguration"
-	Revision  uint16 = 2
+	ClusterID datatype.ClusterID = 0x0204
+	Name                         = "ThermostatUserInterfaceConfiguration"
+	Revision  uint16             = 2
 )
 
 // Attribute ids.
 const (
-	AttrTemperatureDisplayMode        uint32 = 0x0000 // TemperatureDisplayModeEnum, M, RW VO
-	AttrKeypadLockout                 uint32 = 0x0001 // KeypadLockoutEnum, M, RW VM
-	AttrScheduleProgrammingVisibility uint32 = 0x0002 // ScheduleProgrammingVisibilityEnum, O, RW VM
+	AttrTemperatureDisplayMode        datatype.AttributeID = 0x0000 // TemperatureDisplayModeEnum, M, RW VO
+	AttrKeypadLockout                 datatype.AttributeID = 0x0001 // KeypadLockoutEnum, M, RW VM
+	AttrScheduleProgrammingVisibility datatype.AttributeID = 0x0002 // ScheduleProgrammingVisibilityEnum, O, RW VM
 )
 
 // KeypadLockoutEnum is the KeypadLockoutEnum enum8.

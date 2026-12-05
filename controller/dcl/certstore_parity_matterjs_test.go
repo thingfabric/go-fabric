@@ -28,6 +28,7 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/dcl"
 	secattestation "thingfabric.dev/go-fabric/secure/attestation"
 )
@@ -70,7 +71,7 @@ func dclCertSvcMockList() map[string]any {
 	return dclCertSvcRootList([2]string{dclCertSvcNoVIDSubject, dclCertSvcNoVIDColons}, [2]string{dclCertSvcFFF1Subject, dclCertSvcFFF1Colons})
 }
 
-func dclCertSvcRecord(der []byte, serial, subject, text, skid string, vid uint16) map[string]any {
+func dclCertSvcRecord(der []byte, serial, subject, text, skid string, vid datatype.VendorID) map[string]any {
 	return map[string]any{
 		"pemCert": dclCertSvcPEM(der), "serialNumber": serial, "subject": subject, "subjectAsText": text,
 		"subjectKeyId": skid, "isRoot": true, "owner": "cosmos1...", "approvals": []any{}, "rejects": []any{},

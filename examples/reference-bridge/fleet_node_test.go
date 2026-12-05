@@ -17,6 +17,7 @@ import (
 	pscfgdef "thingfabric.dev/go-fabric/cluster/spec/powersourceconfiguration"
 	soildef "thingfabric.dev/go-fabric/cluster/spec/soilmeasurement"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // TestSoilSensorEndpoint: the soil sensor is a SoilSensor endpoint whose
@@ -73,7 +74,7 @@ func TestNodeClustersOnRootAndAggregator(t *testing.T) {
 	if !ok {
 		t.Fatal("the EV charger's PowerSource part has no endpoint")
 	}
-	if v, _ := pscfg.MatterRead(pscfgdef.AttrSources); !slices.Equal(v.([]uint16), []uint16{power}) {
+	if v, _ := pscfg.MatterRead(pscfgdef.AttrSources); !slices.Equal(v.([]datatype.EndpointNumber), []datatype.EndpointNumber{power}) {
 		t.Errorf("Sources = %v, want [%d]", v, power)
 	}
 	if _, ok := endpointByKey(n.Topology(), "demo:none:1"); ok {
@@ -87,7 +88,7 @@ func TestNodeClustersOnRootAndAggregator(t *testing.T) {
 	lamp := mountedEndpoint(t, br, "demo-light-1")
 	v, _ := actions.MatterRead(actionsdef.AttrEndpointLists)
 	lists := v.(spec.List[actionsdef.EndpointListStruct])
-	if len(lists) != 1 || !slices.Equal(lists[0].Endpoints, []uint16{lamp.ID}) {
+	if len(lists) != 1 || !slices.Equal(lists[0].Endpoints, []datatype.EndpointNumber{lamp.ID}) {
 		t.Errorf("EndpointLists = %+v, want the desk lamp's endpoint %d", lists, lamp.ID)
 	}
 	ctx := context.Background()
@@ -126,7 +127,7 @@ func TestDemoActionsWithoutTopology(t *testing.T) {
 	if l := a.EndpointLists(); len(l) != 1 || len(l[0].Endpoints) != 0 {
 		t.Errorf("EndpointLists = %+v", l)
 	}
-	a.setLampEndpoint(func() (uint16, bool) { return 0, false })
+	a.setLampEndpoint(func() (datatype.EndpointNumber, bool) { return 0, false })
 	if l := a.EndpointLists(); len(l[0].Endpoints) != 0 {
 		t.Errorf("EndpointLists = %+v", l)
 	}

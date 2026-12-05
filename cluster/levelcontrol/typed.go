@@ -12,6 +12,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/changetx"
 )
 
@@ -42,7 +43,7 @@ var (
 // nothing —, StartUpCurrentLevel is the server's, and MinLevel and
 // MaxLevel accept their fixed values only.
 // RemainingTime is derived: [specserver.ErrNotHeld].
-func (s *Server) SetAttributes(values map[uint32]any) error {
+func (s *Server) SetAttributes(values map[datatype.AttributeID]any) error {
 	ids := slices.Sorted(maps.Keys(values))
 	checked := make([]attrSet, 0, len(ids))
 	for _, id := range ids {
@@ -113,7 +114,7 @@ func (s *Server) SetAttributes(values map[uint32]any) error {
 
 // attrSet is one checked attribute of a [Server.SetAttributes] set.
 type attrSet struct {
-	id uint32
+	id datatype.AttributeID
 	v  any
 }
 
@@ -122,11 +123,11 @@ type attrSet struct {
 // undone when a later one is refused, so the set is all or nothing over a
 // port as well (R2-P6-api-1410). An undo the port refuses as well leaves
 // its value changed: the error says so, and the change is reported.
-func (s *Server) setOnPort(checked []attrSet) ([]uint32, error) {
-	var changed []uint32
+func (s *Server) setOnPort(checked []attrSet) ([]datatype.AttributeID, error) {
+	var changed []datatype.AttributeID
 	var undo []func() error
 	refuse := func(err error) error {
-		var kept []uint32
+		var kept []datatype.AttributeID
 		for i := len(undo) - 1; i >= 0; i-- {
 			if uerr := undo[i](); uerr != nil {
 				err = errors.Join(err, uerr)
@@ -183,13 +184,13 @@ func setUint8(v any) *uint8 {
 // server's own logic, never fn ([Server.MatterApplySceneValues]); a host
 // that keeps the server's gate, transition and scene invalidation
 // implements the [LevelSource] port instead.
-func (s *Server) Handle(cmdID uint32, fn specserver.CommandHandler) error {
+func (s *Server) Handle(cmdID datatype.CommandID, fn specserver.CommandHandler) error {
 	return s.host.Register(s.inst, cmdID, fn)
 }
 
 // EmitEvent implements [specserver.EventEmitting]. LevelControl defines no event, so
 // every event is refused with [specserver.ErrNotEmitted].
-func (s *Server) EmitEvent(eventID uint32, data any) error {
+func (s *Server) EmitEvent(eventID datatype.EventID, data any) error {
 	return s.events.EmitEvent(s.inst, eventID, data)
 }
 
@@ -199,6 +200,6 @@ func (s *Server) SetMatterEventEmitter(emitter contract.EventEmitter) { s.events
 // SetBeforeWrite implements [specserver.BeforeWriteSetter]: fn vetoes a
 // controller's write after the definition's checks and before it reaches
 // the port, with the value in its stored form.
-func (s *Server) SetBeforeWrite(fn func(ctx context.Context, attrID uint32, value any) error) {
+func (s *Server) SetBeforeWrite(fn func(ctx context.Context, attrID datatype.AttributeID, value any) error) {
 	s.veto.Set(fn)
 }

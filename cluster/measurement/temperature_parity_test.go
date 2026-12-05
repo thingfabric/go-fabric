@@ -25,6 +25,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/measurement"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // All tests use fakeFloat from measurement_test.go (same package, visible
@@ -38,7 +39,7 @@ import (
 func TestParityMatterJS_TempServer_ClusterID(t *testing.T) {
 	t.Parallel()
 	s := measurement.NewTemperatureServer(fakeFloat{val: 20.0, obs: true})
-	const wantID uint32 = 0x0402
+	const wantID datatype.ClusterID = 0x0402
 	if got := s.MatterClusterID(); got != wantID {
 		t.Errorf("ClusterID = 0x%04X, want 0x%04X", got, wantID)
 	}

@@ -22,6 +22,7 @@ import (
 	"thingfabric.dev/go-fabric/client/handshake"
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/controller/ca"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/secure/sigma"
@@ -196,7 +197,7 @@ func aaaaRR(name, ip string, ttl uint32) dns.RR {
 // by a controller/ca authority of its own.
 func testFabric(t *testing.T) handshake.Fabric {
 	t.Helper()
-	const fabricID, nodeID uint64 = 0x0F0B, 112233
+	const fabricID, nodeID = datatype.FabricID(0x0F0B), datatype.NodeID(112233)
 	// The CA issues at a fixed instant: the cases in synctest bubbles read
 	// 2000-01-01 UTC on the system clock, and a certificate backdated from
 	// there falls before the Matter epoch.
@@ -251,7 +252,7 @@ type harness struct {
 	counter uint32
 }
 
-const testNode uint64 = 0x1234
+const testNode datatype.NodeID = 0x1234
 
 var testAddr = handshake.PeerAddress{FabricIndex: 1, NodeID: testNode}
 

@@ -20,12 +20,16 @@ import (
 	egc "thingfabric.dev/go-fabric/cluster/spec/electricalgridconditions"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
 func ptrTo[T any](v T) *T { return &v }
 
-func read(t *testing.T, srv interface{ MatterRead(uint32) (any, bool) }, attr uint32) any {
+func read(t *testing.T, srv interface {
+	MatterRead(datatype.AttributeID) (any, bool)
+}, attr datatype.AttributeID,
+) any {
 	t.Helper()
 	v, ok := srv.MatterRead(attr)
 	if !ok {
@@ -246,7 +250,7 @@ func TestCommodityMetering(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, id := range []uint32{commtr.AttrMeteredQuantity, commtr.AttrMeteredQuantityTimestamp, commtr.AttrTariffUnit, commtr.AttrMaximumMeteredQuantities} {
+	for _, id := range []datatype.AttributeID{commtr.AttrMeteredQuantity, commtr.AttrMeteredQuantityTimestamp, commtr.AttrTariffUnit, commtr.AttrMaximumMeteredQuantities} {
 		if v := read(t, srv, id); v != nil {
 			t.Errorf("0x%04X starts %v", id, v)
 		}
@@ -451,7 +455,7 @@ func TestCommodityTariffDerived(t *testing.T) { //nolint:funlen // one sequence
 	}
 	_, err = srv.MatterInvoke(context.Background(), ct.CmdGetDayEntry, ct.GetDayEntryRequest{DayEntryId: 99})
 	wantStatus(t, err, im.StatusNotFound)
-	for _, cmd := range []uint32{ct.CmdGetDayEntry, ct.CmdGetTariffComponent} {
+	for _, cmd := range []datatype.CommandID{ct.CmdGetDayEntry, ct.CmdGetTariffComponent} {
 		_, err = srv.MatterInvoke(context.Background(), cmd, 7)
 		wantStatus(t, err, im.StatusInvalidCommand)
 	}
@@ -464,7 +468,7 @@ func TestCommodityTariffDerived(t *testing.T) { //nolint:funlen // one sequence
 	if err := srv.ClearTariff(); err != nil {
 		t.Fatal(err)
 	}
-	for _, id := range []uint32{ct.AttrTariffInfo, ct.AttrDayEntries, ct.AttrCurrentDay, ct.AttrCurrentTariffComponents, ct.AttrDefaultRandomizationType} {
+	for _, id := range []datatype.AttributeID{ct.AttrTariffInfo, ct.AttrDayEntries, ct.AttrCurrentDay, ct.AttrCurrentTariffComponents, ct.AttrDefaultRandomizationType} {
 		if v := read(t, srv, id); v != nil {
 			t.Errorf("0x%04X after the clear: %v", id, v)
 		}

@@ -16,6 +16,7 @@ import (
 	gencommdef "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/surface"
@@ -89,7 +90,7 @@ func (f *settingsFake) SetMetadataCounter(context.Context, string, uint64) error
 
 var _ store.Settings = (*settingsFake)(nil)
 
-const tcFabric uint8 = 1
+const tcFabric datatype.FabricIndex = 1
 
 // newTermsGencomm builds the server with the requirement version 1,
 // acknowledgement bit 1 (PIXIT.CGEN.TCRevision / RequiredTCAcknowledgements
@@ -107,9 +108,11 @@ func newTermsGencomm(t *testing.T, st store.Settings, deadline *uint32) *core.Ge
 	return gc
 }
 
-func caseCtx() context.Context { return im.WithFabricFilter(context.Background(), false, tcFabric) }
+func caseCtx() context.Context {
+	return im.WithFabricFilter(context.Background(), false, tcFabric)
+}
 
-func readUint16(t *testing.T, gc *core.GeneralCommissioning, attr uint32) uint16 {
+func readUint16(t *testing.T, gc *core.GeneralCommissioning, attr datatype.AttributeID) uint16 {
 	t.Helper()
 	v, ok := gc.MatterRead(attr)
 	if !ok {
@@ -122,7 +125,7 @@ func readUint16(t *testing.T, gc *core.GeneralCommissioning, attr uint32) uint16
 	return u
 }
 
-func readBool(t *testing.T, gc *core.GeneralCommissioning, attr uint32) bool {
+func readBool(t *testing.T, gc *core.GeneralCommissioning, attr datatype.AttributeID) bool {
 	t.Helper()
 	v, ok := gc.MatterRead(attr)
 	if !ok {
@@ -196,7 +199,7 @@ func TestGencommTerms_SurfaceAndInitialReads(t *testing.T) {
 	if fm, _ := gc.MatterRead(cluster.AttrGlobalFeatureMap); fm.(uint32)&uint32(gencommdef.FeatureTermsAndConditions) == 0 {
 		t.Fatalf("FeatureMap = %v, want the TC bit", fm)
 	}
-	for _, attr := range []uint32{
+	for _, attr := range []datatype.AttributeID{
 		gencommdef.AttrTcAcceptedVersion, gencommdef.AttrTcMinRequiredVersion, gencommdef.AttrTcAcknowledgements,
 		gencommdef.AttrTcAcknowledgementsRequired, gencommdef.AttrTcUpdateDeadline,
 	} {
@@ -243,7 +246,7 @@ func TestGencommTerms_AcceptanceCommitsAtCommissioningComplete(t *testing.T) {
 	t.Parallel()
 	st := newSettingsFake()
 	gc := newTermsGencomm(t, st, nil)
-	var changed []uint32
+	var changed []datatype.AttributeID
 	var mu sync.Mutex
 	gc.OnAttributeChange(func(c contract.Change) {
 		mu.Lock()
@@ -272,7 +275,7 @@ func TestGencommTerms_AcceptanceCommitsAtCommissioningComplete(t *testing.T) {
 	}
 	mu.Lock()
 	defer mu.Unlock()
-	for _, attr := range []uint32{gencommdef.AttrTcAcceptedVersion, gencommdef.AttrTcAcknowledgements, gencommdef.AttrTcAcknowledgementsRequired} {
+	for _, attr := range []datatype.AttributeID{gencommdef.AttrTcAcceptedVersion, gencommdef.AttrTcAcknowledgements, gencommdef.AttrTcAcknowledgementsRequired} {
 		if !slices.Contains(changed, attr) {
 			t.Errorf("attribute 0x%04X change not reported", attr)
 		}

@@ -10,6 +10,7 @@ import (
 	"sync"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/store"
 )
 
@@ -41,8 +42,8 @@ func TestGroupcastMembershipDerivation(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := []GroupcastMembership{
-		{FabricIndex: 1, GroupID: 0x0101, Endpoints: []uint16{3}, KeySetID: 0x10, McastAddrPolicy: PolicyPerGroup},
-		{FabricIndex: 1, GroupID: 0x0303, Endpoints: []uint16{}, KeySetID: UnmappedKeySetID, McastAddrPolicy: PolicyIanaAddr, HasAuxiliaryACL: true},
+		{FabricIndex: 1, GroupID: 0x0101, Endpoints: []datatype.EndpointNumber{3}, KeySetID: 0x10, McastAddrPolicy: PolicyPerGroup},
+		{FabricIndex: 1, GroupID: 0x0303, Endpoints: []datatype.EndpointNumber{}, KeySetID: UnmappedKeySetID, McastAddrPolicy: PolicyIanaAddr, HasAuxiliaryACL: true},
 	}
 	if len(got) != len(want) {
 		t.Fatalf("Membership = %+v, want %+v", got, want)
@@ -106,7 +107,7 @@ func TestGroupcastPolicyMovesTheMulticastMembership(t *testing.T) {
 	}
 	rebinds = 0
 	for _, gid := range []uint16{0x0101, 0x0102} {
-		if err := m.SetGroupProperties(ctx, 1, gid, ptr(PolicyIanaAddr), nil); err != nil {
+		if err := m.SetGroupProperties(ctx, 1, datatype.GroupID(gid), ptr(PolicyIanaAddr), nil); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -231,22 +232,22 @@ func TestAuxiliaryACLEntries(t *testing.T) {
 	m, st := newTestManager(t)
 	st.addFabric(2, 0x0FAC, testCompressed)
 	for _, step := range []struct {
-		fabric uint8
+		fabric datatype.FabricIndex
 		gid    uint16
-		eps    []uint16
+		eps    []datatype.EndpointNumber
 		aux    bool
 	}{
-		{1, 0x0101, []uint16{3, 4}, true},
-		{1, 0x0102, []uint16{5}, false},
+		{1, 0x0101, []datatype.EndpointNumber{3, 4}, true},
+		{1, 0x0102, []datatype.EndpointNumber{5}, false},
 		{1, 0x0103, nil, true}, // no listener endpoint: no entry
-		{2, 0x0101, []uint16{7}, true},
+		{2, 0x0101, []datatype.EndpointNumber{7}, true},
 	} {
 		for _, ep := range step.eps {
-			if err := m.AddEndpointForGroup(ctx, step.fabric, step.gid, ep, ""); err != nil {
+			if err := m.AddEndpointForGroup(ctx, step.fabric, datatype.GroupID(step.gid), ep, ""); err != nil {
 				t.Fatal(err)
 			}
 		}
-		if err := m.SetGroupProperties(ctx, step.fabric, step.gid, nil, ptr(step.aux)); err != nil {
+		if err := m.SetGroupProperties(ctx, step.fabric, datatype.GroupID(step.gid), nil, ptr(step.aux)); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -282,7 +283,7 @@ func TestGroupcastChangeSignal(t *testing.T) {
 		seen []string
 	)
 	m.OnGroupcastChanged(nil)
-	m.OnGroupcastChanged(func(c context.Context, fabric uint8) {
+	m.OnGroupcastChanged(func(c context.Context, fabric datatype.FabricIndex) {
 		mu.Lock()
 		defer mu.Unlock()
 		v, _ := c.Value(key{}).(string)
@@ -382,7 +383,7 @@ func TestDecodeNeverTriesAnUnmappedKeySet(t *testing.T) {
 	if err := m.Reload(ctx, 1); err != nil {
 		t.Fatal(err)
 	}
-	_, err := m.Decode(ctx, sealGroup(t, op, sid, 0x0101, 1, 5, true, imPayload([]byte("x"))))
+	_, err := m.Decode(ctx, sealGroup(t, op, datatype.GroupID(sid), 0x0101, 1, 5, true, imPayload([]byte("x"))))
 	var rejected *DecodeError
 	if !errors.As(err, &rejected) || !errors.Is(err, ErrNoKey) || err.Error() != ErrNoKey.Error() {
 		t.Fatalf("Decode = %v, want a DecodeError without a candidate", err)
@@ -392,7 +393,7 @@ func TestDecodeNeverTriesAnUnmappedKeySet(t *testing.T) {
 	}
 	// A key nobody holds: the plain header's group, without a fabric.
 	other, otherSID := opKeyOf(t, 0x55)
-	_, err = m.Decode(ctx, sealGroup(t, other, otherSID, 0x0101, 1, 6, false, imPayload([]byte("x"))))
+	_, err = m.Decode(ctx, sealGroup(t, other, datatype.GroupID(otherSID), 0x0101, 1, 6, false, imPayload([]byte("x"))))
 	if !errors.As(err, &rejected) || len(rejected.CandidateFabrics) != 0 || !rejected.HasGroupID ||
 		rejected.GroupID != 0x0101 || rejected.GroupFabricIndex != 0 {
 		t.Errorf("unknown key: %v (%+v)", err, rejected)

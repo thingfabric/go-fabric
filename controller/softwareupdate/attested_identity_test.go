@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/controller/client"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // TestNoteAttestedIdentity: a query whose ids are not the node's attested
@@ -19,18 +20,19 @@ import (
 func TestNoteAttestedIdentity(t *testing.T) {
 	t.Parallel()
 	u16 := func(v uint16) *uint16 { return &v }
-	attested := client.Record{AttestedVendorID: u16(0xFFF1), AttestedProductID: u16(0x8001)}
+	attested := client.Record{AttestedVendorID: new(datatype.VendorID(0xFFF1)), AttestedProductID: u16(0x8001)}
 	for _, tc := range []struct {
-		name     string
-		rec      client.Record
-		vid, pid uint16
-		logged   bool
+		name   string
+		rec    client.Record
+		vid    datatype.VendorID
+		pid    uint16
+		logged bool
 	}{
 		{"another vendor", attested, 0xFFF2, 0x8001, true},
 		{"another product", attested, 0xFFF1, 0x8002, true},
 		{"the attested ids", attested, 0xFFF1, 0x8001, false},
 		{"unknown attested ids", client.Record{}, 0xFFF2, 0x8002, false},
-		{"half-known attested ids", client.Record{AttestedVendorID: u16(0xFFF1)}, 0xFFF2, 0x8002, false},
+		{"half-known attested ids", client.Record{AttestedVendorID: new(datatype.VendorID(0xFFF1))}, 0xFFF2, 0x8002, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()

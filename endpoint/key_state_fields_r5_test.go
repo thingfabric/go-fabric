@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // TestKeyStateFieldsAreClassified is the standing guard of R5-conc-5107: a
@@ -20,13 +21,13 @@ func TestKeyStateFieldsAreClassified(t *testing.T) {
 	const none = ^uint32(0)
 	fields := map[string]uint32{
 		"mu":              none,
-		"identify":        identifyClusterID,
+		"identify":        uint32(identifyClusterID),
 		"clock":           none,
-		"nodeLabel":       mattercore.BridgedDeviceBasicInformationClusterID,
-		"hostName":        mattercore.BridgedDeviceBasicInformationClusterID,
-		"configVersion":   mattercore.BridgedDeviceBasicInformationClusterID,
-		"scenes":          mattercore.ScenesManagementClusterID,
-		"binding":         bindingClusterID,
+		"nodeLabel":       uint32(mattercore.BridgedDeviceBasicInformationClusterID),
+		"hostName":        uint32(mattercore.BridgedDeviceBasicInformationClusterID),
+		"configVersion":   uint32(mattercore.BridgedDeviceBasicInformationClusterID),
+		"scenes":          uint32(mattercore.ScenesManagementClusterID),
+		"binding":         uint32(bindingClusterID),
 		"nilServerLogged": none,
 		"labelMu":         none,
 		"served":          none,
@@ -41,7 +42,7 @@ func TestKeyStateFieldsAreClassified(t *testing.T) {
 			t.Errorf("keyState.%s is not classified: name the cluster whose state it holds (and add it to holdsCluster) or none", name)
 			continue
 		}
-		if cluster != none && !holdsCluster(cluster) {
+		if cluster != none && !holdsCluster(datatype.ClusterID(cluster)) {
 			t.Errorf("keyState.%s holds cluster 0x%04X, which holdsCluster does not name", name, cluster)
 		}
 	}

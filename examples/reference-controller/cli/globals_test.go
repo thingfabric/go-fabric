@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // The global attributes resolve by name for any cluster, generated
@@ -17,22 +18,22 @@ func TestGlobalAttributeNames(t *testing.T) {
 		id   uint32
 		name string
 	}{
-		{"0/OnOff/FeatureMap", spec.AttrFeatureMap, "FeatureMap"},
-		{"0/OnOff/clusterrevision", spec.AttrClusterRevision, "ClusterRevision"},
-		{"0/0xFFF1FC00/AttributeList", spec.AttrAttributeList, "AttributeList"},
-		{"1/OnOff/EventList", spec.AttrEventList, "EventList"},
-		{"1/OnOff/AcceptedCommandList", spec.AttrAcceptedCommandList, "AcceptedCommandList"},
-		{"1/OnOff/GeneratedCommandList", spec.AttrGeneratedCommandList, "GeneratedCommandList"},
+		{"0/OnOff/FeatureMap", uint32(spec.AttrFeatureMap), "FeatureMap"},
+		{"0/OnOff/clusterrevision", uint32(spec.AttrClusterRevision), "ClusterRevision"},
+		{"0/0xFFF1FC00/AttributeList", uint32(spec.AttrAttributeList), "AttributeList"},
+		{"1/OnOff/EventList", uint32(spec.AttrEventList), "EventList"},
+		{"1/OnOff/AcceptedCommandList", uint32(spec.AttrAcceptedCommandList), "AcceptedCommandList"},
+		{"1/OnOff/GeneratedCommandList", uint32(spec.AttrGeneratedCommandList), "GeneratedCommandList"},
 	} {
 		p, err := parsePath(tc.path)
 		if err != nil {
 			t.Fatalf("%s: %v", tc.path, err)
 		}
 		ap, a, err := p.attributePath()
-		if err != nil || !ap.HasAttribute || ap.Attribute != tc.id || a == nil || a.Name != tc.name {
+		if err != nil || !ap.HasAttribute || ap.Attribute != datatype.AttributeID(tc.id) || a == nil || a.Name != tc.name {
 			t.Fatalf("%s: %+v %v %v", tc.path, ap, a, err)
 		}
-		if name, _ := attributeName(spec.Lookup(ap.Cluster), tc.id); name != tc.name {
+		if name, _ := attributeName(spec.Lookup(ap.Cluster), datatype.AttributeID(tc.id)); name != tc.name {
 			t.Fatalf("%s: report name %q", tc.path, name)
 		}
 	}

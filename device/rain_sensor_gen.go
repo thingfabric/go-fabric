@@ -9,13 +9,14 @@ import (
 	booleanstatedef "thingfabric.dev/go-fabric/cluster/spec/booleanstate"
 	booleanstateconfigurationdef "thingfabric.dev/go-fabric/cluster/spec/booleanstateconfiguration"
 	identifydef "thingfabric.dev/go-fabric/cluster/spec/identify"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
 
 // RainSensor device type identity: 0x0044, revision 2.
 const (
-	RainSensorID       schema.DeviceTypeID = 0x0044
-	RainSensorRevision uint16              = 2
+	RainSensorID       datatype.DeviceTypeID = 0x0044
+	RainSensorRevision uint16                = 2
 )
 
 // RainSensorType returns the RainSensor device type, matter.js's packages/node/src/devices/rain-sensor.ts;

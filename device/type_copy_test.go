@@ -40,7 +40,7 @@ func TestRegistryUnreachable(t *testing.T) {
 		ty.Servers = ty.Servers[:0]
 	}
 	vandalise(device.OnOffLightType())
-	got, _ := device.Lookup(uint32(device.OnOffLightID))
+	got, _ := device.Lookup(device.OnOffLightID)
 	vandalise(got)
 	for _, ty := range device.Types() {
 		vandalise(ty)

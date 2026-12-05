@@ -36,7 +36,7 @@ var cameraPorts = map[string]portSet{
 				"fabric and node — matter.js's refused event, with the id the peer",
 				"named.",
 			},
-			methods: []string{"Refused(ctx context.Context, signal Signal, webRtcSessionID uint16, fabricIndex uint8, peerNodeID uint64)"},
+			methods: []string{"Refused(ctx context.Context, signal Signal, webRtcSessionID uint16, fabricIndex datatype.FabricIndex, peerNodeID datatype.NodeID)"},
 		}},
 		types: []string{
 			"// Signal is a signalling command a peer invokes on the requestor",
@@ -349,9 +349,9 @@ var cameraPorts = map[string]portSet{
 			"\tIceServers            *[]ICEServerStruct",
 			"\tIceTransportPolicy    *string",
 			"\tMetadataEnabled       *bool",
-			"\tPeerNodeID            uint64",
-			"\tFabricIndex           uint8",
-			"\tOriginatingEndpointID uint16",
+			"\tPeerNodeID            datatype.NodeID",
+			"\tFabricIndex           datatype.FabricIndex",
+			"\tOriginatingEndpointID datatype.EndpointNumber",
 			"\tSdp                   string",
 			"}",
 		},
@@ -385,7 +385,7 @@ var cameraPorts = map[string]portSet{
 				"FAILURE without one.",
 			},
 			methods: []string{
-				"AllocatePushTransport(ctx context.Context, connectionID uint16, fabricIndex uint8, options TransportOptionsStruct, credentials TLSCredentials) error",
+				"AllocatePushTransport(ctx context.Context, connectionID uint16, fabricIndex datatype.FabricIndex, options TransportOptionsStruct, credentials TLSCredentials) error",
 				"DeallocatePushTransport(ctx context.Context, connectionID uint16) error",
 				"ModifyPushTransport(ctx context.Context, connectionID uint16, options TransportOptionsStruct) error",
 				"SetTransportStatus(ctx context.Context, connectionIDs []uint16, status TransportStatusEnum) error",
@@ -404,7 +404,7 @@ var cameraPorts = map[string]portSet{
 				"InvalidTLSEndpoint, as chip answers without a TLS client delegate.",
 			},
 			methods: []string{
-				"ProvisionedEndpoint(fabricIndex uint8, endpointID uint16) (tlsclientmanagement.TLSEndpointStruct, bool)",
+				"ProvisionedEndpoint(fabricIndex datatype.FabricIndex, endpointID uint16) (tlsclientmanagement.TLSEndpointStruct, bool)",
 			},
 		}, {
 			name: "TLSCertificates",
@@ -415,8 +415,8 @@ var cameraPorts = map[string]portSet{
 				"without certificates, as chip's.",
 			},
 			methods: []string{
-				"RootCertificate(fabricIndex uint8, caid uint16) (tlscertificatemanagement.TLSCertStruct, bool)",
-				"ClientCertificate(fabricIndex uint8, ccdid uint16) (tlscertificatemanagement.TLSClientCertificateDetailStruct, bool)",
+				"RootCertificate(fabricIndex datatype.FabricIndex, caid uint16) (tlscertificatemanagement.TLSCertStruct, bool)",
+				"ClientCertificate(fabricIndex datatype.FabricIndex, ccdid uint16) (tlscertificatemanagement.TLSClientCertificateDetailStruct, bool)",
 			},
 		}},
 		types: []string{

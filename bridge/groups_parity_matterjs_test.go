@@ -25,6 +25,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	gkmdef "thingfabric.dev/go-fabric/cluster/spec/groupkeymanagement"
 	"thingfabric.dev/go-fabric/cluster/specserver"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -33,11 +34,11 @@ import (
 var groupWireFixturesJSON []byte
 
 type groupWireFixture struct {
-	Label    string          `json:"label"`
-	Cluster  uint32          `json:"cluster"`
-	Command  string          `json:"command"`
-	Fixture  json.RawMessage `json:"fixture"`
-	BytesHex string          `json:"bytesHex"`
+	Label    string             `json:"label"`
+	Cluster  datatype.ClusterID `json:"cluster"`
+	Command  string             `json:"command"`
+	Fixture  json.RawMessage    `json:"fixture"`
+	BytesHex string             `json:"bytesHex"`
 }
 
 type keySetFixture struct {
@@ -108,7 +109,7 @@ func encodeCommandFields(t *testing.T, v any) string {
 
 // decodeCommandFields runs matter.js request bytes through the production
 // command-fields reader.
-func decodeCommandFields(t *testing.T, cluster, command uint32, raw string) any {
+func decodeCommandFields(t *testing.T, cluster datatype.ClusterID, command datatype.CommandID, raw string) any {
 	t.Helper()
 	b, err := hex.DecodeString(raw)
 	if err != nil {
@@ -195,11 +196,11 @@ func TestGroupCommandPayloadsMatchMatterJS(t *testing.T) {
 
 // groupsFixtureFields is the union of the Groups payload fields.
 type groupsFixtureFields struct {
-	GroupID   uint16   `json:"groupId"`
-	GroupName string   `json:"groupName"`
-	GroupList []uint16 `json:"groupList"`
-	Status    uint8    `json:"status"`
-	Capacity  uint8    `json:"capacity"`
+	GroupID   datatype.GroupID   `json:"groupId"`
+	GroupName string             `json:"groupName"`
+	GroupList []datatype.GroupID `json:"groupList"`
+	Status    uint8              `json:"status"`
+	Capacity  uint8              `json:"capacity"`
 }
 
 // checkGroupsFixture covers the Groups (0x0004) payloads: requests decode
@@ -210,7 +211,9 @@ func checkGroupsFixture(t *testing.T, f groupWireFixture) {
 	if err := json.Unmarshal(f.Fixture, &fx); err != nil {
 		t.Fatal(err)
 	}
-	decoded := func(cmd uint32) any { return decodeCommandFields(t, mattercore.GroupsClusterID, cmd, f.BytesHex) }
+	decoded := func(cmd datatype.CommandID) any {
+		return decodeCommandFields(t, mattercore.GroupsClusterID, cmd, f.BytesHex)
+	}
 	encoded := func(v any) {
 		t.Helper()
 		if got := encodeCommandFields(t, v); got != f.BytesHex {

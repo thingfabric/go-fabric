@@ -7,6 +7,7 @@ import (
 	"log/slog"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -35,8 +36,9 @@ const redactedValue = "(redacted)"
 // whose wire form is another type than its model is redacted whole
 // ([spec.Redact]; review II, R2-C2-sec-1303). A null stays null.
 type loggedAttributeValue struct {
-	cluster, attribute uint32
-	v                  im.AttributeValue
+	cluster   datatype.ClusterID
+	attribute datatype.AttributeID
+	v         im.AttributeValue
 }
 
 // LogValue implements [slog.LogValuer].
@@ -65,7 +67,7 @@ func (l loggedAttributeValue) LogValue() slog.Value {
 // without a secret and for a path no registered definition describes (no
 // model, nothing to redact: SecretRedaction.redact without a model,
 // matter.js packages/model/src/logic/SecretRedaction.ts:32-37 at db91886c).
-func secretBearingAttribute(cluster, attribute uint32) *spec.Field {
+func secretBearingAttribute(cluster datatype.ClusterID, attribute datatype.AttributeID) *spec.Field {
 	def := spec.Lookup(cluster)
 	if def == nil {
 		return nil

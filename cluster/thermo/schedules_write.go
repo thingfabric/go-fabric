@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"slices"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/deepcopy"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -525,7 +526,7 @@ func (s *ThermostatServer) commitSchedules(ctx context.Context, staged []Schedul
 		}
 	}
 	s.mu.Lock()
-	var changed []uint32
+	var changed []datatype.AttributeID
 	if !schedulesTLVEqual(s.schedules, list) {
 		changed = append(changed, tdef.AttrSchedules)
 	}

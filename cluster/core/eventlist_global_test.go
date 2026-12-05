@@ -9,6 +9,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // TestCoreServersDoNotServeEventList pins EventList (0xFFFA) out of the three
@@ -42,7 +43,7 @@ func TestCoreServersDoNotServeEventList(t *testing.T) {
 			if !ok {
 				t.Fatal("AttributeList not served")
 			}
-			if ids, _ := list.([]uint32); slices.Contains(ids, cluster.AttrGlobalEventList) {
+			if ids, _ := list.([]datatype.AttributeID); slices.Contains(ids, cluster.AttrGlobalEventList) {
 				t.Errorf("AttributeList %v names EventList", ids)
 			}
 			if lister, ok := srv.(contract.ClusterAttributeLister); ok && slices.Contains(lister.MatterAttributes(), cluster.AttrGlobalEventList) {

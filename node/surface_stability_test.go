@@ -17,6 +17,7 @@ import (
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	closurecontroldef "thingfabric.dev/go-fabric/cluster/spec/closurecontrol"
 	thermostatdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/node"
@@ -241,7 +242,7 @@ func TestSurfaceChangeAcrossARestart(t *testing.T) {
 	}
 	kinds := map[surface.Kind]bool{}
 	for _, ch := range c.Changes {
-		if ch.Endpoint != "thermo" || ch.Cluster != thermostatdef.ClusterID {
+		if ch.Endpoint != "thermo" || datatype.ClusterID(ch.Cluster) != thermostatdef.ClusterID {
 			t.Errorf("a change outside the thermostat cluster: %s", ch)
 		}
 		kinds[ch.Kind] = true
@@ -276,7 +277,7 @@ func TestSurfaceChangeInProcess(t *testing.T) {
 	var p surface.Policies // MSCH composes under the zero value (matter.js released it, #5044)
 	run := startRun(t, db, p, nil, thermostat(t, "thermo", false, &p))
 	ep := bridged(t, run.n, "thermo")
-	const identify uint32 = 0x0003
+	const identify datatype.ClusterID = 0x0003
 	desc, therm, ident := ep.ClusterDataVersion(0x001D), ep.ClusterDataVersion(thermostatdef.ClusterID), ep.ClusterDataVersion(identify)
 	var observed []surface.SurfaceChange
 	unobserve := run.n.Observe(node.Observers{OnSurfaceChanged: func(c surface.SurfaceChange) {
@@ -419,7 +420,7 @@ func TestSurfaceBridgedConfigurationVersionAtAnOlderLevel(t *testing.T) {
 		served := false
 		for _, ep := range rep.Effective.Endpoints {
 			for _, c := range ep.Clusters {
-				if ep.Key == "light" && c.ID == bdbi && slices.Contains(c.Attributes, configurationVersion) {
+				if ep.Key == "light" && datatype.ClusterID(c.ID) == bdbi && slices.Contains(c.Attributes, configurationVersion) {
 					served = true
 				}
 			}
@@ -429,7 +430,7 @@ func TestSurfaceBridgedConfigurationVersionAtAnOlderLevel(t *testing.T) {
 		}
 		kept := false
 		for _, d := range rep.Decisions {
-			if d.Endpoint == "light" && d.Cluster == bdbi && d.Kind == surface.KindAttribute && d.ID == configurationVersion {
+			if d.Endpoint == "light" && datatype.ClusterID(d.Cluster) == bdbi && d.Kind == surface.KindAttribute && d.ID == configurationVersion {
 				kept = d.Policy == "level" && d.Verdict == surface.Keep && d.Reason == surface.ReasonSurfaceChangeSignal
 			}
 		}

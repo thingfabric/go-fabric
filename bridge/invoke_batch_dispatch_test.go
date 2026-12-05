@@ -26,6 +26,7 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/memnet"
 	"thingfabric.dev/go-fabric/tlv"
@@ -159,7 +160,7 @@ func TestDispatchInvokeRequest_BatchExceedsMaxPaths_RejectsInvalidAction(t *test
 		for i := range paths {
 			//nolint:gosec // test fixture, bounded by im.DefaultMaxPathsPerInvoke.
 			paths[i] = im.ConcreteCommandPath{
-				Endpoint: uint16(i + 1), Cluster: 0x0006, Command: 0x01,
+				Endpoint: datatype.EndpointNumber(i + 1), Cluster: 0x0006, Command: 0x01,
 				HasEndpoint: true, HasCluster: true, HasCommand: true,
 			}
 		}

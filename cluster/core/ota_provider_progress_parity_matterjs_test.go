@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/bdx"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // TestParityMatterJS_OTAProviderTransferKeepsEntryAlive ports OtaTest.ts:
@@ -87,7 +88,7 @@ func TestParityMatterJS_OTAProviderTransferKeepsEntryAlive(t *testing.T) {
 		aged = age()
 		block(retry, 0)
 		refreshed("the retry", aged)
-		_ = f.bdx.DisablePeerForScope(bdx.Peer{FabricIndex: otaTestFabric, NodeID: otaTestPeerNode}, "ota", true)
+		_ = f.bdx.DisablePeerForScope(bdx.Peer{FabricIndex: datatype.FabricIndex(otaTestFabric), NodeID: datatype.NodeID(otaTestPeerNode)}, "ota", true)
 		<-retryDone
 	})
 }

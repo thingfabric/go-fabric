@@ -12,6 +12,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	wpdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportprovider"
 	wrdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportrequestor"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -30,10 +31,10 @@ const endOutOfResources = uint8(wrdef.WebRTCEndReasonOutOfResources)
 
 // endCall is one End the provider sent a requestor.
 type endCall struct {
-	fabric   uint8
-	node     uint64
-	endpoint uint16
-	command  uint32
+	fabric   datatype.FabricIndex
+	node     datatype.NodeID
+	endpoint datatype.EndpointNumber
+	command  datatype.CommandID
 	req      wrdef.EndRequest
 }
 
@@ -46,17 +47,17 @@ type endPeers struct {
 
 func newEndPeers() *endPeers { return &endPeers{calls: make(chan endCall, 64)} }
 
-func (e *endPeers) ConnectPeer(_ context.Context, fabric uint8, node uint64) (camera.PeerSession, error) {
+func (e *endPeers) ConnectPeer(_ context.Context, fabric datatype.FabricIndex, node datatype.NodeID) (camera.PeerSession, error) {
 	return endPeerSession{e: e, fabric: fabric, node: node}, nil
 }
 
 type endPeerSession struct {
 	e      *endPeers
-	fabric uint8
-	node   uint64
+	fabric datatype.FabricIndex
+	node   datatype.NodeID
 }
 
-func (s endPeerSession) Invoke(_ context.Context, endpoint uint16, _, command uint32, fields spec.Encodable) (*spec.Node, error) {
+func (s endPeerSession) Invoke(_ context.Context, endpoint datatype.EndpointNumber, _ datatype.ClusterID, command datatype.CommandID, fields spec.Encodable) (*spec.Node, error) {
 	if s.e.gate != nil {
 		<-s.e.gate
 	}
@@ -79,7 +80,7 @@ func capProvider(t *testing.T, maxSessions, perFabric int) (*camera.Provider, *m
 // newSessionOffer is a ProvideOffer of a new LiveView session from
 // endpoint 1.
 func newSessionOffer() wpdef.ProvideOfferRequest {
-	u, ep := wpdef.StreamUsageLiveView, uint16(1)
+	u, ep := wpdef.StreamUsageLiveView, datatype.EndpointNumber(1)
 	return wpdef.ProvideOfferRequest{WebRtcSessionId: spec.NullOf[uint16](), Sdp: "v=0", StreamUsage: &u, OriginatingEndpointId: &ep, VideoStreamId: nnull()}
 }
 
@@ -92,7 +93,7 @@ func provideNew(ctx context.Context, t *testing.T, p *camera.Provider) (uint16, 
 	return resp.(wpdef.ProvideOfferResponse).WebRtcSessionId, nil
 }
 
-func solicitNew(ctx context.Context, t *testing.T, p *camera.Provider, endpoint uint16) (wpdef.SolicitOfferResponse, error) {
+func solicitNew(ctx context.Context, t *testing.T, p *camera.Provider, endpoint datatype.EndpointNumber) (wpdef.SolicitOfferResponse, error) {
 	t.Helper()
 	resp, err := p.MatterInvoke(ctx, wpdef.CmdSolicitOffer, solicit(wpdef.StreamUsageLiveView, func(r *wpdef.SolicitOfferRequest) { r.OriginatingEndpointId = endpoint }))
 	if err != nil {
@@ -128,7 +129,7 @@ func sameIDs(a, b []uint16) bool {
 	return true
 }
 
-func hostSession(id uint16, fabric uint8) camera.ProviderSession {
+func hostSession(id uint16, fabric datatype.FabricIndex) camera.ProviderSession {
 	return camera.ProviderSession{Id: id, PeerNodeId: 0x99, FabricIndex: fabric, StreamUsage: wpdef.StreamUsageLiveView, VideoStreams: &[]uint16{1}}
 }
 

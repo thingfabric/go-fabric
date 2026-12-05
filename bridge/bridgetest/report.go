@@ -10,6 +10,7 @@ package bridgetest
 import (
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -80,7 +81,7 @@ func fromNode(n spec.Node) TLV {
 // AttributeData is one AttributeDataIB of a report.
 type AttributeData struct {
 	Path        im.ConcreteAttributePath
-	DataVersion uint32
+	DataVersion datatype.DataVersion
 	Value       TLV
 }
 
@@ -112,7 +113,7 @@ func fromReport(r *interaction.Report) *Report {
 }
 
 // Value returns the first value the report carries for the attribute.
-func (r *Report) Value(endpoint uint16, cluster, attribute uint32) (TLV, bool) {
+func (r *Report) Value(endpoint datatype.EndpointNumber, cluster datatype.ClusterID, attribute datatype.AttributeID) (TLV, bool) {
 	for i := range r.Attributes {
 		if a := &r.Attributes[i]; a.Path.Endpoint == endpoint && a.Path.Cluster == cluster && a.Path.Attribute == attribute {
 			return a.Value, true
@@ -122,7 +123,7 @@ func (r *Report) Value(endpoint uint16, cluster, attribute uint32) (TLV, bool) {
 }
 
 // Status returns the status the report carries for the attribute.
-func (r *Report) Status(endpoint uint16, cluster, attribute uint32) (im.StatusCode, bool) {
+func (r *Report) Status(endpoint datatype.EndpointNumber, cluster datatype.ClusterID, attribute datatype.AttributeID) (im.StatusCode, bool) {
 	for _, s := range r.Statuses {
 		if s.Path.Endpoint == endpoint && s.Path.Cluster == cluster && s.Path.Attribute == attribute {
 			return s.Status, true

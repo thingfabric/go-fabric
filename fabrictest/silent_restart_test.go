@@ -13,6 +13,7 @@ import (
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/client/peer"
 	"thingfabric.dev/go-fabric/cluster/onoff"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/fabrictestseam"
@@ -183,7 +184,7 @@ type subscribed struct {
 	site    *fabrictest.Site
 	p       *fabrictest.Pair
 	pl      *plug
-	ep      uint16
+	ep      datatype.EndpointNumber
 	old     *exchange.Session
 	reports chan *interaction.Report
 }
@@ -227,7 +228,7 @@ func waitPersistedSubscription(ctx context.Context, t *testing.T, site *fabricte
 }
 
 // waitOnReported sets the plug on and waits until a report carried it.
-func waitOnReported(ctx context.Context, t *testing.T, site *fabrictest.Site, p *fabrictest.Pair, pl *plug, ep uint16, reports chan *interaction.Report) {
+func waitOnReported(ctx context.Context, t *testing.T, site *fabrictest.Site, p *fabrictest.Pair, pl *plug, ep datatype.EndpointNumber, reports chan *interaction.Report) {
 	t.Helper()
 	if err := p.Device.Act(func(*node.Node) error { pl.srv.Set(true); return nil }); err != nil {
 		t.Fatal(err)

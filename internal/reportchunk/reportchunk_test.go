@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/reportchunk"
 	"thingfabric.dev/go-fabric/tlv"
@@ -34,7 +35,7 @@ func write(enc *tlv.Encoder, tag tlv.Tag, v im.AttributeValue) {
 
 func attr(id uint32, v any) im.AttributeReport {
 	return im.AttributeReport{
-		Path:  im.ConcreteAttributePath{Endpoint: 1, Cluster: 6, Attribute: id, HasEndpoint: true, HasCluster: true, HasAttribute: true},
+		Path:  im.ConcreteAttributePath{Endpoint: 1, Cluster: 6, Attribute: datatype.AttributeID(id), HasEndpoint: true, HasCluster: true, HasAttribute: true},
 		Value: im.AttributeValue{Value: v},
 	}
 }
@@ -183,7 +184,7 @@ func TestSplitOversizedListMember(t *testing.T) {
 	rd := im.ReportData{Reports: []im.AttributeReport{attr(5, reportchunk.List{{0x04, 0x01}, member})}}
 	for i := range 40 {
 		rd.EventReports = append(rd.EventReports, im.EventReport{
-			Path:     im.ConcreteEventPath{Endpoint: 1, Cluster: 6, Event: uint32(i), HasEndpoint: true, HasCluster: true, HasEvent: true},
+			Path:     im.ConcreteEventPath{Endpoint: 1, Cluster: 6, Event: datatype.EventID(i), HasEndpoint: true, HasCluster: true, HasEvent: true},
 			IsStatus: true, Status: im.StatusIB{Status: im.StatusUnsupportedEvent},
 		})
 	}

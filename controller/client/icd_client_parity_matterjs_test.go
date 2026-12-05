@@ -36,6 +36,7 @@ import (
 
 	icddef "thingfabric.dev/go-fabric/cluster/spec/icdmanagement"
 	"thingfabric.dev/go-fabric/controller/client"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/icd"
 	"thingfabric.dev/go-fabric/internal/nodeseam"
@@ -951,7 +952,7 @@ func TestIcdClientParity(t *testing.T) {
 	})
 }
 
-func containsVendor(vs []uint16, v uint16) bool {
+func containsVendor(vs []datatype.VendorID, v datatype.VendorID) bool {
 	for _, x := range vs {
 		if x == v {
 			return true

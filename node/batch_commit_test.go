@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	closurecontroldef "thingfabric.dev/go-fabric/cluster/spec/closurecontrol"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/endpoint"
 	epmem "thingfabric.dev/go-fabric/endpoint/memstore"
@@ -68,7 +69,7 @@ func TestBatchOwnKeyIsJudgedAtCommit(t *testing.T) {
 			t.Parallel()
 			type outcome struct {
 				duplicate, served bool
-				number            uint16
+				number            datatype.EndpointNumber
 				isNew, isRepl     bool
 			}
 			run := func(addFirst bool) outcome {
@@ -130,9 +131,9 @@ func TestBatchForgetOfAServedPartKeyIsJudgedAtCommit(t *testing.T) {
 			t.Parallel()
 			type outcome struct {
 				unknown                 bool
-				owner, part             uint16
+				owner, part             datatype.EndpointNumber
 				ownerOK, partOK         bool
-				backOwner, backPart     uint16
+				backOwner, backPart     datatype.EndpointNumber
 				backOwnerOK, backPartOK bool
 			}
 			run := func(forgetFirst bool) outcome {

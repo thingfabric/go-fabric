@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/controller/client/sqlstore"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/store"
 )
 
@@ -25,13 +26,13 @@ func TestEraseDropsTheRegistrysSealMark(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := c.nodeStore.Save("n", 0, onboardingCodeCluster, map[uint32][]byte{0: []byte(keptCode)}, nil); err != nil {
+	if err := c.nodeStore.Save("n", 0, onboardingCodeCluster, map[datatype.AttributeID][]byte{0: []byte(keptCode)}, nil); err != nil {
 		t.Fatal(err)
 	}
 	if err := c.Erase(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if err := sqlstore.New(db).Save("m", 0, onboardingCodeCluster, map[uint32][]byte{0: []byte(keptCode)}, nil); err != nil {
+	if err := sqlstore.New(db).Save("m", 0, onboardingCodeCluster, map[datatype.AttributeID][]byte{0: []byte(keptCode)}, nil); err != nil {
 		t.Errorf("a kept code without a sealer after the factory reset: %v", err)
 	}
 	if err := sqlstore.New(db).EraseNode("m"); err != nil {
@@ -61,7 +62,7 @@ func TestNewOpensWithAnOwedRegistryScrub(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := c.nodeStore.Save("n", 0, onboardingCodeCluster, map[uint32][]byte{0: []byte(keptCode)}, nil); err != nil {
+	if err := c.nodeStore.Save("n", 0, onboardingCodeCluster, map[datatype.AttributeID][]byte{0: []byte(keptCode)}, nil); err != nil {
 		t.Fatal(err)
 	}
 	if err := c.Close(ctx); err != nil {
@@ -105,7 +106,7 @@ func TestResealMovesTheControllersDatabase(t *testing.T) {
 		t.Fatal(err)
 	}
 	fabricID := c.Fabric().FabricID
-	if err := c.nodeStore.Save("n", 0, onboardingCodeCluster, map[uint32][]byte{0: []byte(keptCode)}, nil); err != nil {
+	if err := c.nodeStore.Save("n", 0, onboardingCodeCluster, map[datatype.AttributeID][]byte{0: []byte(keptCode)}, nil); err != nil {
 		t.Fatal(err)
 	}
 	if err := c.Close(ctx); err != nil {

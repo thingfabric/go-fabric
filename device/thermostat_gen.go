@@ -11,13 +11,14 @@ import (
 	identifydef "thingfabric.dev/go-fabric/cluster/spec/identify"
 	thermostatdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
 	thermostatuserinterfaceconfigurationdef "thingfabric.dev/go-fabric/cluster/spec/thermostatuserinterfaceconfiguration"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
 
 // Thermostat device type identity: 0x0301, revision 7.
 const (
-	ThermostatID       schema.DeviceTypeID = 0x0301
-	ThermostatRevision uint16              = 7
+	ThermostatID       datatype.DeviceTypeID = 0x0301
+	ThermostatRevision uint16                = 7
 )
 
 // ThermostatType returns the Thermostat device type, matter.js's packages/node/src/devices/thermostat.ts;

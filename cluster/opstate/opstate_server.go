@@ -77,6 +77,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	clusterwire "thingfabric.dev/go-fabric/cluster/wire"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/changetx"
 )
@@ -97,12 +98,12 @@ const (
 // TemperatureControlledCabinet's OvenCavityOperationalState is "[Heater]"
 // (parity/schema.json, the device types' effective requirements).
 const (
-	DeviceTypeLaundryWasher                uint16 = 0x0073
-	DeviceTypeRoboticVacuumCleaner         uint16 = 0x0074
-	DeviceTypeDishwasher                   uint16 = 0x0075
-	DeviceTypeLaundryDryer                 uint16 = 0x007C
-	DeviceTypeMicrowaveOven                uint16 = 0x0079
-	DeviceTypeTemperatureControlledCabinet uint16 = 0x0071
+	DeviceTypeLaundryWasher                datatype.DeviceTypeID = 0x0073
+	DeviceTypeRoboticVacuumCleaner         datatype.DeviceTypeID = 0x0074
+	DeviceTypeDishwasher                   datatype.DeviceTypeID = 0x0075
+	DeviceTypeLaundryDryer                 datatype.DeviceTypeID = 0x007C
+	DeviceTypeMicrowaveOven                datatype.DeviceTypeID = 0x0079
+	DeviceTypeTemperatureControlledCabinet datatype.DeviceTypeID = 0x0071
 )
 
 // OvenCavityPhases are the PhaseList entries OvenCavityOperationalState
@@ -288,7 +289,7 @@ type Config struct {
 	OperationCompletion bool
 	// DeviceType is the endpoint's device type, when the host wants it
 	// checked against the cluster; zero skips the check.
-	DeviceType uint16
+	DeviceType datatype.DeviceTypeID
 	// Clock paces the CountdownTime quieter; nil is [clock.System].
 	Clock clock.Clock
 }
@@ -322,7 +323,7 @@ type variant struct {
 	commands    Command
 	states      *spec.Enum // the derivation's OperationalStateEnum
 	errors      *spec.Enum // the derivation's ErrorStateEnum
-	deviceTypes []uint16
+	deviceTypes []datatype.DeviceTypeID
 	// phases, when set, are the only PhaseList entries the derivation
 	// allows at construction.
 	phases []string
@@ -338,7 +339,7 @@ var (
 		commands:    CommandPause | CommandStop | CommandStart | CommandResume,
 		states:      opdef.OperationalStateEnumDef,
 		errors:      opdef.ErrorStateEnumDef,
-		deviceTypes: []uint16{DeviceTypeLaundryWasher, DeviceTypeDishwasher, DeviceTypeLaundryDryer, DeviceTypeMicrowaveOven},
+		deviceTypes: []datatype.DeviceTypeID{DeviceTypeLaundryWasher, DeviceTypeDishwasher, DeviceTypeLaundryDryer, DeviceTypeMicrowaveOven},
 		pause:       assertPause,
 		resume:      assertResume,
 	}
@@ -347,7 +348,7 @@ var (
 		commands:    CommandPause | CommandResume | CommandGoHome,
 		states:      rvcdef.OperationalStateEnumDef,
 		errors:      rvcdef.ErrorStateEnumDef,
-		deviceTypes: []uint16{DeviceTypeRoboticVacuumCleaner},
+		deviceTypes: []datatype.DeviceTypeID{DeviceTypeRoboticVacuumCleaner},
 		pause:       assertRvcPause,
 		resume:      assertRvcResume,
 		goHome:      assertRvcGoHome,
@@ -360,7 +361,7 @@ var (
 		commands:    CommandStop | CommandStart,
 		states:      ovendef.OperationalStateEnumDef,
 		errors:      ovendef.ErrorStateEnumDef,
-		deviceTypes: []uint16{DeviceTypeTemperatureControlledCabinet},
+		deviceTypes: []datatype.DeviceTypeID{DeviceTypeTemperatureControlledCabinet},
 		phases:      OvenCavityPhases,
 	}
 )
@@ -462,7 +463,7 @@ type Server struct {
 	currentPhase *uint8
 	countdown    *uint32
 	emitter      contract.EventEmitter
-	endpoint     uint16
+	endpoint     datatype.EndpointNumber
 	mounted      bool // the endpoint is known ([Server.SetEndpoint])
 
 	// checkedForTests, nil in production, lets this package's tests move
@@ -531,10 +532,10 @@ func newServer(v variant, cfg Config) (*Server, error) {
 	}
 	opts := specserver.Selection{}
 	if cfg.OperationCompletion || required {
-		opts.Events = []uint32{EventOperationCompletion}
+		opts.Events = []datatype.EventID{EventOperationCompletion}
 	}
 	if cfg.CountdownTime {
-		opts.Attributes = []uint32{AttrCountdownTime}
+		opts.Attributes = []datatype.AttributeID{AttrCountdownTime}
 	}
 	for _, c := range commandIDs {
 		if cfg.Commands&c.cmd != 0 {
@@ -679,7 +680,7 @@ func (s *Server) bump() { s.tracker().Bump() }
 // controller's write. Inside a host set (tx collects,
 // internal/changetx) the version advances once, and the listeners are
 // told once, when the set closes tx; nil outside one.
-func (s *Server) changed(tx *changetx.Tx, attrs ...uint32) {
+func (s *Server) changed(tx *changetx.Tx, attrs ...datatype.AttributeID) {
 	if len(attrs) == 0 {
 		return
 	}
@@ -698,7 +699,7 @@ func (s *Server) changed(tx *changetx.Tx, attrs ...uint32) {
 // property (packages/node/src/behavior/internal/ServerBehaviorBacking.ts:258-261
 // calls advanceVersionFor, Datasource.ts:679-688), which
 // OperationalStateServer declares none of.
-func (s *Server) reported(attrs ...uint32) {
+func (s *Server) reported(attrs ...datatype.AttributeID) {
 	s.ReportFrom(s.origin(), attrs...)
 }
 
@@ -712,41 +713,45 @@ func (s *Server) origin() contract.Origin {
 }
 
 // MatterClusterID returns 0x0060, 0x0061 or 0x0048.
-func (s *Server) MatterClusterID() uint32 { return s.inst.MatterClusterID() }
+func (s *Server) MatterClusterID() datatype.ClusterID { return s.inst.MatterClusterID() }
 
 // MatterDataVersion implements [contract.ClusterDataVersion].
-func (s *Server) MatterDataVersion() uint32 { return s.tracker().Current() }
+func (s *Server) MatterDataVersion() datatype.DataVersion { return s.tracker().Current() }
 
 // MatterAttributes implements [contract.ClusterAttributeLister].
-func (s *Server) MatterAttributes() []uint32 { return s.inst.MatterAttributes() }
+func (s *Server) MatterAttributes() []datatype.AttributeID { return s.inst.MatterAttributes() }
 
 // MatterReportable lists the attributes whose change is reported at once.
 // CountdownTime is not among them: its quality is Q, and it is reported
 // only when its quiet throttle lets a change through, as matter.js
 // ServerBehaviorBacking keeps a quieter attribute out of bulk change
 // reporting. OperationalStateList is fixed at construction.
-func (*Server) MatterReportable() []uint32 {
-	return []uint32{AttrPhaseList, AttrCurrentPhase, AttrOperationalState, AttrOperationalError}
+func (*Server) MatterReportable() []datatype.AttributeID {
+	return []datatype.AttributeID{AttrPhaseList, AttrCurrentPhase, AttrOperationalState, AttrOperationalError}
 }
 
 // commandIDs pairs each Command with its id.
 var commandIDs = []struct {
 	cmd Command
-	id  uint32
+	id  datatype.CommandID
 }{{CommandPause, CmdPause}, {CommandStop, CmdStop}, {CommandStart, CmdStart}, {CommandResume, CmdResume}, {CommandGoHome, CmdGoHome}}
 
 // MatterAcceptedCommands implements [contract.ClusterCommandLister].
-func (s *Server) MatterAcceptedCommands() []uint32 { return s.inst.MatterAcceptedCommands() }
+func (s *Server) MatterAcceptedCommands() []datatype.CommandID {
+	return s.inst.MatterAcceptedCommands()
+}
 
 // MatterGeneratedCommands implements [contract.ClusterCommandLister]:
 // OperationalCommandResponse, the response of every accepted command.
-func (s *Server) MatterGeneratedCommands() []uint32 { return s.inst.MatterGeneratedCommands() }
+func (s *Server) MatterGeneratedCommands() []datatype.CommandID {
+	return s.inst.MatterGeneratedCommands()
+}
 
 // MatterEvents implements [contract.ClusterEventLister].
-func (s *Server) MatterEvents() []uint32 { return s.inst.MatterEvents() }
+func (s *Server) MatterEvents() []datatype.EventID { return s.inst.MatterEvents() }
 
 // MatterRead resolves an attribute.
-func (s *Server) MatterRead(attrID uint32) (any, bool) {
+func (s *Server) MatterRead(attrID datatype.AttributeID) (any, bool) {
 	if v, ok := s.inst.ReadGlobal(attrID); ok {
 		return v, true
 	}
@@ -788,14 +793,14 @@ func (s *Server) MatterRead(attrID uint32) (any, bool) {
 
 // MatterWrite refuses every write: each attribute is "R V"
 // (UNSUPPORTED_WRITE), and one not served is UNSUPPORTED_ATTRIBUTE.
-func (s *Server) MatterWrite(_ context.Context, attrID uint32, value any) error {
+func (s *Server) MatterWrite(_ context.Context, attrID datatype.AttributeID, value any) error {
 	_, err := s.inst.ValidateWrite(attrID, value, nil)
 	return err
 }
 
 // MatterWriteChanged implements [contract.ChangeReportingWriter]: the
 // server stores no written value, so no write changes it.
-func (s *Server) MatterWriteChanged(ctx context.Context, attrID uint32, value any) (bool, error) {
+func (s *Server) MatterWriteChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
 	return false, s.MatterWrite(ctx, attrID, value)
 }
 
@@ -807,7 +812,7 @@ func (s *Server) MatterWriteChanged(ctx context.Context, attrID uint32, value an
 // Stop :213, Start :241, Resume :266; rvc-operational-state.resource.ts
 // GoHome); every other one is the handler's. A host handler registered
 // with [Server.Handle] takes the command instead.
-func (s *Server) MatterInvoke(ctx context.Context, cmdID uint32, fields any) (any, error) {
+func (s *Server) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, fields any) (any, error) {
 	cmd, ok := commandFor(cmdID)
 	if !ok || s.commands&cmd == 0 {
 		return nil, im.UnsupportedCommandf("opstate: command 0x%02X is not supported", cmdID)
@@ -851,7 +856,7 @@ func response(e ErrorState) clusterwire.OperationalCommandResponse {
 	return clusterwire.OperationalCommandResponse{CommandResponseState: e.wire()}
 }
 
-func commandFor(id uint32) (Command, bool) {
+func commandFor(id datatype.CommandID) (Command, bool) {
 	switch id {
 	case CmdPause:
 		return CommandPause, true
@@ -897,7 +902,7 @@ func (s *Server) setOperationalState(tx *changetx.Tx, st State) error {
 		s.mu.Unlock()
 		return nil
 	}
-	changed := []uint32{AttrOperationalState}
+	changed := []datatype.AttributeID{AttrOperationalState}
 	if s.state == StateError && s.opError.ID != ErrorNoError && st != StateError {
 		s.opError = ErrorState{}
 		changed = append(changed, AttrOperationalError)
@@ -929,7 +934,7 @@ func (s *Server) setOperationalError(tx *changetx.Tx, e ErrorState) error {
 		return nil
 	}
 	s.opError = e
-	changed := []uint32{AttrOperationalError}
+	changed := []datatype.AttributeID{AttrOperationalError}
 	if e.ID != ErrorNoError && s.state != StateError {
 		s.state = StateError
 		changed = append(changed, AttrOperationalState)
@@ -962,7 +967,7 @@ func (s *Server) setPhaseList(tx *changetx.Tx, phases []string, current *uint8) 
 	phases = slices.Clone(phases)
 	cur := syncedPhase(phases, current)
 	s.mu.Lock()
-	var changed []uint32
+	var changed []datatype.AttributeID
 	if (s.phases == nil) != (phases == nil) || !slices.Equal(s.phases, phases) {
 		changed = append(changed, AttrPhaseList)
 	}
@@ -1075,7 +1080,7 @@ func (s *Server) SetMatterEventEmitter(emitter contract.EventEmitter) {
 
 // SetEndpoint stamps the endpoint the events are addressed to; the
 // bridge calls it at reassembly.
-func (s *Server) SetEndpoint(endpoint uint16) {
+func (s *Server) SetEndpoint(endpoint datatype.EndpointNumber) {
 	s.mu.Lock()
 	s.endpoint, s.mounted = endpoint, true
 	s.mu.Unlock()
@@ -1088,7 +1093,7 @@ func (s *Server) SetEndpoint(endpoint uint16) {
 // error states); one
 // while the server is not in the topology (no endpoint or no emitter) is
 // [specserver.ErrNotMounted].
-func (s *Server) EmitEvent(eventID uint32, data any) error {
+func (s *Server) EmitEvent(eventID datatype.EventID, data any) error {
 	s.mu.Lock()
 	endpoint, mounted := s.endpoint, s.mounted && s.emitter != nil
 	s.mu.Unlock()

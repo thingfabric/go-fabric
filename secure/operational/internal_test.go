@@ -13,6 +13,7 @@ import (
 	"sync"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/secure/sigma"
 	mstore "thingfabric.dev/go-fabric/store"
 )
@@ -46,11 +47,11 @@ func (f *minimalFakeStore) GetResumptionByID(_ context.Context, id []byte) (msto
 	return r, nil
 }
 
-func (f *minimalFakeStore) GetResumptionByPeer(_ context.Context, _ uint8, _ uint64) (mstore.ResumptionRecord, error) {
+func (f *minimalFakeStore) GetResumptionByPeer(_ context.Context, _ datatype.FabricIndex, _ datatype.NodeID) (mstore.ResumptionRecord, error) {
 	return mstore.ResumptionRecord{}, mstore.ErrResumptionNotFound
 }
 
-func (f *minimalFakeStore) RemoveResumption(_ context.Context, _ uint8, _ uint64) error {
+func (f *minimalFakeStore) RemoveResumption(_ context.Context, _ datatype.FabricIndex, _ datatype.NodeID) error {
 	return nil
 }
 

@@ -18,6 +18,7 @@ import (
 	def "thingfabric.dev/go-fabric/cluster/spec/ambientcontextsensing"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -33,11 +34,11 @@ func TestAmbientContextConfigRefusals(t *testing.T) {
 		"supported AUD": {Features: sensing.FeatureHumanActivity, AmbientContextTypeSupported: []sensing.SemanticTag{audFall}},
 		"config label": {
 			Features:          sensing.FeatureObjectCounting | sensing.FeatureObjectIdentification,
-			ObjectCountConfig: &sensing.ObjectCountConfig{CountingObject: mfgTag(testVendor1, nil), ObjectCountThreshold: ptr[uint16](5)},
+			ObjectCountConfig: &sensing.ObjectCountConfig{CountingObject: mfgTag(datatype.VendorID(testVendor1), nil), ObjectCountThreshold: ptr[uint16](5)},
 		},
 		"config threshold": {
 			Features:          sensing.FeatureObjectCounting | sensing.FeatureObjectIdentification,
-			ObjectCountConfig: &sensing.ObjectCountConfig{CountingObject: mfgTag(testVendor1, &label), ObjectCountThreshold: ptr[uint16](0)},
+			ObjectCountConfig: &sensing.ObjectCountConfig{CountingObject: mfgTag(datatype.VendorID(testVendor1), &label), ObjectCountThreshold: ptr[uint16](0)},
 		},
 	} {
 		if _, err := sensing.NewAmbientContext(cfg); !errors.Is(err, sensing.ErrAmbientContextConfig) {
@@ -54,18 +55,18 @@ func TestAmbientContextConfigValues(t *testing.T) {
 		Features: sensing.FeatureHumanActivity, HoldTimeLimits: limits(0, 5, 900), HoldTime: ptr[uint16](500),
 		SimultaneousDetectionLimit: 3, AmbientContextTypeSupported: []sensing.SemanticTag{haFall}, Clock: newFake(),
 	})
-	l := read[sensing.HoldTimeLimits](t, c, def.AttrHoldTimeLimits)
+	l := read[sensing.HoldTimeLimits](t, c, uint32(def.AttrHoldTimeLimits))
 	if *l.HoldTimeMin != 1 || *l.HoldTimeMax != 10 || *l.HoldTimeDefault != 10 {
 		t.Errorf("limits %d %d %d, want 1 10 10", *l.HoldTimeMin, *l.HoldTimeMax, *l.HoldTimeDefault)
 	}
-	if c.HoldTime() != 10 || read[uint8](t, c, def.AttrSimultaneousDetectionLimit) != 3 {
+	if c.HoldTime() != 10 || read[uint8](t, c, uint32(def.AttrSimultaneousDetectionLimit)) != 3 {
 		t.Errorf("HoldTime %d", c.HoldTime())
 	}
-	if len(read[spec.List[sensing.SemanticTag]](t, c, def.AttrAmbientContextTypeSupported)) != 1 {
+	if len(read[spec.List[sensing.SemanticTag]](t, c, uint32(def.AttrAmbientContextTypeSupported))) != 1 {
 		t.Error("supported list not served")
 	}
 	// No counting: neither the counting attributes nor ObjectCount.
-	for _, id := range []uint32{def.AttrObjectCountConfig, def.AttrObjectCount, def.AttrObjectIdentified, def.AttrPredictedActivity} {
+	for _, id := range []datatype.AttributeID{def.AttrObjectCountConfig, def.AttrObjectCount, def.AttrObjectIdentified, def.AttrPredictedActivity} {
 		if _, ok := c.MatterRead(id); ok {
 			t.Errorf("0x%04X served", id)
 		}
@@ -95,7 +96,7 @@ func TestAmbientContextEvents(t *testing.T) {
 		t.Fatal(err)
 	}
 	got := em.all()
-	if len(got) != 1 || got[0].id != def.EventAmbientContextDetectStarted {
+	if len(got) != 1 || datatype.EventID(got[0].id) != def.EventAmbientContextDetectStarted {
 		t.Fatalf("events %v", got)
 	}
 	ev, _ := got[0].data.(def.AmbientContextDetectStartedEvent)
@@ -104,7 +105,7 @@ func TestAmbientContextEvents(t *testing.T) {
 	}
 	clk.Advance(30 * time.Second)
 	got = em.all()
-	if len(got) != 2 || got[1].id != def.EventAmbientContextDetectEnded {
+	if len(got) != 2 || datatype.EventID(got[1].id) != def.EventAmbientContextDetectEnded {
 		t.Fatalf("events %v", got)
 	}
 	end, _ := got[1].data.(def.AmbientContextDetectEndedEvent)
@@ -131,7 +132,7 @@ func TestAmbientContextEvents(t *testing.T) {
 		t.Errorf("count DetectStarted %+v", cnt)
 	}
 	clk.Advance(21 * time.Second)
-	if got = em.all(); len(got) != 4 || got[3].id != def.EventAmbientContextDetectEnded {
+	if got = em.all(); len(got) != 4 || datatype.EventID(got[3].id) != def.EventAmbientContextDetectEnded {
 		t.Errorf("events %v", got)
 	}
 	if clk.Pending() != 0 {
@@ -157,11 +158,11 @@ func TestAmbientContextHoldExtension(t *testing.T) {
 		t.Fatal(err)
 	}
 	clk.Advance(14 * time.Second)
-	if !read[bool](t, c, def.AttrHumanActivityDetected) {
+	if !read[bool](t, c, uint32(def.AttrHumanActivityDetected)) {
 		t.Fatal("expired before start + HoldTime")
 	}
 	clk.Advance(time.Second)
-	if read[bool](t, c, def.AttrHumanActivityDetected) {
+	if read[bool](t, c, uint32(def.AttrHumanActivityDetected)) {
 		t.Error("held past start + HoldTime")
 	}
 
@@ -176,7 +177,7 @@ func TestAmbientContextHoldExtension(t *testing.T) {
 		t.Fatal(err)
 	}
 	clk.Advance(0)
-	if read[bool](t, c, def.AttrHumanActivityDetected) {
+	if read[bool](t, c, uint32(def.AttrHumanActivityDetected)) {
 		t.Error("held although the capped hold has passed")
 	}
 }
@@ -196,15 +197,15 @@ func TestAmbientContextEviction(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	list := read[spec.List[sensing.Detection]](t, c, def.AttrAmbientContextType)
+	list := read[spec.List[sensing.Detection]](t, c, uint32(def.AttrAmbientContextType))
 	if len(list) != 2 || (*list[0].AmbientContextSensed)[0].NamespaceId != sensing.NamespaceIdentifiedSound {
 		t.Fatalf("AmbientContextType %v", list)
 	}
-	if read[bool](t, c, def.AttrHumanActivityDetected) || !read[bool](t, c, def.AttrAudioContextDetected) {
+	if read[bool](t, c, uint32(def.AttrHumanActivityDetected)) || !read[bool](t, c, uint32(def.AttrAudioContextDetected)) {
 		t.Error("detection attributes after the eviction")
 	}
 	for _, e := range em.all() {
-		if e.id == def.EventAmbientContextDetectEnded {
+		if datatype.EventID(e.id) == def.EventAmbientContextDetectEnded {
 			t.Error("an evicted detection emitted DetectEnded")
 		}
 	}
@@ -300,7 +301,7 @@ func TestAmbientContextServerHeld(t *testing.T) {
 		t.Errorf("HoldTime %d stored beside a refused value", c.HoldTime())
 	}
 	ctx := context.Background()
-	for _, id := range []uint32{def.AttrSimultaneousDetectionLimit, def.AttrHumanActivityDetected, def.AttrHoldTimeLimits} {
+	for _, id := range []datatype.AttributeID{def.AttrSimultaneousDetectionLimit, def.AttrHumanActivityDetected, def.AttrHoldTimeLimits} {
 		if err := c.MatterWrite(ctx, id, uint64(1)); statusOf(err) != im.StatusUnsupportedWrite {
 			t.Errorf("write 0x%04X: %v", id, err)
 		}
@@ -339,7 +340,7 @@ func TestAmbientContextSupportedDuplicates(t *testing.T) {
 func TestAmbientContextChangeReports(t *testing.T) {
 	clk := newFake()
 	c := newACS(t, sensing.AmbientContextConfig{Features: sensing.FeatureHumanActivity, AmbientContextTypeSupported: []sensing.SemanticTag{haFall}, Clock: clk})
-	var seen []uint32
+	var seen []datatype.AttributeID
 	c.OnAttributeChange(func(ch contract.Change) { seen = append(seen, ch.Attributes...) })
 	v0 := c.MatterDataVersion()
 	if err := c.AddDetection(detect(haFall)); err != nil {

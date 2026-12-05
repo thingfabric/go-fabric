@@ -15,56 +15,57 @@ package jointfabricdatastore
 
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
 // Cluster identity.
 const (
-	ClusterID uint32 = 0x0752
-	Name             = "JointFabricDatastore"
-	Revision  uint16 = 1
+	ClusterID datatype.ClusterID = 0x0752
+	Name                         = "JointFabricDatastore"
+	Revision  uint16             = 1
 )
 
 // Attribute ids.
 const (
-	AttrAnchorRootCa        uint32 = 0x0000 // octstr, M, R A, N
-	AttrAnchorNodeId        uint32 = 0x0001 // node-id, M, R A, N
-	AttrAnchorVendorId      uint32 = 0x0002 // vendor-id, M, R A, N
-	AttrFriendlyName        uint32 = 0x0003 // string, M, R A, N
-	AttrGroupKeySetList     uint32 = 0x0004 // list[DatastoreGroupKeySetStruct], M, R A, N
-	AttrGroupList           uint32 = 0x0005 // list[DatastoreGroupInformationEntryStruct], M, R A, N
-	AttrNodeList            uint32 = 0x0006 // list[DatastoreNodeInformationEntryStruct], M, R A, N
-	AttrAdminList           uint32 = 0x0007 // list[DatastoreAdministratorInformationEntryStruct], M, R A, N
-	AttrStatus              uint32 = 0x0008 // DatastoreStatusEntryStruct, M, R A, N
-	AttrEndpointGroupIdList uint32 = 0x0009 // list[DatastoreEndpointGroupIDEntryStruct], M, R A, N
-	AttrEndpointBindingList uint32 = 0x000A // list[DatastoreEndpointBindingEntryStruct], M, R A, N
-	AttrNodeKeySetList      uint32 = 0x000B // list[DatastoreNodeKeySetEntryStruct], M, R A, N
-	AttrNodeAclList         uint32 = 0x000C // list[DatastoreACLEntryStruct], M, R A, N
-	AttrNodeEndpointList    uint32 = 0x000D // list[DatastoreEndpointEntryStruct], M, R A, N
+	AttrAnchorRootCa        datatype.AttributeID = 0x0000 // octstr, M, R A, N
+	AttrAnchorNodeId        datatype.AttributeID = 0x0001 // node-id, M, R A, N
+	AttrAnchorVendorId      datatype.AttributeID = 0x0002 // vendor-id, M, R A, N
+	AttrFriendlyName        datatype.AttributeID = 0x0003 // string, M, R A, N
+	AttrGroupKeySetList     datatype.AttributeID = 0x0004 // list[DatastoreGroupKeySetStruct], M, R A, N
+	AttrGroupList           datatype.AttributeID = 0x0005 // list[DatastoreGroupInformationEntryStruct], M, R A, N
+	AttrNodeList            datatype.AttributeID = 0x0006 // list[DatastoreNodeInformationEntryStruct], M, R A, N
+	AttrAdminList           datatype.AttributeID = 0x0007 // list[DatastoreAdministratorInformationEntryStruct], M, R A, N
+	AttrStatus              datatype.AttributeID = 0x0008 // DatastoreStatusEntryStruct, M, R A, N
+	AttrEndpointGroupIdList datatype.AttributeID = 0x0009 // list[DatastoreEndpointGroupIDEntryStruct], M, R A, N
+	AttrEndpointBindingList datatype.AttributeID = 0x000A // list[DatastoreEndpointBindingEntryStruct], M, R A, N
+	AttrNodeKeySetList      datatype.AttributeID = 0x000B // list[DatastoreNodeKeySetEntryStruct], M, R A, N
+	AttrNodeAclList         datatype.AttributeID = 0x000C // list[DatastoreACLEntryStruct], M, R A, N
+	AttrNodeEndpointList    datatype.AttributeID = 0x000D // list[DatastoreEndpointEntryStruct], M, R A, N
 )
 
 // Command ids.
 const (
-	CmdAddKeySet                        uint32 = 0x00 // request → status, M
-	CmdUpdateKeySet                     uint32 = 0x01 // request → status, M
-	CmdRemoveKeySet                     uint32 = 0x02 // request → status, M
-	CmdAddGroup                         uint32 = 0x03 // request → status, M
-	CmdUpdateGroup                      uint32 = 0x04 // request → status, M
-	CmdRemoveGroup                      uint32 = 0x05 // request → status, M
-	CmdAddAdmin                         uint32 = 0x06 // request → status, M
-	CmdUpdateAdmin                      uint32 = 0x07 // request → status, M
-	CmdRemoveAdmin                      uint32 = 0x08 // request → status, M
-	CmdAddPendingNode                   uint32 = 0x09 // request → status, M
-	CmdRefreshNode                      uint32 = 0x0A // request → status, M
-	CmdUpdateNode                       uint32 = 0x0B // request → status, M
-	CmdRemoveNode                       uint32 = 0x0C // request → status, M
-	CmdUpdateEndpointForNode            uint32 = 0x0D // request → status, M
-	CmdAddGroupIdToEndpointForNode      uint32 = 0x0E // request → status, M
-	CmdRemoveGroupIdFromEndpointForNode uint32 = 0x0F // request → status, M
-	CmdAddBindingToEndpointForNode      uint32 = 0x10 // request → status, M
-	CmdRemoveBindingFromEndpointForNode uint32 = 0x11 // request → status, M
-	CmdAddAclToNode                     uint32 = 0x12 // request → status, M
-	CmdRemoveAclFromNode                uint32 = 0x13 // request → status, M
+	CmdAddKeySet                        datatype.CommandID = 0x00 // request → status, M
+	CmdUpdateKeySet                     datatype.CommandID = 0x01 // request → status, M
+	CmdRemoveKeySet                     datatype.CommandID = 0x02 // request → status, M
+	CmdAddGroup                         datatype.CommandID = 0x03 // request → status, M
+	CmdUpdateGroup                      datatype.CommandID = 0x04 // request → status, M
+	CmdRemoveGroup                      datatype.CommandID = 0x05 // request → status, M
+	CmdAddAdmin                         datatype.CommandID = 0x06 // request → status, M
+	CmdUpdateAdmin                      datatype.CommandID = 0x07 // request → status, M
+	CmdRemoveAdmin                      datatype.CommandID = 0x08 // request → status, M
+	CmdAddPendingNode                   datatype.CommandID = 0x09 // request → status, M
+	CmdRefreshNode                      datatype.CommandID = 0x0A // request → status, M
+	CmdUpdateNode                       datatype.CommandID = 0x0B // request → status, M
+	CmdRemoveNode                       datatype.CommandID = 0x0C // request → status, M
+	CmdUpdateEndpointForNode            datatype.CommandID = 0x0D // request → status, M
+	CmdAddGroupIdToEndpointForNode      datatype.CommandID = 0x0E // request → status, M
+	CmdRemoveGroupIdFromEndpointForNode datatype.CommandID = 0x0F // request → status, M
+	CmdAddBindingToEndpointForNode      datatype.CommandID = 0x10 // request → status, M
+	CmdRemoveBindingFromEndpointForNode datatype.CommandID = 0x11 // request → status, M
+	CmdAddAclToNode                     datatype.CommandID = 0x12 // request → status, M
+	CmdRemoveAclFromNode                datatype.CommandID = 0x13 // request → status, M
 )
 
 // DatastoreAccessControlEntryAuthModeEnum is the DatastoreAccessControlEntryAuthModeEnum enum8.
@@ -165,26 +166,26 @@ var DatastoreAccessControlEntryStructDef = &spec.Struct{Name: "DatastoreAccessCo
 
 // DatastoreAccessControlTargetStruct is the DatastoreAccessControlTargetStruct struct.
 type DatastoreAccessControlTargetStruct struct {
-	Cluster    spec.Nullable[uint32] // 0: cluster-id, M, X
-	Endpoint   spec.Nullable[uint16] // 1: endpoint-no, M, X
-	DeviceType spec.Nullable[uint32] // 2: devtype-id, M, X
+	Cluster    spec.Nullable[datatype.ClusterID]      // 0: cluster-id, M, X
+	Endpoint   spec.Nullable[datatype.EndpointNumber] // 1: endpoint-no, M, X
+	DeviceType spec.Nullable[datatype.DeviceTypeID]   // 2: devtype-id, M, X
 }
 
 // EncodeTLV implements spec.Encodable.
 func (v DatastoreAccessControlTargetStruct) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 	enc.StartStruct(tag)
-	spec.PutNullable(spec.PutUint[uint32])(enc, tlv.ContextTag(0), v.Cluster)
-	spec.PutNullable(spec.PutUint[uint16])(enc, tlv.ContextTag(1), v.Endpoint)
-	spec.PutNullable(spec.PutUint[uint32])(enc, tlv.ContextTag(2), v.DeviceType)
+	spec.PutNullable(spec.PutUint[datatype.ClusterID])(enc, tlv.ContextTag(0), v.Cluster)
+	spec.PutNullable(spec.PutUint[datatype.EndpointNumber])(enc, tlv.ContextTag(1), v.Endpoint)
+	spec.PutNullable(spec.PutUint[datatype.DeviceTypeID])(enc, tlv.ContextTag(2), v.DeviceType)
 	_ = enc.EndContainer()
 }
 
 // DecodeTLV decodes the structure n into v.
 func (v *DatastoreAccessControlTargetStruct) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "DatastoreAccessControlTargetStruct",
-		spec.Bind(0, "Cluster", true, &v.Cluster, spec.DecodeNullable(spec.DecodeUint[uint32](32))),
-		spec.Bind(1, "Endpoint", true, &v.Endpoint, spec.DecodeNullable(spec.DecodeUint[uint16](16))),
-		spec.Bind(2, "DeviceType", true, &v.DeviceType, spec.DecodeNullable(spec.DecodeUint[uint32](32))),
+		spec.Bind(0, "Cluster", true, &v.Cluster, spec.DecodeNullable(spec.DecodeUint[datatype.ClusterID](32))),
+		spec.Bind(1, "Endpoint", true, &v.Endpoint, spec.DecodeNullable(spec.DecodeUint[datatype.EndpointNumber](16))),
+		spec.Bind(2, "DeviceType", true, &v.DeviceType, spec.DecodeNullable(spec.DecodeUint[datatype.DeviceTypeID](32))),
 	)
 }
 
@@ -197,7 +198,7 @@ var DatastoreAccessControlTargetStructDef = &spec.Struct{Name: "DatastoreAccessC
 
 // DatastoreACLEntryStruct is the DatastoreACLEntryStruct struct.
 type DatastoreACLEntryStruct struct {
-	NodeId      uint64                            // 0: node-id, M
+	NodeId      datatype.NodeID                   // 0: node-id, M
 	ListId      uint16                            // 1: uint16, M
 	AclEntry    DatastoreAccessControlEntryStruct // 2: DatastoreAccessControlEntryStruct, M
 	StatusEntry DatastoreStatusEntryStruct        // 3: DatastoreStatusEntryStruct, M
@@ -206,7 +207,7 @@ type DatastoreACLEntryStruct struct {
 // EncodeTLV implements spec.Encodable.
 func (v DatastoreACLEntryStruct) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 	enc.StartStruct(tag)
-	spec.PutUint[uint64](enc, tlv.ContextTag(0), v.NodeId)
+	spec.PutUint[datatype.NodeID](enc, tlv.ContextTag(0), v.NodeId)
 	spec.PutUint[uint16](enc, tlv.ContextTag(1), v.ListId)
 	spec.PutStruct[DatastoreAccessControlEntryStruct](enc, tlv.ContextTag(2), v.AclEntry)
 	spec.PutStruct[DatastoreStatusEntryStruct](enc, tlv.ContextTag(3), v.StatusEntry)
@@ -216,7 +217,7 @@ func (v DatastoreACLEntryStruct) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 // DecodeTLV decodes the structure n into v.
 func (v *DatastoreACLEntryStruct) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "DatastoreACLEntryStruct",
-		spec.Bind(0, "NodeId", true, &v.NodeId, spec.DecodeUint[uint64](64)),
+		spec.Bind(0, "NodeId", true, &v.NodeId, spec.DecodeUint[datatype.NodeID](64)),
 		spec.Bind(1, "ListId", true, &v.ListId, spec.DecodeUint[uint16](16)),
 		spec.Bind(2, "AclEntry", true, &v.AclEntry, spec.DecodeStruct[DatastoreAccessControlEntryStruct]),
 		spec.Bind(3, "StatusEntry", true, &v.StatusEntry, spec.DecodeStruct[DatastoreStatusEntryStruct]),
@@ -370,18 +371,18 @@ var StatusDef = &spec.Enum{Name: "status", Bits: 8, Values: []spec.EnumValue{
 
 // DatastoreAdministratorInformationEntryStruct is the DatastoreAdministratorInformationEntryStruct struct.
 type DatastoreAdministratorInformationEntryStruct struct {
-	NodeId       uint64 // 0: node-id, M
-	FriendlyName string // 1: string, M, max 32
-	VendorId     uint16 // 2: vendor-id, M
-	Icac         []byte // 3: octstr, M, max 400
+	NodeId       datatype.NodeID   // 0: node-id, M
+	FriendlyName string            // 1: string, M, max 32
+	VendorId     datatype.VendorID // 2: vendor-id, M
+	Icac         []byte            // 3: octstr, M, max 400
 }
 
 // EncodeTLV implements spec.Encodable.
 func (v DatastoreAdministratorInformationEntryStruct) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 	enc.StartStruct(tag)
-	spec.PutUint[uint64](enc, tlv.ContextTag(0), v.NodeId)
+	spec.PutUint[datatype.NodeID](enc, tlv.ContextTag(0), v.NodeId)
 	spec.PutString(enc, tlv.ContextTag(1), v.FriendlyName)
-	spec.PutUint[uint16](enc, tlv.ContextTag(2), v.VendorId)
+	spec.PutUint[datatype.VendorID](enc, tlv.ContextTag(2), v.VendorId)
 	spec.PutBytes(enc, tlv.ContextTag(3), v.Icac)
 	_ = enc.EndContainer()
 }
@@ -389,9 +390,9 @@ func (v DatastoreAdministratorInformationEntryStruct) EncodeTLV(enc *tlv.Encoder
 // DecodeTLV decodes the structure n into v.
 func (v *DatastoreAdministratorInformationEntryStruct) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "DatastoreAdministratorInformationEntryStruct",
-		spec.Bind(0, "NodeId", true, &v.NodeId, spec.DecodeUint[uint64](64)),
+		spec.Bind(0, "NodeId", true, &v.NodeId, spec.DecodeUint[datatype.NodeID](64)),
 		spec.Bind(1, "FriendlyName", true, &v.FriendlyName, spec.DecodeStringIn(0, 32)),
-		spec.Bind(2, "VendorId", true, &v.VendorId, spec.DecodeUint[uint16](16)),
+		spec.Bind(2, "VendorId", true, &v.VendorId, spec.DecodeUint[datatype.VendorID](16)),
 		spec.Bind(3, "Icac", true, &v.Icac, spec.DecodeBytesIn(0, 400)),
 	)
 }
@@ -422,29 +423,29 @@ var DatastoreAdministratorInformationEntryStructDef = &spec.Struct{Name: "Datast
 
 // DatastoreBindingTargetStruct is the DatastoreBindingTargetStruct struct.
 type DatastoreBindingTargetStruct struct {
-	Node     *uint64 // 1: node-id, Endpoint
-	Group    *uint16 // 2: group-id, !Endpoint, min 1
-	Endpoint *uint16 // 3: endpoint-no, !Group
-	Cluster  *uint32 // 4: cluster-id, O
+	Node     *datatype.NodeID         // 1: node-id, Endpoint
+	Group    *datatype.GroupID        // 2: group-id, !Endpoint, min 1
+	Endpoint *datatype.EndpointNumber // 3: endpoint-no, !Group
+	Cluster  *datatype.ClusterID      // 4: cluster-id, O
 }
 
 // EncodeTLV implements spec.Encodable.
 func (v DatastoreBindingTargetStruct) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 	enc.StartStruct(tag)
-	spec.PutOptional(enc, tlv.ContextTag(1), v.Node, spec.PutUint[uint64])
-	spec.PutOptional(enc, tlv.ContextTag(2), v.Group, spec.PutUint[uint16])
-	spec.PutOptional(enc, tlv.ContextTag(3), v.Endpoint, spec.PutUint[uint16])
-	spec.PutOptional(enc, tlv.ContextTag(4), v.Cluster, spec.PutUint[uint32])
+	spec.PutOptional(enc, tlv.ContextTag(1), v.Node, spec.PutUint[datatype.NodeID])
+	spec.PutOptional(enc, tlv.ContextTag(2), v.Group, spec.PutUint[datatype.GroupID])
+	spec.PutOptional(enc, tlv.ContextTag(3), v.Endpoint, spec.PutUint[datatype.EndpointNumber])
+	spec.PutOptional(enc, tlv.ContextTag(4), v.Cluster, spec.PutUint[datatype.ClusterID])
 	_ = enc.EndContainer()
 }
 
 // DecodeTLV decodes the structure n into v.
 func (v *DatastoreBindingTargetStruct) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "DatastoreBindingTargetStruct",
-		spec.Bind(1, "Node", false, &v.Node, spec.DecodeOptional(spec.DecodeUint[uint64](64))),
-		spec.Bind(2, "Group", false, &v.Group, spec.DecodeOptional(spec.DecodeUintIn[uint16](16, 1, 65535))),
-		spec.Bind(3, "Endpoint", false, &v.Endpoint, spec.DecodeOptional(spec.DecodeUint[uint16](16))),
-		spec.Bind(4, "Cluster", false, &v.Cluster, spec.DecodeOptional(spec.DecodeUint[uint32](32))),
+		spec.Bind(1, "Node", false, &v.Node, spec.DecodeOptional(spec.DecodeUint[datatype.NodeID](64))),
+		spec.Bind(2, "Group", false, &v.Group, spec.DecodeOptional(spec.DecodeUintIn[datatype.GroupID](16, 1, 65535))),
+		spec.Bind(3, "Endpoint", false, &v.Endpoint, spec.DecodeOptional(spec.DecodeUint[datatype.EndpointNumber](16))),
+		spec.Bind(4, "Cluster", false, &v.Cluster, spec.DecodeOptional(spec.DecodeUint[datatype.ClusterID](32))),
 	)
 }
 
@@ -453,28 +454,28 @@ func (v *DatastoreBindingTargetStruct) DecodeTLV(n spec.Node) error {
 // copy does not reach v. A field of type any is copied as it is.
 func (v DatastoreBindingTargetStruct) Clone() DatastoreBindingTargetStruct {
 	c := v
-	c.Node = func(p *uint64) *uint64 {
+	c.Node = func(p *datatype.NodeID) *datatype.NodeID {
 		if p == nil {
 			return nil
 		}
 		x := *p
 		return &x
 	}(v.Node)
-	c.Group = func(p *uint16) *uint16 {
+	c.Group = func(p *datatype.GroupID) *datatype.GroupID {
 		if p == nil {
 			return nil
 		}
 		x := *p
 		return &x
 	}(v.Group)
-	c.Endpoint = func(p *uint16) *uint16 {
+	c.Endpoint = func(p *datatype.EndpointNumber) *datatype.EndpointNumber {
 		if p == nil {
 			return nil
 		}
 		x := *p
 		return &x
 	}(v.Endpoint)
-	c.Cluster = func(p *uint32) *uint32 {
+	c.Cluster = func(p *datatype.ClusterID) *datatype.ClusterID {
 		if p == nil {
 			return nil
 		}
@@ -494,8 +495,8 @@ var DatastoreBindingTargetStructDef = &spec.Struct{Name: "DatastoreBindingTarget
 
 // DatastoreEndpointBindingEntryStruct is the DatastoreEndpointBindingEntryStruct struct.
 type DatastoreEndpointBindingEntryStruct struct {
-	NodeId      uint64                       // 0: node-id, M
-	EndpointId  uint16                       // 1: endpoint-no, M
+	NodeId      datatype.NodeID              // 0: node-id, M
+	EndpointId  datatype.EndpointNumber      // 1: endpoint-no, M
 	ListId      uint16                       // 2: uint16, M
 	Binding     DatastoreBindingTargetStruct // 3: DatastoreBindingTargetStruct, M
 	StatusEntry DatastoreStatusEntryStruct   // 4: DatastoreStatusEntryStruct, M
@@ -504,8 +505,8 @@ type DatastoreEndpointBindingEntryStruct struct {
 // EncodeTLV implements spec.Encodable.
 func (v DatastoreEndpointBindingEntryStruct) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 	enc.StartStruct(tag)
-	spec.PutUint[uint64](enc, tlv.ContextTag(0), v.NodeId)
-	spec.PutUint[uint16](enc, tlv.ContextTag(1), v.EndpointId)
+	spec.PutUint[datatype.NodeID](enc, tlv.ContextTag(0), v.NodeId)
+	spec.PutUint[datatype.EndpointNumber](enc, tlv.ContextTag(1), v.EndpointId)
 	spec.PutUint[uint16](enc, tlv.ContextTag(2), v.ListId)
 	spec.PutStruct[DatastoreBindingTargetStruct](enc, tlv.ContextTag(3), v.Binding)
 	spec.PutStruct[DatastoreStatusEntryStruct](enc, tlv.ContextTag(4), v.StatusEntry)
@@ -515,8 +516,8 @@ func (v DatastoreEndpointBindingEntryStruct) EncodeTLV(enc *tlv.Encoder, tag tlv
 // DecodeTLV decodes the structure n into v.
 func (v *DatastoreEndpointBindingEntryStruct) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "DatastoreEndpointBindingEntryStruct",
-		spec.Bind(0, "NodeId", true, &v.NodeId, spec.DecodeUint[uint64](64)),
-		spec.Bind(1, "EndpointId", true, &v.EndpointId, spec.DecodeUint[uint16](16)),
+		spec.Bind(0, "NodeId", true, &v.NodeId, spec.DecodeUint[datatype.NodeID](64)),
+		spec.Bind(1, "EndpointId", true, &v.EndpointId, spec.DecodeUint[datatype.EndpointNumber](16)),
 		spec.Bind(2, "ListId", true, &v.ListId, spec.DecodeUint[uint16](16)),
 		spec.Bind(3, "Binding", true, &v.Binding, spec.DecodeStruct[DatastoreBindingTargetStruct]),
 		spec.Bind(4, "StatusEntry", true, &v.StatusEntry, spec.DecodeStruct[DatastoreStatusEntryStruct]),
@@ -543,16 +544,16 @@ var DatastoreEndpointBindingEntryStructDef = &spec.Struct{Name: "DatastoreEndpoi
 
 // DatastoreEndpointEntryStruct is the DatastoreEndpointEntryStruct struct.
 type DatastoreEndpointEntryStruct struct {
-	EndpointId   uint16 // 0: endpoint-no, M
-	NodeId       uint64 // 1: node-id, M
-	FriendlyName string // 2: string, M, max 32
+	EndpointId   datatype.EndpointNumber // 0: endpoint-no, M
+	NodeId       datatype.NodeID         // 1: node-id, M
+	FriendlyName string                  // 2: string, M, max 32
 }
 
 // EncodeTLV implements spec.Encodable.
 func (v DatastoreEndpointEntryStruct) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 	enc.StartStruct(tag)
-	spec.PutUint[uint16](enc, tlv.ContextTag(0), v.EndpointId)
-	spec.PutUint[uint64](enc, tlv.ContextTag(1), v.NodeId)
+	spec.PutUint[datatype.EndpointNumber](enc, tlv.ContextTag(0), v.EndpointId)
+	spec.PutUint[datatype.NodeID](enc, tlv.ContextTag(1), v.NodeId)
 	spec.PutString(enc, tlv.ContextTag(2), v.FriendlyName)
 	_ = enc.EndContainer()
 }
@@ -560,8 +561,8 @@ func (v DatastoreEndpointEntryStruct) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 // DecodeTLV decodes the structure n into v.
 func (v *DatastoreEndpointEntryStruct) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "DatastoreEndpointEntryStruct",
-		spec.Bind(0, "EndpointId", true, &v.EndpointId, spec.DecodeUint[uint16](16)),
-		spec.Bind(1, "NodeId", true, &v.NodeId, spec.DecodeUint[uint64](64)),
+		spec.Bind(0, "EndpointId", true, &v.EndpointId, spec.DecodeUint[datatype.EndpointNumber](16)),
+		spec.Bind(1, "NodeId", true, &v.NodeId, spec.DecodeUint[datatype.NodeID](64)),
 		spec.Bind(2, "FriendlyName", true, &v.FriendlyName, spec.DecodeStringIn(0, 32)),
 	)
 }
@@ -575,18 +576,18 @@ var DatastoreEndpointEntryStructDef = &spec.Struct{Name: "DatastoreEndpointEntry
 
 // DatastoreEndpointGroupIDEntryStruct is the DatastoreEndpointGroupIDEntryStruct struct.
 type DatastoreEndpointGroupIDEntryStruct struct {
-	NodeId      uint64                     // 0: node-id, M
-	EndpointId  uint16                     // 1: endpoint-no, M
-	GroupId     uint16                     // 2: group-id, M
+	NodeId      datatype.NodeID            // 0: node-id, M
+	EndpointId  datatype.EndpointNumber    // 1: endpoint-no, M
+	GroupId     datatype.GroupID           // 2: group-id, M
 	StatusEntry DatastoreStatusEntryStruct // 3: DatastoreStatusEntryStruct, M
 }
 
 // EncodeTLV implements spec.Encodable.
 func (v DatastoreEndpointGroupIDEntryStruct) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 	enc.StartStruct(tag)
-	spec.PutUint[uint64](enc, tlv.ContextTag(0), v.NodeId)
-	spec.PutUint[uint16](enc, tlv.ContextTag(1), v.EndpointId)
-	spec.PutUint[uint16](enc, tlv.ContextTag(2), v.GroupId)
+	spec.PutUint[datatype.NodeID](enc, tlv.ContextTag(0), v.NodeId)
+	spec.PutUint[datatype.EndpointNumber](enc, tlv.ContextTag(1), v.EndpointId)
+	spec.PutUint[datatype.GroupID](enc, tlv.ContextTag(2), v.GroupId)
 	spec.PutStruct[DatastoreStatusEntryStruct](enc, tlv.ContextTag(3), v.StatusEntry)
 	_ = enc.EndContainer()
 }
@@ -594,9 +595,9 @@ func (v DatastoreEndpointGroupIDEntryStruct) EncodeTLV(enc *tlv.Encoder, tag tlv
 // DecodeTLV decodes the structure n into v.
 func (v *DatastoreEndpointGroupIDEntryStruct) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "DatastoreEndpointGroupIDEntryStruct",
-		spec.Bind(0, "NodeId", true, &v.NodeId, spec.DecodeUint[uint64](64)),
-		spec.Bind(1, "EndpointId", true, &v.EndpointId, spec.DecodeUint[uint16](16)),
-		spec.Bind(2, "GroupId", true, &v.GroupId, spec.DecodeUint[uint16](16)),
+		spec.Bind(0, "NodeId", true, &v.NodeId, spec.DecodeUint[datatype.NodeID](64)),
+		spec.Bind(1, "EndpointId", true, &v.EndpointId, spec.DecodeUint[datatype.EndpointNumber](16)),
+		spec.Bind(2, "GroupId", true, &v.GroupId, spec.DecodeUint[datatype.GroupID](16)),
 		spec.Bind(3, "StatusEntry", true, &v.StatusEntry, spec.DecodeStruct[DatastoreStatusEntryStruct]),
 	)
 }
@@ -778,7 +779,7 @@ var DatastoreGroupKeySetStructDef = &spec.Struct{Name: "DatastoreGroupKeySetStru
 
 // DatastoreNodeInformationEntryStruct is the DatastoreNodeInformationEntryStruct struct.
 type DatastoreNodeInformationEntryStruct struct {
-	NodeId                   uint64                     // 0: node-id, M
+	NodeId                   datatype.NodeID            // 0: node-id, M
 	FriendlyName             string                     // 1: string, M, max 32
 	CommissioningStatusEntry DatastoreStatusEntryStruct // 2: DatastoreStatusEntryStruct, M
 }
@@ -786,7 +787,7 @@ type DatastoreNodeInformationEntryStruct struct {
 // EncodeTLV implements spec.Encodable.
 func (v DatastoreNodeInformationEntryStruct) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 	enc.StartStruct(tag)
-	spec.PutUint[uint64](enc, tlv.ContextTag(0), v.NodeId)
+	spec.PutUint[datatype.NodeID](enc, tlv.ContextTag(0), v.NodeId)
 	spec.PutString(enc, tlv.ContextTag(1), v.FriendlyName)
 	spec.PutStruct[DatastoreStatusEntryStruct](enc, tlv.ContextTag(2), v.CommissioningStatusEntry)
 	_ = enc.EndContainer()
@@ -795,7 +796,7 @@ func (v DatastoreNodeInformationEntryStruct) EncodeTLV(enc *tlv.Encoder, tag tlv
 // DecodeTLV decodes the structure n into v.
 func (v *DatastoreNodeInformationEntryStruct) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "DatastoreNodeInformationEntryStruct",
-		spec.Bind(0, "NodeId", true, &v.NodeId, spec.DecodeUint[uint64](64)),
+		spec.Bind(0, "NodeId", true, &v.NodeId, spec.DecodeUint[datatype.NodeID](64)),
 		spec.Bind(1, "FriendlyName", true, &v.FriendlyName, spec.DecodeStringIn(0, 32)),
 		spec.Bind(2, "CommissioningStatusEntry", true, &v.CommissioningStatusEntry, spec.DecodeStruct[DatastoreStatusEntryStruct]),
 	)
@@ -810,7 +811,7 @@ var DatastoreNodeInformationEntryStructDef = &spec.Struct{Name: "DatastoreNodeIn
 
 // DatastoreNodeKeySetEntryStruct is the DatastoreNodeKeySetEntryStruct struct.
 type DatastoreNodeKeySetEntryStruct struct {
-	NodeId        uint64                     // 0: node-id, M
+	NodeId        datatype.NodeID            // 0: node-id, M
 	GroupKeySetId uint16                     // 1: uint16, M
 	StatusEntry   DatastoreStatusEntryStruct // 2: DatastoreStatusEntryStruct, M
 }
@@ -818,7 +819,7 @@ type DatastoreNodeKeySetEntryStruct struct {
 // EncodeTLV implements spec.Encodable.
 func (v DatastoreNodeKeySetEntryStruct) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 	enc.StartStruct(tag)
-	spec.PutUint[uint64](enc, tlv.ContextTag(0), v.NodeId)
+	spec.PutUint[datatype.NodeID](enc, tlv.ContextTag(0), v.NodeId)
 	spec.PutUint[uint16](enc, tlv.ContextTag(1), v.GroupKeySetId)
 	spec.PutStruct[DatastoreStatusEntryStruct](enc, tlv.ContextTag(2), v.StatusEntry)
 	_ = enc.EndContainer()
@@ -827,7 +828,7 @@ func (v DatastoreNodeKeySetEntryStruct) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag)
 // DecodeTLV decodes the structure n into v.
 func (v *DatastoreNodeKeySetEntryStruct) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "DatastoreNodeKeySetEntryStruct",
-		spec.Bind(0, "NodeId", true, &v.NodeId, spec.DecodeUint[uint64](64)),
+		spec.Bind(0, "NodeId", true, &v.NodeId, spec.DecodeUint[datatype.NodeID](64)),
 		spec.Bind(1, "GroupKeySetId", true, &v.GroupKeySetId, spec.DecodeUint[uint16](16)),
 		spec.Bind(2, "StatusEntry", true, &v.StatusEntry, spec.DecodeStruct[DatastoreStatusEntryStruct]),
 	)
@@ -917,7 +918,7 @@ func (v *RemoveKeySetRequest) DecodeTLV(n spec.Node) error {
 
 // AddGroupRequest is the AddGroup command payload.
 type AddGroupRequest struct {
-	GroupId         uint16                                   // 0: group-id, M
+	GroupId         datatype.GroupID                         // 0: group-id, M
 	FriendlyName    string                                   // 1: string, M, max 32
 	GroupKeySetId   spec.Nullable[uint16]                    // 2: uint16, M, 1 to 65534, X
 	GroupCat        spec.Nullable[uint16]                    // 3: uint16, M, desc, X
@@ -928,7 +929,7 @@ type AddGroupRequest struct {
 // EncodeTLV implements spec.Encodable.
 func (v AddGroupRequest) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 	enc.StartStruct(tag)
-	spec.PutUint[uint16](enc, tlv.ContextTag(0), v.GroupId)
+	spec.PutUint[datatype.GroupID](enc, tlv.ContextTag(0), v.GroupId)
 	spec.PutString(enc, tlv.ContextTag(1), v.FriendlyName)
 	spec.PutNullable(spec.PutUint[uint16])(enc, tlv.ContextTag(2), v.GroupKeySetId)
 	spec.PutNullable(spec.PutUint[uint16])(enc, tlv.ContextTag(3), v.GroupCat)
@@ -940,7 +941,7 @@ func (v AddGroupRequest) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 // DecodeTLV decodes the structure n into v.
 func (v *AddGroupRequest) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "AddGroup",
-		spec.Bind(0, "GroupId", true, &v.GroupId, spec.DecodeUint[uint16](16)),
+		spec.Bind(0, "GroupId", true, &v.GroupId, spec.DecodeUint[datatype.GroupID](16)),
 		spec.Bind(1, "FriendlyName", true, &v.FriendlyName, spec.DecodeStringIn(0, 32)),
 		spec.Bind(2, "GroupKeySetId", true, &v.GroupKeySetId, spec.DecodeNullable(spec.DecodeUintIn[uint16](16, 1, 65534))),
 		spec.Bind(3, "GroupCat", true, &v.GroupCat, spec.DecodeNullable(spec.DecodeUint[uint16](16))),
@@ -951,7 +952,7 @@ func (v *AddGroupRequest) DecodeTLV(n spec.Node) error {
 
 // UpdateGroupRequest is the UpdateGroup command payload.
 type UpdateGroupRequest struct {
-	GroupId         uint16                                                  // 0: group-id, M
+	GroupId         datatype.GroupID                                        // 0: group-id, M
 	FriendlyName    spec.Nullable[string]                                   // 1: string, M, max 32, X
 	GroupKeySetId   spec.Nullable[uint16]                                   // 2: uint16, M, 1 to 65535, X
 	GroupCat        spec.Nullable[uint16]                                   // 3: uint16, M, desc, X
@@ -962,7 +963,7 @@ type UpdateGroupRequest struct {
 // EncodeTLV implements spec.Encodable.
 func (v UpdateGroupRequest) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 	enc.StartStruct(tag)
-	spec.PutUint[uint16](enc, tlv.ContextTag(0), v.GroupId)
+	spec.PutUint[datatype.GroupID](enc, tlv.ContextTag(0), v.GroupId)
 	spec.PutNullable(spec.PutString)(enc, tlv.ContextTag(1), v.FriendlyName)
 	spec.PutNullable(spec.PutUint[uint16])(enc, tlv.ContextTag(2), v.GroupKeySetId)
 	spec.PutNullable(spec.PutUint[uint16])(enc, tlv.ContextTag(3), v.GroupCat)
@@ -974,7 +975,7 @@ func (v UpdateGroupRequest) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 // DecodeTLV decodes the structure n into v.
 func (v *UpdateGroupRequest) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "UpdateGroup",
-		spec.Bind(0, "GroupId", true, &v.GroupId, spec.DecodeUint[uint16](16)),
+		spec.Bind(0, "GroupId", true, &v.GroupId, spec.DecodeUint[datatype.GroupID](16)),
 		spec.Bind(1, "FriendlyName", true, &v.FriendlyName, spec.DecodeNullable(spec.DecodeStringIn(0, 32))),
 		spec.Bind(2, "GroupKeySetId", true, &v.GroupKeySetId, spec.DecodeNullable(spec.DecodeUintIn[uint16](16, 1, 65535))),
 		spec.Bind(3, "GroupCat", true, &v.GroupCat, spec.DecodeNullable(spec.DecodeUint[uint16](16))),
@@ -985,37 +986,37 @@ func (v *UpdateGroupRequest) DecodeTLV(n spec.Node) error {
 
 // RemoveGroupRequest is the RemoveGroup command payload.
 type RemoveGroupRequest struct {
-	GroupId uint16 // 0: group-id, M
+	GroupId datatype.GroupID // 0: group-id, M
 }
 
 // EncodeTLV implements spec.Encodable.
 func (v RemoveGroupRequest) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 	enc.StartStruct(tag)
-	spec.PutUint[uint16](enc, tlv.ContextTag(0), v.GroupId)
+	spec.PutUint[datatype.GroupID](enc, tlv.ContextTag(0), v.GroupId)
 	_ = enc.EndContainer()
 }
 
 // DecodeTLV decodes the structure n into v.
 func (v *RemoveGroupRequest) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "RemoveGroup",
-		spec.Bind(0, "GroupId", true, &v.GroupId, spec.DecodeUint[uint16](16)),
+		spec.Bind(0, "GroupId", true, &v.GroupId, spec.DecodeUint[datatype.GroupID](16)),
 	)
 }
 
 // AddAdminRequest is the AddAdmin command payload.
 type AddAdminRequest struct {
-	NodeId       uint64 // 0: node-id, M
-	FriendlyName string // 1: string, M, max 32
-	VendorId     uint16 // 2: vendor-id, M
-	Icac         []byte // 3: octstr, M, max 400
+	NodeId       datatype.NodeID   // 0: node-id, M
+	FriendlyName string            // 1: string, M, max 32
+	VendorId     datatype.VendorID // 2: vendor-id, M
+	Icac         []byte            // 3: octstr, M, max 400
 }
 
 // EncodeTLV implements spec.Encodable.
 func (v AddAdminRequest) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 	enc.StartStruct(tag)
-	spec.PutUint[uint64](enc, tlv.ContextTag(0), v.NodeId)
+	spec.PutUint[datatype.NodeID](enc, tlv.ContextTag(0), v.NodeId)
 	spec.PutString(enc, tlv.ContextTag(1), v.FriendlyName)
-	spec.PutUint[uint16](enc, tlv.ContextTag(2), v.VendorId)
+	spec.PutUint[datatype.VendorID](enc, tlv.ContextTag(2), v.VendorId)
 	spec.PutBytes(enc, tlv.ContextTag(3), v.Icac)
 	_ = enc.EndContainer()
 }
@@ -1023,9 +1024,9 @@ func (v AddAdminRequest) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 // DecodeTLV decodes the structure n into v.
 func (v *AddAdminRequest) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "AddAdmin",
-		spec.Bind(0, "NodeId", true, &v.NodeId, spec.DecodeUint[uint64](64)),
+		spec.Bind(0, "NodeId", true, &v.NodeId, spec.DecodeUint[datatype.NodeID](64)),
 		spec.Bind(1, "FriendlyName", true, &v.FriendlyName, spec.DecodeStringIn(0, 32)),
-		spec.Bind(2, "VendorId", true, &v.VendorId, spec.DecodeUint[uint16](16)),
+		spec.Bind(2, "VendorId", true, &v.VendorId, spec.DecodeUint[datatype.VendorID](16)),
 		spec.Bind(3, "Icac", true, &v.Icac, spec.DecodeBytesIn(0, 400)),
 	)
 }
@@ -1048,15 +1049,15 @@ func (v AddAdminRequest) Clone() AddAdminRequest {
 
 // UpdateAdminRequest is the UpdateAdmin command payload.
 type UpdateAdminRequest struct {
-	NodeId       uint64  // 0: node-id, M
-	FriendlyName *string // 1: string, O, max 32
-	Icac         *[]byte // 2: octstr, O, max 400
+	NodeId       datatype.NodeID // 0: node-id, M
+	FriendlyName *string         // 1: string, O, max 32
+	Icac         *[]byte         // 2: octstr, O, max 400
 }
 
 // EncodeTLV implements spec.Encodable.
 func (v UpdateAdminRequest) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 	enc.StartStruct(tag)
-	spec.PutUint[uint64](enc, tlv.ContextTag(0), v.NodeId)
+	spec.PutUint[datatype.NodeID](enc, tlv.ContextTag(0), v.NodeId)
 	spec.PutOptional(enc, tlv.ContextTag(1), v.FriendlyName, spec.PutString)
 	spec.PutOptional(enc, tlv.ContextTag(2), v.Icac, spec.PutBytes)
 	_ = enc.EndContainer()
@@ -1065,7 +1066,7 @@ func (v UpdateAdminRequest) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 // DecodeTLV decodes the structure n into v.
 func (v *UpdateAdminRequest) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "UpdateAdmin",
-		spec.Bind(0, "NodeId", true, &v.NodeId, spec.DecodeUint[uint64](64)),
+		spec.Bind(0, "NodeId", true, &v.NodeId, spec.DecodeUint[datatype.NodeID](64)),
 		spec.Bind(1, "FriendlyName", false, &v.FriendlyName, spec.DecodeOptional(spec.DecodeStringIn(0, 32))),
 		spec.Bind(2, "Icac", false, &v.Icac, spec.DecodeOptional(spec.DecodeBytesIn(0, 400))),
 	)
@@ -1102,33 +1103,33 @@ func (v UpdateAdminRequest) Clone() UpdateAdminRequest {
 
 // RemoveAdminRequest is the RemoveAdmin command payload.
 type RemoveAdminRequest struct {
-	NodeId uint64 // 0: node-id, M
+	NodeId datatype.NodeID // 0: node-id, M
 }
 
 // EncodeTLV implements spec.Encodable.
 func (v RemoveAdminRequest) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 	enc.StartStruct(tag)
-	spec.PutUint[uint64](enc, tlv.ContextTag(0), v.NodeId)
+	spec.PutUint[datatype.NodeID](enc, tlv.ContextTag(0), v.NodeId)
 	_ = enc.EndContainer()
 }
 
 // DecodeTLV decodes the structure n into v.
 func (v *RemoveAdminRequest) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "RemoveAdmin",
-		spec.Bind(0, "NodeId", true, &v.NodeId, spec.DecodeUint[uint64](64)),
+		spec.Bind(0, "NodeId", true, &v.NodeId, spec.DecodeUint[datatype.NodeID](64)),
 	)
 }
 
 // AddPendingNodeRequest is the AddPendingNode command payload.
 type AddPendingNodeRequest struct {
-	NodeId       uint64 // 0: node-id, M
-	FriendlyName string // 1: string, M, max 32
+	NodeId       datatype.NodeID // 0: node-id, M
+	FriendlyName string          // 1: string, M, max 32
 }
 
 // EncodeTLV implements spec.Encodable.
 func (v AddPendingNodeRequest) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 	enc.StartStruct(tag)
-	spec.PutUint[uint64](enc, tlv.ContextTag(0), v.NodeId)
+	spec.PutUint[datatype.NodeID](enc, tlv.ContextTag(0), v.NodeId)
 	spec.PutString(enc, tlv.ContextTag(1), v.FriendlyName)
 	_ = enc.EndContainer()
 }
@@ -1136,40 +1137,40 @@ func (v AddPendingNodeRequest) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 // DecodeTLV decodes the structure n into v.
 func (v *AddPendingNodeRequest) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "AddPendingNode",
-		spec.Bind(0, "NodeId", true, &v.NodeId, spec.DecodeUint[uint64](64)),
+		spec.Bind(0, "NodeId", true, &v.NodeId, spec.DecodeUint[datatype.NodeID](64)),
 		spec.Bind(1, "FriendlyName", true, &v.FriendlyName, spec.DecodeStringIn(0, 32)),
 	)
 }
 
 // RefreshNodeRequest is the RefreshNode command payload.
 type RefreshNodeRequest struct {
-	NodeId uint64 // 0: node-id, M
+	NodeId datatype.NodeID // 0: node-id, M
 }
 
 // EncodeTLV implements spec.Encodable.
 func (v RefreshNodeRequest) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 	enc.StartStruct(tag)
-	spec.PutUint[uint64](enc, tlv.ContextTag(0), v.NodeId)
+	spec.PutUint[datatype.NodeID](enc, tlv.ContextTag(0), v.NodeId)
 	_ = enc.EndContainer()
 }
 
 // DecodeTLV decodes the structure n into v.
 func (v *RefreshNodeRequest) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "RefreshNode",
-		spec.Bind(0, "NodeId", true, &v.NodeId, spec.DecodeUint[uint64](64)),
+		spec.Bind(0, "NodeId", true, &v.NodeId, spec.DecodeUint[datatype.NodeID](64)),
 	)
 }
 
 // UpdateNodeRequest is the UpdateNode command payload.
 type UpdateNodeRequest struct {
-	NodeId       uint64 // 0: node-id, M
-	FriendlyName string // 1: string, M, max 32
+	NodeId       datatype.NodeID // 0: node-id, M
+	FriendlyName string          // 1: string, M, max 32
 }
 
 // EncodeTLV implements spec.Encodable.
 func (v UpdateNodeRequest) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 	enc.StartStruct(tag)
-	spec.PutUint[uint64](enc, tlv.ContextTag(0), v.NodeId)
+	spec.PutUint[datatype.NodeID](enc, tlv.ContextTag(0), v.NodeId)
 	spec.PutString(enc, tlv.ContextTag(1), v.FriendlyName)
 	_ = enc.EndContainer()
 }
@@ -1177,42 +1178,42 @@ func (v UpdateNodeRequest) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 // DecodeTLV decodes the structure n into v.
 func (v *UpdateNodeRequest) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "UpdateNode",
-		spec.Bind(0, "NodeId", true, &v.NodeId, spec.DecodeUint[uint64](64)),
+		spec.Bind(0, "NodeId", true, &v.NodeId, spec.DecodeUint[datatype.NodeID](64)),
 		spec.Bind(1, "FriendlyName", true, &v.FriendlyName, spec.DecodeStringIn(0, 32)),
 	)
 }
 
 // RemoveNodeRequest is the RemoveNode command payload.
 type RemoveNodeRequest struct {
-	NodeId uint64 // 0: node-id, M
+	NodeId datatype.NodeID // 0: node-id, M
 }
 
 // EncodeTLV implements spec.Encodable.
 func (v RemoveNodeRequest) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 	enc.StartStruct(tag)
-	spec.PutUint[uint64](enc, tlv.ContextTag(0), v.NodeId)
+	spec.PutUint[datatype.NodeID](enc, tlv.ContextTag(0), v.NodeId)
 	_ = enc.EndContainer()
 }
 
 // DecodeTLV decodes the structure n into v.
 func (v *RemoveNodeRequest) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "RemoveNode",
-		spec.Bind(0, "NodeId", true, &v.NodeId, spec.DecodeUint[uint64](64)),
+		spec.Bind(0, "NodeId", true, &v.NodeId, spec.DecodeUint[datatype.NodeID](64)),
 	)
 }
 
 // UpdateEndpointForNodeRequest is the UpdateEndpointForNode command payload.
 type UpdateEndpointForNodeRequest struct {
-	EndpointId   uint16 // 0: endpoint-no, M
-	NodeId       uint64 // 1: node-id, M
-	FriendlyName string // 2: string, M, max 32
+	EndpointId   datatype.EndpointNumber // 0: endpoint-no, M
+	NodeId       datatype.NodeID         // 1: node-id, M
+	FriendlyName string                  // 2: string, M, max 32
 }
 
 // EncodeTLV implements spec.Encodable.
 func (v UpdateEndpointForNodeRequest) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 	enc.StartStruct(tag)
-	spec.PutUint[uint16](enc, tlv.ContextTag(0), v.EndpointId)
-	spec.PutUint[uint64](enc, tlv.ContextTag(1), v.NodeId)
+	spec.PutUint[datatype.EndpointNumber](enc, tlv.ContextTag(0), v.EndpointId)
+	spec.PutUint[datatype.NodeID](enc, tlv.ContextTag(1), v.NodeId)
 	spec.PutString(enc, tlv.ContextTag(2), v.FriendlyName)
 	_ = enc.EndContainer()
 }
@@ -1220,74 +1221,74 @@ func (v UpdateEndpointForNodeRequest) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 // DecodeTLV decodes the structure n into v.
 func (v *UpdateEndpointForNodeRequest) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "UpdateEndpointForNode",
-		spec.Bind(0, "EndpointId", true, &v.EndpointId, spec.DecodeUint[uint16](16)),
-		spec.Bind(1, "NodeId", true, &v.NodeId, spec.DecodeUint[uint64](64)),
+		spec.Bind(0, "EndpointId", true, &v.EndpointId, spec.DecodeUint[datatype.EndpointNumber](16)),
+		spec.Bind(1, "NodeId", true, &v.NodeId, spec.DecodeUint[datatype.NodeID](64)),
 		spec.Bind(2, "FriendlyName", true, &v.FriendlyName, spec.DecodeStringIn(0, 32)),
 	)
 }
 
 // AddGroupIdToEndpointForNodeRequest is the AddGroupIdToEndpointForNode command payload.
 type AddGroupIdToEndpointForNodeRequest struct {
-	NodeId     uint64 // 0: node-id, M
-	EndpointId uint16 // 1: endpoint-no, M
-	GroupId    uint16 // 2: group-id, M
+	NodeId     datatype.NodeID         // 0: node-id, M
+	EndpointId datatype.EndpointNumber // 1: endpoint-no, M
+	GroupId    datatype.GroupID        // 2: group-id, M
 }
 
 // EncodeTLV implements spec.Encodable.
 func (v AddGroupIdToEndpointForNodeRequest) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 	enc.StartStruct(tag)
-	spec.PutUint[uint64](enc, tlv.ContextTag(0), v.NodeId)
-	spec.PutUint[uint16](enc, tlv.ContextTag(1), v.EndpointId)
-	spec.PutUint[uint16](enc, tlv.ContextTag(2), v.GroupId)
+	spec.PutUint[datatype.NodeID](enc, tlv.ContextTag(0), v.NodeId)
+	spec.PutUint[datatype.EndpointNumber](enc, tlv.ContextTag(1), v.EndpointId)
+	spec.PutUint[datatype.GroupID](enc, tlv.ContextTag(2), v.GroupId)
 	_ = enc.EndContainer()
 }
 
 // DecodeTLV decodes the structure n into v.
 func (v *AddGroupIdToEndpointForNodeRequest) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "AddGroupIdToEndpointForNode",
-		spec.Bind(0, "NodeId", true, &v.NodeId, spec.DecodeUint[uint64](64)),
-		spec.Bind(1, "EndpointId", true, &v.EndpointId, spec.DecodeUint[uint16](16)),
-		spec.Bind(2, "GroupId", true, &v.GroupId, spec.DecodeUint[uint16](16)),
+		spec.Bind(0, "NodeId", true, &v.NodeId, spec.DecodeUint[datatype.NodeID](64)),
+		spec.Bind(1, "EndpointId", true, &v.EndpointId, spec.DecodeUint[datatype.EndpointNumber](16)),
+		spec.Bind(2, "GroupId", true, &v.GroupId, spec.DecodeUint[datatype.GroupID](16)),
 	)
 }
 
 // RemoveGroupIdFromEndpointForNodeRequest is the RemoveGroupIdFromEndpointForNode command payload.
 type RemoveGroupIdFromEndpointForNodeRequest struct {
-	NodeId     uint64 // 0: node-id, M
-	EndpointId uint16 // 1: endpoint-no, M
-	GroupId    uint16 // 2: group-id, M
+	NodeId     datatype.NodeID         // 0: node-id, M
+	EndpointId datatype.EndpointNumber // 1: endpoint-no, M
+	GroupId    datatype.GroupID        // 2: group-id, M
 }
 
 // EncodeTLV implements spec.Encodable.
 func (v RemoveGroupIdFromEndpointForNodeRequest) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 	enc.StartStruct(tag)
-	spec.PutUint[uint64](enc, tlv.ContextTag(0), v.NodeId)
-	spec.PutUint[uint16](enc, tlv.ContextTag(1), v.EndpointId)
-	spec.PutUint[uint16](enc, tlv.ContextTag(2), v.GroupId)
+	spec.PutUint[datatype.NodeID](enc, tlv.ContextTag(0), v.NodeId)
+	spec.PutUint[datatype.EndpointNumber](enc, tlv.ContextTag(1), v.EndpointId)
+	spec.PutUint[datatype.GroupID](enc, tlv.ContextTag(2), v.GroupId)
 	_ = enc.EndContainer()
 }
 
 // DecodeTLV decodes the structure n into v.
 func (v *RemoveGroupIdFromEndpointForNodeRequest) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "RemoveGroupIdFromEndpointForNode",
-		spec.Bind(0, "NodeId", true, &v.NodeId, spec.DecodeUint[uint64](64)),
-		spec.Bind(1, "EndpointId", true, &v.EndpointId, spec.DecodeUint[uint16](16)),
-		spec.Bind(2, "GroupId", true, &v.GroupId, spec.DecodeUint[uint16](16)),
+		spec.Bind(0, "NodeId", true, &v.NodeId, spec.DecodeUint[datatype.NodeID](64)),
+		spec.Bind(1, "EndpointId", true, &v.EndpointId, spec.DecodeUint[datatype.EndpointNumber](16)),
+		spec.Bind(2, "GroupId", true, &v.GroupId, spec.DecodeUint[datatype.GroupID](16)),
 	)
 }
 
 // AddBindingToEndpointForNodeRequest is the AddBindingToEndpointForNode command payload.
 type AddBindingToEndpointForNodeRequest struct {
-	NodeId     uint64                       // 0: node-id, M
-	EndpointId uint16                       // 1: endpoint-no, M
+	NodeId     datatype.NodeID              // 0: node-id, M
+	EndpointId datatype.EndpointNumber      // 1: endpoint-no, M
 	Binding    DatastoreBindingTargetStruct // 2: DatastoreBindingTargetStruct, M
 }
 
 // EncodeTLV implements spec.Encodable.
 func (v AddBindingToEndpointForNodeRequest) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 	enc.StartStruct(tag)
-	spec.PutUint[uint64](enc, tlv.ContextTag(0), v.NodeId)
-	spec.PutUint[uint16](enc, tlv.ContextTag(1), v.EndpointId)
+	spec.PutUint[datatype.NodeID](enc, tlv.ContextTag(0), v.NodeId)
+	spec.PutUint[datatype.EndpointNumber](enc, tlv.ContextTag(1), v.EndpointId)
 	spec.PutStruct[DatastoreBindingTargetStruct](enc, tlv.ContextTag(2), v.Binding)
 	_ = enc.EndContainer()
 }
@@ -1295,8 +1296,8 @@ func (v AddBindingToEndpointForNodeRequest) EncodeTLV(enc *tlv.Encoder, tag tlv.
 // DecodeTLV decodes the structure n into v.
 func (v *AddBindingToEndpointForNodeRequest) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "AddBindingToEndpointForNode",
-		spec.Bind(0, "NodeId", true, &v.NodeId, spec.DecodeUint[uint64](64)),
-		spec.Bind(1, "EndpointId", true, &v.EndpointId, spec.DecodeUint[uint16](16)),
+		spec.Bind(0, "NodeId", true, &v.NodeId, spec.DecodeUint[datatype.NodeID](64)),
+		spec.Bind(1, "EndpointId", true, &v.EndpointId, spec.DecodeUint[datatype.EndpointNumber](16)),
 		spec.Bind(2, "Binding", true, &v.Binding, spec.DecodeStruct[DatastoreBindingTargetStruct]),
 	)
 }
@@ -1312,17 +1313,17 @@ func (v AddBindingToEndpointForNodeRequest) Clone() AddBindingToEndpointForNodeR
 
 // RemoveBindingFromEndpointForNodeRequest is the RemoveBindingFromEndpointForNode command payload.
 type RemoveBindingFromEndpointForNodeRequest struct {
-	ListId     uint16 // 0: uint16, M
-	EndpointId uint16 // 1: endpoint-no, M
-	NodeId     uint64 // 2: node-id, M
+	ListId     uint16                  // 0: uint16, M
+	EndpointId datatype.EndpointNumber // 1: endpoint-no, M
+	NodeId     datatype.NodeID         // 2: node-id, M
 }
 
 // EncodeTLV implements spec.Encodable.
 func (v RemoveBindingFromEndpointForNodeRequest) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 	enc.StartStruct(tag)
 	spec.PutUint[uint16](enc, tlv.ContextTag(0), v.ListId)
-	spec.PutUint[uint16](enc, tlv.ContextTag(1), v.EndpointId)
-	spec.PutUint[uint64](enc, tlv.ContextTag(2), v.NodeId)
+	spec.PutUint[datatype.EndpointNumber](enc, tlv.ContextTag(1), v.EndpointId)
+	spec.PutUint[datatype.NodeID](enc, tlv.ContextTag(2), v.NodeId)
 	_ = enc.EndContainer()
 }
 
@@ -1330,21 +1331,21 @@ func (v RemoveBindingFromEndpointForNodeRequest) EncodeTLV(enc *tlv.Encoder, tag
 func (v *RemoveBindingFromEndpointForNodeRequest) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "RemoveBindingFromEndpointForNode",
 		spec.Bind(0, "ListId", true, &v.ListId, spec.DecodeUint[uint16](16)),
-		spec.Bind(1, "EndpointId", true, &v.EndpointId, spec.DecodeUint[uint16](16)),
-		spec.Bind(2, "NodeId", true, &v.NodeId, spec.DecodeUint[uint64](64)),
+		spec.Bind(1, "EndpointId", true, &v.EndpointId, spec.DecodeUint[datatype.EndpointNumber](16)),
+		spec.Bind(2, "NodeId", true, &v.NodeId, spec.DecodeUint[datatype.NodeID](64)),
 	)
 }
 
 // AddAclToNodeRequest is the AddAclToNode command payload.
 type AddAclToNodeRequest struct {
-	NodeId   uint64                            // 0: node-id, M
+	NodeId   datatype.NodeID                   // 0: node-id, M
 	AclEntry DatastoreAccessControlEntryStruct // 1: DatastoreAccessControlEntryStruct, M
 }
 
 // EncodeTLV implements spec.Encodable.
 func (v AddAclToNodeRequest) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 	enc.StartStruct(tag)
-	spec.PutUint[uint64](enc, tlv.ContextTag(0), v.NodeId)
+	spec.PutUint[datatype.NodeID](enc, tlv.ContextTag(0), v.NodeId)
 	spec.PutStruct[DatastoreAccessControlEntryStruct](enc, tlv.ContextTag(1), v.AclEntry)
 	_ = enc.EndContainer()
 }
@@ -1352,7 +1353,7 @@ func (v AddAclToNodeRequest) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 // DecodeTLV decodes the structure n into v.
 func (v *AddAclToNodeRequest) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "AddAclToNode",
-		spec.Bind(0, "NodeId", true, &v.NodeId, spec.DecodeUint[uint64](64)),
+		spec.Bind(0, "NodeId", true, &v.NodeId, spec.DecodeUint[datatype.NodeID](64)),
 		spec.Bind(1, "AclEntry", true, &v.AclEntry, spec.DecodeStruct[DatastoreAccessControlEntryStruct]),
 	)
 }
@@ -1368,15 +1369,15 @@ func (v AddAclToNodeRequest) Clone() AddAclToNodeRequest {
 
 // RemoveAclFromNodeRequest is the RemoveAclFromNode command payload.
 type RemoveAclFromNodeRequest struct {
-	ListId uint16 // 0: uint16, M
-	NodeId uint64 // 1: node-id, M
+	ListId uint16          // 0: uint16, M
+	NodeId datatype.NodeID // 1: node-id, M
 }
 
 // EncodeTLV implements spec.Encodable.
 func (v RemoveAclFromNodeRequest) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 	enc.StartStruct(tag)
 	spec.PutUint[uint16](enc, tlv.ContextTag(0), v.ListId)
-	spec.PutUint[uint64](enc, tlv.ContextTag(1), v.NodeId)
+	spec.PutUint[datatype.NodeID](enc, tlv.ContextTag(1), v.NodeId)
 	_ = enc.EndContainer()
 }
 
@@ -1384,7 +1385,7 @@ func (v RemoveAclFromNodeRequest) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 func (v *RemoveAclFromNodeRequest) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "RemoveAclFromNode",
 		spec.Bind(0, "ListId", true, &v.ListId, spec.DecodeUint[uint16](16)),
-		spec.Bind(1, "NodeId", true, &v.NodeId, spec.DecodeUint[uint64](64)),
+		spec.Bind(1, "NodeId", true, &v.NodeId, spec.DecodeUint[datatype.NodeID](64)),
 	)
 }
 

@@ -23,6 +23,7 @@ import (
 	targetdef "thingfabric.dev/go-fabric/cluster/spec/targetnavigator"
 	woldef "thingfabric.dev/go-fabric/cluster/spec/wakeonlan"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // server is an origin audit's constructor: a fresh server per case from
@@ -49,7 +50,7 @@ func act(fn func(srv contract.ClusterServer) error) func(tb testing.TB, srv cont
 }
 
 // invokeOK invokes cmdID with fields on srv.
-func invokeOK(cmdID uint32, fields any) func(tb testing.TB, srv contract.ClusterServer) {
+func invokeOK(cmdID datatype.CommandID, fields any) func(tb testing.TB, srv contract.ClusterServer) {
 	return act(func(srv contract.ClusterServer) error {
 		_, err := srv.MatterInvoke(context.Background(), cmdID, fields)
 		return err
@@ -58,7 +59,7 @@ func invokeOK(cmdID uint32, fields any) func(tb testing.TB, srv contract.Cluster
 
 // refusedWrite is the controller-write row of a cluster without a writable
 // attribute: the write of attrID is refused and changes nothing.
-func refusedWrite(attrID uint32, value any) spectest.OriginCase {
+func refusedWrite(attrID datatype.AttributeID, value any) spectest.OriginCase {
 	return spectest.OriginCase{Name: "controller write", Act: func(tb testing.TB, srv contract.ClusterServer) {
 		tb.Helper()
 		if err := srv.MatterWrite(context.Background(), attrID, value); err == nil {
@@ -115,7 +116,7 @@ func TestChangesOrigin(t *testing.T) {
 		spectest.CheckOrigins(t, server(func() (contract.ClusterServer, error) {
 			return media.NewAppLauncher(media.AppLauncherConfig{
 				Port: &platform{app: newApp(t)}, Features: launcherdef.FeatureApplicationPlatform,
-				Attributes: []uint32{launcherdef.AttrCurrentApp}, Initial: media.AppLauncherState{CatalogList: []uint16{123}},
+				Attributes: []datatype.AttributeID{launcherdef.AttrCurrentApp}, Initial: media.AppLauncherState{CatalogList: []uint16{123}},
 			})
 		}),
 			spectest.OriginCase{Name: "host set", Want: contract.OriginHostSet, Act: act(func(srv contract.ClusterServer) error {
@@ -167,7 +168,7 @@ func TestChangesOrigin(t *testing.T) {
 		list := channels()
 		spectest.CheckOrigins(t, server(func() (contract.ClusterServer, error) {
 			return media.NewChannels(media.ChannelsConfig{
-				Port: &tuner{}, Features: channeldef.FeatureChannelList, Attributes: []uint32{channeldef.AttrCurrentChannel},
+				Port: &tuner{}, Features: channeldef.FeatureChannelList, Attributes: []datatype.AttributeID{channeldef.AttrCurrentChannel},
 				Initial: media.ChannelState{ChannelList: list, CurrentChannel: &list[0]},
 			})
 		}),
@@ -192,7 +193,7 @@ func TestChangesOrigin(t *testing.T) {
 	t.Run("WakeOnLan", func(t *testing.T) {
 		t.Parallel()
 		spectest.CheckOrigins(t, server(func() (contract.ClusterServer, error) {
-			return media.NewWakeOnLan(media.WakeOnLanConfig{Attributes: []uint32{woldef.AttrMacAddress}})
+			return media.NewWakeOnLan(media.WakeOnLanConfig{Attributes: []datatype.AttributeID{woldef.AttrMacAddress}})
 		}),
 			spectest.OriginCase{Name: "host set", Want: contract.OriginHostSet, Act: act(func(srv contract.ClusterServer) error {
 				return woldef.Wrap(srv).Set(woldef.Patch{MacAddress: &mac})
@@ -217,7 +218,7 @@ func TestChangesOrigin(t *testing.T) {
 	// reports a change.
 	for name, tc := range map[string]struct {
 		srv   func(tb testing.TB) contract.ClusterServer
-		cmdID uint32
+		cmdID datatype.CommandID
 		req   any
 	}{
 		"KeypadInput": {server(func() (contract.ClusterServer, error) {
@@ -245,7 +246,7 @@ func TestChangesOrigin(t *testing.T) {
 func newTargets(tb testing.TB) *media.TargetsServer {
 	tb.Helper()
 	srv, err := media.NewTargets(media.TargetsConfig{
-		Port: targets{}, Attributes: []uint32{targetdef.AttrCurrentTarget},
+		Port: targets{}, Attributes: []datatype.AttributeID{targetdef.AttrCurrentTarget},
 		Initial: media.TargetState{
 			TargetList:    []targetdef.TargetInfoStruct{{Identifier: 1, Name: "home"}, {Identifier: 2, Name: "settings"}},
 			CurrentTarget: 0xFF,

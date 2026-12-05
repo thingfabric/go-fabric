@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"sync"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/deepcopy"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -29,7 +30,7 @@ const actionsMaxListLength = 256
 // accepts all twelve on every instance (ActionsCluster.cpp
 // AcceptedCommands :231-252); which one an action supports is its
 // SupportedCommands bitmap, checked per invoke.
-var actionsCommands = []uint32{
+var actionsCommands = []datatype.CommandID{
 	actionsdef.CmdInstantAction,
 	actionsdef.CmdInstantActionWithTransition,
 	actionsdef.CmdStartAction,
@@ -47,7 +48,7 @@ var actionsCommands = []uint32{
 // ActionRequest is one Actions command, decoded, for the host.
 type ActionRequest struct {
 	// Command is the command id (actionsdef.Cmd…).
-	Command uint32
+	Command datatype.CommandID
 	// ActionID names the action; the server has checked it exists and
 	// supports Command.
 	ActionID uint16
@@ -112,7 +113,7 @@ type Actions struct {
 
 	// mu guards endpoint.
 	mu       sync.Mutex
-	endpoint uint16
+	endpoint datatype.EndpointNumber
 }
 
 // NewActions builds an Actions server over cfg.Host.
@@ -121,13 +122,13 @@ func NewActions(cfg ActionsConfig) (*Actions, error) {
 		return nil, fmt.Errorf("core: Actions: %w", errNilActionsHost)
 	}
 	opts := specserver.Selection{Commands: actionsCommands}
-	initial := map[uint32]any{}
+	initial := map[datatype.AttributeID]any{}
 	if cfg.SetupURL != nil {
-		opts.Attributes = []uint32{actionsdef.AttrSetupUrl}
+		opts.Attributes = []datatype.AttributeID{actionsdef.AttrSetupUrl}
 		initial[actionsdef.AttrSetupUrl] = *cfg.SetupURL
 	}
 	a := &Actions{host: cfg.Host}
-	handlers := make(map[uint32]specserver.CommandHandler, len(actionsCommands))
+	handlers := make(map[datatype.CommandID]specserver.CommandHandler, len(actionsCommands))
 	for _, cmd := range actionsCommands {
 		handlers[cmd] = func(ctx context.Context, fields any) (any, error) { return nil, a.invoke(ctx, cmd, fields) }
 	}
@@ -148,7 +149,7 @@ var errNilActionsHost = errors.New("core: a host is required")
 
 // SetEndpoint stamps the endpoint the events are addressed to; the bridge
 // calls it when it mounts the server.
-func (a *Actions) SetEndpoint(endpoint uint16) {
+func (a *Actions) SetEndpoint(endpoint datatype.EndpointNumber) {
 	a.mu.Lock()
 	a.endpoint = endpoint
 	a.mu.Unlock()
@@ -178,13 +179,13 @@ func (a *Actions) ActionListChanged() { a.changed(actionsdef.AttrActionList) }
 // (EndpointListsModified :259-262).
 func (a *Actions) EndpointListsChanged() { a.changed(actionsdef.AttrEndpointLists) }
 
-func (a *Actions) changed(attrID uint32) {
+func (a *Actions) changed(attrID datatype.AttributeID) {
 	_ = a.MarkChanged(attrID) // ActionList and EndpointLists are mandatory, computed on read and reportable: no refusal
 }
 
 // invoke validates one command as DECODE_AND_VALIDATE does (:152-161) and
 // hands it to the host.
-func (a *Actions) invoke(ctx context.Context, cmd uint32, fields any) error {
+func (a *Actions) invoke(ctx context.Context, cmd datatype.CommandID, fields any) error {
 	req, ok := actionRequest(cmd, fields)
 	if !ok {
 		return spec.Errorf(im.StatusInvalidCommand, "Actions: command 0x%02X payload %T", cmd, fields)
@@ -214,9 +215,9 @@ func (a *Actions) findAction(actionID uint16) (actionsdef.ActionStruct, bool) {
 
 // actionRequest flattens a decoded command payload; false for a payload
 // that is not cmd's.
-func actionRequest(cmd uint32, fields any) (ActionRequest, bool) {
+func actionRequest(cmd datatype.CommandID, fields any) (ActionRequest, bool) {
 	r := ActionRequest{Command: cmd}
-	var want uint32
+	var want datatype.CommandID
 	switch f := fields.(type) {
 	case actionsdef.InstantActionRequest:
 		want = actionsdef.CmdInstantAction
@@ -268,7 +269,7 @@ func boundActionList(l []actionsdef.ActionStruct) []actionsdef.ActionStruct {
 type actionsSource struct{ host ActionsHost }
 
 // MatterAttribute implements [specserver.Source].
-func (s actionsSource) MatterAttribute(attrID uint32) (any, bool) {
+func (s actionsSource) MatterAttribute(attrID datatype.AttributeID) (any, bool) {
 	switch attrID {
 	case actionsdef.AttrActionList:
 		return spec.List[actionsdef.ActionStruct](append([]actionsdef.ActionStruct{}, boundActionList(s.host.ActionList())...)), true

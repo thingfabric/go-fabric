@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // TestDottedReference: the qualified name a "." tree of references spells
@@ -66,7 +67,7 @@ func TestBoundQualified(t *testing.T) {
 	}}
 	inst := &Elements{def: def}
 	type limitsStruct struct{ Min uint16 }
-	peers := func(id uint32) (any, bool) { return limitsStruct{Min: 5}, id == 1 }
+	peers := func(id datatype.AttributeID) (any, bool) { return limitsStruct{Min: 5}, id == 1 }
 	expr := `{"type":".","lhs":{"type":"reference","name":"limits"},"rhs":{"type":"reference","name":"min"}}`
 	for _, b := range []*spec.Bound{{Ref: "limits.min"}, {Expr: expr}} {
 		if got, ok := inst.bound(b, peers); !ok || got != 5 {

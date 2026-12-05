@@ -10,6 +10,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/onoff"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 )
 
@@ -23,16 +24,21 @@ func (p *p10Plug) Spec() endpoint.Spec { return p.spec }
 // mode.
 type p10Singleton struct{}
 
-func (p10Singleton) MatterClusterID() uint32                                { return 0x0028 }
-func (p10Singleton) MatterRead(uint32) (any, bool)                          { return nil, false }
-func (p10Singleton) MatterWrite(context.Context, uint32, any) error         { return nil }
-func (p10Singleton) MatterInvoke(context.Context, uint32, any) (any, error) { return nil, nil }
-func (p10Singleton) MatterReportable() []uint32                             { return nil }
+func (p10Singleton) MatterClusterID() datatype.ClusterID         { return 0x0028 }
+func (p10Singleton) MatterRead(datatype.AttributeID) (any, bool) { return nil, false }
+
+func (p10Singleton) MatterWrite(context.Context, datatype.AttributeID, any) error { return nil }
+
+func (p10Singleton) MatterInvoke(context.Context, datatype.CommandID, any) (any, error) {
+	return nil, nil
+}
+
+func (p10Singleton) MatterReportable() []datatype.AttributeID { return nil }
 
 // p10Source serves the plug's servers.
 type p10Source struct{ servers []contract.ClusterServer }
 
-func (p *p10Source) MatterDeviceType() uint16 { return onoff.DeviceTypeOnOffPlugInUnit }
+func (p *p10Source) MatterDeviceType() datatype.DeviceTypeID { return onoff.DeviceTypeOnOffPlugInUnit }
 
 func (p *p10Source) MatterClusterServers() []contract.ClusterServer { return p.servers }
 
@@ -53,7 +59,7 @@ func newP10Plug(t *testing.T, key string, misplaced bool) *p10Plug {
 	}}
 }
 
-func p10DataVersion(t *testing.T, n *Node, key string) uint32 {
+func p10DataVersion(t *testing.T, n *Node, key string) datatype.DataVersion {
 	t.Helper()
 	for _, ep := range n.Bridge().Topology().Endpoints {
 		if ep.SourceKey != nil && ep.SourceKey.String() == key {

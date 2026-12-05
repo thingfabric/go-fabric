@@ -18,6 +18,7 @@ import (
 	wrdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportrequestor"
 	zmdef "thingfabric.dev/go-fabric/cluster/spec/zonemanagement"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // The kit's camera servers (cluster/camera, brief 26-A1): the
@@ -40,7 +41,7 @@ import (
 // device's certificate server.
 
 func init() {
-	for id, f := range map[uint32]serverFactory{
+	for id, f := range map[datatype.ClusterID]serverFactory{
 		wrdef.ClusterID:    newRequestorServer,
 		chimedef.ClusterID: newChimeServer,
 		avdef.ClusterID:    newAvSettingsServer,

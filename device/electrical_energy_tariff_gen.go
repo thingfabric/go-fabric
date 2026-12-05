@@ -10,13 +10,14 @@ import (
 	commoditytariffdef "thingfabric.dev/go-fabric/cluster/spec/commoditytariff"
 	descriptordef "thingfabric.dev/go-fabric/cluster/spec/descriptor"
 	electricalgridconditionsdef "thingfabric.dev/go-fabric/cluster/spec/electricalgridconditions"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
 
 // ElectricalEnergyTariff device type identity: 0x0513, revision 1.
 const (
-	ElectricalEnergyTariffID       schema.DeviceTypeID = 0x0513
-	ElectricalEnergyTariffRevision uint16              = 1
+	ElectricalEnergyTariffID       datatype.DeviceTypeID = 0x0513
+	ElectricalEnergyTariffRevision uint16                = 1
 )
 
 // ElectricalEnergyTariffType returns the ElectricalEnergyTariff device type, matter.js's packages/node/src/devices/electrical-energy-tariff.ts;

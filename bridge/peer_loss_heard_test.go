@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/sessionseam"
 	"thingfabric.dev/go-fabric/secure/channel"
@@ -39,18 +40,18 @@ func newHeardRig(t *testing.T) *heardRig {
 	const sid = uint16(0x0E01)
 	keys := peerLossKeys(t)
 	// The device initiated the session: it seals with I2R, the peer with R2I.
-	if _, err := sessionseam.OpenAt(dev.sessions, sid, true, resumeFabricIndex, resumeDeviceNode, resumeCtrlNode, 0x0F01, nil, keys); err != nil {
+	if _, err := sessionseam.OpenAt(dev.sessions, sid, true, resumeFabricIndex, datatype.NodeID(resumeDeviceNode), datatype.NodeID(resumeCtrlNode), 0x0F01, nil, keys); err != nil {
 		t.Fatal(err)
 	}
 	peer, err := channel.New(channel.Config{
 		EncryptKey: keys.R2IKey[:], DecryptKey: keys.I2RKey[:],
-		LocalNodeID: resumeCtrlNode, PeerNodeID: resumeDeviceNode, PeerSessionID: sid,
+		LocalNodeID: datatype.NodeID(resumeCtrlNode), PeerNodeID: datatype.NodeID(resumeDeviceNode), PeerSessionID: sid,
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
 	dev.br.sessionPeerAddrs.Store(sid, peerAddr)
-	link, ok := dev.br.existingPeerSession(resumeFabricIndex, resumeCtrlNode)
+	link, ok := dev.br.existingPeerSession(resumeFabricIndex, datatype.NodeID(resumeCtrlNode))
 	if !ok {
 		t.Fatal("no session to open the exchange on")
 	}

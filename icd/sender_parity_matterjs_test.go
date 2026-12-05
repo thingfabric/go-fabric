@@ -14,6 +14,7 @@ import (
 	"net"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/icd"
 	"thingfabric.dev/go-fabric/icd/checkin"
 	"thingfabric.dev/go-fabric/transport/mrp"
@@ -21,7 +22,7 @@ import (
 
 var senderKey, _ = hex.DecodeString("5a6b7c8d9e0f00112233445566778899")
 
-var resolved = func(context.Context, uint8, uint64) (*net.UDPAddr, error) {
+var resolved = func(context.Context, datatype.FabricIndex, datatype.NodeID) (*net.UDPAddr, error) {
 	return &net.UDPAddr{IP: net.ParseIP("fe80::1"), Port: 5540}, nil
 }
 
@@ -58,7 +59,7 @@ func TestIcdCheckInSender(t *testing.T) {
 		t.Parallel()
 		sends := 0
 		s := icd.NewSender(icd.SenderContext{
-			ResolveAddress: func(context.Context, uint8, uint64) (*net.UDPAddr, error) { return nil, nil },
+			ResolveAddress: func(context.Context, datatype.FabricIndex, datatype.NodeID) (*net.UDPAddr, error) { return nil, nil },
 			SendUnsecured: func(context.Context, *net.UDPAddr, uint8, []byte) (bool, error) {
 				sends++
 				return true, nil
@@ -93,7 +94,9 @@ func TestIcdCheckInSender(t *testing.T) {
 			t.Fatalf("Send = %v, %v", ok, err)
 		}
 		r := icd.NewSender(icd.SenderContext{
-			ResolveAddress: func(context.Context, uint8, uint64) (*net.UDPAddr, error) { return nil, errors.New("resolver blew up") },
+			ResolveAddress: func(context.Context, datatype.FabricIndex, datatype.NodeID) (*net.UDPAddr, error) {
+				return nil, errors.New("resolver blew up")
+			},
 		})
 		if ok, err := r.Send(ctx, icd.CheckInRequest{Key: senderKey}); ok || err != nil {
 			t.Fatalf("Send with a failing resolver = %v, %v", ok, err)

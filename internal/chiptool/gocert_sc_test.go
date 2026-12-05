@@ -26,6 +26,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
 	gocontroller "thingfabric.dev/go-fabric/controller"
 	"thingfabric.dev/go-fabric/controller/client"
+	"thingfabric.dev/go-fabric/datatype"
 	groupmsg "thingfabric.dev/go-fabric/groups"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/mdns"
@@ -192,7 +193,7 @@ func caseSC42() goCertCase {
 				if own.VP != nil {
 					var v, p uint16
 					_, _ = fmt.Sscanf(*own.VP, "%d+%d", &v, &p)
-					cfg.VendorID, cfg.ProductID = v, p
+					cfg.VendorID, cfg.ProductID = datatype.VendorID(v), p
 				}
 				if own.DT != nil {
 					cfg.DeviceTypeID = *own.DT
@@ -263,7 +264,7 @@ func caseSC42() goCertCase {
 
 // operationalInstance is "<compressed fabric id>-<node id>", the instance
 // name a node advertises its operational record under.
-func operationalInstance(cfid [8]byte, nodeID uint64) string {
+func operationalInstance(cfid [8]byte, nodeID datatype.NodeID) string {
 	return fmt.Sprintf("%016X-%016X", cfid, nodeID)
 }
 
@@ -387,14 +388,14 @@ func caseSC48() goCertCase {
 
 // The group plan's constants (tc-group-support.ts:43-61).
 const (
-	groupID        uint16 = 1
-	groupName             = "GroupOne"
-	groupKeySetID  uint16 = 1
-	privOperate           = 3
-	privManage            = 4
-	authModeGroup         = 3
-	ipkKeySetID    uint16 = 0
-	matterEpochSec        = 946_684_800 // 2000-01-01 in Unix seconds
+	groupID        datatype.GroupID = 1
+	groupName                       = "GroupOne"
+	groupKeySetID  uint16           = 1
+	privOperate                     = 3
+	privManage                      = 4
+	authModeGroup                   = 3
+	ipkKeySetID    uint16           = 0
+	matterEpochSec                  = 946_684_800 // 2000-01-01 in Unix seconds
 )
 
 // groupEpochKey0 is the first epoch key of the plan's key set
@@ -422,7 +423,7 @@ func groupKeySet() groupkeymanagement.GroupKeySetStruct {
 type groupPlan struct {
 	ctrl      *gocontroller.Controller
 	node      *client.Node
-	ep        uint16
+	ep        datatype.EndpointNumber
 	groupcast bool
 	listener  bool
 }
@@ -436,9 +437,11 @@ func (g *groupPlan) aclAdmitsGroup(privilege uint8) func(th *goTH) error {
 		if g.ctrl, g.node, err = th.commission("dut"); err != nil {
 			return err
 		}
-		if g.ep, err = th.mustEP("G.S & OO.S"); err != nil {
+		ep, err := th.mustEP("G.S & OO.S")
+		if err != nil {
 			return err
 		}
+		g.ep = datatype.EndpointNumber(ep)
 		aclPath := attrPath(0, accesscontrol.ClusterID, accesscontrol.AttrAcl)
 		v, err := th.readValue(g.node, aclPath)
 		if err != nil {
@@ -541,7 +544,7 @@ func (g *groupPlan) groupKeyMap(ids ...uint16) func(th *goTH) error {
 	return func(th *goTH) error {
 		m := make([]groupkeymanagement.GroupKeyMapStruct, 0, len(ids))
 		for _, id := range ids {
-			m = append(m, groupkeymanagement.GroupKeyMapStruct{GroupId: id, GroupKeySetId: groupKeySetID})
+			m = append(m, groupkeymanagement.GroupKeyMapStruct{GroupId: datatype.GroupID(id), GroupKeySetId: groupKeySetID})
 		}
 		p := attrPath(0, groupkeymanagement.ClusterID, groupkeymanagement.AttrGroupKeyMap)
 		if err := th.write(g.node, p, listOf(m...), client.WriteOptions{}); err != nil {
@@ -570,7 +573,7 @@ func (g *groupPlan) addGroup(th *goTH) error {
 // Groups lives on.
 func (g *groupPlan) joinGroup(th *goTH) error {
 	if _, err := th.invoke(g.node, cmdPath(0, groupcast.ClusterID, groupcast.CmdJoinGroup),
-		groupcast.JoinGroupRequest{GroupId: groupID, Endpoints: []uint16{g.ep}, KeySetId: groupKeySetID}, false, client.InvokeOptions{}); err != nil {
+		groupcast.JoinGroupRequest{GroupId: groupID, Endpoints: []datatype.EndpointNumber{g.ep}, KeySetId: groupKeySetID}, false, client.InvokeOptions{}); err != nil {
 		return err
 	}
 	th.note("JoinGroup %d on endpoint %d with key set %d: Success", groupID, g.ep, groupKeySetID)
@@ -589,7 +592,7 @@ func caseSC53() goCertCase {
 			{n: "1a", line: 386, title: "TH should have the ACL entry with the AuthMode as Group by DUT", run: g.aclAdmitsGroup(privManage)},
 			{n: "1b", line: 405, title: "DUT generates a random key and EpochKey0 assigned to GroupKeySetID 1", run: keyMaterial},
 			{n: "2", line: 410, title: "KeySetWrite to GroupKeyManagement on EP0", pics: "GRPKEY.C.C00.Tx", run: g.keySetWrite},
-			{n: "3", line: 419, title: "bind GroupId with GroupKeySetID in GroupKeyMap", pics: "GRPKEY.C.A0000", run: g.legacyOnly(g.groupKeyMap(groupID, 2))},
+			{n: "3", line: 419, title: "bind GroupId with GroupKeySetID in GroupKeyMap", pics: "GRPKEY.C.A0000", run: g.legacyOnly(g.groupKeyMap(uint16(groupID), 2))},
 			{n: "4", line: 431, title: "AddGroup GroupID 1 \"GroupOne\"", pics: "G.C.C00.Tx", at: "G.S & OO.S", run: g.legacyOnly(g.addGroup)},
 			{n: "5", line: 443, title: "AddGroup GroupID 2 sent as a group command using GroupID 1", pics: "G.C.C00.Tx", at: "G.S & OO.S", run: g.legacyOnly(func(th *goTH) error {
 				return errors.New("the legacy groupcast of AddGroup is not ported: the reference daemon serves Groupcast")
@@ -669,7 +672,7 @@ func caseSC61() goCertCase {
 			{n: "1a", line: 92, title: "TH should have the ACL entry with the AuthMode as Group by DUT", run: g.aclAdmitsGroup(privOperate)},
 			{n: "1b", line: 111, title: "DUT generates a random key and EpochKey0 assigned to GroupKeySetID 1", run: keyMaterial},
 			{n: "2", line: 122, title: "KeySetWrite to GroupKeyManagement on EP0", pics: "GRPKEY.C.C00.Tx", run: g.keySetWrite},
-			{n: "3", line: 131, title: "bind GroupID 1 with GroupKeySetID 1 in GroupKeyMap", pics: "GRPKEY.C.A0000", run: g.legacyOnly(g.groupKeyMap(groupID))},
+			{n: "3", line: 131, title: "bind GroupID 1 with GroupKeySetID 1 in GroupKeyMap", pics: "GRPKEY.C.A0000", run: g.legacyOnly(g.groupKeyMap(uint16(groupID)))},
 			{n: "4", line: 141, title: "AddGroup GroupID 1 \"GroupOne\"", pics: "G.C.C00.Tx", at: "G.S & OO.S", run: g.legacyOnly(g.addGroup)},
 			{n: "5", line: 151, title: "ViewGroup GroupID 1", pics: "G.C.C01.Tx", at: "G.S & OO.S", run: g.legacyOnly(func(th *goTH) error {
 				r, err := th.invoke(g.node, cmdPath(g.ep, groups.ClusterID, groups.CmdViewGroup), groups.ViewGroupRequest{GroupId: groupID}, true, client.InvokeOptions{})

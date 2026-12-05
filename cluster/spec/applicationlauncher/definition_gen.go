@@ -15,28 +15,29 @@ package applicationlauncher
 
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
 // Cluster identity.
 const (
-	ClusterID uint32 = 0x050C
-	Name             = "ApplicationLauncher"
-	Revision  uint16 = 2
+	ClusterID datatype.ClusterID = 0x050C
+	Name                         = "ApplicationLauncher"
+	Revision  uint16             = 2
 )
 
 // Attribute ids.
 const (
-	AttrCatalogList uint32 = 0x0000 // list[uint16], AP, R V, N
-	AttrCurrentApp  uint32 = 0x0001 // ApplicationEPStruct, O, R V, X
+	AttrCatalogList datatype.AttributeID = 0x0000 // list[uint16], AP, R V, N
+	AttrCurrentApp  datatype.AttributeID = 0x0001 // ApplicationEPStruct, O, R V, X
 )
 
 // Command ids.
 const (
-	CmdLaunchApp        uint32 = 0x00 // request → LauncherResponse, M
-	CmdStopApp          uint32 = 0x01 // request → LauncherResponse, M
-	CmdHideApp          uint32 = 0x02 // request → LauncherResponse, M
-	CmdLauncherResponse uint32 = 0x03 // response, M
+	CmdLaunchApp        datatype.CommandID = 0x00 // request → LauncherResponse, M
+	CmdStopApp          datatype.CommandID = 0x01 // request → LauncherResponse, M
+	CmdHideApp          datatype.CommandID = 0x02 // request → LauncherResponse, M
+	CmdLauncherResponse datatype.CommandID = 0x03 // response, M
 )
 
 // Feature is a ApplicationLauncher FeatureMap bit.
@@ -49,15 +50,15 @@ const (
 
 // ApplicationEPStruct is the ApplicationEPStruct struct.
 type ApplicationEPStruct struct {
-	Application ApplicationStruct // 0: ApplicationStruct, M
-	Endpoint    *uint16           // 1: endpoint-no, O
+	Application ApplicationStruct        // 0: ApplicationStruct, M
+	Endpoint    *datatype.EndpointNumber // 1: endpoint-no, O
 }
 
 // EncodeTLV implements spec.Encodable.
 func (v ApplicationEPStruct) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 	enc.StartStruct(tag)
 	spec.PutStruct[ApplicationStruct](enc, tlv.ContextTag(0), v.Application)
-	spec.PutOptional(enc, tlv.ContextTag(1), v.Endpoint, spec.PutUint[uint16])
+	spec.PutOptional(enc, tlv.ContextTag(1), v.Endpoint, spec.PutUint[datatype.EndpointNumber])
 	_ = enc.EndContainer()
 }
 
@@ -65,7 +66,7 @@ func (v ApplicationEPStruct) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 func (v *ApplicationEPStruct) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "ApplicationEPStruct",
 		spec.Bind(0, "Application", true, &v.Application, spec.DecodeStruct[ApplicationStruct]),
-		spec.Bind(1, "Endpoint", false, &v.Endpoint, spec.DecodeOptional(spec.DecodeUint[uint16](16))),
+		spec.Bind(1, "Endpoint", false, &v.Endpoint, spec.DecodeOptional(spec.DecodeUint[datatype.EndpointNumber](16))),
 	)
 }
 
@@ -74,7 +75,7 @@ func (v *ApplicationEPStruct) DecodeTLV(n spec.Node) error {
 // copy does not reach v. A field of type any is copied as it is.
 func (v ApplicationEPStruct) Clone() ApplicationEPStruct {
 	c := v
-	c.Endpoint = func(p *uint16) *uint16 {
+	c.Endpoint = func(p *datatype.EndpointNumber) *datatype.EndpointNumber {
 		if p == nil {
 			return nil
 		}
@@ -305,7 +306,7 @@ func (v LauncherResponse) Clone() LauncherResponse {
 }
 
 // ResponseCommand implements spec.ResponsePayload.
-func (LauncherResponse) ResponseCommand() (clusterID, commandID uint32) {
+func (LauncherResponse) ResponseCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
 	return ClusterID, CmdLauncherResponse
 }
 

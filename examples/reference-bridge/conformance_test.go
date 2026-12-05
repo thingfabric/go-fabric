@@ -25,6 +25,7 @@ import (
 	whmdef "thingfabric.dev/go-fabric/cluster/spec/waterheatermanagement"
 	"thingfabric.dev/go-fabric/cluster/valve"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/endpoint/endpointtest"
 	"thingfabric.dev/go-fabric/parity"
@@ -66,10 +67,10 @@ func TestBridgedEndpointsMeetTheirDeviceTypeConformance(t *testing.T) {
 		servers := endpoint.ClusterServers(ep)
 		mounted := make([]uint32, 0, len(servers))
 		for _, srv := range servers {
-			mounted = append(mounted, srv.MatterClusterID())
+			mounted = append(mounted, uint32(srv.MatterClusterID()))
 		}
 		deviceType := uint32(ep.DeviceType)
-		name, _ := schema.DeviceTypeName(schema.DeviceTypeID(deviceType))
+		name, _ := schema.DeviceTypeName(datatype.DeviceTypeID(deviceType))
 		want, known := mandatory[deviceType]
 		if !known {
 			t.Errorf("%s (endpoint %d) advertises device type %#06x, which the schema snapshot does not know", ep.DeviceAddress, ep.ID, deviceType)
@@ -77,7 +78,7 @@ func TestBridgedEndpointsMeetTheirDeviceTypeConformance(t *testing.T) {
 		}
 		for _, id := range want {
 			if !slices.Contains(mounted, id) {
-				clusterName, _ := schema.ClusterName(id)
+				clusterName, _ := schema.ClusterName(datatype.ClusterID(id))
 				t.Errorf("%s (endpoint %d, %s %#06x) does not mount %s (%#06x), which the device type marks mandatory",
 					ep.DeviceAddress, ep.ID, name, deviceType, clusterName, id)
 			}
@@ -186,7 +187,7 @@ func TestOnWithTimedOffCountsDownAndTurnsTheLightOff(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		light, srv := testLight(t, "timed")
 		var reportedMu sync.Mutex
-		var reported [][]uint32
+		var reported [][]datatype.AttributeID
 		srv.OnChanged(func(_ onoffdef.State, change contract.Change) {
 			ids := change.Attributes
 			reportedMu.Lock()
@@ -226,7 +227,7 @@ func TestOnWithTimedOffCountsDownAndTurnsTheLightOff(t *testing.T) {
 		// countdown is long answered, so nothing else would.
 		reportedMu.Lock()
 		defer reportedMu.Unlock()
-		want := [][]uint32{{onoff.AttrOnOff, onoff.AttrOnTime}, {onoff.AttrOnTime}, {onoff.AttrOnTime}, {onoff.AttrOnOff, onoff.AttrOnTime}}
+		want := [][]datatype.AttributeID{{onoff.AttrOnOff, onoff.AttrOnTime}, {onoff.AttrOnTime}, {onoff.AttrOnTime}, {onoff.AttrOnOff, onoff.AttrOnTime}}
 		if !reflect.DeepEqual(reported, want) {
 			t.Errorf("reported changes = %v, want %v (the command, two countdown ticks, then the timed-off)", reported, want)
 		}
@@ -247,7 +248,7 @@ func TestDelayedOffReportsItsCountdown(t *testing.T) {
 			t.Fatalf("write OffWaitTime: %v", err)
 		}
 		var reportedMu sync.Mutex
-		var reported [][]uint32
+		var reported [][]datatype.AttributeID
 		srv.OnChanged(func(_ onoffdef.State, change contract.Change) {
 			ids := change.Attributes
 			reportedMu.Lock()
@@ -264,7 +265,7 @@ func TestDelayedOffReportsItsCountdown(t *testing.T) {
 		}
 		reportedMu.Lock()
 		defer reportedMu.Unlock()
-		want := [][]uint32{{onoff.AttrOnOff}, {onoff.AttrOffWaitTime}, {onoff.AttrOffWaitTime}}
+		want := [][]datatype.AttributeID{{onoff.AttrOnOff}, {onoff.AttrOffWaitTime}, {onoff.AttrOffWaitTime}}
 		if !reflect.DeepEqual(reported, want) {
 			t.Errorf("reported changes = %v, want %v (the command, then the two guard ticks)", reported, want)
 		}
@@ -391,18 +392,18 @@ func TestValveTravelsThroughATarget(t *testing.T) {
 // validator reports nothing for either endpoint.
 func TestFridgeHasItsCoolingCabinetPart(t *testing.T) {
 	for id, want := range map[uint16]string{deviceTypeRefrigerator: "Refrigerator", deviceTypeTemperatureControlledCabinet: "TemperatureControlledCabinet"} {
-		if name, _ := schema.DeviceTypeName(schema.DeviceTypeID(id)); name != want {
+		if name, _ := schema.DeviceTypeName(datatype.DeviceTypeID(id)); name != want {
 			t.Errorf("device type 0x%04X is %q in the snapshot, want %q", id, name, want)
 		}
 	}
 	_, br := startFleetBridge(t)
 	topo := br.Topology()
 	fridge := mountedEndpoint(t, br, "demo-fridge-1")
-	if fridge.DeviceType != deviceTypeRefrigerator || len(fridge.PartIDs) != 1 {
+	if fridge.DeviceType != datatype.DeviceTypeID(deviceTypeRefrigerator) || len(fridge.PartIDs) != 1 {
 		t.Fatalf("fridge %+v: want a Refrigerator with one part", fridge)
 	}
 	cabinet := topo.FindByID(fridge.PartIDs[0])
-	if cabinet == nil || cabinet.DeviceType != deviceTypeTemperatureControlledCabinet ||
+	if cabinet == nil || cabinet.DeviceType != datatype.DeviceTypeID(deviceTypeTemperatureControlledCabinet) ||
 		!slices.Equal(cabinet.DeviceConditions, []string{conditionCooler}) {
 		t.Fatalf("the fridge's part is %+v, want a Cooler TemperatureControlledCabinet", cabinet)
 	}
@@ -443,7 +444,7 @@ func TestFridgeHasItsCoolingCabinetPart(t *testing.T) {
 // the root's system clusters are the bridge's, not the assembled
 // topology's, so the whole topology is not what this test judges.
 func TestWaterHeaterAndThermostatEnergyPreference(t *testing.T) {
-	if name, _ := schema.DeviceTypeName(schema.DeviceTypeID(deviceTypeWaterHeater)); name != "WaterHeater" {
+	if name, _ := schema.DeviceTypeName(datatype.DeviceTypeID(deviceTypeWaterHeater)); name != "WaterHeater" {
 		t.Errorf("device type 0x%04X is %q in the snapshot", deviceTypeWaterHeater, name)
 	}
 	_, br := startFleetBridge(t)
@@ -458,7 +459,7 @@ func TestWaterHeaterAndThermostatEnergyPreference(t *testing.T) {
 		t.Errorf("meter point of delivery %v, want null", v)
 	}
 
-	if heater.DeviceType != deviceTypeWaterHeater {
+	if heater.DeviceType != datatype.DeviceTypeID(deviceTypeWaterHeater) {
 		t.Fatalf("water heater advertises 0x%04X", heater.DeviceType)
 	}
 	if fm := readMounted(t, heater, whmdef.ClusterID, cluster.AttrGlobalFeatureMap); fm != uint32(whmdef.FeatureEnergyManagement|whmdef.FeatureTankPercent) {

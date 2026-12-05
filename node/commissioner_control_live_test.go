@@ -33,6 +33,7 @@ import (
 	"thingfabric.dev/go-fabric/controller/attestation"
 	"thingfabric.dev/go-fabric/controller/ca"
 	"thingfabric.dev/go-fabric/controller/commissioner"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/mdns"
@@ -41,13 +42,13 @@ import (
 )
 
 const (
-	ccClientFabricID uint64 = 0x0000_0000_0000_0CC1
-	ccServerFabricID uint64 = 0x0000_0000_0000_0CC2
-	ccController     uint64 = 112233
-	ccAdmin          uint64 = 445566
-	ccNodeA          uint64 = 0x4331
-	ccNodeB          uint64 = 0x4332
-	ccRequestID      uint64 = 0x1234567812345678
+	ccClientFabricID datatype.FabricID = 0x0000_0000_0000_0CC1
+	ccServerFabricID datatype.FabricID = 0x0000_0000_0000_0CC2
+	ccController     datatype.NodeID   = 112233
+	ccAdmin          datatype.NodeID   = 445566
+	ccNodeA          datatype.NodeID   = 0x4331
+	ccNodeB          datatype.NodeID   = 0x4332
+	ccRequestID      uint64            = 0x1234567812345678
 )
 
 // ccFabric is a controller stack — exchanges, DNS-SD cache, CA, fabric,
@@ -61,7 +62,7 @@ type ccFabric struct {
 	dns *groupLiveMDNS
 }
 
-func newCCFabric(t *testing.T, fabricID, rootNodeID uint64, label string) *ccFabric {
+func newCCFabric(t *testing.T, fabricID datatype.FabricID, rootNodeID datatype.NodeID, label string) *ccFabric {
 	t.Helper()
 	log := slog.New(slog.DiscardHandler)
 	l, err := udp.New(udp.Config{LocalAddr: "127.0.0.1:0", PreferIPv4: true})
@@ -115,7 +116,7 @@ func newCCFabric(t *testing.T, fabricID, rootNodeID uint64, label string) *ccFab
 
 // commission commissions the node at addr as nodeID with passcode,
 // announcing its operational record on this fabric first.
-func (f *ccFabric) commission(ctx context.Context, addr *net.UDPAddr, nodeID uint64, host string, passcode uint32, timeout time.Duration) (*interaction.Interaction, error) {
+func (f *ccFabric) commission(ctx context.Context, addr *net.UDPAddr, nodeID datatype.NodeID, host string, passcode uint32, timeout time.Duration) (*interaction.Interaction, error) {
 	op := discovery.OperationalQName(f.fab.Identity.CompressedFabricID, nodeID)
 	hdr := func(name string, typ uint16) dns.RR_Header {
 		return dns.RR_Header{Name: dns.Fqdn(name), Rrtype: typ, Class: dns.ClassINET | 0x8000, Ttl: 120}
@@ -161,7 +162,8 @@ type ccPorts struct {
 	t        *testing.T
 	server   *ccFabric
 	clientAt *net.UDPAddr
-	vid, pid uint16
+	vid      datatype.VendorID
+	pid      uint16
 
 	mu        sync.Mutex
 	requests  []mattercore.CommissioningApprovalRequest
@@ -206,7 +208,7 @@ func (p *ccPorts) commission(ctx context.Context, rc mattercore.ReverseCommissio
 
 // commissionerControlEndpoint is the endpoint node A serves the cluster
 // on: the Aggregator's.
-func commissionerControlEndpoint(t *testing.T, n *node.Node) uint16 {
+func commissionerControlEndpoint(t *testing.T, n *node.Node) datatype.EndpointNumber {
 	t.Helper()
 	for _, ep := range n.Bridge().Topology().Endpoints {
 		if ep == nil {
@@ -347,9 +349,9 @@ func TestLiveCommissionerControl(t *testing.T) {
 	}
 	ids := map[uint64]bool{}
 	for _, f := range fabrics {
-		ids[f.FabricID] = true
+		ids[uint64(f.FabricID)] = true
 	}
-	if !ids[ccClientFabricID] || !ids[ccServerFabricID] {
+	if !ids[uint64(ccClientFabricID)] || !ids[uint64(ccServerFabricID)] {
 		t.Fatalf("B's fabrics %+v", fabrics)
 	}
 

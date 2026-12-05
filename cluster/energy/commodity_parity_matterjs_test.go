@@ -13,6 +13,7 @@ import (
 	ct "thingfabric.dev/go-fabric/cluster/spec/commoditytariff"
 	egc "thingfabric.dev/go-fabric/cluster/spec/electricalgridconditions"
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
 
@@ -71,8 +72,8 @@ func TestParityMatterJS_CommodityServers(t *testing.T) {
 	// The device types that carry them (schema/devicetypes.go: 0x0513
 	// ElectricalEnergyTariff, 0x0514 ElectricalMeter).
 	for _, c := range []struct {
-		deviceType uint32
-		cluster    uint32
+		deviceType datatype.DeviceTypeID
+		cluster    datatype.ClusterID
 	}{
 		{0x0513, energy.ClusterIDCommodityPrice},
 		{0x0513, energy.ClusterIDElectricalGridConditions},
@@ -80,7 +81,7 @@ func TestParityMatterJS_CommodityServers(t *testing.T) {
 		{0x0514, energy.ClusterIDCommodityMetering},
 		{0x0514, energy.ClusterIDCommodityPrice},
 	} {
-		if allowed, known := schema.DeviceTypeAllowsServerCluster(schema.DeviceTypeID(c.deviceType), c.cluster); !allowed || !known {
+		if allowed, known := schema.DeviceTypeAllowsServerCluster(c.deviceType, c.cluster); !allowed || !known {
 			t.Errorf("device type 0x%04X does not offer cluster 0x%04X", c.deviceType, c.cluster)
 		}
 	}

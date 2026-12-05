@@ -29,6 +29,7 @@ import (
 	tbrmdef "thingfabric.dev/go-fabric/cluster/spec/threadborderroutermanagement"
 	tsdef "thingfabric.dev/go-fabric/cluster/spec/timesynchronization"
 	"thingfabric.dev/go-fabric/cluster/thermo"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/node"
@@ -215,7 +216,7 @@ func measureTimeSynchronization(t *testing.T, row string, with bool) surface.Clu
 	}
 	t.Cleanup(func() { _ = n.Stop(context.Background()) })
 	for _, c := range n.Surface().Effective.Root.Clusters {
-		if c.ID == tsdef.ClusterID {
+		if datatype.ClusterID(c.ID) == tsdef.ClusterID {
 			return c
 		}
 	}
@@ -357,7 +358,7 @@ func measureGeneralCommissioning(t *testing.T, row string, with bool) surface.Cl
 	}
 	t.Cleanup(func() { _ = n.Stop(context.Background()) })
 	for _, c := range n.Surface().Effective.Root.Clusters {
-		if c.ID == gencommdef.ClusterID {
+		if datatype.ClusterID(c.ID) == gencommdef.ClusterID {
 			return c
 		}
 	}

@@ -14,6 +14,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/camera"
 	csdef "thingfabric.dev/go-fabric/cluster/spec/cameraavstreammanagement"
 	zmdef "thingfabric.dev/go-fabric/cluster/spec/zonemanagement"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -108,7 +109,7 @@ func TestRefusedCommitUndoesThePortsAllocation(t *testing.T) {
 	t.Parallel()
 	streams := []struct {
 		name   string
-		cmd    uint32
+		cmd    datatype.CommandID
 		req    any
 		undone string
 		held   func(*camera.AvStream) int

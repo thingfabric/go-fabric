@@ -55,6 +55,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/thermo"
 	"thingfabric.dev/go-fabric/cluster/valve"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/store"
 )
@@ -67,7 +68,7 @@ type verdictCase struct {
 	typ   string
 	root  bool // on the root endpoint, where the server keeps its own version
 	build func(t *testing.T) contract.ClusterServer
-	attr  uint32
+	attr  datatype.AttributeID
 	value any
 }
 
@@ -137,7 +138,7 @@ func verdictCases() []verdictCase {
 		{
 			"core.Binding", false, func(*testing.T) contract.ClusterServer { return sourcedBinding() },
 			bindingdef.AttrBinding,
-			spec.List[bindingdef.TargetStruct]{{Node: ptr(uint64(0x1234)), Endpoint: ptr(uint16(1)), Cluster: ptr(uint32(6))}},
+			spec.List[bindingdef.TargetStruct]{{Node: new(datatype.NodeID(0x1234)), Endpoint: new(datatype.EndpointNumber(1)), Cluster: new(datatype.ClusterID(6))}},
 		},
 		// boolcfg.Server re-publishes the field after an accepted
 		// CurrentSensitivityLevel write (R3-conc-3203): its own verdict.
@@ -177,7 +178,7 @@ func verdictCases() []verdictCase {
 		}, fan.AttrFanMode, uint8(fan.FanModeHigh)},
 		{"sensing.Occupancy", false, func(t *testing.T) contract.ClusterServer {
 			t.Helper()
-			s, err := sensing.NewOccupancy(sensing.OccupancyConfig{Features: occdef.FeaturePassiveInfrared, Attributes: []uint32{occdef.AttrHoldTime}})
+			s, err := sensing.NewOccupancy(sensing.OccupancyConfig{Features: occdef.FeaturePassiveInfrared, Attributes: []datatype.AttributeID{occdef.AttrHoldTime}})
 			return must(t, s, err)
 		}, occdef.AttrHoldTime, uint16(5)},
 		{"appliance.WasherServer", false, func(t *testing.T) contract.ClusterServer {
@@ -262,9 +263,9 @@ func TestKitWriteVerdictParity(t *testing.T) {
 			}
 			d := NewTopologyDispatcher(&Topology{Endpoints: eps, VendorID: 0xFFF1, ProductID: 0x8000})
 			d.SetACLLister(fakeACLLister{entries: []store.ACLEntry{caseEntry(1, store.PrivilegeAdminister, nil)}})
-			path := concreteAttrPath(ep, srv.MatterClusterID(), c.attr)
+			path := concreteAttrPath(datatype.EndpointNumber(ep), srv.MatterClusterID(), c.attr)
 			for i, want := range []bool{true, false} {
-				before, ok := d.CurrentDataVersion(context.Background(), ep, path.Cluster)
+				before, ok := d.CurrentDataVersion(context.Background(), datatype.EndpointNumber(ep), path.Cluster)
 				if !ok {
 					t.Fatalf("no DataVersion for 0x%04X on endpoint %d", path.Cluster, ep)
 				}
@@ -273,9 +274,9 @@ func TestKitWriteVerdictParity(t *testing.T) {
 					t.Fatalf("write %d of %v: %+v", i+1, c.value, out.Results)
 				}
 				changed := len(out.Results[0].Commit.Changed) > 0
-				after, _ := d.CurrentDataVersion(context.Background(), ep, path.Cluster)
+				after, _ := d.CurrentDataVersion(context.Background(), datatype.EndpointNumber(ep), path.Cluster)
 				advances := after - before
-				if wantAdv := map[bool]uint32{true: 1, false: 0}[want]; advances != wantAdv || changed != want {
+				if wantAdv := map[bool]uint32{true: 1, false: 0}[want]; advances != datatype.DataVersion(wantAdv) || changed != want {
 					t.Errorf("write %d of %v: DataVersion %d → %d, Commit names %v; want changed %v (%d advance)",
 						i+1, c.value, before, after, out.Results[0].Commit.Changed, want, wantAdv)
 				}
@@ -434,8 +435,6 @@ func TestEveryWriteVerdictIsInTheTable(t *testing.T) {
 	}
 }
 
-func ptr[T any](v T) *T { return &v }
-
 // bodyShape names a MatterWriteChanged body that is one of the two exempt
 // shapes, and "its own verdict" for any other.
 func bodyShape(body *ast.BlockStmt) string {
@@ -487,19 +486,19 @@ type memACL struct {
 	acls map[uint8][]store.ACLEntry
 }
 
-func (m *memACL) ListACL(_ context.Context, f uint8) ([]store.ACLEntry, error) {
+func (m *memACL) ListACL(_ context.Context, f datatype.FabricIndex) ([]store.ACLEntry, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	return append([]store.ACLEntry(nil), m.acls[f]...), nil
+	return append([]store.ACLEntry(nil), m.acls[uint8(f)]...), nil
 }
 
-func (m *memACL) ReplaceACL(_ context.Context, f uint8, e []store.ACLEntry) error {
+func (m *memACL) ReplaceACL(_ context.Context, f datatype.FabricIndex, e []store.ACLEntry) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if m.acls == nil {
 		m.acls = map[uint8][]store.ACLEntry{}
 	}
-	m.acls[f] = append([]store.ACLEntry(nil), e...)
+	m.acls[uint8(f)] = append([]store.ACLEntry(nil), e...)
 	return nil
 }
 
@@ -510,14 +509,18 @@ type memGroupKeys struct {
 }
 
 func (m *memGroupKeys) UpsertGroupKeySet(context.Context, store.GroupKeySet) error { return nil }
-func (m *memGroupKeys) GetGroupKeySet(context.Context, uint8, uint16) (store.GroupKeySet, error) {
+func (m *memGroupKeys) GetGroupKeySet(context.Context, datatype.FabricIndex, uint16) (store.GroupKeySet, error) {
 	return store.GroupKeySet{}, store.ErrGroupKeySetNotFound
 }
 
-func (m *memGroupKeys) ListGroupKeySets(context.Context, uint8) ([]store.GroupKeySet, error) {
+func (m *memGroupKeys) ListGroupKeySets(context.Context, datatype.FabricIndex) ([]store.GroupKeySet, error) {
 	return nil, nil
 }
-func (m *memGroupKeys) RemoveGroupKeySet(context.Context, uint8, uint16) error { return nil }
+
+func (m *memGroupKeys) RemoveGroupKeySet(context.Context, datatype.FabricIndex, uint16) error {
+	return nil
+}
+
 func (m *memGroupKeys) SetGroupKeyMapping(_ context.Context, g store.GroupKeyMapping) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -531,7 +534,7 @@ func (m *memGroupKeys) SetGroupKeyMapping(_ context.Context, g store.GroupKeyMap
 	return nil
 }
 
-func (m *memGroupKeys) RemoveGroupKeyMapping(_ context.Context, f uint8, group uint16) error {
+func (m *memGroupKeys) RemoveGroupKeyMapping(_ context.Context, f datatype.FabricIndex, group datatype.GroupID) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	for i, h := range m.maps {
@@ -543,7 +546,7 @@ func (m *memGroupKeys) RemoveGroupKeyMapping(_ context.Context, f uint8, group u
 	return nil
 }
 
-func (m *memGroupKeys) ReplaceGroupKeyMappings(_ context.Context, f uint8, mappings []store.GroupKeyMapping) error {
+func (m *memGroupKeys) ReplaceGroupKeyMappings(_ context.Context, f datatype.FabricIndex, mappings []store.GroupKeyMapping) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	kept := m.maps[:0]
@@ -560,7 +563,7 @@ func (m *memGroupKeys) ReplaceGroupKeyMappings(_ context.Context, f uint8, mappi
 	return nil
 }
 
-func (m *memGroupKeys) ListGroupKeyMappings(_ context.Context, f uint8) ([]store.GroupKeyMapping, error) {
+func (m *memGroupKeys) ListGroupKeyMappings(_ context.Context, f datatype.FabricIndex) ([]store.GroupKeyMapping, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	var out []store.GroupKeyMapping

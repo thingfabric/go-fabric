@@ -8,6 +8,7 @@ import (
 	"errors"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/store"
 )
@@ -18,8 +19,8 @@ type fakeAuxACL struct {
 	asked   []uint8
 }
 
-func (f *fakeAuxACL) AuxiliaryACL(_ context.Context, fabric uint8) ([]store.ACLEntry, error) {
-	f.asked = append(f.asked, fabric)
+func (f *fakeAuxACL) AuxiliaryACL(_ context.Context, fabric datatype.FabricIndex) ([]store.ACLEntry, error) {
+	f.asked = append(f.asked, uint8(fabric))
 	return f.entries, f.err
 }
 
@@ -31,15 +32,15 @@ func (f *fakeAuxACL) AuxiliaryACL(_ context.Context, fabric uint8) ([]store.ACLE
 // a unicast subject, and an unreadable auxiliary source denies.
 func TestCheckACLWithTheAuxiliaryFeature(t *testing.T) {
 	t.Parallel()
-	ep3, ep4 := uint16(3), uint16(4)
+	ep3, ep4 := datatype.EndpointNumber(3), datatype.EndpointNumber(4)
 	aux := []store.ACLEntry{{
 		FabricIndex: 1, Privilege: store.PrivilegeOperate, AuthMode: store.AuthModeGroup,
 		Subjects: []uint64{0x0101}, Targets: []store.ACLTarget{{Endpoint: &ep3}},
 	}}
 	group := func(id uint16) context.Context {
-		return im.WithGroupSubject(context.Background(), im.GroupSubject{GroupID: id, HasValidMapping: true, Endpoints: []uint16{0, 3, 4}})
+		return im.WithGroupSubject(context.Background(), im.GroupSubject{GroupID: datatype.GroupID(id), HasValidMapping: true, Endpoints: []datatype.EndpointNumber{0, 3, 4}})
 	}
-	check := func(stored []store.ACLEntry, src AuxiliaryACLLister, ctx context.Context, endpoint uint16, priv uint8) im.StatusCode {
+	check := func(stored []store.ACLEntry, src AuxiliaryACLLister, ctx context.Context, endpoint datatype.EndpointNumber, priv uint8) im.StatusCode {
 		d := &TopologyDispatcher{topology: &Topology{}}
 		d.SetACLLister(fakeACLLister{entries: stored})
 		d.SetAuxiliaryACL(src)
@@ -55,7 +56,7 @@ func TestCheckACLWithTheAuxiliaryFeature(t *testing.T) {
 	}
 	for name, tc := range map[string]struct {
 		ctx      context.Context
-		endpoint uint16
+		endpoint datatype.EndpointNumber
 		priv     uint8
 	}{
 		"another endpoint":       {group(0x0101), ep4, privOperate},
@@ -81,7 +82,7 @@ func TestCheckACLWithTheAuxiliaryFeature(t *testing.T) {
 	if got := check(wildcard, &fakeAuxACL{}, group(0x0101), 4, privOperate); got != im.StatusSuccess {
 		t.Errorf("with the Auxiliary feature a wildcard Group entry still reaches a bridged endpoint: got %v", got)
 	}
-	ep0 := uint16(0)
+	ep0 := datatype.EndpointNumber(0)
 	explicit := []store.ACLEntry{{FabricIndex: 1, Privilege: store.PrivilegeOperate, AuthMode: store.AuthModeGroup, Targets: []store.ACLTarget{{Endpoint: &ep0}}}}
 	if got := check(explicit, &fakeAuxACL{}, group(0x0101), 0, privOperate); got != im.StatusSuccess {
 		t.Errorf("an explicit endpoint-0 target is not the wildcard the rule removes: %v", got)
@@ -99,7 +100,7 @@ func TestCheckACLWithTheAuxiliaryFeature(t *testing.T) {
 func TestCheckACLAuxiliaryFollowsTheAdvertisedFeature(t *testing.T) {
 	t.Parallel()
 	wildcard := []store.ACLEntry{{FabricIndex: 1, Privilege: store.PrivilegeOperate, AuthMode: store.AuthModeGroup}}
-	ctx := im.WithGroupSubject(context.Background(), im.GroupSubject{GroupID: 0x0101, HasValidMapping: true, Endpoints: []uint16{0}})
+	ctx := im.WithGroupSubject(context.Background(), im.GroupSubject{GroupID: 0x0101, HasValidMapping: true, Endpoints: []datatype.EndpointNumber{0}})
 	for _, tc := range []struct {
 		featureMap uint32
 		want       im.StatusCode

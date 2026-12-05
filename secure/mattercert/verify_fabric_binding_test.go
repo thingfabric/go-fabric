@@ -19,6 +19,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/clock"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/secure/mattercert"
 	"thingfabric.dev/go-fabric/secure/sigma"
 )
@@ -30,7 +31,7 @@ var _ sigma.PeerFabricIDExtractor = (*mattercert.Verifier)(nil)
 
 // buildNOCForFabric mints a NOC for (nodeID, fabricID) signed directly
 // by rootPriv, together with its operational private key.
-func buildNOCForFabric(t *testing.T, rootPriv *ecdsa.PrivateKey, nodeID, fabricID uint64) ([]byte, *ecdsa.PrivateKey) {
+func buildNOCForFabric(t *testing.T, rootPriv *ecdsa.PrivateKey, nodeID datatype.NodeID, fabricID datatype.FabricID) ([]byte, *ecdsa.PrivateKey) {
 	t.Helper()
 	priv, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	if err != nil {
@@ -54,7 +55,7 @@ func buildNOCForFabric(t *testing.T, rootPriv *ecdsa.PrivateKey, nodeID, fabricI
 // ends carry real Matter NOCs issued by one root and the responder uses
 // the production [mattercert.Verifier]. It returns the responder's
 // ProcessSigma3 error.
-func runCaseWithRealCerts(t *testing.T, responderFabricID, peerFabricID uint64) error {
+func runCaseWithRealCerts(t *testing.T, responderFabricID, peerFabricID datatype.FabricID) error {
 	t.Helper()
 	rootPriv, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	if err != nil {

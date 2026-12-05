@@ -12,6 +12,7 @@ import (
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/cluster/specserver"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/store/memstore"
 )
@@ -46,7 +47,7 @@ func TestGencomm_ArmOverADueWindowArmsNothingForAnEndedSession(t *testing.T) {
 			return arm(ctx, r)
 		}, true},
 		{"ArmFailSafe over CASE of the added fabric", func(ctx context.Context, r failSafeRig, idx uint8) error {
-			return arm(im.WithFabricFilter(ctx, true, idx), r)
+			return arm(im.WithFabricFilter(ctx, true, datatype.FabricIndex(idx)), r)
 		}, true},
 	} {
 		t.Run(c.name, func(t *testing.T) {
@@ -61,7 +62,7 @@ func TestGencomm_ArmOverADueWindowArmsNothingForAnEndedSession(t *testing.T) {
 			defer func() { _ = r.gc.ArmFailSafeFor(ctx, 0, 0) }()
 
 			clk.StepWall(61 * time.Second)
-			err := c.arm(ctx, r, idx)
+			err := c.arm(ctx, r, uint8(idx))
 			if c.wantErr && specserver.StatusOf(err) != im.StatusFailure {
 				t.Fatalf("the arm: status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusFailure)
 			}
@@ -167,7 +168,7 @@ func TestGencomm_PASEAutoArmReArmsThePASEFailSafe(t *testing.T) {
 			}
 			clk.StepWall(61 * time.Second)
 			fabric, armed := gc.FailSafeFabric()
-			if armed != c.wantArmed || fabric != c.wantFabric {
+			if armed != c.wantArmed || fabric != datatype.FabricIndex(c.wantFabric) {
 				t.Fatalf("61 s after a new PASE session: FailSafeFabric = %d, %v; want %d, %v", fabric, armed, c.wantFabric, c.wantArmed)
 			}
 		})

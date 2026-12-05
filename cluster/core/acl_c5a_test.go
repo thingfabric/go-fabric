@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/core"
+	"thingfabric.dev/go-fabric/datatype"
 	mstore "thingfabric.dev/go-fabric/store"
 )
 
@@ -20,7 +21,7 @@ import (
 // own.
 func TestAdminEntryClearsAnExtensionThatFailedToLoadA1(t *testing.T) {
 	t.Parallel()
-	const f uint8 = 2
+	const f datatype.FabricIndex = 2
 	key := "access_control.extension.2"
 	st := &p7ExtStore{settingsACLStore: settingsACLStore{settings: map[string]string{key: hex.EncodeToString(encodeExtensionTLV(t))}}}
 	st.getErr = errors.New("busy")

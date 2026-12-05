@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/internal/sessionseam"
@@ -172,14 +173,14 @@ func newUndeliveredReportRig(t *testing.T, base uint16) *undeliveredReportRig {
 	// The silent peer: a socket nobody reads.
 	peerAddr := memPeer(t, nw).UDPAddr()
 	for _, sid := range []uint16{r.reportSID, r.siblingSID} {
-		if _, err := sessionseam.OpenAt(dev.sessions, sid, false, resumeFabricIndex, resumeDeviceNode, resumeCtrlNode, sid+0x100, nil, peerLossKeys(t)); err != nil {
+		if _, err := sessionseam.OpenAt(dev.sessions, sid, false, resumeFabricIndex, datatype.NodeID(resumeDeviceNode), datatype.NodeID(resumeCtrlNode), sid+0x100, nil, peerLossKeys(t)); err != nil {
 			t.Fatal(err)
 		}
 		dev.br.sessionPeerAddrs.Store(sid, peerAddr)
 	}
 	var err error
 	r.sub, err = dev.subs.Subscribe(subscription.SubscribeArgs{
-		FabricIndex: resumeFabricIndex, PeerNodeID: resumeCtrlNode, SessionID: r.reportSID,
+		FabricIndex: resumeFabricIndex, PeerNodeID: datatype.NodeID(resumeCtrlNode), SessionID: r.reportSID,
 		MaxIntervalCeiling: 3600, KeepSubscriptions: true,
 		AttributePaths: []im.ConcreteAttributePath{undeliveredReportPath},
 	})
@@ -187,7 +188,7 @@ func newUndeliveredReportRig(t *testing.T, base uint16) *undeliveredReportRig {
 		t.Fatal(err)
 	}
 	dev.br.routing.subTargets.Store(r.sub.ID, subTarget{
-		src: peerAddr, sessionID: r.reportSID, fabricIndex: resumeFabricIndex, subjectNodeID: resumeCtrlNode,
+		src: peerAddr, sessionID: r.reportSID, fabricIndex: resumeFabricIndex, subjectNodeID: datatype.NodeID(resumeCtrlNode),
 	})
 	dev.br.mu.RLock()
 	r.outbound = dev.br.outboundReliable

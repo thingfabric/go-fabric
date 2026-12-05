@@ -25,6 +25,7 @@ import (
 	targetdef "thingfabric.dev/go-fabric/cluster/spec/targetnavigator"
 	woldef "thingfabric.dev/go-fabric/cluster/spec/wakeonlan"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // TestParityMatterJS_MediaServers: each of the fourteen servers serves its
@@ -62,7 +63,7 @@ func TestParityMatterJS_MediaServers(t *testing.T) {
 		{"content-launcher", 0x050A, 2, launchdef.Definition, must(media.NewContentLauncher(media.ContentLauncherConfig{Port: &launcher{}, Features: 0x1F})), 0x1F},
 		// application-launcher.element.ts:18-20
 		{"application-launcher", 0x050C, 2, launcherdef.Definition, must(media.NewAppLauncher(media.AppLauncherConfig{
-			Port: &platform{app: app}, Features: 1, Attributes: []uint32{launcherdef.AttrCurrentApp},
+			Port: &platform{app: app}, Features: 1, Attributes: []datatype.AttributeID{launcherdef.AttrCurrentApp},
 			Initial: media.AppLauncherState{CatalogList: []uint16{}},
 		})), 1},
 		// application-basic.element.ts:17-19
@@ -75,7 +76,7 @@ func TestParityMatterJS_MediaServers(t *testing.T) {
 		})), 1},
 		// channel.element.ts:18-20
 		{"channel", 0x0504, 2, channeldef.Definition, must(media.NewChannels(media.ChannelsConfig{
-			Port: &tuner{}, Features: 0xF, Attributes: []uint32{channeldef.AttrCurrentChannel},
+			Port: &tuner{}, Features: 0xF, Attributes: []datatype.AttributeID{channeldef.AttrCurrentChannel},
 		})), 0xF},
 		// target-navigator.element.ts:19-21
 		{"target-navigator", 0x0505, 2, targetdef.Definition, must(media.NewTargets(media.TargetsConfig{
@@ -104,10 +105,10 @@ func TestParityMatterJS_MediaServers(t *testing.T) {
 		t.Run(c.element, func(t *testing.T) {
 			t.Parallel()
 			spectest.CheckDefinition(t, c.def)
-			if c.def.ID != c.id || c.def.Revision != c.revision {
+			if c.def.ID != datatype.ClusterID(c.id) || c.def.Revision != c.revision {
 				t.Errorf("definition 0x%04X revision %d, want 0x%04X revision %d", c.def.ID, c.def.Revision, c.id, c.revision)
 			}
-			if c.srv.MatterClusterID() != c.id {
+			if c.srv.MatterClusterID() != datatype.ClusterID(c.id) {
 				t.Errorf("server cluster 0x%04X", c.srv.MatterClusterID())
 			}
 			if v, ok := c.srv.MatterRead(cluster.AttrGlobalClusterRevision); !ok || v != c.revision {

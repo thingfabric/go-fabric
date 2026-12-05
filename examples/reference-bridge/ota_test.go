@@ -21,12 +21,13 @@ import (
 	provdef "thingfabric.dev/go-fabric/cluster/spec/otasoftwareupdateprovider"
 	otadef "thingfabric.dev/go-fabric/cluster/spec/otasoftwareupdaterequestor"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/node"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
-func testOtaImage(t *testing.T, vendor, product uint16, version uint32) []byte {
+func testOtaImage(t *testing.T, vendor datatype.VendorID, product uint16, version uint32) []byte {
 	t.Helper()
 	img, err := otaimage.Create(otaimage.CreateOptions{
 		VendorID: vendor, ProductID: product, SoftwareVersion: version, SoftwareVersionString: fmt.Sprintf("%d.0", version),
@@ -97,7 +98,7 @@ type harnessProvider struct {
 	notified []provdef.NotifyUpdateAppliedRequest
 }
 
-func (p *harnessProvider) ConnectOtaProvider(context.Context, uint8, uint64) (mattercore.OtaProviderSession, error) {
+func (p *harnessProvider) ConnectOtaProvider(context.Context, datatype.FabricIndex, datatype.NodeID) (mattercore.OtaProviderSession, error) {
 	return p, nil
 }
 
@@ -114,7 +115,7 @@ func (p *harnessProvider) node(v spec.Encodable) *spec.Node {
 	return &n
 }
 
-func (p *harnessProvider) Invoke(_ context.Context, _ uint16, _, cmd uint32, fields spec.Encodable) (*spec.Node, error) {
+func (p *harnessProvider) Invoke(_ context.Context, _ datatype.EndpointNumber, _ datatype.ClusterID, cmd datatype.CommandID, fields spec.Encodable) (*spec.Node, error) {
 	switch cmd {
 	case provdef.CmdQueryImage:
 		uri, v, s, token := "bdx://00000000000000AA/img.ota", uint32(2), "2.0", []byte("token-12345678")
@@ -178,10 +179,10 @@ type otaEvents struct {
 	ids []uint32
 }
 
-func (e *otaEvents) MatterEmitEvent(_ uint16, cluster, event uint32, _ any, _ contract.EventPriority) {
+func (e *otaEvents) MatterEmitEvent(_ datatype.EndpointNumber, cluster datatype.ClusterID, event datatype.EventID, _ any, _ contract.EventPriority) {
 	if cluster == otadef.ClusterID {
 		e.mu.Lock()
-		e.ids = append(e.ids, event)
+		e.ids = append(e.ids, uint32(event))
 		e.mu.Unlock()
 	}
 }
@@ -250,7 +251,7 @@ func TestOtaHarness_UpdateReportedInPlace(t *testing.T) {
 		t.Fatalf("state %v %v after entering Applying, want still Applying", v, time.Since(applyingSince))
 	}
 	deadline = time.Now().Add(5 * time.Second)
-	for !events.saw(otadef.EventVersionApplied) {
+	for !events.saw(uint32(otadef.EventVersionApplied)) {
 		if time.Now().After(deadline) {
 			t.Fatal("no VersionApplied")
 		}
@@ -324,7 +325,7 @@ type startUpEvents struct {
 	n  int
 }
 
-func (e *startUpEvents) MatterEmitEvent(_ uint16, cluster, event uint32, _ any, _ contract.EventPriority) {
+func (e *startUpEvents) MatterEmitEvent(_ datatype.EndpointNumber, cluster datatype.ClusterID, event datatype.EventID, _ any, _ contract.EventPriority) {
 	if cluster == 0x0028 && event == 0x00 {
 		e.mu.Lock()
 		e.n++

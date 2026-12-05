@@ -22,6 +22,7 @@ import (
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/cluster/onoff"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/node"
@@ -99,14 +100,14 @@ func (p *plug) Spec() endpoint.Spec {
 	}
 }
 
-func (p *plug) MatterDeviceType() uint16 { return onoff.DeviceTypeOnOffPlugInUnit }
+func (p *plug) MatterDeviceType() datatype.DeviceTypeID { return onoff.DeviceTypeOnOffPlugInUnit }
 
 func (p *plug) MatterClusterServers() []contract.ClusterServer {
 	return []contract.ClusterServer{p.srv}
 }
 
 // endpointOf returns the endpoint number the live topology gave key.
-func endpointOf(t *testing.T, n *node.Node, key string) (uint16, bool) {
+func endpointOf(t *testing.T, n *node.Node, key string) (datatype.EndpointNumber, bool) {
 	t.Helper()
 	topo := n.Bridge().Topology()
 	if topo == nil {
@@ -449,7 +450,7 @@ func TestPersistedLabelAndConfigurationVersion(t *testing.T) {
 
 // readAttr reads one attribute of the root or the Aggregator off the live
 // topology's attached cluster set.
-func readAttr(t *testing.T, topo *endpoint.Topology, ep uint16, cluster, attr uint32) any {
+func readAttr(t *testing.T, topo *endpoint.Topology, ep datatype.EndpointNumber, cluster datatype.ClusterID, attr datatype.AttributeID) any {
 	t.Helper()
 	e := topo.FindByID(ep)
 	if e == nil {
@@ -609,7 +610,7 @@ func TestBootReason(t *testing.T) {
 		t.Helper()
 		srv, err := onoff.New(onoff.Config{
 			Features: onoff.FeatureLT, BootReason: n.BootReason,
-			Initial: map[uint32]any{onoff.AttrStartUpOnOff: onoff.StartUpOn},
+			Initial: map[datatype.AttributeID]any{onoff.AttrStartUpOnOff: onoff.StartUpOn},
 		})
 		if err != nil {
 			t.Fatal(err)

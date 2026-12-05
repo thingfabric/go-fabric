@@ -53,6 +53,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	clusterwire "thingfabric.dev/go-fabric/cluster/wire"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -61,7 +62,7 @@ const ClusterID = sdef.ClusterID
 
 // DeviceTypeSmokeCoAlarm is the device type the cluster is mandatory on
 // (matter.js smoke-co-alarm-device.element.ts).
-const DeviceTypeSmokeCoAlarm uint16 = 0x0076
+const DeviceTypeSmokeCoAlarm datatype.DeviceTypeID = 0x0076
 
 // Attribute ids (smoke-co-alarm-cluster.element.ts:27-46).
 const (
@@ -219,7 +220,7 @@ const (
 // optionalAttributes are the attributes each Optional bit declares.
 var optionalAttributes = []struct {
 	opt  Optional
-	attr uint32
+	attr datatype.AttributeID
 }{
 	{OptionalDeviceMuted, AttrDeviceMuted},
 	{OptionalInterconnectSmokeAlarm, AttrInterconnectSmokeAlarm},
@@ -232,7 +233,7 @@ var optionalAttributes = []struct {
 
 // OptionalFor is the Optional set that serves attrIDs: each optional
 // attribute among them sets its bit, every other id is ignored.
-func OptionalFor(attrIDs []uint32) Optional {
+func OptionalFor(attrIDs []datatype.AttributeID) Optional {
 	var o Optional
 	for _, a := range optionalAttributes {
 		if slices.Contains(attrIDs, a.attr) {
@@ -364,7 +365,7 @@ type Server struct {
 	// mu guards emitter, endpoint, last and lastExpr.
 	mu       sync.Mutex
 	emitter  contract.EventEmitter
-	endpoint uint16
+	endpoint datatype.EndpointNumber
 	// last is the snapshot the previous Refresh saw; events are the
 	// differences between it and the next one.
 	last     snapshot
@@ -373,12 +374,12 @@ type Server struct {
 	// admitted holds, per enum attribute, the last defined value the host
 	// reported, served in place of an undefined one (R2-C2-wire-1553);
 	// before any, the first value of the enum the instance admits.
-	admitted map[uint32]*atomic.Uint32
+	admitted map[datatype.AttributeID]*atomic.Uint32
 }
 
 // enumAttrs are the enum attributes [Server.MatterRead] holds to their
 // enum on the way out.
-var enumAttrs = []uint32{
+var enumAttrs = []datatype.AttributeID{
 	AttrSmokeState, AttrCOState, AttrBatteryAlert, AttrDeviceMuted, AttrEndOfServiceAlert,
 	AttrInterconnectSmokeAlarm, AttrInterconnectCOAlarm, AttrContaminationState, AttrSmokeSensitivityLevel,
 }
@@ -440,7 +441,7 @@ func NewServer(cfg Config) (*Server, error) {
 		return nil, fmt.Errorf("alarm: %w", err)
 	}
 	s.inst, s.held = srv.Elements, specserver.NewSelfHeld(srv)
-	s.admitted = make(map[uint32]*atomic.Uint32, len(enumAttrs))
+	s.admitted = make(map[datatype.AttributeID]*atomic.Uint32, len(enumAttrs))
 	for _, id := range enumAttrs {
 		s.admitted[id] = new(atomic.Uint32)
 		for v := range uint64(256) {
@@ -464,7 +465,7 @@ func NewServer(cfg Config) (*Server, error) {
 // SetAttributes implements specserver.AttributeSetter: every attribute is the
 // StateSource's — the host changes the alarm there and notifies through
 // the source's contract.ChangeNotifier ([specserver.ErrNotHeld]).
-func (*Server) SetAttributes(values map[uint32]any) error {
+func (*Server) SetAttributes(values map[datatype.AttributeID]any) error {
 	for id := range values {
 		return fmt.Errorf("%w: alarm: attribute 0x%04X is the StateSource's", specserver.ErrNotHeld, id)
 	}
@@ -472,13 +473,13 @@ func (*Server) SetAttributes(values map[uint32]any) error {
 }
 
 // Handle implements specserver.CommandRegistrar ([specserver.SelfHeld.Handle]).
-func (s *Server) Handle(cmdID uint32, fn specserver.CommandHandler) error {
+func (s *Server) Handle(cmdID datatype.CommandID, fn specserver.CommandHandler) error {
 	return s.held.Handle(cmdID, fn)
 }
 
 // SetBeforeWrite implements specserver.BeforeWriteSetter: the veto of a
 // controller's SmokeSensitivityLevel write, before the source takes it.
-func (s *Server) SetBeforeWrite(fn func(ctx context.Context, attrID uint32, value any) error) {
+func (s *Server) SetBeforeWrite(fn func(ctx context.Context, attrID datatype.AttributeID, value any) error) {
 	s.veto.Set(fn)
 }
 
@@ -503,7 +504,7 @@ func instanceOptions(cfg Config) specserver.Selection {
 		}
 	}
 	if _, ok := cfg.Source.(SelfTester); ok {
-		opts.Commands = []uint32{CmdSelfTestRequest}
+		opts.Commands = []datatype.CommandID{CmdSelfTestRequest}
 	}
 	if cfg.Optional&OptionalDeviceMuted != 0 {
 		opts.Events = append(opts.Events, EventAlarmMuted, EventMuteEnded)
@@ -633,16 +634,16 @@ func (s *Server) expressedOf(st snapshot) ExpressedState {
 }
 
 // MatterClusterID returns 0x005C.
-func (*Server) MatterClusterID() uint32 { return ClusterID }
+func (*Server) MatterClusterID() datatype.ClusterID { return ClusterID }
 
 // MatterDataVersion implements [contract.ClusterDataVersion].
-func (s *Server) MatterDataVersion() uint32 { return s.tracker().Current() }
+func (s *Server) MatterDataVersion() datatype.DataVersion { return s.tracker().Current() }
 
 // MatterRead resolves an attribute. Every attribute is non-nullable, so
 // a value is always returned; an attribute this configuration does not
 // serve reads as unsupported. A host enum value outside its enum is
 // logged and the last defined one served instead (R2-C2-wire-1553).
-func (s *Server) MatterRead(attrID uint32) (any, bool) {
+func (s *Server) MatterRead(attrID datatype.AttributeID) (any, bool) {
 	if v, ok := s.inst.ReadGlobal(attrID); ok {
 		return v, true
 	}
@@ -689,7 +690,7 @@ func (*Server) logger() *slog.Logger { return slog.Default() }
 // admit is the host's enum value v of attrID when the instance admits it,
 // remembered as the last admitted one; the last admitted one otherwise,
 // with a warning (R2-C2-wire-1553).
-func (s *Server) admit(attrID uint32, v uint8) uint8 {
+func (s *Server) admit(attrID datatype.AttributeID, v uint8) uint8 {
 	last := s.admitted[attrID]
 	if _, err := s.inst.CheckValue(attrID, uint64(v), nil); err == nil {
 		last.Store(uint32(v))
@@ -705,7 +706,7 @@ func (s *Server) admit(attrID uint32, v uint8) uint8 {
 // (access "RW VM"). The definition checks the write — served, writable, a
 // SensitivityEnum member, as matter.js validates an enum write before any
 // behavior runs and answers ConstraintError otherwise.
-func (s *Server) MatterWrite(ctx context.Context, attrID uint32, value any) error {
+func (s *Server) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) error {
 	_, err := s.MatterWriteChanged(ctx, attrID, value)
 	return err
 }
@@ -723,7 +724,7 @@ func (s *Server) MatterWrite(ctx context.Context, attrID uint32, value any) erro
 // db021da0, #noteIfChanged); its SmokeCoAlarmServer adds no behaviour to
 // a write (packages/node/src/behaviors/smoke-co-alarm/
 // SmokeCoAlarmServer.ts:18-42).
-func (s *Server) MatterWriteChanged(ctx context.Context, attrID uint32, value any) (bool, error) {
+func (s *Server) MatterWriteChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
 	v, err := s.inst.ValidateWrite(attrID, value, nil)
 	if err != nil {
 		return false, err
@@ -747,7 +748,9 @@ func (s *Server) MatterWriteChanged(ctx context.Context, attrID uint32, value an
 
 // MinWritePrivilege implements [contract.ClusterAttributeWritePrivilege]:
 // SmokeSensitivityLevel is written with Manage ("RW VM").
-func (s *Server) MinWritePrivilege(attrID uint32) uint8 { return s.inst.MinWritePrivilege(attrID) }
+func (s *Server) MinWritePrivilege(attrID datatype.AttributeID) uint8 {
+	return s.inst.MinWritePrivilege(attrID)
+}
 
 // selfTestBusy lists the ExpressedState values under which a self-test
 // is refused with BUSY (resource :201-204).
@@ -764,7 +767,7 @@ var selfTestBusy = []ExpressedState{
 // BUSY". Otherwise the request reaches the host; on success the server
 // refreshes, so the TestInProgress / Testing the host now reports is
 // diffed from here on.
-func (s *Server) MatterInvoke(ctx context.Context, cmdID uint32, fields any) (any, error) {
+func (s *Server) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, fields any) (any, error) {
 	if _, ok := s.src.(SelfTester); cmdID != CmdSelfTestRequest || !ok {
 		return nil, im.UnsupportedCommandf("alarm: unknown command 0x%02X", cmdID)
 	}
@@ -773,7 +776,7 @@ func (s *Server) MatterInvoke(ctx context.Context, cmdID uint32, fields any) (an
 
 // invoke is the server's own SelfTestRequest, which [specserver.InvokeHeld] runs
 // when the host registered no handler.
-func (s *Server) invoke(ctx context.Context, _ uint32, _ any) (any, error) {
+func (s *Server) invoke(ctx context.Context, _ datatype.CommandID, _ any) (any, error) {
 	tester, _ := s.src.(SelfTester) // MatterInvoke admitted only a SelfTester's
 	if slices.Contains(selfTestBusy, s.expressedOf(s.state())) {
 		return nil, statusError{im.StatusBusy, "alarm: SelfTestRequest while alarming or testing"}
@@ -788,24 +791,28 @@ func (s *Server) invoke(ctx context.Context, _ uint32, _ any) (any, error) {
 
 // MatterReportable lists every served attribute except the fixed
 // ExpiryDate (quality F).
-func (s *Server) MatterReportable() []uint32 { return s.inst.MatterReportable() }
+func (s *Server) MatterReportable() []datatype.AttributeID { return s.inst.MatterReportable() }
 
 // MatterAttributes implements [contract.ClusterAttributeLister]: the
 // mandatory attributes, the feature-gated ones for the advertised
 // features, and the declared optional ones, in id order.
-func (s *Server) MatterAttributes() []uint32 { return s.inst.MatterAttributes() }
+func (s *Server) MatterAttributes() []datatype.AttributeID { return s.inst.MatterAttributes() }
 
 // MatterAcceptedCommands implements [contract.ClusterCommandLister]:
 // SelfTestRequest when the source can run one.
-func (s *Server) MatterAcceptedCommands() []uint32 { return s.inst.MatterAcceptedCommands() }
+func (s *Server) MatterAcceptedCommands() []datatype.CommandID {
+	return s.inst.MatterAcceptedCommands()
+}
 
 // MatterGeneratedCommands implements [contract.ClusterCommandLister];
 // SelfTestRequest answers with a status.
-func (s *Server) MatterGeneratedCommands() []uint32 { return s.inst.MatterGeneratedCommands() }
+func (s *Server) MatterGeneratedCommands() []datatype.CommandID {
+	return s.inst.MatterGeneratedCommands()
+}
 
 // MatterEvents implements [contract.ClusterEventLister] — the events
 // whose conformance this configuration satisfies, in id order.
-func (s *Server) MatterEvents() []uint32 { return s.inst.MatterEvents() }
+func (s *Server) MatterEvents() []datatype.EventID { return s.inst.MatterEvents() }
 
 // SetMatterEventEmitter implements [contract.EventReceiver].
 func (s *Server) SetMatterEventEmitter(emitter contract.EventEmitter) {
@@ -817,7 +824,7 @@ func (s *Server) SetMatterEventEmitter(emitter contract.EventEmitter) {
 
 // SetEndpoint stamps the endpoint the events are addressed to; the
 // bridge calls it at reassembly.
-func (s *Server) SetEndpoint(endpoint uint16) {
+func (s *Server) SetEndpoint(endpoint datatype.EndpointNumber) {
 	s.mu.Lock()
 	s.endpoint = endpoint
 	s.mu.Unlock()
@@ -826,7 +833,7 @@ func (s *Server) SetEndpoint(endpoint uint16) {
 
 // EmitEvent emits eventID on the endpoint the server is mounted on
 // ([specserver.Events.EmitEvent]) — the call the typed Record<Event> makes.
-func (s *Server) EmitEvent(eventID uint32, data any) error {
+func (s *Server) EmitEvent(eventID datatype.EventID, data any) error {
 	return s.events.EmitEvent(s.inst, eventID, data)
 }
 
@@ -848,7 +855,7 @@ type AlarmSeverityEvent = sdef.SmokeAlarmEvent
 
 // pendingEvent is one event a Refresh decided to emit.
 type pendingEvent struct {
-	id       uint32
+	id       datatype.EventID
 	data     any
 	priority contract.EventPriority
 }
@@ -903,12 +910,12 @@ func (s *Server) Refresh() {
 // with AllClear last.
 func (s *Server) transitions(prev, cur snapshot, prevExpr, curExpr ExpressedState) []pendingEvent {
 	var out []pendingEvent
-	severity := func(id uint32, was, now AlarmState) {
+	severity := func(id datatype.EventID, was, now AlarmState) {
 		if now != was && alarming(now) {
 			out = append(out, pendingEvent{id, AlarmSeverityEvent{AlarmSeverityLevel: now}, s.inst.EventPriority(id)})
 		}
 	}
-	fieldless := func(id uint32, fire bool) {
+	fieldless := func(id datatype.EventID, fire bool) {
 		if fire {
 			out = append(out, pendingEvent{id, clusterwire.FieldlessEvent{}, s.inst.EventPriority(id)})
 		}

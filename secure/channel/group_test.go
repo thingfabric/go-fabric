@@ -8,6 +8,7 @@ import (
 	"errors"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/secure/aesccm"
 	"thingfabric.dev/go-fabric/transport/message"
 )
@@ -30,7 +31,7 @@ func TestEncryptGroupOpensWithTheReceiveNonce(t *testing.T) {
 	key := bytes.Repeat([]byte{0xA5}, 16)
 	hdr := groupHeader(true)
 	plain := []byte("protocol header and payload")
-	raw, ct, err := EncryptGroup(key, hdr.SourceNodeID, hdr, plain)
+	raw, ct, err := EncryptGroup(key, datatype.NodeID(hdr.SourceNodeID), hdr, plain)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -38,7 +39,7 @@ func TestEncryptGroupOpensWithTheReceiveNonce(t *testing.T) {
 		t.Fatalf("header % X, ciphertext %d bytes", raw, len(ct))
 	}
 	ccm, _ := aesccm.New(key)
-	got, err := ccm.Open(nil, buildNonce(raw[3], hdr.MessageCounter, hdr.SourceNodeID), ct, raw)
+	got, err := ccm.Open(nil, buildNonce(raw[3], hdr.MessageCounter, datatype.NodeID(hdr.SourceNodeID)), ct, raw)
 	if err != nil || !bytes.Equal(got, plain) {
 		t.Fatalf("open: %q, %v", got, err)
 	}
@@ -82,7 +83,7 @@ func TestObfuscateIsTheReceiveKeystream(t *testing.T) {
 		t.Fatal(err)
 	}
 	hdr := groupHeader(true)
-	raw, ct, err := EncryptGroup(opKey, hdr.SourceNodeID, hdr, []byte{1, 2, 3})
+	raw, ct, err := EncryptGroup(opKey, datatype.NodeID(hdr.SourceNodeID), hdr, []byte{1, 2, 3})
 	if err != nil {
 		t.Fatal(err)
 	}

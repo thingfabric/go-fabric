@@ -15,48 +15,49 @@ package tlscertificatemanagement
 
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
 // Cluster identity.
 const (
-	ClusterID uint32 = 0x0801
-	Name             = "TlsCertificateManagement"
-	Revision  uint16 = 1
+	ClusterID datatype.ClusterID = 0x0801
+	Name                         = "TlsCertificateManagement"
+	Revision  uint16             = 1
 )
 
 // Attribute ids.
 const (
-	AttrMaxRootCertificates           uint32 = 0x0000 // uint8, M, R V, F
-	AttrProvisionedRootCertificates   uint32 = 0x0001 // list[TLSCertStruct], M, R S V, N
-	AttrMaxClientCertificates         uint32 = 0x0002 // uint8, M, R V, F
-	AttrProvisionedClientCertificates uint32 = 0x0003 // list[TLSClientCertificateDetailStruct], M, R S V, N
+	AttrMaxRootCertificates           datatype.AttributeID = 0x0000 // uint8, M, R V, F
+	AttrProvisionedRootCertificates   datatype.AttributeID = 0x0001 // list[TLSCertStruct], M, R S V, N
+	AttrMaxClientCertificates         datatype.AttributeID = 0x0002 // uint8, M, R V, F
+	AttrProvisionedClientCertificates datatype.AttributeID = 0x0003 // list[TLSClientCertificateDetailStruct], M, R S V, N
 )
 
 // Command ids.
 const (
-	CmdProvisionRootCertificate         uint32 = 0x00 // request → ProvisionRootCertificateResponse, M
-	CmdProvisionRootCertificateResponse uint32 = 0x01 // response, M
-	CmdFindRootCertificate              uint32 = 0x02 // request → FindRootCertificateResponse, M
-	CmdFindRootCertificateResponse      uint32 = 0x03 // response, M
-	CmdLookupRootCertificate            uint32 = 0x04 // request → LookupRootCertificateResponse, M
-	CmdLookupRootCertificateResponse    uint32 = 0x05 // response, M
-	CmdRemoveRootCertificate            uint32 = 0x06 // request → status, M
-	CmdClientCsr                        uint32 = 0x07 // request → ClientCsrResponse, M
-	CmdClientCsrResponse                uint32 = 0x08 // response, M
-	CmdProvisionClientCertificate       uint32 = 0x09 // request → status, M
-	CmdFindClientCertificate            uint32 = 0x0A // request → FindClientCertificateResponse, M
-	CmdFindClientCertificateResponse    uint32 = 0x0B // response, M
-	CmdLookupClientCertificate          uint32 = 0x0C // request → LookupClientCertificateResponse, M
-	CmdLookupClientCertificateResponse  uint32 = 0x0D // response, M
-	CmdRemoveClientCertificate          uint32 = 0x0E // request → status, M
+	CmdProvisionRootCertificate         datatype.CommandID = 0x00 // request → ProvisionRootCertificateResponse, M
+	CmdProvisionRootCertificateResponse datatype.CommandID = 0x01 // response, M
+	CmdFindRootCertificate              datatype.CommandID = 0x02 // request → FindRootCertificateResponse, M
+	CmdFindRootCertificateResponse      datatype.CommandID = 0x03 // response, M
+	CmdLookupRootCertificate            datatype.CommandID = 0x04 // request → LookupRootCertificateResponse, M
+	CmdLookupRootCertificateResponse    datatype.CommandID = 0x05 // response, M
+	CmdRemoveRootCertificate            datatype.CommandID = 0x06 // request → status, M
+	CmdClientCsr                        datatype.CommandID = 0x07 // request → ClientCsrResponse, M
+	CmdClientCsrResponse                datatype.CommandID = 0x08 // response, M
+	CmdProvisionClientCertificate       datatype.CommandID = 0x09 // request → status, M
+	CmdFindClientCertificate            datatype.CommandID = 0x0A // request → FindClientCertificateResponse, M
+	CmdFindClientCertificateResponse    datatype.CommandID = 0x0B // response, M
+	CmdLookupClientCertificate          datatype.CommandID = 0x0C // request → LookupClientCertificateResponse, M
+	CmdLookupClientCertificateResponse  datatype.CommandID = 0x0D // response, M
+	CmdRemoveClientCertificate          datatype.CommandID = 0x0E // request → status, M
 )
 
 // TLSCertStruct is the TLSCertStruct struct.
 type TLSCertStruct struct {
-	Caid        uint16  // 0: TLSCAID, M, 0 to 65534
-	Certificate *[]byte // 1: octstr, O, max 3000
-	FabricIndex uint8   // 254: FabricIndex, M, 1 to 254
+	Caid        uint16               // 0: TLSCAID, M, 0 to 65534
+	Certificate *[]byte              // 1: octstr, O, max 3000
+	FabricIndex datatype.FabricIndex // 254: FabricIndex, M, 1 to 254
 }
 
 // EncodeTLV implements spec.Encodable.
@@ -64,7 +65,7 @@ func (v TLSCertStruct) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 	enc.StartStruct(tag)
 	spec.PutUint[uint16](enc, tlv.ContextTag(0), v.Caid)
 	spec.PutOptional(enc, tlv.ContextTag(1), v.Certificate, spec.PutBytes)
-	spec.PutUint[uint8](enc, tlv.ContextTag(254), v.FabricIndex)
+	spec.PutUint[datatype.FabricIndex](enc, tlv.ContextTag(254), v.FabricIndex)
 	_ = enc.EndContainer()
 }
 
@@ -73,7 +74,7 @@ func (v *TLSCertStruct) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "TLSCertStruct",
 		spec.Bind(0, "Caid", true, &v.Caid, spec.DecodeUintIn[uint16](16, 0, 65534)),
 		spec.Bind(1, "Certificate", false, &v.Certificate, spec.DecodeOptional(spec.DecodeBytesIn(0, 3000))),
-		spec.Bind(254, "FabricIndex", true, &v.FabricIndex, spec.DecodeUintIn[uint8](8, 1, 254)),
+		spec.Bind(254, "FabricIndex", true, &v.FabricIndex, spec.DecodeUintIn[datatype.FabricIndex](8, 1, 254)),
 	)
 }
 
@@ -111,7 +112,7 @@ type TLSClientCertificateDetailStruct struct {
 	Ccdid                    uint16                 // 0: TLSCCDID, M, 0 to 65534
 	ClientCertificate        *spec.Nullable[[]byte] // 1: octstr, O, max 3000, X
 	IntermediateCertificates *[][]byte              // 2: list[octstr], O, max 10[max 3000]
-	FabricIndex              uint8                  // 254: FabricIndex, M, 1 to 254
+	FabricIndex              datatype.FabricIndex   // 254: FabricIndex, M, 1 to 254
 }
 
 // EncodeTLV implements spec.Encodable.
@@ -120,7 +121,7 @@ func (v TLSClientCertificateDetailStruct) EncodeTLV(enc *tlv.Encoder, tag tlv.Ta
 	spec.PutUint[uint16](enc, tlv.ContextTag(0), v.Ccdid)
 	spec.PutOptional(enc, tlv.ContextTag(1), v.ClientCertificate, spec.PutNullable(spec.PutBytes))
 	spec.PutOptional(enc, tlv.ContextTag(2), v.IntermediateCertificates, spec.PutList(spec.PutBytes))
-	spec.PutUint[uint8](enc, tlv.ContextTag(254), v.FabricIndex)
+	spec.PutUint[datatype.FabricIndex](enc, tlv.ContextTag(254), v.FabricIndex)
 	_ = enc.EndContainer()
 }
 
@@ -130,7 +131,7 @@ func (v *TLSClientCertificateDetailStruct) DecodeTLV(n spec.Node) error {
 		spec.Bind(0, "Ccdid", true, &v.Ccdid, spec.DecodeUintIn[uint16](16, 0, 65534)),
 		spec.Bind(1, "ClientCertificate", false, &v.ClientCertificate, spec.DecodeOptional(spec.DecodeNullable(spec.DecodeBytesIn(0, 3000)))),
 		spec.Bind(2, "IntermediateCertificates", false, &v.IntermediateCertificates, spec.DecodeOptional(spec.DecodeListIn(spec.DecodeBytes, 0, 10))),
-		spec.Bind(254, "FabricIndex", true, &v.FabricIndex, spec.DecodeUintIn[uint8](8, 1, 254)),
+		spec.Bind(254, "FabricIndex", true, &v.FabricIndex, spec.DecodeUintIn[datatype.FabricIndex](8, 1, 254)),
 	)
 }
 
@@ -245,7 +246,7 @@ func (v *ProvisionRootCertificateResponse) DecodeTLV(n spec.Node) error {
 }
 
 // ResponseCommand implements spec.ResponsePayload.
-func (ProvisionRootCertificateResponse) ResponseCommand() (clusterID, commandID uint32) {
+func (ProvisionRootCertificateResponse) ResponseCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
 	return ClusterID, CmdProvisionRootCertificateResponse
 }
 
@@ -306,7 +307,7 @@ func (v FindRootCertificateResponse) Clone() FindRootCertificateResponse {
 }
 
 // ResponseCommand implements spec.ResponsePayload.
-func (FindRootCertificateResponse) ResponseCommand() (clusterID, commandID uint32) {
+func (FindRootCertificateResponse) ResponseCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
 	return ClusterID, CmdFindRootCertificateResponse
 }
 
@@ -365,7 +366,7 @@ func (v *LookupRootCertificateResponse) DecodeTLV(n spec.Node) error {
 }
 
 // ResponseCommand implements spec.ResponsePayload.
-func (LookupRootCertificateResponse) ResponseCommand() (clusterID, commandID uint32) {
+func (LookupRootCertificateResponse) ResponseCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
 	return ClusterID, CmdLookupRootCertificateResponse
 }
 
@@ -476,7 +477,7 @@ func (v ClientCsrResponse) Clone() ClientCsrResponse {
 }
 
 // ResponseCommand implements spec.ResponsePayload.
-func (ClientCsrResponse) ResponseCommand() (clusterID, commandID uint32) {
+func (ClientCsrResponse) ResponseCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
 	return ClusterID, CmdClientCsrResponse
 }
 
@@ -595,7 +596,7 @@ func (v FindClientCertificateResponse) Clone() FindClientCertificateResponse {
 }
 
 // ResponseCommand implements spec.ResponsePayload.
-func (FindClientCertificateResponse) ResponseCommand() (clusterID, commandID uint32) {
+func (FindClientCertificateResponse) ResponseCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
 	return ClusterID, CmdFindClientCertificateResponse
 }
 
@@ -654,7 +655,7 @@ func (v *LookupClientCertificateResponse) DecodeTLV(n spec.Node) error {
 }
 
 // ResponseCommand implements spec.ResponsePayload.
-func (LookupClientCertificateResponse) ResponseCommand() (clusterID, commandID uint32) {
+func (LookupClientCertificateResponse) ResponseCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
 	return ClusterID, CmdLookupClientCertificateResponse
 }
 

@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	swdef "thingfabric.dev/go-fabric/cluster/spec/switchcluster"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/paritytest"
 )
 
@@ -17,5 +18,5 @@ func TestSetAttributesIsOneCommit(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	paritytest.SetIsOneCommit(t, "*switchserver.Server", s, map[uint32]any{swdef.AttrCurrentPosition: uint8(1)})
+	paritytest.SetIsOneCommit(t, "*switchserver.Server", s, map[datatype.AttributeID]any{swdef.AttrCurrentPosition: uint8(1)})
 }

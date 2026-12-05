@@ -7,6 +7,7 @@ import (
 	"context"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/valueenc"
 	"thingfabric.dev/go-fabric/tlv"
@@ -36,7 +37,7 @@ type malformedServerP10 struct {
 	kind string
 }
 
-func (s *malformedServerP10) MatterRead(attrID uint32) (any, bool) {
+func (s *malformedServerP10) MatterRead(attrID datatype.AttributeID) (any, bool) {
 	if attrID == 0 {
 		return malformedValueP10{kind: s.kind}, true
 	}

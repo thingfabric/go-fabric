@@ -25,6 +25,7 @@ import (
 
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
@@ -248,7 +249,7 @@ func TestCASEInitiatorRefusesAFailureReportAfterSigma3AR630(t *testing.T) {
 			Opcode: mrp.SCOpcodeSigma2, ExchangeID: s1Proto.ExchangeID, ProtocolID: mrp.SecureChannelProtocolID,
 			NeedsAck: true, HasAck: true, AckCounter: s1Hdr.MessageCounter,
 		}
-		if err := r.b.dispatch(ctx, responderDatagram(77, s1Hdr.SourceNodeID, sigma2, s2), r.peer.LocalAddr()); err != nil {
+		if err := r.b.dispatch(ctx, responderDatagram(77, datatype.NodeID(s1Hdr.SourceNodeID), sigma2, s2), r.peer.LocalAddr()); err != nil {
 			t.Fatalf("dispatch(Sigma2): %v", err)
 		}
 		s3Hdr, s3Proto, _ := readPayloadAR630(t, r, "the Sigma3 this node sends")
@@ -260,7 +261,7 @@ func TestCASEInitiatorRefusesAFailureReportAfterSigma3AR630(t *testing.T) {
 			Opcode: mrp.SCOpcodeStatusReport, ExchangeID: s1Proto.ExchangeID, ProtocolID: mrp.SecureChannelProtocolID,
 			NeedsAck: true, HasAck: true, AckCounter: s3Hdr.MessageCounter,
 		}
-		if err := r.b.dispatch(ctx, responderDatagram(78, s1Hdr.SourceNodeID, report, failure), r.peer.LocalAddr()); err != nil {
+		if err := r.b.dispatch(ctx, responderDatagram(78, datatype.NodeID(s1Hdr.SourceNodeID), report, failure), r.peer.LocalAddr()); err != nil {
 			t.Fatalf("dispatch(StatusReport): %v", err)
 		}
 		select {

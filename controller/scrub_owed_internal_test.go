@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/controller/client/sqlstore"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/store"
 )
 
@@ -59,7 +60,7 @@ func TestOpenStoresSaysAnOwedScrubOnce(t *testing.T) {
 	if err := sqlstore.Apply(ctx, db); err != nil {
 		t.Fatal(err)
 	}
-	if err := sqlstore.New(db).Save("n", 0, onboardingCodeCluster, map[uint32][]byte{0: []byte(keptCode)}, nil); err != nil {
+	if err := sqlstore.New(db).Save("n", 0, onboardingCodeCluster, map[datatype.AttributeID][]byte{0: []byte(keptCode)}, nil); err != nil {
 		t.Fatal(err)
 	}
 	// One connection whose blocked checkpoint answers at once, as

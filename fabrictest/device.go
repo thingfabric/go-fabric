@@ -19,6 +19,7 @@ import (
 	"thingfabric.dev/go-fabric/bridge"
 	"thingfabric.dev/go-fabric/client/discovery"
 	"thingfabric.dev/go-fabric/controller/ble/bletest"
+	"thingfabric.dev/go-fabric/datatype"
 	epmem "thingfabric.dev/go-fabric/endpoint/memstore"
 	"thingfabric.dev/go-fabric/internal/bridgeseam"
 	"thingfabric.dev/go-fabric/internal/inflight"
@@ -538,9 +539,9 @@ func (d *Device) Node() *node.Node {
 // The device completes its side of CASE after it sent the status report
 // that ends the handshake and lets the peer go on, and lists no session
 // still establishing; [Controller.Commission] waits the same way.
-func (d *Device) AwaitCASESession(ctx context.Context, fabricIndex uint8, peerNodeID uint64) error {
+func (d *Device) AwaitCASESession(ctx context.Context, fabricIndex datatype.FabricIndex, peerNodeID datatype.NodeID) error {
 	return d.site.Eventually(ctx, fmt.Sprintf("device %d's CASE session with node %#x on fabric %d", d.index, peerNodeID, fabricIndex), func() bool {
-		return d.listsCASESession(func(fabric uint8, peer, _ uint64) bool {
+		return d.listsCASESession(func(fabric datatype.FabricIndex, peer, _ datatype.NodeID) bool {
 			return fabric == fabricIndex && peer == peerNodeID
 		})
 	})
@@ -548,7 +549,7 @@ func (d *Device) AwaitCASESession(ctx context.Context, fabricIndex uint8, peerNo
 
 // fabricIndexOf returns the index of the device's fabric with
 // compressedFabricID on which it is node nodeID; false when it holds none.
-func (d *Device) fabricIndexOf(ctx context.Context, compressedFabricID [8]byte, nodeID uint64) (uint8, bool) {
+func (d *Device) fabricIndexOf(ctx context.Context, compressedFabricID [8]byte, nodeID datatype.NodeID) (datatype.FabricIndex, bool) {
 	n := d.Node()
 	if n == nil {
 		return 0, false
@@ -569,7 +570,7 @@ func (d *Device) fabricIndexOf(ctx context.Context, compressedFabricID [8]byte, 
 // established CASE session match accepts, by its fabric index, peer node
 // id and local node id. Sessions omits a session still establishing
 // (operational.Manager.Sessions).
-func (d *Device) listsCASESession(match func(fabric uint8, peer, local uint64) bool) bool {
+func (d *Device) listsCASESession(match func(fabric datatype.FabricIndex, peer, local datatype.NodeID) bool) bool {
 	n := d.Node()
 	if n == nil {
 		return false
@@ -606,7 +607,7 @@ func (d *Device) Discriminator() uint16 {
 
 // EndpointOf is the number of the bridged endpoint whose StableKey renders
 // as key; false when the node serves none.
-func (d *Device) EndpointOf(key string) (uint16, bool) {
+func (d *Device) EndpointOf(key string) (datatype.EndpointNumber, bool) {
 	t := d.Node().Bridge().Topology()
 	if t == nil {
 		return 0, false
@@ -655,7 +656,7 @@ func (d *Device) advertised() (mdns.Advertiser, net.IP, string) {
 // when it re-establishes a subscription (bridge.OperationalResolver).
 type siteResolver struct{ s *Site }
 
-func (r siteResolver) ResolveOperational(ctx context.Context, compressedFabricID [8]byte, nodeID uint64) ([]*net.UDPAddr, error) {
+func (r siteResolver) ResolveOperational(ctx context.Context, compressedFabricID [8]byte, nodeID datatype.NodeID) ([]*net.UDPAddr, error) {
 	for _, c := range r.s.Controllers() {
 		if c.answers(compressedFabricID, nodeID) {
 			return []*net.UDPAddr{c.Addr()}, nil
@@ -679,7 +680,7 @@ func (r siteResolver) ResolveOperational(ctx context.Context, compressedFabricID
 
 // answers reports whether the running device is node nodeID of the fabric
 // with compressedFabricID.
-func (d *Device) answers(ctx context.Context, compressedFabricID [8]byte, nodeID uint64) bool {
+func (d *Device) answers(ctx context.Context, compressedFabricID [8]byte, nodeID datatype.NodeID) bool {
 	d.mu.Lock()
 	n, running := d.n, d.running
 	d.mu.Unlock()

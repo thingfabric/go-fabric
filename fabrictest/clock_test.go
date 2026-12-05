@@ -11,6 +11,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	identifydef "thingfabric.dev/go-fabric/cluster/spec/identify"
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/fabrictest"
@@ -54,8 +55,8 @@ func TestDeviceTimersOnTheSiteClock(t *testing.T) {
 	}
 
 	// IdentifyTime on the bridged endpoint and on the Aggregator.
-	for _, target := range []uint16{ep, 1} {
-		path := im.ConcreteAttributePath{Endpoint: target, Cluster: identifydef.ClusterID, Attribute: identifydef.AttrIdentifyTime, HasEndpoint: true, HasCluster: true, HasAttribute: true}
+	for _, target := range []uint16{uint16(ep), 1} {
+		path := im.ConcreteAttributePath{Endpoint: datatype.EndpointNumber(target), Cluster: identifydef.ClusterID, Attribute: identifydef.AttrIdentifyTime, HasEndpoint: true, HasCluster: true, HasAttribute: true}
 		if err := fabrictest.Write(ctx, p, path, uint16Value(5)); err != nil {
 			t.Fatalf("IdentifyTime on endpoint %d: %v", target, err)
 		}

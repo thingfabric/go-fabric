@@ -21,6 +21,7 @@ import (
 	scenesdef "thingfabric.dev/go-fabric/cluster/spec/scenesmanagement"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/cluster/wire"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -495,7 +496,7 @@ func decodeAddNOCRequest(dec *tlv.Decoder) (mattercore.AddNOCRequest, error) {
 		case 3:
 			req.CaseAdminSubject = el.Uint
 		case 4:
-			req.AdminVendorID = uint16(el.Uint) //nolint:gosec // the definition held the width
+			req.AdminVendorID = datatype.VendorID(el.Uint) //nolint:gosec // the definition held the width
 		}
 	}
 }
@@ -572,7 +573,7 @@ func decodeRemoveFabricRequest(dec *tlv.Decoder) (mattercore.RemoveFabricRequest
 			continue
 		}
 		if uint8(el.Tag.Number&0xFF) == 0 {
-			req.FabricIndex = uint8(el.Uint) //nolint:gosec // the definition held the width
+			req.FabricIndex = datatype.FabricIndex(el.Uint) //nolint:gosec // the definition held the width
 		}
 	}
 }
@@ -622,7 +623,7 @@ func decodeSetVidVerificationStatementRequest(dec *tlv.Decoder) (mattercore.SetV
 		}
 		switch el.Tag.Number {
 		case 0:
-			req.VendorID = uint16(el.Uint) //nolint:gosec // the definition held the width
+			req.VendorID = datatype.VendorID(el.Uint) //nolint:gosec // the definition held the width
 			req.HasVendorID = true
 		case 1:
 			req.VidVerificationStatement = append([]byte{}, el.Octets...)
@@ -660,7 +661,7 @@ func decodeSignVidVerificationRequest(dec *tlv.Decoder) (mattercore.SignVidVerif
 		}
 		switch el.Tag.Number {
 		case 0:
-			req.FabricIndex = uint8(el.Uint) //nolint:gosec // the definition held the width
+			req.FabricIndex = datatype.FabricIndex(el.Uint) //nolint:gosec // the definition held the width
 		case 1:
 			req.ClientChallenge = append([]byte(nil), el.Octets...)
 		default:

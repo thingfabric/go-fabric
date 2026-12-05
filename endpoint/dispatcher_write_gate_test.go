@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/store"
 )
@@ -19,21 +20,21 @@ import (
 // expansion reaches both a read-only and a writable attribute.
 type recordingServer struct {
 	id         uint32
-	attrs      []uint32
-	writeCalls []uint32
+	attrs      []datatype.AttributeID
+	writeCalls []datatype.AttributeID
 }
 
-func (s *recordingServer) MatterClusterID() uint32         { return s.id }
-func (s *recordingServer) MatterRead(_ uint32) (any, bool) { return nil, false }
-func (s *recordingServer) MatterReportable() []uint32      { return s.attrs }
-func (s *recordingServer) MatterAttributes() []uint32      { return s.attrs }
+func (s *recordingServer) MatterClusterID() datatype.ClusterID           { return datatype.ClusterID(s.id) }
+func (s *recordingServer) MatterRead(_ datatype.AttributeID) (any, bool) { return nil, false }
+func (s *recordingServer) MatterReportable() []datatype.AttributeID      { return s.attrs }
+func (s *recordingServer) MatterAttributes() []datatype.AttributeID      { return s.attrs }
 
-func (s *recordingServer) MatterWrite(_ context.Context, attr uint32, _ any) error {
+func (s *recordingServer) MatterWrite(_ context.Context, attr datatype.AttributeID, _ any) error {
 	s.writeCalls = append(s.writeCalls, attr)
 	return nil
 }
 
-func (s *recordingServer) MatterInvoke(_ context.Context, _ uint32, _ any) (any, error) {
+func (s *recordingServer) MatterInvoke(_ context.Context, _ datatype.CommandID, _ any) (any, error) {
 	return nil, nil
 }
 
@@ -45,14 +46,14 @@ var (
 // recordingSource is a MatterEndpointSource backed by one recordingServer.
 type recordingSource struct{ srv *recordingServer }
 
-func (s recordingSource) MatterDeviceType() uint16 { return 0x010A }
+func (s recordingSource) MatterDeviceType() datatype.DeviceTypeID { return 0x010A }
 func (s recordingSource) MatterClusterServers() []contract.ClusterServer {
 	return []contract.ClusterServer{s.srv}
 }
 
 var _ contract.EndpointSource = recordingSource{}
 
-func recordedWrite(calls []uint32, attr uint32) bool {
+func recordedWrite(calls []datatype.AttributeID, attr datatype.AttributeID) bool {
 	return slices.Contains(calls, attr)
 }
 
@@ -63,7 +64,7 @@ func recordedWrite(calls []uint32, attr uint32) bool {
 // AttributeWriteResponse.ts:231-234 at db021da0.
 func TestWrite_ConcreteReadOnlyAttributeRejected(t *testing.T) {
 	t.Parallel()
-	srv := &recordingServer{id: 0x0006, attrs: []uint32{0x0000}} // OnOff
+	srv := &recordingServer{id: 0x0006, attrs: []datatype.AttributeID{0x0000}} // OnOff
 	ep := &Endpoint{ID: 2, Source: recordingSource{srv: srv}}
 	d := NewTopologyDispatcher(makeTopology(ep))
 
@@ -84,7 +85,7 @@ func TestWrite_ConcreteReadOnlyAttributeRejected(t *testing.T) {
 // dispatched to the cluster server and reported successful.
 func TestWrite_ConcreteWritableAttributeProceeds(t *testing.T) {
 	t.Parallel()
-	srv := &recordingServer{id: 0x0006, attrs: []uint32{0x4001}}
+	srv := &recordingServer{id: 0x0006, attrs: []datatype.AttributeID{0x4001}}
 	ep := &Endpoint{ID: 2, Source: recordingSource{srv: srv}}
 	d := NewTopologyDispatcher(makeTopology(ep))
 
@@ -108,7 +109,7 @@ func TestWrite_ConcreteWritableAttributeProceeds(t *testing.T) {
 func TestWrite_WildcardSkipsReadOnlyAttribute(t *testing.T) {
 	t.Parallel()
 	// OnOff cluster exposing a read-only (0x0000) and a writable (0x4001) attr.
-	srv := &recordingServer{id: 0x0006, attrs: []uint32{0x0000, 0x4001}}
+	srv := &recordingServer{id: 0x0006, attrs: []datatype.AttributeID{0x0000, 0x4001}}
 	ep := &Endpoint{ID: 2, Source: recordingSource{srv: srv}}
 	d := NewTopologyDispatcher(makeTopology(ep))
 
@@ -150,8 +151,8 @@ func TestWrite_WildcardSkipsReadOnlyAttribute(t *testing.T) {
 func TestWrite_WildcardEndpointSkipsReadOnlyAttributeSilently(t *testing.T) {
 	t.Parallel()
 	// Two endpoints hosting OnOff — the wildcard resolves to both.
-	srvA := &recordingServer{id: 0x0006, attrs: []uint32{0x0000, 0x4001}}
-	srvB := &recordingServer{id: 0x0006, attrs: []uint32{0x0000, 0x4001}}
+	srvA := &recordingServer{id: 0x0006, attrs: []datatype.AttributeID{0x0000, 0x4001}}
+	srvB := &recordingServer{id: 0x0006, attrs: []datatype.AttributeID{0x0000, 0x4001}}
 	epA := &Endpoint{ID: 3, Source: recordingSource{srv: srvA}}
 	epB := &Endpoint{ID: 4, Source: recordingSource{srv: srvB}}
 	d := NewTopologyDispatcher(makeTopology(epA, epB))
@@ -181,7 +182,7 @@ func TestWrite_WildcardEndpointSkipsReadOnlyAttributeSilently(t *testing.T) {
 // CHIP Python harness (TC-IDM-3.2 step 3).
 func TestWrite_UnlistedAttributeIsUnsupportedAttribute(t *testing.T) {
 	t.Parallel()
-	srv := &recordingServer{id: 0x0006, attrs: []uint32{0x0000}}
+	srv := &recordingServer{id: 0x0006, attrs: []datatype.AttributeID{0x0000}}
 	ep := &Endpoint{ID: 2, Source: recordingSource{srv: srv}}
 	d := NewTopologyDispatcher(makeTopology(ep))
 	results := d.Write(context.Background(), concreteAttrPath(2, 0x0006, 0x4001), im.AttributeValue{Value: uint16(5)})
@@ -201,11 +202,11 @@ func TestWrite_UnlistedAttributeIsUnsupportedAttribute(t *testing.T) {
 // (AttributeWriteResponse.ts:231-234 at db021da0).
 func TestWrite_GlobalAttributesAreNeverWritable(t *testing.T) {
 	t.Parallel()
-	srv := &recordingServer{id: 0x0081, attrs: []uint32{0x0000}}
+	srv := &recordingServer{id: 0x0081, attrs: []datatype.AttributeID{0x0000}}
 	ep := &Endpoint{ID: 4, Source: recordingSource{srv: srv}}
 	d := NewTopologyDispatcher(makeTopology(ep))
 	for _, attr := range []uint32{0xFFF8, 0xFFF9, 0xFFFA, 0xFFFB, 0xFFFC, 0xFFFD} {
-		results := d.Write(context.Background(), concreteAttrPath(4, 0x0081, attr), im.AttributeValue{Value: uint16(1)})
+		results := d.Write(context.Background(), concreteAttrPath(4, 0x0081, datatype.AttributeID(attr)), im.AttributeValue{Value: uint16(1)})
 		if len(results) != 1 || results[0].Status != im.StatusUnsupportedWrite {
 			t.Errorf("write 0x%04X: %+v, want one UNSUPPORTED_WRITE", attr, results)
 		}
@@ -222,27 +223,29 @@ type listServer struct {
 	written [][]uint16
 }
 
-func (s *listServer) MatterClusterID() uint32 { return 0xFFF1FC01 }
-func (s *listServer) MatterRead(attr uint32) (any, bool) {
+func (s *listServer) MatterClusterID() datatype.ClusterID { return 0xFFF1FC01 }
+func (s *listServer) MatterRead(attr datatype.AttributeID) (any, bool) {
 	if attr == 0 {
 		return append([]uint16(nil), s.list...), true
 	}
 	return nil, false
 }
-func (s *listServer) MatterReportable() []uint32 { return []uint32{0} }
-func (s *listServer) MatterAttributes() []uint32 { return []uint32{0} }
-func (s *listServer) MatterWrite(_ context.Context, _ uint32, v any) error {
+func (s *listServer) MatterReportable() []datatype.AttributeID { return []datatype.AttributeID{0} }
+func (s *listServer) MatterAttributes() []datatype.AttributeID { return []datatype.AttributeID{0} }
+func (s *listServer) MatterWrite(_ context.Context, _ datatype.AttributeID, v any) error {
 	l, _ := v.([]uint16)
 	s.list = l
 	s.written = append(s.written, l)
 	return nil
 }
 
-func (s *listServer) MatterInvoke(context.Context, uint32, any) (any, error) { return nil, nil }
+func (s *listServer) MatterInvoke(context.Context, datatype.CommandID, any) (any, error) {
+	return nil, nil
+}
 
 type listSource struct{ srv *listServer }
 
-func (s listSource) MatterDeviceType() uint16 { return 0x010A }
+func (s listSource) MatterDeviceType() datatype.DeviceTypeID { return 0x010A }
 func (s listSource) MatterClusterServers() []contract.ClusterServer {
 	return []contract.ClusterServer{s.srv}
 }
@@ -284,15 +287,15 @@ func TestWrite_ListAppendAppendsToTheCurrentList(t *testing.T) {
 func TestWrite_GroupListAppendOnEveryMemberEndpoint(t *testing.T) {
 	t.Parallel()
 	const cl, listAttr = uint32(0xFFF1FC01), uint32(0x0005)
-	a := &gateServer{id: cl, attrs: []uint32{listAttr}, vals: map[uint32]any{listAttr: []uint16{1, 2}}}
-	b := &gateServer{id: cl, attrs: []uint32{listAttr}, vals: map[uint32]any{listAttr: []uint16{1, 2}}}
+	a := &gateServer{id: cl, attrs: []datatype.AttributeID{datatype.AttributeID(listAttr)}, vals: map[datatype.AttributeID]any{datatype.AttributeID(listAttr): []uint16{1, 2}}}
+	b := &gateServer{id: cl, attrs: []datatype.AttributeID{datatype.AttributeID(listAttr)}, vals: map[datatype.AttributeID]any{datatype.AttributeID(listAttr): []uint16{1, 2}}}
 	d := NewTopologyDispatcher(makeTopology(
 		&Endpoint{ID: 2, Source: gateSource{srvs: []contract.ClusterServer{a}}},
 		&Endpoint{ID: 3, Source: gateSource{srvs: []contract.ClusterServer{b}}},
 	))
 	d.SetACLLister(fakeACLLister{entries: []store.ACLEntry{groupEntry(1, store.PrivilegeManage, nil, nil)}})
-	gctx := im.WithGroupSubject(im.WithFabricFilter(context.Background(), true, 1), im.GroupSubject{GroupID: 0x0101, HasValidMapping: true, Endpoints: []uint16{2, 3}})
-	replace := im.ConcreteAttributePath{Cluster: cl, Attribute: listAttr, HasCluster: true, HasAttribute: true}
+	gctx := im.WithGroupSubject(im.WithFabricFilter(context.Background(), true, 1), im.GroupSubject{GroupID: 0x0101, HasValidMapping: true, Endpoints: []datatype.EndpointNumber{2, 3}})
+	replace := im.ConcreteAttributePath{Cluster: datatype.ClusterID(cl), Attribute: datatype.AttributeID(listAttr), HasCluster: true, HasAttribute: true}
 	add := replace
 	add.HasListIndex, add.ListAppend = true, true
 	st := im.HandleGroupWriteRequest(gctx, d, im.WriteRequest{SuppressResponse: true, Writes: []im.AttributeWrite{
@@ -305,10 +308,10 @@ func TestWrite_GroupListAppendOnEveryMemberEndpoint(t *testing.T) {
 		t.Fatalf("group write: status %v, want Success", st)
 	}
 	for _, m := range []struct {
-		ep  uint16
+		ep  datatype.EndpointNumber
 		srv *gateServer
 	}{{2, a}, {3, b}} {
-		if got := m.srv.vals[listAttr]; !slices.Equal(got.([]uint16), []uint16{7, 8, 9}) || m.srv.writes != 4 {
+		if got := m.srv.vals[datatype.AttributeID(listAttr)]; !slices.Equal(got.([]uint16), []uint16{7, 8, 9}) || m.srv.writes != 4 {
 			t.Errorf("endpoint %d: list %v after %d writes, want [7 8 9] after 4", m.ep, got, m.srv.writes)
 		}
 	}

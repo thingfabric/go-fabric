@@ -19,6 +19,7 @@ import (
 
 	"thingfabric.dev/go-fabric/bdx"
 	"thingfabric.dev/go-fabric/client/peer"
+	"thingfabric.dev/go-fabric/datatype"
 
 	"thingfabric.dev/go-fabric/bdx/otaimage"
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
@@ -462,7 +463,7 @@ func TestManagerCloseAbortsTheAnnouncement(t *testing.T) {
 	r := newManagerRig(t, nil)
 	release := make(chan struct{})
 	entered := make(chan struct{}, 1)
-	r.m.announce = func(ctx context.Context, _ Peer, _ uint16) error {
+	r.m.announce = func(ctx context.Context, _ Peer, _ datatype.EndpointNumber) error {
 		entered <- struct{}{}
 		select {
 		case <-ctx.Done():
@@ -507,7 +508,7 @@ type announceLog struct {
 // node's answer; call it before the first consent.
 func (r *managerRig) interceptAnnouncements(reply func(n int) (hang bool, err error)) *announceLog {
 	l := &announceLog{}
-	r.m.announce = func(ctx context.Context, _ Peer, _ uint16) error {
+	r.m.announce = func(ctx context.Context, _ Peer, _ datatype.EndpointNumber) error {
 		l.mu.Lock()
 		n := len(l.ctxs) + 1
 		hang, err := reply(n)

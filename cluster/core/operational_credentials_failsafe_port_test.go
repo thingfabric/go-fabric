@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/core"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -27,7 +28,7 @@ func TestOpCredsWithoutFailSafePortFailsClosed(t *testing.T) {
 	type statusCoder interface{ MatterStatusCode() im.StatusCode }
 	for _, tc := range []struct {
 		name    string
-		command uint32
+		command datatype.CommandID
 		fields  any
 	}{
 		{"CSRRequest", 0x04, core.CSRRequest{CSRNonce: make([]byte, 32)}},
@@ -66,7 +67,7 @@ func TestOpCredsWithDisarmedFailSafePortFailsClosed(t *testing.T) {
 	type statusCoder interface{ MatterStatusCode() im.StatusCode }
 	for _, tc := range []struct {
 		name       string
-		command    uint32
+		command    datatype.CommandID
 		fields     any
 		pendingCSR bool
 	}{
@@ -81,7 +82,7 @@ func TestOpCredsWithDisarmedFailSafePortFailsClosed(t *testing.T) {
 			var armed atomic.Bool
 			oc, err := core.NewOperationalCredentials(newFakeStore(), core.OpcredsConfig{
 				SupportedFabrics: 5,
-				FailSafe: func() (uint8, bool) {
+				FailSafe: func() (datatype.FabricIndex, bool) {
 					if armed.Load() {
 						return 1, true
 					}

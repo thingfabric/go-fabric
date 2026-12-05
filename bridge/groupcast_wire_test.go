@@ -12,14 +12,15 @@ import (
 	"bytes"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
-const gcCluster uint32 = 0x0065
+const gcCluster datatype.ClusterID = 0x0065
 
 // joinGroupFields encodes a JoinGroup payload; nil pointers are left out.
-func joinGroupFields(groupID uint16, endpoints []uint16, keySetID uint16, key []byte, useAux, replace *bool, policy *uint8) func(enc *tlv.Encoder) {
+func joinGroupFields(groupID datatype.GroupID, endpoints []datatype.EndpointNumber, keySetID uint16, key []byte, useAux, replace *bool, policy *uint8) func(enc *tlv.Encoder) {
 	return func(enc *tlv.Encoder) {
 		enc.PutUint(tlv.ContextTag(0), uint64(groupID))
 		enc.StartArray(tlv.ContextTag(1))
@@ -43,7 +44,7 @@ func joinGroupFields(groupID uint16, endpoints []uint16, keySetID uint16, key []
 	}
 }
 
-func leaveGroupFields(groupID uint16, endpoints []uint16) func(enc *tlv.Encoder) {
+func leaveGroupFields(groupID datatype.GroupID, endpoints []datatype.EndpointNumber) func(enc *tlv.Encoder) {
 	return func(enc *tlv.Encoder) {
 		enc.PutUint(tlv.ContextTag(0), uint64(groupID))
 		if endpoints != nil {
@@ -61,7 +62,7 @@ func u8ptr(v uint8) *uint8 { return &v }
 
 // gcStatus invokes a Groupcast command and returns the status it
 // answered with (Success for a response).
-func (gh *groupsHarness) gcStatus(t *testing.T, cmd uint32, fields func(enc *tlv.Encoder)) im.StatusCode {
+func (gh *groupsHarness) gcStatus(t *testing.T, cmd datatype.CommandID, fields func(enc *tlv.Encoder)) im.StatusCode {
 	t.Helper()
 	_, _, status, isStatus := invokeResult(t, gh.invoke(0, gcCluster, cmd, fields))
 	if !isStatus {
@@ -128,7 +129,7 @@ func TestGroupcastCommandsOverTheWire(t *testing.T) {
 		}
 
 		// LeaveGroup answers LeaveGroupResponse (command 0x02).
-		cmd, fields, _, isStatus := invokeResult(t, gh.invoke(0, gcCluster, 0x01, leaveGroupFields(0x0101, []uint16{lamps[0]})))
+		cmd, fields, _, isStatus := invokeResult(t, gh.invoke(0, gcCluster, 0x01, leaveGroupFields(0x0101, []datatype.EndpointNumber{lamps[0]})))
 		if isStatus || cmd != 0x02 || fields.mustChild(t, 0).El.Uint != 0x0101 ||
 			len(fields.mustChild(t, 1).Children) != 1 || fields.mustChild(t, 1).Children[0].El.Uint != uint64(lamps[0]) {
 			t.Fatalf("LeaveGroupResponse = cmd 0x%02X %+v", cmd, fields)
@@ -152,7 +153,7 @@ func TestGroupcastMalformedPayloadsOverTheWire(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		gh := newGroupcastHarness(t, 1)
 		for name, tc := range map[string]struct {
-			cmd    uint32
+			cmd    datatype.CommandID
 			fields func(enc *tlv.Encoder)
 			want   im.StatusCode
 		}{
@@ -181,19 +182,19 @@ func TestGroupcastMalformedPayloadsOverTheWire(t *testing.T) {
 				enc.PutUint(tlv.ContextTag(2), 1)
 			}, im.StatusConstraintError},
 			"JoinGroup Key not octets": {0x00, func(enc *tlv.Encoder) {
-				joinGroupFields(1, []uint16{2}, 1, nil, nil, nil, nil)(enc)
+				joinGroupFields(1, []datatype.EndpointNumber{2}, 1, nil, nil, nil, nil)(enc)
 				enc.PutUTF8(tlv.ContextTag(3), "key")
 			}, im.StatusInvalidCommand},
 			"JoinGroup UseAuxiliaryAcl not a bool": {0x00, func(enc *tlv.Encoder) {
-				joinGroupFields(1, []uint16{2}, 1, nil, nil, nil, nil)(enc)
+				joinGroupFields(1, []datatype.EndpointNumber{2}, 1, nil, nil, nil, nil)(enc)
 				enc.PutUint(tlv.ContextTag(4), 1)
 			}, im.StatusInvalidCommand},
 			"JoinGroup McastAddrPolicy overflow": {0x00, func(enc *tlv.Encoder) {
-				joinGroupFields(1, []uint16{2}, 1, nil, nil, nil, nil)(enc)
+				joinGroupFields(1, []datatype.EndpointNumber{2}, 1, nil, nil, nil, nil)(enc)
 				enc.PutUint(tlv.ContextTag(6), 0x100)
 			}, im.StatusConstraintError},
 			"LeaveGroup without GroupId": {0x01, func(*tlv.Encoder) {}, im.StatusInvalidCommand},
-			"LeaveGroup empty Endpoints": {0x01, leaveGroupFields(1, []uint16{}), im.StatusConstraintError},
+			"LeaveGroup empty Endpoints": {0x01, leaveGroupFields(1, []datatype.EndpointNumber{}), im.StatusConstraintError},
 			"UpdateGroupKey without KeySetId": {0x03, func(enc *tlv.Encoder) {
 				enc.PutUint(tlv.ContextTag(0), 1)
 			}, im.StatusInvalidCommand},
@@ -240,7 +241,7 @@ func TestACLWriteWithAuxiliaryTypeOverTheWire(t *testing.T) {
 			enc.PutUint(tlv.ContextTag(1), 5)
 			enc.PutUint(tlv.ContextTag(2), 2)
 			enc.StartArray(tlv.ContextTag(3))
-			enc.PutUint(tlv.AnonymousTag(), harnessControllerNodeID)
+			enc.PutUint(tlv.AnonymousTag(), uint64(harnessControllerNodeID))
 			_ = enc.EndContainer()
 			enc.PutNull(tlv.ContextTag(4))
 			enc.PutUint(tlv.ContextTag(5), 1)

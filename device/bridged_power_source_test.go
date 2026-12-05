@@ -17,6 +17,7 @@ import (
 	ptdef "thingfabric.dev/go-fabric/cluster/spec/powertopology"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/controller/client"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/node"
@@ -60,7 +61,7 @@ func TestBridgedDeviceDeclaresPowerSource(t *testing.T) {
 	if state.BatPercentRemaining == nil || *state.BatPercentRemaining != 160 {
 		t.Fatalf("BatPercentRemaining %v, want 160", state.BatPercentRemaining)
 	}
-	if !slices.Equal(state.EndpointList, []uint16{ep}) {
+	if !slices.Equal(state.EndpointList, []datatype.EndpointNumber{ep}) {
 		t.Fatalf("EndpointList %v, want [%d]", state.EndpointList, ep)
 	}
 	if state.Description != "Battery power" || state.BatChargeLevel != psdef.BatChargeLevelOk {

@@ -10,12 +10,15 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
 )
 
 type countingEmitter struct{ n int }
 
-func (e *countingEmitter) MatterEmitEvent(uint16, uint32, uint32, any, contract.EventPriority) { e.n++ }
+func (e *countingEmitter) MatterEmitEvent(datatype.EndpointNumber, datatype.ClusterID, datatype.EventID, any, contract.EventPriority) {
+	e.n++
+}
 
 // TestRecordEventWorksOnEveryMountedKitServer (R2-P5-apispec-07,
 // coordinator round 2 Q2a): every server the device kit builds with its
@@ -46,7 +49,7 @@ func TestRecordEventWorksOnEveryMountedKitServer(t *testing.T) {
 			}
 			checked++
 			emitter, ok := srv.(interface {
-				EmitEvent(eventID uint32, data any) error
+				EmitEvent(eventID datatype.EventID, data any) error
 			})
 			if !ok {
 				t.Errorf("%s: %T (cluster 0x%04X) has no EmitEvent: Record<Event> answers specserver.ErrNoEvents", ty.Name, srv, srv.MatterClusterID())

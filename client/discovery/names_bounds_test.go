@@ -9,6 +9,8 @@ import (
 	"time"
 
 	"github.com/miekg/dns"
+
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // TestNames_TTLHasACeiling: a record is cached for at most the ceiling,
@@ -225,7 +227,7 @@ func TestNames_FloodEvictsUnresolvedNamesFirst(t *testing.T) {
 			n, _, _ := testNames(t)
 			deliver(t, n, 0, []dns.RR{srvRR(opQ, "ctrl.local", 5540, 4500, false)}, aaaaRR("ctrl.local", "fd00::7", 4500, false))
 			if resolving {
-				s := n.Service(opCFID, opNode)
+				s := n.Service(opCFID, datatype.NodeID(opNode))
 				defer s.Close()
 			}
 			const perPacket = 50

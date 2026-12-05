@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 
 	hepa "thingfabric.dev/go-fabric/cluster/spec/hepafiltermonitoring"
 	"thingfabric.dev/go-fabric/cluster/specserver"
@@ -81,11 +82,11 @@ func TestWriteCommitNamesTheChangedAttribute(t *testing.T) {
 	srv := hepaServer(t, specserver.Config{})
 	for i, c := range []struct {
 		value any
-		want  []uint32
+		want  []datatype.AttributeID
 	}{
-		{uint64(1000), []uint32{hepa.AttrLastChangedTime}},
-		{uint32(1000), []uint32{}},
-		{nil, []uint32{hepa.AttrLastChangedTime}},
+		{uint64(1000), []datatype.AttributeID{hepa.AttrLastChangedTime}},
+		{uint32(1000), []datatype.AttributeID{}},
+		{nil, []datatype.AttributeID{hepa.AttrLastChangedTime}},
 	} {
 		got, err := srv.MatterWriteCommit(ctx, hepa.AttrLastChangedTime, c.value)
 		if err != nil || got == nil || !slices.Equal(got, c.want) {
@@ -101,7 +102,7 @@ func TestWriteCommitNamesTheChangedAttribute(t *testing.T) {
 // the server's Set, from inside the write.
 type siblingSink struct{ srv *specserver.Server }
 
-func (k *siblingSink) MatterWriteAttribute(_ context.Context, attrID uint32, _ any) error {
+func (k *siblingSink) MatterWriteAttribute(_ context.Context, attrID datatype.AttributeID, _ any) error {
 	if attrID != hepa.AttrLastChangedTime {
 		return nil
 	}
@@ -126,7 +127,7 @@ func TestWriteCommitNamesTheSiblingItsSinkMoves(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := []uint32{hepa.AttrCondition, hepa.AttrLastChangedTime}; !slices.Equal(got, want) {
+	if want := []datatype.AttributeID{hepa.AttrCondition, hepa.AttrLastChangedTime}; !slices.Equal(got, want) {
 		t.Errorf("the write named %v, want %v", got, want)
 	}
 	if d := srv.MatterDataVersion() - v0; d != 1 {
@@ -136,7 +137,7 @@ func TestWriteCommitNamesTheSiblingItsSinkMoves(t *testing.T) {
 
 type panickingSiblingSink struct{ srv *specserver.Server }
 
-func (k *panickingSiblingSink) MatterWriteAttribute(_ context.Context, attrID uint32, _ any) error {
+func (k *panickingSiblingSink) MatterWriteAttribute(_ context.Context, attrID datatype.AttributeID, _ any) error {
 	if attrID != hepa.AttrLastChangedTime {
 		return nil
 	}
@@ -155,7 +156,7 @@ func TestWriteCommitSettlesWhenTheSinkPanics(t *testing.T) {
 	sk := &panickingSiblingSink{}
 	srv := hepaServer(t, specserver.Config{Sink: sk})
 	sk.srv = srv
-	var told []uint32
+	var told []datatype.AttributeID
 	srv.OnAttributeChange(func(ch contract.Change) { told = append(told, ch.Attributes...) })
 	v0 := srv.MatterDataVersion()
 	func() {

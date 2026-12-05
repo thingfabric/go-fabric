@@ -28,6 +28,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/cluster/thermo"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/store"
 )
@@ -37,11 +38,12 @@ import (
 // read by the gate.
 type handFormServer struct{ id uint32 }
 
-func (s handFormServer) MatterClusterID() uint32                      { return s.id }
-func (handFormServer) MatterRead(uint32) (any, bool)                  { return nil, false }
-func (handFormServer) MatterWrite(context.Context, uint32, any) error { return nil }
-func (handFormServer) MatterReportable() []uint32                     { return nil }
-func (handFormServer) MatterInvoke(context.Context, uint32, any) (any, error) {
+func (s handFormServer) MatterClusterID() datatype.ClusterID { return datatype.ClusterID(s.id) }
+
+func (handFormServer) MatterRead(datatype.AttributeID) (any, bool)                  { return nil, false }
+func (handFormServer) MatterWrite(context.Context, datatype.AttributeID, any) error { return nil }
+func (handFormServer) MatterReportable() []datatype.AttributeID                     { return nil }
+func (handFormServer) MatterInvoke(context.Context, datatype.CommandID, any) (any, error) {
 	return nil, nil
 }
 
@@ -99,7 +101,7 @@ func TestRequestGateReachesEveryServer(t *testing.T) {
 	for _, c := range []struct {
 		name   string
 		srv    func() contract.ClusterServer
-		cmd    uint32
+		cmd    datatype.CommandID
 		fields any
 		judged bool
 		status im.StatusCode // the gate's answer; Success: warning only
@@ -118,19 +120,19 @@ func TestRequestGateReachesEveryServer(t *testing.T) {
 		// A hand-read request arrives as a specserver.HandForm: the gate judges the
 		// generated form the definition decoded from the same bytes.
 		{
-			"GeneralCommissioning SetRegulatoryConfig, hand-read", hand(gencommdef.ClusterID), gencommdef.CmdSetRegulatoryConfig,
+			"GeneralCommissioning SetRegulatoryConfig, hand-read", hand(uint32(gencommdef.ClusterID)), gencommdef.CmdSetRegulatoryConfig,
 			specserver.HandForm{Generated: gencommdef.SetRegulatoryConfigRequest{NewRegulatoryConfig: 9}, Hand: mattercore.SetRegulatoryConfigRequest{NewRegulatoryConfig: 9}},
 			true, im.StatusSuccess,
 		},
 		{
-			"OperationalCredentials CertificateChainRequest, hand-read", hand(opcredsdef.ClusterID), opcredsdef.CmdCertificateChainRequest,
+			"OperationalCredentials CertificateChainRequest, hand-read", hand(uint32(opcredsdef.ClusterID)), opcredsdef.CmdCertificateChainRequest,
 			specserver.HandForm{Generated: opcredsdef.CertificateChainRequestRequest{CertificateType: 9}, Hand: mattercore.CertificateChainRequest{CertificateType: 9}},
 			true, im.StatusInvalidCommand,
 		},
 		// A hand form alone is not judged, whatever its Go field names: the
 		// gate reads the definition's own form or a declared one only.
 		{
-			"GeneralCommissioning SetRegulatoryConfig, a bare hand form", hand(gencommdef.ClusterID), gencommdef.CmdSetRegulatoryConfig,
+			"GeneralCommissioning SetRegulatoryConfig, a bare hand form", hand(uint32(gencommdef.ClusterID)), gencommdef.CmdSetRegulatoryConfig,
 			mattercore.SetRegulatoryConfigRequest{NewRegulatoryConfig: 9},
 			false, im.StatusSuccess,
 		},

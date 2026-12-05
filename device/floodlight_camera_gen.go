@@ -7,13 +7,14 @@ package device
 
 import (
 	"fmt"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
 
 // FloodlightCamera device type identity: 0x0144, revision 1.
 const (
-	FloodlightCameraID       schema.DeviceTypeID = 0x0144
-	FloodlightCameraRevision uint16              = 1
+	FloodlightCameraID       datatype.DeviceTypeID = 0x0144
+	FloodlightCameraRevision uint16                = 1
 )
 
 // FloodlightCameraType returns the FloodlightCamera device type, matter.js's packages/node/src/devices/floodlight-camera.ts;
@@ -25,7 +26,7 @@ func FloodlightCameraType() *Type { return typeFloodlightCamera.clone() }
 var typeFloodlightCamera = Type{
 	ID: FloodlightCameraID, Name: "FloodlightCamera", Revision: FloodlightCameraRevision,
 	Classification: "simple", Composition: schema.CompositionTree,
-	components: []schema.DeviceTypeID{OnOffLightID, CameraID},
+	components: []datatype.DeviceTypeID{OnOffLightID, CameraID},
 }
 
 // FloodlightCamera is an endpoint of the FloodlightCamera device type, a composite: its

@@ -25,6 +25,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
 	targetdef "thingfabric.dev/go-fabric/cluster/spec/targetnavigator"
 	woldef "thingfabric.dev/go-fabric/cluster/spec/wakeonlan"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/surface"
 )
@@ -49,7 +50,7 @@ func startMediaFleet(t *testing.T) (f *fleet, player, app *endpoint.Endpoint, br
 }
 
 // invokeMounted invokes a command on the server ep mounts for clusterID.
-func invokeMounted(t *testing.T, ep *endpoint.Endpoint, clusterID, cmdID uint32, req spec.Encodable) any {
+func invokeMounted(t *testing.T, ep *endpoint.Endpoint, clusterID datatype.ClusterID, cmdID datatype.CommandID, req spec.Encodable) any {
 	t.Helper()
 	for _, srv := range endpoint.ClusterServers(ep) {
 		if srv == nil || srv.MatterClusterID() != clusterID {
@@ -93,10 +94,10 @@ func TestMediaFlag(t *testing.T) {
 		}
 	}
 	for _, id := range []uint32{0x0006, 0x0506, 0x0509, 0x050A, 0x050C, 0x0507, 0x050B, 0x0504, 0x0505, 0x0508, 0x0503} {
-		readMounted(t, player, id, 0xFFFD)
+		readMounted(t, player, datatype.ClusterID(id), 0xFFFD)
 	}
 	for _, id := range []uint32{0x050D, 0x050C, 0x050E, 0x0509} {
-		readMounted(t, app, id, 0xFFFD)
+		readMounted(t, app, datatype.ClusterID(id), 0xFFFD)
 	}
 	if v := readMounted(t, player, woldef.ClusterID, woldef.AttrMacAddress).(string); len(v) != 12 {
 		t.Errorf("MACAddress %q, want 12 hex digits (WAKEONLAN-4.1 minLength 12)", v)
@@ -166,8 +167,8 @@ func TestMediaPlaybackLikeTheTvApp(t *testing.T) {
 	for _, cmd := range []struct {
 		id  uint32
 		req spec.Encodable
-	}{{mpdef.CmdStartOver, mpdef.StartOverRequest{}}, {mpdef.CmdNext, mpdef.NextRequest{}}, {mpdef.CmdPrevious, mpdef.PreviousRequest{}}} {
-		if r := invokeMounted(t, player, mpdef.ClusterID, cmd.id, cmd.req).(mpdef.PlaybackResponse); r.Status != mpdef.StatusSuccess {
+	}{{uint32(mpdef.CmdStartOver), mpdef.StartOverRequest{}}, {uint32(mpdef.CmdNext), mpdef.NextRequest{}}, {uint32(mpdef.CmdPrevious), mpdef.PreviousRequest{}}} {
+		if r := invokeMounted(t, player, mpdef.ClusterID, datatype.CommandID(cmd.id), cmd.req).(mpdef.PlaybackResponse); r.Status != mpdef.StatusSuccess {
 			t.Errorf("0x%02X: %+v", cmd.id, r)
 		}
 	}
@@ -277,11 +278,11 @@ func TestMediaPlatformMovesTheAppStatus(t *testing.T) {
 		id  uint32
 		req spec.Encodable
 	}{
-		{launcherdef.CmdLaunchApp, launcherdef.LaunchAppRequest{Application: other}},
-		{launcherdef.CmdStopApp, launcherdef.StopAppRequest{Application: other}},
-		{launcherdef.CmdHideApp, launcherdef.HideAppRequest{Application: other}},
+		{uint32(launcherdef.CmdLaunchApp), launcherdef.LaunchAppRequest{Application: other}},
+		{uint32(launcherdef.CmdStopApp), launcherdef.StopAppRequest{Application: other}},
+		{uint32(launcherdef.CmdHideApp), launcherdef.HideAppRequest{Application: other}},
 	} {
-		if r := invokeMounted(t, player, launcherdef.ClusterID, cmd.id, cmd.req).(launcherdef.LauncherResponse); r.Status != launcherdef.StatusAppNotAvailable {
+		if r := invokeMounted(t, player, launcherdef.ClusterID, datatype.CommandID(cmd.id), cmd.req).(launcherdef.LauncherResponse); r.Status != launcherdef.StatusAppNotAvailable {
 			t.Errorf("0x%02X of an unknown app: %+v", cmd.id, r)
 		}
 	}

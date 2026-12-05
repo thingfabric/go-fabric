@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	sa "thingfabric.dev/go-fabric/cluster/spec/servicearea"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/paritytest"
 )
 
@@ -16,7 +17,7 @@ import (
 func TestSetIsOneCommit(t *testing.T) {
 	t.Parallel()
 	srv := newServer(t, vacuum(&device{}))
-	paritytest.SetIsOneCommit(t, "*servicearea.Server", srv, map[uint32]any{
+	paritytest.SetIsOneCommit(t, "*servicearea.Server", srv, map[datatype.AttributeID]any{
 		sa.AttrSelectedAreas:    []uint32{7},
 		sa.AttrCurrentArea:      uint32(9),
 		sa.AttrEstimatedEndTime: uint32(900),

@@ -35,7 +35,7 @@ func TestAmbientContextMatterQuiesce(t *testing.T) {
 		t.Fatalf("%d timers armed after MatterQuiesce, want 0", n)
 	}
 	clk.Advance(time.Hour)
-	if !read[bool](t, c, def.AttrHumanActivityDetected) {
+	if !read[bool](t, c, uint32(def.AttrHumanActivityDetected)) {
 		t.Error("the detection ended after MatterQuiesce")
 	}
 }

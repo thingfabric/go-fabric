@@ -9,6 +9,7 @@ import (
 
 	launchdef "thingfabric.dev/go-fabric/cluster/spec/contentlauncher"
 	"thingfabric.dev/go-fabric/cluster/specserver"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // ContentLauncherState is the ContentLauncher attribute state
@@ -18,12 +19,12 @@ import (
 // none (:41).
 type ContentLauncherState = launchdef.State
 
-func contentLauncherValues(st ContentLauncherState) map[uint32]any {
+func contentLauncherValues(st ContentLauncherState) map[datatype.AttributeID]any {
 	header := st.AcceptHeader
 	if header == nil {
 		header = []string{} // the element's default, :34
 	}
-	return map[uint32]any{
+	return map[datatype.AttributeID]any{
 		launchdef.AttrAcceptHeader:                header,
 		launchdef.AttrSupportedStreamingProtocols: st.SupportedStreamingProtocols,
 	}
@@ -80,6 +81,6 @@ func NewContentLauncher(cfg ContentLauncherConfig) (*ContentLauncherServer, erro
 }
 
 // SetAttributes implements [specserver.AttributeSetter] ([stateful.setAttributes]).
-func (s *ContentLauncherServer) SetAttributes(values map[uint32]any) error {
+func (s *ContentLauncherServer) SetAttributes(values map[datatype.AttributeID]any) error {
 	return s.setAttributes(values)
 }

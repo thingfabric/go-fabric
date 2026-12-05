@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
 
@@ -34,7 +35,7 @@ func lightWithoutIdentifyAndScenes(f *fakeTree, parent *fakeEP, name string) *fa
 func cameraNode() (*fakeTree, *fakeEP) {
 	f, root := nodeTree()
 	camera := lightWithoutIdentify(f, root, "camera")
-	camera.deviceTypes = []uint32{dtCamera}
+	camera.deviceTypes = []datatype.DeviceTypeID{dtCamera}
 	return f, root
 }
 
@@ -42,7 +43,7 @@ func cameraNode() (*fakeTree, *fakeEP) {
 func keysAt(vs []DeviceTypeViolation, ep *fakeEP) []string {
 	out := []string{}
 	for i := range vs {
-		if vs[i].Endpoint == ep.id {
+		if vs[i].Endpoint == datatype.EndpointNumber(ep.id) {
 			out = append(out, vs[i].Key())
 		}
 	}
@@ -87,7 +88,7 @@ func TestDeviceTypeConformanceServiceParityMatterJS(t *testing.T) {
 		light := lightWithoutIdentify(f, root, "light")
 		s := newService(t, DeviceTypeValidationWarn, std, f)
 		s.mustPass()
-		light.deviceTypes = []uint32{dtOnOffLight, dtDimmableLight}
+		light.deviceTypes = []datatype.DeviceTypeID{dtOnOffLight, dtDimmableLight}
 		logged := s.mustPass()
 		if len(logged) != 1 || !strings.Contains(logged[0], "LevelControl") || strings.Contains(logged[0], "Identify") {
 			t.Errorf("logged %q", logged)
@@ -106,7 +107,7 @@ func TestDeviceTypeConformanceServiceParityMatterJS(t *testing.T) {
 			t.Errorf("logged %q", logged)
 		}
 		wantRequirements(t, s.requirementsOf(light))
-		light.deviceTypes = []uint32{dtOnOffLight}
+		light.deviceTypes = []datatype.DeviceTypeID{dtOnOffLight}
 		if logged := s.mustPass(); len(logged) != 1 {
 			t.Errorf("logged %q, want one line", logged)
 		}
@@ -156,7 +157,7 @@ func TestDeviceTypeConformanceServiceParityMatterJS(t *testing.T) {
 		light := lightWithoutIdentify(f, root, "light")
 		s := newService(t, DeviceTypeValidationWarn, std, f)
 		s.mustPass()
-		shape := treeShape{parent: map[uint16]uint16{light.id: root.id}, order: []uint16{root.id, light.id}}
+		shape := treeShape{parent: map[datatype.EndpointNumber]datatype.EndpointNumber{datatype.EndpointNumber(light.id): datatype.EndpointNumber(root.id)}, order: []datatype.EndpointNumber{datatype.EndpointNumber(root.id), datatype.EndpointNumber(light.id)}}
 		verdict, err := s.v.judge(s.verdictOf(), shape)
 		if err != nil {
 			t.Fatal(err)
@@ -212,7 +213,7 @@ func TestDeviceTypeConformanceServiceParityMatterJS(t *testing.T) {
 		if !slices.Contains(keysAt(verdict.FreshAssertedAtRoot, root), "instanceCount device:PowerSource") || slices.Contains(keysAt(verdict.Fresh, root), "instanceCount device:PowerSource") {
 			t.Fatalf("first pass: fresh %v, root-asserted %v", keysAt(verdict.Fresh, root), keysAt(verdict.FreshAssertedAtRoot, root))
 		}
-		root.deviceTypes = []uint32{dtRootNode, dtBatteryStorage}
+		root.deviceTypes = []datatype.DeviceTypeID{dtRootNode, dtBatteryStorage}
 		verdict, err = s.v.judge(onlyAt(s.verdictOf(), root), shapeOf(f))
 		if err != nil {
 			t.Fatal(err)
@@ -230,7 +231,7 @@ func TestDeviceTypeConformanceServiceParityMatterJS(t *testing.T) {
 	t.Run("logs the violations a Root assertion explains apart from the others", func(t *testing.T) {
 		t.Parallel()
 		f, root := cameraNode()
-		root.deviceTypes = []uint32{dtRootNode, dtOnOffLight}
+		root.deviceTypes = []datatype.DeviceTypeID{dtRootNode, dtOnOffLight}
 		s := newService(t, DeviceTypeValidationWarn, std, f)
 		verdict, err := s.v.judge(onlyAt(s.verdictOf(), root), shapeOf(f))
 		if err != nil {
@@ -249,7 +250,7 @@ func TestDeviceTypeConformanceServiceParityMatterJS(t *testing.T) {
 	t.Run("refuses an endpoint only for the violations no Root assertion explains", func(t *testing.T) {
 		t.Parallel()
 		f, root := cameraNode()
-		root.deviceTypes = []uint32{dtRootNode, dtOnOffLight}
+		root.deviceTypes = []datatype.DeviceTypeID{dtRootNode, dtOnOffLight}
 		s := newService(t, DeviceTypeValidationStrict, std, f)
 		_, err := s.v.judge(onlyAt(s.verdictOf(), root), shapeOf(f))
 		var refusal *DeviceTypeConformanceError
@@ -291,7 +292,7 @@ func TestDeviceTypeConformanceServiceParityMatterJS(t *testing.T) {
 		s := newService(t, DeviceTypeValidationStrict, std, f)
 		s.mustPass()
 		lt.servers = map[uint32][]string{clDescriptor: nil, clGroups: nil, clOnOff: {featureOnOffLT}, clScenes: nil}
-		lt.order = []uint32{clDescriptor, clGroups, clOnOff, clScenes}
+		lt.order = []datatype.ClusterID{clDescriptor, clGroups, clOnOff, clScenes}
 		logged, err := s.pass()
 		if err != nil {
 			t.Fatalf("refused a change: %v", err)
@@ -327,7 +328,7 @@ func TestDeviceTypeConformanceServiceParityMatterJS(t *testing.T) {
 		if errors.As(err, &refusal) {
 			found := false
 			for _, v := range refusal.Violations {
-				found = found || (v.Endpoint == second.id && v.DeviceType+" "+v.Requirement+": "+v.Detail == "OnOffLight Identify: Mandatory server cluster Identify is missing")
+				found = found || (v.Endpoint == datatype.EndpointNumber(second.id) && v.DeviceType+" "+v.Requirement+": "+v.Detail == "OnOffLight Identify: Mandatory server cluster Identify is missing")
 			}
 			if !found {
 				t.Errorf("second's Identify violation missing: %v", refusal.Violations)
@@ -435,7 +436,7 @@ func TestDeviceTypeConformanceServiceParityMatterJS(t *testing.T) {
 func onlyAt(vs []DeviceTypeViolation, ep *fakeEP) []DeviceTypeViolation {
 	out := []DeviceTypeViolation{}
 	for i := range vs {
-		if vs[i].Endpoint == ep.id {
+		if vs[i].Endpoint == datatype.EndpointNumber(ep.id) {
 			out = append(out, vs[i])
 		}
 	}
@@ -444,11 +445,11 @@ func onlyAt(vs []DeviceTypeViolation, ep *fakeEP) []DeviceTypeViolation {
 
 // shapeOf is f's shape as one reassembly reads it.
 func shapeOf(f *fakeTree) treeShape {
-	shape := treeShape{parent: map[uint16]uint16{}}
+	shape := treeShape{parent: map[datatype.EndpointNumber]datatype.EndpointNumber{}}
 	for _, ep := range f.order() {
-		shape.order = append(shape.order, ep.id)
+		shape.order = append(shape.order, datatype.EndpointNumber(ep.id))
 		if ep.parent != nil {
-			shape.parent[ep.id] = ep.parent.id
+			shape.parent[datatype.EndpointNumber(ep.id)] = datatype.EndpointNumber(ep.parent.id)
 		}
 	}
 	return shape

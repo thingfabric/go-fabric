@@ -29,6 +29,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec/switchcluster"
 	gocontroller "thingfabric.dev/go-fabric/controller"
 	"thingfabric.dev/go-fabric/controller/client"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -63,7 +64,7 @@ func (th *goTH) readFabrics(n *client.Node) ([]uint8, error) {
 		if err := f.DecodeTLV(c); err != nil {
 			return nil, err
 		}
-		out = append(out, f.FabricIndex)
+		out = append(out, uint8(f.FabricIndex))
 	}
 	return out, nil
 }
@@ -174,7 +175,7 @@ func caseCADMIN117() goCertCase {
 					return fmt.Errorf("TH_CR2's fabric index is %d, the plan assumes 2 for a dut→th_cr2→th_cr3 order", cr2Index)
 				}
 				r, err := th.invoke(cr[0].node, cmdPath(0, operationalcredentials.ClusterID, operationalcredentials.CmdRemoveFabric),
-					operationalcredentials.RemoveFabricRequest{FabricIndex: cr2Index}, true, client.InvokeOptions{})
+					operationalcredentials.RemoveFabricRequest{FabricIndex: datatype.FabricIndex(cr2Index)}, true, client.InvokeOptions{})
 				if err != nil {
 					return err
 				}
@@ -280,7 +281,7 @@ func caseACT32() goCertCase {
 		duration       uint32 = 100_000 // DURATION (:21)
 		transitionTime uint32 = 1_234   // TRANSITION_TIME (:22)
 	)
-	issue := func(step int, cmd uint32, third *uint32, thirdIs16 bool) func(th *goTH) error {
+	issue := func(step int, cmd datatype.CommandID, third *uint32, thirdIs16 bool) func(th *goTH) error {
 		return func(th *goTH) error {
 			ctx, cancel := context.WithTimeout(th.ctx, time.Minute)
 			defer cancel()
@@ -339,10 +340,10 @@ func caseACT32() goCertCase {
 func caseG32() goCertCase {
 	var n *client.Node
 	const (
-		keySet      uint16 = 1      // GROUP_KEY_SET_ID (TC-G-3.2.test.ts:23)
-		removed     uint16 = 0x0002 // REMOVED_GROUP (:29)
-		identifying uint16 = 0x0003 // IDENTIFYING_GROUP (:30)
-		identifyFor uint16 = 0x0078 // IDENTIFY_TIME (:33)
+		keySet      uint16           = 1      // GROUP_KEY_SET_ID (TC-G-3.2.test.ts:23)
+		removed     datatype.GroupID = 0x0002 // REMOVED_GROUP (:29)
+		identifying datatype.GroupID = 0x0003 // IDENTIFYING_GROUP (:30)
+		identifyFor uint16           = 0x0078 // IDENTIFY_TIME (:33)
 	)
 	start := epochUs(1_600_000_000_000_000)
 	keySetOf := func() groupkeymanagement.GroupKeySetStruct { // groupKeySet (:64-76)
@@ -383,14 +384,14 @@ func caseG32() goCertCase {
 				return nil
 			}},
 			{n: "1", line: 161, title: "GetGroupMembership", pics: "G.C.C02.Tx", run: func(th *goTH) error {
-				r, err := th.invoke(n, cmdPath(th.ep, groups.ClusterID, groups.CmdGetGroupMembership), groups.GetGroupMembershipRequest{GroupList: []uint16{}}, false, client.InvokeOptions{})
+				r, err := th.invoke(n, cmdPath(th.ep, groups.ClusterID, groups.CmdGetGroupMembership), groups.GetGroupMembershipRequest{GroupList: []datatype.GroupID{}}, false, client.InvokeOptions{})
 				if err != nil {
 					return err
 				}
 				list, _ := structField(r.Fields, 1)
-				var ids []uint16
+				var ids []datatype.GroupID
 				for _, c := range list.Children {
-					ids = append(ids, uint16(c.El.Uint)) //nolint:gosec // a group id
+					ids = append(ids, datatype.GroupID(c.El.Uint)) //nolint:gosec // a group id
 				}
 				if !slices.Contains(ids, removed) || !slices.Contains(ids, identifying) {
 					return fmt.Errorf("GetGroupMembershipResponse names groups %v, without %d or %d", ids, removed, identifying)
@@ -421,7 +422,7 @@ func caseG32() goCertCase {
 					return err
 				}
 				// Beyond the TS: the identifying endpoint now holds the group.
-				r, err := th.invoke(n, cmdPath(th.ep, groups.ClusterID, groups.CmdGetGroupMembership), groups.GetGroupMembershipRequest{GroupList: []uint16{identifying}}, false, client.InvokeOptions{})
+				r, err := th.invoke(n, cmdPath(th.ep, groups.ClusterID, groups.CmdGetGroupMembership), groups.GetGroupMembershipRequest{GroupList: []datatype.GroupID{identifying}}, false, client.InvokeOptions{})
 				if err != nil {
 					return err
 				}
@@ -444,7 +445,7 @@ func caseLVL81() goCertCase {
 		lo, hi   uint8
 		lighting bool
 	)
-	readU8 := func(th *goTH, attr uint32) (uint8, error) {
+	readU8 := func(th *goTH, attr datatype.AttributeID) (uint8, error) {
 		v, err := th.readValue(n, attrPath(th.ep, levelcontrol.ClusterID, attr))
 		if err != nil {
 			return 0, err
@@ -531,15 +532,15 @@ func caseLVL81() goCertCase {
 func caseS31() goCertCase {
 	var n *client.Node
 	const (
-		keySet  uint16 = 0x01a1 // GROUP_KEY_SET_ID (TC-S-3.1.test.ts:35)
-		group   uint16 = 0x0001 // GROUP (:36)
-		scene   uint8  = 0x01   // SCENE_ID (:38)
-		copied  uint8  = 0x02   // COPIED_SCENE_ID (:39)
-		sceneNm        = "scene1"
+		keySet  uint16           = 0x01a1 // GROUP_KEY_SET_ID (TC-S-3.1.test.ts:35)
+		group   datatype.GroupID = 0x0001 // GROUP (:36)
+		scene   uint8            = 0x01   // SCENE_ID (:38)
+		copied  uint8            = 0x02   // COPIED_SCENE_ID (:39)
+		sceneNm                  = "scene1"
 	)
 	start := epochUs(1_600_000_000_000_000)
 	one := uint8(1) // SCENE_ON_OFF_VALUE (:49)
-	invoke := func(cmd uint32, fields spec.Encodable, statusField bool) func(th *goTH) error {
+	invoke := func(cmd datatype.CommandID, fields spec.Encodable, statusField bool) func(th *goTH) error {
 		return func(th *goTH) error {
 			if _, err := th.invoke(n, cmdPath(th.ep, scenesmanagement.ClusterID, cmd), fields, statusField, client.InvokeOptions{}); err != nil {
 				return err
@@ -667,7 +668,7 @@ func caseSWTCH32() goCertCase {
 			return nil
 		}
 	}
-	readU := func(th *goTH, attr uint32) (uint64, error) {
+	readU := func(th *goTH, attr datatype.AttributeID) (uint64, error) {
 		v, err := th.readValue(n, attrPath(th.ep, switchcluster.ClusterID, attr))
 		if err != nil {
 			return 0, err
@@ -694,7 +695,7 @@ func caseSWTCH32() goCertCase {
 	names := func(es []interaction.EventData) []uint32 {
 		out := make([]uint32, 0, len(es))
 		for i := range es {
-			out = append(out, es[i].Path.Event)
+			out = append(out, uint32(es[i].Path.Event))
 		}
 		return out
 	}
@@ -708,7 +709,7 @@ func caseSWTCH32() goCertCase {
 		return f.El.Uint
 	}
 	has := func(es []interaction.EventData, id uint32) bool {
-		return slices.ContainsFunc(es, func(e interaction.EventData) bool { return e.Path.Event == id })
+		return slices.ContainsFunc(es, func(e interaction.EventData) bool { return e.Path.Event == datatype.EventID(id) })
 	}
 	pressFields := func(es []interaction.EventData) error {
 		for i := range es {
@@ -839,7 +840,7 @@ func caseSWTCH32() goCertCase {
 					"MultiPressPressedTimeMillis": swPressMs, "MultiPressReleasedTimeMillis": swPressMs, "MultiPressNumPresses": 1,
 				})
 				es := await(th, from, func(es []interaction.EventData) bool {
-					return has(es, switchcluster.EventInitialPress) && has(es, switchcluster.EventShortRelease)
+					return has(es, uint32(switchcluster.EventInitialPress)) && has(es, uint32(switchcluster.EventShortRelease))
 				})
 				if len(es) < 2 || es[0].Path.Event != switchcluster.EventInitialPress || es[1].Path.Event != switchcluster.EventShortRelease {
 					return fmt.Errorf("the short press reported events %v, want InitialPress then ShortRelease", names(es))
@@ -857,8 +858,8 @@ func caseSWTCH32() goCertCase {
 					"Name": "SimulateLongPress", "EndpointId": th.ep, "ButtonId": swPressed,
 					"LongPressDelayMillis": swLongDelayMs, "LongPressDurationMillis": swLongDuration,
 				})
-				want := []uint32{switchcluster.EventInitialPress, switchcluster.EventLongPress, switchcluster.EventLongRelease}
-				es := await(th, from, func(es []interaction.EventData) bool { return has(es, switchcluster.EventLongRelease) })
+				want := []uint32{uint32(switchcluster.EventInitialPress), uint32(switchcluster.EventLongPress), uint32(switchcluster.EventLongRelease)}
+				es := await(th, from, func(es []interaction.EventData) bool { return has(es, uint32(switchcluster.EventLongRelease)) })
 				if !slices.Equal(names(es), want) {
 					return fmt.Errorf("the long press reported events %v, want %v once each and in order", names(es), want)
 				}
@@ -877,14 +878,14 @@ func caseSWTCH32() goCertCase {
 					"Name": "SimulateMultiPress", "EndpointId": th.ep, "ButtonId": swPressed,
 					"MultiPressPressedTimeMillis": swPressMs, "MultiPressReleasedTimeMillis": swPressMs, "MultiPressNumPresses": swPresses,
 				})
-				es := await(th, from, func(es []interaction.EventData) bool { return has(es, switchcluster.EventMultiPressComplete) })
+				es := await(th, from, func(es []interaction.EventData) bool { return has(es, uint32(switchcluster.EventMultiPressComplete)) })
 				var complete *interaction.EventData
 				for i := range es {
 					if es[i].Path.Event == switchcluster.EventMultiPressComplete {
 						complete = &es[i]
 					}
 				}
-				if complete == nil || !has(es, switchcluster.EventInitialPress) || !has(es, switchcluster.EventMultiPressOngoing) {
+				if complete == nil || !has(es, uint32(switchcluster.EventInitialPress)) || !has(es, uint32(switchcluster.EventMultiPressOngoing)) {
 					return fmt.Errorf("the double press reported events %v, want InitialPress, MultiPressOngoing and MultiPressComplete", names(es))
 				}
 				// totalNumberOfPressesCounted is field 1 (switch.adoc MultiPressComplete).

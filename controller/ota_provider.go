@@ -16,6 +16,7 @@ import (
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	provdef "thingfabric.dev/go-fabric/cluster/spec/otasoftwareupdateprovider"
 	"thingfabric.dev/go-fabric/controller/softwareupdate"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/store"
 )
@@ -66,7 +67,7 @@ func (c *Controller) newOTAProvider(ctx context.Context, mgr *softwareupdate.Man
 		Manager:    p.Manager,
 		ApplyDelay: p.ApplyDelay,
 		BDX:        responder,
-		NodeID: func(fabricIndex uint8) (uint64, bool) {
+		NodeID: func(fabricIndex datatype.FabricIndex) (datatype.NodeID, bool) {
 			if fabricIndex != ours {
 				return 0, false
 			}
@@ -207,7 +208,7 @@ func wrapProviderCommands(p *mattercore.OTAProvider, cmds *softwareupdate.Provid
 		})
 	}
 	return func() {
-		for _, cmd := range []uint32{provdef.CmdQueryImage, provdef.CmdApplyUpdateRequest, provdef.CmdNotifyUpdateApplied} {
+		for _, cmd := range []datatype.CommandID{provdef.CmdQueryImage, provdef.CmdApplyUpdateRequest, provdef.CmdNotifyUpdateApplied} {
 			_ = p.Handle(cmd, nil)
 		}
 	}
@@ -260,7 +261,7 @@ func (c *Controller) retireOwnNode(ctx context.Context, st *store.Store, log *sl
 		return err
 	}
 	var rec struct {
-		NodeID uint64 `json:"nodeId"`
+		NodeID datatype.NodeID `json:"nodeId"`
 	}
 	if err := json.Unmarshal([]byte(v), &rec); err != nil {
 		return fmt.Errorf("%s: %w", ownNodeKey, err)

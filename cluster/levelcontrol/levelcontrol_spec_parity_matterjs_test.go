@@ -13,6 +13,7 @@ import (
 	lvldef "thingfabric.dev/go-fabric/cluster/spec/levelcontrol"
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
 	"thingfabric.dev/go-fabric/cluster/wire"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // TestServerMatchesTheGeneratedDefinition holds both selections the server
@@ -42,7 +43,7 @@ func TestCommandsTakeTheGeneratedRequests(t *testing.T) {
 	null16, null8 := spec.NullOf[uint16](), spec.NullOf[uint8]()
 	twenty, five := uint16(20), uint8(5)
 	cases := []struct {
-		cmd    uint32
+		cmd    datatype.CommandID
 		fields any
 		call   string
 		want   any

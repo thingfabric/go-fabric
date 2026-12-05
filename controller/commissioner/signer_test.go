@@ -18,6 +18,7 @@ import (
 
 	"thingfabric.dev/go-fabric/client/discovery"
 	"thingfabric.dev/go-fabric/controller/ca"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/secure/mattercert"
 )
 
@@ -122,11 +123,11 @@ func TestCommissionWithOperationalSigner(t *testing.T) {
 	s := newOpSigner(t)
 	c, _ := newControllerWith(t, discovery.NewNames(conn, discard()), "127.0.0.1:0", authority,
 		FabricConfig{FabricID: testFabricID, RootNodeID: controllerNodeID, VendorID: 0xFFF1, Label: fabricLabel, OperationalSigner: s})
-	c.announceNode(t, conn, addr.Port, commissionedNode)
+	c.announceNode(t, conn, addr.Port, datatype.NodeID(commissionedNode))
 	dev := c.find(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
-	if _, err := c.com.Commission(ctx, Options{Fabric: c.fabric, Passcode: nodePasscode, NodeID: commissionedNode, Addresses: udpAddrs(dev), DiscoveryData: &dev}); err != nil {
+	if _, err := c.com.Commission(ctx, Options{Fabric: c.fabric, Passcode: nodePasscode, NodeID: datatype.NodeID(commissionedNode), Addresses: udpAddrs(dev), DiscoveryData: &dev}); err != nil {
 		t.Fatalf("Commission: %v", err)
 	}
 	if s.signs.Load() < 1 {

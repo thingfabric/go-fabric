@@ -12,6 +12,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // State is the typed state of the PowerSource cluster: one field per attribute
@@ -19,38 +20,38 @@ import (
 // slice. [Server.Get] fills it from the stored values; an attribute the
 // server does not serve stays at its zero value.
 type State struct {
-	Status                      PowerSourceStatusEnum    // attribute 0x0000: PowerSourceStatusEnum, M, R V
-	Order                       uint8                    // attribute 0x0001: uint8, M, R V, N
-	Description                 string                   // attribute 0x0002: string, M, R V, F
-	WiredAssessedInputVoltage   *uint32                  // attribute 0x0003: uint32, [WIRED], R V, X C
-	WiredAssessedInputFrequency *uint16                  // attribute 0x0004: uint16, [WIRED], R V, X C
-	WiredCurrentType            WiredCurrentTypeEnum     // attribute 0x0005: WiredCurrentTypeEnum, WIRED, R V, F
-	WiredAssessedCurrent        *uint32                  // attribute 0x0006: uint32, [WIRED], R V, X C
-	WiredNominalVoltage         uint32                   // attribute 0x0007: uint32, [WIRED], R V, F
-	WiredMaximumCurrent         uint32                   // attribute 0x0008: uint32, [WIRED], R V, F
-	WiredPresent                bool                     // attribute 0x0009: bool, [WIRED], R V
-	ActiveWiredFaults           []WiredFaultEnum         // attribute 0x000A: list[WiredFaultEnum], [WIRED], R V
-	BatVoltage                  *uint32                  // attribute 0x000B: uint32, [BAT], R V, X C
-	BatPercentRemaining         *uint8                   // attribute 0x000C: uint8, [BAT], R V, X Q
-	BatTimeRemaining            *uint32                  // attribute 0x000D: uint32, [BAT], R V, X Q
-	BatChargeLevel              BatChargeLevelEnum       // attribute 0x000E: BatChargeLevelEnum, BAT, R V
-	BatReplacementNeeded        bool                     // attribute 0x000F: bool, BAT, R V
-	BatReplaceability           BatReplaceabilityEnum    // attribute 0x0010: BatReplaceabilityEnum, BAT, R V, F
-	BatPresent                  bool                     // attribute 0x0011: bool, [BAT], R V
-	ActiveBatFaults             []BatFaultEnum           // attribute 0x0012: list[BatFaultEnum], [BAT], R V
-	BatReplacementDescription   string                   // attribute 0x0013: string, REPLC, R V, F
-	BatCommonDesignation        BatCommonDesignationEnum // attribute 0x0014: BatCommonDesignationEnum, [REPLC], R V, F
-	BatAnsiDesignation          string                   // attribute 0x0015: string, [REPLC], R V, F
-	BatIecDesignation           string                   // attribute 0x0016: string, [REPLC], R V, F
-	BatApprovedChemistry        BatApprovedChemistryEnum // attribute 0x0017: BatApprovedChemistryEnum, [REPLC], R V, F
-	BatCapacity                 uint32                   // attribute 0x0018: uint32, [REPLC | RECHG], R V, F
-	BatQuantity                 uint8                    // attribute 0x0019: uint8, REPLC, R V, F
-	BatChargeState              BatChargeStateEnum       // attribute 0x001A: BatChargeStateEnum, RECHG, R V
-	BatTimeToFullCharge         *uint32                  // attribute 0x001B: uint32, [RECHG], R V, X Q
-	BatFunctionalWhileCharging  bool                     // attribute 0x001C: bool, RECHG, R V
-	BatChargingCurrent          *uint32                  // attribute 0x001D: uint32, [RECHG], R V, X C
-	ActiveBatChargeFaults       []BatChargeFaultEnum     // attribute 0x001E: list[BatChargeFaultEnum], [RECHG], R V
-	EndpointList                []uint16                 // attribute 0x001F: list[endpoint-no], M, R V
+	Status                      PowerSourceStatusEnum     // attribute 0x0000: PowerSourceStatusEnum, M, R V
+	Order                       uint8                     // attribute 0x0001: uint8, M, R V, N
+	Description                 string                    // attribute 0x0002: string, M, R V, F
+	WiredAssessedInputVoltage   *uint32                   // attribute 0x0003: uint32, [WIRED], R V, X C
+	WiredAssessedInputFrequency *uint16                   // attribute 0x0004: uint16, [WIRED], R V, X C
+	WiredCurrentType            WiredCurrentTypeEnum      // attribute 0x0005: WiredCurrentTypeEnum, WIRED, R V, F
+	WiredAssessedCurrent        *uint32                   // attribute 0x0006: uint32, [WIRED], R V, X C
+	WiredNominalVoltage         uint32                    // attribute 0x0007: uint32, [WIRED], R V, F
+	WiredMaximumCurrent         uint32                    // attribute 0x0008: uint32, [WIRED], R V, F
+	WiredPresent                bool                      // attribute 0x0009: bool, [WIRED], R V
+	ActiveWiredFaults           []WiredFaultEnum          // attribute 0x000A: list[WiredFaultEnum], [WIRED], R V
+	BatVoltage                  *uint32                   // attribute 0x000B: uint32, [BAT], R V, X C
+	BatPercentRemaining         *uint8                    // attribute 0x000C: uint8, [BAT], R V, X Q
+	BatTimeRemaining            *uint32                   // attribute 0x000D: uint32, [BAT], R V, X Q
+	BatChargeLevel              BatChargeLevelEnum        // attribute 0x000E: BatChargeLevelEnum, BAT, R V
+	BatReplacementNeeded        bool                      // attribute 0x000F: bool, BAT, R V
+	BatReplaceability           BatReplaceabilityEnum     // attribute 0x0010: BatReplaceabilityEnum, BAT, R V, F
+	BatPresent                  bool                      // attribute 0x0011: bool, [BAT], R V
+	ActiveBatFaults             []BatFaultEnum            // attribute 0x0012: list[BatFaultEnum], [BAT], R V
+	BatReplacementDescription   string                    // attribute 0x0013: string, REPLC, R V, F
+	BatCommonDesignation        BatCommonDesignationEnum  // attribute 0x0014: BatCommonDesignationEnum, [REPLC], R V, F
+	BatAnsiDesignation          string                    // attribute 0x0015: string, [REPLC], R V, F
+	BatIecDesignation           string                    // attribute 0x0016: string, [REPLC], R V, F
+	BatApprovedChemistry        BatApprovedChemistryEnum  // attribute 0x0017: BatApprovedChemistryEnum, [REPLC], R V, F
+	BatCapacity                 uint32                    // attribute 0x0018: uint32, [REPLC | RECHG], R V, F
+	BatQuantity                 uint8                     // attribute 0x0019: uint8, REPLC, R V, F
+	BatChargeState              BatChargeStateEnum        // attribute 0x001A: BatChargeStateEnum, RECHG, R V
+	BatTimeToFullCharge         *uint32                   // attribute 0x001B: uint32, [RECHG], R V, X Q
+	BatFunctionalWhileCharging  bool                      // attribute 0x001C: bool, RECHG, R V
+	BatChargingCurrent          *uint32                   // attribute 0x001D: uint32, [RECHG], R V, X C
+	ActiveBatChargeFaults       []BatChargeFaultEnum      // attribute 0x001E: list[BatChargeFaultEnum], [RECHG], R V
+	EndpointList                []datatype.EndpointNumber // attribute 0x001F: list[endpoint-no], M, R V
 }
 
 // Clone returns a deep copy of st: every list, octet string, nullable
@@ -138,11 +139,11 @@ func (st State) Clone() State {
 		copy(out, s)
 		return out
 	}(st.ActiveBatChargeFaults)
-	c.EndpointList = func(s []uint16) []uint16 {
+	c.EndpointList = func(s []datatype.EndpointNumber) []datatype.EndpointNumber {
 		if s == nil {
 			return nil
 		}
-		out := make([]uint16, len(s))
+		out := make([]datatype.EndpointNumber, len(s))
 		copy(out, s)
 		return out
 	}(st.EndpointList)
@@ -153,46 +154,46 @@ func (st State) Clone() State {
 // others are left as they are.
 // Null lists the nullable attributes the patch sets to null.
 type Patch struct {
-	Status                      *PowerSourceStatusEnum    // attribute 0x0000
-	Order                       *uint8                    // attribute 0x0001
-	Description                 *string                   // attribute 0x0002
-	WiredAssessedInputVoltage   *uint32                   // attribute 0x0003
-	WiredAssessedInputFrequency *uint16                   // attribute 0x0004
-	WiredCurrentType            *WiredCurrentTypeEnum     // attribute 0x0005
-	WiredAssessedCurrent        *uint32                   // attribute 0x0006
-	WiredNominalVoltage         *uint32                   // attribute 0x0007
-	WiredMaximumCurrent         *uint32                   // attribute 0x0008
-	WiredPresent                *bool                     // attribute 0x0009
-	ActiveWiredFaults           *[]WiredFaultEnum         // attribute 0x000A
-	BatVoltage                  *uint32                   // attribute 0x000B
-	BatPercentRemaining         *uint8                    // attribute 0x000C
-	BatTimeRemaining            *uint32                   // attribute 0x000D
-	BatChargeLevel              *BatChargeLevelEnum       // attribute 0x000E
-	BatReplacementNeeded        *bool                     // attribute 0x000F
-	BatReplaceability           *BatReplaceabilityEnum    // attribute 0x0010
-	BatPresent                  *bool                     // attribute 0x0011
-	ActiveBatFaults             *[]BatFaultEnum           // attribute 0x0012
-	BatReplacementDescription   *string                   // attribute 0x0013
-	BatCommonDesignation        *BatCommonDesignationEnum // attribute 0x0014
-	BatAnsiDesignation          *string                   // attribute 0x0015
-	BatIecDesignation           *string                   // attribute 0x0016
-	BatApprovedChemistry        *BatApprovedChemistryEnum // attribute 0x0017
-	BatCapacity                 *uint32                   // attribute 0x0018
-	BatQuantity                 *uint8                    // attribute 0x0019
-	BatChargeState              *BatChargeStateEnum       // attribute 0x001A
-	BatTimeToFullCharge         *uint32                   // attribute 0x001B
-	BatFunctionalWhileCharging  *bool                     // attribute 0x001C
-	BatChargingCurrent          *uint32                   // attribute 0x001D
-	ActiveBatChargeFaults       *[]BatChargeFaultEnum     // attribute 0x001E
-	EndpointList                *[]uint16                 // attribute 0x001F
-	Null                        []uint32                  // attribute ids set to null
+	Status                      *PowerSourceStatusEnum     // attribute 0x0000
+	Order                       *uint8                     // attribute 0x0001
+	Description                 *string                    // attribute 0x0002
+	WiredAssessedInputVoltage   *uint32                    // attribute 0x0003
+	WiredAssessedInputFrequency *uint16                    // attribute 0x0004
+	WiredCurrentType            *WiredCurrentTypeEnum      // attribute 0x0005
+	WiredAssessedCurrent        *uint32                    // attribute 0x0006
+	WiredNominalVoltage         *uint32                    // attribute 0x0007
+	WiredMaximumCurrent         *uint32                    // attribute 0x0008
+	WiredPresent                *bool                      // attribute 0x0009
+	ActiveWiredFaults           *[]WiredFaultEnum          // attribute 0x000A
+	BatVoltage                  *uint32                    // attribute 0x000B
+	BatPercentRemaining         *uint8                     // attribute 0x000C
+	BatTimeRemaining            *uint32                    // attribute 0x000D
+	BatChargeLevel              *BatChargeLevelEnum        // attribute 0x000E
+	BatReplacementNeeded        *bool                      // attribute 0x000F
+	BatReplaceability           *BatReplaceabilityEnum     // attribute 0x0010
+	BatPresent                  *bool                      // attribute 0x0011
+	ActiveBatFaults             *[]BatFaultEnum            // attribute 0x0012
+	BatReplacementDescription   *string                    // attribute 0x0013
+	BatCommonDesignation        *BatCommonDesignationEnum  // attribute 0x0014
+	BatAnsiDesignation          *string                    // attribute 0x0015
+	BatIecDesignation           *string                    // attribute 0x0016
+	BatApprovedChemistry        *BatApprovedChemistryEnum  // attribute 0x0017
+	BatCapacity                 *uint32                    // attribute 0x0018
+	BatQuantity                 *uint8                     // attribute 0x0019
+	BatChargeState              *BatChargeStateEnum        // attribute 0x001A
+	BatTimeToFullCharge         *uint32                    // attribute 0x001B
+	BatFunctionalWhileCharging  *bool                      // attribute 0x001C
+	BatChargingCurrent          *uint32                    // attribute 0x001D
+	ActiveBatChargeFaults       *[]BatChargeFaultEnum      // attribute 0x001E
+	EndpointList                *[]datatype.EndpointNumber // attribute 0x001F
+	Null                        []datatype.AttributeID     // attribute ids set to null
 }
 
 // FromAttributeValues implements spec.StateReader: each field the value
 // read answers for its attribute, converted to the field's type; an
 // attribute read does not answer, or answers with a value the field
 // cannot hold, leaves the field as it is.
-func (st *State) FromAttributeValues(read func(attrID uint32) (any, bool)) {
+func (st *State) FromAttributeValues(read func(attrID datatype.AttributeID) (any, bool)) {
 	if v, ok := read(AttrStatus); ok {
 		spec.Assign(&st.Status, v)
 	}
@@ -297,15 +298,15 @@ func (st *State) FromAttributeValues(read func(attrID uint32) (any, bool)) {
 // [Definition] and converted to its field's type as [Server.Get]
 // converts a stored one (spec.StateFrom). absent lists the attributes
 // of State the values do not hold; their fields stay at the zero value.
-func StateFrom(values spec.Values) (state State, absent []uint32) {
+func StateFrom(values spec.Values) (state State, absent []datatype.AttributeID) {
 	return spec.StateFrom[State](Definition, values)
 }
 
 // AttributeValues implements specserver.Patch: the attributes p sets,
 // by id, in their stored form — a list of a structure as its
 // spec.List — and nil for each id in Null.
-func (p Patch) AttributeValues() map[uint32]any {
-	v := map[uint32]any{}
+func (p Patch) AttributeValues() map[datatype.AttributeID]any {
+	v := map[datatype.AttributeID]any{}
 	if p.Status != nil {
 		v[AttrStatus] = *p.Status
 	}
@@ -453,7 +454,7 @@ func (s *Server) OnChanged(fn func(state State, change contract.Change)) (unsubs
 // and the change is reported (specserver.Server.MarkChanged, which refuses an
 // empty list, an attribute not served and a changes-omitted or quieter
 // one); specserver.ErrNoMarkChanged for a server that is no specserver.ChangeMarker.
-func (s *Server) MarkChanged(attrIDs ...uint32) error {
+func (s *Server) MarkChanged(attrIDs ...datatype.AttributeID) error {
 	return specserver.MarkChanged(s.Underlying(), attrIDs...)
 }
 
@@ -476,7 +477,7 @@ func (s *Server) OnChangedAsync(fn func(state State, change contract.Change)) (u
 // is stored. nil removes the veto, never the server's own rule;
 // specserver.ErrNoWriteVeto for a server that takes none. Declare.OnWrite is
 // the veto at construction; this setter changes it at run time.
-func (s *Server) OnWrite(fn func(ctx context.Context, next State, attrID uint32) error) error {
+func (s *Server) OnWrite(fn func(ctx context.Context, next State, attrID datatype.AttributeID) error) error {
 	return specserver.OnWrite(s.Underlying(), fn)
 }
 
@@ -533,10 +534,10 @@ type Declare struct {
 	NoFeatures bool
 	// Events are optional events the server emits beyond the ones the
 	// selection mandates (Server.Record<Event>).
-	Events []uint32
+	Events []datatype.EventID
 	// OnWrite vetoes a controller's write before it is stored
 	// (Server.OnWrite); it runs inline.
-	OnWrite func(ctx context.Context, next State, attrID uint32) error
+	OnWrite func(ctx context.Context, next State, attrID datatype.AttributeID) error
 	// HostServer is the host's own server for the cluster, mounted in
 	// place of the kit's — also for a cluster the device type does not
 	// list. The hooks above go on it; Initial, Features, the ports and the
@@ -545,7 +546,7 @@ type Declare struct {
 }
 
 // ClusterID implements device.Declaration: the cluster declared.
-func (Declare) ClusterID() uint32 { return ClusterID }
+func (Declare) ClusterID() datatype.ClusterID { return ClusterID }
 
 // ClusterDeclaration implements device.Declaration: the declaration in
 // the form the device kit applies it.

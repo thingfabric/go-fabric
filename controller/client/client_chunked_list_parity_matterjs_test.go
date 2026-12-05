@@ -17,6 +17,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	channeldef "thingfabric.dev/go-fabric/cluster/spec/channel"
 	"thingfabric.dev/go-fabric/controller/client"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/fabrictest"
@@ -71,7 +72,7 @@ func (channelPort) SkipChannel(context.Context, *media.ChannelState, channeldef.
 
 // channelPair is the OnOffLight with the Channel server
 // (ClientChunkedListTest.ts:44-52) on a commissioned client pair.
-func channelPair(t *testing.T, o client.CommissionOptions) (*fabrictest.Site, *client.Node, uint16) {
+func channelPair(t *testing.T, o client.CommissionOptions) (*fabrictest.Site, *client.Node, datatype.EndpointNumber) {
 	t.Helper()
 	site := quietSite(t)
 	ch, err := media.NewChannels(media.ChannelsConfig{Port: channelPort{}, Features: channeldef.FeatureChannelList, Initial: media.ChannelState{ChannelList: generateChannels(channelCount)}})

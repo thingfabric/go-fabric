@@ -103,7 +103,7 @@ func TestViewSubjectReadsNoAttributeAboveItsReadPrivilege(t *testing.T) {
 		t.Fatalf("the wildcard read returned %d attributes; the View subject reads next to nothing", len(r.Attributes))
 	}
 	for _, d := range r.Attributes {
-		if priv, ok := above[[2]uint32{d.Path.Cluster, d.Path.Attribute}]; ok {
+		if priv, ok := above[[2]uint32{uint32(d.Path.Cluster), uint32(d.Path.Attribute)}]; ok {
 			t.Errorf("wildcard read as View returned %#06x/%#06x (read privilege %s)", d.Path.Cluster, d.Path.Attribute, priv)
 		}
 	}

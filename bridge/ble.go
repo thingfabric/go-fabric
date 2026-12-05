@@ -14,6 +14,7 @@ import (
 
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/transport"
 	"thingfabric.dev/go-fabric/transport/btp"
 )
@@ -92,7 +93,9 @@ type bleRuntime struct {
 // bleAdvert is what the BLE advertisement carries of a
 // [CommissioningAdvertisement].
 type bleAdvert struct {
-	discriminator, vendorID, productID uint16
+	discriminator uint16
+	vendorID      datatype.VendorID
+	productID     uint16
 }
 
 // setBLERunning marks the bridge started (true) or stopping (false) for
@@ -487,7 +490,7 @@ func (b *Bridge) advertiseBLE(ctx context.Context, p contract.GATTPeripheral, ad
 	}
 	timeout := bleAdvertisementTimeout
 	extended := false
-	data := btp.EncodeAdvertisementData(adv.discriminator, adv.vendorID, adv.productID, false, false)
+	data := btp.EncodeAdvertisementData(adv.discriminator, uint16(adv.vendorID), adv.productID, false, false)
 	for _, step := range steps {
 		// The extended announcement re-encodes the payload: no vendor and
 		// product id, the extended flag (BleAdvertisement.ts:51-56, :74-85).

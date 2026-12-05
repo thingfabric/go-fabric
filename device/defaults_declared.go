@@ -43,6 +43,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/thermo"
 	"thingfabric.dev/go-fabric/cluster/valve"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // The kit's servers of the appliance, closure, energy, pump and valve
@@ -56,7 +57,7 @@ import (
 // valve, ModeSelect, SmokeCoAlarm) takes no initial value beyond it.
 
 func init() {
-	for id, f := range map[uint32]serverFactory{
+	for id, f := range map[datatype.ClusterID]serverFactory{
 		pumpdef.ClusterID:  newPumpServer,
 		valvedef.ClusterID: newValveServer,
 		msdef.ClusterID:    newModeSelectServer,
@@ -89,7 +90,7 @@ const tariffSyncInterval = 30 * time.Second
 // from initial — the attribute's value converted to the field's type
 // ([spec.Convert]) — and removes each attribute it took. A field no
 // attribute names, and a value its field cannot hold, are left alone.
-func configFrom(cfg any, def *spec.Cluster, initial map[uint32]any) {
+func configFrom(cfg any, def *spec.Cluster, initial map[datatype.AttributeID]any) {
 	rv := reflect.ValueOf(cfg).Elem()
 	for _, id := range slices.Sorted(maps.Keys(initial)) {
 		a := def.Attribute(id)
@@ -109,7 +110,7 @@ func configFrom(cfg any, def *spec.Cluster, initial map[uint32]any) {
 
 // hostState drops the initial values of a server whose state is its
 // port's: the port reports them.
-func hostState(initial map[uint32]any) { clear(initial) }
+func hostState(initial map[datatype.AttributeID]any) { clear(initial) }
 
 // newPumpServer is the module's PumpConfigurationAndControl server
 // ([pump.NewServer]) on the declared StateSource, with the limits from the

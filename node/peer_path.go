@@ -18,6 +18,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/camera"
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/schema"
 )
@@ -51,16 +52,16 @@ var (
 )
 
 // ConnectOtaProvider implements [mattercore.OtaProviderConnector].
-func (p peerPath) ConnectOtaProvider(_ context.Context, fabricIndex uint8, providerNodeID uint64) (mattercore.OtaProviderSession, error) {
+func (p peerPath) ConnectOtaProvider(_ context.Context, fabricIndex datatype.FabricIndex, providerNodeID datatype.NodeID) (mattercore.OtaProviderSession, error) {
 	return p.to(fabricIndex, providerNodeID), nil
 }
 
 // ConnectPeer implements [camera.PeerConnector].
-func (p peerPath) ConnectPeer(_ context.Context, fabricIndex uint8, peerNodeID uint64) (camera.PeerSession, error) {
+func (p peerPath) ConnectPeer(_ context.Context, fabricIndex datatype.FabricIndex, peerNodeID datatype.NodeID) (camera.PeerSession, error) {
 	return p.to(fabricIndex, peerNodeID), nil
 }
 
-func (p peerPath) to(fabricIndex uint8, nodeID uint64) *peerPathSession {
+func (p peerPath) to(fabricIndex datatype.FabricIndex, nodeID datatype.NodeID) *peerPathSession {
 	return &peerPathSession{n: p.n, addr: handshake.PeerAddress{FabricIndex: fabricIndex, NodeID: nodeID}}
 }
 
@@ -149,7 +150,7 @@ func (s *peerPathSession) clientPeer(ctx context.Context, req bridge.PeerSession
 // it. A command answered with data returns its fields, one answered with
 // Success nil, any other status an error carrying it
 // ([im.StatusCodeError]).
-func (s *peerPathSession) Invoke(ctx context.Context, endpoint uint16, clusterID, commandID uint32, fields spec.Encodable) (*spec.Node, error) {
+func (s *peerPathSession) Invoke(ctx context.Context, endpoint datatype.EndpointNumber, clusterID datatype.ClusterID, commandID datatype.CommandID, fields spec.Encodable) (*spec.Node, error) {
 	req := bridge.PeerSessionRequirement{LargeMessage: schema.CommandLargeMessage(clusterID, commandID)}
 	if srv := s.serverSession(req); srv != nil {
 		return srv.Invoke(ctx, endpoint, clusterID, commandID, fields)

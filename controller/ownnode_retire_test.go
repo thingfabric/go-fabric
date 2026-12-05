@@ -10,13 +10,14 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/controller"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/store"
 )
 
 // ownNodeSetting is the own-node record a database of the releases before
 // phase 37 holds (ota_provider.go ownNodeKey).
-func ownNodeSetting(t *testing.T, st *store.Store, nodeID uint64) {
+func ownNodeSetting(t *testing.T, st *store.Store, nodeID datatype.NodeID) {
 	t.Helper()
 	if err := st.SetSetting(t.Context(), "controller.ownnode", fmt.Sprintf(`{"nodeId":%d}`, nodeID)); err != nil {
 		t.Fatal(err)

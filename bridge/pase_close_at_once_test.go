@@ -18,6 +18,7 @@ import (
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/secure/channel"
@@ -33,11 +34,11 @@ import (
 // nothing else: a request on a PASE session is served only through the
 // implicit Administer grant of the commissioning channel.
 type caseAdministerACL struct {
-	fabric  uint8
+	fabric  datatype.FabricIndex
 	subject uint64
 }
 
-func (a caseAdministerACL) ListACL(_ context.Context, fabric uint8) ([]store.ACLEntry, error) {
+func (a caseAdministerACL) ListACL(_ context.Context, fabric datatype.FabricIndex) ([]store.ACLEntry, error) {
 	if fabric != a.fabric {
 		return nil, nil
 	}
@@ -104,11 +105,11 @@ func TestCommissioningCompleteClearsThePASESessionAtOnce(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		const (
-			casePeerSession uint16 = 0x0191
-			pasePeerSession uint16 = 0x0177
-			bridgeNodeID    uint64 = 0x0B0B
-			peerNodeID      uint64 = 0x1234
-			fabric          uint8  = 1
+			casePeerSession uint16               = 0x0191
+			pasePeerSession uint16               = 0x0177
+			bridgeNodeID    datatype.NodeID      = 0x0B0B
+			peerNodeID      datatype.NodeID      = 0x1234
+			fabric          datatype.FabricIndex = 1
 		)
 		clk := clocktest.New(time.Unix(1_700_000_000, 0))
 		var logs syncBuffer
@@ -129,7 +130,7 @@ func TestCommissioningCompleteClearsThePASESessionAtOnce(t *testing.T) {
 				_ = b.Stop(context.Background())
 			}
 		})
-		b.AttachACLLister(caseAdministerACL{fabric: fabric, subject: peerNodeID})
+		b.AttachACLLister(caseAdministerACL{fabric: fabric, subject: uint64(peerNodeID)})
 		gc, err := core.NewGeneralCommissioning(core.GeneralCommissioningConfig{
 			LocationCapability: core.RegulatoryIndoor, FailSafeMaxSeconds: 600,
 		})
@@ -152,12 +153,12 @@ func TestCommissioningCompleteClearsThePASESessionAtOnce(t *testing.T) {
 				return e.Session, true
 			}
 			return nil, false
-		}).WithFabricResolver(func(id uint16) (uint8, bool) {
+		}).WithFabricResolver(func(id uint16) (datatype.FabricIndex, bool) {
 			if e, ok := get(id); ok {
 				return e.FabricIndex(), true
 			}
 			return 0, false
-		}).WithSubjectResolver(func(id uint16) (uint64, []uint32, bool) {
+		}).WithSubjectResolver(func(id uint16) (datatype.NodeID, []uint32, bool) {
 			if e, ok := get(id); ok && e.Session != nil {
 				return e.Session.PeerNodeID(), e.Session.PeerCATs(), true
 			}

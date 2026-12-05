@@ -30,6 +30,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/onoff"
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/fabrictest"
@@ -74,7 +75,7 @@ func (m *mockLight) act(t *testing.T, fn func(ctx context.Context, srv *onoff.Se
 	}
 }
 
-func (m *mockLight) invoke(t *testing.T, cmd uint32, fields any) {
+func (m *mockLight) invoke(t *testing.T, cmd datatype.CommandID, fields any) {
 	t.Helper()
 	m.act(t, func(ctx context.Context, srv *onoff.Server) error {
 		_, err := srv.MatterInvoke(ctx, cmd, fields)
@@ -90,7 +91,7 @@ func (m *mockLight) onWithTimedOff(t *testing.T, onTime, offWaitTime uint16) {
 }
 
 // write is the local state write of OnTime or OffWaitTime.
-func (m *mockLight) write(t *testing.T, attr uint32, v uint16) {
+func (m *mockLight) write(t *testing.T, attr datatype.AttributeID, v uint16) {
 	t.Helper()
 	m.act(t, func(ctx context.Context, srv *onoff.Server) error { return srv.MatterWrite(ctx, attr, uint64(v)) })
 }
@@ -121,7 +122,7 @@ func (m *mockLight) want(t *testing.T, onOff bool, onTime, offWaitTime int) {
 	}
 	for _, c := range []struct {
 		name string
-		attr uint32
+		attr datatype.AttributeID
 		want int
 	}{{"onTime", onoff.AttrOnTime, onTime}, {"offWaitTime", onoff.AttrOffWaitTime, offWaitTime}} {
 		if c.want == skip {
@@ -142,7 +143,7 @@ func (m *mockLight) wantTimers(t *testing.T, timedOn, delayedOff bool) {
 	}
 }
 
-func u16(t *testing.T, srv *onoff.Server, attr uint32) uint16 {
+func u16(t *testing.T, srv *onoff.Server, attr datatype.AttributeID) uint16 {
 	t.Helper()
 	v, ok := srv.MatterRead(attr)
 	u, isU16 := v.(uint16)
@@ -236,7 +237,7 @@ func testOffOnlyCommands(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
 	for _, c := range []struct {
-		cmd  uint32
+		cmd  datatype.CommandID
 		want im.StatusCode
 	}{
 		{onoff.CmdOn, im.StatusUnsupportedCommand},

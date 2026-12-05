@@ -23,6 +23,7 @@ import (
 	"golang.org/x/net/ipv6"
 
 	"thingfabric.dev/go-fabric/clock"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/clockvar"
 )
 
@@ -35,7 +36,7 @@ var ErrOperationalNotResolved = errors.New("mdns: operational instance not resol
 // 16 upper-case hex digits. Mirrors matter.js
 // packages/protocol/src/mdns/MdnsConsts.ts:getOperationalDeviceQname, and
 // is the instance name [BuildOperationalService] advertises.
-func OperationalInstanceQName(compressedFabricID [8]byte, nodeID uint64) string {
+func OperationalInstanceQName(compressedFabricID [8]byte, nodeID datatype.NodeID) string {
 	return fmt.Sprintf("%s-%016X.%s.local.", strings.ToUpper(hex.EncodeToString(compressedFabricID[:])), nodeID, ServiceTypeOperational)
 }
 
@@ -86,7 +87,7 @@ func NewOperationalResolver(logger *slog.Logger) *OperationalResolver {
 // ServerAddress.selectionPreferenceOf). It returns as soon as the SRV
 // record and at least one address of its target are known, or
 // [ErrOperationalNotResolved] when ctx ends first.
-func (r *OperationalResolver) ResolveOperational(ctx context.Context, compressedFabricID [8]byte, nodeID uint64) ([]*net.UDPAddr, error) {
+func (r *OperationalResolver) ResolveOperational(ctx context.Context, compressedFabricID [8]byte, nodeID datatype.NodeID) ([]*net.UDPAddr, error) {
 	conn, err := r.open()
 	if err != nil {
 		return nil, fmt.Errorf("mdns: operational resolve: %w", err)

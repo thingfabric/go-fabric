@@ -16,6 +16,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
 	valvedef "thingfabric.dev/go-fabric/cluster/spec/valveconfigurationandcontrol"
 	"thingfabric.dev/go-fabric/cluster/valve"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -74,10 +75,10 @@ func TestValveSelectionRefusalNamesTheInterface(t *testing.T) {
 		want string
 	}{
 		{valve.Config{Source: fullyObservedHost(), Features: valve.FeatureLevel}, "LevelSource"},
-		{valve.Config{Source: fullyObservedHost(), Attributes: []uint32{valvedef.AttrDefaultOpenLevel}, Features: valve.FeatureLevel}, "LevelSource"},
-		{valve.Config{Source: newLevelHost(), Features: valve.FeatureLevel, Attributes: []uint32{valvedef.AttrLevelStep}, LevelStep: 51}, "LevelStep"},
+		{valve.Config{Source: fullyObservedHost(), Attributes: []datatype.AttributeID{valvedef.AttrDefaultOpenLevel}, Features: valve.FeatureLevel}, "LevelSource"},
+		{valve.Config{Source: newLevelHost(), Features: valve.FeatureLevel, Attributes: []datatype.AttributeID{valvedef.AttrLevelStep}, LevelStep: 51}, "LevelStep"},
 		{valve.Config{Source: newLevelHost(), Features: 1 << 2}, "undefined"},
-		{valve.Config{Source: newLevelHost(), Attributes: []uint32{valvedef.AttrLevelStep}}, "valve:"},
+		{valve.Config{Source: newLevelHost(), Attributes: []datatype.AttributeID{valvedef.AttrLevelStep}}, "valve:"},
 	} {
 		if _, err := valve.New(c.cfg); !errors.Is(err, valve.ErrSelection) || !strings.Contains(err.Error(), c.want) {
 			t.Errorf("%+v: %v, want ErrSelection naming %s", c.cfg, err, c.want)
@@ -102,7 +103,7 @@ func TestValveLevelServerMatchesTheGeneratedDefinition(t *testing.T) {
 		{Source: newLevelHost(), Features: valve.FeatureTimeSync},
 		{
 			Source: newLevelHost(), Features: valve.FeatureLevel | valve.FeatureTimeSync,
-			Attributes: []uint32{valvedef.AttrDefaultOpenLevel, valvedef.AttrLevelStep}, LevelStep: 10,
+			Attributes: []datatype.AttributeID{valvedef.AttrDefaultOpenLevel, valvedef.AttrLevelStep}, LevelStep: 10,
 		},
 	} {
 		srv := valve.NewServer(cfg)
@@ -122,9 +123,9 @@ func TestValveReadLevelChip(t *testing.T) {
 	h.current, h.targetKnown = 40, false
 	srv := valve.NewServer(valve.Config{
 		Source: h, Features: valve.FeatureLevel,
-		Attributes: []uint32{valvedef.AttrDefaultOpenLevel, valvedef.AttrLevelStep}, LevelStep: 20,
+		Attributes: []datatype.AttributeID{valvedef.AttrDefaultOpenLevel, valvedef.AttrLevelStep}, LevelStep: 20,
 	})
-	for id, want := range map[uint32]any{
+	for id, want := range map[datatype.AttributeID]any{
 		valvedef.AttrCurrentLevel: uint8(40), valvedef.AttrTargetLevel: nil,
 		valvedef.AttrDefaultOpenLevel: uint8(100), valvedef.AttrLevelStep: uint8(20),
 	} {
@@ -149,7 +150,7 @@ func TestValveWriteDefaultOpenLevelChip(t *testing.T) {
 	h := newLevelHost()
 	srv := valve.NewServer(valve.Config{
 		Source: h, Features: valve.FeatureLevel,
-		Attributes: []uint32{valvedef.AttrDefaultOpenLevel, valvedef.AttrLevelStep}, LevelStep: 20,
+		Attributes: []datatype.AttributeID{valvedef.AttrDefaultOpenLevel, valvedef.AttrLevelStep}, LevelStep: 20,
 	})
 	ctx := context.Background()
 	for _, c := range []struct {
@@ -192,7 +193,7 @@ func TestValveOpenLevelChip(t *testing.T) {
 	h.defaultLevel = 60
 	stepped := valve.NewServer(valve.Config{
 		Source: h, Features: valve.FeatureLevel,
-		Attributes: []uint32{valvedef.AttrDefaultOpenLevel, valvedef.AttrLevelStep}, LevelStep: 20,
+		Attributes: []datatype.AttributeID{valvedef.AttrDefaultOpenLevel, valvedef.AttrLevelStep}, LevelStep: 20,
 	})
 	if err := open(stepped, valve.OpenRequest{}); err != nil || *h.openCalls[0].TargetLevel != 60 {
 		t.Errorf("Open without TargetLevel: %v, %+v; want DefaultOpenLevel 60", err, h.openCalls)

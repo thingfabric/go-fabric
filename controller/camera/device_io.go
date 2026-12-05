@@ -7,13 +7,14 @@ import (
 	"context"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // target is one camera endpoint: the camera's operational node id and the
 // endpoint that serves its AVSM and WebRTC provider clusters.
 type target struct {
-	nodeID     uint64
-	endpointID uint16
+	nodeID     datatype.NodeID
+	endpointID datatype.EndpointNumber
 }
 
 // callCluster names the cluster a deviceCall goes to.
@@ -66,8 +67,8 @@ type deviceCall struct {
 // at 0bd06f2.
 type DeviceSession struct {
 	ID              uint16
-	PeerNodeID      uint64
-	PeerEndpoint    uint16
+	PeerNodeID      datatype.NodeID
+	PeerEndpoint    datatype.EndpointNumber
 	StreamUsage     uint8
 	VideoStreams    []uint16
 	AudioStreams    []uint16
@@ -84,7 +85,7 @@ type deviceIO interface {
 	// readCameraState is nil when the endpoint has no AVSM.
 	readCameraState(ctx context.Context, t target) (*cameraState, error)
 	// missingCameraClusters are the camera clusters the endpoint lacks.
-	missingCameraClusters(ctx context.Context, t target) []uint32
+	missingCameraClusters(ctx context.Context, t target) []datatype.ClusterID
 	// readWebRTCSessions is the provider's CurrentSessions; ok false
 	// without a provider.
 	readWebRTCSessions(ctx context.Context, t target) (sessions []DeviceSession, ok bool)

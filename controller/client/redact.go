@@ -9,6 +9,8 @@ import (
 	"io"
 	"log/slog"
 	"strconv"
+
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // The secrets of a registration and a window stay out of every rendering
@@ -103,13 +105,13 @@ func (w CommissioningWindow) LogValue() slog.Value {
 // redacted; a host that sends a window's codes to a UI copies the fields.
 func (w CommissioningWindow) MarshalJSON() ([]byte, error) {
 	return json.Marshal(struct {
-		ManualCode    string `json:"manualCode,omitempty"`
-		QRCode        string `json:"qrCode,omitempty"`
-		Passcode      string `json:"passcode,omitempty"`
-		Discriminator uint16 `json:"discriminator"`
-		VendorID      uint16 `json:"vendorId"`
-		ProductID     uint16 `json:"productId"`
-		TimeoutMs     int64  `json:"timeoutMs"`
+		ManualCode    string            `json:"manualCode,omitempty"`
+		QRCode        string            `json:"qrCode,omitempty"`
+		Passcode      string            `json:"passcode,omitempty"`
+		Discriminator uint16            `json:"discriminator"`
+		VendorID      datatype.VendorID `json:"vendorId"`
+		ProductID     uint16            `json:"productId"`
+		TimeoutMs     int64             `json:"timeoutMs"`
 	}{
 		redactedOr(w.ManualCode != ""), redactedOr(w.QRCode != ""), redactedOr(w.Passcode != 0),
 		w.Discriminator, w.VendorID, w.ProductID, w.Timeout.Milliseconds(),

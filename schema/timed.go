@@ -3,6 +3,8 @@
 
 package schema
 
+import "thingfabric.dev/go-fabric/datatype"
+
 // Timed-interaction conformance (Matter §8.7). A command whose matter.js model
 // element carries the "T" access quality (Access.Timed.Required — see
 // ../matter.js/packages/model/src/aspects/Access.ts:38) MUST be invoked inside
@@ -26,7 +28,7 @@ package schema
 // per the matter.js "T" access quality — it may only be invoked inside a Timed
 // interaction. Mirrors matter.js Access.Timed.Required
 // (CommandInvokeResponse.ts:292 `limits.timed`).
-func IsTimedInvoke(clusterID, commandID uint32) bool {
+func IsTimedInvoke(clusterID datatype.ClusterID, commandID datatype.CommandID) bool {
 	cmds, ok := timedInvokePaths[clusterID]
 	if !ok {
 		return false
@@ -42,7 +44,7 @@ func IsTimedInvoke(clusterID, commandID uint32) bool {
 // timedWritePaths (timed_gen.go) is generated from parity/schema.json the
 // same way as timedInvokePaths. No attribute of the snapshot at the pin
 // carries the quality, so the table is empty until one does.
-func IsTimedWrite(clusterID, attributeID uint32) bool {
+func IsTimedWrite(clusterID datatype.ClusterID, attributeID datatype.AttributeID) bool {
 	_, ok := timedWritePaths[clusterID][attributeID]
 	return ok
 }

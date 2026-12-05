@@ -23,6 +23,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/onoff"
 	scenesdef "thingfabric.dev/go-fabric/cluster/spec/scenesmanagement"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/fabrictest"
@@ -45,7 +46,7 @@ func TestScenesManagementServerAddAndRecallOnOff(t *testing.T) {
 		t.Fatal("no light endpoint")
 	}
 	ctx := context.Background()
-	scenes := func(cmd uint32) im.ConcreteCommandPath {
+	scenes := func(cmd datatype.CommandID) im.ConcreteCommandPath {
 		return im.ConcreteCommandPath{Endpoint: ep, Cluster: scenesdef.ClusterID, Command: cmd}
 	}
 

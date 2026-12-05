@@ -14,6 +14,7 @@ import (
 	matterlock "thingfabric.dev/go-fabric/cluster/lock"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	lockdef "thingfabric.dev/go-fabric/cluster/spec/doorlock"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -59,8 +60,8 @@ func decodeStructFields(t *testing.T, b []byte) map[uint32]tlv.Element {
 func TestDefaultAttributeValueWriter_LockOperationEvent_AllFieldsSet(t *testing.T) {
 	t.Parallel()
 
-	fabricIndex := uint8(3)
-	sourceNode := uint64(0x1122334455667788)
+	fabricIndex := datatype.FabricIndex(3)
+	sourceNode := datatype.NodeID(0x1122334455667788)
 	v := matterlock.LockOperationEvent{
 		LockOperationType: 1, // Unlock
 		OperationSource:   7, // Remote
@@ -84,7 +85,7 @@ func TestDefaultAttributeValueWriter_LockOperationEvent_AllFieldsSet(t *testing.
 	if el, ok := fields[3]; !ok || el.IsNull || el.Uint != uint64(fabricIndex) {
 		t.Errorf("tag 3 (FabricIndex) = %+v, want Uint=%d IsNull=false", el, fabricIndex)
 	}
-	if el, ok := fields[4]; !ok || el.IsNull || el.Uint != sourceNode {
+	if el, ok := fields[4]; !ok || el.IsNull || datatype.NodeID(el.Uint) != sourceNode {
 		t.Errorf("tag 4 (SourceNode) = %+v, want Uint=%d IsNull=false", el, sourceNode)
 	}
 }
@@ -138,8 +139,8 @@ func TestDefaultAttributeValueWriter_LockOperationErrorEvent(t *testing.T) {
 		OperationSource:   lockdef.OperationSourceRemote,
 		OperationError:    lockdef.OperationErrorUnspecified,
 		UserIndex:         spec.NullOf[uint16](),
-		FabricIndex:       spec.ValueOf(uint8(2)),
-		SourceNode:        spec.NullOf[uint64](),
+		FabricIndex:       spec.ValueOf(datatype.FabricIndex(2)),
+		SourceNode:        spec.NullOf[datatype.NodeID](),
 	}
 
 	b := verifyNonEmpty(t, "LockOperationErrorEvent", callAttributeWriter(im.AttributeValue{Value: v}))

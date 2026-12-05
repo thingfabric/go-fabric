@@ -24,6 +24,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/camera"
 	zmdef "thingfabric.dev/go-fabric/cluster/spec/zonemanagement"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -129,12 +130,12 @@ func createZoneRequest(name string, vertices []camera.Vertex) zmdef.CreateTwoDCa
 	return zmdef.CreateTwoDCartesianZoneRequest{Zone: camera.TwoDZone{Name: name, Use: zmdef.ZoneUseMotion, Vertices: vertices}}
 }
 
-func invokeZones(z *camera.Zones, cmdID uint32, req any) (any, im.StatusCode) {
+func invokeZones(z *camera.Zones, cmdID datatype.CommandID, req any) (any, im.StatusCode) {
 	resp, err := z.MatterInvoke(context.Background(), cmdID, req)
 	return resp, statusOf(err)
 }
 
-func sortedEqual(got, want []uint32) bool {
+func sortedEqual[T ~uint32](got, want []T) bool {
 	got, want = slices.Clone(got), slices.Clone(want)
 	slices.Sort(got)
 	slices.Sort(want)
@@ -144,7 +145,7 @@ func sortedEqual(got, want []uint32) bool {
 const twoDUser = camera.FeatureUserDefined | camera.FeatureTwoDimensionalCartesianZone
 
 func TestChipZoneManagement(t *testing.T) { //nolint:funlen // one subtest per chip TEST_F
-	allCommands := []uint32{
+	allCommands := []datatype.CommandID{
 		zmdef.CmdCreateTwoDCartesianZone, zmdef.CmdUpdateTwoDCartesianZone, zmdef.CmdRemoveZone,
 		zmdef.CmdCreateOrUpdateTrigger, zmdef.CmdRemoveTrigger,
 	}
@@ -165,23 +166,23 @@ func TestChipZoneManagement(t *testing.T) { //nolint:funlen // one subtest per c
 			t.Fatalf("USERDEFINED without TWODCART: %v", err)
 		}
 		z, _ := newChipZones(t, camera.FeatureTwoDimensionalCartesianZone)
-		if !sortedEqual(z.MatterAcceptedCommands(), []uint32{zmdef.CmdCreateOrUpdateTrigger, zmdef.CmdRemoveTrigger}) {
+		if !sortedEqual(z.MatterAcceptedCommands(), []datatype.CommandID{zmdef.CmdCreateOrUpdateTrigger, zmdef.CmdRemoveTrigger}) {
 			t.Fatalf("TWODCART accepted %v", z.MatterAcceptedCommands())
 		}
 		none, _ := newChipZones(t, 0)
-		if !sortedEqual(none.MatterAcceptedCommands(), []uint32{zmdef.CmdCreateOrUpdateTrigger, zmdef.CmdRemoveTrigger}) {
+		if !sortedEqual(none.MatterAcceptedCommands(), []datatype.CommandID{zmdef.CmdCreateOrUpdateTrigger, zmdef.CmdRemoveTrigger}) {
 			t.Fatalf("no features: accepted %v", none.MatterAcceptedCommands())
 		}
 	})
 	t.Run("AttributeListFollowsFeatureGates", func(t *testing.T) { // :241-255
 		z, _ := newChipZones(t, twoDUser)
-		var got []uint32
+		var got []datatype.AttributeID
 		for _, id := range z.MatterAttributes() {
 			if id < 0xFFF0 {
 				got = append(got, id)
 			}
 		}
-		want := []uint32{
+		want := []datatype.AttributeID{
 			zmdef.AttrMaxUserDefinedZones, zmdef.AttrMaxZones, zmdef.AttrZones, zmdef.AttrTriggers,
 			zmdef.AttrSensitivityMax, zmdef.AttrSensitivity, zmdef.AttrTwoDCartesianMax,
 		}
@@ -217,7 +218,7 @@ func TestChipZoneManagement(t *testing.T) { //nolint:funlen // one subtest per c
 	})
 	t.Run("GeneratedCommandsAppendElementsGrowsBeyondInitialCapacity", func(t *testing.T) { // :289-306
 		z, _ := newChipZones(t, twoDUser)
-		if !slices.Equal(z.MatterGeneratedCommands(), []uint32{zmdef.CmdCreateTwoDCartesianZoneResponse}) {
+		if !slices.Equal(z.MatterGeneratedCommands(), []datatype.CommandID{zmdef.CmdCreateTwoDCartesianZoneResponse}) {
 			t.Fatalf("generated %v", z.MatterGeneratedCommands())
 		}
 	})
@@ -304,6 +305,6 @@ func TestChipZoneManagement(t *testing.T) { //nolint:funlen // one subtest per c
 
 type zoneEvents struct{ events []any }
 
-func (e *zoneEvents) MatterEmitEvent(_ uint16, _, _ uint32, data any, _ contract.EventPriority) {
+func (e *zoneEvents) MatterEmitEvent(_ datatype.EndpointNumber, _ datatype.ClusterID, _ datatype.EventID, data any, _ contract.EventPriority) {
 	e.events = append(e.events, data)
 }

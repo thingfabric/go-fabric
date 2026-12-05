@@ -19,6 +19,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	basicinfo "thingfabric.dev/go-fabric/cluster/spec/basicinformation"
 	gencomm "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/node"
@@ -76,7 +77,7 @@ func paseTo(t *testing.T, addr *net.UDPAddr) (*exchange.Manager, *exchange.Sessi
 	return m, s
 }
 
-func rootAttr(cluster, attr uint32) im.ConcreteAttributePath {
+func rootAttr(cluster datatype.ClusterID, attr datatype.AttributeID) im.ConcreteAttributePath {
 	return im.ConcreteAttributePath{Endpoint: 0, Cluster: cluster, Attribute: attr, HasEndpoint: true, HasCluster: true, HasAttribute: true}
 }
 

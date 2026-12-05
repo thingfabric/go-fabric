@@ -3,7 +3,11 @@
 
 package camera
 
-import "testing"
+import (
+	"testing"
+
+	"thingfabric.dev/go-fabric/datatype"
+)
 
 // TestRemovedNodeLeavesNoLeases (review II, R2-P1-cam-a-02): a node that
 // leaves the fabric takes this controller's leases of its streams along,
@@ -19,7 +23,7 @@ func TestRemovedNodeLeavesNoLeases(t *testing.T) {
 	if !x.s.m.ownsStream(tTarget, StreamVideo, 9) {
 		t.Fatal("the start's allocation of video stream 9 is not leased")
 	}
-	x.s.nodeRemoved(tNode)
+	x.s.nodeRemoved(datatype.NodeID(tNode))
 	if n := x.s.m.leasedEndpoints(); n != 0 {
 		t.Errorf("%d endpoints still leased after the node was removed", n)
 	}

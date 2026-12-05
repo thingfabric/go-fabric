@@ -16,6 +16,7 @@ import (
 	userlabeldef "thingfabric.dev/go-fabric/cluster/spec/userlabel"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	endpointpkg "thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/endpoint/endpointtest"
 	"thingfabric.dev/go-fabric/im"
@@ -68,7 +69,7 @@ func TestWrittenAttributeReachesASubscriber(t *testing.T) {
 // labelSource is a bridged endpoint serving one cluster server.
 type labelSource struct{ srv contract.ClusterServer }
 
-func (labelSource) MatterDeviceType() uint16 { return 0x010A }
+func (labelSource) MatterDeviceType() datatype.DeviceTypeID { return 0x010A }
 func (s labelSource) MatterClusterServers() []contract.ClusterServer {
 	return []contract.ClusterServer{s.srv}
 }
@@ -148,10 +149,10 @@ func TestUnchangedWriteOverTheWireIsNotReported(t *testing.T) {
 		}
 		h := newAppHarness(t, appDevice{deviceType: 0x0100, servers: []contract.ClusterServer{srv}})
 		epID := h.endpoints[0x0100]
-		w := watchCluster(t, h, epID, onoff.ClusterID)
+		w := watchCluster(t, h, datatype.EndpointNumber(epID), onoff.ClusterID)
 		write := func(v uint64) func() {
 			return func() {
-				if st := h.writeAttribute(epID, onoff.ClusterID, onoff.AttrOnTime, uintValue(v)); st != 0 {
+				if st := h.writeAttribute(datatype.EndpointNumber(epID), onoff.ClusterID, onoff.AttrOnTime, uintValue(v)); st != 0 {
 					t.Fatalf("OnTime write: status 0x%02X", st)
 				}
 			}
@@ -169,7 +170,7 @@ type invokeChangeDispatcher struct {
 }
 
 func (d *invokeChangeDispatcher) Read(_ context.Context, p im.ConcreteAttributePath) []im.ReadResult {
-	mk := func(attr uint32, v any) im.ReadResult {
+	mk := func(attr datatype.AttributeID, v any) im.ReadResult {
 		return im.ReadResult{Path: im.ConcreteAttributePath{
 			Endpoint: p.Endpoint, Cluster: p.Cluster, Attribute: attr,
 			HasEndpoint: true, HasCluster: true, HasAttribute: true,
@@ -235,9 +236,9 @@ type siblingMovingOnOff struct {
 	offWaitTime uint16
 }
 
-func (*siblingMovingOnOff) MatterClusterID() uint32 { return onoff.ClusterID }
+func (*siblingMovingOnOff) MatterClusterID() datatype.ClusterID { return onoff.ClusterID }
 
-func (s *siblingMovingOnOff) MatterRead(attrID uint32) (any, bool) {
+func (s *siblingMovingOnOff) MatterRead(attrID datatype.AttributeID) (any, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	switch attrID {
@@ -255,27 +256,27 @@ func (s *siblingMovingOnOff) MatterRead(attrID uint32) (any, bool) {
 	return nil, false
 }
 
-func (s *siblingMovingOnOff) MatterWrite(ctx context.Context, attrID uint32, value any) error {
+func (s *siblingMovingOnOff) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) error {
 	_, err := s.MatterWriteCommit(ctx, attrID, value)
 	return err
 }
 
-func (s *siblingMovingOnOff) MatterWriteCommit(_ context.Context, attrID uint32, _ any) ([]uint32, error) {
+func (s *siblingMovingOnOff) MatterWriteCommit(_ context.Context, attrID datatype.AttributeID, _ any) ([]datatype.AttributeID, error) {
 	if attrID != onoff.AttrOnTime {
 		return nil, nil
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.offWaitTime++
-	return []uint32{onoff.AttrOffWaitTime}, nil
+	return []datatype.AttributeID{onoff.AttrOffWaitTime}, nil
 }
 
-func (*siblingMovingOnOff) MatterInvoke(context.Context, uint32, any) (any, error) {
+func (*siblingMovingOnOff) MatterInvoke(context.Context, datatype.CommandID, any) (any, error) {
 	return nil, nil
 }
 
-func (*siblingMovingOnOff) MatterReportable() []uint32 {
-	return []uint32{onoff.AttrOnOff, onoff.AttrOnTime, onoff.AttrOffWaitTime}
+func (*siblingMovingOnOff) MatterReportable() []datatype.AttributeID {
+	return []datatype.AttributeID{onoff.AttrOnOff, onoff.AttrOnTime, onoff.AttrOffWaitTime}
 }
 
 // TestWriteReportsTheAttributesItsCommitNames: a write that leaves the
@@ -293,9 +294,9 @@ func TestWriteReportsTheAttributesItsCommitNames(t *testing.T) {
 		srv := &siblingMovingOnOff{}
 		h := newAppHarness(t, appDevice{deviceType: 0x0100, servers: []contract.ClusterServer{srv}})
 		epID := h.endpoints[0x0100]
-		w := watchCluster(t, h, epID, onoff.ClusterID)
+		w := watchCluster(t, h, datatype.EndpointNumber(epID), onoff.ClusterID)
 		write := func() {
-			if st := h.writeAttribute(epID, onoff.ClusterID, onoff.AttrOnTime, uintValue(0)); st != 0 {
+			if st := h.writeAttribute(datatype.EndpointNumber(epID), onoff.ClusterID, onoff.AttrOnTime, uintValue(0)); st != 0 {
 				t.Fatalf("OnTime write: status 0x%02X", st)
 			}
 		}
@@ -318,7 +319,7 @@ type conditionSink struct {
 	after func()
 }
 
-func (s *conditionSink) MatterWriteAttribute(_ context.Context, attrID uint32, _ any) error {
+func (s *conditionSink) MatterWriteAttribute(_ context.Context, attrID datatype.AttributeID, _ any) error {
 	if attrID != hepadef.AttrLastChangedTime {
 		return nil
 	}
@@ -344,36 +345,36 @@ func TestHostChangeInsideAWriteAdvancesOnce(t *testing.T) {
 		sink := &conditionSink{}
 		srv, err := specserver.New(hepadef.Definition, specserver.Selection{
 			Features:   uint32(hepadef.FeatureCondition),
-			Attributes: []uint32{hepadef.AttrLastChangedTime},
-		}, specserver.Config{Sink: sink, Initial: map[uint32]any{hepadef.AttrCondition: uint8(40)}})
+			Attributes: []datatype.AttributeID{hepadef.AttrLastChangedTime},
+		}, specserver.Config{Sink: sink, Initial: map[datatype.AttributeID]any{hepadef.AttrCondition: uint8(40)}})
 		if err != nil {
 			t.Fatal(err)
 		}
 		sink.srv = srv
 		h := newAppHarness(t, appDevice{deviceType: 0x002D, servers: []contract.ClusterServer{srv}})
 		epID := h.endpoints[0x002D]
-		w := watchCluster(t, h, epID, hepadef.ClusterID)
+		w := watchCluster(t, h, datatype.EndpointNumber(epID), hepadef.ClusterID)
 		for i, v := range []uint64{1000, 2000} {
-			if st := h.writeAttribute(epID, hepadef.ClusterID, hepadef.AttrLastChangedTime, uintValue(v)); st != 0 {
+			if st := h.writeAttribute(datatype.EndpointNumber(epID), hepadef.ClusterID, hepadef.AttrLastChangedTime, uintValue(v)); st != 0 {
 				t.Fatalf("write %d: status 0x%02X", i+1, st)
 			}
 			w.now = w.now.Add(time.Minute)
 			w.mgr.Tick(context.Background(), w.now)
 			now := w.ep.ClusterDataVersion(hepadef.ClusterID)
-			advanced := now - w.version
-			w.version = now
+			advanced := now - datatype.DataVersion(w.version)
+			w.version = uint32(now)
 			reports := map[uint32]int{}
 			w.spy.mu.Lock()
 			for _, call := range w.spy.calls {
 				for _, p := range call {
-					reports[p.Attribute]++
+					reports[uint32(p.Attribute)]++
 				}
 			}
 			w.spy.calls = nil
 			w.spy.mu.Unlock()
-			if advanced != 1 || reports[hepadef.AttrLastChangedTime] != 1 || reports[hepadef.AttrCondition] != 1 {
+			if advanced != 1 || reports[uint32(hepadef.AttrLastChangedTime)] != 1 || reports[uint32(hepadef.AttrCondition)] != 1 {
 				t.Errorf("write %d: DataVersion advanced %d, LastChangedTime reported %d times, Condition %d; want 1, 1, 1",
-					i+1, advanced, reports[hepadef.AttrLastChangedTime], reports[hepadef.AttrCondition])
+					i+1, advanced, reports[uint32(hepadef.AttrLastChangedTime)], reports[uint32(hepadef.AttrCondition)])
 			}
 		}
 	})
@@ -390,9 +391,11 @@ type rootNotifyingServer struct {
 
 const rootNotifyingCluster = uint32(0xFFF1FC03)
 
-func (*rootNotifyingServer) MatterClusterID() uint32 { return rootNotifyingCluster }
+func (*rootNotifyingServer) MatterClusterID() datatype.ClusterID {
+	return datatype.ClusterID(rootNotifyingCluster)
+}
 
-func (s *rootNotifyingServer) MatterRead(attrID uint32) (any, bool) {
+func (s *rootNotifyingServer) MatterRead(attrID datatype.AttributeID) (any, bool) {
 	if attrID > 1 {
 		return nil, false
 	}
@@ -400,10 +403,16 @@ func (s *rootNotifyingServer) MatterRead(attrID uint32) (any, bool) {
 	defer s.mu.Unlock()
 	return s.vals[attrID], true
 }
-func (*rootNotifyingServer) MatterAttributes() []uint32 { return []uint32{0, 1} }
-func (*rootNotifyingServer) MatterReportable() []uint32 { return []uint32{0, 1} }
 
-func (s *rootNotifyingServer) MatterWrite(_ context.Context, attrID uint32, value any) error {
+func (*rootNotifyingServer) MatterAttributes() []datatype.AttributeID {
+	return []datatype.AttributeID{0, 1}
+}
+
+func (*rootNotifyingServer) MatterReportable() []datatype.AttributeID {
+	return []datatype.AttributeID{0, 1}
+}
+
+func (s *rootNotifyingServer) MatterWrite(_ context.Context, attrID datatype.AttributeID, value any) error {
 	v, _ := value.(uint64)
 	s.mu.Lock()
 	s.vals[0] = uint16(v)
@@ -413,7 +422,7 @@ func (s *rootNotifyingServer) MatterWrite(_ context.Context, attrID uint32, valu
 	return nil
 }
 
-func (*rootNotifyingServer) MatterInvoke(context.Context, uint32, any) (any, error) {
+func (*rootNotifyingServer) MatterInvoke(context.Context, datatype.CommandID, any) (any, error) {
 	return nil, nil
 }
 
@@ -425,7 +434,7 @@ func TestRootNotifierInsideAWriteAdvancesOnce(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		srv := &rootNotifyingServer{}
-		sh := newSecureHarnessWith(t, func(*store.Store, uint8) (Snapshotter, []contract.ClusterServer) {
+		sh := newSecureHarnessWith(t, func(*store.Store, datatype.FabricIndex) (Snapshotter, []contract.ClusterServer) {
 			asm, err := endpointpkg.New(endpointtest.NewFakeStore(), endpointtest.AssemblerConfig(), nil)
 			if err != nil {
 				t.Fatalf("endpoint.New: %v", err)
@@ -436,21 +445,21 @@ func TestRootNotifierInsideAWriteAdvancesOnce(t *testing.T) {
 		})
 		sh.allowAll()
 		h := &appHarness{secureHarness: sh, endpoints: map[uint16]uint16{}}
-		w := watchCluster(t, h, 0, rootNotifyingCluster)
+		w := watchCluster(t, h, 0, datatype.ClusterID(rootNotifyingCluster))
 		for i, v := range []uint64{5, 6} {
-			if st := h.writeAttribute(0, rootNotifyingCluster, 0, uintValue(v)); st != 0 {
+			if st := h.writeAttribute(0, datatype.ClusterID(rootNotifyingCluster), 0, uintValue(v)); st != 0 {
 				t.Fatalf("write %d: status 0x%02X", i+1, st)
 			}
 			w.now = w.now.Add(time.Minute)
 			w.mgr.Tick(context.Background(), w.now)
-			now := w.ep.ClusterDataVersion(rootNotifyingCluster)
-			advanced := now - w.version
-			w.version = now
+			now := w.ep.ClusterDataVersion(datatype.ClusterID(rootNotifyingCluster))
+			advanced := now - datatype.DataVersion(w.version)
+			w.version = uint32(now)
 			reports := map[uint32]int{}
 			w.spy.mu.Lock()
 			for _, call := range w.spy.calls {
 				for _, p := range call {
-					reports[p.Attribute]++
+					reports[uint32(p.Attribute)]++
 				}
 			}
 			w.spy.calls = nil
@@ -477,13 +486,13 @@ func TestHostChangeInsideARootWriteAdvancesOnce(t *testing.T) {
 		sink := &conditionSink{}
 		srv, err := specserver.New(hepadef.Definition, specserver.Selection{
 			Features:   uint32(hepadef.FeatureCondition),
-			Attributes: []uint32{hepadef.AttrLastChangedTime},
-		}, specserver.Config{Sink: sink, Initial: map[uint32]any{hepadef.AttrCondition: uint8(40)}})
+			Attributes: []datatype.AttributeID{hepadef.AttrLastChangedTime},
+		}, specserver.Config{Sink: sink, Initial: map[datatype.AttributeID]any{hepadef.AttrCondition: uint8(40)}})
 		if err != nil {
 			t.Fatal(err)
 		}
 		sink.srv = srv
-		sh := newSecureHarnessWith(t, func(*store.Store, uint8) (Snapshotter, []contract.ClusterServer) {
+		sh := newSecureHarnessWith(t, func(*store.Store, datatype.FabricIndex) (Snapshotter, []contract.ClusterServer) {
 			asm, err := endpointpkg.New(endpointtest.NewFakeStore(), endpointtest.AssemblerConfig(), nil)
 			if err != nil {
 				t.Fatalf("endpoint.New: %v", err)
@@ -524,14 +533,14 @@ func TestHostChangeInsideARootWriteAdvancesOnce(t *testing.T) {
 			w.spy.mu.Lock()
 			for _, call := range w.spy.calls {
 				for _, p := range call {
-					reports[p.Attribute]++
+					reports[uint32(p.Attribute)]++
 				}
 			}
 			w.spy.calls = nil
 			w.spy.mu.Unlock()
-			if advanced != 1 || reports[hepadef.AttrLastChangedTime] != 1 || reports[hepadef.AttrCondition] != 1 {
+			if advanced != 1 || reports[uint32(hepadef.AttrLastChangedTime)] != 1 || reports[uint32(hepadef.AttrCondition)] != 1 {
 				t.Errorf("write %d: the server's DataVersion advanced %d, LastChangedTime reported %d times, Condition %d; want 1, 1, 1",
-					i+1, advanced, reports[hepadef.AttrLastChangedTime], reports[hepadef.AttrCondition])
+					i+1, advanced, reports[uint32(hepadef.AttrLastChangedTime)], reports[uint32(hepadef.AttrCondition)])
 			}
 			if inside != 0 {
 				t.Errorf("write %d: %d path(s) reported while the write ran, before its commit advanced the version", i+1, inside)
@@ -551,16 +560,16 @@ func TestWrittenAttributeIsNotReportedBeforeTheWriteAdvances(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		srv, err := specserver.New(hepadef.Definition, specserver.Selection{
 			Features:   uint32(hepadef.FeatureCondition),
-			Attributes: []uint32{hepadef.AttrLastChangedTime},
-		}, specserver.Config{Initial: map[uint32]any{hepadef.AttrCondition: uint8(40)}})
+			Attributes: []datatype.AttributeID{hepadef.AttrLastChangedTime},
+		}, specserver.Config{Initial: map[datatype.AttributeID]any{hepadef.AttrCondition: uint8(40)}})
 		if err != nil {
 			t.Fatal(err)
 		}
 		h := newAppHarness(t, appDevice{deviceType: 0x002D, servers: []contract.ClusterServer{srv}})
 		epID := h.endpoints[0x002D]
-		w := watchCluster(t, h, epID, hepadef.ClusterID)
+		w := watchCluster(t, h, datatype.EndpointNumber(epID), hepadef.ClusterID)
 		var inside int
-		h.bridge.SetOnAttributeChange(func(_ uint16, _ uint32, change contract.Change) {
+		h.bridge.SetOnAttributeChange(func(_ datatype.EndpointNumber, _ datatype.ClusterID, change contract.Change) {
 			if change.Origin != contract.OriginControllerWrite {
 				return
 			}
@@ -573,7 +582,7 @@ func TestWrittenAttributeIsNotReportedBeforeTheWriteAdvances(t *testing.T) {
 			w.spy.calls = nil
 			w.spy.mu.Unlock()
 		})
-		if st := h.writeAttribute(epID, hepadef.ClusterID, hepadef.AttrLastChangedTime, uintValue(1000)); st != 0 {
+		if st := h.writeAttribute(datatype.EndpointNumber(epID), hepadef.ClusterID, hepadef.AttrLastChangedTime, uintValue(1000)); st != 0 {
 			t.Fatalf("write: status 0x%02X", st)
 		}
 		if inside != 0 {
@@ -608,8 +617,8 @@ func TestWrittenAttributeOfAServerWithoutReportViewWaitsForTheAdvance(t *testing
 	inBubble(t, func(t *testing.T) {
 		inner, err := specserver.New(hepadef.Definition, specserver.Selection{
 			Features:   uint32(hepadef.FeatureCondition),
-			Attributes: []uint32{hepadef.AttrLastChangedTime},
-		}, specserver.Config{Initial: map[uint32]any{hepadef.AttrCondition: uint8(40)}})
+			Attributes: []datatype.AttributeID{hepadef.AttrLastChangedTime},
+		}, specserver.Config{Initial: map[datatype.AttributeID]any{hepadef.AttrCondition: uint8(40)}})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -622,9 +631,9 @@ func TestWrittenAttributeOfAServerWithoutReportViewWaitsForTheAdvance(t *testing
 		}
 		h := newAppHarness(t, appDevice{deviceType: 0x002D, servers: []contract.ClusterServer{srv}})
 		epID := h.endpoints[0x002D]
-		w := watchCluster(t, h, epID, hepadef.ClusterID)
+		w := watchCluster(t, h, datatype.EndpointNumber(epID), hepadef.ClusterID)
 		var told, inside int
-		h.bridge.SetOnAttributeChange(func(_ uint16, _ uint32, change contract.Change) {
+		h.bridge.SetOnAttributeChange(func(_ datatype.EndpointNumber, _ datatype.ClusterID, change contract.Change) {
 			if change.Origin != contract.OriginControllerWrite {
 				return
 			}
@@ -638,7 +647,7 @@ func TestWrittenAttributeOfAServerWithoutReportViewWaitsForTheAdvance(t *testing
 			w.spy.calls = nil
 			w.spy.mu.Unlock()
 		})
-		if st := h.writeAttribute(epID, hepadef.ClusterID, hepadef.AttrLastChangedTime, uintValue(1000)); st != 0 {
+		if st := h.writeAttribute(datatype.EndpointNumber(epID), hepadef.ClusterID, hepadef.AttrLastChangedTime, uintValue(1000)); st != 0 {
 			t.Fatalf("write: status 0x%02X", st)
 		}
 		if told == 0 {

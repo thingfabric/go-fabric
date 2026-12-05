@@ -22,6 +22,7 @@ import (
 	icddef "thingfabric.dev/go-fabric/cluster/spec/icdmanagement"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/icd"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/inflight"
@@ -231,8 +232,8 @@ type ICDAdvertisement struct {
 // icdClient is one RegisteredClients entry with its ICDToken — matter.js's
 // MonitoringRegistration and its IcdKeyEntry (IcdManagementServer.ts:572-589).
 type icdClient struct {
-	fabricIndex      uint8
-	checkInNodeID    uint64
+	fabricIndex      datatype.FabricIndex
+	checkInNodeID    datatype.NodeID
 	monitoredSubject uint64
 	clientType       icddef.ClientTypeEnum
 	key              []byte
@@ -271,8 +272,8 @@ type ICDManagement struct {
 	// a Check-In counter at most that far past it is never handed out
 	// again (coveredCheckIn).
 	counterSaved  uint32
-	clients       []icdClient                  // registeredClients with icdKeys, in registration order
-	fabrics       map[uint8]*icd.Registrations // fabric.icd, the operational view
+	clients       []icdClient                                 // registeredClients with icdKeys, in registration order
+	fabrics       map[datatype.FabricIndex]*icd.Registrations // fabric.icd, the operational view
 	forced        *icddef.OperatingModeEnum
 	operatingMode icddef.OperatingModeEnum
 	started       bool
@@ -325,7 +326,7 @@ func NewICDManagement(cfg ICDManagementConfig) (*ICDManagement, error) {
 		return nil, err
 	}
 	cfg = cfg.withDefaults()
-	opts := specserver.Selection{Features: uint32(cfg.Features), Commands: []uint32{icddef.CmdStayActiveRequest}}
+	opts := specserver.Selection{Features: uint32(cfg.Features), Commands: []datatype.CommandID{icddef.CmdStayActiveRequest}}
 	// UserActiveModeTriggerInstruction is served when the host gave one: its
 	// conformance is "desc" without a default, and matter.js lists an
 	// attribute whose state holds no value as no element of the endpoint
@@ -333,7 +334,7 @@ func NewICDManagement(cfg ICDManagementConfig) (*ICDManagement, error) {
 	// packages/node/src/behavior/cluster/ValidatedElements.ts:247-279 at
 	// db021da0).
 	if cfg.has(icddef.FeatureUserActiveModeTrigger) && cfg.UserActiveModeTriggerInstruction != "" {
-		opts.Attributes = []uint32{icddef.AttrUserActiveModeTriggerInstruction}
+		opts.Attributes = []datatype.AttributeID{icddef.AttrUserActiveModeTriggerInstruction}
 	}
 	inst, err := specserver.NewElements(icddef.Definition, opts)
 	if err != nil {
@@ -344,7 +345,7 @@ func NewICDManagement(cfg ICDManagementConfig) (*ICDManagement, error) {
 		inst:    inst,
 		clock:   clock.Or(cfg.Clock),
 		logger:  cmp.Or(cfg.Logger, slog.Default()),
-		fabrics: map[uint8]*icd.Registrations{},
+		fabrics: map[datatype.FabricIndex]*icd.Registrations{},
 		backOff: icd.NewDoublingBackOff(time.Duration(cfg.IdleModeDuration)*time.Second, time.Duration(cfg.MaximumCheckInBackoff)*time.Second),
 	}
 	if cfg.OperatingMode != nil {
@@ -460,7 +461,7 @@ func (s *ICDManagement) Start(ctx context.Context) error {
 	s.mu.Lock()
 	s.counter = counter
 	s.clients = clients
-	s.fabrics = map[uint8]*icd.Registrations{}
+	s.fabrics = map[datatype.FabricIndex]*icd.Registrations{}
 	for _, c := range clients {
 		s.fabricLocked(c.fabricIndex).Set(c.registration())
 	}
@@ -560,12 +561,12 @@ func (s *ICDManagement) loadClients(ctx context.Context) ([]icdClient, error) {
 	if err != nil {
 		return nil, fmt.Errorf("core: icd management: list fabrics: %w", err)
 	}
-	live := map[uint8]bool{}
+	live := map[datatype.FabricIndex]bool{}
 	for i := range fabrics {
 		live[fabrics[i].FabricIndex] = true
 	}
 	var out []icdClient
-	pruned := map[uint8]bool{}
+	pruned := map[datatype.FabricIndex]bool{}
 	for _, r := range regs {
 		if !live[r.FabricIndex] {
 			pruned[r.FabricIndex] = true
@@ -611,7 +612,7 @@ func (s *ICDManagement) Counter() *icd.Counter {
 
 // Registrations is fabric.icd of fabricIndex: the registered clients with
 // their keys, in registration order (FabricIcd.ts:45-47).
-func (s *ICDManagement) Registrations(fabricIndex uint8) []icd.Registration {
+func (s *ICDManagement) Registrations(fabricIndex datatype.FabricIndex) []icd.Registration {
 	s.mu.Lock()
 	r := s.fabrics[fabricIndex]
 	s.mu.Unlock()
@@ -761,7 +762,7 @@ func (s *ICDManagement) operatingModeChanged(changed bool) {
 	}
 }
 
-func (s *ICDManagement) fabricLocked(fabricIndex uint8) *icd.Registrations {
+func (s *ICDManagement) fabricLocked(fabricIndex datatype.FabricIndex) *icd.Registrations {
 	r := s.fabrics[fabricIndex]
 	if r == nil {
 		r = &icd.Registrations{}
@@ -864,10 +865,10 @@ func (s *ICDManagement) sendCheckIns(ctx context.Context) {
 			switch {
 			case err != nil:
 				s.logger.Warn("icd.management.checkin_failed", slog.Uint64("fabric_index", uint64(fabricIndex)),
-					slog.Uint64("node_id", reg.CheckInNodeID), slog.Any("err", err))
+					slog.Uint64("node_id", uint64(reg.CheckInNodeID)), slog.Any("err", err))
 			case !ok:
 				s.logger.Debug("icd.management.checkin_not_sent", slog.Uint64("fabric_index", uint64(fabricIndex)),
-					slog.Uint64("node_id", reg.CheckInNodeID))
+					slog.Uint64("node_id", uint64(reg.CheckInNodeID)))
 			}
 		}
 	}
@@ -876,12 +877,12 @@ func (s *ICDManagement) sendCheckIns(ctx context.Context) {
 // FabricRemoved drops the fabric's registrations, keys and back-off state
 // (IcdManagementServer.ts:525-542, #onFabricDeleted); the store's fabric
 // cascade has removed the rows already.
-func (s *ICDManagement) FabricRemoved(ctx context.Context, fabricIndex uint8) {
+func (s *ICDManagement) FabricRemoved(ctx context.Context, fabricIndex datatype.FabricIndex) {
 	s.cmdMu.Lock()
 	defer s.cmdMu.Unlock()
 	s.mu.Lock()
 	before := len(s.clients)
-	var gone []uint64
+	var gone []datatype.NodeID
 	s.clients = slices.DeleteFunc(s.clients, func(c icdClient) bool {
 		if c.fabricIndex == fabricIndex {
 			gone = append(gone, c.checkInNodeID)
@@ -912,17 +913,17 @@ func (s *ICDManagement) FabricRemoved(ctx context.Context, fabricIndex uint8) {
 
 // MatterDropFabric implements [contract.FabricScopedState]:
 // [ICDManagement.FabricRemoved].
-func (s *ICDManagement) MatterDropFabric(ctx context.Context, fabricIndex uint8) error {
+func (s *ICDManagement) MatterDropFabric(ctx context.Context, fabricIndex datatype.FabricIndex) error {
 	s.FabricRemoved(ctx, fabricIndex)
 	return nil
 }
 
 // MatterHeldFabrics implements [contract.FabricScopedState]: the fabrics
 // with a registration or an operational registration view.
-func (s *ICDManagement) MatterHeldFabrics() []uint8 {
+func (s *ICDManagement) MatterHeldFabrics() []datatype.FabricIndex {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	out := fabricsOf(s.clients, func(c icdClient) uint8 { return c.fabricIndex })
+	out := fabricsOf(s.clients, func(c icdClient) datatype.FabricIndex { return c.fabricIndex })
 	for f := range s.fabrics {
 		if !slices.Contains(out, f) {
 			out = append(out, f)
@@ -933,11 +934,11 @@ func (s *ICDManagement) MatterHeldFabrics() []uint8 {
 }
 
 // MatterClusterID implements [contract.ClusterServer].
-func (s *ICDManagement) MatterClusterID() uint32 { return ICDManagementClusterID }
+func (s *ICDManagement) MatterClusterID() datatype.ClusterID { return ICDManagementClusterID }
 
 // MatterRead implements [contract.ClusterServer]: a read without a request
 // behind it sees every fabric's registrations whole.
-func (s *ICDManagement) MatterRead(attrID uint32) (any, bool) {
+func (s *ICDManagement) MatterRead(attrID datatype.AttributeID) (any, bool) {
 	return s.read(attrID, func(icdClient) bool { return true })
 }
 
@@ -947,7 +948,7 @@ func (s *ICDManagement) MatterRead(attrID uint32) (any, bool) {
 // another fabric's fabric-sensitive fields from the request, as it scopes
 // every fabric-scoped attribute of the model. An entry holds no Key
 // ([icdClient.wire]).
-func (s *ICDManagement) MatterReadFiltered(ctx context.Context, attrID uint32) (any, bool) {
+func (s *ICDManagement) MatterReadFiltered(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	filtered, fabric, request := im.LookupFabricFilter(ctx)
 	if attrID != icddef.AttrRegisteredClients || !request {
 		return s.MatterRead(attrID) //nolint:contextcheck // MatterRead is the cluster-interface read without a request; it takes no ctx by contract
@@ -965,7 +966,7 @@ func (c icdClient) wire() icddef.MonitoringRegistrationStruct {
 	}
 }
 
-func (s *ICDManagement) read(attrID uint32, keep func(icdClient) bool) (any, bool) {
+func (s *ICDManagement) read(attrID datatype.AttributeID, keep func(icdClient) bool) (any, bool) {
 	switch attrID {
 	case cluster.AttrGlobalFeatureMap, cluster.AttrGlobalClusterRevision:
 		return s.inst.ReadGlobal(attrID)
@@ -1012,20 +1013,20 @@ func (s *ICDManagement) read(attrID uint32, keep func(icdClient) bool) (any, boo
 
 // MatterWrite implements [contract.ClusterServer]: every attribute is
 // read-only.
-func (s *ICDManagement) MatterWrite(_ context.Context, attrID uint32, value any) error {
+func (s *ICDManagement) MatterWrite(_ context.Context, attrID datatype.AttributeID, value any) error {
 	_, err := s.inst.ValidateWrite(attrID, value, nil)
 	return refusedWrite{sentinel: fmt.Errorf("core: ICDManagement attribute 0x%04X is read-only", attrID), status: err}
 }
 
 // MatterWriteChanged implements [contract.ChangeReportingWriter]: the
 // server stores no written value, so no write changes it.
-func (s *ICDManagement) MatterWriteChanged(ctx context.Context, attrID uint32, value any) (bool, error) {
+func (s *ICDManagement) MatterWriteChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
 	return false, s.MatterWrite(ctx, attrID, value)
 }
 
 // MatterInvoke implements [contract.ClusterServer]: RegisterClient,
 // UnregisterClient and StayActiveRequest.
-func (s *ICDManagement) MatterInvoke(ctx context.Context, cmdID uint32, fields any) (any, error) {
+func (s *ICDManagement) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, fields any) (any, error) {
 	if !s.inst.Accepts(cmdID) {
 		return nil, im.UnsupportedCommandf("core: ICDManagement command 0x%02X not supported", cmdID)
 	}
@@ -1056,7 +1057,7 @@ func (s *ICDManagement) MatterInvoke(ctx context.Context, cmdID uint32, fields a
 // accessingFabric is the fabric of the command's session; a command
 // without one is refused, as matter.js's assertRemoteActor and
 // session.associatedFabric refuse it (IcdManagementServer.ts:554-555).
-func accessingFabric(ctx context.Context) (uint8, error) {
+func accessingFabric(ctx context.Context) (datatype.FabricIndex, error) {
 	_, fabric := im.FabricFilterFromContext(ctx)
 	if fabric == 0 {
 		return 0, spec.Errorf(im.StatusUnsupportedAccess, "core: ICDManagement command requires an accessing fabric")
@@ -1230,7 +1231,7 @@ func (s *ICDManagement) unregisterClient(ctx context.Context, req icddef.Unregis
 }
 
 // persistFabric stores fabric's entries of clients.
-func (s *ICDManagement) persistFabric(ctx context.Context, fabric uint8, clients []icdClient) error {
+func (s *ICDManagement) persistFabric(ctx context.Context, fabric datatype.FabricIndex, clients []icdClient) error {
 	st := s.cfg.Store
 	if st == nil {
 		return nil
@@ -1279,25 +1280,29 @@ func verificationKeyMatches(presented, stored []byte) bool {
 }
 
 // MatterReportable implements [contract.ClusterServer].
-func (s *ICDManagement) MatterReportable() []uint32 { return s.inst.MatterReportable() }
+func (s *ICDManagement) MatterReportable() []datatype.AttributeID { return s.inst.MatterReportable() }
 
 // MatterAttributes implements [contract.ClusterAttributeLister].
-func (s *ICDManagement) MatterAttributes() []uint32 { return s.inst.MatterAttributes() }
+func (s *ICDManagement) MatterAttributes() []datatype.AttributeID { return s.inst.MatterAttributes() }
 
 // MatterAcceptedCommands implements [contract.ClusterCommandLister].
-func (s *ICDManagement) MatterAcceptedCommands() []uint32 { return s.inst.MatterAcceptedCommands() }
+func (s *ICDManagement) MatterAcceptedCommands() []datatype.CommandID {
+	return s.inst.MatterAcceptedCommands()
+}
 
 // MatterGeneratedCommands implements [contract.ClusterCommandLister].
-func (s *ICDManagement) MatterGeneratedCommands() []uint32 { return s.inst.MatterGeneratedCommands() }
+func (s *ICDManagement) MatterGeneratedCommands() []datatype.CommandID {
+	return s.inst.MatterGeneratedCommands()
+}
 
 // notify advances the DataVersion and reports the attributes changed.
-func (s *ICDManagement) notify(attrIDs ...uint32) {
+func (s *ICDManagement) notify(attrIDs ...datatype.AttributeID) {
 	s.dataVersion.Bump()
 	s.changes.Notify(attrIDs...)
 }
 
 // MatterDataVersion implements [contract.ClusterDataVersion].
-func (s *ICDManagement) MatterDataVersion() uint32 { return s.dataVersion.Current() }
+func (s *ICDManagement) MatterDataVersion() datatype.DataVersion { return s.dataVersion.Current() }
 
 // OnAttributeChange implements [contract.AttributeChangeNotifier]:
 // RegisteredClients and OperatingMode changes. The counter's quality "C"

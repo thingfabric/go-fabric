@@ -13,6 +13,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	wpdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportprovider"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -662,7 +663,7 @@ func wireText(v wireValue) string {
 // over any value the caller sent, as matterjs-server does in
 // packages/ws-controller/src/controller/webRtcSessionStreams.ts:237 at
 // 0bd06f2.
-func (p *providerFields) request(endpoint uint16) (spec.Encodable, error) {
+func (p *providerFields) request(endpoint datatype.EndpointNumber) (spec.Encodable, error) {
 	values := p.fields.structValue()
 	if establishesWebRTCSession(p.name) {
 		id := requireField(requestFields(p.name), string(p.name), "OriginatingEndpointId").ID

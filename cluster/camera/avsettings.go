@@ -11,6 +11,7 @@ import (
 	"slices"
 	"sync"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/deepcopy"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -225,7 +226,7 @@ func NewAvSettings(cfg AvSettingsConfig) (*AvSettings, error) {
 	if cfg.Features&FeatureDigitalPTZ != 0 {
 		opts.Commands = append(opts.Commands, avdef.CmdDptzRelativeMove) // :99-103
 	}
-	handlers := map[uint32]specserver.CommandHandler{
+	handlers := map[datatype.CommandID]specserver.CommandHandler{
 		avdef.CmdMptzSetPosition:  serial(&a.op, a.mptzSetPosition),
 		avdef.CmdMptzRelativeMove: serial(&a.op, a.mptzRelativeMove),
 		avdef.CmdMptzMoveToPreset: serial(&a.op, a.mptzMoveToPreset),
@@ -268,8 +269,8 @@ func setIf[T any](dst, v *T) {
 func ptr[T any](v T) *T { return &v }
 
 // snapshot is every attribute's value; the caller holds a.mu or owns a.
-func (a *AvSettings) snapshot() map[uint32]any {
-	return map[uint32]any{
+func (a *AvSettings) snapshot() map[datatype.AttributeID]any {
+	return map[datatype.AttributeID]any{
 		avdef.AttrMptzPosition:  a.position,
 		avdef.AttrMaxPresets:    a.maxPresets,
 		avdef.AttrMptzPresets:   spec.List[MPTZPreset](nonNil(a.mptzPresets)),
@@ -291,8 +292,8 @@ func nonNil[T any](s []T) []T {
 }
 
 // served keeps the values of the attributes the instance serves.
-func (a *AvSettings) served(values map[uint32]any) map[uint32]any {
-	out := make(map[uint32]any, len(values))
+func (a *AvSettings) served(values map[datatype.AttributeID]any) map[datatype.AttributeID]any {
+	out := make(map[datatype.AttributeID]any, len(values))
 	for id, v := range values {
 		if a.Serves(id) {
 			out[id] = v
@@ -339,7 +340,7 @@ func (a *AvSettings) restoreLocked(st avSettingsState) {
 // refuses is neither: the state stays as it was and the error is
 // returned, so the server never holds what its attributes do not (review
 // II, R2-P6-err-1611, R2-P6-store-1608).
-func (a *AvSettings) change(origin contract.Origin, edit func() []uint32) error {
+func (a *AvSettings) change(origin contract.Origin, edit func() []datatype.AttributeID) error {
 	a.pub.Lock()
 	defer a.pub.Unlock()
 	a.mu.Lock()
@@ -352,7 +353,7 @@ func (a *AvSettings) change(origin contract.Origin, edit func() []uint32) error 
 	after, all := a.saveLocked(), a.snapshot()
 	a.restoreLocked(before)
 	a.mu.Unlock()
-	values := make(map[uint32]any, len(ids))
+	values := make(map[datatype.AttributeID]any, len(ids))
 	for _, id := range ids {
 		values[id] = all[id]
 	}
@@ -367,7 +368,7 @@ func (a *AvSettings) change(origin contract.Origin, edit func() []uint32) error 
 
 // commandChange is [AvSettings.change] for a command: a refused value
 // answers FAILURE.
-func (a *AvSettings) commandChange(edit func() []uint32) error {
+func (a *AvSettings) commandChange(edit func() []datatype.AttributeID) error {
 	if err := a.change(contract.OriginCommand, edit); err != nil {
 		return commitError(err)
 	}
@@ -395,9 +396,9 @@ func (a *AvSettings) setPosition(pan, tilt *int16, zoom *uint8) bool {
 // change, chip's SetPan / SetTilt / SetZoom): each value with its feature
 // is set, nil leaves one as it is.
 func (a *AvSettings) SetPosition(pan, tilt *int16, zoom *uint8) {
-	_ = a.change(contract.OriginHostSet, func() []uint32 { // a position within the int16/uint8 the schema holds
+	_ = a.change(contract.OriginHostSet, func() []datatype.AttributeID { // a position within the int16/uint8 the schema holds
 		if a.setPosition(pan, tilt, zoom) {
-			return []uint32{avdef.AttrMptzPosition}
+			return []datatype.AttributeID{avdef.AttrMptzPosition}
 		}
 		return nil
 	})
@@ -459,12 +460,12 @@ func (a *AvSettings) SetTiltMax(v int16) error { return a.setLimit(avdef.AttrTil
 // SetZoomMax sets ZoomMax (MZOOM, 2 to 100).
 func (a *AvSettings) SetZoomMax(v uint8) error { return a.setLimit(avdef.AttrZoomMax, v) }
 
-func (a *AvSettings) setLimit(attrID uint32, v any) error {
+func (a *AvSettings) setLimit(attrID datatype.AttributeID, v any) error {
 	checked, err := a.CheckSet(attrID, v, nil)
 	if err != nil {
 		return err
 	}
-	return a.change(contract.OriginHostSet, func() []uint32 {
+	return a.change(contract.OriginHostSet, func() []datatype.AttributeID {
 		switch attrID {
 		case avdef.AttrPanMin:
 			a.panMin, _ = checked.(int16)
@@ -477,7 +478,7 @@ func (a *AvSettings) setLimit(attrID uint32, v any) error {
 		case avdef.AttrZoomMax:
 			a.zoomMax, _ = checked.(uint8)
 		}
-		return []uint32{attrID}
+		return []datatype.AttributeID{attrID}
 	})
 }
 
@@ -489,9 +490,9 @@ func (a *AvSettings) setLimit(attrID uint32, v any) error {
 // viewport (:469-489).
 // A viewport the schema refuses adds nothing.
 func (a *AvSettings) AddMoveCapableVideoStream(videoStreamID uint16, viewport Viewport) {
-	_ = a.change(contract.OriginHostSet, func() []uint32 {
+	_ = a.change(contract.OriginHostSet, func() []datatype.AttributeID {
 		a.dptzStreams = append(a.dptzStreams, DPTZStream{VideoStreamId: videoStreamID, Viewport: viewport})
-		return []uint32{avdef.AttrDptzStreams}
+		return []datatype.AttributeID{avdef.AttrDptzStreams}
 	})
 }
 
@@ -502,13 +503,13 @@ func (a *AvSettings) UpdateMoveCapableVideoStream(videoStreamID uint16, viewport
 }
 
 func (a *AvSettings) updateStream(origin contract.Origin, videoStreamID uint16, viewport Viewport) error {
-	return a.change(origin, func() []uint32 {
+	return a.change(origin, func() []datatype.AttributeID {
 		i := slices.IndexFunc(a.dptzStreams, func(s DPTZStream) bool { return s.VideoStreamId == videoStreamID })
 		if i < 0 {
 			return nil
 		}
 		a.dptzStreams[i].Viewport = viewport
-		return []uint32{avdef.AttrDptzStreams}
+		return []datatype.AttributeID{avdef.AttrDptzStreams}
 	})
 }
 
@@ -516,27 +517,27 @@ func (a *AvSettings) updateStream(origin contract.Origin, videoStreamID uint16, 
 // device's default viewport changed; without a stream nothing changes
 // (:525-556).
 func (a *AvSettings) UpdateMoveCapableVideoStreams(viewport Viewport) {
-	_ = a.change(contract.OriginHostSet, func() []uint32 { // a refused viewport changes nothing
+	_ = a.change(contract.OriginHostSet, func() []datatype.AttributeID { // a refused viewport changes nothing
 		if len(a.dptzStreams) == 0 {
 			return nil
 		}
 		for i := range a.dptzStreams {
 			a.dptzStreams[i].Viewport = viewport
 		}
-		return []uint32{avdef.AttrDptzStreams}
+		return []datatype.AttributeID{avdef.AttrDptzStreams}
 	})
 }
 
 // RemoveMoveCapableVideoStream removes a deallocated stream; an unknown one
 // changes nothing (:558-580).
 func (a *AvSettings) RemoveMoveCapableVideoStream(videoStreamID uint16) {
-	_ = a.change(contract.OriginHostSet, func() []uint32 { // a shorter list the store held before
+	_ = a.change(contract.OriginHostSet, func() []datatype.AttributeID { // a shorter list the store held before
 		n := len(a.dptzStreams)
 		a.dptzStreams = slices.DeleteFunc(a.dptzStreams, func(s DPTZStream) bool { return s.VideoStreamId == videoStreamID })
 		if len(a.dptzStreams) == n {
 			return nil
 		}
-		return []uint32{avdef.AttrDptzStreams}
+		return []datatype.AttributeID{avdef.AttrDptzStreams}
 	})
 }
 
@@ -586,8 +587,8 @@ func (a *AvSettings) skipTakenPresetID() {
 // movement out: a host that never reports the completion leaves the MPTZ
 // commands BUSY (review II, R2-P6-fsm-1614, kept as chip's).
 func (a *AvSettings) PhysicalMovementComplete(err error) {
-	_ = a.change(contract.OriginHostSet, func() []uint32 { // a target the command held to the limits
-		ids := []uint32{avdef.AttrMovementState}
+	_ = a.change(contract.OriginHostSet, func() []datatype.AttributeID { // a target the command held to the limits
+		ids := []datatype.AttributeID{avdef.AttrMovementState}
 		if err == nil && a.setPosition(a.targetPan, a.targetTilt, a.targetZoom) {
 			ids = append(ids, avdef.AttrMptzPosition)
 		}
@@ -599,10 +600,10 @@ func (a *AvSettings) PhysicalMovementComplete(err error) {
 // startMovement records the target of a movement the port started and
 // sets MovementState Moving (:803-813).
 func (a *AvSettings) startMovement(pan, tilt *int16, zoom *uint8) error {
-	return a.commandChange(func() []uint32 {
+	return a.commandChange(func() []datatype.AttributeID {
 		a.targetPan, a.targetTilt, a.targetZoom = pan, tilt, zoom
 		a.movement = MovementMoving
-		return []uint32{avdef.AttrMovementState}
+		return []datatype.AttributeID{avdef.AttrMovementState}
 	})
 }
 
@@ -801,7 +802,7 @@ func (a *AvSettings) mptzSavePreset(ctx context.Context, fields any) (any, error
 	if err := a.presets.MptzSavePreset(ctx, id); err != nil { // :1078-1083
 		return nil, portError("MPTZSavePreset", err)
 	}
-	return nil, a.commandChange(func() []uint32 {
+	return nil, a.commandChange(func() []datatype.AttributeID {
 		preset := MPTZPreset{PresetId: id, Name: req.Name, Settings: a.position.Clone()} // :1087-1091
 		if j := slices.IndexFunc(a.mptzPresets, func(p MPTZPreset) bool { return p.PresetId == id }); updating && j >= 0 {
 			a.mptzPresets[j] = preset // :1098-1104
@@ -811,7 +812,7 @@ func (a *AvSettings) mptzSavePreset(ctx context.Context, fields any) (any, error
 		if id == a.currentPresetID { // :1133-1136
 			a.updatePresetID()
 		}
-		return []uint32{avdef.AttrMptzPresets}
+		return []datatype.AttributeID{avdef.AttrMptzPresets}
 	})
 }
 
@@ -837,9 +838,9 @@ func (a *AvSettings) mptzRemovePreset(ctx context.Context, fields any) (any, err
 	if err := a.presets.MptzRemovePreset(ctx, req.PresetId); err != nil { // :1170-1175
 		return nil, portError("MPTZRemovePreset", err)
 	}
-	return nil, a.commandChange(func() []uint32 {
+	return nil, a.commandChange(func() []datatype.AttributeID {
 		a.mptzPresets = slices.DeleteFunc(a.mptzPresets, func(p MPTZPreset) bool { return p.PresetId == req.PresetId }) // :1191
-		return []uint32{avdef.AttrMptzPresets}
+		return []datatype.AttributeID{avdef.AttrMptzPresets}
 	})
 }
 
@@ -898,9 +899,9 @@ func (a *AvSettings) dptzRelativeMove(ctx context.Context, fields any) (any, err
 // holds at most MaxPresets presets ([specserver.ErrInvalidValue]). All or
 // nothing: a value the store refuses leaves every attribute and the
 // server's state as they were.
-func (a *AvSettings) SetAttributes(values map[uint32]any) error {
+func (a *AvSettings) SetAttributes(values map[datatype.AttributeID]any) error {
 	ids := slices.Sorted(maps.Keys(values))
-	checked := make(map[uint32]any, len(ids))
+	checked := make(map[datatype.AttributeID]any, len(ids))
 	for _, id := range ids {
 		if id == avdef.AttrMaxPresets || id == avdef.AttrMovementState {
 			return fmt.Errorf("%w: camera: CameraAvSettingsUserLevelManagement attribute 0x%04X", specserver.ErrNotHeld, id)
@@ -916,14 +917,14 @@ func (a *AvSettings) SetAttributes(values map[uint32]any) error {
 		}
 		checked[id] = v
 	}
-	return a.change(contract.OriginHostSet, func() []uint32 {
+	return a.change(contract.OriginHostSet, func() []datatype.AttributeID {
 		a.setAttributesLocked(checked)
 		return ids
 	})
 }
 
 // setAttributesLocked applies checked values; the caller holds a.mu.
-func (a *AvSettings) setAttributesLocked(checked map[uint32]any) {
+func (a *AvSettings) setAttributesLocked(checked map[datatype.AttributeID]any) {
 	for id, v := range checked {
 		switch id {
 		case avdef.AttrPanMin:
@@ -961,7 +962,7 @@ func listOf[T spec.Encodable](v any) []T {
 }
 
 // MatterDataVersion implements [contract.ClusterDataVersion].
-func (a *AvSettings) MatterDataVersion() uint32 { return a.srv.MatterDataVersion() }
+func (a *AvSettings) MatterDataVersion() datatype.DataVersion { return a.srv.MatterDataVersion() }
 
 // OnAttributeChange implements [contract.AttributeChangeNotifier].
 func (a *AvSettings) OnAttributeChange(cb func(change contract.Change)) (unsubscribe func()) {
@@ -969,22 +970,24 @@ func (a *AvSettings) OnAttributeChange(cb func(change contract.Change)) (unsubsc
 }
 
 // MatterRead resolves an attribute.
-func (a *AvSettings) MatterRead(attrID uint32) (any, bool) { return a.srv.MatterRead(attrID) }
+func (a *AvSettings) MatterRead(attrID datatype.AttributeID) (any, bool) {
+	return a.srv.MatterRead(attrID)
+}
 
 // MatterWrite answers every write by the definition: no attribute is
 // writable.
-func (a *AvSettings) MatterWrite(ctx context.Context, attrID uint32, value any) error {
+func (a *AvSettings) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) error {
 	return a.srv.MatterWrite(ctx, attrID, value)
 }
 
 // MatterWriteChanged implements [contract.ChangeReportingWriter]: the
 // generated server's write and its verdict.
-func (a *AvSettings) MatterWriteChanged(ctx context.Context, attrID uint32, value any) (bool, error) {
+func (a *AvSettings) MatterWriteChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
 	return a.srv.MatterWriteChanged(ctx, attrID, value)
 }
 
 // MatterInvoke dispatches an accepted command; a host's handler runs in
 // its place ([specserver.SelfHeld.Handle]).
-func (a *AvSettings) MatterInvoke(ctx context.Context, cmdID uint32, fields any) (any, error) {
+func (a *AvSettings) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, fields any) (any, error) {
 	return specserver.InvokeHeld(ctx, &a.SelfHeld, cmdID, fields)
 }

@@ -31,6 +31,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	tdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -78,11 +79,11 @@ func presetsAndSchedulesServer(t *testing.T, extra ...func(*ThermostatConfig)) *
 func peerContext() context.Context {
 	ctx := im.WithFabricFilter(context.Background(), true, 1)
 	ctx = im.WithSubject(ctx, 1, nil)
-	ctx = im.WithAuthority(ctx, func(uint16, uint32, uint8) im.StatusCode { return im.StatusSuccess })
+	ctx = im.WithAuthority(ctx, func(datatype.EndpointNumber, datatype.ClusterID, uint8) im.StatusCode { return im.StatusSuccess })
 	return im.WithCommandPath(ctx, im.ConcreteCommandPath{Endpoint: 1, Cluster: tdef.ClusterID, Command: tdef.CmdAtomicRequest, HasEndpoint: true})
 }
 
-func atomicAs(t *testing.T, s *ThermostatServer, requestType uint8, attrs []uint32) tdef.AtomicResponse {
+func atomicAs(t *testing.T, s *ThermostatServer, requestType uint8, attrs []datatype.AttributeID) tdef.AtomicResponse {
 	t.Helper()
 	req := tdef.AtomicRequestRequest{RequestType: requestType, AttributeRequests: attrs}
 	if requestType == atomicBeginWrite {
@@ -130,7 +131,7 @@ func newUnoccupiedPreset() Preset {
 	}
 }
 
-func stage(t *testing.T, s *ThermostatServer, attr uint32, v any) {
+func stage(t *testing.T, s *ThermostatServer, attr datatype.AttributeID, v any) {
 	t.Helper()
 	if err := s.MatterWrite(peerContext(), attr, v); err != nil {
 		t.Fatalf("staging 0x%04X: %v", attr, err)
@@ -152,8 +153,8 @@ func wantStatuses(t *testing.T, got tdef.AtomicResponse, command tdef.Status, en
 
 func TestParityMatterJS_AtomicWriteHandlerCommitTest(t *testing.T) {
 	presetsAttr, schedulesAttr := tdef.AttrPresets, tdef.AttrSchedules
-	both := []uint32{presetsAttr, schedulesAttr}
-	ok := func(attr uint32) tdef.AtomicResponseAttributeStatusEntry {
+	both := []datatype.AttributeID{presetsAttr, schedulesAttr}
+	ok := func(attr datatype.AttributeID) tdef.AtomicResponseAttributeStatusEntry {
 		return tdef.AtomicResponseAttributeStatusEntry{AttributeId: attr, StatusCode: tdef.StatusSuccess}
 	}
 
@@ -176,7 +177,7 @@ func TestParityMatterJS_AtomicWriteHandlerCommitTest(t *testing.T) {
 		s := presetsAndSchedulesServer(t)
 		atomicAs(t, s, atomicBeginWrite, both)
 		stage(t, s, schedulesAttr, []Schedule{scheduleAt(360)})
-		wantStatuses(t, atomicAs(t, s, atomicCommitWrite, []uint32{schedulesAttr, presetsAttr}), tdef.StatusSuccess, ok(schedulesAttr), ok(presetsAttr))
+		wantStatuses(t, atomicAs(t, s, atomicCommitWrite, []datatype.AttributeID{schedulesAttr, presetsAttr}), tdef.StatusSuccess, ok(schedulesAttr), ok(presetsAttr))
 		if len(s.Presets()) != 1 || len(s.Schedules()) != 1 {
 			t.Errorf("presets %d schedules %d, want 1 and 1", len(s.Presets()), len(s.Schedules()))
 		}

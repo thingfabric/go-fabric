@@ -25,6 +25,7 @@ import (
 	jfadef "thingfabric.dev/go-fabric/cluster/spec/jointfabricadministrator"
 	dsdef "thingfabric.dev/go-fabric/cluster/spec/jointfabricdatastore"
 	"thingfabric.dev/go-fabric/controller/commissioner"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/fabrictest"
@@ -39,43 +40,53 @@ const (
 // nopSync answers every push and fetch empty.
 type nopSync struct{}
 
-func (nopSync) SyncEndpointGroupID(context.Context, uint64, jointfabric.EndpointGroupIDEntry) error {
+func (nopSync) SyncEndpointGroupID(context.Context, datatype.NodeID, jointfabric.EndpointGroupIDEntry) error {
 	return nil
 }
 
-func (nopSync) SyncNodeKeySet(context.Context, uint64, jointfabric.NodeKeySetEntry) error { return nil }
-
-func (nopSync) SyncBindings(context.Context, uint64, []jointfabric.EndpointBindingEntry) error {
+func (nopSync) SyncNodeKeySet(context.Context, datatype.NodeID, jointfabric.NodeKeySetEntry) error {
 	return nil
 }
 
-func (nopSync) SyncEndpointBindings(context.Context, uint64, uint16, []jointfabric.EndpointBindingEntry) error {
+func (nopSync) SyncBindings(context.Context, datatype.NodeID, []jointfabric.EndpointBindingEntry) error {
 	return nil
 }
 
-func (nopSync) SyncACL(context.Context, uint64, jointfabric.ACLEntry) error { return nil }
+func (nopSync) SyncEndpointBindings(context.Context, datatype.NodeID, datatype.EndpointNumber, []jointfabric.EndpointBindingEntry) error {
+	return nil
+}
 
-func (nopSync) SyncACLs(context.Context, uint64, []jointfabric.ACLEntry) error { return nil }
+func (nopSync) SyncACL(context.Context, datatype.NodeID, jointfabric.ACLEntry) error { return nil }
 
-func (nopSync) SyncGroupKeySet(context.Context, uint64, jointfabric.GroupKeySet) error { return nil }
+func (nopSync) SyncACLs(context.Context, datatype.NodeID, []jointfabric.ACLEntry) error { return nil }
 
-func (nopSync) FetchEndpointList(context.Context, uint64) ([]jointfabric.EndpointEntry, error) {
+func (nopSync) SyncGroupKeySet(context.Context, datatype.NodeID, jointfabric.GroupKeySet) error {
+	return nil
+}
+
+func (nopSync) FetchEndpointList(context.Context, datatype.NodeID) ([]jointfabric.EndpointEntry, error) {
 	return nil, nil
 }
 
-func (nopSync) FetchEndpointGroupList(context.Context, uint64, uint16) ([]jointfabric.GroupEntry, error) {
+func (nopSync) FetchEndpointGroupList(context.Context, datatype.NodeID, datatype.EndpointNumber) ([]jointfabric.GroupEntry, error) {
 	return nil, nil
 }
 
-func (nopSync) FetchEndpointBindingList(context.Context, uint64, uint16) ([]jointfabric.EndpointBindingEntry, error) {
+func (nopSync) FetchEndpointBindingList(context.Context, datatype.NodeID, datatype.EndpointNumber) ([]jointfabric.EndpointBindingEntry, error) {
 	return nil, nil
 }
-func (nopSync) FetchGroupKeySetList(context.Context, uint64) ([]uint16, error) { return nil, nil }
-func (nopSync) FetchGroupKeySet(context.Context, uint64, uint16) (jointfabric.GroupKeySet, error) {
+
+func (nopSync) FetchGroupKeySetList(context.Context, datatype.NodeID) ([]uint16, error) {
+	return nil, nil
+}
+
+func (nopSync) FetchGroupKeySet(context.Context, datatype.NodeID, uint16) (jointfabric.GroupKeySet, error) {
 	return jointfabric.GroupKeySet{}, nil
 }
 
-func (nopSync) FetchACLList(context.Context, uint64) ([]jointfabric.ACLEntry, error) { return nil, nil }
+func (nopSync) FetchACLList(context.Context, datatype.NodeID) ([]jointfabric.ACLEntry, error) {
+	return nil, nil
+}
 
 // keyPort is the administrator key's CSR.
 type keyPort struct{ csr []byte }

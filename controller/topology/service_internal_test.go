@@ -230,7 +230,7 @@ func TestServiceRefreshFanOut(t *testing.T) {
 		m.onRead = func(_ context.Context, paths []client.AttributePath) {
 			mu.Lock()
 			defer mu.Unlock()
-			reads[m.img.NodeID] = paths
+			reads[uint64(m.img.NodeID)] = paths
 		}
 		return m
 	}
@@ -281,7 +281,7 @@ func (b *blocking) member(img Image) *fakeMember {
 				break
 			}
 		}
-		b.started <- img.NodeID
+		b.started <- uint64(img.NodeID)
 		<-b.release
 		b.active.Add(-1)
 	}}
@@ -630,7 +630,7 @@ func TestServiceSourceNotRead(t *testing.T) {
 	m.onRead = func(context.Context, []client.AttributePath) {
 		mu.Lock()
 		defer mu.Unlock()
-		reads = append(reads, m.img.NodeID)
+		reads = append(reads, uint64(m.img.NodeID))
 	}
 	h.setMembers(m)
 	src := &fakeSource{imgs: []Image{router(2, 1025)}}

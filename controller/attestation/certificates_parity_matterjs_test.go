@@ -14,6 +14,8 @@ import (
 	"encoding/hex"
 	"strings"
 	"testing"
+
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 func certificatesDER(t *testing.T, s string) []byte {
@@ -40,7 +42,7 @@ func certificatesParse(t *testing.T, der []byte, authorityKeyID bool) *attCert {
 	return a
 }
 
-func certificatesID(t *testing.T, what string, got *uint16, want uint16) {
+func certificatesID[T ~uint16](t *testing.T, what string, got *T, want T) {
 	t.Helper()
 	if got == nil || *got != want {
 		t.Fatalf("%s = %v, want %#04x", what, got, want)
@@ -136,11 +138,11 @@ func TestCertificatesPaaFromAsn1(t *testing.T) {
 	for _, c := range []struct {
 		it, cn, skid string
 		der          []byte
-		vid          *uint16
+		vid          *datatype.VendorID
 	}{
 		{"parses PAA certificate without VID from ASN.1", "Matter Test PAA", "785CE705B86B8F4E6FC793AA60CB43EA696882D5", certificatesDER(t, certificatesPAANoVID), nil},
-		{"parses PAA certificate with VID from ASN.1", "Matter Test PAA", "6AFD22771F511FECBF1641976710DCDC31A1717E", certificatesDER(t, certificatesPAAFFF1), new(uint16(0xfff1))},
-		{"parses PAA certificate without AuthorityKeyIdentifier with VID from ASN.1", "Kwikset Matter Test PAA", "62B177DEFD5A9CC35D9190A0E0F5F4E9ECE84BE1", withoutAKID, new(uint16(5153))},
+		{"parses PAA certificate with VID from ASN.1", "Matter Test PAA", "6AFD22771F511FECBF1641976710DCDC31A1717E", certificatesDER(t, certificatesPAAFFF1), new(datatype.VendorID(0xfff1))},
+		{"parses PAA certificate without AuthorityKeyIdentifier with VID from ASN.1", "Kwikset Matter Test PAA", "62B177DEFD5A9CC35D9190A0E0F5F4E9ECE84BE1", withoutAKID, new(datatype.VendorID(5153))},
 	} {
 		t.Run(c.it, func(t *testing.T) {
 			paa := certificatesParse(t, c.der, false)

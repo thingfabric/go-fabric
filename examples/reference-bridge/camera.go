@@ -27,6 +27,7 @@ import (
 	wpdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportprovider"
 	zmdef "thingfabric.dev/go-fabric/cluster/spec/zonemanagement"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/node"
@@ -933,7 +934,7 @@ type camPushPort struct{ c *demoCamera }
 // (NotifyTransportStarted, NotifyTransportStopped); each begin is a new
 // CMAF session.
 
-func (p camPushPort) AllocatePushTransport(_ context.Context, id uint16, _ uint8, options padef.TransportOptionsStruct, _ padef.TLSCredentials) error {
+func (p camPushPort) AllocatePushTransport(_ context.Context, id uint16, _ datatype.FabricIndex, options padef.TransportOptionsStruct, _ padef.TLSCredentials) error {
 	p.c.mu.Lock()
 	defer p.c.mu.Unlock()
 	p.c.transports[id] = &camTransport{trigger: options.TriggerOptions, status: padef.TransportStatusInactive}

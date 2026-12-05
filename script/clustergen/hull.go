@@ -5,7 +5,6 @@ package main
 
 import (
 	"fmt"
-	"go/format"
 	"strings"
 )
 
@@ -229,7 +228,7 @@ func (g *generator) server() ([]byte, error) {
 	w.p("// and the change is reported (specserver.Server.MarkChanged, which refuses an")
 	w.p("// empty list, an attribute not served and a changes-omitted or quieter")
 	w.p("// one); specserver.ErrNoMarkChanged for a server that is no specserver.ChangeMarker.")
-	w.p("func (s *Server) MarkChanged(attrIDs ...uint32) error {")
+	w.p("func (s *Server) MarkChanged(attrIDs ...datatype.AttributeID) error {")
 	w.p("\treturn specserver.MarkChanged(s.Underlying(), attrIDs...)")
 	w.p("}")
 	w.p("")
@@ -252,7 +251,7 @@ func (g *generator) server() ([]byte, error) {
 	w.p("// is stored. nil removes the veto, never the server's own rule;")
 	w.p("// specserver.ErrNoWriteVeto for a server that takes none. Declare.OnWrite is")
 	w.p("// the veto at construction; this setter changes it at run time.")
-	w.p("func (s *Server) OnWrite(fn func(ctx context.Context, next State, attrID uint32) error) error {")
+	w.p("func (s *Server) OnWrite(fn func(ctx context.Context, next State, attrID datatype.AttributeID) error) error {")
 	w.p("\treturn specserver.OnWrite(s.Underlying(), fn)")
 	w.p("}")
 	for _, hc := range cmds {
@@ -285,7 +284,7 @@ func (g *generator) server() ([]byte, error) {
 	w.p("")
 	g.declaration(w, cmds)
 
-	out, err := format.Source(w.Bytes())
+	out, err := formatGo(w.Bytes())
 	if err != nil {
 		return nil, fmt.Errorf("gofmt server: %w\n%s", err, w.String())
 	}
@@ -335,7 +334,7 @@ func (g *generator) stateTypes(w *writer, fields []hullField, omitted []hullOmit
 		w.p("\t%s *%s // attribute 0x%04X", f.goName, f.base, f.a.ID)
 	}
 	if nullable {
-		w.p("\tNull []uint32 // attribute ids set to null")
+		w.p("\tNull []datatype.AttributeID // attribute ids set to null")
 	}
 	w.p("}")
 	w.p("")
@@ -387,7 +386,7 @@ func (g *generator) stateOnly(fields []hullField, omitted []hullOmitted, nullabl
 	w.p("import \"thingfabric.dev/go-fabric/cluster/spec\"")
 	w.p("")
 	g.stateTypes(w, fields, omitted, nullable)
-	out, err := format.Source(w.Bytes())
+	out, err := formatGo(w.Bytes())
 	if err != nil {
 		return nil, fmt.Errorf("gofmt state: %w\n%s", err, w.String())
 	}
@@ -441,7 +440,7 @@ func (g *generator) serverTest(w *writer) { //nolint:funlen // one generated tes
 	w.p("\t\tt.Error(\"MarkChanged without an attribute reported\")")
 	w.p("\t}")
 	w.p("\ts.OnChangedAsync(func(State, contract.Change) { t.Error(\"OnChangedAsync without a queue delivered\") })()")
-	w.p("\tif err := s.OnWrite(func(context.Context, State, uint32) error { return nil }); err != nil {")
+	w.p("\tif err := s.OnWrite(func(context.Context, State, datatype.AttributeID) error { return nil }); err != nil {")
 	w.p("\t\tt.Error(err)")
 	w.p("\t}")
 	for _, hc := range cmds {
@@ -469,7 +468,7 @@ func (g *generator) serverTest(w *writer) { //nolint:funlen // one generated tes
 		w.p("\t}")
 	}
 	w.p("\t// The declaration: its cluster, its kit form, its veto installed.")
-	w.p("\td := Declare{OnWrite: func(context.Context, State, uint32) error { return nil }}")
+	w.p("\td := Declare{OnWrite: func(context.Context, State, datatype.AttributeID) error { return nil }}")
 	w.p("\tdecl := d.ClusterDeclaration()")
 	w.p("\tif d.ClusterID() != ClusterID || decl.Cluster != ClusterID || decl.Attach == nil {")
 	w.p("\t\tt.Errorf(\"Declare: cluster %%v / %%v, attach %%v\", d.ClusterID(), decl.Cluster, decl.Attach != nil)")
@@ -492,12 +491,12 @@ func (g *generator) serverTest(w *writer) { //nolint:funlen // one generated tes
 		w.p("\tif decl := all.ClusterDeclaration(); len(decl.Elements.Commands) != %d || decl.Attach(srv) == nil {", len(cmds))
 		w.p("\t\tt.Error(\"Declare: every handler accepted by the empty definition\")")
 		w.p("\t}")
-		w.p("\tif decl := (Declare{Commands: []uint32{%s}}).ClusterDeclaration(); len(decl.Elements.Commands) != 1 {", cmds[0].cmdID)
+		w.p("\tif decl := (Declare{Commands: []datatype.CommandID{%s}}).ClusterDeclaration(); len(decl.Elements.Commands) != 1 {", cmds[0].cmdID)
 		w.p("\t\tt.Error(\"Declare: an optional command not among the elements\")")
 		w.p("\t}")
 	}
 	if evs := g.hullEvents(); len(evs) > 0 {
-		w.p("\tif decl := (Declare{Events: []uint32{%s}}).ClusterDeclaration(); len(decl.Elements.Events) != 1 {", evs[0].eventID)
+		w.p("\tif decl := (Declare{Events: []datatype.EventID{%s}}).ClusterDeclaration(); len(decl.Elements.Events) != 1 {", evs[0].eventID)
 		w.p("\t\tt.Error(\"Declare: an optional event not among the elements\")")
 		w.p("\t}")
 	}
@@ -532,12 +531,12 @@ func (g *generator) stateValues(w *writer, fields []hullField) {
 	w.p("// attribute read does not answer, or answers with a value the field")
 	w.p("// cannot hold, leaves the field as it is.")
 	if len(fields) == 0 {
-		w.p("func (st *State) FromAttributeValues(func(attrID uint32) (any, bool)) {}")
+		w.p("func (st *State) FromAttributeValues(func(attrID datatype.AttributeID) (any, bool)) {}")
 		w.p("")
 		g.stateFrom(w)
 		return
 	}
-	w.p("func (st *State) FromAttributeValues(read func(attrID uint32) (any, bool)) {")
+	w.p("func (st *State) FromAttributeValues(read func(attrID datatype.AttributeID) (any, bool)) {")
 	for _, f := range fields {
 		w.p("	if v, ok := read(Attr%s); ok {", f.goName)
 		w.p("		spec.Assign(&st.%s, v)", f.goName)
@@ -563,7 +562,7 @@ func (g *generator) stateFrom(w *writer) {
 		w.p("// converts a stored one (spec.StateFrom). absent lists the attributes")
 	}
 	w.p("// of State the values do not hold; their fields stay at the zero value.")
-	w.p("func StateFrom(values spec.Values) (state State, absent []uint32) {")
+	w.p("func StateFrom(values spec.Values) (state State, absent []datatype.AttributeID) {")
 	w.p("	return spec.StateFrom[State](Definition, values)")
 	w.p("}")
 	w.p("")
@@ -577,8 +576,8 @@ func (g *generator) patchValues(w *writer, fields []hullField, nullable bool) {
 	w.p("// AttributeValues implements specserver.Patch: the attributes p sets,")
 	w.p("// by id, in their stored form — a list of a structure as its")
 	w.p("// spec.List — and nil for each id in Null.")
-	w.p("func (p Patch) AttributeValues() map[uint32]any {")
-	w.p("	v := map[uint32]any{}")
+	w.p("func (p Patch) AttributeValues() map[datatype.AttributeID]any {")
+	w.p("	v := map[datatype.AttributeID]any{}")
 	for _, f := range fields {
 		w.p("	if p.%s != nil {", f.goName)
 		if f.list != "" {
@@ -622,14 +621,14 @@ func (g *generator) patchValuesTest(w *writer) {
 	}
 	want := len(fields)
 	if nullable {
-		w.p("\t\tNull: []uint32{0xFFFFFFFF},")
+		w.p("\t\tNull: []datatype.AttributeID{0xFFFFFFFF},")
 		want++
 	}
 	w.p("\t}")
 	w.p("\tvalues := full.AttributeValues()")
 	w.p("\t// The stored values read back into a State, field by field.")
 	w.p("\tvar back State")
-	w.p("\tback.FromAttributeValues(func(id uint32) (any, bool) { v, ok := values[id]; return v, ok })")
+	w.p("\tback.FromAttributeValues(func(id datatype.AttributeID) (any, bool) { v, ok := values[id]; return v, ok })")
 	w.p("\t// A populated value of every attribute over the wire, decoded by the")
 	w.p("\t// definition: the controller's typed read equals the State the")
 	w.p("\t// device reads from the same stored values.")
@@ -640,7 +639,7 @@ func (g *generator) patchValuesTest(w *writer) {
 	w.p("\t}")
 	w.p("\tstored := sample.AttributeValues()")
 	w.p("\tvar device State")
-	w.p("\tdevice.FromAttributeValues(func(id uint32) (any, bool) { v, ok := stored[id]; return v, ok })")
+	w.p("\tdevice.FromAttributeValues(func(id datatype.AttributeID) (any, bool) { v, ok := stored[id]; return v, ok })")
 	w.p("\tpeer, absent := StateFrom(spectest.WireValues(t, stored))")
 	w.p("\tspectest.EqualState(t, peer, device)")
 	w.p("\t// Each State holds the patch it was read from, so a value")

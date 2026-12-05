@@ -22,6 +22,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/client/interaction"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -100,7 +101,7 @@ func ssEventReport(t *testing.T, id uint32, more, suppress bool, numbers ...uint
 	for _, n := range numbers {
 		rd.EventReports = append(rd.EventReports, im.EventReport{
 			Path:      im.ConcreteEventPath{Endpoint: 1, HasEndpoint: true, Cluster: 0x3b, HasCluster: true, Event: 1, HasEvent: true},
-			Number:    n,
+			Number:    datatype.EventNumber(n),
 			Priority:  im.EventPriorityInfo,
 			Timestamp: n,
 		})

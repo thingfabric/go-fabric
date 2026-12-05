@@ -14,6 +14,7 @@ import (
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	provdef "thingfabric.dev/go-fabric/cluster/spec/otasoftwareupdateprovider"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/im"
 )
@@ -64,7 +65,7 @@ func TestFabricRemovalReachesTheOTAProvider(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("QueryImage: %v", err)
 	}
-	if got := p.MatterHeldFabrics(); !slices.Equal(got, []uint8{3}) {
+	if got := p.MatterHeldFabrics(); !slices.Equal(got, []datatype.FabricIndex{3}) {
 		t.Fatalf("held before the removal %v, want [3]", got)
 	}
 	n.dropFabricState(ctx, 3)

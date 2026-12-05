@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/core"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -19,10 +20,10 @@ type fabricClosingRegistry struct {
 	closed []uint8
 }
 
-func (r *fabricClosingRegistry) CloseFabric(fabricIndex uint8) {
+func (r *fabricClosingRegistry) CloseFabric(fabricIndex datatype.FabricIndex) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	r.closed = append(r.closed, fabricIndex)
+	r.closed = append(r.closed, uint8(fabricIndex))
 }
 
 func (r *fabricClosingRegistry) closedFabrics() []uint8 {
@@ -63,13 +64,13 @@ type adoptingRegistry struct {
 	adopted map[uint16]uint8
 }
 
-func (r *adoptingRegistry) AdoptFabricIndex(sessionID uint16, fabricIndex uint8) error {
+func (r *adoptingRegistry) AdoptFabricIndex(sessionID uint16, fabricIndex datatype.FabricIndex) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if r.adopted == nil {
 		r.adopted = map[uint16]uint8{}
 	}
-	r.adopted[sessionID] = fabricIndex
+	r.adopted[sessionID] = uint8(fabricIndex)
 	return nil
 }
 
@@ -89,7 +90,7 @@ func TestAddNOCOverPASEAdoptsTheSession(t *testing.T) {
 	nocResp := func(status, idx uint8) im.InvokeResponse {
 		return im.InvokeResponse{Responses: []im.InvokeResponseEntry{{
 			Path:        im.ConcreteCommandPath{Endpoint: 0, Cluster: 0x003E, Command: 0x08},
-			Response:    core.NOCResponse{StatusCode: status, FabricIndex: idx},
+			Response:    core.NOCResponse{StatusCode: status, FabricIndex: datatype.FabricIndex(idx)},
 			HasResponse: true,
 		}}}
 	}

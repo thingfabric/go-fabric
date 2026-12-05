@@ -6,6 +6,8 @@ package discovery
 import (
 	"strconv"
 	"strings"
+
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // Identity is what an onboarding payload or a commissionable advertisement
@@ -14,7 +16,8 @@ import (
 // at b25ed960). 0 is unspecified (§ 2.5.2, § 2.5.3): the payload codecs
 // and the advertisement parser report it as absent.
 type Identity struct {
-	VendorID, ProductID uint16
+	VendorID  datatype.VendorID
+	ProductID uint16
 }
 
 // IdentityMismatch is the one identifier on which an advertisement
@@ -33,7 +36,7 @@ type IdentityMismatch struct {
 // mirrors CHIP's SetUpCodePairer::NodeMatchesCurrentFilter.
 func MismatchOf(payload, advertised Identity) *IdentityMismatch {
 	if payload.VendorID != 0 && advertised.VendorID != 0 && payload.VendorID != advertised.VendorID {
-		return &IdentityMismatch{Facet: "vendor", Payload: payload.VendorID, Advertised: advertised.VendorID}
+		return &IdentityMismatch{Facet: "vendor", Payload: uint16(payload.VendorID), Advertised: uint16(advertised.VendorID)}
 	}
 	if payload.ProductID != 0 && advertised.ProductID != 0 && payload.ProductID != advertised.ProductID {
 		return &IdentityMismatch{Facet: "product", Payload: payload.ProductID, Advertised: advertised.ProductID}
@@ -51,7 +54,7 @@ func (d Device) AdvertisedIdentity() Identity {
 	vendor, product, _ := strings.Cut(*d.VP, "+")
 	var id Identity
 	if v, err := strconv.ParseUint(vendor, 10, 16); err == nil {
-		id.VendorID = uint16(v)
+		id.VendorID = datatype.VendorID(v)
 	}
 	if p, err := strconv.ParseUint(product, 10, 16); err == nil {
 		id.ProductID = uint16(p)

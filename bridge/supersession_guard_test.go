@@ -8,6 +8,7 @@ import (
 	"sync"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/secure/channel"
@@ -18,7 +19,7 @@ import (
 type supersessionRegistry struct {
 	mu       sync.Mutex
 	live     map[uint16]bool
-	subjects map[uint16]uint64
+	subjects map[uint16]datatype.NodeID
 	// fabrics overrides the fabric a live session resolves to (default 1).
 	fabrics map[uint16]uint8
 	// pase names the live sessions established over PASE.
@@ -35,11 +36,11 @@ func (r *supersessionRegistry) Lookup(id uint16) (*channel.Session, bool) {
 	return s, err == nil
 }
 
-func (r *supersessionRegistry) FabricFor(id uint16) (uint8, bool) {
+func (r *supersessionRegistry) FabricFor(id uint16) (datatype.FabricIndex, bool) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if idx, ok := r.fabrics[id]; ok {
-		return idx, r.live[id]
+		return datatype.FabricIndex(idx), r.live[id]
 	}
 	return 1, r.live[id]
 }
@@ -50,7 +51,7 @@ func (r *supersessionRegistry) IsPASE(id uint16) (pase, ok bool) {
 	return r.pase[id], r.live[id]
 }
 
-func (r *supersessionRegistry) SubjectFor(id uint16) (nodeID uint64, cats []uint32, ok bool) {
+func (r *supersessionRegistry) SubjectFor(id uint16) (nodeID datatype.NodeID, cats []uint32, ok bool) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	nodeID, ok = r.subjects[id]
@@ -65,7 +66,7 @@ func (r *supersessionRegistry) SubjectFor(id uint16) (nodeID uint64, cats []uint
 func TestSessionSupersededGuards(t *testing.T) {
 	t.Parallel()
 	const former, newer uint16 = 50, 51
-	const subject uint64 = 0xBBBB4444
+	const subject datatype.NodeID = 0xBBBB4444
 	setup := func(t *testing.T, reg *supersessionRegistry) (*Bridge, *subscription.Subscription) {
 		t.Helper()
 		b := newStartedBridge(t)
@@ -87,7 +88,7 @@ func TestSessionSupersededGuards(t *testing.T) {
 	t.Run("closes what moved onto a newer session already closed", func(t *testing.T) {
 		t.Parallel()
 		inBubble(t, func(t *testing.T) {
-			reg := &supersessionRegistry{live: map[uint16]bool{former: true}, subjects: map[uint16]uint64{former: subject, newer: subject}}
+			reg := &supersessionRegistry{live: map[uint16]bool{former: true}, subjects: map[uint16]datatype.NodeID{former: subject, newer: subject}}
 			b, sub := setup(t, reg)
 			b.SessionSuperseded(former, newer)
 			if !sub.IsClosed() {
@@ -98,7 +99,7 @@ func TestSessionSupersededGuards(t *testing.T) {
 	t.Run("moves onto a live newer session", func(t *testing.T) {
 		t.Parallel()
 		inBubble(t, func(t *testing.T) {
-			reg := &supersessionRegistry{live: map[uint16]bool{former: true, newer: true}, subjects: map[uint16]uint64{former: subject, newer: subject}}
+			reg := &supersessionRegistry{live: map[uint16]bool{former: true, newer: true}, subjects: map[uint16]datatype.NodeID{former: subject, newer: subject}}
 			b, sub := setup(t, reg)
 			b.SessionSuperseded(former, newer)
 			if sub.IsClosed() || sub.CurrentSessionID() != newer {
@@ -118,16 +119,16 @@ func TestSessionSupersededGuards(t *testing.T) {
 	}{
 		{"moves nothing onto a held session without a fabric", func() *supersessionRegistry {
 			return &supersessionRegistry{
-				live: map[uint16]bool{former: true, newer: true}, subjects: map[uint16]uint64{former: subject, newer: subject},
+				live: map[uint16]bool{former: true, newer: true}, subjects: map[uint16]datatype.NodeID{former: subject, newer: subject},
 				fabrics: map[uint16]uint8{newer: 0},
 			}
 		}},
 		{"moves nothing onto a held session of node 0", func() *supersessionRegistry {
-			return &supersessionRegistry{live: map[uint16]bool{former: true, newer: true}, subjects: map[uint16]uint64{former: subject, newer: 0}}
+			return &supersessionRegistry{live: map[uint16]bool{former: true, newer: true}, subjects: map[uint16]datatype.NodeID{former: subject, newer: 0}}
 		}},
 		{"moves nothing onto a held PASE session", func() *supersessionRegistry {
 			return &supersessionRegistry{
-				live: map[uint16]bool{former: true, newer: true}, subjects: map[uint16]uint64{former: subject, newer: subject},
+				live: map[uint16]bool{former: true, newer: true}, subjects: map[uint16]datatype.NodeID{former: subject, newer: subject},
 				pase: map[uint16]bool{newer: true},
 			}
 		}},
@@ -146,7 +147,7 @@ func TestSessionSupersededGuards(t *testing.T) {
 	t.Run("moves nothing onto a session of another subject", func(t *testing.T) {
 		t.Parallel()
 		inBubble(t, func(t *testing.T) {
-			reg := &supersessionRegistry{live: map[uint16]bool{former: true, newer: true}, subjects: map[uint16]uint64{former: subject, newer: 0xCCCC}}
+			reg := &supersessionRegistry{live: map[uint16]bool{former: true, newer: true}, subjects: map[uint16]datatype.NodeID{former: subject, newer: 0xCCCC}}
 			b, sub := setup(t, reg)
 			b.SessionSuperseded(former, newer)
 			if sub.IsClosed() || sub.CurrentSessionID() != former {

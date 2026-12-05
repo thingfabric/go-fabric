@@ -15,6 +15,7 @@ import (
 	"thingfabric.dev/go-fabric/controller/client"
 	"thingfabric.dev/go-fabric/controller/client/sqlstore"
 	"thingfabric.dev/go-fabric/controller/softwareupdate"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -63,7 +64,7 @@ func TestOTAForgetsADeletedNodeThatFailedToLoad(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := sqlstore.New(cfg.DB).Save(id, 0, 0xFFFF_FFFE, map[uint32][]byte{5: b}, nil); err != nil {
+	if err := sqlstore.New(cfg.DB).Save(id, 0, 0xFFFF_FFFE, map[datatype.AttributeID][]byte{5: b}, nil); err != nil {
 		t.Fatal(err)
 	}
 

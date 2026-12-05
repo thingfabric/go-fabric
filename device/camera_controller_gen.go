@@ -7,13 +7,14 @@ package device
 
 import (
 	webrtctransportrequestordef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportrequestor"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
 
 // CameraController device type identity: 0x0147, revision 1.
 const (
-	CameraControllerID       schema.DeviceTypeID = 0x0147
-	CameraControllerRevision uint16              = 1
+	CameraControllerID       datatype.DeviceTypeID = 0x0147
+	CameraControllerRevision uint16                = 1
 )
 
 // CameraControllerType returns the CameraController device type, matter.js's packages/node/src/devices/camera-controller.ts;

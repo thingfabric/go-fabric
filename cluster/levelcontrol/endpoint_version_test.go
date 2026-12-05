@@ -11,6 +11,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/levelcontrol"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/im"
 )
@@ -42,12 +43,14 @@ func serve(t *testing.T, srv contract.ClusterServer) servedEndpoint {
 }
 
 // version is the endpoint's DataVersion of LevelControl.
-func (e servedEndpoint) version() uint32 { return e.ep.ClusterDataVersion(levelcontrol.ClusterID) }
+func (e servedEndpoint) version() datatype.DataVersion {
+	return e.ep.ClusterDataVersion(levelcontrol.ClusterID)
+}
 
 // write writes v (nil for null) to attr through the dispatcher and returns
 // its verdict: whether the commit changed the attribute, or the status of
 // a refused write as an error.
-func (e servedEndpoint) write(ctx context.Context, attr uint32, v any) (changed bool, err error) {
+func (e servedEndpoint) write(ctx context.Context, attr datatype.AttributeID, v any) (changed bool, err error) {
 	value := im.AttributeValue{Value: v, IsNull: v == nil}
 	res := e.d.Write(ctx, im.ConcreteAttributePath{
 		Endpoint: e.ep.ID, Cluster: levelcontrol.ClusterID, Attribute: attr,

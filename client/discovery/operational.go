@@ -8,6 +8,7 @@ import (
 	"net/netip"
 	"strings"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/mdns"
 )
 
@@ -17,14 +18,14 @@ import (
 // packages/protocol/src/mdns/MdnsConsts.ts:36-37
 // (getOperationalDeviceQname); it is [mdns.OperationalInstanceQName]
 // without the root dot.
-func OperationalQName(compressedFabricID [8]byte, nodeID uint64) string {
+func OperationalQName(compressedFabricID [8]byte, nodeID datatype.NodeID) string {
 	return strings.TrimSuffix(mdns.OperationalInstanceQName(compressedFabricID, nodeID), ".")
 }
 
 // Service returns the operational service of nodeID on the fabric with
 // compressedFabricID — the view a matter.js Peer owns for its node
 // (packages/protocol/src/peer/Peer.ts:108-117). Close it when done.
-func (n *Names) Service(compressedFabricID [8]byte, nodeID uint64) *Service {
+func (n *Names) Service(compressedFabricID [8]byte, nodeID datatype.NodeID) *Service {
 	return NewService(n, OperationalQName(compressedFabricID, nodeID))
 }
 

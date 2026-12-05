@@ -15,6 +15,7 @@ import (
 	tfldef "thingfabric.dev/go-fabric/cluster/spec/timeformatlocalization"
 	unitdef "thingfabric.dev/go-fabric/cluster/spec/unitlocalization"
 	"thingfabric.dev/go-fabric/cluster/specserver"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -86,13 +87,16 @@ func TestParityMatterJS_TimeFormatLocalization(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	type write struct {
-		attr  uint32
+		attr  datatype.AttributeID
 		value uint8
 	}
 	var written []write
 	srv, err := NewTimeFormatLocalization(TimeFormatLocalizationConfig{
 		HourFormat: new(tfldef.HourFormatV24Hr), ActiveCalendarType: new(tfldef.CalendarTypeGregorian),
-		OnWrite: func(_ context.Context, a uint32, v uint8) error { written = append(written, write{a, v}); return nil },
+		OnWrite: func(_ context.Context, a datatype.AttributeID, v uint8) error {
+			written = append(written, write{a, v})
+			return nil
+		},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -138,7 +142,7 @@ func TestParityMatterJS_TimeFormatLocalization(t *testing.T) {
 	}); !errors.Is(err, ErrLocalizationConfig) {
 		t.Errorf("active not supported: %v", err)
 	}
-	refusing, _ := NewTimeFormatLocalization(TimeFormatLocalizationConfig{HourFormat: new(tfldef.HourFormatV12Hr), ActiveCalendarType: new(tfldef.CalendarTypeGregorian), OnWrite: func(context.Context, uint32, uint8) error { return errors.New("no") }})
+	refusing, _ := NewTimeFormatLocalization(TimeFormatLocalizationConfig{HourFormat: new(tfldef.HourFormatV12Hr), ActiveCalendarType: new(tfldef.CalendarTypeGregorian), OnWrite: func(context.Context, datatype.AttributeID, uint8) error { return errors.New("no") }})
 	if err := refusing.MatterWrite(ctx, tfldef.AttrHourFormat, uint64(1)); err == nil {
 		t.Error("host refusal not answered")
 	}

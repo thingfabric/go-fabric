@@ -13,6 +13,7 @@ import (
 
 	"thingfabric.dev/go-fabric/bdx"
 	"thingfabric.dev/go-fabric/clock"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/secure/operational"
 	"thingfabric.dev/go-fabric/transport/message"
 	"thingfabric.dev/go-fabric/transport/mrp"
@@ -127,11 +128,11 @@ func TestBDXBlockWaitsForTheAcceptsAck(t *testing.T) {
 		image := bytes.Repeat([]byte{0xA5}, 200)
 		responder := bdx.NewResponder(nil)
 		dev, peer, got := newReliableBDXHarness(t, responder)
-		responder.EnablePeerForScope(bdx.Peer{FabricIndex: resumeFabricIndex, NodeID: resumeCtrlNode}, "ota", memStorage{"image.bin": image},
+		responder.EnablePeerForScope(bdx.Peer{FabricIndex: resumeFabricIndex, NodeID: datatype.NodeID(resumeCtrlNode)}, "ota", memStorage{"image.bin": image},
 			bdx.ScopeConfig{PreferredDriverModes: []bdx.DriverMode{bdx.SenderDrive}})
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
-		if _, err := connectPeerForTest(ctx, dev.br, resumeFabricIndex, resumeCtrlNode); err != nil {
+		if _, err := connectPeerForTest(ctx, dev.br, resumeFabricIndex, datatype.NodeID(resumeCtrlNode)); err != nil {
 			t.Fatalf("CASE to the peer: %v", err)
 		}
 
@@ -238,7 +239,7 @@ func TestBDXInitiatedExchangeWaitsAndRefuses(t *testing.T) {
 		dev, peer, got := newReliableBDXHarness(t, nil)
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
-		s, err := connectPeerForTest(ctx, dev.br, resumeFabricIndex, resumeCtrlNode)
+		s, err := connectPeerForTest(ctx, dev.br, resumeFabricIndex, datatype.NodeID(resumeCtrlNode))
 		if err != nil {
 			t.Fatalf("CASE to the peer: %v", err)
 		}
@@ -387,7 +388,7 @@ func TestBDXSendAfterAGiveUpSendsNothing(t *testing.T) {
 		dev, _, got := newReliableBDXHarness(t, nil)
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
-		s, err := connectPeerForTest(ctx, dev.br, resumeFabricIndex, resumeCtrlNode)
+		s, err := connectPeerForTest(ctx, dev.br, resumeFabricIndex, datatype.NodeID(resumeCtrlNode))
 		if err != nil {
 			t.Fatalf("CASE to the peer: %v", err)
 		}
@@ -449,7 +450,7 @@ func TestBDXSendAfterAGiveUpBeforeTheExchangeEndsSendsNothing(t *testing.T) {
 		dev, _, got := newReliableBDXHarness(t, nil)
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
-		s, err := connectPeerForTest(ctx, dev.br, resumeFabricIndex, resumeCtrlNode)
+		s, err := connectPeerForTest(ctx, dev.br, resumeFabricIndex, datatype.NodeID(resumeCtrlNode))
 		if err != nil {
 			t.Fatalf("CASE to the peer: %v", err)
 		}

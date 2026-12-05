@@ -15,42 +15,43 @@ package networkcommissioning
 
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
 // Cluster identity.
 const (
-	ClusterID uint32 = 0x0031
-	Name             = "NetworkCommissioning"
-	Revision  uint16 = 2
+	ClusterID datatype.ClusterID = 0x0031
+	Name                         = "NetworkCommissioning"
+	Revision  uint16             = 2
 )
 
 // Attribute ids.
 const (
-	AttrMaxNetworks             uint32 = 0x0000 // uint8, M, R A, F
-	AttrNetworks                uint32 = 0x0001 // list[NetworkInfoStruct], M, R A
-	AttrScanMaxTimeSeconds      uint32 = 0x0002 // uint8, WI | TH, R V, F
-	AttrConnectMaxTimeSeconds   uint32 = 0x0003 // uint8, WI | TH, R V, F
-	AttrInterfaceEnabled        uint32 = 0x0004 // bool, M, RW VA, N
-	AttrLastNetworkingStatus    uint32 = 0x0005 // NetworkCommissioningStatusEnum, M, R A, X
-	AttrLastNetworkId           uint32 = 0x0006 // octstr, M, R A, X
-	AttrLastConnectErrorValue   uint32 = 0x0007 // int32, M, R A, X
-	AttrSupportedWiFiBands      uint32 = 0x0008 // list[WiFiBandEnum], WI, R V, F
-	AttrSupportedThreadFeatures uint32 = 0x0009 // ThreadCapabilitiesBitmap, TH, R V, F
-	AttrThreadVersion           uint32 = 0x000A // uint16, TH, R V, F
+	AttrMaxNetworks             datatype.AttributeID = 0x0000 // uint8, M, R A, F
+	AttrNetworks                datatype.AttributeID = 0x0001 // list[NetworkInfoStruct], M, R A
+	AttrScanMaxTimeSeconds      datatype.AttributeID = 0x0002 // uint8, WI | TH, R V, F
+	AttrConnectMaxTimeSeconds   datatype.AttributeID = 0x0003 // uint8, WI | TH, R V, F
+	AttrInterfaceEnabled        datatype.AttributeID = 0x0004 // bool, M, RW VA, N
+	AttrLastNetworkingStatus    datatype.AttributeID = 0x0005 // NetworkCommissioningStatusEnum, M, R A, X
+	AttrLastNetworkId           datatype.AttributeID = 0x0006 // octstr, M, R A, X
+	AttrLastConnectErrorValue   datatype.AttributeID = 0x0007 // int32, M, R A, X
+	AttrSupportedWiFiBands      datatype.AttributeID = 0x0008 // list[WiFiBandEnum], WI, R V, F
+	AttrSupportedThreadFeatures datatype.AttributeID = 0x0009 // ThreadCapabilitiesBitmap, TH, R V, F
+	AttrThreadVersion           datatype.AttributeID = 0x000A // uint16, TH, R V, F
 )
 
 // Command ids.
 const (
-	CmdScanNetworks             uint32 = 0x00 // request → ScanNetworksResponse, WI | TH
-	CmdScanNetworksResponse     uint32 = 0x01 // response, WI | TH
-	CmdAddOrUpdateWiFiNetwork   uint32 = 0x02 // request → NetworkConfigResponse, WI
-	CmdAddOrUpdateThreadNetwork uint32 = 0x03 // request → NetworkConfigResponse, TH
-	CmdRemoveNetwork            uint32 = 0x04 // request → NetworkConfigResponse, WI | TH
-	CmdNetworkConfigResponse    uint32 = 0x05 // response, WI | TH
-	CmdConnectNetwork           uint32 = 0x06 // request → ConnectNetworkResponse, WI | TH
-	CmdConnectNetworkResponse   uint32 = 0x07 // response, WI | TH
-	CmdReorderNetwork           uint32 = 0x08 // request → NetworkConfigResponse, WI | TH
+	CmdScanNetworks             datatype.CommandID = 0x00 // request → ScanNetworksResponse, WI | TH
+	CmdScanNetworksResponse     datatype.CommandID = 0x01 // response, WI | TH
+	CmdAddOrUpdateWiFiNetwork   datatype.CommandID = 0x02 // request → NetworkConfigResponse, WI
+	CmdAddOrUpdateThreadNetwork datatype.CommandID = 0x03 // request → NetworkConfigResponse, TH
+	CmdRemoveNetwork            datatype.CommandID = 0x04 // request → NetworkConfigResponse, WI | TH
+	CmdNetworkConfigResponse    datatype.CommandID = 0x05 // response, WI | TH
+	CmdConnectNetwork           datatype.CommandID = 0x06 // request → ConnectNetworkResponse, WI | TH
+	CmdConnectNetworkResponse   datatype.CommandID = 0x07 // response, WI | TH
+	CmdReorderNetwork           datatype.CommandID = 0x08 // request → NetworkConfigResponse, WI | TH
 )
 
 // Feature is a NetworkCommissioning FeatureMap bit.
@@ -486,7 +487,7 @@ func (v ScanNetworksResponse) Clone() ScanNetworksResponse {
 }
 
 // ResponseCommand implements spec.ResponsePayload.
-func (ScanNetworksResponse) ResponseCommand() (clusterID, commandID uint32) {
+func (ScanNetworksResponse) ResponseCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
 	return ClusterID, CmdScanNetworksResponse
 }
 
@@ -684,7 +685,7 @@ func (v NetworkConfigResponse) Clone() NetworkConfigResponse {
 }
 
 // ResponseCommand implements spec.ResponsePayload.
-func (NetworkConfigResponse) ResponseCommand() (clusterID, commandID uint32) {
+func (NetworkConfigResponse) ResponseCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
 	return ClusterID, CmdNetworkConfigResponse
 }
 
@@ -774,7 +775,7 @@ func (v ConnectNetworkResponse) Clone() ConnectNetworkResponse {
 }
 
 // ResponseCommand implements spec.ResponsePayload.
-func (ConnectNetworkResponse) ResponseCommand() (clusterID, commandID uint32) {
+func (ConnectNetworkResponse) ResponseCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
 	return ClusterID, CmdConnectNetworkResponse
 }
 

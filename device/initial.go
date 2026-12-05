@@ -13,6 +13,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 )
 
@@ -22,10 +23,10 @@ import (
 // refuses the device ([Type.RequiredInitial]).
 type InitialRequirement struct {
 	// Cluster and ClusterName name the cluster.
-	Cluster     uint32
+	Cluster     datatype.ClusterID
 	ClusterName string
 	// Attribute and AttributeName name the attribute.
-	Attribute     uint32
+	Attribute     datatype.AttributeID
 	AttributeName string
 	// Declare is the declaration that states it, as Go source:
 	// "<cluster>def.Declare{Initial: <cluster>def.Patch{<Attribute>: …}}".
@@ -229,7 +230,7 @@ func (d *Device) missingInitial() []InitialRequirement {
 // answersRead reports whether srv answers a read of attr outside a
 // request: MatterRead, and a fabric-scoped attribute of a
 // [contract.FabricScopedReader] counts as answered.
-func answersRead(srv contract.ClusterServer, def *spec.Cluster, attr uint32) bool {
+func answersRead(srv contract.ClusterServer, def *spec.Cluster, attr datatype.AttributeID) bool {
 	if _, scoped := srv.(contract.FabricScopedReader); scoped && def != nil {
 		if a := def.Attribute(attr); a != nil && a.Access.Fabric != "" {
 			// A fabric-scoped attribute answers a request only (the
@@ -244,7 +245,7 @@ func answersRead(srv contract.ClusterServer, def *spec.Cluster, attr uint32) boo
 
 // initialRequirement names attr of cluster id and the declaration that
 // states it.
-func initialRequirement(def *spec.Cluster, id, attr uint32) InitialRequirement {
+func initialRequirement(def *spec.Cluster, id datatype.ClusterID, attr datatype.AttributeID) InitialRequirement {
 	r := InitialRequirement{Cluster: id, Attribute: attr, ClusterName: fmt.Sprintf("cluster 0x%04X", id), AttributeName: fmt.Sprintf("0x%04X", attr)}
 	if def == nil {
 		r.Declare = "the cluster's declaration"

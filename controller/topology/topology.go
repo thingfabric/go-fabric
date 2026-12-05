@@ -6,6 +6,8 @@ package topology
 import (
 	"net/netip"
 	"time"
+
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // Kind is a node's kind — matterjs-server's TopologyNodeKind at 0bd06f22
@@ -98,7 +100,7 @@ type Node struct {
 	NetworkType NetworkType
 	// NodeID is the operational node id of a commissioned node; 0 for
 	// the others.
-	NodeID uint64
+	NodeID datatype.NodeID
 	Role   Role
 	// Available: the controller is connected to the node (commissioned
 	// nodes only).

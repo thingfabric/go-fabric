@@ -10,6 +10,7 @@ import (
 	acdef "thingfabric.dev/go-fabric/cluster/spec/accesscontrol"
 	gkmdef "thingfabric.dev/go-fabric/cluster/spec/groupkeymanagement"
 	ocdef "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -20,7 +21,8 @@ import (
 func TestDecodeByDefinitionSkipsHandWrittenServers(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {
-		cluster, cmd uint32
+		cluster datatype.ClusterID
+		cmd     datatype.CommandID
 	}{
 		{acdef.ClusterID, acdef.CmdReviewFabricRestrictions},
 		{ocdef.ClusterID, ocdef.CmdAttestationRequest},

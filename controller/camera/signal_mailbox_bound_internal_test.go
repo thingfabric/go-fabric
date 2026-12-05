@@ -14,6 +14,7 @@ import (
 
 	wpdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportprovider"
 	wrdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportrequestor"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // boundFixture is a service holding session 42 for conn-1, its ends
@@ -34,7 +35,7 @@ func newBoundFixture(t *testing.T) *boundFixture {
 
 // signal delivers one camera command for session 42.
 func (b *boundFixture) signal(sig Signal) {
-	sig.Session = wrdef.WebRTCSessionStruct{Id: 42, PeerNodeId: tNode, PeerEndpointId: tEndpoint}
+	sig.Session = wrdef.WebRTCSessionStruct{Id: 42, PeerNodeId: datatype.NodeID(tNode), PeerEndpointId: datatype.EndpointNumber(tEndpoint)}
 	b.x.s.onSignal(sig)
 }
 
@@ -95,7 +96,7 @@ func (b *boundFixture) overflowed(t *testing.T) {
 	if got := b.endSessions(); len(got) != 1 || got[0].Reason != endReasonUserHangup {
 		t.Fatalf("EndSessions = %+v, want one with UserHangup", got)
 	}
-	if _, ok := b.x.s.m.sessions.get(tNode, tEndpoint, 42); ok {
+	if _, ok := b.x.s.m.sessions.get(datatype.NodeID(tNode), datatype.EndpointNumber(tEndpoint), 42); ok {
 		t.Error("the registry still tracks the overflowed session")
 	}
 	b.x.s.mu.Lock()

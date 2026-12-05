@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	mpdef "thingfabric.dev/go-fabric/cluster/spec/mediaplayback"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -41,11 +42,11 @@ func TestAnOptionalCommandThePortLacksIsUnsupported(t *testing.T) {
 		t.Fatal(err)
 	}
 	srv := d.Server(mpdef.ClusterID)
-	l, ok := srv.(interface{ MatterAcceptedCommands() []uint32 })
+	l, ok := srv.(interface{ MatterAcceptedCommands() []datatype.CommandID })
 	if !ok {
 		t.Fatalf("MediaPlayback is %T, which lists no commands", srv)
 	}
-	if got := l.MatterAcceptedCommands(); !slices.Equal(got, []uint32{mpdef.CmdPlay, mpdef.CmdPause, mpdef.CmdStop}) {
+	if got := l.MatterAcceptedCommands(); !slices.Equal(got, []datatype.CommandID{mpdef.CmdPlay, mpdef.CmdPause, mpdef.CmdStop}) {
 		t.Errorf("AcceptedCommandList %v, want the three mandatory commands", got)
 	}
 	_, err = srv.MatterInvoke(context.Background(), mpdef.CmdNext, mpdef.NextRequest{})

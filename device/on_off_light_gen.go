@@ -11,13 +11,14 @@ import (
 	levelcontroldef "thingfabric.dev/go-fabric/cluster/spec/levelcontrol"
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
 	scenesmanagementdef "thingfabric.dev/go-fabric/cluster/spec/scenesmanagement"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
 
 // OnOffLight device type identity: 0x0100, revision 4.
 const (
-	OnOffLightID       schema.DeviceTypeID = 0x0100
-	OnOffLightRevision uint16              = 4
+	OnOffLightID       datatype.DeviceTypeID = 0x0100
+	OnOffLightRevision uint16                = 4
 )
 
 // OnOffLightType returns the OnOffLight device type, matter.js's packages/node/src/devices/on-off-light.ts;

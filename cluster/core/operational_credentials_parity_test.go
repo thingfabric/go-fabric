@@ -19,6 +19,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/core"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/secure/mattercert"
 	mstore "thingfabric.dev/go-fabric/store"
@@ -33,8 +34,8 @@ func newFabricForTest(seed byte) mstore.FabricRecord {
 	compID[0] = seed
 	return mstore.FabricRecord{
 		FabricIndex:   0, // auto-assign
-		FabricID:      uint64(seed)*1000 + 1,
-		NodeID:        uint64(seed)*1000 + 2,
+		FabricID:      datatype.FabricID(uint64(seed)*1000 + 1),
+		NodeID:        datatype.NodeID(uint64(seed)*1000 + 2),
 		RootPublicKey: makeP256Fixture(seed),
 		VendorID:      0xFFF1,
 		Label:         "test-fabric",
@@ -285,10 +286,10 @@ func TestParityFabricManager_OpcredsRemoveFabricHookFires(t *testing.T) {
 	ctx := context.Background()
 	s := newFakeStore()
 
-	var hookFabricIndex uint8
+	var hookFabricIndex datatype.FabricIndex
 	oc, err := core.NewOperationalCredentials(s, core.OpcredsConfig{
 		SupportedFabrics: 5,
-		OnFabricRemoved: func(_ context.Context, fi uint8) {
+		OnFabricRemoved: func(_ context.Context, fi datatype.FabricIndex) {
 			hookFabricIndex = fi
 		},
 	})
@@ -356,7 +357,7 @@ func TestParityOpcreds_FailSafeRequiredForAddNOC(t *testing.T) {
 	s := newFakeStore()
 	oc, err := core.NewOperationalCredentials(s, core.OpcredsConfig{
 		SupportedFabrics: 5,
-		FailSafe:         func() (uint8, bool) { return 0, false }, // FailSafe NOT armed
+		FailSafe:         func() (datatype.FabricIndex, bool) { return 0, false }, // FailSafe NOT armed
 	})
 	if err != nil {
 		t.Fatalf("NewOperationalCredentials: %v", err)
@@ -520,14 +521,14 @@ func TestParityOpcreds_AddNOCReservedAdminVendorIDIsInvalidCommand(t *testing.T)
 		s := newFakeStore()
 		oc, err := core.NewOperationalCredentials(s, core.OpcredsConfig{
 			SupportedFabrics: 5,
-			FailSafe:         func() (uint8, bool) { return 0, false }, // the VID guard precedes FailsafeRequired
+			FailSafe:         func() (datatype.FabricIndex, bool) { return 0, false }, // the VID guard precedes FailsafeRequired
 		})
 		if err != nil {
 			t.Fatalf("NewOperationalCredentials: %v", err)
 		}
 		resp, invokeErr := oc.MatterInvoke(context.Background(), 0x06, core.AddNOCRequest{
 			IPKValue:      make([]byte, 16),
-			AdminVendorID: vid,
+			AdminVendorID: datatype.VendorID(vid),
 		})
 		var sc statusCoder
 		if !errors.As(invokeErr, &sc) {
@@ -541,7 +542,7 @@ func TestParityOpcreds_AddNOCReservedAdminVendorIDIsInvalidCommand(t *testing.T)
 		oc, _ := opcredsWithFakeStore(t)
 		resp, invokeErr := oc.MatterInvoke(context.Background(), 0x06, core.AddNOCRequest{
 			IPKValue:      make([]byte, 16),
-			AdminVendorID: vid,
+			AdminVendorID: datatype.VendorID(vid),
 		})
 		if invokeErr != nil {
 			t.Fatalf("VID 0x%04X: AddNOC error %v, want the guard passed", vid, invokeErr)
@@ -579,7 +580,7 @@ func TestParityOpcreds_NonOperationalNOCNodeIDIsInvalidNodeOpID(t *testing.T) {
 			t.Fatalf("AddTrustedRootCertificate: %v", err)
 		}
 		pendingPub := issueCSRPendingPubKey(ctx, t, oc, false)
-		nocRaw := buildCoreSignedCertForPubKey(t, pendingPub, false, rootPriv, testDefaultFabricID, nodeID)
+		nocRaw := buildCoreSignedCertForPubKey(t, pendingPub, false, rootPriv, testDefaultFabricID, datatype.NodeID(nodeID))
 		resp, err := oc.MatterInvoke(ctx, 0x06, core.AddNOCRequest{
 			NOCValue:         nocRaw,
 			IPKValue:         make([]byte, 16),
@@ -628,12 +629,12 @@ func TestParityOpcreds_FailSafeOfAnotherFabricIsNotArmed(t *testing.T) {
 	for _, accessing := range []uint8{0, 1} {
 		oc, err := core.NewOperationalCredentials(newFakeStore(), core.OpcredsConfig{
 			SupportedFabrics: 5,
-			FailSafe:         func() (uint8, bool) { return 2, true }, // armed for fabric 2
+			FailSafe:         func() (datatype.FabricIndex, bool) { return 2, true }, // armed for fabric 2
 		})
 		if err != nil {
 			t.Fatalf("NewOperationalCredentials: %v", err)
 		}
-		ctx := im.WithFabricFilter(context.Background(), false, accessing)
+		ctx := im.WithFabricFilter(context.Background(), false, datatype.FabricIndex(accessing))
 		for name, call := range map[string]func() error{
 			"CSRRequest": func() error {
 				_, err := oc.MatterInvoke(sessionChallengeCtx(ctx), 0x04, core.CSRRequest{CSRNonce: make([]byte, 32)})
@@ -664,7 +665,7 @@ func TestParityOpcreds_FailSafeOfAnotherFabricIsNotArmed(t *testing.T) {
 // MissingCsr (:337-345, the certification work-around).
 func TestParityOpcreds_UpdateNOCFailSafeFabricAndRoot(t *testing.T) {
 	t.Parallel()
-	setup := func(t *testing.T) (*core.OperationalCredentials, context.Context, *uint8, *ecdsa.PrivateKey) {
+	setup := func(t *testing.T) (*core.OperationalCredentials, context.Context, *datatype.FabricIndex, *ecdsa.PrivateKey) {
 		t.Helper()
 		ctx := context.Background()
 		oc, err := core.NewOperationalCredentials(newFakeStore(), core.OpcredsConfig{SupportedFabrics: 5, FailSafe: armedFailSafe(0)})
@@ -673,7 +674,7 @@ func TestParityOpcreds_UpdateNOCFailSafeFabricAndRoot(t *testing.T) {
 		}
 		_, rootPriv, fabricIndex := commissionTestFabric(ctx, t, oc)
 		armed := fabricIndex
-		oc.SetFailSafe(func() (uint8, bool) { return armed, true })
+		oc.SetFailSafe(func() (datatype.FabricIndex, bool) { return armed, true })
 		commitForTest(t, oc)
 		oc.ClearPendingState() // a fresh fail-safe window
 		fabCtx := im.WithFabricFilter(ctx, true, fabricIndex)
@@ -724,12 +725,12 @@ func TestParityFabricLeave_OpcredsLeavingHookRunsBeforeTheRowsGo(t *testing.T) {
 	var heldAtLeaving bool
 	oc, err := core.NewOperationalCredentials(s, core.OpcredsConfig{
 		SupportedFabrics: 5,
-		OnFabricLeaving: func(ctx context.Context, fi uint8) {
+		OnFabricLeaving: func(ctx context.Context, fi datatype.FabricIndex) {
 			_, gerr := s.GetFabric(ctx, fi)
 			heldAtLeaving = gerr == nil
 			order = append(order, "leaving")
 		},
-		OnFabricRemoved: func(_ context.Context, _ uint8) { order = append(order, "removed") },
+		OnFabricRemoved: func(_ context.Context, _ datatype.FabricIndex) { order = append(order, "removed") },
 	})
 	if err != nil {
 		t.Fatalf("NewOperationalCredentials: %v", err)
@@ -995,13 +996,13 @@ func withCATs(t *testing.T, noc []byte, cats []uint32) []byte {
 func TestParityOpcreds_UpdateNOCChecksInMatterJSOrder(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	const nonOperational = uint64(0xFFFF_FFFF_FFFF_FFFF)
+	const nonOperational = datatype.NodeID(0xFFFF_FFFF_FFFF_FFFF)
 	for _, c := range []struct {
 		name     string
-		otherKey bool   // the NOC certifies a key other than the CSR's
-		ownRoot  bool   // the fabric's root signs it
-		fabricID uint64 // its subject's fabric id
-		nodeID   uint64 // its subject's node id
+		otherKey bool              // the NOC certifies a key other than the CSR's
+		ownRoot  bool              // the fabric's root signs it
+		fabricID datatype.FabricID // its subject's fabric id
+		nodeID   datatype.NodeID   // its subject's node id
 		cats     []uint32
 		want     uint8
 	}{

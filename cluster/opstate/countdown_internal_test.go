@@ -10,6 +10,7 @@ import (
 
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // TestCountdownTimeIsReportedAsAQuieterAttribute: the value is read back
@@ -30,7 +31,7 @@ func TestCountdownTimeIsReportedAsAQuieterAttribute(t *testing.T) {
 	}
 	clk := clocktest.New(time.Unix(5000, 0))
 	srv.quiet.Clock = clk
-	var reports [][]uint32
+	var reports [][]datatype.AttributeID
 	srv.OnAttributeReport(func(change contract.Change) { ids := change.Attributes; reports = append(reports, ids) })
 	set := func(v *uint32) {
 		t.Helper()
@@ -41,7 +42,7 @@ func TestCountdownTimeIsReportedAsAQuieterAttribute(t *testing.T) {
 	u := func(v uint32) *uint32 { return &v }
 
 	set(u(600)) // null → 600: at once
-	if len(reports) != 1 || !slices.Equal(reports[0], []uint32{AttrCountdownTime}) {
+	if len(reports) != 1 || !slices.Equal(reports[0], []datatype.AttributeID{AttrCountdownTime}) {
 		t.Fatalf("reports %v, want CountdownTime once", reports)
 	}
 	version := srv.MatterDataVersion()

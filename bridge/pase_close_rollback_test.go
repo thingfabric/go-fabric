@@ -16,6 +16,7 @@ import (
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/secure/channel"
@@ -52,9 +53,9 @@ type rollbackRig struct {
 func newRollbackRig(t *testing.T, adopt bool) *rollbackRig {
 	t.Helper()
 	const (
-		bridgeNodeID uint64 = 0x0B0B
-		peerNodeID   uint64 = 0x1234
-		fabric       uint8  = 1
+		bridgeNodeID datatype.NodeID      = 0x0B0B
+		peerNodeID   datatype.NodeID      = 0x1234
+		fabric       datatype.FabricIndex = 1
 	)
 	r := &rollbackRig{pasePeerSession: 0x0177, casePeerSession: 0x0191, exchange: 0x6000}
 	clk := clocktest.New(time.Unix(1_700_000_000, 0))
@@ -62,7 +63,7 @@ func newRollbackRig(t *testing.T, adopt bool) *rollbackRig {
 	b := startOnLogged(t, nw, wbEmptySnapshotter, mdns.NewNoop(), Config{Listen: "127.0.0.1:0", Clock: clk},
 		slog.New(slog.DiscardHandler), nil)
 	r.b = b
-	b.AttachACLLister(caseAdministerACL{fabric: fabric, subject: peerNodeID})
+	b.AttachACLLister(caseAdministerACL{fabric: fabric, subject: uint64(peerNodeID)})
 	gc, err := core.NewGeneralCommissioning(core.GeneralCommissioningConfig{
 		LocationCapability: core.RegulatoryIndoor, FailSafeMaxSeconds: 600, Clock: clk,
 	})
@@ -90,12 +91,12 @@ func newRollbackRig(t *testing.T, adopt bool) *rollbackRig {
 			return e.Session, true
 		}
 		return nil, false
-	}).WithFabricResolver(func(id uint16) (uint8, bool) {
+	}).WithFabricResolver(func(id uint16) (datatype.FabricIndex, bool) {
 		if e, ok := r.open(id); ok {
 			return e.FabricIndex(), true
 		}
 		return 0, false
-	}).WithSubjectResolver(func(id uint16) (uint64, []uint32, bool) {
+	}).WithSubjectResolver(func(id uint16) (datatype.NodeID, []uint32, bool) {
 		if e, ok := r.open(id); ok && e.Session != nil {
 			return e.Session.PeerNodeID(), e.Session.PeerCATs(), true
 		}

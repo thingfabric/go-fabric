@@ -10,6 +10,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/light"
 	ccdef "thingfabric.dev/go-fabric/cluster/spec/colorcontrol"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // countingScenes is an onoff.Scenes that counts the invalidations.
@@ -24,8 +25,8 @@ func (c *countingScenes) MakeAllFabricSceneInfoEntriesInvalid() {
 	c.mu.Unlock()
 }
 
-func (c *countingScenes) StoreGlobalScene(context.Context, uint8)  {}
-func (c *countingScenes) RecallGlobalScene(context.Context, uint8) {}
+func (c *countingScenes) StoreGlobalScene(context.Context, datatype.FabricIndex)  {}
+func (c *countingScenes) RecallGlobalScene(context.Context, datatype.FabricIndex) {}
 
 func (c *countingScenes) count() int {
 	c.mu.Lock()
@@ -43,14 +44,14 @@ func (c *countingScenes) count() int {
 // :732, :779, :1079, :1145 at db021da0 (W3-club1-03).
 func TestParityMatterJS_ColorControlInvalidatesScenes(t *testing.T) {
 	t.Parallel()
-	invalidating := map[uint32]any{
+	invalidating := map[datatype.CommandID]any{
 		ccdef.CmdMoveToSaturation:               ccdef.MoveToSaturationRequest{Saturation: 9},
 		ccdef.CmdMoveToHueAndSaturation:         ccdef.MoveToHueAndSaturationRequest{Hue: 9, Saturation: 9},
 		ccdef.CmdMoveToColor:                    ccdef.MoveToColorRequest{ColorX: 9, ColorY: 9},
 		ccdef.CmdEnhancedMoveToHueAndSaturation: ccdef.EnhancedMoveToHueAndSaturationRequest{EnhancedHue: 9, Saturation: 9},
 		ccdef.CmdColorLoopSet:                   ccdef.ColorLoopSetRequest{UpdateFlags: ccdef.UpdateFlagsUpdateTime, Time: 5},
 	}
-	other := map[uint32]any{
+	other := map[datatype.CommandID]any{
 		ccdef.CmdMoveToHue:              ccdef.MoveToHueRequest{Hue: 9},
 		ccdef.CmdEnhancedMoveToHue:      ccdef.EnhancedMoveToHueRequest{EnhancedHue: 9},
 		ccdef.CmdMoveToColorTemperature: ccdef.MoveToColorTemperatureRequest{ColorTemperatureMireds: 300},

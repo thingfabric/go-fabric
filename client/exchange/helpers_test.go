@@ -171,7 +171,7 @@ func (p *peer) reply(xid, protocol uint16, opcode uint8, needsAck bool, ack *uin
 }
 
 func (p *peer) replyWith(counter uint32, xid, protocol uint16, opcode uint8, needsAck bool, ack *uint32, payload []byte) uint32 {
-	hdr := message.Header{MessageCounter: counter, DestSize: message.DestNodeID, DestNodeID: p.s.NodeID()}
+	hdr := message.Header{MessageCounter: counter, DestSize: message.DestNodeID, DestNodeID: uint64(p.s.NodeID())}
 	proto := message.ProtocolHeader{NeedsAck: needsAck, Opcode: opcode, ExchangeID: xid, ProtocolID: protocol}
 	if ack != nil {
 		proto.HasAck, proto.AckCounter = true, *ack

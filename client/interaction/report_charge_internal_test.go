@@ -7,6 +7,7 @@ import (
 	"runtime"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -51,7 +52,7 @@ func entriesReport(t *testing.T, n int, status bool) []byte {
 	t.Helper()
 	reports := make([]im.AttributeReport, n)
 	for i := range reports {
-		p := im.ConcreteAttributePath{Endpoint: uint16(i), Cluster: 6, Attribute: uint32(i), HasEndpoint: true, HasCluster: true, HasAttribute: true} //nolint:gosec // a small test count
+		p := im.ConcreteAttributePath{Endpoint: datatype.EndpointNumber(i), Cluster: 6, Attribute: datatype.AttributeID(i), HasEndpoint: true, HasCluster: true, HasAttribute: true} //nolint:gosec // a small test count
 		if status {
 			reports[i] = im.AttributeReport{Path: p, IsStatus: true, Status: im.StatusIB{Status: im.StatusUnsupportedAttribute}}
 		} else {
@@ -73,7 +74,7 @@ func invokeStatuses(t *testing.T, n int) []byte {
 	entries := make([]im.InvokeResponseEntry, n)
 	for i := range entries {
 		entries[i] = im.InvokeResponseEntry{
-			Path:     im.ConcreteCommandPath{Endpoint: uint16(i), Cluster: 6, Command: 1, HasEndpoint: true, HasCluster: true, HasCommand: true}, //nolint:gosec // a small test count
+			Path:     im.ConcreteCommandPath{Endpoint: datatype.EndpointNumber(i), Cluster: 6, Command: 1, HasEndpoint: true, HasCluster: true, HasCommand: true}, //nolint:gosec // a small test count
 			IsStatus: true, Status: im.StatusIB{Status: im.StatusSuccess},
 			CommandRef: uint16(i), HasCommandRef: true, //nolint:gosec // a small test count
 		}
@@ -196,7 +197,7 @@ func TestReportChargeOfScalarAttributes(t *testing.T) {
 	reports := make([]im.AttributeReport, attrs)
 	for i := range reports {
 		reports[i] = im.AttributeReport{
-			Path:        im.ConcreteAttributePath{Endpoint: uint16(i), Cluster: 6, HasEndpoint: true, HasCluster: true, HasAttribute: true}, //nolint:gosec // a small test count
+			Path:        im.ConcreteAttributePath{Endpoint: datatype.EndpointNumber(i), Cluster: 6, HasEndpoint: true, HasCluster: true, HasAttribute: true}, //nolint:gosec // a small test count
 			DataVersion: 0x12345678,
 		}
 	}

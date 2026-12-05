@@ -13,6 +13,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/onoff"
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -32,7 +33,7 @@ func TestScenesManagementGlobalSceneWithOnOff(t *testing.T) {
 	sm, err := core.NewScenesManagement(core.ScenesConfig{
 		State:       st,
 		Siblings:    func() []contract.ClusterServer { return []contract.ClusterServer{light} },
-		ListFabrics: func(context.Context) ([]uint8, error) { return []uint8{1}, nil },
+		ListFabrics: func(context.Context) ([]datatype.FabricIndex, error) { return []datatype.FabricIndex{1}, nil },
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -42,7 +43,7 @@ func TestScenesManagementGlobalSceneWithOnOff(t *testing.T) {
 		t.Fatal(err)
 	}
 	ctx := im.WithFabricFilter(context.Background(), true, 1)
-	invokeOnOff := func(cmd uint32, fields any) {
+	invokeOnOff := func(cmd datatype.CommandID, fields any) {
 		t.Helper()
 		if _, err := light.MatterInvoke(ctx, cmd, fields); err != nil {
 			t.Fatalf("OnOff command 0x%02X: %v", cmd, err)

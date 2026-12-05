@@ -17,13 +17,14 @@ import (
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
 	targetnavigatordef "thingfabric.dev/go-fabric/cluster/spec/targetnavigator"
 	wakeonlandef "thingfabric.dev/go-fabric/cluster/spec/wakeonlan"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
 
 // BasicVideoPlayer device type identity: 0x0028, revision 2.
 const (
-	BasicVideoPlayerID       schema.DeviceTypeID = 0x0028
-	BasicVideoPlayerRevision uint16              = 2
+	BasicVideoPlayerID       datatype.DeviceTypeID = 0x0028
+	BasicVideoPlayerRevision uint16                = 2
 )
 
 // BasicVideoPlayerType returns the BasicVideoPlayer device type, matter.js's packages/node/src/devices/basic-video-player.ts;

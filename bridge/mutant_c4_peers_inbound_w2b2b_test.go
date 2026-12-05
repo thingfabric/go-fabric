@@ -17,6 +17,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/bdx"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/groups"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
@@ -32,7 +33,7 @@ type countingProviderW2B2b struct {
 	calls int
 }
 
-func (p *countingProviderW2B2b) provide(context.Context, uint8, uint64) (*CaseInitiation, error) {
+func (p *countingProviderW2B2b) provide(context.Context, datatype.FabricIndex, datatype.NodeID) (*CaseInitiation, error) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	p.calls++
@@ -48,7 +49,7 @@ func (p *countingProviderW2B2b) count() int {
 // resolverW2B2b resolves nothing.
 type resolverW2B2b struct{}
 
-func (resolverW2B2b) ResolveOperational(context.Context, [8]byte, uint64) ([]*net.UDPAddr, error) {
+func (resolverW2B2b) ResolveOperational(context.Context, [8]byte, datatype.NodeID) ([]*net.UDPAddr, error) {
 	return nil, nil
 }
 
@@ -104,7 +105,7 @@ type blockingRegistryW2B2b struct {
 	sid   uint16
 }
 
-func (r *blockingRegistryW2B2b) SessionIDsForPeer(uint8, uint64) []uint16 {
+func (r *blockingRegistryW2B2b) SessionIDsForPeer(datatype.FabricIndex, datatype.NodeID) []uint16 {
 	r.block.add(r.k)
 	return []uint16{r.sid}
 }
@@ -202,10 +203,10 @@ func (p groupPortW2B2b) Decode(context.Context, []byte) (*groups.Message, error)
 func (groupPortW2B2b) Memberships(context.Context) ([]groups.Membership, error) {
 	return nil, nil
 }
-func (groupPortW2B2b) OnMembershipChanged(func())                  {}
-func (groupPortW2B2b) OnGroupTableChanged(func(uint8))             {}
-func (groupPortW2B2b) ForgetFabric(uint8)                          {}
-func (groupPortW2B2b) ReportGroupMessage(groups.GroupMessageEvent) {}
+func (groupPortW2B2b) OnMembershipChanged(func())                     {}
+func (groupPortW2B2b) OnGroupTableChanged(func(datatype.FabricIndex)) {}
+func (groupPortW2B2b) ForgetFabric(datatype.FabricIndex)              {}
+func (groupPortW2B2b) ReportGroupMessage(groups.GroupMessageEvent)    {}
 
 // TestGroupMessageFromANonInitiatorIsDroppedW2B2b: a group message whose
 // protocol header does not mark the initiator is dropped before its body

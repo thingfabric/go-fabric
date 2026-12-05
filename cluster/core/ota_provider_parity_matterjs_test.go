@@ -15,6 +15,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	provdef "thingfabric.dev/go-fabric/cluster/spec/otasoftwareupdateprovider"
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // TestParityMatterJS_OTAProviderDefinition: the server serves the generated
@@ -34,13 +35,13 @@ func TestParityMatterJS_OTAProviderDefinition(t *testing.T) {
 	if v, ok := f.p.MatterRead(cluster.AttrGlobalClusterRevision); !ok || v != uint16(1) {
 		t.Fatalf("ClusterRevision %v %v", v, ok)
 	}
-	if got := f.p.MatterAcceptedCommands(); !slices.Equal(got, []uint32{0x00, 0x02, 0x04}) {
+	if got := f.p.MatterAcceptedCommands(); !slices.Equal(got, []datatype.CommandID{0x00, 0x02, 0x04}) {
 		t.Errorf("AcceptedCommandList %v", got)
 	}
-	if got := f.p.MatterGeneratedCommands(); !slices.Equal(got, []uint32{0x01, 0x03}) {
+	if got := f.p.MatterGeneratedCommands(); !slices.Equal(got, []datatype.CommandID{0x01, 0x03}) {
 		t.Errorf("GeneratedCommandList %v", got)
 	}
-	for _, cmd := range []uint32{provdef.CmdQueryImage, provdef.CmdApplyUpdateRequest, provdef.CmdNotifyUpdateApplied} {
+	for _, cmd := range []datatype.CommandID{provdef.CmdQueryImage, provdef.CmdApplyUpdateRequest, provdef.CmdNotifyUpdateApplied} {
 		c := provdef.Definition.Command(cmd, spec.Request)
 		if c == nil || c.Access.WritePrivilege() != spec.PrivilegeOperate {
 			t.Errorf("command 0x%02X access %+v, want Operate", cmd, c)
@@ -355,7 +356,7 @@ func TestParityMatterJS_OTAProviderAdmission(t *testing.T) {
 					}
 					stop()
 				} else {
-					_ = f.bdx.DisablePeerForScope(bdx.Peer{FabricIndex: otaTestFabric, NodeID: otaTestPeerNode}, otaScope, true)
+					_ = f.bdx.DisablePeerForScope(bdx.Peer{FabricIndex: datatype.FabricIndex(otaTestFabric), NodeID: datatype.NodeID(otaTestPeerNode)}, otaScope, true)
 					<-done
 				}
 			}

@@ -17,36 +17,37 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
 // Cluster identity.
 const (
-	ClusterID uint32 = 0x0105
-	Name             = "ClosureDimension"
-	Revision  uint16 = 1
+	ClusterID datatype.ClusterID = 0x0105
+	Name                         = "ClosureDimension"
+	Revision  uint16             = 1
 )
 
 // Attribute ids.
 const (
-	AttrCurrentState         uint32 = 0x0000 // DimensionStateStruct, M, R V, X Q
-	AttrTargetState          uint32 = 0x0001 // DimensionStateStruct, M, R V, X
-	AttrResolution           uint32 = 0x0002 // percent100ths, PS, R V, F
-	AttrStepValue            uint32 = 0x0003 // percent100ths, PS, R V, F
-	AttrUnit                 uint32 = 0x0004 // ClosureUnitEnum, UT, R V, F
-	AttrUnitRange            uint32 = 0x0005 // UnitRangeStruct, UT, R V, X
-	AttrLimitRange           uint32 = 0x0006 // RangePercent100thsStruct, LM, R V
-	AttrTranslationDirection uint32 = 0x0007 // TranslationDirectionEnum, TR, R V, F
-	AttrRotationAxis         uint32 = 0x0008 // RotationAxisEnum, RO, R V, F
-	AttrOverflow             uint32 = 0x0009 // OverflowEnum, RO, R V, F
-	AttrModulationType       uint32 = 0x000A // ModulationTypeEnum, MD, R V, F
-	AttrLatchControlModes    uint32 = 0x000B // LatchControlModesBitmap, LT, R V, F
+	AttrCurrentState         datatype.AttributeID = 0x0000 // DimensionStateStruct, M, R V, X Q
+	AttrTargetState          datatype.AttributeID = 0x0001 // DimensionStateStruct, M, R V, X
+	AttrResolution           datatype.AttributeID = 0x0002 // percent100ths, PS, R V, F
+	AttrStepValue            datatype.AttributeID = 0x0003 // percent100ths, PS, R V, F
+	AttrUnit                 datatype.AttributeID = 0x0004 // ClosureUnitEnum, UT, R V, F
+	AttrUnitRange            datatype.AttributeID = 0x0005 // UnitRangeStruct, UT, R V, X
+	AttrLimitRange           datatype.AttributeID = 0x0006 // RangePercent100thsStruct, LM, R V
+	AttrTranslationDirection datatype.AttributeID = 0x0007 // TranslationDirectionEnum, TR, R V, F
+	AttrRotationAxis         datatype.AttributeID = 0x0008 // RotationAxisEnum, RO, R V, F
+	AttrOverflow             datatype.AttributeID = 0x0009 // OverflowEnum, RO, R V, F
+	AttrModulationType       datatype.AttributeID = 0x000A // ModulationTypeEnum, MD, R V, F
+	AttrLatchControlModes    datatype.AttributeID = 0x000B // LatchControlModesBitmap, LT, R V, F
 )
 
 // Command ids.
 const (
-	CmdSetTarget uint32 = 0x00 // request → status, timed, M
-	CmdStep      uint32 = 0x01 // request → status, timed, PS
+	CmdSetTarget datatype.CommandID = 0x00 // request → status, timed, M
+	CmdStep      datatype.CommandID = 0x01 // request → status, timed, PS
 )
 
 // Feature is a ClosureDimension FeatureMap bit.

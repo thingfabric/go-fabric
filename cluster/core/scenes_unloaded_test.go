@@ -15,6 +15,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // sceneStore is a scene table store whose load can be made to fail.
@@ -59,8 +60,8 @@ func persistedScenes(t *testing.T, store *sceneStore, light *sceneOnOff) (*core.
 	s, err := core.NewScenesManagement(core.ScenesConfig{
 		State:       st,
 		Siblings:    func() []contract.ClusterServer { return []contract.ClusterServer{light} },
-		GroupKnown:  func(context.Context, uint8, uint16) bool { return true },
-		ListFabrics: func(context.Context) ([]uint8, error) { return []uint8{1}, nil },
+		GroupKnown:  func(context.Context, datatype.FabricIndex, datatype.GroupID) bool { return true },
+		ListFabrics: func(context.Context) ([]datatype.FabricIndex, error) { return []datatype.FabricIndex{1}, nil },
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -69,7 +70,7 @@ func persistedScenes(t *testing.T, store *sceneStore, light *sceneOnOff) (*core.
 }
 
 // globalScenes counts fabric's global scene entries (group 0, scene 0).
-func globalScenes(table []core.SceneEntry, fabric uint8) int {
+func globalScenes(table []core.SceneEntry, fabric datatype.FabricIndex) int {
 	n := 0
 	for _, e := range table {
 		if e.FabricIndex == fabric && e.GroupID == 0 && e.SceneID == 0 {
@@ -164,7 +165,7 @@ func TestScenesLoadedTableIsValidated(t *testing.T) {
 	b.WriteString(`]`)
 	store := &sceneStore{data: []byte(b.String())}
 	s, st := persistedScenes(t, store, &sceneOnOff{})
-	if got := s.MatterHeldFabrics(); !slices.Equal(got, []uint8{3, 4, 5}) {
+	if got := s.MatterHeldFabrics(); !slices.Equal(got, []datatype.FabricIndex{3, 4, 5}) {
 		t.Errorf("MatterHeldFabrics before any dispatch %v, want [3 4 5]", got)
 	}
 	table := core.SceneTable(st)

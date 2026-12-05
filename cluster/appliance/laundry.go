@@ -14,6 +14,7 @@ import (
 	lwc "thingfabric.dev/go-fabric/cluster/spec/laundrywashercontrols"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -135,7 +136,7 @@ func NewLaundryWasherControls(cfg WasherConfig) (*WasherServer, error) {
 		return nil, fmt.Errorf("laundrywashercontrols: %w", err)
 	}
 	s.Elements, s.srv, s.SelfHeld = srv.Elements, srv, specserver.NewSelfHeld(srv)
-	values := map[uint32]any{}
+	values := map[datatype.AttributeID]any{}
 	if s.HasFeature("SPIN") {
 		values[lwc.AttrSpinSpeeds] = slices.Clone(s.speeds)
 		values[lwc.AttrSpinSpeedCurrent] = nullable(cfg.SpinSpeedCurrent)
@@ -185,7 +186,7 @@ func (s *WasherServer) checkRinses(r NumberOfRinses) error {
 // definition's checks (specserver.Sink).
 type washerRules struct{ s *WasherServer }
 
-func (w washerRules) MatterWriteAttribute(_ context.Context, attrID uint32, value any) error {
+func (w washerRules) MatterWriteAttribute(_ context.Context, attrID datatype.AttributeID, value any) error {
 	switch attrID {
 	case lwc.AttrSpinSpeedCurrent:
 		var spin *uint8
@@ -201,7 +202,7 @@ func (w washerRules) MatterWriteAttribute(_ context.Context, attrID uint32, valu
 }
 
 // MatterDataVersion implements [contract.ClusterDataVersion].
-func (s *WasherServer) MatterDataVersion() uint32 { return s.srv.MatterDataVersion() }
+func (s *WasherServer) MatterDataVersion() datatype.DataVersion { return s.srv.MatterDataVersion() }
 
 // OnAttributeChange implements [contract.AttributeChangeNotifier].
 func (s *WasherServer) OnAttributeChange(cb func(change contract.Change)) (unsubscribe func()) {
@@ -209,12 +210,14 @@ func (s *WasherServer) OnAttributeChange(cb func(change contract.Change)) (unsub
 }
 
 // MatterRead resolves an attribute.
-func (s *WasherServer) MatterRead(attrID uint32) (any, bool) { return s.srv.MatterRead(attrID) }
+func (s *WasherServer) MatterRead(attrID datatype.AttributeID) (any, bool) {
+	return s.srv.MatterRead(attrID)
+}
 
 // MatterWrite applies a controller's SpinSpeedCurrent or NumberOfRinses
 // write: the definition's checks, then chip's, then the listener hears of
 // a change (LaundryWasherControlsCluster.cpp:49-67, :83-113).
-func (s *WasherServer) MatterWrite(ctx context.Context, attrID uint32, value any) error {
+func (s *WasherServer) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) error {
 	_, err := s.MatterWriteChanged(ctx, attrID, value)
 	return err
 }
@@ -222,7 +225,7 @@ func (s *WasherServer) MatterWrite(ctx context.Context, attrID uint32, value any
 // MatterWriteChanged implements [contract.ChangeReportingWriter]: the
 // write of [WasherServer.MatterWrite] with the generated server's verdict,
 // which also decides whether the listener hears of it.
-func (s *WasherServer) MatterWriteChanged(ctx context.Context, attrID uint32, value any) (bool, error) {
+func (s *WasherServer) MatterWriteChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
 	changed, err := s.srv.MatterWriteChanged(ctx, attrID, value)
 	if err != nil || !changed || s.listener == nil {
 		return changed, err
@@ -237,7 +240,7 @@ func (s *WasherServer) MatterWriteChanged(ctx context.Context, attrID uint32, va
 }
 
 // MatterInvoke answers every command: the cluster has none.
-func (s *WasherServer) MatterInvoke(ctx context.Context, cmdID uint32, fields any) (any, error) {
+func (s *WasherServer) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, fields any) (any, error) {
 	return specserver.InvokeHeld(ctx, &s.SelfHeld, cmdID, fields)
 }
 
@@ -295,7 +298,7 @@ func NewLaundryDryerControls(cfg DryerConfig) (*DryerServer, error) {
 	if cfg.SelectedDrynessLevel != nil {
 		level = *cfg.SelectedDrynessLevel
 	}
-	if err := srv.SetAttributes(map[uint32]any{
+	if err := srv.SetAttributes(map[datatype.AttributeID]any{
 		ldc.AttrSupportedDrynessLevels: uintList[DrynessLevel](slices.Clone(s.levels)),
 		ldc.AttrSelectedDrynessLevel:   level,
 	}); err != nil {
@@ -320,7 +323,7 @@ func (s *DryerServer) checkLevel(level *DrynessLevel) error {
 // dryerRules holds a controller's write to chip's rule (specserver.Sink).
 type dryerRules struct{ s *DryerServer }
 
-func (d dryerRules) MatterWriteAttribute(_ context.Context, _ uint32, value any) error {
+func (d dryerRules) MatterWriteAttribute(_ context.Context, _ datatype.AttributeID, value any) error {
 	var level *DrynessLevel
 	if n, ok := value.(uint8); ok {
 		l := DrynessLevel(n)
@@ -330,7 +333,7 @@ func (d dryerRules) MatterWriteAttribute(_ context.Context, _ uint32, value any)
 }
 
 // MatterDataVersion implements [contract.ClusterDataVersion].
-func (s *DryerServer) MatterDataVersion() uint32 { return s.srv.MatterDataVersion() }
+func (s *DryerServer) MatterDataVersion() datatype.DataVersion { return s.srv.MatterDataVersion() }
 
 // OnAttributeChange implements [contract.AttributeChangeNotifier].
 func (s *DryerServer) OnAttributeChange(cb func(change contract.Change)) (unsubscribe func()) {
@@ -338,12 +341,14 @@ func (s *DryerServer) OnAttributeChange(cb func(change contract.Change)) (unsubs
 }
 
 // MatterRead resolves an attribute.
-func (s *DryerServer) MatterRead(attrID uint32) (any, bool) { return s.srv.MatterRead(attrID) }
+func (s *DryerServer) MatterRead(attrID datatype.AttributeID) (any, bool) {
+	return s.srv.MatterRead(attrID)
+}
 
 // MatterWrite applies a controller's SelectedDrynessLevel write: the
 // definition's checks, then chip's, then the listener hears of a change
 // (LaundryDryerControlsCluster.cpp:115-128).
-func (s *DryerServer) MatterWrite(ctx context.Context, attrID uint32, value any) error {
+func (s *DryerServer) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) error {
 	_, err := s.MatterWriteChanged(ctx, attrID, value)
 	return err
 }
@@ -351,7 +356,7 @@ func (s *DryerServer) MatterWrite(ctx context.Context, attrID uint32, value any)
 // MatterWriteChanged implements [contract.ChangeReportingWriter]: the
 // write of [DryerServer.MatterWrite] with the generated server's verdict,
 // which also decides whether the listener hears of it.
-func (s *DryerServer) MatterWriteChanged(ctx context.Context, attrID uint32, value any) (bool, error) {
+func (s *DryerServer) MatterWriteChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
 	changed, err := s.srv.MatterWriteChanged(ctx, attrID, value)
 	if err == nil && changed && s.listener != nil {
 		s.listener.SelectedDrynessLevelChanged(s.SelectedDrynessLevel())
@@ -360,7 +365,7 @@ func (s *DryerServer) MatterWriteChanged(ctx context.Context, attrID uint32, val
 }
 
 // MatterInvoke answers every command: the cluster has none.
-func (s *DryerServer) MatterInvoke(ctx context.Context, cmdID uint32, fields any) (any, error) {
+func (s *DryerServer) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, fields any) (any, error) {
 	return specserver.InvokeHeld(ctx, &s.SelfHeld, cmdID, fields)
 }
 

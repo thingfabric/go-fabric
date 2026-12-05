@@ -32,6 +32,7 @@ import (
 	def "thingfabric.dev/go-fabric/cluster/spec/ambientcontextsensing"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -41,7 +42,7 @@ const allFeatures = sensing.FeatureHumanActivity | sensing.FeatureObjectCounting
 
 // tag is a standard semantic tag (no manufacturer code).
 func tag(ns sensing.Namespace, t uint8) sensing.SemanticTag {
-	return sensing.SemanticTag{MfgCode: spec.NullOf[uint16](), NamespaceId: ns, Tag: t}
+	return sensing.SemanticTag{MfgCode: spec.NullOf[datatype.VendorID](), NamespaceId: ns, Tag: t}
 }
 
 // The namespace tags the cases use (ambient-context-sensing-namespace.h).
@@ -84,7 +85,7 @@ func newACS(t *testing.T, cfg sensing.AmbientContextConfig) *sensing.AmbientCont
 
 func read[T any](t *testing.T, c *sensing.AmbientContext, id uint32) T {
 	t.Helper()
-	v, ok := c.MatterRead(id)
+	v, ok := c.MatterRead(datatype.AttributeID(id))
 	if !ok {
 		t.Fatalf("attribute 0x%04X not read", id)
 	}
@@ -120,10 +121,10 @@ type recorded struct {
 	data any
 }
 
-func (e *events) MatterEmitEvent(_ uint16, _, id uint32, data any, _ contract.EventPriority) {
+func (e *events) MatterEmitEvent(_ datatype.EndpointNumber, _ datatype.ClusterID, id datatype.EventID, data any, _ contract.EventPriority) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
-	e.list = append(e.list, recorded{id, data})
+	e.list = append(e.list, recorded{uint32(id), data})
 }
 
 func (e *events) all() []recorded {
@@ -135,44 +136,44 @@ func (e *events) all() []recorded {
 // TestAttributes ports :241-323.
 func TestAttributes(t *testing.T) {
 	c := newACS(t, sensing.AmbientContextConfig{Features: allFeatures, Clock: newFake()})
-	if got := read[uint16](t, c, spec.AttrClusterRevision); got != def.Revision {
+	if got := read[uint16](t, c, uint32(spec.AttrClusterRevision)); got != def.Revision {
 		t.Errorf("ClusterRevision %d", got)
 	}
-	if got := read[uint32](t, c, spec.AttrFeatureMap); got != uint32(allFeatures) {
+	if got := read[uint32](t, c, uint32(spec.AttrFeatureMap)); got != uint32(allFeatures) {
 		t.Errorf("FeatureMap 0x%X", got)
 	}
-	for _, id := range []uint32{def.AttrHumanActivityDetected, def.AttrObjectIdentified, def.AttrAudioContextDetected, def.AttrObjectCountThresholdReached} {
-		if read[bool](t, c, id) {
+	for _, id := range []datatype.AttributeID{def.AttrHumanActivityDetected, def.AttrObjectIdentified, def.AttrAudioContextDetected, def.AttrObjectCountThresholdReached} {
+		if read[bool](t, c, uint32(id)) {
 			t.Errorf("0x%04X detected at start", id)
 		}
 	}
 	want := []uint32{
-		def.AttrHumanActivityDetected, def.AttrObjectIdentified, def.AttrAudioContextDetected, def.AttrAmbientContextType,
-		def.AttrAmbientContextTypeSupported, def.AttrObjectCountThresholdReached, def.AttrObjectCountConfig,
-		def.AttrSimultaneousDetectionLimit, def.AttrHoldTime, def.AttrHoldTimeLimits, def.AttrPredictedActivity,
+		uint32(def.AttrHumanActivityDetected), uint32(def.AttrObjectIdentified), uint32(def.AttrAudioContextDetected), uint32(def.AttrAmbientContextType),
+		uint32(def.AttrAmbientContextTypeSupported), uint32(def.AttrObjectCountThresholdReached), uint32(def.AttrObjectCountConfig),
+		uint32(def.AttrSimultaneousDetectionLimit), uint32(def.AttrHoldTime), uint32(def.AttrHoldTimeLimits), uint32(def.AttrPredictedActivity),
 	}
 	var got []uint32
 	for _, id := range c.MatterAttributes() {
 		if id < 0xF000 {
-			got = append(got, id)
+			got = append(got, uint32(id))
 		}
 	}
 	if !slices.Equal(got, want) {
 		t.Errorf("attributes %v, want %v", got, want)
 	}
-	if l := read[spec.List[sensing.SemanticTag]](t, c, def.AttrAmbientContextTypeSupported); len(l) != 0 {
+	if l := read[spec.List[sensing.SemanticTag]](t, c, uint32(def.AttrAmbientContextTypeSupported)); len(l) != 0 {
 		t.Errorf("AmbientContextTypeSupported %v", l)
 	}
 	if _, ok := c.MatterRead(def.AttrObjectCount); ok { // :306-307 UnsupportedAttribute
 		t.Error("ObjectCount served without the optional attribute")
 	}
-	if got := read[uint8](t, c, def.AttrSimultaneousDetectionLimit); got != sensing.DefaultSimultaneousDetectionLimit {
+	if got := read[uint8](t, c, uint32(def.AttrSimultaneousDetectionLimit)); got != sensing.DefaultSimultaneousDetectionLimit {
 		t.Errorf("SimultaneousDetectionLimit %d", got)
 	}
-	if got := read[uint16](t, c, def.AttrHoldTime); got != sensing.DefaultHoldTimeDefault {
+	if got := read[uint16](t, c, uint32(def.AttrHoldTime)); got != sensing.DefaultHoldTimeDefault {
 		t.Errorf("HoldTime %d", got)
 	}
-	l := read[sensing.HoldTimeLimits](t, c, def.AttrHoldTimeLimits)
+	l := read[sensing.HoldTimeLimits](t, c, uint32(def.AttrHoldTimeLimits))
 	if *l.HoldTimeMin != sensing.DefaultHoldTimeMin || *l.HoldTimeMax != sensing.DefaultHoldTimeMax || *l.HoldTimeDefault != sensing.DefaultHoldTimeDefault {
 		t.Errorf("HoldTimeLimits %d %d %d", *l.HoldTimeMin, *l.HoldTimeMax, *l.HoldTimeDefault)
 	}
@@ -188,21 +189,21 @@ func TestAmbientContextTypeSupported(t *testing.T) {
 	if err := set(c, def.Patch{AmbientContextTypeSupported: &dup}); !errors.Is(err, specserver.ErrInvalidValue) {
 		t.Errorf("a duplicate: %v", err)
 	}
-	if l := read[spec.List[sensing.SemanticTag]](t, c, def.AttrAmbientContextTypeSupported); len(l) != 0 {
+	if l := read[spec.List[sensing.SemanticTag]](t, c, uint32(def.AttrAmbientContextTypeSupported)); len(l) != 0 {
 		t.Errorf("stored after a refusal: %v", l)
 	}
 	unsupported := []sensing.SemanticTag{haFall, haSleeping, oiAdult, oiChild, audFall, audSnoring}
 	if err := set(c, def.Patch{AmbientContextTypeSupported: &unsupported}); !errors.Is(err, specserver.ErrInvalidValue) {
 		t.Errorf("a namespace without its feature: %v", err)
 	}
-	if l := read[spec.List[sensing.SemanticTag]](t, c, def.AttrAmbientContextTypeSupported); len(l) != 0 {
+	if l := read[spec.List[sensing.SemanticTag]](t, c, uint32(def.AttrAmbientContextTypeSupported)); len(l) != 0 {
 		t.Errorf("stored after a refusal: %v", l)
 	}
 	ok := []sensing.SemanticTag{haFall, haSleeping, oiAdult, oiChild}
 	if err := set(c, def.Patch{AmbientContextTypeSupported: &ok}); err != nil {
 		t.Fatal(err)
 	}
-	if l := read[spec.List[sensing.SemanticTag]](t, c, def.AttrAmbientContextTypeSupported); len(l) != 4 {
+	if l := read[spec.List[sensing.SemanticTag]](t, c, uint32(def.AttrAmbientContextTypeSupported)); len(l) != 4 {
 		t.Errorf("AmbientContextTypeSupported %v", l)
 	}
 	if err := c.AddDetection(detect(audFall)); !errors.Is(err, sensing.ErrNotSupported) { // :422-432
@@ -216,7 +217,7 @@ func TestHoldTimeAttribute(t *testing.T) {
 	if err := set(c, def.Patch{HoldTime: ptr[uint16](150)}); err != nil {
 		t.Fatal(err)
 	}
-	if got := read[uint16](t, c, def.AttrHoldTime); got != 150 || c.HoldTime() != 150 {
+	if got := read[uint16](t, c, uint32(def.AttrHoldTime)); got != 150 || c.HoldTime() != 150 {
 		t.Errorf("HoldTime %d / %d", got, c.HoldTime())
 	}
 	if err := set(c, def.Patch{HoldTime: ptr[uint16](150)}); err != nil { // :459 kWriteSuccessNoOp
@@ -231,7 +232,7 @@ func TestHoldTimeAttribute(t *testing.T) {
 	if err := c.MatterWrite(ctx, def.AttrHoldTime, uint64(180)); err != nil {
 		t.Fatal(err)
 	}
-	if got := read[uint16](t, c, def.AttrHoldTime); got != 180 || c.HoldTime() != 180 {
+	if got := read[uint16](t, c, uint32(def.AttrHoldTime)); got != 180 || c.HoldTime() != 180 {
 		t.Errorf("HoldTime %d / %d", got, c.HoldTime())
 	}
 	for _, h := range []uint64{5, 250} { // :474-479
@@ -293,7 +294,7 @@ func TestHoldTimePersistence(t *testing.T) {
 	if c.HoldTime() != 150 {
 		t.Errorf("HoldTime %d", c.HoldTime())
 	}
-	if c := build(); c.HoldTime() != 150 || read[uint16](t, c, def.AttrHoldTime) != 150 { // 3.
+	if c := build(); c.HoldTime() != 150 || read[uint16](t, c, uint32(def.AttrHoldTime)) != 150 { // 3.
 		t.Errorf("HoldTime %d after the restart, want the persisted 150", c.HoldTime())
 	}
 }
@@ -306,21 +307,21 @@ func TestAmbientContextDetect(t *testing.T) {
 	if err := set(c, def.Patch{AmbientContextTypeSupported: &sup}); err != nil {
 		t.Fatal(err)
 	}
-	if l := read[spec.List[sensing.SemanticTag]](t, c, def.AttrAmbientContextTypeSupported); len(l) != 6 {
+	if l := read[spec.List[sensing.SemanticTag]](t, c, uint32(def.AttrAmbientContextTypeSupported)); len(l) != 6 {
 		t.Errorf("AmbientContextTypeSupported %v", l)
 	}
-	for _, id := range []uint32{def.AttrHumanActivityDetected, def.AttrObjectIdentified, def.AttrAudioContextDetected} {
-		if read[bool](t, c, id) {
+	for _, id := range []datatype.AttributeID{def.AttrHumanActivityDetected, def.AttrObjectIdentified, def.AttrAudioContextDetected} {
+		if read[bool](t, c, uint32(id)) {
 			t.Errorf("0x%04X detected before a detection", id)
 		}
 	}
 	if err := c.AddDetection(detect(haFall)); err != nil {
 		t.Fatal(err)
 	}
-	if !read[bool](t, c, def.AttrHumanActivityDetected) || clk.Pending() == 0 {
+	if !read[bool](t, c, uint32(def.AttrHumanActivityDetected)) || clk.Pending() == 0 {
 		t.Error("not detected, or no timer armed")
 	}
-	list := read[spec.List[sensing.Detection]](t, c, def.AttrAmbientContextType)
+	list := read[spec.List[sensing.Detection]](t, c, uint32(def.AttrAmbientContextType))
 	if len(list) != 1 || len(*list[0].AmbientContextSensed) != 1 {
 		t.Fatalf("AmbientContextType %v", list)
 	}
@@ -328,7 +329,7 @@ func TestAmbientContextDetect(t *testing.T) {
 		t.Errorf("detected %v", got)
 	}
 	clk.Advance(time.Duration(sensing.DefaultHoldTimeDefault+1) * time.Second)
-	if read[bool](t, c, def.AttrHumanActivityDetected) {
+	if read[bool](t, c, uint32(def.AttrHumanActivityDetected)) {
 		t.Error("still detected after the hold time")
 	}
 }
@@ -341,7 +342,7 @@ func TestSimultaneousDetectLimit(t *testing.T) {
 	if err := set(c, def.Patch{AmbientContextTypeSupported: &sup}); err != nil {
 		t.Fatal(err)
 	}
-	if got := read[uint8](t, c, def.AttrSimultaneousDetectionLimit); got != sensing.DefaultSimultaneousDetectionLimit {
+	if got := read[uint8](t, c, uint32(def.AttrSimultaneousDetectionLimit)); got != sensing.DefaultSimultaneousDetectionLimit {
 		t.Errorf("SimultaneousDetectionLimit %d", got)
 	}
 	if err := set(c, def.Patch{SimultaneousDetectionLimit: ptr(sensing.DefaultSimultaneousDetectionLimit + 1)}); err != nil {
@@ -355,7 +356,7 @@ func TestSimultaneousDetectLimit(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if !read[bool](t, c, def.AttrHumanActivityDetected) || !read[bool](t, c, def.AttrObjectIdentified) {
+	if !read[bool](t, c, uint32(def.AttrHumanActivityDetected)) || !read[bool](t, c, uint32(def.AttrObjectIdentified)) {
 		t.Fatal("not detected")
 	}
 	if err := set(c, def.Patch{SimultaneousDetectionLimit: ptr[uint8](2)}); err != nil {
@@ -364,10 +365,10 @@ func TestSimultaneousDetectLimit(t *testing.T) {
 	if err := set(c, def.Patch{SimultaneousDetectionLimit: ptr[uint8](2)}); err != nil { // :689-690 kWriteSuccessNoOp
 		t.Errorf("the same limit: %v", err)
 	}
-	if got := read[uint8](t, c, def.AttrSimultaneousDetectionLimit); got != 2 {
+	if got := read[uint8](t, c, uint32(def.AttrSimultaneousDetectionLimit)); got != 2 {
 		t.Errorf("SimultaneousDetectionLimit %d", got)
 	}
-	if read[bool](t, c, def.AttrHumanActivityDetected) { // :696-698: the oldest went
+	if read[bool](t, c, uint32(def.AttrHumanActivityDetected)) { // :696-698: the oldest went
 		t.Error("the oldest detection kept")
 	}
 }
@@ -390,17 +391,17 @@ func TestObjectCount(t *testing.T) {
 	if err := c.MatterWrite(context.Background(), def.AttrObjectCountConfig, cfg); err != nil {
 		t.Fatal(err)
 	}
-	got := read[sensing.ObjectCountConfig](t, c, def.AttrObjectCountConfig)
+	got := read[sensing.ObjectCountConfig](t, c, uint32(def.AttrObjectCountConfig))
 	if got.CountingObject.NamespaceId != oiAdult.NamespaceId || got.CountingObject.Tag != oiAdult.Tag || *got.ObjectCountThreshold != 10 {
 		t.Errorf("ObjectCountConfig %+v", got)
 	}
-	if read[bool](t, c, def.AttrObjectCountThresholdReached) {
+	if read[bool](t, c, uint32(def.AttrObjectCountThresholdReached)) {
 		t.Error("reached at start")
 	}
 	if err := c.SetObjectCount(1); err != nil {
 		t.Fatal(err)
 	}
-	if read[bool](t, c, def.AttrObjectCountThresholdReached) {
+	if read[bool](t, c, uint32(def.AttrObjectCountThresholdReached)) {
 		t.Error("reached below the threshold")
 	}
 	if err := c.SetObjectCount(11); err != nil {
@@ -409,11 +410,11 @@ func TestObjectCount(t *testing.T) {
 	if clk.Pending() == 0 {
 		t.Error("no timer armed")
 	}
-	if !read[bool](t, c, def.AttrObjectCountThresholdReached) || read[uint16](t, c, def.AttrObjectCount) != 11 {
+	if !read[bool](t, c, uint32(def.AttrObjectCountThresholdReached)) || read[uint16](t, c, uint32(def.AttrObjectCount)) != 11 {
 		t.Error("not reached, or the count not 11")
 	}
 	clk.Advance(time.Duration(sensing.DefaultHoldTimeDefault+1) * time.Second)
-	if read[bool](t, c, def.AttrObjectCountThresholdReached) || read[uint16](t, c, def.AttrObjectCount) != 0 {
+	if read[bool](t, c, uint32(def.AttrObjectCountThresholdReached)) || read[uint16](t, c, uint32(def.AttrObjectCount)) != 0 {
 		t.Error("still reached, or the count not reset, after the hold time")
 	}
 }
@@ -434,17 +435,17 @@ func TestObjCntThresholdPersistence(t *testing.T) {
 		return c
 	}
 	c := build()
-	if got := read[sensing.ObjectCountConfig](t, c, def.AttrObjectCountConfig); *got.ObjectCountThreshold != sensing.DefaultCountThreshold {
+	if got := read[sensing.ObjectCountConfig](t, c, uint32(def.AttrObjectCountConfig)); *got.ObjectCountThreshold != sensing.DefaultCountThreshold {
 		t.Errorf("threshold %d, want the default", *got.ObjectCountThreshold)
 	}
 	cfg := sensing.ObjectCountConfig{CountingObject: ptr(oiAdult), ObjectCountThreshold: ptr[uint16](10)}
 	if err := c.MatterWrite(context.Background(), def.AttrObjectCountConfig, cfg); err != nil {
 		t.Fatal(err)
 	}
-	if got := read[sensing.ObjectCountConfig](t, c, def.AttrObjectCountConfig); *got.ObjectCountThreshold != 10 {
+	if got := read[sensing.ObjectCountConfig](t, c, uint32(def.AttrObjectCountConfig)); *got.ObjectCountThreshold != 10 {
 		t.Errorf("threshold %d", *got.ObjectCountThreshold)
 	}
-	if got := read[sensing.ObjectCountConfig](t, build(), def.AttrObjectCountConfig); *got.ObjectCountThreshold != 10 {
+	if got := read[sensing.ObjectCountConfig](t, build(), uint32(def.AttrObjectCountConfig)); *got.ObjectCountThreshold != 10 {
 		t.Errorf("threshold %d after the restart, want the persisted 10", *got.ObjectCountThreshold)
 	}
 }
@@ -462,7 +463,7 @@ func TestPredictActivity(t *testing.T) {
 	if err := set(c, def.Patch{PredictedActivity: &pa}); err != nil {
 		t.Fatal(err)
 	}
-	list := read[spec.List[sensing.PredictedActivity]](t, c, def.AttrPredictedActivity)
+	list := read[spec.List[sensing.PredictedActivity]](t, c, uint32(def.AttrPredictedActivity))
 	if len(list) != 1 {
 		t.Fatalf("PredictedActivity %v", list)
 	}
@@ -476,7 +477,7 @@ func TestPredictActivity(t *testing.T) {
 }
 
 // mfgTag is a manufacturer tag with an optional label.
-func mfgTag(vendor uint16, label *string) *sensing.SemanticTag {
+func mfgTag(vendor datatype.VendorID, label *string) *sensing.SemanticTag {
 	s := sensing.SemanticTag{MfgCode: spec.ValueOf(vendor), NamespaceId: sensing.NamespaceIdentifiedObject, Tag: oiAdult.Tag}
 	if label != nil {
 		l := spec.ValueOf(*label)
@@ -497,11 +498,11 @@ const (
 func TestObjectCountConfigLabelOutlivesRequestBuffer(t *testing.T) {
 	c := newACS(t, sensing.AmbientContextConfig{Features: allFeatures, Clock: newFake()})
 	label := strings.Repeat("0123456789abcdef", 4)
-	cfg := sensing.ObjectCountConfig{CountingObject: mfgTag(testVendor1, &label), ObjectCountThreshold: ptr[uint16](5)}
+	cfg := sensing.ObjectCountConfig{CountingObject: mfgTag(datatype.VendorID(testVendor1), &label), ObjectCountThreshold: ptr[uint16](5)}
 	if err := c.MatterWrite(context.Background(), def.AttrObjectCountConfig, cfg); err != nil {
 		t.Fatal(err)
 	}
-	got := read[sensing.ObjectCountConfig](t, c, def.AttrObjectCountConfig)
+	got := read[sensing.ObjectCountConfig](t, c, uint32(def.AttrObjectCountConfig))
 	if got.CountingObject.Label == nil || got.CountingObject.Label.Null || got.CountingObject.Label.Value != label {
 		t.Errorf("label %+v", got.CountingObject.Label)
 	}
@@ -511,7 +512,7 @@ func TestObjectCountConfigLabelOutlivesRequestBuffer(t *testing.T) {
 func TestObjectCountConfigRejectsOverlongLabel(t *testing.T) {
 	c := newACS(t, sensing.AmbientContextConfig{Features: allFeatures, Clock: newFake()})
 	label := strings.Repeat("a", 200)
-	cfg := sensing.ObjectCountConfig{CountingObject: mfgTag(testVendor1, &label), ObjectCountThreshold: ptr[uint16](5)}
+	cfg := sensing.ObjectCountConfig{CountingObject: mfgTag(datatype.VendorID(testVendor1), &label), ObjectCountThreshold: ptr[uint16](5)}
 	if err := set(c, def.Patch{ObjectCountConfig: &cfg}); statusOf(err) != im.StatusConstraintError {
 		t.Errorf("a 200-character label: %v", err)
 	}
@@ -520,7 +521,7 @@ func TestObjectCountConfigRejectsOverlongLabel(t *testing.T) {
 // TestObjectCountConfigRequiresLabelWithMfgCode ports :1011-1029.
 func TestObjectCountConfigRequiresLabelWithMfgCode(t *testing.T) {
 	c := newACS(t, sensing.AmbientContextConfig{Features: allFeatures, Clock: newFake()})
-	cfg := sensing.ObjectCountConfig{CountingObject: mfgTag(testVendor1, nil), ObjectCountThreshold: ptr[uint16](5)}
+	cfg := sensing.ObjectCountConfig{CountingObject: mfgTag(datatype.VendorID(testVendor1), nil), ObjectCountThreshold: ptr[uint16](5)}
 	if err := set(c, def.Patch{ObjectCountConfig: &cfg}); statusOf(err) != im.StatusConstraintError {
 		t.Errorf("a MfgCode without a label: %v", err)
 	}
@@ -530,16 +531,16 @@ func TestObjectCountConfigRequiresLabelWithMfgCode(t *testing.T) {
 func TestObjectCountConfigMfgCodeOnlyChangeIsStored(t *testing.T) {
 	c := newACS(t, sensing.AmbientContextConfig{Features: allFeatures, Clock: newFake()})
 	label := "counted"
-	cfg := sensing.ObjectCountConfig{CountingObject: mfgTag(testVendor1, &label), ObjectCountThreshold: ptr[uint16](5)}
+	cfg := sensing.ObjectCountConfig{CountingObject: mfgTag(datatype.VendorID(testVendor1), &label), ObjectCountThreshold: ptr[uint16](5)}
 	if err := set(c, def.Patch{ObjectCountConfig: &cfg}); err != nil {
 		t.Fatal(err)
 	}
-	cfg.CountingObject = mfgTag(testVendor2, &label)
+	cfg.CountingObject = mfgTag(datatype.VendorID(testVendor2), &label)
 	if err := set(c, def.Patch{ObjectCountConfig: &cfg}); err != nil {
 		t.Fatal(err)
 	}
-	got := read[sensing.ObjectCountConfig](t, c, def.AttrObjectCountConfig)
-	if got.CountingObject.MfgCode.Null || got.CountingObject.MfgCode.Value != testVendor2 {
+	got := read[sensing.ObjectCountConfig](t, c, uint32(def.AttrObjectCountConfig))
+	if got.CountingObject.MfgCode.Null || got.CountingObject.MfgCode.Value != datatype.VendorID(testVendor2) {
 		t.Errorf("MfgCode %+v", got.CountingObject.MfgCode)
 	}
 }
@@ -548,15 +549,15 @@ func TestObjectCountConfigMfgCodeOnlyChangeIsStored(t *testing.T) {
 func TestObjectCountConfigLabelOnlyChangeIsStored(t *testing.T) {
 	c := newACS(t, sensing.AmbientContextConfig{Features: allFeatures, Clock: newFake()})
 	first, second := "first", "second"
-	cfg := sensing.ObjectCountConfig{CountingObject: mfgTag(testVendor1, &first), ObjectCountThreshold: ptr[uint16](5)}
+	cfg := sensing.ObjectCountConfig{CountingObject: mfgTag(datatype.VendorID(testVendor1), &first), ObjectCountThreshold: ptr[uint16](5)}
 	if err := set(c, def.Patch{ObjectCountConfig: &cfg}); err != nil {
 		t.Fatal(err)
 	}
-	cfg.CountingObject = mfgTag(testVendor1, &second)
+	cfg.CountingObject = mfgTag(datatype.VendorID(testVendor1), &second)
 	if err := set(c, def.Patch{ObjectCountConfig: &cfg}); err != nil {
 		t.Fatal(err)
 	}
-	got := read[sensing.ObjectCountConfig](t, c, def.AttrObjectCountConfig)
+	got := read[sensing.ObjectCountConfig](t, c, uint32(def.AttrObjectCountConfig))
 	if got.CountingObject.Label == nil || got.CountingObject.Label.Value != second {
 		t.Errorf("label %+v", got.CountingObject.Label)
 	}

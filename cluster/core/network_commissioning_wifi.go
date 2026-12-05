@@ -20,6 +20,7 @@ import (
 	netcommdef "thingfabric.dev/go-fabric/cluster/spec/networkcommissioning"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/tlv"
@@ -56,7 +57,7 @@ type WiFiNetworkCommissioning struct {
 	driver contract.WiFiDriver
 	// onConnected is WiFiNetworkCommissioningConfig.OnConnected.
 	onConnected   func(ctx context.Context)
-	failSafe      func() (fabricIndex uint8, armed bool)
+	failSafe      func() (datatype.FabricIndex, bool)
 	setBreadcrumb func(uint64)
 	maxNetworks   uint8
 	scanMax       uint8
@@ -137,7 +138,7 @@ type WiFiNetworkCommissioningConfig struct {
 	// IsFailSafeArmed(GetAccessingFabricIndex()),
 	// NetworkCommissioningCluster.cpp:155-172, :380, :568, :609, :644 at
 	// 6170af84; by_design BD-chip-FailSafeOfTheAccessingFabric).
-	FailSafe func() (fabricIndex uint8, armed bool)
+	FailSafe func() (datatype.FabricIndex, bool)
 	// SetBreadcrumb writes GeneralCommissioning's Breadcrumb
 	// (UpdateBreadcrumb, :589-593); nil writes none.
 	SetBreadcrumb func(uint64)
@@ -738,47 +739,49 @@ func (w *WiFiNetworkCommissioning) OnAttributeChange(cb func(change contract.Cha
 }
 
 // MatterClusterID implements [contract.ClusterServer].
-func (w *WiFiNetworkCommissioning) MatterClusterID() uint32 { return netcommClusterID }
+func (w *WiFiNetworkCommissioning) MatterClusterID() datatype.ClusterID { return netcommClusterID }
 
 // MatterDataVersion implements [contract.ClusterDataVersion].
-func (w *WiFiNetworkCommissioning) MatterDataVersion() uint32 { return w.dataVersion.Current() }
+func (w *WiFiNetworkCommissioning) MatterDataVersion() datatype.DataVersion {
+	return w.dataVersion.Current()
+}
 
 // MatterAttributes implements [contract.ClusterAttributeLister]: the
 // Wi-Fi feature's attributes.
-func (w *WiFiNetworkCommissioning) MatterAttributes() []uint32 {
+func (w *WiFiNetworkCommissioning) MatterAttributes() []datatype.AttributeID {
 	return wifiNetcommInst.MatterAttributes()
 }
 
 // MatterReportable lists the subscribe-able attributes.
-func (w *WiFiNetworkCommissioning) MatterReportable() []uint32 {
-	return []uint32{netcommAttrNetworks, netcommAttrInterfaceEnabled, netcommAttrLastNetworkingStatus, netcommAttrLastNetworkID, netcommAttrLastConnectErrorValue}
+func (w *WiFiNetworkCommissioning) MatterReportable() []datatype.AttributeID {
+	return []datatype.AttributeID{netcommAttrNetworks, netcommAttrInterfaceEnabled, netcommAttrLastNetworkingStatus, netcommAttrLastNetworkID, netcommAttrLastConnectErrorValue}
 }
 
 // MatterAcceptedCommands implements [contract.ClusterCommandLister]:
 // ScanNetworks, AddOrUpdateWiFiNetwork, RemoveNetwork, ConnectNetwork,
 // ReorderNetwork.
-func (w *WiFiNetworkCommissioning) MatterAcceptedCommands() []uint32 {
+func (w *WiFiNetworkCommissioning) MatterAcceptedCommands() []datatype.CommandID {
 	return wifiNetcommInst.MatterAcceptedCommands()
 }
 
 // MatterGeneratedCommands implements [contract.ClusterCommandLister].
-func (w *WiFiNetworkCommissioning) MatterGeneratedCommands() []uint32 {
+func (w *WiFiNetworkCommissioning) MatterGeneratedCommands() []datatype.CommandID {
 	return wifiNetcommInst.MatterGeneratedCommands()
 }
 
 // MinReadPrivilege implements [contract.ClusterAttributeReadPrivilege].
-func (w *WiFiNetworkCommissioning) MinReadPrivilege(attrID uint32) uint8 {
+func (w *WiFiNetworkCommissioning) MinReadPrivilege(attrID datatype.AttributeID) uint8 {
 	return wifiNetcommInst.MinReadPrivilege(attrID)
 }
 
 // MinWritePrivilege implements [contract.ClusterAttributeWritePrivilege].
-func (w *WiFiNetworkCommissioning) MinWritePrivilege(attrID uint32) uint8 {
+func (w *WiFiNetworkCommissioning) MinWritePrivilege(attrID datatype.AttributeID) uint8 {
 	return wifiNetcommInst.MinWritePrivilege(attrID)
 }
 
 // MinInvokePrivilege implements [contract.ClusterCommandInvokePrivilege]:
 // Administer for every command.
-func (w *WiFiNetworkCommissioning) MinInvokePrivilege(cmdID uint32) uint8 {
+func (w *WiFiNetworkCommissioning) MinInvokePrivilege(cmdID datatype.CommandID) uint8 {
 	return wifiNetcommInst.MinInvokePrivilege(cmdID)
 }
 
@@ -795,7 +798,7 @@ func (b wifiBands) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 
 // MatterRead implements [contract.ClusterServer]
 // (ReadAttribute, NetworkCommissioningCluster.cpp:1067-1113).
-func (w *WiFiNetworkCommissioning) MatterRead(attrID uint32) (any, bool) {
+func (w *WiFiNetworkCommissioning) MatterRead(attrID datatype.AttributeID) (any, bool) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	switch attrID {
@@ -838,7 +841,7 @@ func (w *WiFiNetworkCommissioning) MatterRead(attrID uint32) (any, bool) {
 
 // MatterWrite handles InterfaceEnabled (WriteAttribute, :1115-1136):
 // [WiFiNetworkCommissioning.switchInterface].
-func (w *WiFiNetworkCommissioning) MatterWrite(ctx context.Context, attrID uint32, value any) error {
+func (w *WiFiNetworkCommissioning) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) error {
 	if attrID != netcommAttrInterfaceEnabled {
 		_, err := wifiNetcommInst.ValidateWrite(attrID, value, nil)
 		return refusedWrite{sentinel: fmt.Errorf("core: NetworkCommissioning attribute 0x%04X is read-only", attrID), status: err}
@@ -855,7 +858,7 @@ func (w *WiFiNetworkCommissioning) MatterWrite(ctx context.Context, attrID uint3
 // write of [WiFiNetworkCommissioning.MatterWrite], changed when it moved
 // InterfaceEnabled — the comparison that advances the server's own
 // version ([WiFiNetworkCommissioning.switchInterface]).
-func (w *WiFiNetworkCommissioning) MatterWriteChanged(ctx context.Context, attrID uint32, value any) (bool, error) {
+func (w *WiFiNetworkCommissioning) MatterWriteChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
 	if attrID != netcommAttrInterfaceEnabled {
 		return false, w.MatterWrite(ctx, attrID, value)
 	}
@@ -874,7 +877,7 @@ func (w *WiFiNetworkCommissioning) MatterWriteChanged(ctx context.Context, attrI
 // carry out — one an earlier version took without switching anything —
 // leaves InterfaceEnabled true, the interface's state, and is returned as
 // the error.
-func (w *WiFiNetworkCommissioning) SetAttributes(values map[uint32]any) error {
+func (w *WiFiNetworkCommissioning) SetAttributes(values map[datatype.AttributeID]any) error {
 	enabled, set, err := netcommInterfaceEnabledOf(wifiNetcommInst, values)
 	if err != nil || !set {
 		return err
@@ -1011,7 +1014,7 @@ func netcommStatus(code im.StatusCode, format string, args ...any) error {
 // (src/controller/AutoCommissioner.cpp:465-468) — so a Busy from the
 // node's own retry would fail a commissioning (review II, R2-P3-dr-net-06).
 // A command whose ctx ends while it waits is answered Busy.
-func (w *WiFiNetworkCommissioning) MatterInvoke(ctx context.Context, cmdID uint32, fields any) (any, error) {
+func (w *WiFiNetworkCommissioning) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, fields any) (any, error) {
 	w.mu.Lock()
 	for w.busy {
 		if !w.rejoining {

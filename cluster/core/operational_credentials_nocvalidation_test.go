@@ -20,6 +20,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/core"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -246,13 +247,13 @@ func TestUpdateNOC_NewNodeIDUpdatesStoreAndFiresWithdraw(t *testing.T) {
 
 	var withdrawFired bool
 	var withdrawnCompressedID [8]byte
-	var withdrawnNodeID uint64
+	var withdrawnNodeID datatype.NodeID
 
 	fs := newFakeStore()
 	oc, err := core.NewOperationalCredentials(fs, core.OpcredsConfig{
 		FailSafe:         armedFailSafe(0),
 		SupportedFabrics: 5,
-		OnFabricWithdraw: func(_ context.Context, compressedID [8]byte, nodeID uint64) {
+		OnFabricWithdraw: func(_ context.Context, compressedID [8]byte, nodeID datatype.NodeID) {
 			withdrawFired = true
 			withdrawnCompressedID = compressedID
 			withdrawnNodeID = nodeID
@@ -322,13 +323,13 @@ func TestRemoveFabric_WithdrawsTheRemovedFabricOnly(t *testing.T) {
 
 	var order []string
 	var withdrawnCompressedID [8]byte
-	var withdrawnNodeID uint64
+	var withdrawnNodeID datatype.NodeID
 
 	fs := newFakeStore()
 	oc, err := core.NewOperationalCredentials(fs, core.OpcredsConfig{
 		FailSafe:         armedFailSafe(0),
 		SupportedFabrics: 5,
-		OnFabricWithdraw: func(_ context.Context, compressedID [8]byte, nodeID uint64) {
+		OnFabricWithdraw: func(_ context.Context, compressedID [8]byte, nodeID datatype.NodeID) {
 			order = append(order, "withdraw")
 			withdrawnCompressedID = compressedID
 			withdrawnNodeID = nodeID
@@ -383,7 +384,7 @@ func TestAddNOC_SecondInSameFailSafeIsConstraintError(t *testing.T) {
 	// (OpcredsConfig.RearmFailSafeForFabric in a wired node).
 	oc.SetFailSafe(armedFailSafe(fabricIndex))
 
-	assertConstraint := func(name string, cmd uint32, req any) {
+	assertConstraint := func(name string, cmd datatype.CommandID, req any) {
 		t.Helper()
 		_, err := oc.MatterInvoke(im.WithFabricFilter(ctx, true, fabricIndex), cmd, req)
 		var sc interface{ MatterStatusCode() im.StatusCode }
@@ -409,13 +410,13 @@ func TestUpdateNOC_RevertedOnFailSafeExpiry(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	oc.SetOnFabricUpdated(func(context.Context, uint8) { updated++ })
+	oc.SetOnFabricUpdated(func(context.Context, datatype.FabricIndex) { updated++ })
 	_, rootPriv, fabricIndex := commissionTestFabric(ctx, t, oc)
 	before, _ := fs.GetIdentity(ctx, fabricIndex)
 	fabBefore, _ := fs.GetFabric(ctx, fabricIndex)
 
 	fabCtx := im.WithFabricFilter(ctx, true, fabricIndex)
-	update := func(nodeID uint64) {
+	update := func(nodeID datatype.NodeID) {
 		t.Helper()
 		nocRaw := mintUpdateNOC(fabCtx, t, oc, rootPriv, testDefaultFabricID, nodeID)
 		resp, err := oc.MatterInvoke(fabCtx, 0x07, core.UpdateNOCRequest{NOCValue: nocRaw})

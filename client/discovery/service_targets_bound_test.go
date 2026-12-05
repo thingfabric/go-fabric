@@ -9,6 +9,8 @@ import (
 	"time"
 
 	"github.com/miekg/dns"
+
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // TestService_SRVTargetsAreBounded: a Service tracks at most
@@ -29,7 +31,7 @@ func TestService_SRVTargetsAreBounded(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			n, _, clk := testNames(t)
-			s := n.Service(opCFID, opNode)
+			s := n.Service(opCFID, datatype.NodeID(opNode))
 			defer s.Close()
 			const targets = 20
 			host := func(i int) string { return fmt.Sprintf("h%02d.local", i) }

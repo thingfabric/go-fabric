@@ -17,6 +17,7 @@ import (
 	tdir "thingfabric.dev/go-fabric/cluster/spec/threadnetworkdirectory"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/thread"
 )
@@ -241,12 +242,12 @@ func NewThreadDirectory(ctx context.Context, cfg ThreadDirectoryConfig) (*Thread
 		return nil, err
 	}
 	srv, err := specserver.New(tdir.Definition, specserver.Selection{}, specserver.Config{
-		Initial: map[uint32]any{
+		Initial: map[datatype.AttributeID]any{
 			tdir.AttrPreferredExtendedPanId: preferred,
 			tdir.AttrThreadNetworkTableSize: s.store.Capacity(),
 			tdir.AttrThreadNetworks:         s.networksLocked(),
 		},
-		Handlers: map[uint32]specserver.CommandHandler{
+		Handlers: map[datatype.CommandID]specserver.CommandHandler{
 			tdir.CmdAddNetwork:            s.addNetwork,
 			tdir.CmdRemoveNetwork:         s.removeNetwork,
 			tdir.CmdGetOperationalDataset: s.getOperationalDataset,
@@ -349,7 +350,7 @@ func (s *ThreadDirectoryServer) ReloadNetworks(ctx context.Context) error {
 	if err := s.load(ctx); err != nil {
 		return err
 	}
-	changes := map[uint32]any{}
+	changes := map[datatype.AttributeID]any{}
 	if cur, _ := s.srv.Value(tdir.AttrThreadNetworks); !sameNetworks(cur, s.networksLocked()) {
 		changes[tdir.AttrThreadNetworks] = s.networksLocked()
 	}
@@ -505,7 +506,7 @@ func (s *ThreadDirectoryServer) addNetwork(ctx context.Context, fields any) (any
 	if !exists {
 		s.order = append(s.order, id)
 	}
-	return nil, s.srv.SetAttributesFrom(contract.OriginCommand, map[uint32]any{tdir.AttrThreadNetworks: s.networksLocked()})
+	return nil, s.srv.SetAttributesFrom(contract.OriginCommand, map[datatype.AttributeID]any{tdir.AttrThreadNetworks: s.networksLocked()})
 }
 
 // removeNetwork is HandleRemoveNetworkRequest (:278-307): an Extended PAN
@@ -536,7 +537,7 @@ func (s *ThreadDirectoryServer) removeNetwork(ctx context.Context, fields any) (
 	}
 	delete(s.entries, id)
 	s.order = slices.DeleteFunc(s.order, func(o string) bool { return o == id })
-	return nil, s.srv.SetAttributesFrom(contract.OriginCommand, map[uint32]any{tdir.AttrThreadNetworks: s.networksLocked()})
+	return nil, s.srv.SetAttributesFrom(contract.OriginCommand, map[datatype.AttributeID]any{tdir.AttrThreadNetworks: s.networksLocked()})
 }
 
 // getOperationalDataset is HandleOperationalDatasetRequest (:309-335): a
@@ -591,17 +592,17 @@ func (s *ThreadDirectoryServer) checkPreferredLocked(value any) (any, error) {
 // SetPreferredExtendedPanID sets the preferred network from the host,
 // nil for none, under the write's rule; the store saves it.
 func (s *ThreadDirectoryServer) SetPreferredExtendedPanID(extendedPanID []byte) error {
-	return s.SetAttributes(map[uint32]any{tdir.AttrPreferredExtendedPanId: extendedPanID})
+	return s.SetAttributes(map[datatype.AttributeID]any{tdir.AttrPreferredExtendedPanId: extendedPanID})
 }
 
 // SetAttributes implements [specserver.AttributeSetter]: PreferredExtendedPanID
 // under the write's rule, saved through the store; ThreadNetworks and
 // ThreadNetworkTableSize are the store's ([specserver.ErrNotHeld] for a value
 // other than the one served).
-func (s *ThreadDirectoryServer) SetAttributes(values map[uint32]any) error {
+func (s *ThreadDirectoryServer) SetAttributes(values map[datatype.AttributeID]any) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	set := map[uint32]any{}
+	set := map[datatype.AttributeID]any{}
 	undo := func() {}
 	for _, id := range slices.Sorted(maps.Keys(values)) {
 		switch v := values[id]; id {
@@ -646,7 +647,9 @@ func (s *ThreadDirectoryServer) SetAttributes(values map[uint32]any) error {
 // --- plumbing -------------------------------------------------------------
 
 // MatterDataVersion implements [contract.ClusterDataVersion].
-func (s *ThreadDirectoryServer) MatterDataVersion() uint32 { return s.srv.MatterDataVersion() }
+func (s *ThreadDirectoryServer) MatterDataVersion() datatype.DataVersion {
+	return s.srv.MatterDataVersion()
+}
 
 // OnAttributeChange implements [contract.AttributeChangeNotifier].
 func (s *ThreadDirectoryServer) OnAttributeChange(cb func(change contract.Change)) (unsubscribe func()) {
@@ -654,7 +657,7 @@ func (s *ThreadDirectoryServer) OnAttributeChange(cb func(change contract.Change
 }
 
 // MatterRead implements [contract.ClusterServer].
-func (s *ThreadDirectoryServer) MatterRead(attrID uint32) (any, bool) {
+func (s *ThreadDirectoryServer) MatterRead(attrID datatype.AttributeID) (any, bool) {
 	return s.srv.MatterRead(attrID)
 }
 
@@ -663,7 +666,7 @@ func (s *ThreadDirectoryServer) MatterRead(attrID uint32) (any, bool) {
 // attribute storage (:150) — a store's error answers FAILURE — then the
 // definition's checks and the host's veto, whose refusal puts the store
 // back; every other attribute is read-only (:97-106).
-func (s *ThreadDirectoryServer) MatterWrite(ctx context.Context, attrID uint32, value any) error {
+func (s *ThreadDirectoryServer) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) error {
 	_, err := s.MatterWriteChanged(ctx, attrID, value)
 	return err
 }
@@ -671,7 +674,7 @@ func (s *ThreadDirectoryServer) MatterWrite(ctx context.Context, attrID uint32, 
 // MatterWriteChanged implements [contract.ChangeReportingWriter]: the
 // write of [ThreadDirectoryServer.MatterWrite] with the generated server's
 // verdict on the value it stores.
-func (s *ThreadDirectoryServer) MatterWriteChanged(ctx context.Context, attrID uint32, value any) (bool, error) {
+func (s *ThreadDirectoryServer) MatterWriteChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
 	if attrID != tdir.AttrPreferredExtendedPanId {
 		return s.srv.MatterWriteChanged(ctx, attrID, value)
 	}
@@ -695,17 +698,17 @@ func (s *ThreadDirectoryServer) MatterWriteChanged(ctx context.Context, attrID u
 
 // MatterInvoke implements [contract.ClusterServer]: a host's handler
 // first ([specserver.SelfHeld.Handle]), then the server's own.
-func (s *ThreadDirectoryServer) MatterInvoke(ctx context.Context, cmdID uint32, fields any) (any, error) {
+func (s *ThreadDirectoryServer) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, fields any) (any, error) {
 	return specserver.InvokeHeld(ctx, &s.SelfHeld, cmdID, fields)
 }
 
 // MatterAcceptedCommands implements [contract.ClusterCommandLister].
-func (s *ThreadDirectoryServer) MatterAcceptedCommands() []uint32 {
+func (s *ThreadDirectoryServer) MatterAcceptedCommands() []datatype.CommandID {
 	return s.srv.MatterAcceptedCommands()
 }
 
 // MatterGeneratedCommands implements [contract.ClusterCommandLister].
-func (s *ThreadDirectoryServer) MatterGeneratedCommands() []uint32 {
+func (s *ThreadDirectoryServer) MatterGeneratedCommands() []datatype.CommandID {
 	return s.srv.MatterGeneratedCommands()
 }
 

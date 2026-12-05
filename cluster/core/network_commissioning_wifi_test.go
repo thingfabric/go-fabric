@@ -25,6 +25,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	netcommdef "thingfabric.dev/go-fabric/cluster/spec/networkcommissioning"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -55,7 +56,7 @@ func newWiFiNC(t *testing.T, armed *bool, crumbs *[]uint64) (*WiFiNetworkCommiss
 	t.Helper()
 	d := &simDriver{}
 	w, err := NewWiFiNetworkCommissioning(WiFiNetworkCommissioningConfig{
-		Driver: d, FailSafe: func() (uint8, bool) { return 0, *armed },
+		Driver: d, FailSafe: func() (datatype.FabricIndex, bool) { return 0, *armed },
 		SetBreadcrumb: func(v uint64) { *crumbs = append(*crumbs, v) },
 		// A held clock: the rejoin a revert arms stays armed, so the
 		// commands below meet no join of their own.
@@ -88,7 +89,7 @@ func TestWiFiNetworkCommissioningAttributes(t *testing.T) {
 	if fm, _ := w.MatterRead(cluster.AttrGlobalFeatureMap); fm != NetworkCommFeatureWiFi {
 		t.Fatalf("FeatureMap %v", fm)
 	}
-	for attr, want := range map[uint32]any{
+	for attr, want := range map[datatype.AttributeID]any{
 		netcommAttrMaxNetworks: uint8(1), netcommAttrScanMaxTimeSeconds: uint8(10), netcommAttrConnectMaxTimeSeconds: uint8(20),
 		netcommAttrInterfaceEnabled: true, netcommAttrLastNetworkingStatus: nil, netcommAttrLastNetworkID: nil, netcommAttrLastConnectErrorValue: nil,
 	} {
@@ -108,8 +109,8 @@ func TestWiFiNetworkCommissioningAttributes(t *testing.T) {
 	if _, ok := w.MatterRead(0x7777); ok {
 		t.Fatal("unknown attribute read")
 	}
-	for _, id := range []uint32{netcommAttrScanMaxTimeSeconds, netcommAttrConnectMaxTimeSeconds, netcommdef.AttrSupportedWiFiBands} {
-		if !wifiNetcommInst.Serves(id) {
+	for _, id := range []uint32{uint32(netcommAttrScanMaxTimeSeconds), uint32(netcommAttrConnectMaxTimeSeconds), uint32(netcommdef.AttrSupportedWiFiBands)} {
+		if !wifiNetcommInst.Serves(datatype.AttributeID(id)) {
 			t.Errorf("Wi-Fi attribute 0x%04X not served", id)
 		}
 	}
@@ -152,7 +153,7 @@ func TestWiFiInterfaceEnabledDataVersionAdvancesOnlyOnAChange(t *testing.T) {
 	if err := w.MatterWrite(t.Context(), netcommAttrInterfaceEnabled, true); err != nil {
 		t.Fatal(err)
 	}
-	if err := w.SetAttributes(map[uint32]any{netcommAttrInterfaceEnabled: true}); err != nil {
+	if err := w.SetAttributes(map[datatype.AttributeID]any{netcommAttrInterfaceEnabled: true}); err != nil {
 		t.Fatal(err)
 	}
 	if got := w.MatterDataVersion(); got != before {
@@ -228,7 +229,7 @@ func TestWiFiInterfaceEnabledWithoutASwitch(t *testing.T) {
 	if err := w.MatterWrite(t.Context(), netcommAttrInterfaceEnabled, true); err != nil {
 		t.Fatalf("InterfaceEnabled true: %v", err)
 	}
-	if err := w.SetAttributes(map[uint32]any{netcommAttrInterfaceEnabled: false}); err == nil {
+	if err := w.SetAttributes(map[datatype.AttributeID]any{netcommAttrInterfaceEnabled: false}); err == nil {
 		t.Error("a restored false was taken without a switch")
 	}
 	if v, _ := w.MatterRead(netcommAttrInterfaceEnabled); v != true {
@@ -284,10 +285,10 @@ func TestWiFiInterfaceEnabledSwitchesTheInterface(t *testing.T) {
 	if v := read(); v != false || w.MatterDataVersion() != before+1 {
 		t.Fatalf("InterfaceEnabled %v, DataVersion %d -> %d after the switch off, want false and +1", v, before, w.MatterDataVersion())
 	}
-	if err := w.SetAttributes(map[uint32]any{netcommAttrInterfaceEnabled: false}); err != nil {
+	if err := w.SetAttributes(map[datatype.AttributeID]any{netcommAttrInterfaceEnabled: false}); err != nil {
 		t.Fatal(err)
 	}
-	if err := w.SetAttributes(map[uint32]any{netcommAttrInterfaceEnabled: true}); err != nil {
+	if err := w.SetAttributes(map[datatype.AttributeID]any{netcommAttrInterfaceEnabled: true}); err != nil {
 		t.Fatal(err)
 	}
 	if v := read(); v != true {
@@ -411,7 +412,7 @@ func TestWiFiNetworkCommissioningCommands(t *testing.T) {
 		t.Fatalf("breadcrumbs %v", got)
 	}
 	// Wrong field types and unknown commands.
-	for _, cmd := range []uint32{netcommdef.CmdScanNetworks, netcommdef.CmdAddOrUpdateWiFiNetwork, netcommdef.CmdRemoveNetwork, netcommdef.CmdConnectNetwork, netcommdef.CmdReorderNetwork} {
+	for _, cmd := range []datatype.CommandID{netcommdef.CmdScanNetworks, netcommdef.CmdAddOrUpdateWiFiNetwork, netcommdef.CmdRemoveNetwork, netcommdef.CmdConnectNetwork, netcommdef.CmdReorderNetwork} {
 		if _, err := w.MatterInvoke(ctx, cmd, nil); wifiStatusOf(t, err) != im.StatusInvalidCommand {
 			t.Errorf("command 0x%02X with no fields", cmd)
 		}
@@ -481,19 +482,19 @@ func TestWiFiNetworkCommissioningScan(t *testing.T) {
 // armed is FAILSAFE_REQUIRED.
 func TestWiFiNetworkCommissioningFailSafeOfAnotherFabric(t *testing.T) {
 	w, _ := newWiFiNC(t, new(bool), new([]uint64))
-	w.failSafe = func() (uint8, bool) { return 2, true }
+	w.failSafe = func() (datatype.FabricIndex, bool) { return 2, true }
 	add := netcommdef.AddOrUpdateWiFiNetworkRequest{Ssid: []byte("home"), Credentials: []byte("secret12")}
 	for _, cmd := range []struct {
 		name string
 		id   uint32
 		req  any
 	}{
-		{"AddOrUpdateWiFiNetwork", netcommdef.CmdAddOrUpdateWiFiNetwork, add},
-		{"RemoveNetwork", netcommdef.CmdRemoveNetwork, netcommdef.RemoveNetworkRequest{NetworkId: []byte("home")}},
-		{"ConnectNetwork", netcommdef.CmdConnectNetwork, netcommdef.ConnectNetworkRequest{NetworkId: []byte("home")}},
+		{"AddOrUpdateWiFiNetwork", uint32(netcommdef.CmdAddOrUpdateWiFiNetwork), add},
+		{"RemoveNetwork", uint32(netcommdef.CmdRemoveNetwork), netcommdef.RemoveNetworkRequest{NetworkId: []byte("home")}},
+		{"ConnectNetwork", uint32(netcommdef.CmdConnectNetwork), netcommdef.ConnectNetworkRequest{NetworkId: []byte("home")}},
 	} {
 		other := im.WithFabricFilter(context.Background(), false, 1)
-		if _, err := w.MatterInvoke(other, cmd.id, cmd.req); wifiStatusOf(t, err) != im.StatusFailsafeRequired {
+		if _, err := w.MatterInvoke(other, datatype.CommandID(cmd.id), cmd.req); wifiStatusOf(t, err) != im.StatusFailsafeRequired {
 			t.Errorf("%s under fabric 2's window from fabric 1 = %v, want FAILSAFE_REQUIRED", cmd.name, err)
 		}
 	}

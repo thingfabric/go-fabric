@@ -18,6 +18,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	provdef "thingfabric.dev/go-fabric/cluster/spec/otasoftwareupdateprovider"
 	otadef "thingfabric.dev/go-fabric/cluster/spec/otasoftwareupdaterequestor"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/memnet"
 	"thingfabric.dev/go-fabric/secure/operational"
@@ -34,7 +35,7 @@ type otaProviderPeer struct {
 	*fakeController
 	image []byte
 	// nodeID is the provider's node id, which its ImageURI names.
-	nodeID uint64
+	nodeID datatype.NodeID
 
 	mu       sync.Mutex
 	queries  []provdef.QueryImageRequest
@@ -48,7 +49,7 @@ type otaProviderPeer struct {
 
 func newOtaProviderPeer(t *testing.T, n *memnet.Network, fab resumeFabric, image []byte) *otaProviderPeer {
 	t.Helper()
-	p := &otaProviderPeer{fakeController: newFakeController(t, n, fab), image: image, nodeID: resumeCtrlNode, ackEOF: make(chan uint32, 1)}
+	p := &otaProviderPeer{fakeController: newFakeController(t, n, fab), image: image, nodeID: datatype.NodeID(resumeCtrlNode), ackEOF: make(chan uint32, 1)}
 	p.mu.Lock()
 	p.fakeController.mu.Lock()
 	p.secureHook = p.handleSecure
@@ -226,7 +227,7 @@ func TestOtaRequestor_EndToEnd_QueryBDXApply(t *testing.T) {
 		}
 		ctx := im.WithFabricFilter(context.Background(), true, resumeFabricIndex)
 		if _, err := r.MatterInvoke(ctx, otadef.CmdAnnounceOtaProvider, otadef.AnnounceOtaProviderRequest{
-			ProviderNodeId: resumeCtrlNode, VendorId: 0xFFF1, AnnouncementReason: otadef.AnnouncementReasonUpdateAvailable, Endpoint: 0,
+			ProviderNodeId: datatype.NodeID(resumeCtrlNode), VendorId: 0xFFF1, AnnouncementReason: otadef.AnnouncementReasonUpdateAvailable, Endpoint: 0,
 		}); err != nil {
 			t.Fatal(err)
 		}
@@ -259,7 +260,9 @@ type peerListingRegistry struct {
 	ids []uint16
 }
 
-func (r *peerListingRegistry) SessionIDsForPeer(uint8, uint64) []uint16 { return r.ids }
+func (r *peerListingRegistry) SessionIDsForPeer(datatype.FabricIndex, datatype.NodeID) []uint16 {
+	return r.ids
+}
 
 // TestOtaRequestor_EndToEnd_TCPBlockSize: over a session bound to a TCP
 // connection, the requestor reuses that session for the provider (matter.js

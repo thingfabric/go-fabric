@@ -10,6 +10,7 @@ import (
 	"sync"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // The parts a self-held server — a hand-written cluster server with its
@@ -34,7 +35,7 @@ var (
 type HostHandlers struct {
 	// mu guards m and inst.
 	mu sync.Mutex
-	m  map[uint32]CommandHandler
+	m  map[datatype.CommandID]CommandHandler
 	// inst is the instance the handlers were registered against, whose
 	// definition holds their responses ([HostHandlers.Invoke]).
 	inst *Elements
@@ -42,7 +43,7 @@ type HostHandlers struct {
 
 // Register sets fn as the host's handler of cmdID; nil removes it. A
 // command inst does not accept is refused with [ErrNotAccepted].
-func (h *HostHandlers) Register(inst *Elements, cmdID uint32, fn CommandHandler) error {
+func (h *HostHandlers) Register(inst *Elements, cmdID datatype.CommandID, fn CommandHandler) error {
 	if !inst.Accepts(cmdID) {
 		return fmt.Errorf("%w: %s command 0x%02X", ErrNotAccepted, inst.def.Name, cmdID)
 	}
@@ -54,7 +55,7 @@ func (h *HostHandlers) Register(inst *Elements, cmdID uint32, fn CommandHandler)
 		return nil
 	}
 	if h.m == nil {
-		h.m = map[uint32]CommandHandler{}
+		h.m = map[datatype.CommandID]CommandHandler{}
 	}
 	h.m[cmdID] = fn
 	return nil
@@ -65,12 +66,12 @@ func (h *HostHandlers) Register(inst *Elements, cmdID uint32, fn CommandHandler)
 // response's model checks are the endpoint dispatcher's ([CheckRequest],
 // [CheckResponse]), run around the server; a direct call is a local one
 // and is not validated.
-func (h *HostHandlers) Invoke(ctx context.Context, cmdID uint32, fields any) (resp any, handled bool, err error) {
+func (h *HostHandlers) Invoke(ctx context.Context, cmdID datatype.CommandID, fields any) (resp any, handled bool, err error) {
 	return h.invoke(ctx, cmdID, fields)
 }
 
 // invoke is [HostHandlers.Invoke].
-func (h *HostHandlers) invoke(ctx context.Context, cmdID uint32, fields any) (resp any, handled bool, err error) {
+func (h *HostHandlers) invoke(ctx context.Context, cmdID datatype.CommandID, fields any) (resp any, handled bool, err error) {
 	h.mu.Lock()
 	fn := h.m[cmdID]
 	h.mu.Unlock()
@@ -88,13 +89,13 @@ type Events struct {
 	// mu guards emitter, endpoint and mounted.
 	mu       sync.Mutex
 	emitter  contract.EventEmitter
-	endpoint uint16
+	endpoint datatype.EndpointNumber
 	mounted  bool
 }
 
 // SetEndpoint stores the endpoint the server is mounted on, which
 // [Events.EmitEvent] emits on.
-func (e *Events) SetEndpoint(endpoint uint16) {
+func (e *Events) SetEndpoint(endpoint datatype.EndpointNumber) {
 	e.mu.Lock()
 	e.endpoint, e.mounted = endpoint, true
 	e.mu.Unlock()
@@ -104,7 +105,7 @@ func (e *Events) SetEndpoint(endpoint uint16) {
 // on at the priority inst's definition gives it, as [Server.EmitEvent]: an
 // event outside inst's EventList is [ErrNotEmitted], one while the server
 // is not in the topology — no endpoint or no emitter — [ErrNotMounted].
-func (e *Events) EmitEvent(inst *Elements, eventID uint32, data any) error {
+func (e *Events) EmitEvent(inst *Elements, eventID datatype.EventID, data any) error {
 	if !inst.Emits(eventID) {
 		return fmt.Errorf("%w: %s event 0x%02X", ErrNotEmitted, inst.def.Name, eventID)
 	}
@@ -129,7 +130,7 @@ func (e *Events) SetEmitter(emitter contract.EventEmitter) {
 // definition gives it. An event outside inst's EventList is an error
 // ([ErrNotEmitted]); without an emitter the event is dropped, as
 // [SelfHeld.Emit] drops it.
-func (e *Events) Emit(inst *Elements, endpoint uint16, eventID uint32, data any) error {
+func (e *Events) Emit(inst *Elements, endpoint datatype.EndpointNumber, eventID datatype.EventID, data any) error {
 	if !inst.Emits(eventID) {
 		return fmt.Errorf("%w: %s event 0x%02X", ErrNotEmitted, inst.def.Name, eventID)
 	}
@@ -149,11 +150,11 @@ func (e *Events) Emit(inst *Elements, endpoint uint16, eventID uint32, data any)
 type WriteVeto struct {
 	// mu guards fn.
 	mu sync.Mutex
-	fn func(ctx context.Context, attrID uint32, value any) error
+	fn func(ctx context.Context, attrID datatype.AttributeID, value any) error
 }
 
 // Set installs fn, replacing the one before; nil removes it.
-func (w *WriteVeto) Set(fn func(ctx context.Context, attrID uint32, value any) error) {
+func (w *WriteVeto) Set(fn func(ctx context.Context, attrID datatype.AttributeID, value any) error) {
 	w.mu.Lock()
 	w.fn = fn
 	w.mu.Unlock()
@@ -167,7 +168,7 @@ func (w *WriteVeto) Set(fn func(ctx context.Context, attrID uint32, value any) e
 // notifies nothing, as [Server.MatterWrite] does. The error is returned as
 // given: its IM status when it carries one, FAILURE at the dispatcher
 // otherwise.
-func (w *WriteVeto) Check(ctx context.Context, attrID uint32, value any) error {
+func (w *WriteVeto) Check(ctx context.Context, attrID datatype.AttributeID, value any) error {
 	w.mu.Lock()
 	fn := w.fn
 	w.mu.Unlock()
@@ -198,32 +199,36 @@ func NewSelfHeld(srv *Server) SelfHeld { return SelfHeld{srv: srv} }
 // SetAttributes implements [AttributeSetter]: the host's own change,
 // checked against the attribute's type and constraint, stored and
 // reported, all or nothing ([Server.SetAttributes]).
-func (h *SelfHeld) SetAttributes(values map[uint32]any) error { return h.srv.SetAttributes(values) }
+func (h *SelfHeld) SetAttributes(values map[datatype.AttributeID]any) error {
+	return h.srv.SetAttributes(values)
+}
 
 // Handle implements [CommandRegistrar] ([HostHandlers]).
-func (h *SelfHeld) Handle(cmdID uint32, fn CommandHandler) error {
+func (h *SelfHeld) Handle(cmdID datatype.CommandID, fn CommandHandler) error {
 	return h.host.Register(h.srv.Elements, cmdID, fn)
 }
 
 // Emit emits eventID on endpoint with the priority the definition gives
 // it; an event outside EventList is an error ([ErrNotEmitted]), and
 // without an emitter the event is dropped.
-func (h *SelfHeld) Emit(endpoint uint16, eventID uint32, data any) error {
+func (h *SelfHeld) Emit(endpoint datatype.EndpointNumber, eventID datatype.EventID, data any) error {
 	return h.srv.emitOn(endpoint, eventID, data)
 }
 
 // EmitEvent implements [EventEmitting]: eventID with data on the endpoint
 // the store is mounted on ([Server.EmitEvent]).
-func (h *SelfHeld) EmitEvent(eventID uint32, data any) error { return h.srv.EmitEvent(eventID, data) }
+func (h *SelfHeld) EmitEvent(eventID datatype.EventID, data any) error {
+	return h.srv.EmitEvent(eventID, data)
+}
 
 // SetEndpoint implements [contract.EndpointReceiver] by handing the
 // endpoint to the store; a server with a SetEndpoint of its own calls it
 // from there.
-func (h *SelfHeld) SetEndpoint(endpoint uint16) { h.srv.SetEndpoint(endpoint) }
+func (h *SelfHeld) SetEndpoint(endpoint datatype.EndpointNumber) { h.srv.SetEndpoint(endpoint) }
 
 // SetBeforeWrite implements [BeforeWriteSetter] ([Server.SetBeforeWrite]):
 // the host's veto; the store's [Config.WriteRule] stays.
-func (h *SelfHeld) SetBeforeWrite(fn func(ctx context.Context, attrID uint32, value any) error) {
+func (h *SelfHeld) SetBeforeWrite(fn func(ctx context.Context, attrID datatype.AttributeID, value any) error) {
 	h.srv.SetBeforeWrite(fn)
 }
 
@@ -240,7 +245,7 @@ func (h *SelfHeld) SetMatterEventEmitter(emitter contract.EventEmitter) {
 // call is a local one and is not validated. It is a function rather than
 // a method so that embedding [SelfHeld] promotes no second invoke onto the
 // server.
-func InvokeHeld(ctx context.Context, h *SelfHeld, cmdID uint32, fields any) (any, error) {
+func InvokeHeld(ctx context.Context, h *SelfHeld, cmdID datatype.CommandID, fields any) (any, error) {
 	if resp, handled, err := h.host.invoke(ctx, cmdID, fields); handled {
 		return resp, err
 	}

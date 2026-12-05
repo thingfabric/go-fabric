@@ -14,14 +14,15 @@ import (
 	"sync"
 
 	"thingfabric.dev/go-fabric/clock"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
 )
 
 // peerKey is matter.js's PeerAddress: (fabric index, node id).
 type peerKey struct {
-	fabricIndex uint8
-	nodeID      uint64
+	fabricIndex datatype.FabricIndex
+	nodeID      datatype.NodeID
 }
 
 // peerBlockList is matter.js reestablishFormerSubscriptions' `peerStopList`:
@@ -51,7 +52,7 @@ func (l *peerBlockList) has(k peerKey) bool {
 // InteractionServer.subscriptionEstablishmentStarted: a normal subscribe
 // from the peer has begun, so a re-establishment still running leaves the
 // peer alone.
-func (b *Bridge) noteSubscriptionEstablishmentStarted(fabricIndex uint8, nodeID uint64) {
+func (b *Bridge) noteSubscriptionEstablishmentStarted(fabricIndex datatype.FabricIndex, nodeID datatype.NodeID) {
 	b.resumption.mu.Lock()
 	block := b.resumption.block
 	b.resumption.mu.Unlock()
@@ -163,7 +164,7 @@ func (b *Bridge) ReestablishFormerSubscriptions(ctx context.Context) Reestablish
 func (b *Bridge) reestablishPeer(ctx context.Context, k peerKey, recs []subscription.PeerSubscription, block *peerBlockList) []uint32 {
 	if block.has(k) {
 		b.logger.Debug("matter.subscription.reestablish.skip_peer",
-			slog.Int("fabric_index", int(k.fabricIndex)), slog.Uint64("node_id", k.nodeID))
+			slog.Int("fabric_index", int(k.fabricIndex)), slog.Uint64("node_id", uint64(k.nodeID)))
 		return nil
 	}
 	connCtx, cancel := clock.WithTimeout(ctx, b.clk(), subscription.ReestablishTimeout)
@@ -172,7 +173,7 @@ func (b *Bridge) reestablishPeer(ctx context.Context, k peerKey, recs []subscrip
 	if err != nil {
 		block.add(k)
 		b.logger.Debug("matter.subscription.reestablish.connect_failed",
-			slog.Int("fabric_index", int(k.fabricIndex)), slog.Uint64("node_id", k.nodeID),
+			slog.Int("fabric_index", int(k.fabricIndex)), slog.Uint64("node_id", uint64(k.nodeID)),
 			slog.Any("err", err))
 		return nil
 	}
@@ -202,7 +203,7 @@ func (b *Bridge) reestablishPeer(ctx context.Context, k peerKey, recs []subscrip
 		}
 		b.logger.Debug("matter.subscription.reestablish.failed",
 			slog.Int("subscription_id", int(rec.SubscriptionID)),
-			slog.Uint64("node_id", k.nodeID),
+			slog.Uint64("node_id", uint64(k.nodeID)),
 			slog.Any("err", err))
 		var rejected *chunkStatusError
 		switch {

@@ -7,6 +7,7 @@ import (
 	"context"
 
 	ccdef "thingfabric.dev/go-fabric/cluster/spec/colorcontrol"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // MatterApplySceneValues recalls a scene's ColorControl values: matter.js
@@ -31,7 +32,7 @@ import (
 // The hue of a hue and saturation scene comes from its EnhancedCurrentHue,
 // the one hue attribute with the "S" quality, as this module recalled it
 // before.
-func (s *ColorControlServer) MatterApplySceneValues(ctx context.Context, values map[uint32]uint64, transitionMs uint32) {
+func (s *ColorControlServer) MatterApplySceneValues(ctx context.Context, values map[datatype.AttributeID]uint64, transitionMs uint32) {
 	s.cmd.Lock()
 	defer s.cmd.Unlock()
 	tenths := float64(min(transitionMs/100, maxTransitionTime))

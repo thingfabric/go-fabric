@@ -28,6 +28,7 @@ import (
 	"thingfabric.dev/go-fabric/controller"
 	"thingfabric.dev/go-fabric/controller/attestation"
 	"thingfabric.dev/go-fabric/controller/client"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/fabrictest"
@@ -44,7 +45,7 @@ type tcpPair struct {
 	dev  *fabrictest.Device
 	c    *controller.Controller
 	n    *client.Node
-	ep   uint16
+	ep   datatype.EndpointNumber
 }
 
 func newTCPPair(t *testing.T, ctl fabrictest.ControllerOptions, deviceTCP bool) *tcpPair {

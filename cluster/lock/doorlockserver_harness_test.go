@@ -31,6 +31,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/lock"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	lockdef "thingfabric.dev/go-fabric/cluster/spec/doorlock"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/node"
@@ -132,8 +133,8 @@ type lockFixture struct {
 	pair *fabrictest.Pair
 	srv  *lock.DoorLockServer
 	hw   *testHardware
-	ep   uint16
-	mark uint64
+	ep   datatype.EndpointNumber
+	mark datatype.EventNumber
 }
 
 // newLockFixture builds the server cfg describes on a new site and
@@ -277,7 +278,7 @@ func setUpScheduledLock(t *testing.T, edit func(*lock.DoorLockConfig), users ...
 
 // invoke invokes a DoorLock command over the wire, timed when the command
 // requires it.
-func (f *lockFixture) invoke(cmd uint32, req spec.Encodable) (interaction.Result, error) {
+func (f *lockFixture) invoke(cmd datatype.CommandID, req spec.Encodable) (interaction.Result, error) {
 	f.t.Helper()
 	path := im.ConcreteCommandPath{Endpoint: f.ep, Cluster: lockdef.ClusterID, Command: cmd}
 	if c := lockdef.Definition.Command(cmd, spec.Request); c != nil && c.Access.Timed {
@@ -287,7 +288,7 @@ func (f *lockFixture) invoke(cmd uint32, req spec.Encodable) (interaction.Result
 }
 
 // must invokes and fails the test on an error.
-func (f *lockFixture) must(cmd uint32, req spec.Encodable) interaction.Result {
+func (f *lockFixture) must(cmd datatype.CommandID, req spec.Encodable) interaction.Result {
 	f.t.Helper()
 	res, err := f.invoke(cmd, req)
 	if err != nil {
@@ -297,7 +298,7 @@ func (f *lockFixture) must(cmd uint32, req spec.Encodable) interaction.Result {
 }
 
 // refused invokes and fails the test unless the device refuses.
-func (f *lockFixture) refused(cmd uint32, req spec.Encodable) *interaction.StatusError {
+func (f *lockFixture) refused(cmd datatype.CommandID, req spec.Encodable) *interaction.StatusError {
 	f.t.Helper()
 	_, err := f.invoke(cmd, req)
 	var se *interaction.StatusError
@@ -380,7 +381,7 @@ type lockEvents struct {
 // event log; markEvents moves the mark (matter.js's `.length = 0`).
 func (f *lockFixture) events() lockEvents {
 	f.t.Helper()
-	return f.eventsSince(f.mark)
+	return f.eventsSince(uint64(f.mark))
 }
 
 // allEvents are the lock's events since the case started.
@@ -398,7 +399,7 @@ func (f *lockFixture) eventsSince(mark uint64) lockEvents {
 	var out lockEvents
 	for i := range got {
 		e := &got[i]
-		if e.Number <= mark || !e.HasValue {
+		if e.Number <= datatype.EventNumber(mark) || !e.HasValue {
 			continue
 		}
 		switch e.Path.Event {
@@ -418,7 +419,7 @@ func (f *lockFixture) eventsSince(mark uint64) lockEvents {
 // eventPaths are the lock's four events the cases observe.
 func (f *lockFixture) eventPaths() []im.ConcreteEventPath {
 	paths := make([]im.ConcreteEventPath, 0, 4)
-	for _, id := range []uint32{lockdef.EventDoorLockAlarm, lockdef.EventLockOperation, lockdef.EventLockOperationError, lockdef.EventLockUserChange} {
+	for _, id := range []datatype.EventID{lockdef.EventDoorLockAlarm, lockdef.EventLockOperation, lockdef.EventLockOperationError, lockdef.EventLockUserChange} {
 		paths = append(paths, im.ConcreteEventPath{
 			Endpoint: f.ep, Cluster: lockdef.ClusterID, Event: id,
 			HasEndpoint: true, HasCluster: true, HasEvent: true,
@@ -572,5 +573,5 @@ func withPairFabric() context.Context {
 
 // nullFabric and nullNode are the null FabricIndex and SourceNode of an
 // event of no fabric.
-func nullFabric() spec.Nullable[uint8] { return spec.NullOf[uint8]() }
-func nullNode() spec.Nullable[uint64]  { return spec.NullOf[uint64]() }
+func nullFabric() spec.Nullable[datatype.FabricIndex] { return spec.NullOf[datatype.FabricIndex]() }
+func nullNode() spec.Nullable[datatype.NodeID]        { return spec.NullOf[datatype.NodeID]() }

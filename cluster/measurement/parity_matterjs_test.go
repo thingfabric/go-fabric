@@ -11,6 +11,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	matterparity "thingfabric.dev/go-fabric/parity"
 )
 
@@ -75,19 +76,19 @@ func TestParityMatterJS_PowerSourceMandatoryAttributes(t *testing.T) {
 	srv := NewPowerSourceServer(stubBoolSrc(false))
 	attrs := make(map[uint32]bool, len(srv.MatterAttributes()))
 	for _, id := range srv.MatterAttributes() {
-		attrs[id] = true
+		attrs[uint32(id)] = true
 	}
 	mandatory := []struct {
 		id   uint32
 		name string
 	}{
-		{attrPwrStatus, "Status (0x0000)"},
-		{attrPwrOrder, "Order (0x0001)"},
-		{attrPwrDescription, "Description (0x0002)"},
-		{attrPwrBatChargeLevel, "BatChargeLevel (0x000E)"},
-		{attrPwrBatReplacementNeeded, "BatReplacementNeeded (0x000F)"},
-		{attrPwrBatReplaceability, "BatReplaceability (0x0010)"},
-		{attrPwrEndpointList, "EndpointList (0x001F)"},
+		{uint32(attrPwrStatus), "Status (0x0000)"},
+		{uint32(attrPwrOrder), "Order (0x0001)"},
+		{uint32(attrPwrDescription), "Description (0x0002)"},
+		{uint32(attrPwrBatChargeLevel), "BatChargeLevel (0x000E)"},
+		{uint32(attrPwrBatReplacementNeeded), "BatReplacementNeeded (0x000F)"},
+		{uint32(attrPwrBatReplaceability), "BatReplaceability (0x0010)"},
+		{uint32(attrPwrEndpointList), "EndpointList (0x001F)"},
 	}
 	for _, m := range mandatory {
 		if !attrs[m.id] {
@@ -96,7 +97,7 @@ func TestParityMatterJS_PowerSourceMandatoryAttributes(t *testing.T) {
 	}
 	// Also verify MatterRead returns (_, true) for each mandatory attr.
 	for _, m := range mandatory {
-		_, ok := srv.MatterRead(m.id)
+		_, ok := srv.MatterRead(datatype.AttributeID(m.id))
 		if !ok {
 			t.Errorf("PowerSource MatterRead(0x%04X) returned ok=false for mandatory %s", m.id, m.name)
 		}
@@ -130,19 +131,19 @@ func (stubFloatSrc) MatterMeasurementClass() contract.MeasurementClass {
 //	packages/model/src/standard/elements/electrical-power-measurement.element.ts
 //	packages/model/src/standard/elements/concentration-measurement.element.ts
 var featureBitsByCluster = map[uint32]map[string]uint32{
-	ClusterPowerSource:               {"WIRED": 0, "BAT": 1, "RECHG": 2, "REPLC": 3},
-	ClusterElectricalEnergy:          {"IMPE": 0, "EXPE": 1, "CUME": 2, "PERE": 3, "APPE": 4, "REAE": 5},
-	ClusterElectricalPower:           {"DIRC": 0, "ALTC": 1, "POLY": 2, "HARM": 3, "PWRQ": 4},
-	ClusterCO2Concentration:          concentrationFeatureBits,
-	ClusterPM10Concentration:         concentrationFeatureBits,
-	ClusterRadonConcentration:        concentrationFeatureBits,
-	ClusterCOConcentration:           concentrationFeatureBits,
-	ClusterTVOCConcentration:         concentrationFeatureBits,
-	ClusterPM25Concentration:         concentrationFeatureBits,
-	ClusterOzoneConcentration:        concentrationFeatureBits,
-	ClusterNO2Concentration:          concentrationFeatureBits,
-	ClusterPM1Concentration:          concentrationFeatureBits,
-	ClusterFormaldehydeConcentration: concentrationFeatureBits,
+	uint32(ClusterPowerSource):               {"WIRED": 0, "BAT": 1, "RECHG": 2, "REPLC": 3},
+	uint32(ClusterElectricalEnergy):          {"IMPE": 0, "EXPE": 1, "CUME": 2, "PERE": 3, "APPE": 4, "REAE": 5},
+	uint32(ClusterElectricalPower):           {"DIRC": 0, "ALTC": 1, "POLY": 2, "HARM": 3, "PWRQ": 4},
+	uint32(ClusterCO2Concentration):          concentrationFeatureBits,
+	uint32(ClusterPM10Concentration):         concentrationFeatureBits,
+	uint32(ClusterRadonConcentration):        concentrationFeatureBits,
+	uint32(ClusterCOConcentration):           concentrationFeatureBits,
+	uint32(ClusterTVOCConcentration):         concentrationFeatureBits,
+	uint32(ClusterPM25Concentration):         concentrationFeatureBits,
+	uint32(ClusterOzoneConcentration):        concentrationFeatureBits,
+	uint32(ClusterNO2Concentration):          concentrationFeatureBits,
+	uint32(ClusterPM1Concentration):          concentrationFeatureBits,
+	uint32(ClusterFormaldehydeConcentration): concentrationFeatureBits,
 }
 
 // concentrationFeatureBits are the ten concentration clusters' shared
@@ -231,11 +232,11 @@ func TestParityMatterJS_FeatureGatedAttributesMatchFeatureMap(t *testing.T) {
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
-			js, ok := clusterByID(schema, c.srv.MatterClusterID())
+			js, ok := clusterByID(schema, uint32(c.srv.MatterClusterID()))
 			if !ok {
 				t.Fatalf("matter.js schema has no cluster 0x%04X", c.srv.MatterClusterID())
 			}
-			bits, ok := featureBitsByCluster[c.srv.MatterClusterID()]
+			bits, ok := featureBitsByCluster[uint32(c.srv.MatterClusterID())]
 			if !ok {
 				t.Fatalf("no pinned feature-bit table for cluster 0x%04X", c.srv.MatterClusterID())
 			}
@@ -249,7 +250,7 @@ func TestParityMatterJS_FeatureGatedAttributesMatchFeatureMap(t *testing.T) {
 			}
 			advertised := make(map[uint32]bool, len(c.srv.MatterAttributes()))
 			for _, id := range c.srv.MatterAttributes() {
-				advertised[id] = true
+				advertised[uint32(id)] = true
 			}
 			for _, a := range js.Attributes {
 				required, modelled := mandatoryUnderFeatureMap(a.Conformance, bits, fm)

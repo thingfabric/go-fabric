@@ -11,6 +11,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/schema"
 )
@@ -18,17 +19,19 @@ import (
 // sceneOnOff is an OnOff server whose On/Off commands set its state.
 type sceneOnOff struct{ on bool }
 
-func (s *sceneOnOff) MatterClusterID() uint32 { return 0x0006 }
-func (s *sceneOnOff) MatterRead(a uint32) (any, bool) {
+func (s *sceneOnOff) MatterClusterID() datatype.ClusterID { return 0x0006 }
+func (s *sceneOnOff) MatterRead(a datatype.AttributeID) (any, bool) {
 	if a == 0 {
 		return s.on, true
 	}
 	return nil, false
 }
-func (s *sceneOnOff) MatterWrite(context.Context, uint32, any) error { return nil }
-func (s *sceneOnOff) MatterReportable() []uint32                     { return []uint32{0} }
-func (s *sceneOnOff) MatterAttributes() []uint32                     { return []uint32{0} }
-func (s *sceneOnOff) MatterInvoke(_ context.Context, cmd uint32, _ any) (any, error) {
+func (s *sceneOnOff) MatterWrite(context.Context, datatype.AttributeID, any) error { return nil }
+func (s *sceneOnOff) MatterReportable() []datatype.AttributeID                     { return []datatype.AttributeID{0} }
+
+func (s *sceneOnOff) MatterAttributes() []datatype.AttributeID { return []datatype.AttributeID{0} }
+
+func (s *sceneOnOff) MatterInvoke(_ context.Context, cmd datatype.CommandID, _ any) (any, error) {
 	s.on = cmd == 0x01
 	return nil, nil
 }
@@ -39,10 +42,10 @@ func newScenes(t *testing.T, onoff *sceneOnOff, persist func([]byte)) (*core.Sce
 	srv, err := core.NewScenesManagement(core.ScenesConfig{
 		State:    st,
 		Siblings: func() []contract.ClusterServer { return []contract.ClusterServer{onoff} },
-		GroupKnown: func(_ context.Context, _ uint8, g uint16) bool {
+		GroupKnown: func(_ context.Context, _ datatype.FabricIndex, g datatype.GroupID) bool {
 			return g == 0x0101
 		},
-		ListFabrics: func(context.Context) ([]uint8, error) { return []uint8{1, 2}, nil },
+		ListFabrics: func(context.Context) ([]datatype.FabricIndex, error) { return []datatype.FabricIndex{1, 2}, nil },
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -52,7 +55,7 @@ func newScenes(t *testing.T, onoff *sceneOnOff, persist func([]byte)) (*core.Sce
 
 var fabric1 = im.WithFabricFilter(context.Background(), true, 1)
 
-func invoke(t *testing.T, s *core.ScenesManagement, cmd uint32, fields any) any {
+func invoke(t *testing.T, s *core.ScenesManagement, cmd datatype.CommandID, fields any) any {
 	t.Helper()
 	resp, err := s.MatterInvoke(fabric1, cmd, fields)
 	if err != nil {
@@ -183,7 +186,7 @@ func TestScenesStateRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	s2, err := core.NewScenesManagement(core.ScenesConfig{State: restored, ListFabrics: func(context.Context) ([]uint8, error) { return []uint8{1}, nil }})
+	s2, err := core.NewScenesManagement(core.ScenesConfig{State: restored, ListFabrics: func(context.Context) ([]datatype.FabricIndex, error) { return []datatype.FabricIndex{1}, nil }})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -203,7 +206,7 @@ func TestScenesRemainingCapacityIsBoundByTheTable(t *testing.T) {
 	st := core.NewScenesState(nil)
 	srv, err := core.NewScenesManagement(core.ScenesConfig{
 		State:       st,
-		ListFabrics: func(context.Context) ([]uint8, error) { return []uint8{1, 2, 3}, nil },
+		ListFabrics: func(context.Context) ([]datatype.FabricIndex, error) { return []datatype.FabricIndex{1, 2, 3}, nil },
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -216,7 +219,7 @@ func TestScenesRemainingCapacityIsBoundByTheTable(t *testing.T) {
 		}
 	})
 	defer unsub()
-	add := func(fabric, scene uint8) im.StatusCode {
+	add := func(fabric datatype.FabricIndex, scene uint8) im.StatusCode {
 		ctx := im.WithFabricFilter(context.Background(), true, fabric)
 		resp, err := srv.MatterInvoke(ctx, 0x00, core.AddSceneRequest{SceneID: scene})
 		if err != nil {
@@ -224,13 +227,13 @@ func TestScenesRemainingCapacityIsBoundByTheTable(t *testing.T) {
 		}
 		return resp.(core.SceneStatusResponse).Status
 	}
-	remaining := func(fabric uint8) uint8 {
+	remaining := func(fabric datatype.FabricIndex) uint8 {
 		v, _ := srv.MatterReadFiltered(im.WithFabricFilter(context.Background(), true, fabric), 0x0002)
 		return v.([]core.SceneInfoStruct)[0].RemainingCapacity
 	}
 	for f := uint8(1); f <= 2; f++ {
 		for i := range uint8(63) {
-			if s := add(f, i); s != im.StatusSuccess {
+			if s := add(datatype.FabricIndex(f), i); s != im.StatusSuccess {
 				t.Fatalf("fabric %d scene %d: %v", f, i, s)
 			}
 		}
@@ -275,10 +278,10 @@ func TestScenesParityWithSchema(t *testing.T) {
 	if got, _ := s.MatterRead(0xFFFC); got != uint32(1) {
 		t.Fatalf("FeatureMap %v, want SceneNames (1)", got)
 	}
-	if got := s.MatterAcceptedCommands(); !slices.Equal(got, []uint32{0, 1, 2, 3, 4, 5, 6, 0x40}) {
+	if got := s.MatterAcceptedCommands(); !slices.Equal(got, []datatype.CommandID{0, 1, 2, 3, 4, 5, 6, 0x40}) {
 		t.Errorf("AcceptedCommandList %v", got)
 	}
-	if got := s.MatterGeneratedCommands(); !slices.Equal(got, []uint32{0, 1, 2, 3, 4, 6, 0x40}) {
+	if got := s.MatterGeneratedCommands(); !slices.Equal(got, []datatype.CommandID{0, 1, 2, 3, 4, 6, 0x40}) {
 		t.Errorf("GeneratedCommandList %v", got)
 	}
 }
@@ -305,8 +308,8 @@ func TestScenesRefusedStoreRestoresSceneInfo(t *testing.T) {
 	s, err := core.NewScenesManagement(core.ScenesConfig{
 		State:       st,
 		Siblings:    func() []contract.ClusterServer { return []contract.ClusterServer{light} },
-		GroupKnown:  func(_ context.Context, _ uint8, g uint16) bool { return g == 0x0101 },
-		ListFabrics: func(context.Context) ([]uint8, error) { return []uint8{1, 2}, nil },
+		GroupKnown:  func(_ context.Context, _ datatype.FabricIndex, g datatype.GroupID) bool { return g == 0x0101 },
+		ListFabrics: func(context.Context) ([]datatype.FabricIndex, error) { return []datatype.FabricIndex{1, 2}, nil },
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -354,8 +357,8 @@ func TestScenesRefusedFirstStoreLeavesNoSceneInfo(t *testing.T) {
 	s, err := core.NewScenesManagement(core.ScenesConfig{
 		State:       st,
 		Siblings:    func() []contract.ClusterServer { return []contract.ClusterServer{&sceneOnOff{on: true}} },
-		GroupKnown:  func(_ context.Context, _ uint8, g uint16) bool { return g == 0x0101 },
-		ListFabrics: func(context.Context) ([]uint8, error) { return []uint8{1}, nil },
+		GroupKnown:  func(_ context.Context, _ datatype.FabricIndex, g datatype.GroupID) bool { return g == 0x0101 },
+		ListFabrics: func(context.Context) ([]datatype.FabricIndex, error) { return []datatype.FabricIndex{1}, nil },
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -390,8 +393,8 @@ func TestScenesInfoReadFailsWhileTheTableDoesNotLoad(t *testing.T) {
 	s, err := core.NewScenesManagement(core.ScenesConfig{
 		State:       st,
 		Siblings:    func() []contract.ClusterServer { return nil },
-		GroupKnown:  func(context.Context, uint8, uint16) bool { return true },
-		ListFabrics: func(context.Context) ([]uint8, error) { return []uint8{1}, nil },
+		GroupKnown:  func(context.Context, datatype.FabricIndex, datatype.GroupID) bool { return true },
+		ListFabrics: func(context.Context) ([]datatype.FabricIndex, error) { return []datatype.FabricIndex{1}, nil },
 	})
 	if err != nil {
 		t.Fatal(err)

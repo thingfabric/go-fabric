@@ -10,6 +10,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/measurement"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // selectedConc is a concentration source with a selection and, when
@@ -92,11 +93,11 @@ func TestConcentrationSelectionReadings(t *testing.T) {
 		{concAverageWindow, uint32(contract.ConcentrationWindowMax)},
 		{concLevelValue, uint8(3)},
 	} {
-		if v, ok := s.MatterRead(tc.id); !ok || v != tc.want {
+		if v, ok := s.MatterRead(datatype.AttributeID(tc.id)); !ok || v != tc.want {
 			t.Errorf("attribute 0x%04X = %v (%v), want %v", tc.id, v, ok, tc.want)
 		}
 	}
-	if got := s.MatterReportable(); !slices.Equal(got, []uint32{0x0000, concPeak, concAverage, concLevelValue}) {
+	if got := s.MatterReportable(); !slices.Equal(got, []datatype.AttributeID{0x0000, concPeak, concAverage, concLevelValue}) {
 		t.Errorf("MatterReportable = %v, want MeasuredValue, Peak, Average, LevelValue", got)
 	}
 
@@ -141,10 +142,10 @@ func TestConcentrationSelectionWithoutReadings(t *testing.T) {
 		t.Errorf("PeakMeasuredValueWindow = %v (%v), want 0", v, ok)
 	}
 	for _, id := range []uint32{concAverage, concAverageWindow} {
-		if _, ok := s.MatterRead(id); ok {
+		if _, ok := s.MatterRead(datatype.AttributeID(id)); ok {
 			t.Errorf("attribute 0x%04X served without AverageMeasurement", id)
 		}
-		if slices.Contains(s.MatterAttributes(), id) {
+		if slices.Contains(s.MatterAttributes(), datatype.AttributeID(id)) {
 			t.Errorf("attribute 0x%04X listed without AverageMeasurement", id)
 		}
 	}

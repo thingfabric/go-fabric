@@ -14,6 +14,7 @@ import (
 	tdir "thingfabric.dev/go-fabric/cluster/spec/threadnetworkdirectory"
 	wdef "thingfabric.dev/go-fabric/cluster/spec/wifinetworkmanagement"
 	"thingfabric.dev/go-fabric/cluster/specserver"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -85,7 +86,7 @@ func TestThreadDirectoryStoreRefusals(t *testing.T) {
 		t.Errorf("store full: %v, want RESOURCE_EXHAUSTED", st)
 	}
 	for _, payload := range []any{nil, "x"} {
-		for _, cmd := range []uint32{tdir.CmdAddNetwork, tdir.CmdRemoveNetwork, tdir.CmdGetOperationalDataset} {
+		for _, cmd := range []datatype.CommandID{tdir.CmdAddNetwork, tdir.CmdRemoveNetwork, tdir.CmdGetOperationalDataset} {
 			if _, st := invoke(s, cmd, payload); st != im.StatusInvalidCommand {
 				t.Errorf("command 0x%02X with %v: %v, want INVALID_COMMAND", cmd, payload, st)
 			}
@@ -122,19 +123,19 @@ func TestThreadDirectoryReloadAndSet(t *testing.T) {
 	if err := s.SetPreferredExtendedPanID(exPanID3); statusOf(err) != im.StatusConstraintError {
 		t.Errorf("unknown preferred: %v, want CONSTRAINT_ERROR", err)
 	}
-	if err := s.SetAttributes(map[uint32]any{tdir.AttrPreferredExtendedPanId: 7}); statusOf(err) != im.StatusConstraintError {
+	if err := s.SetAttributes(map[datatype.AttributeID]any{tdir.AttrPreferredExtendedPanId: 7}); statusOf(err) != im.StatusConstraintError {
 		t.Errorf("non-octet preferred: %v, want CONSTRAINT_ERROR", err)
 	}
-	mustT(t, s.SetAttributes(map[uint32]any{tdir.AttrThreadNetworkTableSize: uint8(netinfra.DefaultThreadNetworkCapacity)}))
-	if err := s.SetAttributes(map[uint32]any{tdir.AttrThreadNetworkTableSize: uint8(1)}); !errors.Is(err, specserver.ErrNotHeld) {
+	mustT(t, s.SetAttributes(map[datatype.AttributeID]any{tdir.AttrThreadNetworkTableSize: uint8(netinfra.DefaultThreadNetworkCapacity)}))
+	if err := s.SetAttributes(map[datatype.AttributeID]any{tdir.AttrThreadNetworkTableSize: uint8(1)}); !errors.Is(err, specserver.ErrNotHeld) {
 		t.Errorf("TableSize: %v, want ErrNotHeld", err)
 	}
 	cur, _ := s.MatterRead(tdir.AttrThreadNetworks)
-	mustT(t, s.SetAttributes(map[uint32]any{tdir.AttrThreadNetworks: cur}))
-	if err := s.SetAttributes(map[uint32]any{tdir.AttrThreadNetworks: spec.List[netinfra.ThreadNetwork]{}}); !errors.Is(err, specserver.ErrNotHeld) {
+	mustT(t, s.SetAttributes(map[datatype.AttributeID]any{tdir.AttrThreadNetworks: cur}))
+	if err := s.SetAttributes(map[datatype.AttributeID]any{tdir.AttrThreadNetworks: spec.List[netinfra.ThreadNetwork]{}}); !errors.Is(err, specserver.ErrNotHeld) {
 		t.Errorf("ThreadNetworks: %v, want ErrNotHeld", err)
 	}
-	mustT(t, s.SetAttributes(map[uint32]any{}))
+	mustT(t, s.SetAttributes(map[datatype.AttributeID]any{}))
 	if err := s.MatterWrite(caseCtx(), tdir.AttrThreadNetworks, nil); specserver.StatusOf(err) != im.StatusUnsupportedWrite {
 		t.Errorf("ThreadNetworks write: status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusUnsupportedWrite)
 	}
@@ -142,7 +143,7 @@ func TestThreadDirectoryReloadAndSet(t *testing.T) {
 	mustT(t, store.RemoveNetwork(ctx, exPanID1))
 	dirty.clear()
 	mustT(t, s.ReloadNetworks(ctx))
-	if !dirty.has(tdir.AttrThreadNetworks) || !dirty.has(tdir.AttrPreferredExtendedPanId) || s.MatterDataVersion() == before {
+	if !dirty.has(uint32(tdir.AttrThreadNetworks)) || !dirty.has(uint32(tdir.AttrPreferredExtendedPanId)) || s.MatterDataVersion() == before {
 		t.Error("the reload reported no change")
 	}
 	if v, _ := s.MatterRead(tdir.AttrPreferredExtendedPanId); v != nil {
@@ -176,10 +177,10 @@ func TestWiFiManagementPlumbing(t *testing.T) {
 	if err := s.MatterWrite(caseCtx(), wdef.AttrSsid, []byte("x")); err == nil {
 		t.Error("Ssid was written")
 	}
-	if err := s.SetAttributes(map[uint32]any{wdef.AttrSsid: testSSID}); err != nil {
+	if err := s.SetAttributes(map[datatype.AttributeID]any{wdef.AttrSsid: testSSID}); err != nil {
 		t.Errorf("the served Ssid again: %v", err)
 	}
-	if err := s.SetAttributes(map[uint32]any{wdef.AttrPassphraseSurrogate: []byte("x")}); !errors.Is(err, specserver.ErrNotHeld) {
+	if err := s.SetAttributes(map[datatype.AttributeID]any{wdef.AttrPassphraseSurrogate: []byte("x")}); !errors.Is(err, specserver.ErrNotHeld) {
 		t.Errorf("PassphraseSurrogate as bytes: %v, want ErrNotHeld", err)
 	}
 }

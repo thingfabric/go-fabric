@@ -15,6 +15,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	clusterwire "thingfabric.dev/go-fabric/cluster/wire"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -71,19 +72,19 @@ func (p plain) SetOperationMode(ctx context.Context, m pump.OperationMode) error
 type recorder struct {
 	mu     sync.Mutex
 	events []struct {
-		endpoint uint16
-		event    uint32
+		endpoint datatype.EndpointNumber
+		event    datatype.EventID
 		data     any
 		priority contract.EventPriority
 	}
 }
 
-func (r *recorder) MatterEmitEvent(endpoint uint16, _, event uint32, data any, priority contract.EventPriority) {
+func (r *recorder) MatterEmitEvent(endpoint datatype.EndpointNumber, _ datatype.ClusterID, event datatype.EventID, data any, priority contract.EventPriority) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.events = append(r.events, struct {
-		endpoint uint16
-		event    uint32
+		endpoint datatype.EndpointNumber
+		event    datatype.EventID
 		data     any
 		priority contract.EventPriority
 	}{endpoint, event, data, priority})
@@ -108,7 +109,7 @@ func newFull(t *testing.T, d *device) *pump.Server {
 			MinConstPressure: i16(100), MaxConstPressure: i16(900),
 			MinConstSpeed: u16(500), MaxConstSpeed: u16(0xFFFF),
 		},
-		Events: []uint32{pump.EventDryRunning, pump.EventSupplyVoltageLow, pump.EventDryRunning},
+		Events: []datatype.EventID{pump.EventDryRunning, pump.EventSupplyVoltageLow, pump.EventDryRunning},
 	})
 	if err != nil {
 		t.Fatalf("NewServer: %v", err)
@@ -140,7 +141,7 @@ func TestNewServerEnforcesConformance(t *testing.T) {
 		{"control mode without setter", pump.Config{Source: plain{d}, Features: pump.FeatureConstantFlow, Optional: pump.OptionalControlMode}, pump.ErrSetterMissing},
 		{"hours without setter", pump.Config{Source: plain{d}, Features: pump.FeatureConstantFlow, Optional: pump.OptionalLifetimeRunningHours}, pump.ErrSetterMissing},
 		{"energy without setter", pump.Config{Source: plain{d}, Features: pump.FeatureConstantFlow, Optional: pump.OptionalLifetimeEnergyConsumed}, pump.ErrSetterMissing},
-		{"unknown event", pump.Config{Source: d, Features: pump.FeatureConstantFlow, Events: []uint32{0x11}}, pump.ErrUnknownEvent},
+		{"unknown event", pump.Config{Source: d, Features: pump.FeatureConstantFlow, Events: []datatype.EventID{0x11}}, pump.ErrUnknownEvent},
 	}
 	for _, tc := range cases {
 		if _, err := pump.NewServer(tc.cfg); !errors.Is(err, tc.want) {
@@ -156,21 +157,21 @@ func TestAttributeSurfaceFollowsFeaturesAndOptionals(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := minimal.MatterAttributes(); !slices.Equal(got, []uint32{0, 1, 2, 9, 10, 0x11, 0x12, 0x13, 0x20}) {
+	if got := minimal.MatterAttributes(); !slices.Equal(got, []datatype.AttributeID{0, 1, 2, 9, 10, 0x11, 0x12, 0x13, 0x20}) {
 		t.Errorf("minimal attributes = %v", got)
 	}
-	if got := minimal.MatterReportable(); !slices.Equal(got, []uint32{0x11, 0x12, 0x13, 0x20}) {
+	if got := minimal.MatterReportable(); !slices.Equal(got, []datatype.AttributeID{0x11, 0x12, 0x13, 0x20}) {
 		t.Errorf("minimal reportable = %v", got)
 	}
 	full := newFull(t, d)
-	if got := full.MatterAttributes(); !slices.Equal(got, []uint32{0, 1, 2, 3, 4, 7, 8, 0x10, 0x11, 0x12, 0x13, 0x14, 0x15, 0x16, 0x17, 0x20, 0x21}) {
+	if got := full.MatterAttributes(); !slices.Equal(got, []datatype.AttributeID{0, 1, 2, 3, 4, 7, 8, 0x10, 0x11, 0x12, 0x13, 0x14, 0x15, 0x16, 0x17, 0x20, 0x21}) {
 		t.Errorf("full attributes = %v", got)
 	}
 	auto, err := pump.NewServer(pump.Config{Source: d, Features: pump.FeatureConstantFlow | pump.FeatureAutomatic, Optional: pump.OptionalAutomaticLimits})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := auto.MatterAttributes(); !slices.Equal(got[:13], []uint32{0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12}) {
+	if got := auto.MatterAttributes(); !slices.Equal(got[:13], []datatype.AttributeID{0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12}) {
 		t.Errorf("AUTO limits = %v, want every pair", got)
 	}
 	if len(full.MatterAcceptedCommands()) != 0 || len(full.MatterGeneratedCommands()) != 0 {
@@ -179,7 +180,7 @@ func TestAttributeSurfaceFollowsFeaturesAndOptionals(t *testing.T) {
 	if _, err := full.MatterInvoke(context.Background(), 0, nil); statusOf(t, err) != im.StatusUnsupportedCommand {
 		t.Errorf("invoke: %v", err)
 	}
-	if got := full.MatterEvents(); !slices.Equal(got, []uint32{pump.EventSupplyVoltageLow, pump.EventDryRunning}) {
+	if got := full.MatterEvents(); !slices.Equal(got, []datatype.EventID{pump.EventSupplyVoltageLow, pump.EventDryRunning}) {
 		t.Errorf("events = %v, want the declared set sorted and deduplicated", got)
 	}
 	if full.MatterClusterID() != pump.ClusterID || full.MatterDataVersion() == 0 {
@@ -196,7 +197,7 @@ func TestReadsProjectLimitsAndState(t *testing.T) {
 		OperationMode: pump.OperationNormal, ControlMode: pump.ControlAutomatic,
 	}}
 	srv := newFull(t, d)
-	want := map[uint32]any{
+	want := map[datatype.AttributeID]any{
 		pump.AttrMaxPressure:              int16(1000),
 		pump.AttrMaxSpeed:                 uint16(3000),
 		pump.AttrMaxFlow:                  nil,
@@ -223,7 +224,7 @@ func TestReadsProjectLimitsAndState(t *testing.T) {
 		}
 	}
 	d.st = pump.State{}
-	for _, id := range []uint32{pump.AttrCapacity, pump.AttrSpeed, pump.AttrLifetimeRunningHours, pump.AttrPower, pump.AttrLifetimeEnergyConsumed} {
+	for _, id := range []datatype.AttributeID{pump.AttrCapacity, pump.AttrSpeed, pump.AttrLifetimeRunningHours, pump.AttrPower, pump.AttrLifetimeEnergyConsumed} {
 		if got, ok := srv.MatterRead(id); !ok || got != nil {
 			t.Errorf("unknown 0x%04X read (%v, %v), want null", id, got, ok)
 		}

@@ -12,6 +12,7 @@ import (
 	"time"
 
 	lvldef "thingfabric.dev/go-fabric/cluster/spec/levelcontrol"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/changetx"
 
 	"thingfabric.dev/go-fabric/cluster/wire"
@@ -282,14 +283,14 @@ func (s *Server) listen(unsub func()) (unsubscribe func()) {
 // MatterSelfReportedAttributes implements
 // [contract.SelfReportedAttributeLister]: under the engine the server
 // reports CurrentLevel and RemainingTime itself.
-func (s *Server) MatterSelfReportedAttributes() []uint32 {
+func (s *Server) MatterSelfReportedAttributes() []datatype.AttributeID {
 	if s.engine == nil {
 		return nil
 	}
 	if s.lighting {
-		return []uint32{AttrCurrentLevel, AttrRemainingTime}
+		return []datatype.AttributeID{AttrCurrentLevel, AttrRemainingTime}
 	}
-	return []uint32{AttrCurrentLevel}
+	return []datatype.AttributeID{AttrCurrentLevel}
 }
 
 // MatterQuiesce implements [contract.ClusterQuiescer]: a transition stops

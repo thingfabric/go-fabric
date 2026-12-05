@@ -21,6 +21,7 @@ import (
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/controller/ca"
 	"thingfabric.dev/go-fabric/controller/commissioner"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/mdns"
 )
 
@@ -52,7 +53,7 @@ type regHarness struct {
 	mdns chan mdns.QueryResponse
 }
 
-const regFabricID uint64 = 0x0F0D
+const regFabricID datatype.FabricID = 0x0F0D
 
 func newRegHarness(t *testing.T) *regHarness {
 	t.Helper()
@@ -135,7 +136,7 @@ func (h *regHarness) seed(t *testing.T, id string, rec Record, s settings) {
 	}
 }
 
-func commissionedRecord(nodeID uint64) Record {
+func commissionedRecord(nodeID datatype.NodeID) Record {
 	return Record{
 		PeerAddress:       &handshake.PeerAddress{FabricIndex: 1, NodeID: nodeID},
 		Addresses:         []NetworkAddress{{IP: netip.MustParseAddr("fd00::10"), Port: 5540}},
@@ -202,7 +203,7 @@ func TestRegistryRestore(t *testing.T) {
 	foreign := commissionedRecord(0x11)
 	foreign.PeerAddress.FabricIndex = 9
 	h.seed(t, "foreign", foreign, settings{})
-	_ = h.store.Save("broken", 0, recordCluster, map[uint32][]byte{recHostname: {0xFF}}, nil)
+	_ = h.store.Save("broken", 0, recordCluster, map[datatype.AttributeID][]byte{recHostname: {0xFF}}, nil)
 
 	r := h.registry(t, nil)
 	if got := ids(r.Nodes()); !slices.Equal(got, []string{"broken", "foreign", "kitchen", "peer1", "peer12x", "peer3"}) {

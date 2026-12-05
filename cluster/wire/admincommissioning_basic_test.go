@@ -12,6 +12,7 @@ import (
 	admdef "thingfabric.dev/go-fabric/cluster/spec/administratorcommissioning"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/cluster/wire"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -48,7 +49,7 @@ func TestAdmComm_Basic_OpenBasicWindow_ForwardsABasicWindow(t *testing.T) {
 	ac := newBasicAdmComm()
 	ctrl := &fakeWindowController{}
 	ac.SetController(ctrl)
-	ac.SetVendorIDResolver(func(context.Context, uint8) uint16 { return 0xFFF1 })
+	ac.SetVendorIDResolver(func(context.Context, datatype.FabricIndex) datatype.VendorID { return 0xFFF1 })
 	caseCtx := im.WithFabricFilter(context.Background(), true, 3)
 	if _, err := ac.MatterInvoke(caseCtx, admCommCmdOpenBasicWindow, admdef.OpenBasicCommissioningWindowRequest{CommissioningTimeout: 180}); err != nil {
 		t.Fatalf("OpenBasicCommissioningWindow: %v", err)

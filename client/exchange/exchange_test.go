@@ -13,6 +13,7 @@ import (
 	"testing/synctest"
 	"time"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/inflight"
 	"thingfabric.dev/go-fabric/secure/sessionparams"
@@ -81,7 +82,7 @@ func TestUnsolicitedMessageWithoutAckIsDropped(t *testing.T) {
 		conn.none(t)
 		c := p.reply(0x4242, 0, 0x40, true, nil, nil)
 		ack := decodeUnsecured(t, conn.next(t).bytes)
-		if ack.proto.AckCounter != c || !ack.proto.Initiator || !ack.hdr.HasSourceNodeID || ack.hdr.SourceNodeID != p.s.NodeID() {
+		if ack.proto.AckCounter != c || !ack.proto.Initiator || !ack.hdr.HasSourceNodeID || datatype.NodeID(ack.hdr.SourceNodeID) != p.s.NodeID() {
 			t.Fatalf("ack = %+v / %+v", ack.hdr, ack.proto)
 		}
 		// An unsecured response for a session we do not have, and a secure
@@ -110,7 +111,7 @@ func TestSendWaitsForAckAndPiggybacksOwedAck(t *testing.T) {
 		done := sendAsync(x, mrp.SCOpcodePBKDFParamRequest, []byte{1, 2}, SendOptions{})
 		first := decodeUnsecured(t, conn.nextOn(t, x).bytes)
 		if !first.proto.Initiator || !first.proto.NeedsAck || first.proto.HasAck || first.proto.ExchangeID != x.ID() ||
-			!first.hdr.HasSourceNodeID || first.hdr.SourceNodeID != s.NodeID() || first.hdr.SessionID != 0 {
+			!first.hdr.HasSourceNodeID || datatype.NodeID(first.hdr.SourceNodeID) != s.NodeID() || first.hdr.SessionID != 0 {
 			t.Fatalf("first message %+v / %+v", first.hdr, first.proto)
 		}
 		if !x.HasUnackedMessage() {

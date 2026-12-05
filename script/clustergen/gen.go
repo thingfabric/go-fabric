@@ -8,7 +8,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"go/format"
 	"math"
 	"slices"
 	"sort"
@@ -522,8 +521,33 @@ func (g *generator) resolveInteger(v *value, t typeInfo) (typeInfo, error) {
 		t.kind, t.goType = kindInt, goInt(bits, true)
 	} else {
 		t.kind, t.goType = kindUint, goInt(bits, false)
+		if id, ok := identifierTypes[v.Type]; ok {
+			t.goType = id
+		}
 	}
 	return t, nil
+}
+
+// identifierTypes maps the Matter identifier type names of the snapshot to
+// the package datatype type of the same identifier (wave v0.35.0, A1): a
+// field of one of them is that Go type, so an endpoint number cannot stand
+// where a node id belongs. The global FabricIndex field (0xFE) names its
+// type "FabricIndex", every other fabric index "fabric-idx".
+var identifierTypes = map[string]string{
+	"cluster-id":  "datatype.ClusterID",
+	"attrib-id":   "datatype.AttributeID",
+	"command-id":  "datatype.CommandID",
+	"event-id":    "datatype.EventID",
+	"endpoint-no": "datatype.EndpointNumber",
+	"fabric-idx":  "datatype.FabricIndex",
+	"FabricIndex": "datatype.FabricIndex",
+	"node-id":     "datatype.NodeID",
+	"devtype-id":  "datatype.DeviceTypeID",
+	"vendor-id":   "datatype.VendorID",
+	"group-id":    "datatype.GroupID",
+	"fabric-id":   "datatype.FabricID",
+	"event-no":    "datatype.EventNumber",
+	"data-ver":    "datatype.DataVersion",
 }
 
 // goType is the Go type of the field, nullable wrapping included.
@@ -647,7 +671,7 @@ func (g *generator) source() ([]byte, error) {
 	w.p("")
 	w.p("// Cluster identity.")
 	w.p("const (")
-	w.p("\tClusterID uint32 = 0x%04X", c.ID)
+	w.p("\tClusterID datatype.ClusterID = 0x%04X", c.ID)
 	w.p("\tName = %q", c.Name)
 	w.p("\tRevision uint16 = %d", c.Revision)
 	w.p(")")
@@ -662,7 +686,7 @@ func (g *generator) source() ([]byte, error) {
 			if err := g.claim(id, "attribute "+a.Name); err != nil {
 				return nil, err
 			}
-			w.p("\t%s uint32 = 0x%04X // %s", id, a.ID, describe(&a.Effective.value))
+			w.p("\t%s datatype.AttributeID = 0x%04X // %s", id, a.ID, describe(&a.Effective.value))
 		}
 		w.p(")")
 		w.p("")
@@ -685,7 +709,7 @@ func (g *generator) source() ([]byte, error) {
 				// schema.IsTimedInvoke says the same.
 				note += ", timed"
 			}
-			w.p("\t%s uint32 = 0x%02X // %s, %s", id, cmd.ID, note, confText(e.Conformance))
+			w.p("\t%s datatype.CommandID = 0x%02X // %s, %s", id, cmd.ID, note, confText(e.Conformance))
 		}
 		w.p(")")
 		w.p("")
@@ -698,7 +722,7 @@ func (g *generator) source() ([]byte, error) {
 			if err := g.claim(id, "event "+ev.Name); err != nil {
 				return nil, err
 			}
-			w.p("\t%s uint32 = 0x%02X // %s, %s", id, ev.ID, ev.Effective.Priority, confText(ev.Effective.Conformance))
+			w.p("\t%s datatype.EventID = 0x%02X // %s, %s", id, ev.ID, ev.Effective.Priority, confText(ev.Effective.Conformance))
 		}
 		w.p(")")
 		w.p("")
@@ -754,7 +778,7 @@ func (g *generator) source() ([]byte, error) {
 	g.writeDefinition(w)
 	w.p("func init() { spec.Register(Definition) }")
 
-	out, err := format.Source(w.Bytes())
+	out, err := formatGo(w.Bytes())
 	if err != nil {
 		return nil, fmt.Errorf("gofmt: %w\n%s", err, w.String())
 	}
@@ -1116,7 +1140,7 @@ func (g *generator) writePayload(w *writer, p *payload, what string) {
 	}
 	if p.response != nil {
 		w.p("// ResponseCommand implements spec.ResponsePayload.")
-		w.p("func (%s) ResponseCommand() (clusterID, commandID uint32) { return ClusterID, Cmd%s }", p.goName, exportName(p.response.Name))
+		w.p("func (%s) ResponseCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) { return ClusterID, Cmd%s }", p.goName, exportName(p.response.Name))
 		w.p("")
 	}
 }
@@ -2131,7 +2155,7 @@ func (g *generator) test() ([]byte, error) {
 	} else {
 		g.serverTest(w)
 	}
-	out, err := format.Source(w.Bytes())
+	out, err := formatGo(w.Bytes())
 	if err != nil {
 		return nil, fmt.Errorf("gofmt test: %w\n%s", err, w.String())
 	}

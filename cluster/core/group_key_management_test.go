@@ -16,6 +16,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/cluster/specserver"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	mstore "thingfabric.dev/go-fabric/store"
 )
@@ -845,12 +846,12 @@ func TestGroupKeyMgmt_MatterReportable(t *testing.T) {
 	t.Parallel()
 	gkm := newGKM(t)
 	list := gkm.MatterReportable()
-	if !slices.Contains(list, uint32(0x0001)) {
+	if !slices.Contains(list, datatype.AttributeID(0x0001)) {
 		t.Errorf("MatterReportable() = %v, missing GroupTable (0x0001)", list)
 	}
 	// GroupKeyMap carries quality "N C" since cluster revision 4 (Matter
 	// 1.6.1): changesOmitted, so matter.js never reports its changes.
-	if slices.Contains(list, uint32(0x0000)) {
+	if slices.Contains(list, datatype.AttributeID(0x0000)) {
 		t.Errorf("MatterReportable() = %v, lists GroupKeyMap (0x0000), a changesOmitted attribute", list)
 	}
 }
@@ -861,7 +862,7 @@ func TestGroupKeyMgmt_MatterAttributes(t *testing.T) {
 	list := gkm.MatterAttributes()
 	have := make(map[uint32]bool)
 	for _, a := range list {
-		have[a] = true
+		have[uint32(a)] = true
 	}
 	for _, want := range []uint32{0x0000, 0x0001} {
 		if !have[want] {

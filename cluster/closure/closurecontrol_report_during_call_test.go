@@ -10,6 +10,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/closure"
 	closuredef "thingfabric.dev/go-fabric/cluster/spec/closurecontrol"
 	"thingfabric.dev/go-fabric/cluster/wire"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // reportingMover reports through report while its MoveTo, Latch, Stop or
@@ -98,7 +99,7 @@ func TestClosureControlReportDuringTheCallIsKept(t *testing.T) {
 				v, _ := srv.MatterRead(wire.ClosureControlAttrOverallTargetState)
 				return v.(*wire.ClosureOverallTargetState)
 			}
-			invoke := func(t *testing.T, srv *closure.ControlServer, cmd uint32, fields any) {
+			invoke := func(t *testing.T, srv *closure.ControlServer, cmd datatype.CommandID, fields any) {
 				t.Helper()
 				if _, err := srv.MatterInvoke(context.Background(), cmd, fields); err != nil {
 					t.Fatalf("command 0x%02X: %v, want SUCCESS", cmd, err)
@@ -135,7 +136,7 @@ func TestClosureControlReportDuringTheCallIsKept(t *testing.T) {
 			// ReportError and SetEngaged as SetMainState.
 			for _, rc := range []struct {
 				name     string
-				cmd      uint32
+				cmd      datatype.CommandID
 				features uint32
 				report   func(*closure.ControlServer)
 				want     wire.ClosureMainState

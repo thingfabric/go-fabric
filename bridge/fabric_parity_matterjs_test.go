@@ -17,6 +17,7 @@ import (
 	"testing"
 
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/sessionseam"
 	"thingfabric.dev/go-fabric/secure/operational"
@@ -35,12 +36,12 @@ func TestFabricRemoveFromSession(t *testing.T) {
 				session2 = uint16(2) // FabricTest.ts:163-174, the exchange's session
 			)
 			for _, sid := range []uint16{session1, session2} {
-				if _, err := sessionseam.OpenAt(dev.sessions, sid, false, resumeFabricIndex, resumeDeviceNode, resumeCtrlNode, 0x8d4b, nil, peerLossKeys(t)); err != nil {
+				if _, err := sessionseam.OpenAt(dev.sessions, sid, false, resumeFabricIndex, datatype.NodeID(resumeDeviceNode), datatype.NodeID(resumeCtrlNode), 0x8d4b, nil, peerLossKeys(t)); err != nil {
 					t.Fatal(err)
 				}
 			}
 			deleted := false
-			dev.br.SetOnFabricRemoved(func(idx uint8) { deleted = idx == resumeFabricIndex })
+			dev.br.SetOnFabricRemoved(func(idx datatype.FabricIndex) { deleted = idx == resumeFabricIndex })
 
 			after := &im.AfterResponse{}
 			ctx := mattercore.WithInvokeSessionID(im.WithAfterResponse(context.Background(), after), session2)

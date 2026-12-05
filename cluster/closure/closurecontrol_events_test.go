@@ -13,25 +13,26 @@ import (
 	closuredef "thingfabric.dev/go-fabric/cluster/spec/closurecontrol"
 	clusterwire "thingfabric.dev/go-fabric/cluster/wire"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
 type emitted struct {
-	endpoint uint16
-	event    uint32
+	endpoint datatype.EndpointNumber
+	event    datatype.EventID
 	data     any
 	priority contract.EventPriority
 }
 
 type recordingEmitter struct{ events []emitted }
 
-func (r *recordingEmitter) MatterEmitEvent(endpoint uint16, _, event uint32, data any, priority contract.EventPriority) {
+func (r *recordingEmitter) MatterEmitEvent(endpoint datatype.EndpointNumber, _ datatype.ClusterID, event datatype.EventID, data any, priority contract.EventPriority) {
 	r.events = append(r.events, emitted{endpoint, event, data, priority})
 }
 
-func (r *recordingEmitter) ids() []uint32 {
-	out := make([]uint32, 0, len(r.events))
+func (r *recordingEmitter) ids() []datatype.EventID {
+	out := make([]datatype.EventID, 0, len(r.events))
 	for _, e := range r.events {
 		out = append(out, e.event)
 	}
@@ -57,10 +58,10 @@ func newEmittingServer(t *testing.T, featureMap uint32) (*closure.ControlServer,
 func TestClosureControlListsFollowTheFeatures(t *testing.T) {
 	t.Parallel()
 	pv := closure.NewControlServer(closure.Config{})
-	if got := pv.MatterEvents(); !slices.Equal(got, []uint32{0x00, 0x01, 0x03}) {
+	if got := pv.MatterEvents(); !slices.Equal(got, []datatype.EventID{0x00, 0x01, 0x03}) {
 		t.Errorf("PS+VT events = %v", got)
 	}
-	if got := pv.MatterAcceptedCommands(); !slices.Equal(got, []uint32{0x00, 0x01}) {
+	if got := pv.MatterAcceptedCommands(); !slices.Equal(got, []datatype.CommandID{0x00, 0x01}) {
 		t.Errorf("PS+VT accepted commands = %v", got)
 	}
 	if got := pv.MatterGeneratedCommands(); len(got) != 0 {
@@ -69,10 +70,10 @@ func TestClosureControlListsFollowTheFeatures(t *testing.T) {
 	// ManuallyOperable adds EngageStateChanged and nothing else.
 	mo := closure.NewControlServer(closure.Config{FeatureMap: clusterwire.ClosureControlFeaturePositioning |
 		clusterwire.ClosureControlFeatureManuallyOperable})
-	if got := mo.MatterEvents(); !slices.Equal(got, []uint32{0x00, 0x01, 0x02, 0x03}) {
+	if got := mo.MatterEvents(); !slices.Equal(got, []datatype.EventID{0x00, 0x01, 0x02, 0x03}) {
 		t.Errorf("PS+MO events = %v", got)
 	}
-	if got := mo.MatterAcceptedCommands(); !slices.Equal(got, []uint32{0x00, 0x01}) {
+	if got := mo.MatterAcceptedCommands(); !slices.Equal(got, []datatype.CommandID{0x00, 0x01}) {
 		t.Errorf("PS+MO accepted commands = %v", got)
 	}
 	// Calibration (Calibrate), MotionLatching (LatchControlModes) and
@@ -110,7 +111,7 @@ func TestClosureControlEvents(t *testing.T) {
 	srv.SetCurrentPosition(&opened) // no change, no event
 	srv.ReportError(clusterwire.ClosureErrorList{clusterwire.ClosureError(0)})
 	srv.ReportError(nil) // an error event carries at least one error
-	want := []uint32{0x03, 0x03, 0x01, 0x00}
+	want := []datatype.EventID{0x03, 0x03, 0x01, 0x00}
 	if got := rec.ids(); !slices.Equal(got, want) {
 		t.Fatalf("events %v, want SecureStateChanged(true), SecureStateChanged(false), MovementCompleted, OperationalError", got)
 	}
@@ -145,7 +146,7 @@ func TestClosureControlEngageState(t *testing.T) {
 	srv.SetEngaged(false)
 	srv.SetEngaged(false)
 	srv.SetEngaged(true)
-	if got := rec.ids(); !slices.Equal(got, []uint32{0x02, 0x02}) {
+	if got := rec.ids(); !slices.Equal(got, []datatype.EventID{0x02, 0x02}) {
 		t.Fatalf("events %v, want two EngageStateChanged", got)
 	}
 	if raw, _ := srv.MatterRead(clusterwire.ClosureControlAttrMainState); raw.(uint8) != uint8(clusterwire.ClosureMainStateStopped) {
@@ -195,7 +196,7 @@ func TestClosureControlMoveToAndStopRules(t *testing.T) {
 func TestClosureControlNotifiesChangedAttributes(t *testing.T) {
 	t.Parallel()
 	srv, _, _ := newEmittingServer(t, 0)
-	var got [][]uint32
+	var got [][]datatype.AttributeID
 	unsub := srv.OnAttributeChange(func(change contract.Change) { ids := change.Attributes; got = append(got, slices.Clone(ids)) })
 	defer unsub()
 	open := clusterwire.ClosureTargetPositionMoveToFullyOpen
@@ -207,7 +208,7 @@ func TestClosureControlNotifiesChangedAttributes(t *testing.T) {
 	srv.SetMainState(clusterwire.ClosureMainStateStopped)
 	srv.SetMainState(clusterwire.ClosureMainStateStopped) // unchanged: no notification
 	srv.ReportError(clusterwire.ClosureErrorList{clusterwire.ClosureError(1)})
-	want := [][]uint32{
+	want := [][]datatype.AttributeID{
 		{clusterwire.ClosureControlAttrMainState, clusterwire.ClosureControlAttrOverallTargetState},
 		{clusterwire.ClosureControlAttrOverallCurrentState, clusterwire.ClosureControlAttrOverallTargetState},
 		{clusterwire.ClosureControlAttrMainState},

@@ -11,6 +11,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/modeselect"
 	"thingfabric.dev/go-fabric/cluster/specserver"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -24,7 +25,7 @@ func TestSetAttributesRefusesEveryAttribute(t *testing.T) {
 	if err := srv.SetAttributes(nil); err != nil {
 		t.Errorf("SetAttributes(nil) = %v, want nil", err)
 	}
-	err := srv.SetAttributes(map[uint32]any{modeselect.AttrCurrentMode: uint8(1)})
+	err := srv.SetAttributes(map[datatype.AttributeID]any{modeselect.AttrCurrentMode: uint8(1)})
 	if !errors.Is(err, specserver.ErrNotHeld) {
 		t.Fatalf("SetAttributes(CurrentMode) = %v, want ErrNotHeld", err)
 	}
@@ -87,7 +88,7 @@ func TestSetBeforeWriteInstallsAVeto(t *testing.T) {
 
 	srv := modeselect.NewServer(modeselect.Config{Source: coffeeSource()})
 	calls := 0
-	srv.SetBeforeWrite(func(context.Context, uint32, any) error {
+	srv.SetBeforeWrite(func(context.Context, datatype.AttributeID, any) error {
 		calls++
 		return errors.New("vetoed")
 	})

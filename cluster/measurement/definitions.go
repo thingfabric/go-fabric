@@ -18,6 +18,7 @@ import (
 	rhdef "thingfabric.dev/go-fabric/cluster/spec/relativehumiditymeasurement"
 	tmpdef "thingfabric.dev/go-fabric/cluster/spec/temperaturemeasurement"
 	"thingfabric.dev/go-fabric/cluster/specserver"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -30,11 +31,11 @@ import (
 // the servers.
 var (
 	// Tolerance (0x3, "O") is served as 0 by every single-value cluster.
-	tempInst        = mustInstance(tmpdef.Definition, specserver.Selection{Attributes: []uint32{tmpdef.AttrTolerance}})
-	humidityInst    = mustInstance(rhdef.Definition, specserver.Selection{Attributes: []uint32{rhdef.AttrTolerance}})
-	illuminanceInst = mustInstance(illdef.Definition, specserver.Selection{Attributes: []uint32{illdef.AttrTolerance}})
-	pressureInst    = mustInstance(prsdef.Definition, specserver.Selection{Attributes: []uint32{prsdef.AttrTolerance}})
-	flowInst        = mustInstance(flowdef.Definition, specserver.Selection{Attributes: []uint32{flowdef.AttrTolerance}})
+	tempInst        = mustInstance(tmpdef.Definition, specserver.Selection{Attributes: []datatype.AttributeID{tmpdef.AttrTolerance}})
+	humidityInst    = mustInstance(rhdef.Definition, specserver.Selection{Attributes: []datatype.AttributeID{rhdef.AttrTolerance}})
+	illuminanceInst = mustInstance(illdef.Definition, specserver.Selection{Attributes: []datatype.AttributeID{illdef.AttrTolerance}})
+	pressureInst    = mustInstance(prsdef.Definition, specserver.Selection{Attributes: []datatype.AttributeID{prsdef.AttrTolerance}})
+	flowInst        = mustInstance(flowdef.Definition, specserver.Selection{Attributes: []datatype.AttributeID{flowdef.AttrTolerance}})
 
 	// CHGEVENT: the StateChange event is emitted on every StateValue
 	// change, the feature matter.js BooleanStateServer enables by
@@ -43,7 +44,7 @@ var (
 
 	// BAT; BatPercentRemaining ("[BAT]") only with a percentage source.
 	powerSourceInst      = mustInstance(psdef.Definition, specserver.Selection{Features: pwrFeatureBAT})
-	powerSourceFloatInst = mustInstance(psdef.Definition, specserver.Selection{Features: pwrFeatureBAT, Attributes: []uint32{psdef.AttrBatPercentRemaining}})
+	powerSourceFloatInst = mustInstance(psdef.Definition, specserver.Selection{Features: pwrFeatureBAT, Attributes: []datatype.AttributeID{psdef.AttrBatPercentRemaining}})
 	// WIRED: a mains-powered device's source (contract.PowerSourceSelection).
 	powerSourceWiredInst = mustInstance(psdef.Definition, specserver.Selection{Features: uint32(psdef.FeatureWired)})
 
@@ -54,14 +55,14 @@ var (
 	// Frequency, which read as null without a readings surface.
 	electricalPowerInst = mustInstance(epmdef.Definition, specserver.Selection{
 		Features:   elPwrFeatureAltC,
-		Attributes: []uint32{epmdef.AttrVoltage, epmdef.AttrActiveCurrent, epmdef.AttrFrequency},
+		Attributes: []datatype.AttributeID{epmdef.AttrVoltage, epmdef.AttrActiveCurrent, epmdef.AttrFrequency},
 	})
 
 	// DIRC, a direct-current meter's (contract.ElectricalCurrentSource):
 	// Voltage and ActiveCurrent; Frequency is "[ALTC]".
 	electricalPowerInstDC = mustInstance(epmdef.Definition, specserver.Selection{
 		Features:   elPwrFeatureDirC,
-		Attributes: []uint32{epmdef.AttrVoltage, epmdef.AttrActiveCurrent},
+		Attributes: []datatype.AttributeID{epmdef.AttrVoltage, epmdef.AttrActiveCurrent},
 	})
 
 	// IMPE | CUME: Accuracy and CumulativeEnergyImported.
@@ -91,7 +92,7 @@ func (e writeRefusal) Unwrap() []error { return []error{e.err, errReadOnly} }
 // refuseWrite answers a write to a measurement cluster. Every attribute
 // these servers serve carries access "R V", so the definition refuses
 // every write.
-func refuseWrite(inst *specserver.Elements, attrID uint32, value any) error {
+func refuseWrite(inst *specserver.Elements, attrID datatype.AttributeID, value any) error {
 	if _, err := inst.ValidateWrite(attrID, value, nil); err != nil {
 		return writeRefusal{err}
 	}

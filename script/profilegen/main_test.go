@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/surface"
 )
 
@@ -41,9 +42,10 @@ func TestCellForms(t *testing.T) {
 		t.Fatalf("%+v", reg)
 	}
 	want := []struct {
-		kind        string
-		cluster, id uint32
-		effect      string
+		kind    string
+		cluster datatype.ClusterID
+		id      uint32
+		effect  string
 	}{
 		{kindFeature, 0x0201, 0x80, "warn"},
 		{kindAttribute, 0x0201, 0, "remove"},

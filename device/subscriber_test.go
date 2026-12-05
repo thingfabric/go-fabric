@@ -17,6 +17,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/onoff"
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/im"
@@ -57,17 +58,17 @@ type dial struct {
 	cbs   []func()
 }
 
-func (*dial) MatterClusterID() uint32 { return 0xFFF1_FC04 }
+func (*dial) MatterClusterID() datatype.ClusterID { return 0xFFF1_FC04 }
 
-func (d *dial) MatterRead(attrID uint32) (any, bool) {
+func (d *dial) MatterRead(attrID datatype.AttributeID) (any, bool) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	return d.value, attrID == 0
 }
 
-func (*dial) MatterWrite(context.Context, uint32, any) error         { return nil }
-func (*dial) MatterInvoke(context.Context, uint32, any) (any, error) { return nil, nil }
-func (*dial) MatterReportable() []uint32                             { return []uint32{0} }
+func (*dial) MatterWrite(context.Context, datatype.AttributeID, any) error       { return nil }
+func (*dial) MatterInvoke(context.Context, datatype.CommandID, any) (any, error) { return nil, nil }
+func (*dial) MatterReportable() []datatype.AttributeID                           { return []datatype.AttributeID{0} }
 
 func (d *dial) OnMatterValueChanged(cb func()) func() {
 	d.mu.Lock()
@@ -131,7 +132,7 @@ func TestServerChangesReachASubscriberWithoutWithChangeNotifier(t *testing.T) {
 	if err := n.Start(ctx); err != nil {
 		t.Fatal(err)
 	}
-	var ep uint16
+	var ep datatype.EndpointNumber
 	for _, e := range n.Bridge().Topology().Bridged() {
 		if e.SourceKey != nil && e.SourceKey.String() == "lamp" {
 			ep = e.ID

@@ -14,6 +14,7 @@ import (
 	unitdef "thingfabric.dev/go-fabric/cluster/spec/unitlocalization"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/cluster/thermo"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/paritytest"
 	"thingfabric.dev/go-fabric/schema"
@@ -21,16 +22,16 @@ import (
 
 // recordingSink records the controller writes the server hands over.
 type recordingSink struct {
-	writes map[uint32]any
+	writes map[datatype.AttributeID]any
 	err    error
 }
 
-func (s *recordingSink) MatterWriteAttribute(_ context.Context, attrID uint32, value any) error {
+func (s *recordingSink) MatterWriteAttribute(_ context.Context, attrID datatype.AttributeID, value any) error {
 	if s.err != nil {
 		return s.err
 	}
 	if s.writes == nil {
-		s.writes = map[uint32]any{}
+		s.writes = map[datatype.AttributeID]any{}
 	}
 	s.writes[attrID] = value
 	return nil
@@ -228,7 +229,7 @@ func TestThermostatUISetKeepsKeypadLockoutWhenTheSaveFails(t *testing.T) {
 	}
 	settings.fail = false
 	// A call the store refuses for another value puts the saved one back.
-	if err := srv.SetAttributes(map[uint32]any{tsuic.AttrKeypadLockout: tsuic.KeypadLockoutLockout1, tsuic.AttrTemperatureDisplayMode: uint8(9)}); err == nil {
+	if err := srv.SetAttributes(map[datatype.AttributeID]any{tsuic.AttrKeypadLockout: tsuic.KeypadLockoutLockout1, tsuic.AttrTemperatureDisplayMode: uint8(9)}); err == nil {
 		t.Fatal("an undefined TemperatureDisplayMode was accepted")
 	}
 	if got := settings.values[thermo.DefaultKeypadLockoutSetting]; got != "0" {

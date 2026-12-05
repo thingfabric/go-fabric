@@ -52,6 +52,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/onoff"
 	specgroups "thingfabric.dev/go-fabric/cluster/spec/groups"
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/fabrictest"
@@ -64,7 +65,7 @@ import (
 )
 
 // bqGroup is the group sends' GROUP, 5.
-const bqGroup uint16 = 5
+const bqGroup datatype.GroupID = 5
 
 // groupDatagrams records the datagrams sent to a multicast address on the
 // site's network.
@@ -129,7 +130,7 @@ func (b *bqSwitch) sentInvokes(t *testing.T, g *groupDatagrams) []im.InvokeReque
 // observer attached.
 func groupSwitch(t *testing.T) (*bqSwitch, *bqHost) {
 	t.Helper()
-	b := newBQSwitch(t, bqOptions{clients: []uint32{specgroups.ClusterID}})
+	b := newBQSwitch(t, bqOptions{clients: []datatype.ClusterID{specgroups.ClusterID}})
 	return b, observeBindings(b.dev.Node().Bindings())
 }
 
@@ -348,7 +349,7 @@ type boundLightSite struct {
 	sw       *bqSwitch
 	light    *device.OnOffLight
 	lightDev *fabrictest.Device
-	lightEp  uint16
+	lightEp  datatype.EndpointNumber
 	res      binding.Resolution
 	// isolated drops every datagram from or to the light while set.
 	isolated bool
@@ -388,7 +389,7 @@ func boundLight(t *testing.T) *boundLightSite {
 	lf := fabrics[0]
 	// "grant-operate": any CASE subject of the fabric operates the light.
 	if err := s.lightDev.Node().Store().ReplaceACL(parityCtx(t), lf.FabricIndex, []store.ACLEntry{
-		{FabricIndex: lf.FabricIndex, Privilege: store.PrivilegeAdminister, AuthMode: store.AuthModeCASE, Subjects: []uint64{bridgetest.DefaultControllerNodeID}},
+		{FabricIndex: lf.FabricIndex, Privilege: store.PrivilegeAdminister, AuthMode: store.AuthModeCASE, Subjects: []uint64{uint64(bridgetest.DefaultControllerNodeID)}},
 		{FabricIndex: lf.FabricIndex, Privilege: store.PrivilegeOperate, AuthMode: store.AuthModeCASE},
 	}); err != nil {
 		t.Fatal(err)

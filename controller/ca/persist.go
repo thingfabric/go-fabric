@@ -8,6 +8,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // FabricRecord is what a controller keeps of the one fabric it owns, beside
@@ -26,13 +28,13 @@ import (
 // operationalIdentityProtectionKey (derived again on load), and
 // nextFabricIndex (no fabric list).
 type FabricRecord struct {
-	FabricID     uint64 `json:"fabricId"`
-	RootNodeID   uint64 `json:"rootNodeId"`
-	RootVendorID uint16 `json:"rootVendorId"`
+	FabricID     datatype.FabricID `json:"fabricId"`
+	RootNodeID   datatype.NodeID   `json:"rootNodeId"`
+	RootVendorID datatype.VendorID `json:"rootVendorId"`
 	// IPK is the 16-byte epoch identity protection key.
-	IPK         []byte `json:"identityProtectionKey"`
-	FabricIndex uint8  `json:"fabricIndex"`
-	Label       string `json:"label"`
+	IPK         []byte               `json:"identityProtectionKey"`
+	FabricIndex datatype.FabricIndex `json:"fabricIndex"`
+	Label       string               `json:"label"`
 	// KeyPair is the controller's operational key; NOC its operational
 	// certificate. Both nil makes the loader mint a new NOC from the CA.
 	KeyPair *KeyPair `json:"keyPair,omitempty"`

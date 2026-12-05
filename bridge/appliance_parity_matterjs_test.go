@@ -25,27 +25,28 @@ import (
 	rvcopdef "thingfabric.dev/go-fabric/cluster/spec/rvcoperationalstate"
 	"thingfabric.dev/go-fabric/cluster/spec/rvcrunmode"
 	clusterwire "thingfabric.dev/go-fabric/cluster/wire"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
 // applianceClusters are the clusters this file checks; the generic
 // application test skips them.
-var applianceClusters = []uint32{
+var applianceClusters = []datatype.ClusterID{
 	opdef.ClusterID, rvcopdef.ClusterID,
 	clusterwire.LaundryWasherModeClusterID, clusterwire.RvcRunModeClusterID,
 	clusterwire.RvcCleanModeClusterID, clusterwire.DishwasherModeClusterID,
 }
 
 type applianceFixture struct {
-	Label    string          `json:"label"`
-	Kind     string          `json:"kind"`
-	Cluster  uint32          `json:"cluster"`
-	Element  string          `json:"element"`
-	Fixture  json.RawMessage `json:"fixture"`
-	BytesHex string          `json:"bytesHex"`
+	Label    string             `json:"label"`
+	Kind     string             `json:"kind"`
+	Cluster  datatype.ClusterID `json:"cluster"`
+	Element  string             `json:"element"`
+	Fixture  json.RawMessage    `json:"fixture"`
+	BytesHex string             `json:"bytesHex"`
 }
 
-func loadApplianceFixtures(t *testing.T, clusters ...uint32) []applianceFixture {
+func loadApplianceFixtures(t *testing.T, clusters ...datatype.ClusterID) []applianceFixture {
 	t.Helper()
 	all := loadApplianceFixturesForFuzz(t)
 	out := slices.DeleteFunc(all, func(f applianceFixture) bool { return !slices.Contains(clusters, f.Cluster) })
@@ -116,7 +117,7 @@ func TestOperationalStatePayloadsMatchMatterJS(t *testing.T) {
 			switch f.Kind + "/" + f.Element {
 			case "commands/Pause", "commands/GoHome":
 				// Fieldless requests decode without complaint.
-				decodeCommandFields(t, f.Cluster, map[string]uint32{"Pause": 0x00, "GoHome": 0x80}[f.Element], f.BytesHex)
+				decodeCommandFields(t, f.Cluster, map[string]datatype.CommandID{"Pause": 0x00, "GoHome": 0x80}[f.Element], f.BytesHex)
 				return
 			case "commands/OperationalCommandResponse":
 				var fx struct {
@@ -209,8 +210,8 @@ func TestModeBasePayloadsMatchMatterJS(t *testing.T) {
 					Label    string `json:"label"`
 					Mode     uint8  `json:"mode"`
 					ModeTags []struct {
-						MfgCode *uint16 `json:"mfgCode"`
-						Value   uint16  `json:"value"`
+						MfgCode *datatype.VendorID `json:"mfgCode"`
+						Value   uint16             `json:"value"`
 					} `json:"modeTags"`
 				}
 				mustUnmarshal(t, f.Fixture, &fx)

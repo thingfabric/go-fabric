@@ -7,6 +7,7 @@ import (
 	closuredef "thingfabric.dev/go-fabric/cluster/spec/closurecontrol"
 	"thingfabric.dev/go-fabric/cluster/wire"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/changetx"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -55,26 +56,32 @@ type SecureStateChangedEvent = closuredef.SecureStateChangedEvent
 // MatterEvents implements [contract.ClusterEventLister]: the events the
 // advertised feature set carries — OperationalError and SecureStateChanged
 // (M), MovementCompleted (!IS), EngageStateChanged (MO).
-func (s *ControlServer) MatterEvents() []uint32 { return s.inst.MatterEvents() }
+func (s *ControlServer) MatterEvents() []datatype.EventID { return s.inst.MatterEvents() }
 
 // MatterAcceptedCommands implements [contract.ClusterCommandLister]:
 // MoveTo (M) and Stop (!IS); Calibrate (CL) is never served. Without it the
 // dispatcher answered an empty AcceptedCommandList.
-func (s *ControlServer) MatterAcceptedCommands() []uint32 { return s.inst.MatterAcceptedCommands() }
+func (s *ControlServer) MatterAcceptedCommands() []datatype.CommandID {
+	return s.inst.MatterAcceptedCommands()
+}
 
 // MatterGeneratedCommands implements [contract.ClusterCommandLister]: every
 // ClosureControl command answers with a status.
-func (s *ControlServer) MatterGeneratedCommands() []uint32 { return s.inst.MatterGeneratedCommands() }
+func (s *ControlServer) MatterGeneratedCommands() []datatype.CommandID {
+	return s.inst.MatterGeneratedCommands()
+}
 
 // MinInvokePrivilege implements [contract.ClusterCommandInvokePrivilege]:
 // Stop and MoveTo are Operate (MoveTo timed), Calibrate Manage.
-func (s *ControlServer) MinInvokePrivilege(cmdID uint32) uint8 {
+func (s *ControlServer) MinInvokePrivilege(cmdID datatype.CommandID) uint8 {
 	return s.inst.MinInvokePrivilege(cmdID)
 }
 
 // IsTimedCommand implements [contract.TimedCommander] from the generated
 // definition: MoveTo and Calibrate carry "T", Stop does not.
-func (s *ControlServer) IsTimedCommand(cmdID uint32) bool { return s.inst.IsTimedCommand(cmdID) }
+func (s *ControlServer) IsTimedCommand(cmdID datatype.CommandID) bool {
+	return s.inst.IsTimedCommand(cmdID)
+}
 
 // SetMatterEventEmitter implements [contract.EventReceiver].
 func (s *ControlServer) SetMatterEventEmitter(emitter contract.EventEmitter) {
@@ -86,7 +93,7 @@ func (s *ControlServer) SetMatterEventEmitter(emitter contract.EventEmitter) {
 
 // SetEndpoint stamps the endpoint the events are addressed to; the bridge
 // calls it at reassembly.
-func (s *ControlServer) SetEndpoint(endpoint uint16) {
+func (s *ControlServer) SetEndpoint(endpoint datatype.EndpointNumber) {
 	s.mu.Lock()
 	s.endpoint = endpoint
 	s.mu.Unlock()
@@ -95,7 +102,7 @@ func (s *ControlServer) SetEndpoint(endpoint uint16) {
 
 // pendingEvent is an event decided under the lock and emitted after it.
 type pendingEvent struct {
-	id       uint32
+	id       datatype.EventID
 	data     any
 	priority contract.EventPriority
 }

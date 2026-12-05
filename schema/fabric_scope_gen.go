@@ -7,11 +7,13 @@
 
 package schema
 
+import "thingfabric.dev/go-fabric/datatype"
+
 // attributeFabricScopes lists every readable attribute whose effective
 // access in parity/schema.json is fabric-scoped ("F") or fabric-sensitive
 // ("S"): Sensitive for "S", and Fields, the ids of the fields of the
 // list entry's struct whose access is "S".
-var attributeFabricScopes = map[uint32]map[uint32]FabricScope{
+var attributeFabricScopes = map[datatype.ClusterID]map[datatype.AttributeID]FabricScope{
 	0x001E: { // Binding
 		0x0000: {}, // Binding "RW F VM", entry TargetStruct
 	},
@@ -70,7 +72,7 @@ var attributeFabricScopes = map[uint32]map[uint32]FabricScope{
 // eventScopes lists every event of parity/schema.json: Sensitive when its
 // effective access is fabric-sensitive ("S"), and its read privilege —
 // 1 View, 3 Operate, 4 Manage, 5 Administer.
-var eventScopes = map[uint32]map[uint32]EventScope{
+var eventScopes = map[datatype.ClusterID]map[datatype.EventID]EventScope{
 	0x001F: { // AccessControl
 		0x00: {Sensitive: true, ReadPrivilege: 5}, // AccessControlEntryChanged "R S A"
 		0x01: {Sensitive: true, ReadPrivilege: 5}, // AccessControlExtensionChanged "R S A"

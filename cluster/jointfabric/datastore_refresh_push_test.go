@@ -10,6 +10,8 @@ import (
 	"sync"
 	"testing"
 	"testing/synctest"
+
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // nodeBindingSync is a member node whose Binding lists both writes reach:
@@ -26,9 +28,9 @@ type nodeBindingSync struct {
 	held     chan struct{}
 }
 
-func (s *nodeBindingSync) FetchEndpointBindingList(_ context.Context, _ uint64, ep uint16) ([]EndpointBindingEntry, error) {
+func (s *nodeBindingSync) FetchEndpointBindingList(_ context.Context, _ datatype.NodeID, ep datatype.EndpointNumber) ([]EndpointBindingEntry, error) {
 	s.mu2.Lock()
-	list, hold, held := slices.Clone(s.device[ep]), s.hold, s.held
+	list, hold, held := slices.Clone(s.device[uint16(ep)]), s.hold, s.held
 	s.hold = nil
 	s.mu2.Unlock()
 	if hold != nil {
@@ -38,24 +40,24 @@ func (s *nodeBindingSync) FetchEndpointBindingList(_ context.Context, _ uint64, 
 	return list, nil
 }
 
-func (s *nodeBindingSync) SyncEndpointBindings(_ context.Context, _ uint64, ep uint16, entries []EndpointBindingEntry) error {
+func (s *nodeBindingSync) SyncEndpointBindings(_ context.Context, _ datatype.NodeID, ep datatype.EndpointNumber, entries []EndpointBindingEntry) error {
 	s.mu2.Lock()
 	defer s.mu2.Unlock()
 	if s.writeErr != nil {
 		return s.writeErr
 	}
-	s.device[ep] = slices.Clone(entries)
+	s.device[uint16(ep)] = slices.Clone(entries)
 	return nil
 }
 
-func (s *nodeBindingSync) SyncBindings(_ context.Context, _ uint64, entries []EndpointBindingEntry) error {
+func (s *nodeBindingSync) SyncBindings(_ context.Context, _ datatype.NodeID, entries []EndpointBindingEntry) error {
 	s.mu2.Lock()
 	defer s.mu2.Unlock()
 	for ep := range s.device {
 		s.device[ep] = nil
 	}
 	for _, e := range entries {
-		s.device[e.EndpointId] = append(s.device[e.EndpointId], e)
+		s.device[uint16(e.EndpointId)] = append(s.device[uint16(e.EndpointId)], e)
 	}
 	return nil
 }
@@ -73,8 +75,8 @@ func TestRefreshAndBindingPushDoNotLoseAWrite(t *testing.T) {
 		d := newStore(t, s)
 		mustOK(t, d.AddPendingNode(ctx, 123, "controller-a"))
 		d.addEndpointEntry(ctx, 1, 123, "endpoint-a")
-		b := BindingTarget{Group: ptr[uint16](10)}
-		c := BindingTarget{Node: ptr[uint64](0x1111), Endpoint: ptr[uint16](2)}
+		b := BindingTarget{Group: ptr[datatype.GroupID](10)}
+		c := BindingTarget{Node: ptr[datatype.NodeID](0x1111), Endpoint: ptr[datatype.EndpointNumber](2)}
 		mustOK(t, d.AddBindingToEndpointForNode(ctx, 123, 1, b))
 		// B's removal cannot reach the node: it stays DeletePending in the
 		// datastore and on the node, for the refresh to erase.
@@ -133,7 +135,7 @@ func TestBindingPushAfterARefreshThatDeliveredIt(t *testing.T) {
 	d := newStore(t, s)
 	mustOK(t, d.AddPendingNode(ctx, 123, "controller-a"))
 	d.addEndpointEntry(ctx, 1, 123, "endpoint-a")
-	x := BindingTarget{Group: ptr[uint16](10)}
+	x := BindingTarget{Group: ptr[datatype.GroupID](10)}
 	s.mu2.Lock()
 	s.writeErr = errors.New("node unreachable")
 	s.mu2.Unlock()

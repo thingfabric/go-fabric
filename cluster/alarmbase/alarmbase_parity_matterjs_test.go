@@ -12,6 +12,7 @@ import (
 	rfa "thingfabric.dev/go-fabric/cluster/spec/refrigeratoralarm"
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
 	tma "thingfabric.dev/go-fabric/cluster/spec/temperaturealarm"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/paritytest"
 	"thingfabric.dev/go-fabric/schema"
 )
@@ -19,7 +20,7 @@ import (
 // allThresholds answers every TemperatureAlarm threshold, in the order the
 // constraints ask for (critical under < major under < minor under < minor
 // over < major over < critical over).
-var allThresholds = map[uint32]int16{
+var allThresholds = map[datatype.AttributeID]int16{
 	tma.AttrCriticalUnderTemperatureThreshold: -1000,
 	tma.AttrMajorUnderTemperatureThreshold:    -500,
 	tma.AttrMinorUnderTemperatureThreshold:    0,
@@ -97,35 +98,38 @@ func TestParityMatterJS_AlarmBaseDisallowed(t *testing.T) {
 // derivations' own; and the device types that offer each cluster.
 func TestParityMatterJS_AlarmBaseSnapshot(t *testing.T) {
 	t.Parallel()
-	for _, id := range []uint32{alarmbase.ClusterIDDishwasherAlarm, alarmbase.ClusterIDRefrigeratorAlarm, alarmbase.ClusterIDTemperatureAlarm} {
-		js := paritytest.ClusterSnapshot(t, id)
+	for _, id := range []uint32{uint32(alarmbase.ClusterIDDishwasherAlarm), uint32(alarmbase.ClusterIDRefrigeratorAlarm), uint32(alarmbase.ClusterIDTemperatureAlarm)} {
+		js := paritytest.ClusterSnapshot(t, datatype.ClusterID(id))
 		if js.Base != "AlarmBase" {
 			t.Errorf("0x%04X derives from %q", id, js.Base)
 		}
-		for name, want := range map[string]uint32{"Mask": alarmbase.AttrMask, "Latch": alarmbase.AttrLatch, "State": alarmbase.AttrState, "Supported": alarmbase.AttrSupported} {
-			if a := js.Attribute(t, name); a.ID != want {
+		for name, want := range map[string]uint32{"Mask": uint32(alarmbase.AttrMask), "Latch": uint32(alarmbase.AttrLatch), "State": uint32(alarmbase.AttrState), "Supported": uint32(alarmbase.AttrSupported)} {
+			if a := js.Attribute(t, name); datatype.AttributeID(a.ID) != datatype.AttributeID(want) {
 				t.Errorf("0x%04X %s id %d", id, name, a.ID)
 			}
 		}
 		if a := js.Attribute(t, "Latch"); a.Conformance != "RESET" || a.Quality != "F" {
 			t.Errorf("0x%04X Latch %+v", id, a)
 		}
-		if c := js.Command(t, "Reset"); c.ID != alarmbase.CmdReset || c.Conformance != "RESET" || c.Response != "status" {
+		if c := js.Command(t, "Reset"); datatype.CommandID(c.ID) != alarmbase.CmdReset || c.Conformance != "RESET" || c.Response != "status" {
 			t.Errorf("0x%04X Reset %+v", id, c)
 		}
-		if c := js.Command(t, "ModifyEnabledAlarms"); c.ID != alarmbase.CmdModifyEnabledAlarms {
+		if c := js.Command(t, "ModifyEnabledAlarms"); datatype.CommandID(c.ID) != alarmbase.CmdModifyEnabledAlarms {
 			t.Errorf("0x%04X ModifyEnabledAlarms %+v", id, c)
 		}
-		if e := js.Event(t, "Notify"); e.ID != alarmbase.EventNotify || e.Priority != "info" || e.Conformance != "M" {
+		if e := js.Event(t, "Notify"); datatype.EventID(e.ID) != alarmbase.EventNotify || e.Priority != "info" || e.Conformance != "M" {
 			t.Errorf("0x%04X Notify %+v", id, e)
 		}
 	}
-	for _, c := range []struct{ dt, cluster uint32 }{
+	for _, c := range []struct {
+		dt      datatype.DeviceTypeID
+		cluster datatype.ClusterID
+	}{
 		{0x0075, alarmbase.ClusterIDDishwasherAlarm},   // Dishwasher
 		{0x0070, alarmbase.ClusterIDRefrigeratorAlarm}, // Refrigerator
 		{0x0071, alarmbase.ClusterIDTemperatureAlarm},  // TemperatureControlledCabinet
 	} {
-		if allowed, known := schema.DeviceTypeAllowsServerCluster(schema.DeviceTypeID(c.dt), c.cluster); !allowed || !known {
+		if allowed, known := schema.DeviceTypeAllowsServerCluster(c.dt, c.cluster); !allowed || !known {
 			t.Errorf("device type 0x%04X does not offer 0x%04X", c.dt, c.cluster)
 		}
 	}

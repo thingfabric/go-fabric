@@ -12,6 +12,7 @@ import (
 
 	"thingfabric.dev/go-fabric/bdx"
 	provdef "thingfabric.dev/go-fabric/cluster/spec/otasoftwareupdateprovider"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // otaScopeEnabled reports whether the test requestor may start a transfer
@@ -19,14 +20,14 @@ import (
 // closed again.
 func (f *otaFixture) otaScopeEnabled(t *testing.T, sessionID uint16) bool {
 	t.Helper()
-	uri := bdx.FileDesignator(otaScope + "/" + string(f.src.img.FileDesignator)).BdxURI(otaTestOwnNode)
+	uri := bdx.FileDesignator(otaScope + "/" + string(f.src.img.FileDesignator)).BdxURI(datatype.NodeID(otaTestOwnNode))
 	fd, _, err := bdx.ParseBdxURI(uri)
 	if err != nil {
 		t.Fatal(err)
 	}
 	req, resp := newOTAPipe()
 	init, _ := bdx.Init{TransferControl: bdx.TransferControl{ReceiverDrive: true}, MaxBlockSize: 1024, FileDesignator: fd}.Encode()
-	peer := bdx.Peer{FabricIndex: otaTestFabric, NodeID: otaTestPeerNode, SessionID: sessionID}
+	peer := bdx.Peer{FabricIndex: datatype.FabricIndex(otaTestFabric), NodeID: datatype.NodeID(otaTestPeerNode), SessionID: sessionID}
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
@@ -35,7 +36,7 @@ func (f *otaFixture) otaScopeEnabled(t *testing.T, sessionID uint16) bool {
 	m := bdx.NewMessenger(req, 5*time.Second)
 	_, _, err = m.Next(context.Background(), bdx.MessageReceiveAccept)
 	if err == nil {
-		_ = f.bdx.DisablePeerForScope(bdx.Peer{FabricIndex: otaTestFabric, NodeID: otaTestPeerNode}, otaScope, true)
+		_ = f.bdx.DisablePeerForScope(bdx.Peer{FabricIndex: datatype.FabricIndex(otaTestFabric), NodeID: datatype.NodeID(otaTestPeerNode)}, otaScope, true)
 	}
 	<-done
 	return err == nil
@@ -54,7 +55,7 @@ func TestOTAProviderFabricDroppedMidQueryLeavesNoScope(t *testing.T) {
 		cfg.OnAttemptStatus = func(_ OTAPeer, status OTAUpdateStatus, _ uint32) {
 			if status == OTAUpdateQuerying {
 				once.Do(func() {
-					if err := f.p.MatterDropFabric(context.Background(), otaTestFabric); err != nil {
+					if err := f.p.MatterDropFabric(context.Background(), datatype.FabricIndex(otaTestFabric)); err != nil {
 						t.Error(err)
 					}
 				})

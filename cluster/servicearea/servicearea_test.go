@@ -17,6 +17,7 @@ import (
 	sa "thingfabric.dev/go-fabric/cluster/spec/servicearea"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -99,9 +100,9 @@ func newServer(t *testing.T, cfg servicearea.Config) *servicearea.Server {
 
 // notifications records the attribute changes a server reports on the
 // wire (contract.AttributeReportNotifier).
-func notifications(srv *servicearea.Server) *[]uint32 {
+func notifications(srv *servicearea.Server) *[]datatype.AttributeID {
 	var mu sync.Mutex
-	seen := &[]uint32{}
+	seen := &[]datatype.AttributeID{}
 	srv.OnAttributeReport(func(change contract.Change) {
 		ids := change.Attributes
 		mu.Lock()
@@ -111,7 +112,7 @@ func notifications(srv *servicearea.Server) *[]uint32 {
 	return seen
 }
 
-func read[T any](t *testing.T, srv *servicearea.Server, attr uint32) T {
+func read[T any](t *testing.T, srv *servicearea.Server, attr datatype.AttributeID) T {
 	t.Helper()
 	v, ok := srv.MatterRead(attr)
 	if !ok {
@@ -462,8 +463,8 @@ func TestEstimatedEndTimeAdvancesTheDataVersionAtTheChange(t *testing.T) {
 	v0 := srv.MatterDataVersion()
 	step := func(when string, advance uint32, reports int) {
 		t.Helper()
-		if got := srv.MatterDataVersion(); got != v0+advance {
-			t.Fatalf("%s: DataVersion %d, want %d", when, got, v0+advance)
+		if got := srv.MatterDataVersion(); got != v0+datatype.DataVersion(advance) {
+			t.Fatalf("%s: DataVersion %d, want %d", when, got, v0+datatype.DataVersion(advance))
 		}
 		if n := len(*seen); n != reports {
 			t.Fatalf("%s: %d reports, want %d", when, n, reports)

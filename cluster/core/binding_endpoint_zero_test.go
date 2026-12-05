@@ -9,6 +9,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/core"
 	bindingdef "thingfabric.dev/go-fabric/cluster/spec/binding"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // TestBinding_EndpointAndClusterZeroArePresent: a controller's entry naming
@@ -20,7 +21,7 @@ import (
 func TestBinding_EndpointAndClusterZeroArePresent(t *testing.T) {
 	t.Parallel()
 	b := sourcedBinding()
-	node, endpoint, cluster := uint64(0x11), uint16(0), uint32(0)
+	node, endpoint, cluster := datatype.NodeID(0x11), datatype.EndpointNumber(0), datatype.ClusterID(0)
 	write := []bindingdef.TargetStruct{{Node: &node, Endpoint: &endpoint, Cluster: &cluster, FabricIndex: 1}}
 	if err := b.MatterWrite(context.Background(), bindingdef.AttrBinding, write); err != nil {
 		t.Fatal(err)

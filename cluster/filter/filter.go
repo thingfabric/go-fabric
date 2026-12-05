@@ -41,6 +41,7 @@ import (
 	hepa "thingfabric.dev/go-fabric/cluster/spec/hepafiltermonitoring"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // Cluster ids.
@@ -203,7 +204,7 @@ func newServer(def *spec.Cluster, cfg Config) (*Server, error) {
 		if cfg.Resetter == nil {
 			return nil, ErrNoResetter
 		}
-		opts.Commands = []uint32{hepa.CmdResetCondition}
+		opts.Commands = []datatype.CommandID{hepa.CmdResetCondition}
 	}
 	sc := specserver.Config{}
 	if cfg.LastChangedTimeWriter != nil {
@@ -211,7 +212,7 @@ func newServer(def *spec.Cluster, cfg Config) (*Server, error) {
 	}
 	s := &Server{cfg: cfg}
 	if cfg.Optional&OptionalResetCondition != 0 {
-		sc.Handlers = map[uint32]specserver.CommandHandler{hepa.CmdResetCondition: s.resetCondition}
+		sc.Handlers = map[datatype.CommandID]specserver.CommandHandler{hepa.CmdResetCondition: s.resetCondition}
 	}
 	srv, err := specserver.New(def, opts, sc)
 	if err != nil {
@@ -225,7 +226,7 @@ func newServer(def *spec.Cluster, cfg Config) (*Server, error) {
 		return nil, err
 	}
 	s.cfg.ReplacementProducts = slices.Clone(cfg.ReplacementProducts)
-	fixed := map[uint32]any{}
+	fixed := map[datatype.AttributeID]any{}
 	if s.Serves(hepa.AttrDegradationDirection) {
 		fixed[hepa.AttrDegradationDirection] = cfg.DegradationDirection
 	}
@@ -269,8 +270,8 @@ func (s *Server) check(st State) error {
 }
 
 // values maps the served attributes of st to their values.
-func (s *Server) values(st State) map[uint32]any {
-	all := map[uint32]any{
+func (s *Server) values(st State) map[datatype.AttributeID]any {
+	all := map[datatype.AttributeID]any{
 		hepa.AttrCondition:        st.Condition,
 		hepa.AttrChangeIndication: st.ChangeIndication,
 		hepa.AttrInPlaceIndicator: st.InPlaceIndicator,
@@ -279,7 +280,7 @@ func (s *Server) values(st State) map[uint32]any {
 	if st.LastChangedTime != nil {
 		all[hepa.AttrLastChangedTime] = *st.LastChangedTime
 	}
-	out := make(map[uint32]any, len(all))
+	out := make(map[datatype.AttributeID]any, len(all))
 	for id, v := range all {
 		if s.Serves(id) {
 			out[id] = v
@@ -289,7 +290,7 @@ func (s *Server) values(st State) map[uint32]any {
 }
 
 // MatterDataVersion implements [contract.ClusterDataVersion].
-func (s *Server) MatterDataVersion() uint32 { return s.srv.MatterDataVersion() }
+func (s *Server) MatterDataVersion() datatype.DataVersion { return s.srv.MatterDataVersion() }
 
 // OnAttributeChange implements [contract.AttributeChangeNotifier].
 func (s *Server) OnAttributeChange(cb func(change contract.Change)) (unsubscribe func()) {
@@ -329,7 +330,7 @@ func (s *Server) SetState(st State) error { return s.setState(contract.OriginHos
 // changed. It cannot refuse what check admits: the definition's own
 // checks of these attributes (the percent's "max 100", the enum's
 // conformance, the nullable range) are the same ones.
-func (s *Server) setState(origin contract.Origin, st State, extra map[uint32]any) error {
+func (s *Server) setState(origin contract.Origin, st State, extra map[datatype.AttributeID]any) error {
 	if err := s.check(st); err != nil {
 		return err
 	}
@@ -342,18 +343,18 @@ func (s *Server) setState(origin contract.Origin, st State, extra map[uint32]any
 }
 
 // MatterRead resolves an attribute.
-func (s *Server) MatterRead(attrID uint32) (any, bool) { return s.srv.MatterRead(attrID) }
+func (s *Server) MatterRead(attrID datatype.AttributeID) (any, bool) { return s.srv.MatterRead(attrID) }
 
 // MatterWrite applies a LastChangedTime write, the one writable attribute;
 // the definition answers every other write and every value outside the
 // nullable epoch-s range.
-func (s *Server) MatterWrite(ctx context.Context, attrID uint32, value any) error {
+func (s *Server) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) error {
 	return s.srv.MatterWrite(ctx, attrID, value)
 }
 
 // MatterWriteChanged implements [contract.ChangeReportingWriter]: the
 // generated server's write and its verdict.
-func (s *Server) MatterWriteChanged(ctx context.Context, attrID uint32, value any) (bool, error) {
+func (s *Server) MatterWriteChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
 	return s.srv.MatterWriteChanged(ctx, attrID, value)
 }
 
@@ -362,7 +363,7 @@ type lastChangedSink struct{ w LastChangedTimeWriter }
 
 // MatterWriteAttribute implements [specserver.Sink]. The value is the stored
 // form of the nullable epoch-s, a uint32 or nil.
-func (l lastChangedSink) MatterWriteAttribute(ctx context.Context, _ uint32, value any) error {
+func (l lastChangedSink) MatterWriteAttribute(ctx context.Context, _ datatype.AttributeID, value any) error {
 	var t *uint32
 	if n, ok := value.(uint32); ok {
 		t = &n
@@ -375,7 +376,7 @@ func (l lastChangedSink) MatterWriteAttribute(ctx context.Context, _ uint32, val
 
 // MatterInvoke dispatches an accepted command; the generated server
 // answers any other with UNSUPPORTED_COMMAND.
-func (s *Server) MatterInvoke(ctx context.Context, cmdID uint32, fields any) (any, error) {
+func (s *Server) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, fields any) (any, error) {
 	return specserver.InvokeHeld(ctx, &s.SelfHeld, cmdID, fields) // a host's handler first ([specserver.SelfHeld.Handle])
 }
 

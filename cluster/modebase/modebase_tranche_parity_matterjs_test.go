@@ -10,13 +10,14 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/modebase"
 	clusterwire "thingfabric.dev/go-fabric/cluster/wire"
+	"thingfabric.dev/go-fabric/datatype"
 	matterparity "thingfabric.dev/go-fabric/parity"
 	"thingfabric.dev/go-fabric/schema"
 )
 
 // snapshotEnums reads a cluster's enum datatypes from the matter.js
 // snapshot: datatype name → value name → value.
-func snapshotEnums(t *testing.T, clusterID uint32) map[string]map[string]uint64 {
+func snapshotEnums(t *testing.T, clusterID datatype.ClusterID) map[string]map[string]uint64 {
 	t.Helper()
 	var s struct {
 		Clusters []struct {
@@ -34,7 +35,7 @@ func snapshotEnums(t *testing.T, clusterID uint32) map[string]map[string]uint64 
 		t.Fatal(err)
 	}
 	for _, c := range s.Clusters {
-		if c.ID != clusterID {
+		if datatype.ClusterID(c.ID) != clusterID {
 			continue
 		}
 		out := map[string]map[string]uint64{}
@@ -56,7 +57,7 @@ func snapshotEnums(t *testing.T, clusterID uint32) map[string]map[string]uint64 
 func TestParityMatterJS_ModeBaseTrancheTags(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {
-		cluster uint32
+		cluster datatype.ClusterID
 		tags    map[string]uint16
 	}{
 		{modebase.ClusterIDOvenMode, map[string]uint16{
@@ -129,22 +130,28 @@ func TestParityMatterJS_ModeChangeStatusAgainstSnapshot(t *testing.T) {
 func TestParityMatterJS_ModeBaseTrancheDeviceTypes(t *testing.T) {
 	t.Parallel()
 	const refrigerator, cabinet, microwave, evse, waterHeater, dem = 0x0070, 0x0071, 0x0079, 0x050C, 0x050F, 0x050D
-	for _, c := range []struct{ dt, cluster uint32 }{
+	for _, c := range []struct {
+		dt      datatype.DeviceTypeID
+		cluster datatype.ClusterID
+	}{
 		{microwave, modebase.ClusterIDMicrowaveOvenMode},
 		{evse, modebase.ClusterIDEnergyEvseMode},
 		{waterHeater, modebase.ClusterIDWaterHeaterMode},
 	} {
-		if !schema.DeviceTypeRequiresServerCluster(schema.DeviceTypeID(c.dt), c.cluster) {
+		if !schema.DeviceTypeRequiresServerCluster(c.dt, c.cluster) {
 			t.Errorf("device type 0x%04X does not mandate 0x%04X", c.dt, c.cluster)
 		}
 	}
-	for _, c := range []struct{ dt, cluster uint32 }{
+	for _, c := range []struct {
+		dt      datatype.DeviceTypeID
+		cluster datatype.ClusterID
+	}{
 		{refrigerator, modebase.ClusterIDRefrigeratorAndTemperatureControlledCabinetMode},
 		{cabinet, modebase.ClusterIDRefrigeratorAndTemperatureControlledCabinetMode},
 		{cabinet, modebase.ClusterIDOvenMode},
 		{dem, modebase.ClusterIDDeviceEnergyManagementMode},
 	} {
-		if ok, _ := schema.DeviceTypeAllowsServerCluster(schema.DeviceTypeID(c.dt), c.cluster); !ok {
+		if ok, _ := schema.DeviceTypeAllowsServerCluster(c.dt, c.cluster); !ok {
 			t.Errorf("device type 0x%04X does not allow 0x%04X", c.dt, c.cluster)
 		}
 	}

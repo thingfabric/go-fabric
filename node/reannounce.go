@@ -7,6 +7,7 @@ import (
 	"context"
 	"strings"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/mdns"
 )
 
@@ -32,7 +33,7 @@ func (n *Node) TriggerReannounce(ctx context.Context) {
 // (broadcastAfterConnection Instant, MdnsAdvertiser.ts:230-231). The
 // service keeps answering queries. A no-op on an advertiser without
 // ServiceConnected (mdns.Noop, a custom Advertiser).
-func (n *Node) operationalConnected(fabricIndex uint8) {
+func (n *Node) operationalConnected(fabricIndex datatype.FabricIndex) {
 	a, ok := n.advertiser.(interface {
 		ServiceConnected(instanceName, serviceType string)
 	})

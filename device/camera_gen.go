@@ -14,13 +14,14 @@ import (
 	webrtctransportproviderdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportprovider"
 	webrtctransportrequestordef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportrequestor"
 	zonemanagementdef "thingfabric.dev/go-fabric/cluster/spec/zonemanagement"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
 
 // Camera device type identity: 0x0142, revision 1.
 const (
-	CameraID       schema.DeviceTypeID = 0x0142
-	CameraRevision uint16              = 1
+	CameraID       datatype.DeviceTypeID = 0x0142
+	CameraRevision uint16                = 1
 )
 
 // CameraType returns the Camera device type, matter.js's packages/node/src/devices/camera.ts;

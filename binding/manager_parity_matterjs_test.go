@@ -31,14 +31,15 @@ import (
 	"sync"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
 
 // Our node id on fabric 1 and the switch's endpoint, as the cases'
 // node.addFabric() and node.parts.get(1) give them.
 const (
-	parityNode     uint64 = 100
-	paritySwitchEP uint16 = 1
+	parityNode     datatype.NodeID = 100
+	paritySwitchEP uint16          = 1
 )
 
 // Device type ids and cluster ids the cases name.
@@ -47,34 +48,34 @@ const (
 	dtOnOffLightSwitch uint32 = 0x0103
 	dtCameraController uint32 = 0x0147
 
-	clIdentify             uint32 = 0x0003
-	clGroups               uint32 = 0x0004
-	clOnOff                uint32 = 0x0006
-	clOTAProvider          uint32 = 0x0029
-	clWebRTCProvider       uint32 = 0x0553
-	clLevelControl         uint32 = 0x0008
-	clDescriptor           uint32 = 0x001D
-	clBinding              uint32 = 0x001E
-	clAccessControl        uint32 = 0x001F
-	clBasicInformation     uint32 = 0x0028
-	clGeneralCommissioning uint32 = 0x0030
+	clIdentify             datatype.ClusterID = 0x0003
+	clGroups               datatype.ClusterID = 0x0004
+	clOnOff                datatype.ClusterID = 0x0006
+	clOTAProvider          datatype.ClusterID = 0x0029
+	clWebRTCProvider       datatype.ClusterID = 0x0553
+	clLevelControl         datatype.ClusterID = 0x0008
+	clDescriptor           datatype.ClusterID = 0x001D
+	clBinding              datatype.ClusterID = 0x001E
+	clAccessControl        datatype.ClusterID = 0x001F
+	clBasicInformation     datatype.ClusterID = 0x0028
+	clGeneralCommissioning datatype.ClusterID = 0x0030
 )
 
 // deviceClients are the client clusters an endpoint of device type dt
 // declares — matter.js's `type.clientClusters`, the mandatory client
 // requirements MutableEndpoint registers — then those `with` adds
 // (`.withClientClusters`, `.with`), each once.
-func deviceClients(t *testing.T, dt uint32, with ...uint32) []uint32 {
+func deviceClients(t *testing.T, dt uint32, with ...datatype.ClusterID) []datatype.ClusterID {
 	t.Helper()
-	def, ok := schema.DeviceTypeDefinitionOf(schema.DeviceTypeID(dt))
+	def, ok := schema.DeviceTypeDefinitionOf(datatype.DeviceTypeID(dt))
 	if !ok {
 		t.Fatalf("no device type 0x%04X in the schema", dt)
 	}
-	var out []uint32
+	var out []datatype.ClusterID
 	for i := range def.Requirements {
 		r := &def.Requirements[i]
-		if r.Element == schema.RequirementClientCluster && r.HasID && r.Conformance.Op == "M" && !slices.Contains(out, r.ID) {
-			out = append(out, r.ID)
+		if r.Element == schema.RequirementClientCluster && r.HasID && r.Conformance.Op == "M" && !slices.Contains(out, datatype.ClusterID(r.ID)) {
+			out = append(out, datatype.ClusterID(r.ID))
 		}
 	}
 	for _, id := range with {
@@ -89,16 +90,16 @@ func deviceClients(t *testing.T, dt uint32, with ...uint32) []uint32 {
 // and endpoint 1 with clients as its declared client clusters. Without
 // listening, nothing observes established (makeFakeBindingServer({
 // listening: false })).
-func switchHarness(t *testing.T, clients []uint32, listening bool, mutate func(*Config)) *harness {
+func switchHarness(t *testing.T, clients []datatype.ClusterID, listening bool, mutate func(*Config)) *harness {
 	t.Helper()
 	h := newHarness(t, mutate)
 	h.topo.mu.Lock()
-	h.topo.nodeIDs = map[uint8]uint64{1: parityNode}
-	h.topo.servers = map[uint16][]uint32{
+	h.topo.nodeIDs = map[uint8]uint64{1: uint64(parityNode)}
+	h.topo.servers = map[uint16][]datatype.ClusterID{
 		0:              {clDescriptor, clAccessControl, clBasicInformation, clGeneralCommissioning},
 		paritySwitchEP: {clIdentify, clDescriptor, clBinding},
 	}
-	h.topo.clients = map[uint16][]uint32{paritySwitchEP: clients}
+	h.topo.clients = map[uint16][]datatype.ClusterID{paritySwitchEP: clients}
 	h.topo.mu.Unlock()
 	if listening {
 		h.listen()
@@ -107,17 +108,17 @@ func switchHarness(t *testing.T, clients []uint32, listening bool, mutate func(*
 }
 
 // selfEntry is makeSelfBindingEntry: our node, the endpoint, no cluster.
-func selfEntry(endpoint uint16) Entry {
+func selfEntry(endpoint datatype.EndpointNumber) Entry {
 	return Entry{FabricIndex: 1, Node: parityNode, Endpoint: endpoint, EndpointPresent: true}
 }
 
 // remoteEntry is a remote node's endpoint 1, no cluster.
-func remoteEntry(node uint64) Entry {
+func remoteEntry(node datatype.NodeID) Entry {
 	return Entry{FabricIndex: 1, Node: node, Endpoint: 1}
 }
 
 // groupEntry is the case's groupEntry: the group, nothing else.
-func groupEntry(group uint16) Entry {
+func groupEntry(group datatype.GroupID) Entry {
 	return Entry{FabricIndex: 1, Group: group}
 }
 
@@ -165,7 +166,7 @@ func kinds(rs []Resolution) []Kind {
 func endpoints(rs []Resolution) []uint16 {
 	out := make([]uint16, 0, len(rs))
 	for _, r := range rs {
-		out = append(out, r.Entry.Endpoint)
+		out = append(out, uint16(r.Entry.Endpoint))
 	}
 	return out
 }
@@ -175,10 +176,10 @@ func endpoints(rs []Resolution) []uint16 {
 // during which matter.js lets a key change or an unregister in.
 type hookedGroups struct {
 	fakeGroups
-	hook func(group uint16)
+	hook func(group datatype.GroupID)
 }
 
-func (g *hookedGroups) Sender(ctx context.Context, fabricIndex uint8, group uint16) (GroupTarget, error) {
+func (g *hookedGroups) Sender(ctx context.Context, fabricIndex datatype.FabricIndex, group datatype.GroupID) (GroupTarget, error) {
 	if g.hook != nil {
 		g.hook(group)
 	}
@@ -189,7 +190,7 @@ func (g *hookedGroups) Sender(ctx context.Context, fabricIndex uint8, group uint
 // (BindingManagerTest.ts:109-885), the cases that run on the manager alone.
 func TestBindingManagerParityMatterJS(t *testing.T) {
 	t.Parallel()
-	switchClients := func(t *testing.T) []uint32 {
+	switchClients := func(t *testing.T) []datatype.ClusterID {
 		t.Helper()
 		return deviceClients(t, dtOnOffLightSwitch)
 	}
@@ -198,7 +199,7 @@ func TestBindingManagerParityMatterJS(t *testing.T) {
 	t.Run("resolves kind=client for remote nodeId — no emission until peer lifecycle.online fires", func(t *testing.T) {
 		t.Parallel()
 		h := switchHarness(t, switchClients(t), true, nil)
-		h.m.Register(paritySwitchEP, remoteEntry(parityNode+1))
+		h.m.Register(datatype.EndpointNumber(paritySwitchEP), remoteEntry(parityNode+1))
 		h.flush()
 		if got := h.takeEstablished(); len(got) != 0 {
 			t.Fatalf("established %+v before the peer is online", got)
@@ -215,7 +216,7 @@ func TestBindingManagerParityMatterJS(t *testing.T) {
 		t.Parallel()
 		h := switchHarness(t, switchClients(t), true, nil)
 		h.topo.setKey(1, 7, true)
-		h.m.Register(paritySwitchEP, groupEntry(7))
+		h.m.Register(datatype.EndpointNumber(paritySwitchEP), groupEntry(7))
 		h.flush()
 		got := h.takeEstablished()
 		if len(got) != 1 || got[0].Kind != KindGroup {
@@ -230,7 +231,7 @@ func TestBindingManagerParityMatterJS(t *testing.T) {
 	t.Run("rejects entry whose cluster filter is not in source's declared clientClusters", func(t *testing.T) {
 		t.Parallel()
 		h := switchHarness(t, switchClients(t), true, nil)
-		h.m.Register(paritySwitchEP, Entry{FabricIndex: 1, Node: parityNode, Endpoint: paritySwitchEP, Cluster: 0x1234})
+		h.m.Register(datatype.EndpointNumber(paritySwitchEP), Entry{FabricIndex: 1, Node: parityNode, Endpoint: datatype.EndpointNumber(paritySwitchEP), Cluster: 0x1234})
 		h.flush()
 		if got := h.takeEstablished(); len(got) != 0 {
 			t.Fatalf("established %+v", got)
@@ -245,7 +246,7 @@ func TestBindingManagerParityMatterJS(t *testing.T) {
 	t.Run("kind=server rejects when target endpoint lacks the cluster server", func(t *testing.T) {
 		t.Parallel()
 		h := switchHarness(t, switchClients(t), true, nil)
-		h.m.Register(paritySwitchEP, Entry{FabricIndex: 1, Node: parityNode, Endpoint: paritySwitchEP, Cluster: clOnOff})
+		h.m.Register(datatype.EndpointNumber(paritySwitchEP), Entry{FabricIndex: 1, Node: parityNode, Endpoint: datatype.EndpointNumber(paritySwitchEP), Cluster: clOnOff})
 		h.flush()
 		if got := h.takeEstablished(); len(got) != 0 {
 			t.Fatalf("established %+v", got)
@@ -264,10 +265,10 @@ func TestBindingManagerParityMatterJS(t *testing.T) {
 		h.topo.mu.Lock()
 		h.topo.servers[paritySwitchEP] = append(h.topo.servers[paritySwitchEP], clOnOff)
 		h.topo.mu.Unlock()
-		h.m.Register(paritySwitchEP, Entry{FabricIndex: 1, Node: parityNode, Endpoint: paritySwitchEP, Cluster: clOnOff})
+		h.m.Register(datatype.EndpointNumber(paritySwitchEP), Entry{FabricIndex: 1, Node: parityNode, Endpoint: datatype.EndpointNumber(paritySwitchEP), Cluster: clOnOff})
 		h.flush()
 		got := h.takeEstablished()
-		if len(got) != 1 || got[0].Kind != KindServer || got[0].Endpoint != paritySwitchEP {
+		if len(got) != 1 || got[0].Kind != KindServer || got[0].Endpoint != datatype.EndpointNumber(paritySwitchEP) {
 			t.Fatalf("established %+v, want one server resolution on endpoint 1", got)
 		}
 	})
@@ -277,7 +278,7 @@ func TestBindingManagerParityMatterJS(t *testing.T) {
 	t.Run("kind=group establishes once when several key changes arrive together", func(t *testing.T) {
 		t.Parallel()
 		h := switchHarness(t, switchClients(t), true, nil)
-		h.m.Register(paritySwitchEP, groupEntry(45))
+		h.m.Register(datatype.EndpointNumber(paritySwitchEP), groupEntry(45))
 		h.flush()
 		for _, held := range []bool{true, false, true} {
 			h.topo.setKey(1, 45, held)
@@ -293,9 +294,9 @@ func TestBindingManagerParityMatterJS(t *testing.T) {
 	t.Run("kind=group does not resolve a waiting entry after its server was disposed", func(t *testing.T) {
 		t.Parallel()
 		h := switchHarness(t, switchClients(t), true, nil)
-		h.m.Register(paritySwitchEP, groupEntry(46))
+		h.m.Register(datatype.EndpointNumber(paritySwitchEP), groupEntry(46))
 		h.flush()
-		h.m.Detach(paritySwitchEP)
+		h.m.Detach(datatype.EndpointNumber(paritySwitchEP))
 		h.topo.setKey(1, 46, true)
 		h.m.GroupKeysChanged(1)
 		h.flush()
@@ -310,9 +311,9 @@ func TestBindingManagerParityMatterJS(t *testing.T) {
 		t.Parallel()
 		hg := &hookedGroups{}
 		h := switchHarness(t, switchClients(t), true, func(c *Config) { c.Groups = hg })
-		hg.hook = func(group uint16) { h.topo.setKey(1, group, false) }
+		hg.hook = func(group datatype.GroupID) { h.topo.setKey(1, group, false) }
 		h.topo.setKey(1, 47, true)
-		h.m.Register(paritySwitchEP, groupEntry(47))
+		h.m.Register(datatype.EndpointNumber(paritySwitchEP), groupEntry(47))
 		h.flush()
 		if got := h.takeEstablished(); len(got) != 0 {
 			t.Fatalf("established %+v after the key was withdrawn", got)
@@ -326,7 +327,7 @@ func TestBindingManagerParityMatterJS(t *testing.T) {
 		t.Parallel()
 		hg := &hookedGroups{}
 		entered, release := make(chan struct{}), make(chan struct{})
-		hg.hook = func(group uint16) {
+		hg.hook = func(group datatype.GroupID) {
 			if group == 48 {
 				close(entered)
 				<-release
@@ -335,16 +336,16 @@ func TestBindingManagerParityMatterJS(t *testing.T) {
 		h := switchHarness(t, switchClients(t), true, func(c *Config) { c.Groups = hg })
 		h.topo.setKey(1, 48, true)
 		h.topo.setKey(1, 49, true)
-		h.m.Register(paritySwitchEP, groupEntry(48))
-		h.m.Register(paritySwitchEP, groupEntry(49))
+		h.m.Register(datatype.EndpointNumber(paritySwitchEP), groupEntry(48))
+		h.m.Register(datatype.EndpointNumber(paritySwitchEP), groupEntry(49))
 		<-entered
-		h.m.Unregister(paritySwitchEP, groupEntry(48))
+		h.m.Unregister(datatype.EndpointNumber(paritySwitchEP), groupEntry(48))
 		close(release)
 		h.flush()
 		established := h.takeEstablished()
 		groups := make([]uint16, 0, len(established))
 		for _, r := range established {
-			groups = append(groups, r.Entry.Group)
+			groups = append(groups, uint16(r.Entry.Group))
 		}
 		if !slices.Equal(groups, []uint16{49}) {
 			t.Fatalf("established groups %v, want [49]", groups)
@@ -359,7 +360,7 @@ func TestBindingManagerParityMatterJS(t *testing.T) {
 	t.Run("kind=client installs declared client behaviors on the materialized endpoint", func(t *testing.T) {
 		t.Parallel()
 		h := switchHarness(t, switchClients(t), true, nil)
-		h.m.Register(paritySwitchEP, remoteEntry(parityNode+1))
+		h.m.Register(datatype.EndpointNumber(paritySwitchEP), remoteEntry(parityNode+1))
 		h.flush()
 		p, _ := h.peers.For(peerAddr(1, parityNode+1))
 		h.link.sessionAdded(p)
@@ -381,20 +382,20 @@ func TestBindingManagerParityMatterJS(t *testing.T) {
 func TestBindingManagerClientSelectionParityMatterJS(t *testing.T) {
 	t.Parallel()
 	// switchWithMoreClients (:887-891).
-	moreClients := func(t *testing.T) []uint32 {
+	moreClients := func(t *testing.T) []datatype.ClusterID {
 		t.Helper()
 		return deviceClients(t, dtOnOffLightSwitch, clGroups, clOTAProvider, clWebRTCProvider)
 	}
 	// resolveClientEntry (:893-913): a remote entry on endpoint 1, the peer
 	// online.
-	resolveClientEntry := func(t *testing.T, clients []uint32, cluster uint32, hasCluster bool) *harness {
+	resolveClientEntry := func(t *testing.T, clients []datatype.ClusterID, cluster datatype.ClusterID, hasCluster bool) *harness {
 		t.Helper()
 		h := switchHarness(t, clients, true, nil)
 		e := remoteEntry(parityNode + 1)
 		if hasCluster {
 			e.Cluster, e.ClusterPresent = cluster, true
 		}
-		h.m.Register(paritySwitchEP, e)
+		h.m.Register(datatype.EndpointNumber(paritySwitchEP), e)
 		h.flush()
 		p, _ := h.peers.For(peerAddr(1, parityNode+1))
 		h.link.sessionAdded(p)
@@ -402,7 +403,7 @@ func TestBindingManagerClientSelectionParityMatterJS(t *testing.T) {
 		return h
 	}
 	// warningsFor (:966-993): the warnings of a remote entry on endpoint 1.
-	warningsFor := func(t *testing.T, clients []uint32, cluster uint32, hasCluster bool) []string {
+	warningsFor := func(t *testing.T, clients []datatype.ClusterID, cluster datatype.ClusterID, hasCluster bool) []string {
 		t.Helper()
 		h := resolveClientEntry(t, clients, cluster, hasCluster)
 		if got := h.takeEstablished(); len(got) != 0 {
@@ -423,13 +424,13 @@ func TestBindingManagerClientSelectionParityMatterJS(t *testing.T) {
 		if len(got) != 1 {
 			t.Fatalf("established %+v, want one", got)
 		}
-		for _, c := range []uint32{clIdentify, clGroups, clOnOff} {
+		for _, c := range []datatype.ClusterID{clIdentify, clGroups, clOnOff} {
 			if !slices.Contains(got[0].Clients, c) {
 				t.Errorf("Clients %v lack 0x%04X", got[0].Clients, c)
 			}
 		}
-		for _, c := range []uint32{clOTAProvider, clWebRTCProvider} {
-			if slices.Contains(got[0].Clients, c) {
+		for _, c := range []uint32{uint32(clOTAProvider), uint32(clWebRTCProvider)} {
+			if slices.Contains(got[0].Clients, datatype.ClusterID(c)) {
 				t.Errorf("Clients %v carry 0x%04X, a cluster that chooses its peer", got[0].Clients, c)
 			}
 		}
@@ -486,7 +487,7 @@ func TestBindingManagerClientSelectionParityMatterJS(t *testing.T) {
 		t.Parallel()
 		h := switchHarness(t, moreClients(t), true, nil)
 		h.topo.setKey(1, 7, true)
-		h.m.Register(paritySwitchEP, groupEntry(7))
+		h.m.Register(datatype.EndpointNumber(paritySwitchEP), groupEntry(7))
 		h.flush()
 		got := h.takeEstablished()
 		if len(got) != 1 || got[0].Kind != KindGroup {
@@ -508,7 +509,7 @@ func TestBindingManagerClientSelectionParityMatterJS(t *testing.T) {
 // sees afterwards (nothing established, nothing removed) is asserted.
 func TestBindingManagerWithoutObserverParityMatterJS(t *testing.T) {
 	t.Parallel()
-	switchClients := func(t *testing.T) []uint32 {
+	switchClients := func(t *testing.T) []datatype.ClusterID {
 		t.Helper()
 		return deviceClients(t, dtOnOffLightSwitch)
 	}
@@ -519,7 +520,7 @@ func TestBindingManagerWithoutObserverParityMatterJS(t *testing.T) {
 		t.Parallel()
 		h := switchHarness(t, switchClients(t), false, nil)
 		h.topo.setKey(1, 7, true)
-		h.m.Register(paritySwitchEP, groupEntry(7))
+		h.m.Register(datatype.EndpointNumber(paritySwitchEP), groupEntry(7))
 		h.flush()
 		if got := h.group.asked(); got != 0 {
 			t.Fatalf("the group sender was asked %d times before anything observes", got)
@@ -538,8 +539,8 @@ func TestBindingManagerWithoutObserverParityMatterJS(t *testing.T) {
 		t.Parallel()
 		h := switchHarness(t, switchClients(t), false, nil)
 		taken := h.once()
-		h.m.Register(paritySwitchEP, selfEntry(1))
-		h.m.Register(paritySwitchEP, selfEntry(0))
+		h.m.Register(datatype.EndpointNumber(paritySwitchEP), selfEntry(1))
+		h.m.Register(datatype.EndpointNumber(paritySwitchEP), selfEntry(0))
 		h.flush()
 		if got := endpoints(taken()); !slices.Equal(got, []uint16{1}) {
 			t.Fatalf("the once observer took endpoints %v, want [1]", got)
@@ -555,18 +556,18 @@ func TestBindingManagerWithoutObserverParityMatterJS(t *testing.T) {
 		t.Parallel()
 		h := switchHarness(t, switchClients(t), false, nil)
 		taken := h.once()
-		nodes := []uint64{parityNode + 1, parityNode + 2}
+		nodes := []uint64{uint64(parityNode + 1), uint64(parityNode + 2)}
 		for _, n := range nodes {
-			h.m.Register(paritySwitchEP, remoteEntry(n))
+			h.m.Register(datatype.EndpointNumber(paritySwitchEP), remoteEntry(datatype.NodeID(n)))
 		}
 		h.flush()
 		for _, n := range nodes {
-			p, _ := h.peers.For(peerAddr(1, n))
+			p, _ := h.peers.For(peerAddr(1, datatype.NodeID(n)))
 			h.link.sessionAdded(p)
 			h.flush()
 		}
-		p1, _ := h.peers.For(peerAddr(1, nodes[0]))
-		p2, _ := h.peers.For(peerAddr(1, nodes[1]))
+		p1, _ := h.peers.For(peerAddr(1, datatype.NodeID(nodes[0])))
+		p2, _ := h.peers.For(peerAddr(1, datatype.NodeID(nodes[1])))
 		if got := taken(); len(got) != 1 || got[0].Peer != p1 {
 			t.Fatalf("the once observer took %+v, want the first peer", got)
 		}
@@ -580,9 +581,9 @@ func TestBindingManagerWithoutObserverParityMatterJS(t *testing.T) {
 	t.Run("forgets dormant entries of a disposed server", func(t *testing.T) {
 		t.Parallel()
 		h := switchHarness(t, switchClients(t), false, nil)
-		h.m.Register(paritySwitchEP, selfEntry(1))
+		h.m.Register(datatype.EndpointNumber(paritySwitchEP), selfEntry(1))
 		h.flush()
-		h.m.Detach(paritySwitchEP)
+		h.m.Detach(datatype.EndpointNumber(paritySwitchEP))
 		h.listen()
 		h.flush()
 		if got := h.takeEstablished(); len(got) != 0 {
@@ -596,10 +597,10 @@ func TestBindingManagerWithoutObserverParityMatterJS(t *testing.T) {
 	t.Run("keeps the other dormant entry when one is unregistered", func(t *testing.T) {
 		t.Parallel()
 		h := switchHarness(t, switchClients(t), false, nil)
-		h.m.Register(paritySwitchEP, selfEntry(1))
-		h.m.Register(paritySwitchEP, selfEntry(0))
+		h.m.Register(datatype.EndpointNumber(paritySwitchEP), selfEntry(1))
+		h.m.Register(datatype.EndpointNumber(paritySwitchEP), selfEntry(0))
 		h.flush()
-		h.m.Unregister(paritySwitchEP, selfEntry(0))
+		h.m.Unregister(datatype.EndpointNumber(paritySwitchEP), selfEntry(0))
 		h.listen()
 		h.flush()
 		if got := endpoints(h.takeEstablished()); !slices.Equal(got, []uint16{1}) {
@@ -612,7 +613,7 @@ func TestBindingManagerWithoutObserverParityMatterJS(t *testing.T) {
 	t.Run("resolves no dormant entry after the manager closed", func(t *testing.T) {
 		t.Parallel()
 		h := switchHarness(t, switchClients(t), false, nil)
-		h.m.Register(paritySwitchEP, selfEntry(1))
+		h.m.Register(datatype.EndpointNumber(paritySwitchEP), selfEntry(1))
 		h.flush()
 		h.m.Close()
 		h.listen()
@@ -624,12 +625,12 @@ func TestBindingManagerWithoutObserverParityMatterJS(t *testing.T) {
 	t.Run("still warns about an entry that can never resolve", func(t *testing.T) {
 		t.Parallel()
 		h := switchHarness(t, switchClients(t), false, nil)
-		h.m.Register(paritySwitchEP, selfEntry(9))
+		h.m.Register(datatype.EndpointNumber(paritySwitchEP), selfEntry(9))
 		h.flush()
 		if got, want := h.log.reasons(slog.LevelWarn), []string{"Self-binding to non-existent endpoint"}; !slices.Equal(got, want) {
 			t.Fatalf("warnings %q, want %q", got, want)
 		}
-		h.m.Register(paritySwitchEP, Entry{FabricIndex: 1, Node: parityNode + 1})
+		h.m.Register(datatype.EndpointNumber(paritySwitchEP), Entry{FabricIndex: 1, Node: parityNode + 1})
 		h.flush()
 		want := []string{"Self-binding to non-existent endpoint", "Client binding entry missing endpoint"}
 		if got := h.log.reasons(slog.LevelWarn); !slices.Equal(got, want) {

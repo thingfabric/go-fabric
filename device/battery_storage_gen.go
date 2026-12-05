@@ -7,13 +7,14 @@ package device
 
 import (
 	identifydef "thingfabric.dev/go-fabric/cluster/spec/identify"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
 
 // BatteryStorage device type identity: 0x0018, revision 2.
 const (
-	BatteryStorageID       schema.DeviceTypeID = 0x0018
-	BatteryStorageRevision uint16              = 2
+	BatteryStorageID       datatype.DeviceTypeID = 0x0018
+	BatteryStorageRevision uint16                = 2
 )
 
 // BatteryStorageType returns the BatteryStorage device type, matter.js's packages/node/src/devices/battery-storage.ts;

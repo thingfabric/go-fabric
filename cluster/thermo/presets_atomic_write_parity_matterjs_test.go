@@ -26,6 +26,7 @@ import (
 
 	tdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
 	"thingfabric.dev/go-fabric/cluster/thermo"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/im"
 )
@@ -52,7 +53,7 @@ func statusesAre(t *testing.T, got []im.StatusCode, want ...im.StatusCode) {
 }
 
 func TestParityMatterJS_PresetsAtomicWriteTest(t *testing.T) {
-	presets := []uint32{presetsAttribute}
+	presets := []datatype.AttributeID{presetsAttribute}
 	presetsOK := []tdef.AtomicResponseAttributeStatusEntry{{AttributeId: presetsAttribute, StatusCode: tdef.StatusSuccess}}
 
 	begin := func(t *testing.T, p *thermostatPair) {

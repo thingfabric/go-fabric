@@ -6,6 +6,7 @@ package bridge
 import (
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/memnet"
 	"thingfabric.dev/go-fabric/transport/message"
@@ -14,7 +15,7 @@ import (
 
 // chunkedWriteTestChunk dispatches one chunk of a write on exchange and
 // returns the reply's opcode and, for a StatusResponse, its status.
-func chunkedWriteTestChunk(t *testing.T, b *Bridge, n *memnet.Network, exchange uint16, more bool, attribute uint32) (opcode uint8, status im.StatusCode) {
+func chunkedWriteTestChunk(t *testing.T, b *Bridge, n *memnet.Network, exchange uint16, more bool, attribute datatype.AttributeID) (opcode uint8, status im.StatusCode) {
 	t.Helper()
 	proto := message.ProtocolHeader{
 		ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeWriteRequest,
@@ -53,7 +54,7 @@ func TestChunkedWritesOfOneSessionAreBounded(t *testing.T) {
 		b, nw := newStartedBridgeNet(t)
 
 		for i := range maxChunkedWritesPerSession {
-			if op, _ := chunkedWriteTestChunk(t, b, nw, uint16(0x40+i), true, 0x4000+uint32(i)); op != im.OpcodeWriteResponse {
+			if op, _ := chunkedWriteTestChunk(t, b, nw, uint16(0x40+i), true, datatype.AttributeID(0x4000+uint32(i))); op != im.OpcodeWriteResponse {
 				t.Fatalf("chunked write %d: first chunk answered with opcode %#x, want WriteResponse", i, op)
 			}
 		}
@@ -96,7 +97,7 @@ func TestChunkedWritesOfOneSessionAreBounded(t *testing.T) {
 func TestClosedSessionReleasesItsChunkedWrites(t *testing.T) {
 	t.Parallel()
 	attr := func(i uint32) im.ConcreteAttributePath {
-		return im.ConcreteAttributePath{Endpoint: 0, Cluster: 0x0028, Attribute: i, HasEndpoint: true, HasCluster: true, HasAttribute: true}
+		return im.ConcreteAttributePath{Endpoint: 0, Cluster: 0x0028, Attribute: datatype.AttributeID(i), HasEndpoint: true, HasCluster: true, HasAttribute: true}
 	}
 	for _, tc := range []struct {
 		name  string

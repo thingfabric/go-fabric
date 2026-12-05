@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/datatype"
 
 	"thingfabric.dev/go-fabric/im"
 )
@@ -123,7 +124,7 @@ func TestCompilerBranches(t *testing.T) {
 	}
 	// A name the cluster's attribute answers through peers, and one the
 	// outer resolver answers.
-	scope := nameScope{peers: func(uint32) (any, bool) { return uint8(3), true }, outer: func(string) (any, bool) { return 1, true }}
+	scope := nameScope{peers: func(datatype.AttributeID) (any, bool) { return uint8(3), true }, outer: func(string) (any, bool) { return 1, true }}
 	if n := evalStatic(t, 0, cName("Peer"), ctRecord{}, scope); !n.value.defined {
 		t.Error("the peer attribute is not resolved")
 	}
@@ -200,7 +201,7 @@ func TestEnumAndValidatorBranches(t *testing.T) {
 			t.Errorf("%s: %v, want ok %v", c.name, err, c.ok)
 		}
 	}
-	if err := check(ctEnumRec{Mode: some(uint8(2))}, nameScope{peers: func(uint32) (any, bool) { return uint8(1), true }}); err != nil {
+	if err := check(ctEnumRec{Mode: some(uint8(2))}, nameScope{peers: func(datatype.AttributeID) (any, bool) { return uint8(1), true }}); err != nil {
 		t.Errorf("peer-gated member with the peer: %v", err)
 	}
 	// An enum with no members enforces nothing.
@@ -241,7 +242,7 @@ func TestResponseCheckShapes(t *testing.T) {
 		{ID: 2, Name: "Ask", Direction: spec.Request, Response: "Answer"},
 		{ID: 3, Name: "Answer", Direction: spec.Response, Decode: func(spec.Node) (any, error) { return ctAnswer{}, nil }, Fields: []spec.Field{{ID: 0, Name: "Yes", Conformance: spec.Conformance{Op: spec.ConfMandatory}, Type: spec.Type{Kind: spec.KindBool}}}},
 	}}
-	inst, err := NewElements(def, Selection{Commands: []uint32{1, 2}})
+	inst, err := NewElements(def, Selection{Commands: []datatype.CommandID{1, 2}})
 	if err != nil {
 		t.Fatal(err)
 	}

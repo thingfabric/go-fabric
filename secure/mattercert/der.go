@@ -13,6 +13,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // MaxOperationalCertDERBytes caps a Matter operational certificate in its
@@ -280,23 +282,23 @@ func (dn *DistinguishedName) derMatterAttribute(oid asn1.ObjectIdentifier, value
 		return strconv.ParseUint(value, 16, bits)
 	}
 	var (
-		field *uint64
+		field func(uint64)
 		has   *bool
 		tag   uint8
 	)
 	switch {
 	case oid.Equal(oidMatterVVSID):
-		field, has, tag = &dn.MatterVVSID, &dn.HasVVSID, dnTagMatterVVSID
+		field, has, tag = func(v uint64) { dn.MatterVVSID = v }, &dn.HasVVSID, dnTagMatterVVSID
 	case oid.Equal(oidMatterFirmwareSigningID):
-		field, has, tag = &dn.MatterFirmwareSigningID, &dn.HasFirmwareSigningID, dnTagMatterFirmwareSignID
+		field, has, tag = func(v uint64) { dn.MatterFirmwareSigningID = v }, &dn.HasFirmwareSigningID, dnTagMatterFirmwareSignID
 	case oid.Equal(oidMatterNodeID):
-		field, has, tag = &dn.MatterNodeID, &dn.HasNodeID, dnTagMatterNodeID
+		field, has, tag = func(v uint64) { dn.MatterNodeID = datatype.NodeID(v) }, &dn.HasNodeID, dnTagMatterNodeID
 	case oid.Equal(oidMatterICACID):
-		field, has, tag = &dn.MatterICACID, &dn.HasICACID, dnTagMatterICACID
+		field, has, tag = func(v uint64) { dn.MatterICACID = v }, &dn.HasICACID, dnTagMatterICACID
 	case oid.Equal(oidMatterRCACID):
-		field, has, tag = &dn.MatterRCACID, &dn.HasRCACID, dnTagMatterRCACID
+		field, has, tag = func(v uint64) { dn.MatterRCACID = v }, &dn.HasRCACID, dnTagMatterRCACID
 	case oid.Equal(oidMatterFabricID):
-		field, has, tag = &dn.MatterFabricID, &dn.HasFabricID, dnTagMatterFabricID
+		field, has, tag = func(v uint64) { dn.MatterFabricID = datatype.FabricID(v) }, &dn.HasFabricID, dnTagMatterFabricID
 	case oid.Equal(oidMatterCASEAuthTag):
 		v, err := id(32)
 		if err != nil {
@@ -318,7 +320,8 @@ func (dn *DistinguishedName) derMatterAttribute(oid asn1.ObjectIdentifier, value
 	if err != nil {
 		return true, err
 	}
-	*field, *has = v, true
+	field(v)
+	*has = true
 	dn.Order = append(dn.Order, tag)
 	return true, nil
 }

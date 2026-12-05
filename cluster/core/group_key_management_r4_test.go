@@ -11,6 +11,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/groups"
 	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/store/memstore"
@@ -19,10 +20,10 @@ import (
 // gkmHeard collects the attributes a server's change listener hears.
 type gkmHeard struct {
 	mu    sync.Mutex
-	attrs []uint32
+	attrs []datatype.AttributeID
 }
 
-func (h *gkmHeard) take() []uint32 {
+func (h *gkmHeard) take() []datatype.AttributeID {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	out := h.attrs
@@ -40,14 +41,14 @@ func (h *gkmHeard) take() []uint32 {
 func TestGroupKeyManagementFabricDropReportsWhatShrank(t *testing.T) {
 	ctx := context.Background()
 	const (
-		gkmAttrGroupKeyMap uint32 = 0x0000
-		gkmAttrGroupTable  uint32 = 0x0001
+		gkmAttrGroupKeyMap datatype.AttributeID = 0x0000
+		gkmAttrGroupTable  datatype.AttributeID = 0x0001
 	)
 	setup := func(t *testing.T) (*core.GroupKeyManagement, *memstore.Store, *groups.Manager, *gkmHeard) {
 		t.Helper()
 		st := memstore.New()
 		for _, f := range []uint8{1, 2, 3} {
-			if _, err := st.AddFabric(ctx, store.FabricRecord{FabricIndex: f, FabricID: uint64(0x0FA0 + int(f)), CompressedID: [8]byte{f, 2, 3, 4, 5, 6, 7, 8}}); err != nil {
+			if _, err := st.AddFabric(ctx, store.FabricRecord{FabricIndex: datatype.FabricIndex(f), FabricID: datatype.FabricID(0x0FA0 + int(f)), CompressedID: [8]byte{f, 2, 3, 4, 5, 6, 7, 8}}); err != nil {
 				t.Fatal(err)
 			}
 		}
@@ -102,7 +103,7 @@ func TestGroupKeyManagementFabricDropReportsWhatShrank(t *testing.T) {
 		if got := g.MatterDataVersion(); got != v0+1 {
 			t.Errorf("DataVersion %d → %d, want one step", v0, got)
 		}
-		if got := heard.take(); !slices.Equal(got, []uint32{gkmAttrGroupKeyMap}) {
+		if got := heard.take(); !slices.Equal(got, []datatype.AttributeID{gkmAttrGroupKeyMap}) {
 			t.Errorf("the removal reported %v, want [GroupKeyMap]", got)
 		}
 		if held := d.MatterHeldFabrics(); slices.Contains(held, 2) {
@@ -137,7 +138,7 @@ func TestGroupKeyManagementFabricDropReportsWhatShrank(t *testing.T) {
 		if got := g.MatterDataVersion(); got != v0+1 {
 			t.Errorf("DataVersion %d → %d, want one step", v0, got)
 		}
-		if got := heard.take(); !slices.Equal(got, []uint32{gkmAttrGroupTable}) {
+		if got := heard.take(); !slices.Equal(got, []datatype.AttributeID{gkmAttrGroupTable}) {
 			t.Errorf("the removal reported %v, want [GroupTable]", got)
 		}
 	})

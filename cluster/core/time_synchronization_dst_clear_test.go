@@ -13,6 +13,7 @@ import (
 	tsdef "thingfabric.dev/go-fabric/cluster/spec/timesynchronization"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/store"
 )
@@ -50,7 +51,7 @@ func TestSetDSTOffsetEmptyStoreFailureIsConstraintError(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var changes [][]uint32
+	var changes [][]datatype.AttributeID
 	srv.OnAttributeChange(func(c contract.Change) { changes = append(changes, c.Attributes) })
 	if _, err := srv.MatterInvoke(ctx, tsdef.CmdSetDstOffset, tsdef.SetDstOffsetRequest{DstOffset: []tsdef.DSTOffsetStruct{{Offset: 3600, ValidUntil: spec.NullOf[uint64]()}}}); err != nil {
 		t.Fatal(err)

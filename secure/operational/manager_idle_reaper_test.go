@@ -25,6 +25,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/clock/clocktest"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 const (
@@ -53,7 +54,7 @@ func newReaperManager(t *testing.T) (*Manager, *clocktest.Fake, *closeRecorder) 
 // openReaperSession opens a PASE session on m for localID.
 func openReaperSession(t *testing.T, m *Manager, localID uint64) *Entry {
 	t.Helper()
-	e, err := m.OpenFromPase(localID, 0xA11, 0x2222, []byte("shared-secret"))
+	e, err := m.OpenFromPase(datatype.NodeID(localID), 0xA11, 0x2222, []byte("shared-secret"))
 	if err != nil {
 		t.Fatalf("OpenFromPase: %v", err)
 	}

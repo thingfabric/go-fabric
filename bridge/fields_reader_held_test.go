@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/specserver"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -17,7 +18,7 @@ import (
 // readHeld runs commandFieldsReader over the fields struct body writes,
 // with one more element after it, and returns the reader's answer and the
 // element the outer decoder reads next.
-func readHeld(t *testing.T, cluster, cmd uint32, body func(*tlv.Encoder)) (any, tlv.Element, error) {
+func readHeld(t *testing.T, cluster datatype.ClusterID, cmd datatype.CommandID, body func(*tlv.Encoder)) (any, tlv.Element, error) {
 	t.Helper()
 	enc := tlv.NewEncoder()
 	enc.StartStruct(tlv.AnonymousTag())
@@ -66,7 +67,8 @@ func TestHandDecodedRequestsAreHeldByTheirDefinition(t *testing.T) {
 	}
 	cases := []struct {
 		name          string
-		cluster, cmd  uint32
+		cluster       datatype.ClusterID
+		cmd           datatype.CommandID
 		body          func(*tlv.Encoder)
 		want          im.StatusCode
 		wantDecodedAs string

@@ -11,6 +11,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/onoff"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/endpoint/endpointtest"
 	"thingfabric.dev/go-fabric/store"
@@ -23,18 +24,18 @@ import (
 type joiningOnOff struct {
 	*onoff.Server
 	mu     sync.Mutex
-	held   []uint8
+	held   []datatype.FabricIndex
 	during func()
 }
 
-func (s *joiningOnOff) MatterDropFabric(_ context.Context, fabricIndex uint8) error {
+func (s *joiningOnOff) MatterDropFabric(_ context.Context, fabricIndex datatype.FabricIndex) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.held = slices.DeleteFunc(s.held, func(f uint8) bool { return f == fabricIndex })
+	s.held = slices.DeleteFunc(s.held, func(f datatype.FabricIndex) bool { return f == fabricIndex })
 	return nil
 }
 
-func (s *joiningOnOff) MatterHeldFabrics() []uint8 {
+func (s *joiningOnOff) MatterHeldFabrics() []datatype.FabricIndex {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return slices.Clone(s.held)
@@ -43,7 +44,7 @@ func (s *joiningOnOff) MatterHeldFabrics() []uint8 {
 func (*joiningOnOff) OnFailSafeExpired(context.Context)       {}
 func (*joiningOnOff) OnCommissioningComplete(context.Context) {}
 
-func (s *joiningOnOff) AttachFailSafe(func() (uint8, bool), func(uint64)) {
+func (s *joiningOnOff) AttachFailSafe(func() (datatype.FabricIndex, bool), func(uint64)) {
 	s.mu.Lock()
 	during := s.during
 	s.during = nil
@@ -55,7 +56,9 @@ func (s *joiningOnOff) AttachFailSafe(func() (uint8, bool), func(uint64)) {
 
 type joiningPlug struct{ srv *joiningOnOff }
 
-func (p *joiningPlug) MatterDeviceType() uint16 { return onoff.DeviceTypeOnOffPlugInUnit }
+func (p *joiningPlug) MatterDeviceType() datatype.DeviceTypeID {
+	return onoff.DeviceTypeOnOffPlugInUnit
+}
 
 func (p *joiningPlug) MatterClusterServers() []contract.ClusterServer {
 	return []contract.ClusterServer{p.srv}
@@ -79,7 +82,7 @@ func TestReconcileCatchesARemovalBeforeThePublish(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	joining := &joiningOnOff{Server: srv, held: []uint8{fi}}
+	joining := &joiningOnOff{Server: srv, held: []datatype.FabricIndex{fi}}
 	// The removal as fabricRemoved runs it: the row first, then the
 	// fan-out over the topology the node published last.
 	joining.during = func() {
@@ -153,7 +156,7 @@ func TestRemovalReachesTheServedTopologyAfterARefusedSnapshot(t *testing.T) {
 		t.Fatal(err)
 	}
 	served.mu.Lock()
-	served.held = []uint8{fi}
+	served.held = []datatype.FabricIndex{fi}
 	served.mu.Unlock()
 
 	// The next snapshot is refused: strict judgement, and its plug lacks

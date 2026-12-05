@@ -15,20 +15,21 @@ package diagnosticlogs
 
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
 // Cluster identity.
 const (
-	ClusterID uint32 = 0x0032
-	Name             = "DiagnosticLogs"
-	Revision  uint16 = 1
+	ClusterID datatype.ClusterID = 0x0032
+	Name                         = "DiagnosticLogs"
+	Revision  uint16             = 1
 )
 
 // Command ids.
 const (
-	CmdRetrieveLogsRequest  uint32 = 0x00 // request → RetrieveLogsResponse, M
-	CmdRetrieveLogsResponse uint32 = 0x01 // response, M
+	CmdRetrieveLogsRequest  datatype.CommandID = 0x00 // request → RetrieveLogsResponse, M
+	CmdRetrieveLogsResponse datatype.CommandID = 0x01 // response, M
 )
 
 // IntentEnum is the IntentEnum enum8.
@@ -183,7 +184,7 @@ func (v RetrieveLogsResponse) Clone() RetrieveLogsResponse {
 }
 
 // ResponseCommand implements spec.ResponsePayload.
-func (RetrieveLogsResponse) ResponseCommand() (clusterID, commandID uint32) {
+func (RetrieveLogsResponse) ResponseCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
 	return ClusterID, CmdRetrieveLogsResponse
 }
 

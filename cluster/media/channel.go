@@ -10,6 +10,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	channeldef "thingfabric.dev/go-fabric/cluster/spec/channel"
 	"thingfabric.dev/go-fabric/cluster/specserver"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // ChannelState is the Channel attribute state (channel.element.ts:30-41),
@@ -18,12 +19,12 @@ import (
 // CurrentChannel (optional) are nullable and read as null while nil.
 type ChannelState = channeldef.State
 
-func channelValues(st ChannelState) map[uint32]any {
+func channelValues(st ChannelState) map[datatype.AttributeID]any {
 	list := st.ChannelList
 	if list == nil {
 		list = []channeldef.ChannelInfoStruct{} // the element's default, :31
 	}
-	return map[uint32]any{
+	return map[datatype.AttributeID]any{
 		channeldef.AttrChannelList:    spec.List[channeldef.ChannelInfoStruct](list),
 		channeldef.AttrLineup:         nullOr(st.Lineup),
 		channeldef.AttrCurrentChannel: nullOr(st.CurrentChannel),
@@ -53,7 +54,7 @@ type ChannelsConfig struct {
 	// Features is the FeatureMap (CL, LI, EG, RP).
 	Features channeldef.Feature
 	// Attributes lists the optional attributes served: AttrCurrentChannel.
-	Attributes []uint32
+	Attributes []datatype.AttributeID
 	// Initial is the state the server starts with.
 	Initial ChannelState
 }
@@ -112,4 +113,6 @@ func NewChannels(cfg ChannelsConfig) (*ChannelsServer, error) {
 }
 
 // SetAttributes implements [specserver.AttributeSetter] ([stateful.setAttributes]).
-func (s *ChannelsServer) SetAttributes(values map[uint32]any) error { return s.setAttributes(values) }
+func (s *ChannelsServer) SetAttributes(values map[datatype.AttributeID]any) error {
+	return s.setAttributes(values)
+}

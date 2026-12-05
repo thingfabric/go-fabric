@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"sync"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -47,7 +48,7 @@ func Register(defs ...*Cluster) {
 }
 
 // Lookup returns the registered definition of clusterID, or nil.
-func Lookup(clusterID uint32) *Cluster {
+func Lookup(clusterID datatype.ClusterID) *Cluster {
 	if v, ok := registry.Load(clusterID); ok {
 		d, _ := v.(*Cluster)
 		return d
@@ -64,7 +65,7 @@ func Lookup(clusterID uint32) *Cluster {
 // A payload the request's schema rejects comes back as a [*FieldError]
 // with the status matter.js answers it with; a malformed TLV stream as a
 // plain error.
-func DecodeRequest(clusterID, cmdID uint32, dec *tlv.Decoder, open tlv.Element) (fields any, ok bool, err error) {
+func DecodeRequest(clusterID datatype.ClusterID, cmdID datatype.CommandID, dec *tlv.Decoder, open tlv.Element) (fields any, ok bool, err error) {
 	def := Lookup(clusterID)
 	if def == nil {
 		return nil, false, nil

@@ -15,6 +15,7 @@ import (
 	ecodef "thingfabric.dev/go-fabric/cluster/spec/ecosysteminformation"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -124,16 +125,16 @@ func (e *EcosystemInformation) DirectoryChanged() {
 }
 
 // MatterDataVersion implements [contract.ClusterDataVersion].
-func (e *EcosystemInformation) MatterDataVersion() uint32 { return e.dv.Current() }
+func (e *EcosystemInformation) MatterDataVersion() datatype.DataVersion { return e.dv.Current() }
 
 // MatterRead answers a read with no Interaction Model request behind it:
 // every fabric's entries in full.
-func (e *EcosystemInformation) MatterRead(attrID uint32) (any, bool) {
+func (e *EcosystemInformation) MatterRead(attrID datatype.AttributeID) (any, bool) {
 	return e.read(context.Background(), attrID, false, 0, false)
 }
 
 // MatterReadFiltered implements [contract.FabricScopedReader].
-func (e *EcosystemInformation) MatterReadFiltered(ctx context.Context, attrID uint32) (any, bool) {
+func (e *EcosystemInformation) MatterReadFiltered(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	filtered, fabric, request := im.LookupFabricFilter(ctx)
 	if !request {
 		return e.MatterRead(attrID) //nolint:contextcheck // MatterRead is the cluster-interface read without a request; it takes no ctx by contract
@@ -144,7 +145,7 @@ func (e *EcosystemInformation) MatterReadFiltered(ctx context.Context, attrID ui
 // read projects the directory for one reader. scoped is false for a local
 // read, which sees everything; otherwise filtered and fabric say whose
 // entries are listed and whose are disclosed.
-func (e *EcosystemInformation) read(ctx context.Context, attrID uint32, filtered bool, fabric uint8, scoped bool) (any, bool) {
+func (e *EcosystemInformation) read(ctx context.Context, attrID datatype.AttributeID, filtered bool, fabric datatype.FabricIndex, scoped bool) (any, bool) {
 	switch attrID {
 	case ecodef.AttrDeviceDirectory:
 		out := spec.List[spec.Encodable]{}
@@ -177,7 +178,7 @@ func (e *EcosystemInformation) read(ctx context.Context, attrID uint32, filtered
 // every other read lists the entry whole. The dispatcher withholds the
 // fabric-sensitive fields of another fabric's entry from a request, as it
 // scopes every fabric-scoped attribute of the model.
-func scopeEntry(v spec.Encodable, owner uint8, filtered bool, fabric uint8, scoped bool) (spec.Encodable, bool) {
+func scopeEntry(v spec.Encodable, owner datatype.FabricIndex, filtered bool, fabric datatype.FabricIndex, scoped bool) (spec.Encodable, bool) {
 	if scoped && filtered && (owner != fabric || fabric == 0) {
 		return nil, false
 	}
@@ -251,22 +252,24 @@ func ecosystemLocations(in []ecodef.EcosystemLocationStruct) []ecodef.EcosystemL
 	return out
 }
 
-func validFabricIndex(f uint8) bool { return f >= ecoMinFabricIndex && f <= ecoMaxFabricIndex }
+func validFabricIndex(f datatype.FabricIndex) bool {
+	return f >= ecoMinFabricIndex && f <= ecoMaxFabricIndex
+}
 
 // MatterWrite refuses: both attributes are read-only (access "R F M").
-func (e *EcosystemInformation) MatterWrite(_ context.Context, attrID uint32, value any) error {
+func (e *EcosystemInformation) MatterWrite(_ context.Context, attrID datatype.AttributeID, value any) error {
 	_, err := e.ValidateWrite(attrID, value, nil)
 	return err
 }
 
 // MatterWriteChanged implements [contract.ChangeReportingWriter]: the
 // server stores no written value, so no write changes it.
-func (e *EcosystemInformation) MatterWriteChanged(ctx context.Context, attrID uint32, value any) (bool, error) {
+func (e *EcosystemInformation) MatterWriteChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
 	return false, e.MatterWrite(ctx, attrID, value)
 }
 
 // MatterInvoke answers UNSUPPORTED_COMMAND: the cluster has no commands.
-func (e *EcosystemInformation) MatterInvoke(_ context.Context, cmdID uint32, _ any) (any, error) {
+func (e *EcosystemInformation) MatterInvoke(_ context.Context, cmdID datatype.CommandID, _ any) (any, error) {
 	return nil, im.UnsupportedCommandf("EcosystemInformation: command 0x%02X is not supported", cmdID)
 }
 
@@ -276,7 +279,7 @@ func (e *EcosystemInformation) MatterInvoke(_ context.Context, cmdID uint32, _ a
 // read from the host's [EcosystemDirectory], which tells a change with
 // [EcosystemInformation.DirectoryChanged]. Each refuses with
 // [specserver.ErrNotHeld]; an empty map changes nothing.
-func (e *EcosystemInformation) SetAttributes(values map[uint32]any) error {
+func (e *EcosystemInformation) SetAttributes(values map[datatype.AttributeID]any) error {
 	ids := slices.Sorted(maps.Keys(values))
 	for _, id := range ids {
 		if _, err := e.CheckSet(id, values[id], nil); err != nil {
@@ -291,13 +294,13 @@ func (e *EcosystemInformation) SetAttributes(values map[uint32]any) error {
 
 // Handle implements [specserver.CommandRegistrar]. EcosystemInformation has no
 // command, so every handler is refused with [specserver.ErrNotAccepted].
-func (e *EcosystemInformation) Handle(cmdID uint32, fn specserver.CommandHandler) error {
+func (e *EcosystemInformation) Handle(cmdID datatype.CommandID, fn specserver.CommandHandler) error {
 	return e.host.Register(e.Elements, cmdID, fn)
 }
 
 // EmitEvent implements [specserver.EventEmitting]. EcosystemInformation defines no event, so
 // every event is refused with [specserver.ErrNotEmitted].
-func (e *EcosystemInformation) EmitEvent(eventID uint32, data any) error {
+func (e *EcosystemInformation) EmitEvent(eventID datatype.EventID, data any) error {
 	return e.events.EmitEvent(e.Elements, eventID, data)
 }
 
@@ -309,7 +312,7 @@ func (e *EcosystemInformation) SetMatterEventEmitter(emitter contract.EventEmitt
 // SetBeforeWrite implements [specserver.BeforeWriteSetter]. Both attributes are
 // read-only, so every controller write is refused before a veto would
 // run; fn is kept and never called.
-func (e *EcosystemInformation) SetBeforeWrite(fn func(ctx context.Context, attrID uint32, value any) error) {
+func (e *EcosystemInformation) SetBeforeWrite(fn func(ctx context.Context, attrID datatype.AttributeID, value any) error) {
 	e.veto.Set(fn)
 }
 

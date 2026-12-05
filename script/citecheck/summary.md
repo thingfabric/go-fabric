@@ -6,16 +6,16 @@ Second tree: a sentence naming matterjs-server is checked against `MATTERJS_SERV
 
 | Metric | Count |
 |---|---|
-| Citations | 11921 |
-| Go files citing | 1904 |
-| Resolved: exact path from a tree root (packages/, support/, examples/) | 3434 |
+| Citations | 11971 |
+| Go files citing | 1906 |
+| Resolved: exact path from a tree root (packages/, support/, examples/) | 3484 |
 | Resolved: unique suffix | 248 |
 | Resolved: unique basename | 8239 |
 | Checked at their own `at <sha>`, the pin | 2192 |
 | **Checked at another matter.js commit** (their own `at <sha>`, not the pin) | 3226 |
 | Checked against matterjs-server (`MATTERJS_SERVER_DIR`) at their `at <sha>` | 679 |
-| Drift-checked (the sentence names a name the file contains) | 5388 |
-| Hard-checked only | 6533 |
+| Drift-checked (the sentence names a name the file contains) | 5405 |
+| Hard-checked only | 6566 |
 | **Hard errors** | 0 |
 | **Drift** | 406 |
 
@@ -37,13 +37,13 @@ Line citations whose sentence names a matter.js commit other than the pin are ch
 
 | Reference | Count |
 |---|---|
-| A .ts file named without a line part | 2799 |
+| A .ts file named without a line part | 2800 |
 | … whose sentence names another matter.js commit | 612 |
-| A bare line part bound to the .ts file named before it (checked; not a citation, drift or hard error of the run) | 602 |
+| A bare line part bound to the .ts file named before it (checked; not a citation, drift or hard error of the run) | 605 |
 | … checked at another matter.js commit | 319 |
 | … with a hard error at the commit it was checked at | 3 |
-| A bare line part after a .ts citation or after no file (not checked) | 3132 |
-| A chip citation (a chip source in a sentence naming chip or connectedhomeip) | 1833 |
+| A bare line part after a .ts citation or after no file (not checked) | 3146 |
+| A chip citation (a chip source in a sentence naming chip or connectedhomeip) | 1834 |
 | … naming a commit that is no matter.js commit | 880 |
 | … at a commit other than the harness commit `6170af84` (Makefile CHIP_TEST_IMAGE_COMMIT) | 6 |
 

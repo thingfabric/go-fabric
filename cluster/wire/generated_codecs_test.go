@@ -17,6 +17,7 @@ import (
 	rrmdef "thingfabric.dev/go-fabric/cluster/spec/rvcrunmode"
 	scadef "thingfabric.dev/go-fabric/cluster/spec/smokecoalarm"
 	"thingfabric.dev/go-fabric/cluster/wire"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -83,28 +84,28 @@ func TestModeBaseCodecsAgreeAcrossDerivations(t *testing.T) {
 	t.Parallel()
 	modes := wire.ModeOptionList{
 		{Label: "Normal", Mode: 0, ModeTags: []wire.ModeTagStruct{{Value: 0x4000}}},
-		{Label: "Vendor", Mode: 7, ModeTags: []wire.ModeTagStruct{{MfgCode: ptr(uint16(0xFFF1)), Value: 0x8000}, {Value: 1}}},
+		{Label: "Vendor", Mode: 7, ModeTags: []wire.ModeTagStruct{{MfgCode: new(datatype.VendorID(0xFFF1)), Value: 0x8000}, {Value: 1}}},
 		{Label: "Bare", Mode: 9},
 	}
 	agree(t, "SupportedModes", modes,
 		spec.List[lwmdef.ModeOptionStruct]{
 			{Label: "Normal", Mode: 0, ModeTags: []lwmdef.ModeTagStruct{{Value: 0x4000}}},
-			{Label: "Vendor", Mode: 7, ModeTags: []lwmdef.ModeTagStruct{{MfgCode: ptr(uint16(0xFFF1)), Value: 0x8000}, {Value: 1}}},
+			{Label: "Vendor", Mode: 7, ModeTags: []lwmdef.ModeTagStruct{{MfgCode: new(datatype.VendorID(0xFFF1)), Value: 0x8000}, {Value: 1}}},
 			{Label: "Bare", Mode: 9, ModeTags: []lwmdef.ModeTagStruct{}},
 		},
 		spec.List[rrmdef.ModeOptionStruct]{
 			{Label: "Normal", Mode: 0, ModeTags: []rrmdef.ModeTagStruct{{Value: 0x4000}}},
-			{Label: "Vendor", Mode: 7, ModeTags: []rrmdef.ModeTagStruct{{MfgCode: ptr(uint16(0xFFF1)), Value: 0x8000}, {Value: 1}}},
+			{Label: "Vendor", Mode: 7, ModeTags: []rrmdef.ModeTagStruct{{MfgCode: new(datatype.VendorID(0xFFF1)), Value: 0x8000}, {Value: 1}}},
 			{Label: "Bare", Mode: 9},
 		},
 		spec.List[rcmdef.ModeOptionStruct]{
 			{Label: "Normal", Mode: 0, ModeTags: []rcmdef.ModeTagStruct{{Value: 0x4000}}},
-			{Label: "Vendor", Mode: 7, ModeTags: []rcmdef.ModeTagStruct{{MfgCode: ptr(uint16(0xFFF1)), Value: 0x8000}, {Value: 1}}},
+			{Label: "Vendor", Mode: 7, ModeTags: []rcmdef.ModeTagStruct{{MfgCode: new(datatype.VendorID(0xFFF1)), Value: 0x8000}, {Value: 1}}},
 			{Label: "Bare", Mode: 9},
 		},
 		spec.List[dwmdef.ModeOptionStruct]{
 			{Label: "Normal", Mode: 0, ModeTags: []dwmdef.ModeTagStruct{{Value: 0x4000}}},
-			{Label: "Vendor", Mode: 7, ModeTags: []dwmdef.ModeTagStruct{{MfgCode: ptr(uint16(0xFFF1)), Value: 0x8000}, {Value: 1}}},
+			{Label: "Vendor", Mode: 7, ModeTags: []dwmdef.ModeTagStruct{{MfgCode: new(datatype.VendorID(0xFFF1)), Value: 0x8000}, {Value: 1}}},
 			{Label: "Bare", Mode: 9},
 		})
 	for _, r := range []wire.ChangeToModeResponse{{Status: 0}, {Status: 3, StatusText: "busy"}} {

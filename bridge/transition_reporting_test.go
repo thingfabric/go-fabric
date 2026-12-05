@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	endpointpkg "thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
@@ -23,13 +24,21 @@ type transitioningServer struct {
 	quiesced int
 }
 
-func (*transitioningServer) MatterClusterID() uint32 { return 0x0008 }
+func (*transitioningServer) MatterClusterID() datatype.ClusterID { return 0x0008 }
 
-func (*transitioningServer) MatterRead(uint32) (any, bool)                          { return uint8(0), true }
-func (*transitioningServer) MatterWrite(context.Context, uint32, any) error         { return nil }
-func (*transitioningServer) MatterInvoke(context.Context, uint32, any) (any, error) { return nil, nil }
-func (*transitioningServer) MatterReportable() []uint32                             { return nil }
-func (*transitioningServer) MatterSelfReportedAttributes() []uint32                 { return []uint32{0x0000} }
+func (*transitioningServer) MatterRead(datatype.AttributeID) (any, bool) { return uint8(0), true }
+
+func (*transitioningServer) MatterWrite(context.Context, datatype.AttributeID, any) error { return nil }
+
+func (*transitioningServer) MatterInvoke(context.Context, datatype.CommandID, any) (any, error) {
+	return nil, nil
+}
+
+func (*transitioningServer) MatterReportable() []datatype.AttributeID { return nil }
+
+func (*transitioningServer) MatterSelfReportedAttributes() []datatype.AttributeID {
+	return []datatype.AttributeID{0x0000}
+}
 
 func (s *transitioningServer) MatterQuiesce() {
 	s.mu.Lock()
@@ -46,7 +55,7 @@ func (s *transitioningServer) quiesceCount() int {
 // serverSource is an endpoint source carrying fixed servers.
 type serverSource struct{ servers []contract.ClusterServer }
 
-func (*serverSource) MatterDeviceType() uint16                         { return 0x0101 }
+func (*serverSource) MatterDeviceType() datatype.DeviceTypeID          { return 0x0101 }
 func (s *serverSource) MatterClusterServers() []contract.ClusterServer { return s.servers }
 
 // levelDispatcher answers a read of endpoint 7's LevelControl with a
@@ -54,7 +63,7 @@ func (s *serverSource) MatterClusterServers() []contract.ClusterServer { return 
 type levelDispatcher struct{ level, onLevel uint8 }
 
 func (d *levelDispatcher) Read(_ context.Context, p im.ConcreteAttributePath) []im.ReadResult {
-	mk := func(attr uint32, v any) im.ReadResult {
+	mk := func(attr datatype.AttributeID, v any) im.ReadResult {
 		return im.ReadResult{Path: im.ConcreteAttributePath{
 			Endpoint: p.Endpoint, Cluster: p.Cluster, Attribute: attr,
 			HasEndpoint: true, HasCluster: true, HasAttribute: true,

@@ -13,6 +13,7 @@ import (
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	acl "thingfabric.dev/go-fabric/cluster/spec/accesscontrol"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
@@ -24,7 +25,7 @@ import (
 
 // onOffSubscription is a subscription to the plug's OnOff attribute with a
 // one-minute ceiling.
-func onOffSubscription(ep uint16) interaction.SubscribeRequest {
+func onOffSubscription(ep datatype.EndpointNumber) interaction.SubscribeRequest {
 	return interaction.SubscribeRequest{
 		Attributes:       []im.ConcreteAttributePath{onOffPath(ep)},
 		MinIntervalFloor: interaction.Interval(time.Second), MaxIntervalCeiling: interaction.Interval(time.Minute),

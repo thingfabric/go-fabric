@@ -16,6 +16,7 @@ import (
 	"strings"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/parity"
 	"thingfabric.dev/go-fabric/schema"
 )
@@ -199,7 +200,7 @@ func TestMatterJSSchemaStalenessAgainstLiveCheckout(t *testing.T) {
 	var drifts []drift
 	ids := make([]uint32, 0, len(schema.ClusterRevisions))
 	for id := range schema.ClusterRevisions {
-		ids = append(ids, id)
+		ids = append(ids, uint32(id))
 	}
 	sort.Slice(ids, func(i, j int) bool { return ids[i] < ids[j] })
 
@@ -210,8 +211,8 @@ func TestMatterJSSchemaStalenessAgainstLiveCheckout(t *testing.T) {
 			// inline): it cannot be compared from the element source.
 			continue
 		}
-		if pinnedR := schema.ClusterRevisions[id]; liveRev > pinnedR {
-			name, _ := schema.ClusterName(id)
+		if pinnedR := schema.ClusterRevisions[datatype.ClusterID(id)]; liveRev > pinnedR {
+			name, _ := schema.ClusterName(datatype.ClusterID(id))
 			drifts = append(drifts, drift{id: id, name: name, pinned: pinnedR, upsts: liveRev})
 		}
 	}

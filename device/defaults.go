@@ -55,6 +55,7 @@ import (
 	switchserver "thingfabric.dev/go-fabric/cluster/switch"
 	"thingfabric.dev/go-fabric/cluster/thermo"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // defaultBuild is what a cluster's default server is built from: the
@@ -66,10 +67,10 @@ type defaultBuild struct {
 	def     *spec.Cluster
 	opts    specserver.Selection
 	clock   clock.Clock
-	sibling func(clusterID uint32) contract.ClusterServer
+	sibling func(clusterID datatype.ClusterID) contract.ClusterServer
 	// deviceType is the device's type id; key its StableKey, which names
 	// what a server persists (a lock's records, a keypad lockout).
-	deviceType uint16
+	deviceType datatype.DeviceTypeID
 	key        string
 	// ports is the cluster's typed declaration (<cluster>def.Declare),
 	// nil without one; transitions is its Transitions.
@@ -78,7 +79,7 @@ type defaultBuild struct {
 	// initial are the values the server starts with; a factory deletes
 	// the ones it consumes as configuration, and the rest are set through
 	// the server's SetAttributes.
-	initial map[uint32]any
+	initial map[datatype.AttributeID]any
 	// logger receives the server's diagnostics ([Options].Logger).
 	logger *slog.Logger
 	// bind registers a subscription the server holds on a host port:
@@ -135,7 +136,7 @@ func notServed(err error) error { return fmt.Errorf("%w: %w", ErrSelectionNotSer
 // connector to reach a provider (node/ota.go), so a device that mounts it —
 // OtaRequestor — answers [ErrNoDefaultServer] and the host supplies it
 // as the cluster's declared HostServer.
-var selfHeldDefaults = map[uint32]serverFactory{
+var selfHeldDefaults = map[datatype.ClusterID]serverFactory{
 	onoffdef.ClusterID:      newOnOffServer,                // OnOff: cluster/onoff, matter.js OnOffServer.ts.
 	lvldef.ClusterID:        newLevelControlServer,         // LevelControl: cluster/levelcontrol.New, matter.js LevelControlServer.ts.
 	bindingdef.ClusterID:    newBindingServer,              // Binding: cluster/core.Binding, matter.js BindingServer.ts.
@@ -184,7 +185,7 @@ var selfHeldDefaults = map[uint32]serverFactory{
 // ThreadBorderRouterManagement server's border router;
 // PushAvStreamTransport validates against CameraAvStreamManagement and
 // ZoneManagement.
-var coupledLast = []uint32{lvldef.ClusterID, tnddef.ClusterID, padef.ClusterID}
+var coupledLast = []datatype.ClusterID{lvldef.ClusterID, tnddef.ClusterID, padef.ClusterID}
 
 // buildOrder returns the indexes of reqs in the order their defaults are
 // built: the type's order, the coupled clusters last.
@@ -350,8 +351,8 @@ func newColorControlServer(b defaultBuild) (contract.ClusterServer, error) {
 // Initial states — the physical colour-temperature range, the coupling
 // floor, the colour the light starts with and its mode — into cfg, whose
 // fields name them otherwise.
-func colorConfigFrom(cfg *light.ColorControlServerConfig, initial map[uint32]any) {
-	for id, dst := range map[uint32]*uint16{
+func colorConfigFrom(cfg *light.ColorControlServerConfig, initial map[datatype.AttributeID]any) {
+	for id, dst := range map[datatype.AttributeID]*uint16{
 		ccdef.AttrColorTempPhysicalMinMireds: &cfg.MinMireds, ccdef.AttrColorTempPhysicalMaxMireds: &cfg.MaxMireds,
 		ccdef.AttrColorTemperatureMireds: &cfg.InitialMireds, ccdef.AttrCoupleColorTempToLevelMinMireds: &cfg.CoupleColorTempToLevelMinMireds,
 		ccdef.AttrCurrentX: &cfg.InitialX, ccdef.AttrCurrentY: &cfg.InitialY, ccdef.AttrEnhancedCurrentHue: &cfg.InitialEnhancedHue,
@@ -360,7 +361,7 @@ func colorConfigFrom(cfg *light.ColorControlServerConfig, initial map[uint32]any
 			*dst = uint16(v) //nolint:gosec // consumeMax held it to 0xFFFF
 		}
 	}
-	for id, dst := range map[uint32]*uint8{ccdef.AttrCurrentHue: &cfg.InitialHue, ccdef.AttrCurrentSaturation: &cfg.InitialSaturation} {
+	for id, dst := range map[datatype.AttributeID]*uint8{ccdef.AttrCurrentHue: &cfg.InitialHue, ccdef.AttrCurrentSaturation: &cfg.InitialSaturation} {
 		if v, ok := consume8(initial, id); ok {
 			*dst = v
 		}
@@ -382,14 +383,14 @@ func colorConfigFrom(cfg *light.ColorControlServerConfig, initial map[uint32]any
 // Intensity null unless stated; the primaries are numbered without a gap,
 // so NumberOfPrimaries counts exactly the PrimaryN the server lists. The
 // white point and the colour points follow the same rule.
-func colorPointsFrom(cfg *light.ColorControlServerConfig, initial map[uint32]any) error {
+func colorPointsFrom(cfg *light.ColorControlServerConfig, initial map[datatype.AttributeID]any) error {
 	primaries := [][3]uint32{
-		{ccdef.AttrPrimary1X, ccdef.AttrPrimary1Y, ccdef.AttrPrimary1Intensity},
-		{ccdef.AttrPrimary2X, ccdef.AttrPrimary2Y, ccdef.AttrPrimary2Intensity},
-		{ccdef.AttrPrimary3X, ccdef.AttrPrimary3Y, ccdef.AttrPrimary3Intensity},
-		{ccdef.AttrPrimary4X, ccdef.AttrPrimary4Y, ccdef.AttrPrimary4Intensity},
-		{ccdef.AttrPrimary5X, ccdef.AttrPrimary5Y, ccdef.AttrPrimary5Intensity},
-		{ccdef.AttrPrimary6X, ccdef.AttrPrimary6Y, ccdef.AttrPrimary6Intensity},
+		{uint32(ccdef.AttrPrimary1X), uint32(ccdef.AttrPrimary1Y), uint32(ccdef.AttrPrimary1Intensity)},
+		{uint32(ccdef.AttrPrimary2X), uint32(ccdef.AttrPrimary2Y), uint32(ccdef.AttrPrimary2Intensity)},
+		{uint32(ccdef.AttrPrimary3X), uint32(ccdef.AttrPrimary3Y), uint32(ccdef.AttrPrimary3Intensity)},
+		{uint32(ccdef.AttrPrimary4X), uint32(ccdef.AttrPrimary4Y), uint32(ccdef.AttrPrimary4Intensity)},
+		{uint32(ccdef.AttrPrimary5X), uint32(ccdef.AttrPrimary5Y), uint32(ccdef.AttrPrimary5Intensity)},
+		{uint32(ccdef.AttrPrimary6X), uint32(ccdef.AttrPrimary6Y), uint32(ccdef.AttrPrimary6Intensity)},
 	}
 	for i, ids := range primaries {
 		c, ok := chromaticityFrom(initial, ids)
@@ -407,9 +408,9 @@ func colorPointsFrom(cfg *light.ColorControlServerConfig, initial map[uint32]any
 		cfg.WhitePoint = &light.CIEPoint{X: uint16(x), Y: uint16(y)} //nolint:gosec // consumeMax held both to 0xFFFF
 	}
 	for ids, dst := range map[[3]uint32]**light.Chromaticity{
-		{ccdef.AttrColorPointRx, ccdef.AttrColorPointRy, ccdef.AttrColorPointRIntensity}: &cfg.ColorPointR,
-		{ccdef.AttrColorPointGx, ccdef.AttrColorPointGy, ccdef.AttrColorPointGIntensity}: &cfg.ColorPointG,
-		{ccdef.AttrColorPointBx, ccdef.AttrColorPointBy, ccdef.AttrColorPointBIntensity}: &cfg.ColorPointB,
+		{uint32(ccdef.AttrColorPointRx), uint32(ccdef.AttrColorPointRy), uint32(ccdef.AttrColorPointRIntensity)}: &cfg.ColorPointR,
+		{uint32(ccdef.AttrColorPointGx), uint32(ccdef.AttrColorPointGy), uint32(ccdef.AttrColorPointGIntensity)}: &cfg.ColorPointG,
+		{uint32(ccdef.AttrColorPointBx), uint32(ccdef.AttrColorPointBy), uint32(ccdef.AttrColorPointBIntensity)}: &cfg.ColorPointB,
 	} {
 		if c, ok := chromaticityFrom(initial, ids); ok {
 			*dst = &c
@@ -421,14 +422,14 @@ func colorPointsFrom(cfg *light.ColorControlServerConfig, initial map[uint32]any
 // chromaticityFrom consumes the X, Y and Intensity of one colour point
 // from initial; ok is false when neither X nor Y is supplied, and an
 // Intensity alone stays for the server to refuse as unserved.
-func chromaticityFrom(initial map[uint32]any, ids [3]uint32) (light.Chromaticity, bool) {
-	x, hasX := consumeMax(initial, ids[0], math.MaxUint16)
-	y, hasY := consumeMax(initial, ids[1], math.MaxUint16)
+func chromaticityFrom(initial map[datatype.AttributeID]any, ids [3]uint32) (light.Chromaticity, bool) {
+	x, hasX := consumeMax(initial, datatype.AttributeID(ids[0]), math.MaxUint16)
+	y, hasY := consumeMax(initial, datatype.AttributeID(ids[1]), math.MaxUint16)
 	if !hasX && !hasY {
 		return light.Chromaticity{}, false
 	}
 	c := light.Chromaticity{X: uint16(x), Y: uint16(y)} //nolint:gosec // consumeMax held both to 0xFFFF
-	if in, hasIn := consume8(initial, ids[2]); hasIn {
+	if in, hasIn := consume8(initial, datatype.AttributeID(ids[2])); hasIn {
 		c.Intensity = &in
 	}
 	return c, true
@@ -507,7 +508,7 @@ func newThermostatServer(b defaultBuild) (contract.ClusterServer, error) {
 	// the server's configuration; the setpoints it starts with are too, under their
 	// Config names.
 	configFrom(&cfg, b.def, b.initial)
-	for id, dst := range map[uint32]*int16{
+	for id, dst := range map[datatype.AttributeID]*int16{
 		thermostatdef.AttrOccupiedHeatingSetpoint: &cfg.InitialHeatingSetpoint,
 		thermostatdef.AttrOccupiedCoolingSetpoint: &cfg.InitialCoolingSetpoint,
 	} {
@@ -516,7 +517,7 @@ func newThermostatServer(b defaultBuild) (contract.ClusterServer, error) {
 			delete(b.initial, id)
 		}
 	}
-	for id, dst := range map[uint32]**int16{
+	for id, dst := range map[datatype.AttributeID]**int16{
 		thermostatdef.AttrUnoccupiedHeatingSetpoint: &cfg.InitialUnoccupiedHeatingSetpoint,
 		thermostatdef.AttrUnoccupiedCoolingSetpoint: &cfg.InitialUnoccupiedCoolingSetpoint,
 	} {
@@ -587,7 +588,7 @@ func (p onOffPort) OnOff() bool {
 // originSetter is an OnOff server that reports a set with the origin it
 // is given ([onoff.Server], a held spec server).
 type originSetter interface {
-	SetAttributesFrom(origin contract.Origin, values map[uint32]any) error
+	SetAttributesFrom(origin contract.Origin, values map[datatype.AttributeID]any) error
 }
 
 // SetOnOff implements [levelcontrol.OnOff]. It is called only from a
@@ -597,7 +598,7 @@ type originSetter interface {
 // (BD-Matter-CommandOrigin-PerServerFlag, issue #658). A server that
 // cannot take an origin is set as the host's Set.
 func (p onOffPort) SetOnOff(_ context.Context, on bool) error {
-	values := map[uint32]any{onoff.AttrOnOff: on}
+	values := map[datatype.AttributeID]any{onoff.AttrOnOff: on}
 	if setter, ok := p.srv.(originSetter); ok {
 		return setter.SetAttributesFrom(contract.OriginCommand, values)
 	}
@@ -622,7 +623,7 @@ func (p onOffPort) OnAttributeChange(cb func(change contract.Change)) (unsubscri
 // [specserver.AttributeSetter] — the device type's defaults and the host's
 // declaration's Initial — as a matter.js endpoint starts its behaviors' state with
 // them.
-func applyInitial(name string, srv contract.ClusterServer, initial map[uint32]any) error {
+func applyInitial(name string, srv contract.ClusterServer, initial map[datatype.AttributeID]any) error {
 	if len(initial) == 0 {
 		return nil
 	}
@@ -664,8 +665,8 @@ func checkSelection(name string, srv contract.ClusterServer, opts specserver.Sel
 }
 
 // absent are the ids of want that have does not hold.
-func absent(want, have []uint32) []uint32 {
-	var out []uint32
+func absent[T ~uint32](want, have []T) []T {
+	var out []T
 	for _, id := range want {
 		if !slices.Contains(have, id) {
 			out = append(out, id)

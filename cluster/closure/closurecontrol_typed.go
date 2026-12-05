@@ -11,6 +11,7 @@ import (
 	closuredef "thingfabric.dev/go-fabric/cluster/spec/closurecontrol"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/cluster/wire"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/changetx"
 )
 
@@ -42,7 +43,7 @@ var (
 //   - CurrentErrorList alone is [ControlServer.SetErrorList].
 //
 // OverallTargetState is the commands' ([specserver.ErrNotHeld]).
-func (s *ControlServer) SetAttributes(values map[uint32]any) error {
+func (s *ControlServer) SetAttributes(values map[datatype.AttributeID]any) error {
 	var (
 		pos              *wire.ClosureCurrentPosition
 		state            wire.ClosureMainState

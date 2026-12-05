@@ -17,6 +17,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -45,9 +46,9 @@ func (d *display) CancelMessage(_ context.Context, id []byte) error {
 }
 
 // msgEvents records the events of a Messages server.
-type msgEvents struct{ ids []uint32 }
+type msgEvents struct{ ids []datatype.EventID }
 
-func (e *msgEvents) MatterEmitEvent(_ uint16, _, event uint32, _ any, _ contract.EventPriority) {
+func (e *msgEvents) MatterEmitEvent(_ datatype.EndpointNumber, _ datatype.ClusterID, event datatype.EventID, _ any, _ contract.EventPriority) {
 	e.ids = append(e.ids, event)
 }
 
@@ -55,7 +56,7 @@ func messageID(b byte) []byte { return bytes.Repeat([]byte{b}, 16) }
 
 // fabricCtx is a request from fabric f.
 func msgCtx(f uint8, filtered bool) context.Context {
-	return im.WithFabricFilter(context.Background(), filtered, f)
+	return im.WithFabricFilter(context.Background(), filtered, datatype.FabricIndex(f))
 }
 
 func presentRequest(id []byte, text string) messagesdef.PresentMessagesRequestRequest {
@@ -67,7 +68,7 @@ func presentRequest(id []byte, text string) messagesdef.PresentMessagesRequestRe
 
 // decodeAndInvoke sends a request through the generated decoder, as the
 // bridge does.
-func decodeAndInvoke(t *testing.T, m *mattercore.Messages, ctx context.Context, cmdID uint32, req spec.Encodable) error { //nolint:revive // ctx after the fixtures reads as the call it stands for
+func decodeAndInvoke(t *testing.T, m *mattercore.Messages, ctx context.Context, cmdID datatype.CommandID, req spec.Encodable) error { //nolint:revive // ctx after the fixtures reads as the call it stands for
 	t.Helper()
 	fields, err := messagesdef.Definition.Command(cmdID, spec.Request).Decode(spectest.Decode(t, spectest.Encode(t, req)))
 	if err != nil {
@@ -106,7 +107,7 @@ func TestParityMatterJS_MessagesDefinition(t *testing.T) {
 	if a := messagesdef.Definition.Attribute(messagesdef.AttrMessages); a.Access.Fabric != "F" {
 		t.Errorf("Messages access %+v, want fabric-scoped", a.Access)
 	}
-	if got := m.MatterEvents(); !slices.Equal(got, []uint32{0, 1, 2}) {
+	if got := m.MatterEvents(); !slices.Equal(got, []datatype.EventID{0, 1, 2}) {
 		t.Errorf("EventList %v", got)
 	}
 	// The generated server refuses the fabric-scoped list, which is why
@@ -123,7 +124,7 @@ func TestMessagesPerFabric(t *testing.T) {
 	t.Parallel()
 	m, d, ev := newMessages(t, 0)
 	before := m.MatterDataVersion()
-	got := []uint32{}
+	got := []datatype.AttributeID{}
 	stop := m.OnAttributeChange(func(change contract.Change) { ids := change.Attributes; got = append(got, ids...) })
 	defer stop()
 	if err := decodeAndInvoke(t, m, msgCtx(1, false), messagesdef.CmdPresentMessagesRequest, presentRequest(messageID(1), "one")); err != nil {
@@ -138,7 +139,7 @@ func TestMessagesPerFabric(t *testing.T) {
 	if m.MatterDataVersion() == before || !slices.Contains(got, messagesdef.AttrMessages) {
 		t.Errorf("no change reported: version %d → %d, %v", before, m.MatterDataVersion(), got)
 	}
-	if !slices.Equal(ev.ids, []uint32{messagesdef.EventMessageQueued, messagesdef.EventMessageQueued}) {
+	if !slices.Equal(ev.ids, []datatype.EventID{messagesdef.EventMessageQueued, messagesdef.EventMessageQueued}) {
 		t.Errorf("events %v", ev.ids)
 	}
 	v, _ := m.MatterReadFiltered(msgCtx(2, true), messagesdef.AttrMessages)
@@ -166,7 +167,7 @@ func TestMessagesPerFabric(t *testing.T) {
 		t.Errorf("cancelled %v", d.cancelled)
 	}
 	// The removal contract names both fabrics and drops one of them.
-	if got := m.MatterHeldFabrics(); !slices.Equal(got, []uint8{1, 2}) {
+	if got := m.MatterHeldFabrics(); !slices.Equal(got, []datatype.FabricIndex{1, 2}) {
 		t.Errorf("held %v, want [1 2]", got)
 	}
 	if err := m.MatterDropFabric(context.Background(), 1); err != nil {
@@ -175,7 +176,7 @@ func TestMessagesPerFabric(t *testing.T) {
 	if v, _ := m.MatterRead(messagesdef.AttrMessages); len(v.(spec.List[messagesdef.MessageStruct])) != 1 {
 		t.Errorf("after dropping fabric 1: %+v", v)
 	}
-	if got := m.MatterHeldFabrics(); !slices.Equal(got, []uint8{2}) {
+	if got := m.MatterHeldFabrics(); !slices.Equal(got, []datatype.FabricIndex{2}) {
 		t.Errorf("held after dropping fabric 1 %v, want [2]", got)
 	}
 	m.RemoveFabric(9) // no message of that fabric: nothing changes
@@ -205,7 +206,7 @@ func TestMessagesLifecycle(t *testing.T) {
 	if v, _ := m.MatterRead(messagesdef.AttrMessages); len(v.(spec.List[messagesdef.MessageStruct])) != 1 || v.(spec.List[messagesdef.MessageStruct])[0].MessageText != "hello again" {
 		t.Errorf("Messages %+v", v)
 	}
-	want := []uint32{messagesdef.EventMessageQueued, messagesdef.EventMessagePresented, messagesdef.EventMessageComplete, messagesdef.EventMessageQueued}
+	want := []datatype.EventID{messagesdef.EventMessageQueued, messagesdef.EventMessagePresented, messagesdef.EventMessageComplete, messagesdef.EventMessageQueued}
 	if !slices.Equal(ev.ids, want) {
 		t.Errorf("events %v, want %v", ev.ids, want)
 	}
@@ -227,7 +228,7 @@ func TestMessagesLifecycle(t *testing.T) {
 		messagesdef.CancelMessagesRequestRequest{MessageIds: [][]byte{messageID(1), messageID(2), messageID(3)}}); err != nil {
 		t.Fatal(err)
 	}
-	if len(d.cancelled) != 2 || !slices.Equal(ev.ids[n:], []uint32{messagesdef.EventMessageComplete}) {
+	if len(d.cancelled) != 2 || !slices.Equal(ev.ids[n:], []datatype.EventID{messagesdef.EventMessageComplete}) {
 		t.Errorf("cancelled %v, events %v", d.cancelled, ev.ids[n:])
 	}
 	if v, _ := m.MatterRead(messagesdef.AttrMessages); len(v.(spec.List[messagesdef.MessageStruct])) != 0 {

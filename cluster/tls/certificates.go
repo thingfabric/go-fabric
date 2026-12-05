@@ -16,6 +16,7 @@ import (
 	tcmdef "thingfabric.dev/go-fabric/cluster/spec/tlscertificatemanagement"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -110,7 +111,7 @@ type CertificateManagement struct {
 	// makes its key, with their fabric: they count against the fabric's
 	// capacity and are never handed out twice. A fabric's removal drops
 	// its reservations; the CSR then drops its key.
-	pending map[uint16]uint8
+	pending map[uint16]datatype.FabricIndex
 	// removingRoots and removingClients hold the certificates a removal
 	// is deciding on (its dependency check runs without mu): the lookups
 	// of [tcmdef.Host] do not see them, so no TLS endpoint can name one
@@ -121,7 +122,7 @@ type CertificateManagement struct {
 
 // certRef names a certificate of a fabric.
 type certRef struct {
-	fabric uint8
+	fabric datatype.FabricIndex
 	id     uint16
 }
 
@@ -161,7 +162,7 @@ func NewCertificateManagement(ctx context.Context, cfg CertificateManagementConf
 	c := &CertificateManagement{
 		port: cfg.Port, store: cfg.Store, key: settingCertificates + cfg.Key, cfg: cfg, checker: cfg.Checker,
 		roots: idAllocator{maxID: MaxCertificateID}, clients: idAllocator{maxID: MaxCertificateID},
-		pending: map[uint16]uint8{}, removingRoots: map[certRef]int{}, removingClients: map[certRef]int{},
+		pending: map[uint16]datatype.FabricIndex{}, removingRoots: map[certRef]int{}, removingClients: map[certRef]int{},
 	}
 	if err := load(ctx, cfg.Store, c.key, &c.rec); err != nil {
 		return nil, err
@@ -170,7 +171,7 @@ func NewCertificateManagement(ctx context.Context, cfg CertificateManagementConf
 		return nil, err
 	}
 	c.roots.next, c.clients.next = c.rec.NextRoot, c.rec.NextClient
-	handlers := map[uint32]specserver.CommandHandler{
+	handlers := map[datatype.CommandID]specserver.CommandHandler{
 		tcmdef.CmdProvisionRootCertificate:   c.provisionRoot,
 		tcmdef.CmdFindRootCertificate:        c.findRoot,
 		tcmdef.CmdLookupRootCertificate:      c.lookupRoot,
@@ -202,7 +203,7 @@ func (c *CertificateManagement) SetDependencyChecker(checker DependencyChecker) 
 
 // RootCertificate implements [tcmdef.Host]. A certificate whose removal
 // is deciding is not found.
-func (c *CertificateManagement) RootCertificate(fabricIndex uint8, caid uint16) (RootCertificate, bool) {
+func (c *CertificateManagement) RootCertificate(fabricIndex datatype.FabricIndex, caid uint16) (RootCertificate, bool) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if i := c.rootIndex(fabricIndex, caid); i >= 0 && c.removingRoots[certRef{fabricIndex, caid}] == 0 {
@@ -213,7 +214,7 @@ func (c *CertificateManagement) RootCertificate(fabricIndex uint8, caid uint16) 
 
 // ClientCertificate implements [tcmdef.Host]. A certificate whose removal
 // is deciding is not found.
-func (c *CertificateManagement) ClientCertificate(fabricIndex uint8, ccdid uint16) (ClientCertificate, bool) {
+func (c *CertificateManagement) ClientCertificate(fabricIndex datatype.FabricIndex, ccdid uint16) (ClientCertificate, bool) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if i := c.clientIndex(fabricIndex, ccdid); i >= 0 && c.removingClients[certRef{fabricIndex, ccdid}] == 0 {
@@ -222,11 +223,11 @@ func (c *CertificateManagement) ClientCertificate(fabricIndex uint8, ccdid uint1
 	return ClientCertificate{}, false
 }
 
-func (c *CertificateManagement) rootIndex(fabric uint8, caid uint16) int {
+func (c *CertificateManagement) rootIndex(fabric datatype.FabricIndex, caid uint16) int {
 	return slices.IndexFunc(c.rec.Roots, func(e rootEntry) bool { return e.Fabric == fabric && e.CAID == caid })
 }
 
-func (c *CertificateManagement) clientIndex(fabric uint8, ccdid uint16) int {
+func (c *CertificateManagement) clientIndex(fabric datatype.FabricIndex, ccdid uint16) int {
 	return slices.IndexFunc(c.rec.Clients, func(e clientEntry) bool { return e.Fabric == fabric && e.CCDID == ccdid })
 }
 
@@ -254,7 +255,7 @@ func clientStruct(e clientEntry) ClientCertificate {
 
 // listValues is the two lists at the current tables; the caller holds mu
 // or owns c alone.
-func (c *CertificateManagement) listValues() map[uint32]any {
+func (c *CertificateManagement) listValues() map[datatype.AttributeID]any {
 	roots := make(spec.List[RootCertificate], 0, len(c.rec.Roots))
 	for _, e := range c.rec.Roots {
 		roots = append(roots, rootStruct(e))
@@ -263,7 +264,7 @@ func (c *CertificateManagement) listValues() map[uint32]any {
 	for _, e := range c.rec.Clients {
 		clients = append(clients, clientStruct(e))
 	}
-	return map[uint32]any{
+	return map[datatype.AttributeID]any{
 		tcmdef.AttrProvisionedRootCertificates:   roots,
 		tcmdef.AttrProvisionedClientCertificates: clients,
 	}
@@ -283,7 +284,7 @@ func (c *CertificateManagement) commitLocked(ctx context.Context, prev certifica
 }
 
 func (c *CertificateManagement) publish() {
-	var values map[uint32]any
+	var values map[datatype.AttributeID]any
 	c.locked(func() { values = c.listValues() })
 	_ = c.srv.SetAttributesFrom(contract.OriginCommand, values)
 }
@@ -297,7 +298,7 @@ func cloneRecord(r certificateRecord) certificateRecord {
 
 // accessingFabric is the invoking fabric; 0 without one (chip's
 // kUndefinedFabricIndex).
-func accessingFabric(ctx context.Context) uint8 {
+func accessingFabric(ctx context.Context) datatype.FabricIndex {
 	_, fabric, _ := im.LookupFabricFilter(ctx)
 	return fabric
 }
@@ -371,7 +372,7 @@ func (c *CertificateManagement) provisionRoot(ctx context.Context, fields any) (
 
 // checkRootLocked is ProvisionRootCertificate's checks before the port
 // (:240-257); the caller holds mu.
-func (c *CertificateManagement) checkRootLocked(fabric uint8, req tcmdef.ProvisionRootCertificateRequest) error {
+func (c *CertificateManagement) checkRootLocked(fabric datatype.FabricIndex, req tcmdef.ProvisionRootCertificateRequest) error {
 	exists := slices.ContainsFunc(c.rec.Roots, func(e rootEntry) bool { // :240-245, LookupRootCert by fingerprint
 		return e.Fabric == fabric && bytes.Equal(fingerprint(e.Certificate), fingerprint(req.Certificate))
 	})
@@ -682,7 +683,7 @@ func (c *CertificateManagement) provisionClient(ctx context.Context, fields any)
 
 // checkClientLocked is ProvisionClientCertificate's table checks
 // (:444-451); the caller holds mu.
-func (c *CertificateManagement) checkClientLocked(fabric uint8, req tcmdef.ProvisionClientCertificateRequest) error {
+func (c *CertificateManagement) checkClientLocked(fabric datatype.FabricIndex, req tcmdef.ProvisionClientCertificateRequest) error {
 	exists := slices.ContainsFunc(c.rec.Clients, func(e clientEntry) bool { // :444-450, LookupClientCert
 		return e.Fabric == fabric && e.Certificate != nil && bytes.Equal(fingerprint(e.Certificate), fingerprint(req.ClientCertificate))
 	})
@@ -795,21 +796,21 @@ func (c *CertificateManagement) removeClient(ctx context.Context, fields any) (a
 // MatterFabricRemoved drops the removed fabric's certificates and their
 // keys. Mirrors chip OnFabricRemoved (:571-575) and
 // CertificateTableImpl::RemoveFabric (CertificateTableImpl.cpp:572-599).
-func (c *CertificateManagement) MatterFabricRemoved(fabricIndex uint8) {
+func (c *CertificateManagement) MatterFabricRemoved(fabricIndex datatype.FabricIndex) {
 	c.FabricRemoved(context.Background(), fabricIndex)
 }
 
 // FabricRemoved is [CertificateManagement.MatterFabricRemoved] on ctx.
-func (c *CertificateManagement) FabricRemoved(ctx context.Context, fabricIndex uint8) {
+func (c *CertificateManagement) FabricRemoved(ctx context.Context, fabricIndex datatype.FabricIndex) {
 	_ = c.MatterDropFabric(ctx, fabricIndex)
 }
 
 // MatterHeldFabrics implements [contract.FabricScopedState]: the fabrics
 // of the root and client certificates.
-func (c *CertificateManagement) MatterHeldFabrics() []uint8 {
+func (c *CertificateManagement) MatterHeldFabrics() []datatype.FabricIndex {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	var out []uint8
+	var out []datatype.FabricIndex
 	for _, e := range c.rec.Roots {
 		out = appendFabric(out, e.Fabric)
 	}
@@ -820,7 +821,7 @@ func (c *CertificateManagement) MatterHeldFabrics() []uint8 {
 }
 
 // appendFabric appends f to fabrics unless it is there already.
-func appendFabric(fabrics []uint8, f uint8) []uint8 {
+func appendFabric(fabrics []datatype.FabricIndex, f datatype.FabricIndex) []datatype.FabricIndex {
 	if slices.Contains(fabrics, f) {
 		return fabrics
 	}
@@ -830,7 +831,7 @@ func appendFabric(fabrics []uint8, f uint8) []uint8 {
 // MatterDropFabric implements [contract.FabricScopedState]: the fabric's
 // certificates and their keys leave ([CertificateManagement.MatterFabricRemoved]);
 // the error is the store's.
-func (c *CertificateManagement) MatterDropFabric(ctx context.Context, fabricIndex uint8) error {
+func (c *CertificateManagement) MatterDropFabric(ctx context.Context, fabricIndex datatype.FabricIndex) error {
 	var dropped []uint16
 	var err error
 	changed := false
@@ -869,7 +870,9 @@ func (c *CertificateManagement) MatterDropFabric(ctx context.Context, fabricInde
 }
 
 // MatterDataVersion implements [contract.ClusterDataVersion].
-func (c *CertificateManagement) MatterDataVersion() uint32 { return c.srv.MatterDataVersion() }
+func (c *CertificateManagement) MatterDataVersion() datatype.DataVersion {
+	return c.srv.MatterDataVersion()
+}
 
 // OnAttributeChange implements [contract.AttributeChangeNotifier].
 func (c *CertificateManagement) OnAttributeChange(cb func(change contract.Change)) (unsubscribe func()) {
@@ -878,7 +881,7 @@ func (c *CertificateManagement) OnAttributeChange(cb func(change contract.Change
 
 // MatterRead resolves an attribute for a local caller: the lists hold
 // every fabric's entries.
-func (c *CertificateManagement) MatterRead(attrID uint32) (any, bool) {
+func (c *CertificateManagement) MatterRead(attrID datatype.AttributeID) (any, bool) {
 	return c.srv.MatterRead(attrID)
 }
 
@@ -886,7 +889,7 @@ func (c *CertificateManagement) MatterRead(attrID uint32) (any, bool) {
 // read of either list sees its own fabric's entries only, as chip's
 // ReadAttribute encodes the accessing fabric's certificates
 // (TLSCertificateManagementCluster.cpp:102-171).
-func (c *CertificateManagement) MatterReadFiltered(ctx context.Context, attrID uint32) (any, bool) {
+func (c *CertificateManagement) MatterReadFiltered(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	_, fabric, remote := im.LookupFabricFilter(ctx)
 	if !remote || (attrID != tcmdef.AttrProvisionedRootCertificates && attrID != tcmdef.AttrProvisionedClientCertificates) {
 		return c.MatterRead(attrID) //nolint:contextcheck // MatterRead is the unfiltered cluster-interface read
@@ -913,19 +916,19 @@ func (c *CertificateManagement) MatterReadFiltered(ctx context.Context, attrID u
 
 // MatterWrite answers every write by the definition: the cluster has no
 // writable attribute.
-func (c *CertificateManagement) MatterWrite(ctx context.Context, attrID uint32, value any) error {
+func (c *CertificateManagement) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) error {
 	return c.srv.MatterWrite(ctx, attrID, value)
 }
 
 // MatterWriteChanged implements [contract.ChangeReportingWriter]: the
 // generated server's write and its verdict.
-func (c *CertificateManagement) MatterWriteChanged(ctx context.Context, attrID uint32, value any) (bool, error) {
+func (c *CertificateManagement) MatterWriteChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
 	return c.srv.MatterWriteChanged(ctx, attrID, value)
 }
 
 // MatterInvoke dispatches an accepted command; a host's handler runs in
 // its place ([specserver.SelfHeld.Handle]).
-func (c *CertificateManagement) MatterInvoke(ctx context.Context, cmdID uint32, fields any) (any, error) {
+func (c *CertificateManagement) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, fields any) (any, error) {
 	return specserver.InvokeHeld(ctx, &c.SelfHeld, cmdID, fields)
 }
 

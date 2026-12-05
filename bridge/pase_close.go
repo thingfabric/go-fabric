@@ -12,12 +12,13 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/secure/operational"
 )
 
 // generalCommissioningClusterID is the GeneralCommissioning cluster.
-const generalCommissioningClusterID uint32 = 0x0030
+const generalCommissioningClusterID datatype.ClusterID = 0x0030
 
 // sessionLister is the optional capability of a [SessionRegistry] to list
 // its open sessions (operational.Manager.Sessions). The bridge needs it to

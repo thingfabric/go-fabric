@@ -8,6 +8,7 @@ import (
 
 	mtrid "thingfabric.dev/go-fabric/cluster/spec/meteridentification"
 	"thingfabric.dev/go-fabric/cluster/specserver"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // ClusterIDMeterIdentification is the MeterIdentification cluster id.
@@ -40,7 +41,7 @@ type MeterConfig struct {
 // is the server's [specserver.Server.Set].
 func NewMeterIdentification(cfg MeterConfig) (*specserver.Server, error) {
 	opts := specserver.Selection{}
-	initial := map[uint32]any{
+	initial := map[datatype.AttributeID]any{
 		mtrid.AttrMeterType:         nil,
 		mtrid.AttrPointOfDelivery:   nil,
 		mtrid.AttrMeterSerialNumber: nil,
@@ -55,7 +56,7 @@ func NewMeterIdentification(cfg MeterConfig) (*specserver.Server, error) {
 		initial[mtrid.AttrMeterSerialNumber] = *cfg.MeterSerialNumber
 	}
 	if cfg.ProtocolVersion != nil {
-		opts.Attributes = []uint32{mtrid.AttrProtocolVersion}
+		opts.Attributes = []datatype.AttributeID{mtrid.AttrProtocolVersion}
 		initial[mtrid.AttrProtocolVersion] = *cfg.ProtocolVersion
 	}
 	srv, err := specserver.New(mtrid.Definition, opts, specserver.Config{Initial: initial})

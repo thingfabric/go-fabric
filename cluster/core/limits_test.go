@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/core"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -26,7 +27,7 @@ func TestAccessControlLimits(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, tc := range []struct {
-		attr uint32
+		attr datatype.AttributeID
 		want uint16
 	}{
 		{0x0002, core.DefaultSubjectsPerAccessControlEntry},

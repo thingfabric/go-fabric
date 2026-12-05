@@ -25,13 +25,14 @@ import (
 	tlsclientmanagementdef "thingfabric.dev/go-fabric/cluster/spec/tlsclientmanagement"
 	unitlocalizationdef "thingfabric.dev/go-fabric/cluster/spec/unitlocalization"
 	wifinetworkdiagnosticsdef "thingfabric.dev/go-fabric/cluster/spec/wifinetworkdiagnostics"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
 
 // RootNode device type identity: 0x0016, revision 5.
 const (
-	RootNodeID       schema.DeviceTypeID = 0x0016
-	RootNodeRevision uint16              = 5
+	RootNodeID       datatype.DeviceTypeID = 0x0016
+	RootNodeRevision uint16                = 5
 )
 
 // RootNodeType returns the RootNode device type, matter.js's packages/node/src/endpoints/root.ts;

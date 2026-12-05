@@ -18,16 +18,17 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 )
 
 // specSource is a minimal [contract.EndpointSource]: enough to
 // occupy an endpoint's Source slot, no cluster logic.
 type specSource struct {
-	deviceType uint16
+	deviceType datatype.DeviceTypeID
 }
 
-func (s specSource) MatterDeviceType() uint16 { return s.deviceType }
+func (s specSource) MatterDeviceType() datatype.DeviceTypeID { return s.deviceType }
 
 func (s specSource) MatterClusterServers() []contract.ClusterServer { return nil }
 
@@ -209,10 +210,10 @@ func TestAssembleReusesEndpointIDsAcrossReassembly(t *testing.T) {
 	var got uint16
 	for _, ep := range after.Bridged() {
 		if ep.SourceKey == first.StableKey {
-			got = ep.ID
+			got = uint16(ep.ID)
 		}
 	}
-	if got != firstID {
+	if datatype.EndpointNumber(got) != firstID {
 		t.Errorf("endpoint id for the unchanged source moved from %d to %d — every paired controller would have to re-add it", firstID, got)
 	}
 }

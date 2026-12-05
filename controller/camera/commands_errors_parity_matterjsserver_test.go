@@ -14,6 +14,7 @@ import (
 	csdef "thingfabric.dev/go-fabric/cluster/spec/cameraavstreammanagement"
 	wpdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportprovider"
 	"thingfabric.dev/go-fabric/controller/client"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -37,7 +38,7 @@ func cmdErrNode(t *testing.T) *client.Node {
 		t.Fatal(err)
 	}
 	st := &client.MemoryStore{}
-	if err := st.Save("camera", 0, 0xFFFF_FFFE, map[uint32][]byte{0: b}, nil); err != nil {
+	if err := st.Save("camera", 0, 0xFFFF_FFFE, map[datatype.AttributeID][]byte{0: b}, nil); err != nil {
 		t.Fatal(err)
 	}
 	n, err := client.New(client.Config{ID: "camera", Store: st, Interaction: &interaction.Interaction{}})
@@ -53,7 +54,7 @@ func cmdErrNode(t *testing.T) *client.Node {
 // cmdErrStart converts a LiveView start on the node edit changes.
 func cmdErrStart(t *testing.T, edit func(*StartRequest)) (startArgs, error) {
 	t.Helper()
-	req := StartRequest{Node: cmdErrNode(t), Endpoint: tEndpoint, Usage: csdef.StreamUsageLiveView}
+	req := StartRequest{Node: cmdErrNode(t), Endpoint: datatype.EndpointNumber(tEndpoint), Usage: csdef.StreamUsageLiveView}
 	if edit != nil {
 		edit(&req)
 	}
@@ -313,7 +314,7 @@ func TestCommandsErrorsParseStartStreamArgsParityMatterjsServer(t *testing.T) { 
 func cmdErrSnapshot(t *testing.T, req SnapshotRequest) error {
 	t.Helper()
 	m, _, _ := managerWith(nil, nil)
-	req.Node, req.Endpoint = cmdErrNode(t), tEndpoint
+	req.Node, req.Endpoint = cmdErrNode(t), datatype.EndpointNumber(tEndpoint)
 	_, err := (&Service{m: m}).Snapshot(context.Background(), req)
 	return err
 }
@@ -378,7 +379,7 @@ func TestCommandsErrorsParseSnapshotArgsParityMatterjsServer(t *testing.T) {
 // (CameraCommandsTest.ts:874-916, matterjs-server at 0bd06f2).
 func TestCommandsErrorsParseReleaseStreamArgsParityMatterjsServer(t *testing.T) {
 	t.Run("rejects a kind that is not video, audio, or snapshot", func(t *testing.T) {
-		err := (&Service{}).ReleaseStream(context.Background(), cmdErrNode(t), tEndpoint, "metadata", 3)
+		err := (&Service{}).ReleaseStream(context.Background(), cmdErrNode(t), datatype.EndpointNumber(tEndpoint), "metadata", 3)
 		cmdErrRefused(t, err, "kind metadata")
 	})
 	// 65536 is past the uint16 the API takes.
@@ -607,8 +608,8 @@ func TestCommandsErrorsCameraServerErrorsParityMatterjsServer(t *testing.T) {
 	})
 	t.Run("names the clusters an endpoint is missing", func(t *testing.T) {
 		var e *NotSupportedError
-		if !errors.As(error(&NotSupportedError{Missing: []uint32{0x551}}), &e) ||
-			e.Error() != "Endpoint does not support camera streaming" || !reflect.DeepEqual(e.Missing, []uint32{0x551}) {
+		if !errors.As(error(&NotSupportedError{Missing: []datatype.ClusterID{0x551}}), &e) ||
+			e.Error() != "Endpoint does not support camera streaming" || !reflect.DeepEqual(e.Missing, []datatype.ClusterID{0x551}) {
 			t.Fatalf("error = %+v", e)
 		}
 	})

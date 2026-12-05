@@ -15,6 +15,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/opstate"
 	mwo "thingfabric.dev/go-fabric/cluster/spec/microwaveovencontrol"
 	tcdef "thingfabric.dev/go-fabric/cluster/spec/temperaturecontrol"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/schema"
 )
@@ -25,17 +26,17 @@ import (
 // OvenCavityOperationalState and TemperatureControl (TN); the device-type
 // validator reports nothing for either endpoint.
 func TestOvenHasItsHeatingCavityPart(t *testing.T) {
-	if name, _ := schema.DeviceTypeName(schema.DeviceTypeID(deviceTypeOven)); name != "Oven" {
+	if name, _ := schema.DeviceTypeName(datatype.DeviceTypeID(deviceTypeOven)); name != "Oven" {
 		t.Errorf("device type 0x%04X is %q in the snapshot", deviceTypeOven, name)
 	}
 	_, br := startFleetBridge(t)
 	topo := br.Topology()
 	oven := mountedEndpoint(t, br, "demo-oven-1")
-	if oven.DeviceType != deviceTypeOven || len(oven.PartIDs) != 1 {
+	if oven.DeviceType != datatype.DeviceTypeID(deviceTypeOven) || len(oven.PartIDs) != 1 {
 		t.Fatalf("oven %+v: want an Oven with one part", oven)
 	}
 	cavity := topo.FindByID(oven.PartIDs[0])
-	if cavity == nil || cavity.DeviceType != deviceTypeTemperatureControlledCabinet ||
+	if cavity == nil || cavity.DeviceType != datatype.DeviceTypeID(deviceTypeTemperatureControlledCabinet) ||
 		!slices.Equal(cavity.DeviceConditions, []string{conditionHeater}) {
 		t.Fatalf("the oven's part is %+v, want a Heater TemperatureControlledCabinet", cavity)
 	}

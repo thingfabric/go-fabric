@@ -14,6 +14,7 @@ import (
 	tdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
 	"thingfabric.dev/go-fabric/cluster/thermo"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -21,7 +22,7 @@ import (
 type sinkCall struct {
 	systemMode bool
 	mode       uint8
-	attrID     uint32
+	attrID     datatype.AttributeID
 	value      int16
 	companions []thermo.SetpointChange
 	// hold is a SetTemperatureSetpointHold call with holdValue.
@@ -43,7 +44,7 @@ func (r *recordingThermoSink) SetSystemMode(_ context.Context, mode uint8) error
 	return r.err
 }
 
-func (r *recordingThermoSink) SetSetpoint(_ context.Context, attrID uint32, value int16, companions []thermo.SetpointChange) error {
+func (r *recordingThermoSink) SetSetpoint(_ context.Context, attrID datatype.AttributeID, value int16, companions []thermo.SetpointChange) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.calls = append(r.calls, sinkCall{attrID: attrID, value: value, companions: companions})
@@ -267,7 +268,7 @@ func TestInboundSettersDoNotCallTheSink(t *testing.T) {
 	sink := &recordingThermoSink{err: errors.New("must not be called")}
 	srv := newSinkHeatCool(sink)
 	var mu sync.Mutex
-	var reported []uint32
+	var reported []datatype.AttributeID
 	unsub := srv.OnAttributeChange(func(change contract.Change) {
 		ids := change.Attributes
 		mu.Lock()
@@ -292,9 +293,9 @@ func TestInboundSettersDoNotCallTheSink(t *testing.T) {
 		t.Errorf("Sink called %d times by the inbound setters, want 0", n)
 	}
 	mu.Lock()
-	got := append([]uint32(nil), reported...)
+	got := append([]datatype.AttributeID(nil), reported...)
 	mu.Unlock()
-	want := []uint32{
+	want := []datatype.AttributeID{
 		tdef.AttrSystemMode,
 		tdef.AttrOccupiedHeatingSetpoint, tdef.AttrOccupiedCoolingSetpoint,
 		tdef.AttrOccupiedCoolingSetpoint,

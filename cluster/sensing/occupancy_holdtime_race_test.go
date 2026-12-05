@@ -9,6 +9,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/sensing"
 	occdef "thingfabric.dev/go-fabric/cluster/spec/occupancysensing"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // TestOccupancyHoldTimeWriteAndHostSetAgree: a controller's HoldTime write
@@ -22,14 +23,14 @@ func TestOccupancyHoldTimeWriteAndHostSetAgree(t *testing.T) {
 	for i := range runs {
 		o, _ := newOcc(t, sensing.OccupancyConfig{
 			Features:       occdef.FeaturePassiveInfrared,
-			Attributes:     []uint32{occdef.AttrHoldTime, occdef.AttrPirOccupiedToUnoccupiedDelay},
+			Attributes:     []datatype.AttributeID{occdef.AttrHoldTime, occdef.AttrPirOccupiedToUnoccupiedDelay},
 			HoldTimeLimits: occLimits(1, 100, 10), HoldTime: ptr[uint16](10), Clock: newFake(),
 		})
 		start := make(chan struct{})
 		var wg sync.WaitGroup
 		wg.Go(func() {
 			<-start
-			if err := writeU16(o, occdef.AttrHoldTime, 30); err != nil {
+			if err := writeU16(o, uint32(occdef.AttrHoldTime), 30); err != nil {
 				t.Error(err)
 			}
 		})
@@ -41,7 +42,7 @@ func TestOccupancyHoldTimeWriteAndHostSetAgree(t *testing.T) {
 		})
 		close(start)
 		wg.Wait()
-		attr, delay := readU16(t, o, occdef.AttrHoldTime), readU16(t, o, occdef.AttrPirOccupiedToUnoccupiedDelay)
+		attr, delay := readU16(t, o, uint32(occdef.AttrHoldTime)), readU16(t, o, uint32(occdef.AttrPirOccupiedToUnoccupiedDelay))
 		if attr != delay || attr != o.HoldTime() {
 			t.Fatalf("run %d: HoldTime attribute %d, PIROccupiedToUnoccupiedDelay %d, the hold time %d: they disagree", i, attr, delay, o.HoldTime())
 		}

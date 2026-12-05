@@ -27,6 +27,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/sensing"
 	occdef "thingfabric.dev/go-fabric/cluster/spec/occupancysensing"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -37,7 +38,7 @@ func occLimits(lo, hi, dflt uint16) *sensing.OccupancyHoldTimeLimits {
 
 // holdTimeAttrs serves HoldTime (and so HoldTimeLimits): chip's
 // WithHoldTime.
-var holdTimeAttrs = []uint32{occdef.AttrHoldTime}
+var holdTimeAttrs = []datatype.AttributeID{occdef.AttrHoldTime}
 
 func newOcc(t *testing.T, cfg sensing.OccupancyConfig) (*sensing.Occupancy, *events) {
 	t.Helper()
@@ -73,7 +74,7 @@ func occupied(t *testing.T, o *sensing.Occupancy) bool {
 
 func readU16(t *testing.T, o *sensing.Occupancy, id uint32) uint16 {
 	t.Helper()
-	v, ok := o.MatterRead(id)
+	v, ok := o.MatterRead(datatype.AttributeID(id))
 	u, isU16 := v.(uint16)
 	if !ok || !isU16 {
 		t.Fatalf("attribute 0x%04X: %T %v", id, v, ok)
@@ -86,14 +87,14 @@ func setHoldTime(o *sensing.Occupancy, h uint16) error {
 }
 
 func writeU16(o *sensing.Occupancy, id uint32, v uint16) error {
-	return o.MatterWrite(context.Background(), id, v)
+	return o.MatterWrite(context.Background(), datatype.AttributeID(id), v)
 }
 
 // occupancyEvents are the OccupancyChanged payloads emitted.
 func occupancyEvents(e *events) []occdef.OccupancyBitmap {
 	var out []occdef.OccupancyBitmap
 	for _, r := range e.all() {
-		if ev, ok := r.data.(occdef.OccupancyChangedEvent); ok && r.id == occdef.EventOccupancyChanged {
+		if ev, ok := r.data.(occdef.OccupancyChangedEvent); ok && datatype.EventID(r.id) == occdef.EventOccupancyChanged {
 			out = append(out, ev.Occupancy)
 		}
 	}
@@ -104,13 +105,13 @@ func occupancyEvents(e *events) []occdef.OccupancyBitmap {
 func TestOccupancyHoldTimeAttribute(t *testing.T) {
 	o, _ := newOcc(t, sensing.OccupancyConfig{
 		Features: occdef.FeaturePassiveInfrared | occdef.FeatureUltrasonic | occdef.FeaturePhysicalContact,
-		Attributes: []uint32{
+		Attributes: []datatype.AttributeID{
 			occdef.AttrHoldTime, occdef.AttrPirOccupiedToUnoccupiedDelay,
 			occdef.AttrUltrasonicOccupiedToUnoccupiedDelay, occdef.AttrPhysicalContactOccupiedToUnoccupiedDelay,
 		},
 		HoldTimeLimits: occLimits(10, 200, 100), HoldTime: ptr[uint16](100), Clock: newFake(),
 	})
-	if err := setHoldTime(o, 150); err != nil || readU16(t, o, occdef.AttrHoldTime) != 150 || o.HoldTime() != 150 { // 1
+	if err := setHoldTime(o, 150); err != nil || readU16(t, o, uint32(occdef.AttrHoldTime)) != 150 || o.HoldTime() != 150 { // 1
 		t.Fatalf("SetHoldTime 150: %v, %d", err, o.HoldTime())
 	}
 	if err := setHoldTime(o, 150); err != nil { // 2: the same value is a no-op success
@@ -121,22 +122,22 @@ func TestOccupancyHoldTimeAttribute(t *testing.T) {
 			t.Errorf("SetHoldTime %d: %v, want refused", h, err)
 		}
 	}
-	if err := writeU16(o, occdef.AttrHoldTime, 180); err != nil || readU16(t, o, occdef.AttrHoldTime) != 180 { // 5
+	if err := writeU16(o, uint32(occdef.AttrHoldTime), 180); err != nil || readU16(t, o, uint32(occdef.AttrHoldTime)) != 180 { // 5
 		t.Fatalf("write 180: %v", err)
 	}
 	for _, alias := range []uint32{ // 6-8
-		occdef.AttrPirOccupiedToUnoccupiedDelay, occdef.AttrUltrasonicOccupiedToUnoccupiedDelay,
-		occdef.AttrPhysicalContactOccupiedToUnoccupiedDelay,
+		uint32(occdef.AttrPirOccupiedToUnoccupiedDelay), uint32(occdef.AttrUltrasonicOccupiedToUnoccupiedDelay),
+		uint32(occdef.AttrPhysicalContactOccupiedToUnoccupiedDelay),
 	} {
 		if got := readU16(t, o, alias); got != 180 {
 			t.Errorf("alias 0x%04X reads %d, want HoldTime 180", alias, got)
 		}
 	}
-	if err := writeU16(o, occdef.AttrPirOccupiedToUnoccupiedDelay, 120); err != nil || readU16(t, o, occdef.AttrHoldTime) != 120 { // 9
-		t.Errorf("write the PIR alias 120: %v, HoldTime %d", err, readU16(t, o, occdef.AttrHoldTime))
+	if err := writeU16(o, uint32(occdef.AttrPirOccupiedToUnoccupiedDelay), 120); err != nil || readU16(t, o, uint32(occdef.AttrHoldTime)) != 120 { // 9
+		t.Errorf("write the PIR alias 120: %v, HoldTime %d", err, readU16(t, o, uint32(occdef.AttrHoldTime)))
 	}
 	for _, h := range []uint16{5, 250} { // 10, 11
-		if err := writeU16(o, occdef.AttrHoldTime, h); statusOf(err) != im.StatusConstraintError {
+		if err := writeU16(o, uint32(occdef.AttrHoldTime), h); statusOf(err) != im.StatusConstraintError {
 			t.Errorf("write %d: %v, want CONSTRAINT_ERROR", h, err)
 		}
 	}
@@ -151,15 +152,15 @@ func TestOccupancyHoldTimeAttribute(t *testing.T) {
 // (:212-239): a write of the alias reports the alias and HoldTime.
 func TestOccupancyAliasNotifications(t *testing.T) {
 	o, _ := newOcc(t, sensing.OccupancyConfig{
-		Attributes:     []uint32{occdef.AttrHoldTime, occdef.AttrPirOccupiedToUnoccupiedDelay},
+		Attributes:     []datatype.AttributeID{occdef.AttrHoldTime, occdef.AttrPirOccupiedToUnoccupiedDelay},
 		HoldTimeLimits: occLimits(10, 200, 100), HoldTime: ptr[uint16](100), Clock: newFake(),
 	})
-	var changed []uint32
+	var changed []datatype.AttributeID
 	o.OnAttributeChange(func(c contract.Change) { changed = append(changed, c.Attributes...) })
-	if err := writeU16(o, occdef.AttrPirOccupiedToUnoccupiedDelay, 150); err != nil {
+	if err := writeU16(o, uint32(occdef.AttrPirOccupiedToUnoccupiedDelay), 150); err != nil {
 		t.Fatal(err)
 	}
-	for _, id := range []uint32{occdef.AttrPirOccupiedToUnoccupiedDelay, occdef.AttrHoldTime} {
+	for _, id := range []datatype.AttributeID{occdef.AttrPirOccupiedToUnoccupiedDelay, occdef.AttrHoldTime} {
 		if !slices.Contains(changed, id) {
 			t.Errorf("changes %v lack 0x%04X", changed, id)
 		}
@@ -193,25 +194,25 @@ func TestOccupancyAttributeList(t *testing.T) {
 		var out []uint32
 		for _, id := range o.MatterAttributes() {
 			if id < 0xF000 {
-				out = append(out, id)
+				out = append(out, uint32(id))
 			}
 		}
 		return out
 	}
-	mandatory := []uint32{occdef.AttrOccupancy, occdef.AttrOccupancySensorType, occdef.AttrOccupancySensorTypeBitmap}
+	mandatory := []uint32{uint32(occdef.AttrOccupancy), uint32(occdef.AttrOccupancySensorType), uint32(occdef.AttrOccupancySensorTypeBitmap)}
 	o, _ := newOcc(t, sensing.OccupancyConfig{Clock: newFake()})
 	if got := ids(o); !slices.Equal(got, mandatory) {
 		t.Errorf("mandatory only: %v, want %v", got, mandatory)
 	}
 	o, _ = newOcc(t, sensing.OccupancyConfig{Attributes: holdTimeAttrs, HoldTimeLimits: occLimits(10, 200, 100), Clock: newFake()})
-	if got, want := ids(o), append(slices.Clone(mandatory), occdef.AttrHoldTime, occdef.AttrHoldTimeLimits); !slices.Equal(got, want) {
+	if got, want := ids(o), append(slices.Clone(mandatory), uint32(occdef.AttrHoldTime), uint32(occdef.AttrHoldTimeLimits)); !slices.Equal(got, want) {
 		t.Errorf("with HoldTime: %v, want %v", got, want)
 	}
 	o, _ = newOcc(t, sensing.OccupancyConfig{
-		Attributes:     []uint32{occdef.AttrHoldTime, occdef.AttrPirOccupiedToUnoccupiedDelay},
+		Attributes:     []datatype.AttributeID{occdef.AttrHoldTime, occdef.AttrPirOccupiedToUnoccupiedDelay},
 		HoldTimeLimits: occLimits(10, 200, 100), Clock: newFake(),
 	})
-	if got, want := ids(o), append(slices.Clone(mandatory), occdef.AttrHoldTime, occdef.AttrHoldTimeLimits, occdef.AttrPirOccupiedToUnoccupiedDelay); !slices.Equal(got, want) {
+	if got, want := ids(o), append(slices.Clone(mandatory), uint32(occdef.AttrHoldTime), uint32(occdef.AttrHoldTimeLimits), uint32(occdef.AttrPirOccupiedToUnoccupiedDelay)); !slices.Equal(got, want) {
 		t.Errorf("with the PIR alias: %v, want %v", got, want)
 	}
 }
@@ -317,7 +318,7 @@ func TestOccupancyHoldTimeChangeWithActiveTimer(t *testing.T) {
 	setOccupied(t, o, true)
 	setOccupied(t, o, false)
 	clk.Advance(10 * time.Second)
-	if err := writeU16(o, occdef.AttrHoldTime, 30); err != nil {
+	if err := writeU16(o, uint32(occdef.AttrHoldTime), 30); err != nil {
 		t.Fatal(err)
 	}
 	if !occupied(t, o) || clk.Pending() != 1 {

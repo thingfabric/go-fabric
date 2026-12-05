@@ -13,6 +13,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/modeselect"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/cluster/specserver"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
@@ -76,7 +77,7 @@ func TestMatterReadProjectsThePort(t *testing.T) {
 
 	tests := []struct {
 		name   string
-		attrID uint32
+		attrID datatype.AttributeID
 		want   any
 	}{
 		{
@@ -257,7 +258,7 @@ func TestMatterWriteRefusesEveryAttribute(t *testing.T) {
 
 	tests := []struct {
 		name   string
-		attrID uint32
+		attrID datatype.AttributeID
 		want   im.StatusCode
 	}{
 		{name: "Description is R V", attrID: modeselect.AttrDescription, want: im.StatusUnsupportedWrite},
@@ -296,11 +297,11 @@ func TestAdvertisedSurface(t *testing.T) {
 	if got := srv.MatterClusterID(); got != 0x0050 {
 		t.Errorf("MatterClusterID() = %#04x, want 0x0050", got)
 	}
-	wantAttrs := []uint32{0x0000, 0x0001, 0x0002, 0x0003}
+	wantAttrs := []datatype.AttributeID{0x0000, 0x0001, 0x0002, 0x0003}
 	if got := srv.MatterAttributes(); !reflect.DeepEqual(got, wantAttrs) {
 		t.Errorf("MatterAttributes() = %#v, want %#v", got, wantAttrs)
 	}
-	if got := srv.MatterAcceptedCommands(); !reflect.DeepEqual(got, []uint32{0x00}) {
+	if got := srv.MatterAcceptedCommands(); !reflect.DeepEqual(got, []datatype.CommandID{0x00}) {
 		t.Errorf("MatterAcceptedCommands() = %#v, want [0x00]", got)
 	}
 	if got := srv.MatterGeneratedCommands(); got != nil {
@@ -308,7 +309,7 @@ func TestAdvertisedSurface(t *testing.T) {
 	}
 	// Only CurrentMode carries quality N; the other three are quality F
 	// and never report.
-	if got := srv.MatterReportable(); !reflect.DeepEqual(got, []uint32{modeselect.AttrCurrentMode}) {
+	if got := srv.MatterReportable(); !reflect.DeepEqual(got, []datatype.AttributeID{modeselect.AttrCurrentMode}) {
 		t.Errorf("MatterReportable() = %#v, want [CurrentMode]", got)
 	}
 }

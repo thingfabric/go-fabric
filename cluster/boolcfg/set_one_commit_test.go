@@ -8,6 +8,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/boolcfg"
 	def "thingfabric.dev/go-fabric/cluster/spec/booleanstateconfiguration"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/paritytest"
 )
 
@@ -29,7 +30,7 @@ func TestSetAttributesIsOneCommit(t *testing.T) {
 	if level == next {
 		next = 2
 	}
-	paritytest.SetIsOneCommit(t, "*boolcfg.Server", srv, map[uint32]any{
+	paritytest.SetIsOneCommit(t, "*boolcfg.Server", srv, map[datatype.AttributeID]any{
 		def.AttrCurrentSensitivityLevel: next,
 		def.AttrAlarmsActive:            uint8(boolcfg.AlarmVisual),
 		def.AttrSensorFault:             uint16(boolcfg.SensorFaultGeneral),

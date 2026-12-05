@@ -6,6 +6,8 @@ package chiptool
 import (
 	"regexp"
 	"time"
+
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // This file carries no build tag on purpose: the family table is the
@@ -112,7 +114,7 @@ type family struct {
 	// first endpoint advertising it. Zero targets the node as a whole (the
 	// core families), runs with the endpoint-0 PICS slice and passes no
 	// --endpoint.
-	deviceType uint32
+	deviceType datatype.DeviceTypeID
 	// endpoints overrides deviceType for single cases (case → device type
 	// or pseudo key, see pseudoEndpoints): such a case takes its endpoint
 	// and that endpoint's PICS slice from the key (familyrun_test.go

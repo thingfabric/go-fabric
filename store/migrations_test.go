@@ -12,6 +12,7 @@ import (
 	"strings"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/store"
 )
 
@@ -416,7 +417,7 @@ func TestMigrationV11KeepsKeyMapRows(t *testing.T) {
 	insertLegacyFabric(t, db, 1, 1)
 	insertLegacyFabric(t, db, 2, 2)
 	for _, g := range []uint16{0x0300, 0x0100, 0x0200} {
-		if err := insertLegacyMapping(t, db, 1, g, 1); err != nil {
+		if err := insertLegacyMapping(t, db, 1, datatype.GroupID(g), 1); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -425,13 +426,13 @@ func TestMigrationV11KeepsKeyMapRows(t *testing.T) {
 	}
 	s := store.New(db)
 	groups := func(f uint8) []uint16 {
-		maps, err := s.ListGroupKeyMappings(ctx, f)
+		maps, err := s.ListGroupKeyMappings(ctx, datatype.FabricIndex(f))
 		if err != nil {
 			t.Fatal(err)
 		}
 		out := make([]uint16, 0, len(maps))
 		for _, m := range maps {
-			out = append(out, m.GroupID)
+			out = append(out, uint16(m.GroupID))
 		}
 		return out
 	}
@@ -480,7 +481,7 @@ VALUES (1, ?, ?, ?, ?)`, []byte{0, 0, 0, 0, 0, 0, 0, byte(peer)}, bytes.Repeat([
 	}
 	s := store.New(db)
 	for peer := range uint64(legacy) {
-		rec, err := s.GetResumptionByPeer(ctx, 1, peer)
+		rec, err := s.GetResumptionByPeer(ctx, 1, datatype.NodeID(peer))
 		if err != nil || rec.Initiator {
 			t.Fatalf("the v11 record of peer %d after Apply: Initiator %v, %v; want the responder's", peer, rec.Initiator, err)
 		}
@@ -493,7 +494,7 @@ VALUES (1, ?, ?, ?, ?)`, []byte{0, 0, 0, 0, 0, 0, 0, byte(peer)}, bytes.Repeat([
 	}
 	const evicted = legacy + 1 - 16
 	for peer := range uint64(legacy) {
-		_, err := s.GetResumptionByPeer(ctx, 1, peer)
+		_, err := s.GetResumptionByPeer(ctx, 1, datatype.NodeID(peer))
 		if held := err == nil; held != (peer >= evicted) {
 			t.Errorf("the v11 record of peer %d after a responder write: held %v (%v), want %v", peer, held, err, peer >= evicted)
 		}

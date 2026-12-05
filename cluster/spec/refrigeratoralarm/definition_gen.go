@@ -15,33 +15,34 @@ package refrigeratoralarm
 
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
 // Cluster identity.
 const (
-	ClusterID uint32 = 0x0057
-	Name             = "RefrigeratorAlarm"
-	Revision  uint16 = 1
+	ClusterID datatype.ClusterID = 0x0057
+	Name                         = "RefrigeratorAlarm"
+	Revision  uint16             = 1
 )
 
 // Attribute ids.
 const (
-	AttrMask      uint32 = 0x0000 // AlarmBitmap, M, R V
-	AttrLatch     uint32 = 0x0001 // AlarmBitmap, RESET, R V, F
-	AttrState     uint32 = 0x0002 // AlarmBitmap, M, R V
-	AttrSupported uint32 = 0x0003 // AlarmBitmap, M, R V, F
+	AttrMask      datatype.AttributeID = 0x0000 // AlarmBitmap, M, R V
+	AttrLatch     datatype.AttributeID = 0x0001 // AlarmBitmap, RESET, R V, F
+	AttrState     datatype.AttributeID = 0x0002 // AlarmBitmap, M, R V
+	AttrSupported datatype.AttributeID = 0x0003 // AlarmBitmap, M, R V, F
 )
 
 // Command ids.
 const (
-	CmdReset               uint32 = 0x00 // request → status, RESET
-	CmdModifyEnabledAlarms uint32 = 0x01 // request → status, X
+	CmdReset               datatype.CommandID = 0x00 // request → status, RESET
+	CmdModifyEnabledAlarms datatype.CommandID = 0x01 // request → status, X
 )
 
 // Event ids.
 const (
-	EventNotify uint32 = 0x00 // info, M
+	EventNotify datatype.EventID = 0x00 // info, M
 )
 
 // Feature is a RefrigeratorAlarm FeatureMap bit.

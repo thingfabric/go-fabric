@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/clock"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/icd/checkin"
 )
 
@@ -25,7 +26,7 @@ var ErrUnknownPeer = errors.New("icd: ICD peer is not registered with this fabri
 // counter state Check-Ins are validated against. Mirrors matter.js
 // FabricIcd.ts:289-297 (FabricIcd.Peer).
 type Peer struct {
-	PeerNodeID   uint64
+	PeerNodeID   datatype.NodeID
 	Key          []byte
 	CounterStart uint32
 	LastOffset   uint32
@@ -43,7 +44,7 @@ func (p Peer) clone() Peer {
 // ReceivedCheckIn is what a peer's handler receives for a Check-In that
 // decrypted and was fresh (FabricIcd.ts:300-304).
 type ReceivedCheckIn struct {
-	PeerNodeID          uint64
+	PeerNodeID          datatype.NodeID
 	Counter             uint32
 	ActiveModeThreshold uint16
 }
@@ -72,10 +73,10 @@ type PeerTable struct {
 	// mu guards peers, order, wakefulness and fed. The handler, the
 	// wakefulness and the fed observers run outside it.
 	mu          sync.Mutex
-	peers       map[uint64]*peerEntry
-	order       []uint64 // registration order, as matter.js's Map iterates
-	wakefulness map[uint64]*PeerWakefulness
-	fed         map[uint64]func(peerNodeID uint64)
+	peers       map[datatype.NodeID]*peerEntry
+	order       []datatype.NodeID // registration order, as matter.js's Map iterates
+	wakefulness map[datatype.NodeID]*PeerWakefulness
+	fed         map[uint64]func(peerNodeID datatype.NodeID)
 	nextFed     uint64
 }
 
@@ -87,7 +88,7 @@ func NewPeerTable(c clock.Clock, logger *slog.Logger) *PeerTable {
 	}
 	return &PeerTable{
 		clock: clock.Or(c), logger: logger,
-		peers: map[uint64]*peerEntry{}, wakefulness: map[uint64]*PeerWakefulness{}, fed: map[uint64]func(uint64){},
+		peers: map[datatype.NodeID]*peerEntry{}, wakefulness: map[datatype.NodeID]*PeerWakefulness{}, fed: map[uint64]func(datatype.NodeID){},
 	}
 }
 
@@ -96,7 +97,7 @@ func NewPeerTable(c clock.Clock, logger *slog.Logger) *PeerTable {
 // WakefulnessFor starts returning the peer's wakefulness: a sustained
 // subscription running without one races this signal
 // (FabricIcd.ts:35-42, peerFed). It returns the unsubscribe function.
-func (t *PeerTable) OnPeerFed(fn func(peerNodeID uint64)) (unsubscribe func()) {
+func (t *PeerTable) OnPeerFed(fn func(peerNodeID datatype.NodeID)) (unsubscribe func()) {
 	t.mu.Lock()
 	id := t.nextFed
 	t.nextFed++
@@ -126,7 +127,7 @@ func (t *PeerTable) AddPeer(p Peer, handler CheckInHandler) {
 		w = NewPeerWakefulness(t.clock)
 		t.wakefulness[p.PeerNodeID] = w
 	}
-	var fed []func(uint64)
+	var fed []func(datatype.NodeID)
 	if !was {
 		fed = slices.Collect(maps.Values(t.fed))
 	}
@@ -143,7 +144,7 @@ func (t *PeerTable) AddPeer(p Peer, handler CheckInHandler) {
 // Check-Ins decrypt under the current key or this one, the peer may have
 // taken it without the confirmation reaching the controller
 // (FabricIcd.ts:86-88, Core §4.22.3.4, §9.16.7.1).
-func (t *PeerTable) SetPendingKey(peerNodeID uint64, key []byte) error {
+func (t *PeerTable) SetPendingKey(peerNodeID datatype.NodeID, key []byte) error {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	e, ok := t.peers[peerNodeID]
@@ -156,7 +157,7 @@ func (t *PeerTable) SetPendingKey(peerNodeID uint64, key []byte) error {
 
 // RefreshNeeded reports whether the last Check-In accepted under the
 // peer's current key requires a key refresh (FabricIcd.ts:96-99).
-func (t *PeerTable) RefreshNeeded(peerNodeID uint64) bool {
+func (t *PeerTable) RefreshNeeded(peerNodeID datatype.NodeID) bool {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	e, ok := t.peers[peerNodeID]
@@ -168,7 +169,7 @@ func (t *PeerTable) RefreshNeeded(peerNodeID uint64) bool {
 // key a Check-In promoted already keeps its last counter, measured from
 // counterStart, unless that counter lies before counterStart; any other
 // key changes nothing and reports false (FabricIcd.ts:113-136).
-func (t *PeerTable) ConfirmKey(peerNodeID uint64, key []byte, counterStart uint32) (bool, error) {
+func (t *PeerTable) ConfirmKey(peerNodeID datatype.NodeID, key []byte, counterStart uint32) (bool, error) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	e, ok := t.peers[peerNodeID]
@@ -186,7 +187,7 @@ func (t *PeerTable) ConfirmKey(peerNodeID uint64, key []byte, counterStart uint3
 	last := p.CounterStart + p.LastOffset
 	v := checkin.ValidateCounter(last, counterStart, 0)
 	if v.RefreshNeeded {
-		t.logger.Info("icd.peer.keep_checkin_baseline", slog.Uint64("node_id", peerNodeID),
+		t.logger.Info("icd.peer.keep_checkin_baseline", slog.Uint64("node_id", uint64(peerNodeID)),
 			slog.Uint64("counter_start", uint64(counterStart)), slog.Uint64("last_counter", uint64(last)))
 		return true, nil
 	}
@@ -195,7 +196,7 @@ func (t *PeerTable) ConfirmKey(peerNodeID uint64, key []byte, counterStart uint3
 }
 
 // PeerFor returns a copy of the peer's registration (FabricIcd.ts:146-148).
-func (t *PeerTable) PeerFor(peerNodeID uint64) (Peer, bool) {
+func (t *PeerTable) PeerFor(peerNodeID datatype.NodeID) (Peer, bool) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	e, ok := t.peers[peerNodeID]
@@ -207,7 +208,7 @@ func (t *PeerTable) PeerFor(peerNodeID uint64) (Peer, bool) {
 
 // WakefulnessFor returns a registered peer's wakefulness, nil for a peer
 // not registered (FabricIcd.ts:151-153).
-func (t *PeerTable) WakefulnessFor(peerNodeID uint64) *PeerWakefulness {
+func (t *PeerTable) WakefulnessFor(peerNodeID datatype.NodeID) *PeerWakefulness {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	if _, ok := t.peers[peerNodeID]; !ok {
@@ -218,7 +219,7 @@ func (t *PeerTable) WakefulnessFor(peerNodeID uint64) *PeerWakefulness {
 
 // DeletePeer removes a peer's registration; its wakefulness is suspended
 // until the peer registers again (FabricIcd.ts:159-163).
-func (t *PeerTable) DeletePeer(peerNodeID uint64) {
+func (t *PeerTable) DeletePeer(peerNodeID datatype.NodeID) {
 	t.mu.Lock()
 	_, ok := t.peers[peerNodeID]
 	w := t.wakefulness[peerNodeID]
@@ -231,7 +232,7 @@ func (t *PeerTable) DeletePeer(peerNodeID uint64) {
 
 // RemovePeer removes a peer that left the fabric, with its wakefulness; a
 // later peer of the same node id starts afresh (FabricIcd.ts:166-170).
-func (t *PeerTable) RemovePeer(peerNodeID uint64) {
+func (t *PeerTable) RemovePeer(peerNodeID datatype.NodeID) {
 	t.mu.Lock()
 	w := t.wakefulness[peerNodeID]
 	t.deleteLocked(peerNodeID)
@@ -242,17 +243,17 @@ func (t *PeerTable) RemovePeer(peerNodeID uint64) {
 	}
 }
 
-func (t *PeerTable) deleteLocked(peerNodeID uint64) {
+func (t *PeerTable) deleteLocked(peerNodeID datatype.NodeID) {
 	if _, ok := t.peers[peerNodeID]; !ok {
 		return
 	}
 	delete(t.peers, peerNodeID)
-	t.order = slices.DeleteFunc(t.order, func(n uint64) bool { return n == peerNodeID })
+	t.order = slices.DeleteFunc(t.order, func(n datatype.NodeID) bool { return n == peerNodeID })
 }
 
 // NotePeerActive records a message received from the peer
 // (FabricIcd.ts:173-175).
-func (t *PeerTable) NotePeerActive(peerNodeID uint64) {
+func (t *PeerTable) NotePeerActive(peerNodeID datatype.NodeID) {
 	t.mu.Lock()
 	w := t.wakefulness[peerNodeID]
 	t.mu.Unlock()
@@ -331,7 +332,7 @@ func (t *PeerTable) ProcessCheckIn(payload []byte) (bool, error) {
 			v = checkin.ValidateCounter(counter, cur.CounterStart, cur.LastOffset)
 			if !v.Valid {
 				t.mu.Unlock()
-				t.logger.Info("icd.peer.replayed_checkin", slog.Uint64("node_id", id))
+				t.logger.Info("icd.peer.replayed_checkin", slog.Uint64("node_id", uint64(id)))
 				return true, nil
 			}
 		case cur.PendingKey != nil && bytes.Equal(key, cur.PendingKey):
@@ -341,10 +342,10 @@ func (t *PeerTable) ProcessCheckIn(payload []byte) (bool, error) {
 			v = checkin.ValidateCounter(counter, start, 0)
 			if !v.Valid || v.RefreshNeeded {
 				t.mu.Unlock()
-				t.logger.Info("icd.peer.replayed_checkin", slog.Uint64("node_id", id))
+				t.logger.Info("icd.peer.replayed_checkin", slog.Uint64("node_id", uint64(id)))
 				return true, nil
 			}
-			t.logger.Info("icd.peer.refreshed_key_checkin", slog.Uint64("node_id", id))
+			t.logger.Info("icd.peer.refreshed_key_checkin", slog.Uint64("node_id", uint64(id)))
 			cur.Key, cur.PendingKey, cur.CounterStart = bytes.Clone(key), nil, start
 		default:
 			// The peer was re-keyed while this payload decrypted.
@@ -372,7 +373,7 @@ func (t *PeerTable) ProcessCheckIn(payload []byte) (bool, error) {
 func (t *PeerTable) runHandler(h CheckInHandler, c ReceivedCheckIn) {
 	defer func() {
 		if r := recover(); r != nil {
-			t.logger.Warn("icd.peer.checkin_handler_failed", slog.Uint64("node_id", c.PeerNodeID), slog.Any("panic", r))
+			t.logger.Warn("icd.peer.checkin_handler_failed", slog.Uint64("node_id", uint64(c.PeerNodeID)), slog.Any("panic", r))
 		}
 	}()
 	h(c)

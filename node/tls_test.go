@@ -15,6 +15,7 @@ import (
 	tcldef "thingfabric.dev/go-fabric/cluster/spec/tlsclientmanagement"
 	"thingfabric.dev/go-fabric/cluster/tls"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/fabrictest"
@@ -25,16 +26,18 @@ import (
 
 type tlsKeys struct{}
 
-func (tlsKeys) GenerateCSR(context.Context, uint8, uint16, bool, []byte) (csr, sig []byte, err error) {
+func (tlsKeys) GenerateCSR(context.Context, datatype.FabricIndex, uint16, bool, []byte) (csr, sig []byte, err error) {
 	return []byte{1}, []byte{2}, nil
 }
-func (tlsKeys) CertificateValid(context.Context, []byte) bool                { return true }
-func (tlsKeys) ClientKeyMatches(context.Context, uint8, uint16, []byte) bool { return true }
-func (tlsKeys) RemoveClientKey(context.Context, uint8, uint16)               {}
+func (tlsKeys) CertificateValid(context.Context, []byte) bool { return true }
+func (tlsKeys) ClientKeyMatches(context.Context, datatype.FabricIndex, uint16, []byte) bool {
+	return true
+}
+func (tlsKeys) RemoveClientKey(context.Context, datatype.FabricIndex, uint16) {}
 
 type pushPort struct{}
 
-func (pushPort) AllocatePushTransport(context.Context, uint16, uint8, padef.TransportOptionsStruct, padef.TLSCredentials) error {
+func (pushPort) AllocatePushTransport(context.Context, uint16, datatype.FabricIndex, padef.TransportOptionsStruct, padef.TLSCredentials) error {
 	return nil
 }
 func (pushPort) DeallocatePushTransport(context.Context, uint16) error { return nil }
@@ -56,7 +59,7 @@ func (pushPort) ValidateBandwidthLimit(context.Context, padef.StreamUsageEnum, *
 func (pushPort) CMAFSessionNumber(uint16) (uint64, bool) { return 0, false }
 
 // serverOn returns the cluster's server on ep.
-func serverOn(ep *endpoint.Endpoint, clusterID uint32) contract.ClusterServer {
+func serverOn(ep *endpoint.Endpoint, clusterID datatype.ClusterID) contract.ClusterServer {
 	for _, srv := range endpoint.ClusterServers(ep) {
 		if srv.MatterClusterID() == clusterID {
 			return srv
@@ -65,7 +68,7 @@ func serverOn(ep *endpoint.Endpoint, clusterID uint32) contract.ClusterServer {
 	return nil
 }
 
-func invokeOn(t *testing.T, srv contract.ClusterServer, cmd uint32, req any) (any, error) {
+func invokeOn(t *testing.T, srv contract.ClusterServer, cmd datatype.CommandID, req any) (any, error) {
 	t.Helper()
 	ctx := im.WithSubject(im.WithFabricFilter(context.Background(), false, 1), 0x77, nil)
 	return srv.MatterInvoke(ctx, cmd, req)

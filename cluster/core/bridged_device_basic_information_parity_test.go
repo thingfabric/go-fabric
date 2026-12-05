@@ -28,6 +28,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // TestParityMatterJS_BridgedServer_ClusterID pins 0x0039.
@@ -37,7 +38,7 @@ import (
 func TestParityMatterJS_BridgedServer_ClusterID(t *testing.T) {
 	t.Parallel()
 	b := newValidBridged(t)
-	const wantID uint32 = 0x0039
+	const wantID datatype.ClusterID = 0x0039
 	if got := b.MatterClusterID(); got != wantID {
 		t.Errorf("ClusterID = 0x%04X, want 0x%04X", got, wantID)
 	}
@@ -304,7 +305,7 @@ func TestParityMatterJS_BridgedServer_MatterAttributesContainsMandatory(t *testi
 	attrs := b.MatterAttributes()
 	attrSet := make(map[uint32]bool, len(attrs))
 	for _, id := range attrs {
-		attrSet[id] = true
+		attrSet[uint32(id)] = true
 	}
 	mandatory := []struct {
 		id   uint32

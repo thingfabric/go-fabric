@@ -7,16 +7,17 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
 // eventListingServer is a gateServer that lists its events.
 type eventListingServer struct {
 	gateServer
-	events []uint32
+	events []datatype.EventID
 }
 
-func (s *eventListingServer) MatterEvents() []uint32 { return s.events }
+func (s *eventListingServer) MatterEvents() []datatype.EventID { return s.events }
 
 // TestEventPathStatusWithoutEvent: a path that names no event exists where
 // the cluster has an event a wildcard event path selects. matter.js
@@ -30,11 +31,11 @@ func (s *eventListingServer) MatterEvents() []uint32 { return s.events }
 // review II, R2-P4-nw-05).
 func TestEventPathStatusWithoutEvent(t *testing.T) {
 	t.Parallel()
-	withEvents := &eventListingServer{gateServer: gateServer{id: 0x0028}, events: []uint32{0x01}} // an event other than 0, the id a path without one carries
+	withEvents := &eventListingServer{gateServer: gateServer{id: 0x0028}, events: []datatype.EventID{0x01}} // an event other than 0, the id a path without one carries
 	without := &eventListingServer{gateServer: gateServer{id: 0x0006}, events: nil}
 	unlisted := &gateServer{id: 0x0008}
 	d := NewTopologyDispatcher(makeTopology(&Endpoint{ID: 2, Source: gateSource{srvs: []contract.ClusterServer{withEvents, without, unlisted}}}))
-	at := func(ep uint16, cluster uint32) im.ConcreteEventPath {
+	at := func(ep datatype.EndpointNumber, cluster datatype.ClusterID) im.ConcreteEventPath {
 		return im.ConcreteEventPath{Endpoint: ep, Cluster: cluster, HasEndpoint: true, HasCluster: true}
 	}
 	for _, c := range []struct {

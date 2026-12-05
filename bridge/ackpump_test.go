@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/clock/clocktest"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/memnet"
 	"thingfabric.dev/go-fabric/mdns"
@@ -156,16 +157,16 @@ func TestAckPump_EchoesPeerSourceNodeID(t *testing.T) {
 		defer peerConn.Close()
 
 		const (
-			exchangeID uint16 = 21
-			msgCounter uint32 = 0xDEAD
-			peerNodeID uint64 = 0xE6834AF097E578C1 // chip-tool-style ephemeral
+			exchangeID uint16          = 21
+			msgCounter uint32          = 0xDEAD
+			peerNodeID datatype.NodeID = 0xE6834AF097E578C1 // chip-tool-style ephemeral
 		)
 		proto := buildNeedsAckProto(exchangeID, msgCounter)
 		hdr := &message.Header{
 			SessionID:       0,
 			MessageCounter:  msgCounter,
 			HasSourceNodeID: true,
-			SourceNodeID:    peerNodeID,
+			SourceNodeID:    uint64(peerNodeID),
 		}
 
 		b.owedInboundAck(peerAddr, hdr, proto)
@@ -188,7 +189,7 @@ func TestAckPump_EchoesPeerSourceNodeID(t *testing.T) {
 		if rxHdr.DestSize != message.DestNodeID {
 			t.Errorf("DestSize = %d, want DestNodeID(%d)", rxHdr.DestSize, message.DestNodeID)
 		}
-		if rxHdr.DestNodeID != peerNodeID {
+		if datatype.NodeID(rxHdr.DestNodeID) != peerNodeID {
 			t.Errorf("DestNodeID = 0x%X, want 0x%X", rxHdr.DestNodeID, peerNodeID)
 		}
 	})
@@ -214,12 +215,12 @@ func TestAckPump_SourceFromTheInboundDestination(t *testing.T) {
 		peerConn, peerAddr := openPeerSocket(t, nw)
 		defer peerConn.Close()
 		const (
-			exchangeID uint16 = 22
-			msgCounter uint32 = 0xBEEF
-			ourNodeID  uint64 = 0x1122334455667788
+			exchangeID uint16          = 22
+			msgCounter uint32          = 0xBEEF
+			ourNodeID  datatype.NodeID = 0x1122334455667788
 		)
 		proto := buildNeedsAckProto(exchangeID, msgCounter)
-		hdr := &message.Header{SessionID: 0, MessageCounter: msgCounter, DestSize: message.DestNodeID, DestNodeID: ourNodeID}
+		hdr := &message.Header{SessionID: 0, MessageCounter: msgCounter, DestSize: message.DestNodeID, DestNodeID: uint64(ourNodeID)}
 		b.owedInboundAck(peerAddr, hdr, proto)
 		if n := b.RunAckPumpOnce(time.Now()); n != 1 {
 			t.Fatalf("RunAckPumpOnce: want 1, got %d", n)
@@ -236,7 +237,7 @@ func TestAckPump_SourceFromTheInboundDestination(t *testing.T) {
 		if err != nil {
 			t.Fatalf("UnmarshalHeader: %v", err)
 		}
-		if !ack.HasSourceNodeID || ack.SourceNodeID != ourNodeID || ack.DestSize != message.DestNone {
+		if !ack.HasSourceNodeID || datatype.NodeID(ack.SourceNodeID) != ourNodeID || ack.DestSize != message.DestNone {
 			t.Errorf("ack header = %+v, want source %#x and no destination", ack, ourNodeID)
 		}
 	})
@@ -751,7 +752,7 @@ func TestUnsecuredStandaloneAckCarriesOneNodeID(t *testing.T) {
 		name     string
 		hdr      message.Header
 		wantDest bool
-		node     uint64
+		node     datatype.NodeID
 	}{
 		{"peer named its source", message.Header{MessageCounter: 0x4242, HasSourceNodeID: true, SourceNodeID: 0x5A5A}, true, 0x5A5A},
 		{"peer named only a destination", message.Header{MessageCounter: 0x4242, DestSize: message.DestNodeID, DestNodeID: 0x7777}, false, 0x7777},
@@ -782,7 +783,7 @@ func TestUnsecuredStandaloneAckCarriesOneNodeID(t *testing.T) {
 				if hasDest != c.wantDest || got.HasSourceNodeID == c.wantDest {
 					t.Fatalf("destination %v, source %v; want exactly the %s", hasDest, got.HasSourceNodeID, map[bool]string{true: "destination", false: "source"}[c.wantDest])
 				}
-				if id := map[bool]uint64{true: got.DestNodeID, false: got.SourceNodeID}[c.wantDest]; id != c.node {
+				if id := map[bool]uint64{true: got.DestNodeID, false: got.SourceNodeID}[c.wantDest]; datatype.NodeID(id) != c.node {
 					t.Fatalf("node id %#x, want %#x", id, c.node)
 				}
 			})

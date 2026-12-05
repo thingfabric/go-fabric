@@ -13,6 +13,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/onoff"
 	soildef "thingfabric.dev/go-fabric/cluster/spec/soilmeasurement"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/groups"
 )
 
@@ -115,7 +116,7 @@ func TestMeasurementKindsMeetTheirDeviceTypeRequirements(t *testing.T) {
 
 // lightingOnOff is a host's OnOff server with the Lighting feature.
 func lightingOnOff() contract.ClusterServer {
-	return dtServer{id: onoff.ClusterID, features: onoff.FeatureLighting, attrs: onoff.LightingAttributes(), cmds: onoff.LightingCommands()}
+	return dtServer{id: uint32(onoff.ClusterID), features: onoff.FeatureLighting, attrs: onoff.LightingAttributes(), cmds: onoff.LightingCommands()}
 }
 
 // TestLightServersMeetTheLightDeviceTypes: the module's LevelControl (with
@@ -142,7 +143,7 @@ func TestLightServersMeetTheLightDeviceTypes(t *testing.T) {
 	}
 	for _, tc := range []struct {
 		name     string
-		dt       uint16
+		dt       datatype.DeviceTypeID
 		features lightcluster.ColorFeature
 		want     []string
 	}{
@@ -174,8 +175,8 @@ func TestBooleanStateServerMeetsTheDetectorDeviceTypes(t *testing.T) {
 			t.Parallel()
 			server := measurement.NewBooleanStateServer(measurementSource{contract.MeasurementContact})
 			wantKinds(t, bridgedViolations(t, Spec{
-				StableKey: StringKey(name), DeviceType: dt, FriendlyName: name,
-				Source: deviceTypeSource{dt: dt, servers: []contract.ClusterServer{server}},
+				StableKey: StringKey(name), DeviceType: datatype.DeviceTypeID(dt), FriendlyName: name,
+				Source: deviceTypeSource{dt: datatype.DeviceTypeID(dt), servers: []contract.ClusterServer{server}},
 			}))
 		})
 	}

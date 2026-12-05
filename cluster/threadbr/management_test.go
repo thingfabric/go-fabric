@@ -12,6 +12,7 @@ import (
 	tbrm "thingfabric.dev/go-fabric/cluster/spec/threadborderroutermanagement"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/cluster/threadbr"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -161,7 +162,7 @@ func TestManagementRefresh(t *testing.T) {
 	if v, _ := s.MatterRead(tbrm.AttrPendingDatasetTimestamp); v != uint64(99) {
 		t.Errorf("PendingDatasetTimestamp = %v", v)
 	}
-	if !dirty.has(tbrm.AttrPendingDatasetTimestamp) || s.MatterDataVersion() == v0 {
+	if !dirty.has(uint32(tbrm.AttrPendingDatasetTimestamp)) || s.MatterDataVersion() == v0 {
 		t.Error("the change was not reported")
 	}
 	br.set(func(f *fakeBorderRouter) {
@@ -173,7 +174,7 @@ func TestManagementRefresh(t *testing.T) {
 	if v, _ := s.MatterRead(tbrm.AttrInterfaceEnabled); v != false {
 		t.Errorf("InterfaceEnabled = %v, want false", v)
 	}
-	for _, id := range []uint32{tbrm.AttrActiveDatasetTimestamp, tbrm.AttrPendingDatasetTimestamp} {
+	for _, id := range []datatype.AttributeID{tbrm.AttrActiveDatasetTimestamp, tbrm.AttrPendingDatasetTimestamp} {
 		if v, _ := s.MatterRead(id); v != nil {
 			t.Errorf("attribute 0x%04X = %v, want null", id, v)
 		}
@@ -218,7 +219,7 @@ func TestManagementAttachFailSafeAndSet(t *testing.T) {
 	br.notFound = true
 	s := newManagement(t, br, 0, false, nil)
 	bc := &breadcrumbs{}
-	s.AttachFailSafe(func() (uint8, bool) { return 1, true }, bc.set)
+	s.AttachFailSafe(func() (datatype.FabricIndex, bool) { return 1, true }, bc.set)
 	crumb := uint64(3)
 	if _, st := invoke(s, tbrm.CmdSetActiveDatasetRequest, tbrm.SetActiveDatasetRequestRequest{ActiveDataset: chipDataset, Breadcrumb: &crumb}); st != im.StatusSuccess {
 		t.Errorf("SetActiveDatasetRequest = %v", st)
@@ -226,16 +227,16 @@ func TestManagementAttachFailSafeAndSet(t *testing.T) {
 	if v, _ := bc.get(); v != 3 {
 		t.Errorf("breadcrumb %d", v)
 	}
-	if err := s.SetAttributes(map[uint32]any{tbrm.AttrBorderRouterName: "MockBR"}); err != nil {
+	if err := s.SetAttributes(map[datatype.AttributeID]any{tbrm.AttrBorderRouterName: "MockBR"}); err != nil {
 		t.Errorf("Set of the served name = %v", err)
 	}
-	if err := s.SetAttributes(map[uint32]any{tbrm.AttrBorderRouterName: "Other"}); !errors.Is(err, specserver.ErrNotHeld) {
+	if err := s.SetAttributes(map[datatype.AttributeID]any{tbrm.AttrBorderRouterName: "Other"}); !errors.Is(err, specserver.ErrNotHeld) {
 		t.Errorf("Set of another name = %v, want ErrNotHeld", err)
 	}
-	if err := s.SetAttributes(map[uint32]any{tbrm.AttrBorderAgentId: []byte{1}}); !errors.Is(err, specserver.ErrNotHeld) {
+	if err := s.SetAttributes(map[datatype.AttributeID]any{tbrm.AttrBorderAgentId: []byte{1}}); !errors.Is(err, specserver.ErrNotHeld) {
 		t.Errorf("Set of another agent id = %v, want ErrNotHeld", err)
 	}
-	if err := s.SetAttributes(map[uint32]any{tbrm.AttrThreadVersion: []byte{1}}); !errors.Is(err, specserver.ErrNotHeld) {
+	if err := s.SetAttributes(map[datatype.AttributeID]any{tbrm.AttrThreadVersion: []byte{1}}); !errors.Is(err, specserver.ErrNotHeld) {
 		t.Errorf("Set of bytes for a number = %v, want ErrNotHeld", err)
 	}
 	if err := s.MatterWrite(context.Background(), tbrm.AttrBorderRouterName, "x"); statusOf(err) != im.StatusUnsupportedWrite {

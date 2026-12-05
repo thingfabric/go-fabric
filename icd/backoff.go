@@ -6,14 +6,16 @@ package icd
 import (
 	"sync"
 	"time"
+
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // ClientKey names one registered client of the device: its fabric and its
 // CheckInNodeID — matter.js's `${fabricIndex}:${checkInNodeId}` key
 // (IcdCheckInBackOff.ts:9-11, IcdManagementServer.ts:766-768).
 type ClientKey struct {
-	FabricIndex   uint8
-	CheckInNodeID uint64
+	FabricIndex   datatype.FabricIndex
+	CheckInNodeID datatype.NodeID
 }
 
 // CheckInBackOff is the per-client Check-In back-off the device consults

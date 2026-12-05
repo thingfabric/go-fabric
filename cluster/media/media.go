@@ -57,6 +57,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -141,7 +142,7 @@ func emptyStruct(t reflect.Type) bool {
 
 // handlers collects a server's command handlers before construction:
 // [specserver.New] refuses a mandatory command without one.
-type handlers map[uint32]specserver.CommandHandler
+type handlers map[datatype.CommandID]specserver.CommandHandler
 
 // newServer is [specserver.New]; a mandatory command left without a
 // handler — the port does not implement it — is [ErrNotImplemented]
@@ -157,7 +158,7 @@ func newServer(def *spec.Cluster, opts specserver.Selection, cfg specserver.Conf
 // handle registers fn for cmdID in h: the request is decoded into Req,
 // fn's error becomes the invoke's status (commandStatus) and its result
 // the response payload.
-func handle[Req any](h handlers, cmdID uint32, fn func(ctx context.Context, req Req) (any, error)) {
+func handle[Req any](h handlers, cmdID datatype.CommandID, fn func(ctx context.Context, req Req) (any, error)) {
 	h[cmdID] = func(ctx context.Context, fields any) (any, error) {
 		req, err := request[Req](fields)
 		if err != nil {
@@ -173,7 +174,7 @@ func handle[Req any](h handlers, cmdID uint32, fn func(ctx context.Context, req 
 
 // handleState registers fn for cmdID in h as a command of the state s:
 // fn changes a copy of the state, committed when it succeeds.
-func handleState[Req, S any](h handlers, s *stateful[S], cmdID uint32, fn func(ctx context.Context, st *S, req Req) (any, error)) {
+func handleState[Req, S any](h handlers, s *stateful[S], cmdID datatype.CommandID, fn func(ctx context.Context, st *S, req Req) (any, error)) {
 	handle(h, cmdID, func(ctx context.Context, req Req) (any, error) {
 		return s.transact(func(st *S) (any, error) { return fn(ctx, st, req) })
 	})
@@ -184,8 +185,9 @@ func statusOnly[Req, S any](fn func(ctx context.Context, st *S, req Req) error) 
 	return func(ctx context.Context, st *S, req Req) (any, error) { return nil, fn(ctx, st, req) }
 }
 
-// uint16sOr is l, or absent when l is nil.
-func uint16sOr(l []uint16) any {
+// uintsOr is l, or absent when l is nil: a list of 16-bit ids or
+// numbers (CatalogList, AllowedVendorList) as the server serves it.
+func uintsOr[T ~uint16](l []T) any {
 	if l == nil {
 		return absent
 	}
@@ -195,15 +197,15 @@ func uint16sOr(l []uint16) any {
 // command is one request command of a cluster: its id and whether the
 // port implements it.
 type command struct {
-	id          uint32
+	id          datatype.CommandID
 	implemented bool
 }
 
 // optionalCommands lists the commands among cmds the port implements, for
 // specserver.Selection.Commands: a conformance-optional command is accepted only
 // then.
-func optionalCommands(cmds []command) []uint32 {
-	var out []uint32
+func optionalCommands(cmds []command) []datatype.CommandID {
+	var out []datatype.CommandID
 	for _, c := range cmds {
 		if c.implemented {
 			out = append(out, c.id)
@@ -248,8 +250,8 @@ func checkState(srv *specserver.Server) error {
 // served keeps the values of the attributes srv serves. An attribute the
 // state leaves unset (absent) that srv serves is refused
 // ([ErrMissingState]): it would read as nothing.
-func served(srv *specserver.Server, values map[uint32]any) (map[uint32]any, error) {
-	out := make(map[uint32]any, len(values))
+func served(srv *specserver.Server, values map[datatype.AttributeID]any) (map[datatype.AttributeID]any, error) {
+	out := make(map[datatype.AttributeID]any, len(values))
 	for id, v := range values {
 		if !srv.Serves(id) {
 			continue
@@ -316,7 +318,7 @@ func nullOr[T any](p *T) any {
 type stateful[S any] struct {
 	srv *specserver.Server
 	// values maps a state to the attribute values it reports.
-	values func(S) map[uint32]any
+	values func(S) map[datatype.AttributeID]any
 	// clone copies a state so a port changing it touches no committed
 	// value.
 	clone func(S) S
@@ -336,7 +338,7 @@ type stateful[S any] struct {
 }
 
 // init commits the initial state; the server's checks apply.
-func (s *stateful[S]) init(srv *specserver.Server, st S, values func(S) map[uint32]any, clone func(S) S, read func(*specserver.Server) S) error {
+func (s *stateful[S]) init(srv *specserver.Server, st S, values func(S) map[datatype.AttributeID]any, clone func(S) S, read func(*specserver.Server) S) error {
 	s.srv, s.values, s.clone, s.read = srv, values, clone, read
 	vals, err := served(srv, values(st))
 	if err != nil {
@@ -378,7 +380,7 @@ func (s *stateful[S]) SetState(st S) error {
 // change, checked and stored all or nothing by the store and reported as
 // [contract.OriginHostSet]; the state then holds what the store holds, so
 // the next command is handed it.
-func (s *stateful[S]) setAttributes(values map[uint32]any) error {
+func (s *stateful[S]) setAttributes(values map[datatype.AttributeID]any) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if err := s.srv.SetAttributes(values); err != nil {

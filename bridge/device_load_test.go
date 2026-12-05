@@ -10,6 +10,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster"
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/tlv"
@@ -79,7 +80,7 @@ func TestDeviceLoadStatusIsWiredAndCounts(t *testing.T) {
 	})
 }
 
-func contains(ids []uint32, id uint32) bool {
+func contains[T ~uint32](ids []T, id T) bool {
 	for _, x := range ids {
 		if x == id {
 			return true
@@ -99,11 +100,11 @@ func TestDeviceLoadCountsPerFabric(t *testing.T) {
 	mgr := newSpiedManager(subscription.Config{}, func(context.Context, *subscription.Subscription, []im.ConcreteAttributePath) {}, nil)
 	for _, s := range []struct {
 		session uint16
-		fabric  uint8
+		fabric  datatype.FabricIndex
 		peer    uint64
 	}{{7, 1, 0x1111}, {7, 1, 0x1111}, {8, 2, 0x2222}} {
 		if _, err := mgr.Subscribe(subscription.SubscribeArgs{
-			FabricIndex: s.fabric, PeerNodeID: s.peer, SessionID: s.session, MaxIntervalCeiling: 60,
+			FabricIndex: s.fabric, PeerNodeID: datatype.NodeID(s.peer), SessionID: s.session, MaxIntervalCeiling: 60,
 			AttributePaths: []im.ConcreteAttributePath{{Endpoint: 0, Cluster: 0x28, Attribute: 5, HasEndpoint: true, HasCluster: true, HasAttribute: true}},
 		}); err != nil {
 			t.Fatal(err)
@@ -111,7 +112,7 @@ func TestDeviceLoadCountsPerFabric(t *testing.T) {
 	}
 	b.subManager = mgr
 	for _, c := range []struct {
-		fabric    uint8
+		fabric    datatype.FabricIndex
 		forFabric uint16
 	}{{1, 2}, {2, 1}, {3, 0}, {0, 0}} {
 		got := b.DeviceLoad(c.fabric)
@@ -135,10 +136,10 @@ func TestDeviceLoadClamps(t *testing.T) {
 		}
 	}
 	for _, c := range []struct {
-		n    uint64
+		n    datatype.NodeID
 		want uint32
 	}{{0, 0}, {0xFFFF_FFFE, 0xFFFF_FFFE}, {0xFFFF_FFFF, 0xFFFF_FFFF}, {1 << 32, 0xFFFF_FFFF}, {1<<32 + 1, 0xFFFF_FFFF}} {
-		if got := clampUint32(c.n); got != c.want {
+		if got := clampUint32(uint64(c.n)); got != c.want {
 			t.Errorf("clampUint32(%#x) = %#x, want %#x", c.n, got, c.want)
 		}
 	}

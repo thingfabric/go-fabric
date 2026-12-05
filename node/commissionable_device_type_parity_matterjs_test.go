@@ -20,6 +20,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/onoff"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/node"
@@ -29,11 +30,11 @@ import (
 // onoff.Server.
 type typedDevice struct {
 	key        string
-	deviceType uint16
+	deviceType datatype.DeviceTypeID
 	srv        *onoff.Server
 }
 
-func newTypedDevice(t *testing.T, key string, deviceType uint16) *typedDevice {
+func newTypedDevice(t *testing.T, key string, deviceType datatype.DeviceTypeID) *typedDevice {
 	t.Helper()
 	srv, err := onoff.New(onoff.Config{Features: onoff.FeatureLT})
 	if err != nil {
@@ -49,7 +50,7 @@ func (d *typedDevice) Spec() endpoint.Spec {
 	}
 }
 
-func (d *typedDevice) MatterDeviceType() uint16 { return d.deviceType }
+func (d *typedDevice) MatterDeviceType() datatype.DeviceTypeID { return d.deviceType }
 
 func (d *typedDevice) MatterClusterServers() []contract.ClusterServer {
 	return []contract.ClusterServer{d.srv}

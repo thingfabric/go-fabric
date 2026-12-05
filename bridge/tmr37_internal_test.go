@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -19,9 +20,9 @@ type fabricPeersLookup struct {
 	fabric map[uint16]uint8
 }
 
-func (l fabricPeersLookup) FabricFor(id uint16) (uint8, bool) {
+func (l fabricPeersLookup) FabricFor(id uint16) (datatype.FabricIndex, bool) {
 	f, ok := l.fabric[id]
-	return f, ok
+	return datatype.FabricIndex(f), ok
 }
 
 func (c *chunkWaitClaims) heldTotal() int {

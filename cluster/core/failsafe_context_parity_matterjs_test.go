@@ -20,6 +20,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/core"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // failsafeContextBuildFabric sends AddNOC under an armed fail-safe with a
@@ -32,7 +33,7 @@ func failsafeContextBuildFabric(t *testing.T, caseAdminSubject uint64) uint8 {
 	if err != nil {
 		t.Fatalf("NewOperationalCredentials: %v", err)
 	}
-	oc.SetFailSafe(func() (uint8, bool) { return 0, true })
+	oc.SetFailSafe(func() (datatype.FabricIndex, bool) { return 0, true })
 	rootPriv, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	if err != nil {
 		t.Fatalf("GenerateKey: %v", err)

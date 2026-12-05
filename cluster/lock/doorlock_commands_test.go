@@ -11,6 +11,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/lock"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	lockdef "thingfabric.dev/go-fabric/cluster/spec/doorlock"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -36,7 +37,7 @@ func newLocal(t *testing.T, edit func(*lock.DoorLockConfig)) (*lock.DoorLockServ
 }
 
 //nolint:revive // t first, as every helper of the package
-func invokeStatus(t *testing.T, srv *lock.DoorLockServer, ctx context.Context, cmd uint32, req any) (any, im.StatusCode) {
+func invokeStatus(t *testing.T, srv *lock.DoorLockServer, ctx context.Context, cmd datatype.CommandID, req any) (any, im.StatusCode) {
 	t.Helper()
 	res, err := wireInvoke(ctx, srv, cmd, req)
 	if err == nil {
@@ -386,10 +387,10 @@ func TestDoorStateAndAlarms(t *testing.T) {
 	}
 	ids := make([]uint32, 0, len(em.calls))
 	for _, c := range em.calls {
-		ids = append(ids, c.event)
+		ids = append(ids, uint32(c.event))
 	}
-	want := []uint32{lockdef.EventDoorStateChange, lockdef.EventDoorStateChange, lockdef.EventDoorLockAlarm}
-	if len(ids) != len(want) || ids[0] != want[0] || ids[2] != want[2] || em.calls[0].endpoint != 3 {
+	want := []datatype.EventID{lockdef.EventDoorStateChange, lockdef.EventDoorStateChange, lockdef.EventDoorLockAlarm}
+	if len(ids) != len(want) || datatype.EventID(ids[0]) != want[0] || datatype.EventID(ids[2]) != want[2] || em.calls[0].endpoint != 3 {
 		t.Errorf("events %v on %d, want %v on 3", ids, em.calls[0].endpoint, want)
 	}
 	srv.MatterQuiesce()
@@ -401,7 +402,7 @@ func TestLockCommandFields(t *testing.T) {
 	ctx := withPairFabric()
 	code := pin("1234")
 	for _, c := range []struct {
-		cmd uint32
+		cmd datatype.CommandID
 		req any
 	}{
 		{lockdef.CmdUnlockDoor, &lockdef.UnlockDoorRequest{PinCode: &code}},

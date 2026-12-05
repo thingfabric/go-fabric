@@ -10,6 +10,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
@@ -24,16 +25,22 @@ type answering struct {
 	resp any
 }
 
-func (s answering) MatterClusterID() uint32                                { return s.id }
-func (answering) MatterRead(uint32) (any, bool)                            { return nil, false }
-func (answering) MatterWrite(context.Context, uint32, any) error           { return nil }
-func (answering) MatterReportable() []uint32                               { return nil }
-func (s answering) MatterInvoke(context.Context, uint32, any) (any, error) { return s.resp, nil }
+func (s answering) MatterClusterID() datatype.ClusterID { return datatype.ClusterID(s.id) }
+
+func (answering) MatterRead(datatype.AttributeID) (any, bool) { return nil, false }
+
+func (answering) MatterWrite(context.Context, datatype.AttributeID, any) error { return nil }
+
+func (answering) MatterReportable() []datatype.AttributeID { return nil }
+
+func (s answering) MatterInvoke(context.Context, datatype.CommandID, any) (any, error) {
+	return s.resp, nil
+}
 
 // answeringSource serves the servers on its endpoint.
 type answeringSource struct{ srvs []contract.ClusterServer }
 
-func (answeringSource) MatterDeviceType() uint16                         { return 0x0016 }
+func (answeringSource) MatterDeviceType() datatype.DeviceTypeID          { return 0x0016 }
 func (s answeringSource) MatterClusterServers() []contract.ClusterServer { return s.srvs }
 
 // handResponses are the hand-written cluster/core response forms the
@@ -43,7 +50,7 @@ func (s answeringSource) MatterClusterServers() []contract.ClusterServer { retur
 // GetSceneMembershipResponse its SceneList ("Status == Success"), as the
 // cluster/core servers answer them.
 var handResponses = []struct {
-	cluster uint32
+	cluster datatype.ClusterID
 	request string
 	resp    any
 }{
@@ -138,7 +145,7 @@ func TestHandWrittenResponseIsJudgedAsTheBridgeWritesIt(t *testing.T) {
 			}
 			invoke := func(write im.CommandFieldsWriter, set bool) im.StatusCode {
 				d := endpoint.NewTopologyDispatcher(&endpoint.Topology{Endpoints: []*endpoint.Endpoint{
-					{ID: 0}, {ID: 2, Source: answeringSource{srvs: []contract.ClusterServer{answering{c.cluster, c.resp}}}},
+					{ID: 0}, {ID: 2, Source: answeringSource{srvs: []contract.ClusterServer{answering{uint32(c.cluster), c.resp}}}},
 				}})
 				if set {
 					d.SetResponseWriter(write)

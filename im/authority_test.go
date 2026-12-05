@@ -6,6 +6,8 @@ package im
 import (
 	"context"
 	"testing"
+
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // authorityProbe is a dispatcher whose one command answers with what
@@ -26,7 +28,7 @@ func (d *authorityProbe) Invoke(ctx context.Context, p ConcreteCommandPath, _ an
 // authorityProbeACL wraps the probe so it implements ACLChecker.
 type authorityProbeACL struct{ *authorityProbe }
 
-func (d authorityProbeACL) CheckACL(_ context.Context, fabric uint8, node uint64, _ []uint32, endpoint uint16, cluster uint32, privilege uint8) StatusCode {
+func (d authorityProbeACL) CheckACL(_ context.Context, fabric datatype.FabricIndex, node datatype.NodeID, _ []uint32, endpoint datatype.EndpointNumber, cluster datatype.ClusterID, privilege uint8) StatusCode {
 	if fabric != 3 || node != 0x77 || endpoint != 0 || cluster != 0x0065 || !d.granted[privilege] {
 		return StatusUnsupportedAccess
 	}
@@ -51,7 +53,7 @@ func probeInvoke(ctx context.Context, d Dispatcher) StatusCode {
 // Found by the CHIP Python harness (TC-IDM-1.2 step 5).
 func TestFabricScopedInvokeNeedsAFabric(t *testing.T) {
 	t.Parallel()
-	invoke := func(ctx context.Context, cluster, command uint32) StatusCode {
+	invoke := func(ctx context.Context, cluster datatype.ClusterID, command datatype.CommandID) StatusCode {
 		d := &authorityProbe{}
 		resp := HandleInvokeRequest(ctx, d, InvokeRequest{Invokes: []CommandInvocation{{
 			Path: ConcreteCommandPath{Endpoint: 0, Cluster: cluster, Command: command, HasEndpoint: true, HasCluster: true, HasCommand: true},
@@ -116,7 +118,7 @@ func TestAuthorityAtParityMatterJS(t *testing.T) {
 	if got := AuthorityAt(context.Background(), 0, 0x0065, 1); got != StatusUnsupportedAccess {
 		t.Errorf("outside a command: %v, want a denial", got)
 	}
-	stamped := WithAuthority(context.Background(), func(uint16, uint32, uint8) StatusCode { return StatusBusy })
+	stamped := WithAuthority(context.Background(), func(datatype.EndpointNumber, datatype.ClusterID, uint8) StatusCode { return StatusBusy })
 	if got := AuthorityAt(stamped, 0, 0, 0); got != StatusBusy {
 		t.Errorf("stamped check: %v", got)
 	}

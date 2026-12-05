@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/reportchunk"
 	"thingfabric.dev/go-fabric/internal/valueenc"
@@ -147,8 +148,8 @@ func TestEventPayloadThatCannotBeEncoded(t *testing.T) {
 	t.Parallel()
 	ev := func(id uint32, v any) im.EventReport {
 		return im.EventReport{
-			Path:   im.ConcreteEventPath{Endpoint: 1, Cluster: 0x3B, Event: id, HasEndpoint: true, HasCluster: true, HasEvent: true},
-			Number: uint64(id), Priority: im.EventPriorityInfo, Data: im.AttributeValue{Value: v},
+			Path:   im.ConcreteEventPath{Endpoint: 1, Cluster: 0x3B, Event: datatype.EventID(id), HasEndpoint: true, HasCluster: true, HasEvent: true},
+			Number: datatype.EventNumber(id), Priority: im.EventPriorityInfo, Data: im.AttributeValue{Value: v},
 		}
 	}
 	var got failures
@@ -200,7 +201,7 @@ func TestResolveInvoke(t *testing.T) {
 	fieldsWrite := func(enc *tlv.Encoder, tag tlv.Tag, fields any) {
 		writeOrFail(enc, tag, im.AttributeValue{Value: fields})
 	}
-	path := func(cmd uint32) im.ConcreteCommandPath {
+	path := func(cmd datatype.CommandID) im.ConcreteCommandPath {
 		return im.ConcreteCommandPath{Endpoint: 1, Cluster: 6, Command: cmd, HasEndpoint: true, HasCluster: true, HasCommand: true}
 	}
 	req := im.InvokeRequest{Invokes: []im.CommandInvocation{
@@ -260,8 +261,8 @@ func TestSplitFastPathEventThatCannotBeEncoded(t *testing.T) {
 	t.Parallel()
 	ev := func(id uint32, v any) im.EventReport {
 		return im.EventReport{
-			Path:   im.ConcreteEventPath{Endpoint: 1, Cluster: 0x3B, Event: id, HasEndpoint: true, HasCluster: true, HasEvent: true},
-			Number: uint64(id), Priority: im.EventPriorityInfo, Data: im.AttributeValue{Value: v},
+			Path:   im.ConcreteEventPath{Endpoint: 1, Cluster: 0x3B, Event: datatype.EventID(id), HasEndpoint: true, HasCluster: true, HasEvent: true},
+			Number: datatype.EventNumber(id), Priority: im.EventPriorityInfo, Data: im.AttributeValue{Value: v},
 		}
 	}
 	for _, kind := range []badValue{"open", "panic"} {

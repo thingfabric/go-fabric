@@ -15,6 +15,7 @@ import (
 	"sync"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/endpoint/sqlitestore"
 	"thingfabric.dev/go-fabric/im"
@@ -25,8 +26,8 @@ import (
 )
 
 const (
-	clusterBridgedBasicInformation uint32 = 0x0039
-	attrBridgedNodeLabel           uint32 = 0x0005
+	clusterBridgedBasicInformation datatype.ClusterID   = 0x0039
+	attrBridgedNodeLabel           datatype.AttributeID = 0x0005
 )
 
 func putLabel(s string) func(e *tlv.Encoder, tag tlv.Tag) {

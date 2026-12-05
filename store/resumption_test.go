@@ -9,6 +9,7 @@ import (
 	"errors"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	mstore "thingfabric.dev/go-fabric/store"
 )
 
@@ -29,7 +30,7 @@ func newSharedSecret(seed byte) []byte {
 }
 
 // seedFabric inserts a fabric so the FK constraint for resumption is satisfied.
-func seedFabric(t *testing.T, s *mstore.Store, fabricIndex uint8) {
+func seedFabric(t *testing.T, s *mstore.Store, fabricIndex datatype.FabricIndex) {
 	t.Helper()
 	ctx := context.Background()
 	_, err := s.AddFabric(ctx, mstore.FabricRecord{
@@ -263,7 +264,7 @@ func TestResumption_PeerNodeIDMSBRoundTrip(t *testing.T) {
 	seedFabric(t, s, 1)
 
 	// Use a NodeID with the MSB set to catch big-endian encoding issues.
-	var peerNodeID uint64 = 0xFFFFFFFFFFFFFFFF
+	var peerNodeID datatype.NodeID = 0xFFFFFFFFFFFFFFFF
 	_ = s.UpsertResumption(ctx, mstore.ResumptionRecord{
 		FabricIndex:  1,
 		PeerNodeID:   peerNodeID,
@@ -484,7 +485,7 @@ func TestResumptionCapIgnoresTheClock(t *testing.T) {
 	rec := func(peer uint64) mstore.ResumptionRecord {
 		id := bytes.Repeat([]byte{0x5a}, 16)
 		id[0], id[1] = byte(peer), byte(peer>>8)
-		return mstore.ResumptionRecord{FabricIndex: idx, PeerNodeID: peer, ResumptionID: id, SharedSecret: bytes.Repeat([]byte{1}, 32)}
+		return mstore.ResumptionRecord{FabricIndex: idx, PeerNodeID: datatype.NodeID(peer), ResumptionID: id, SharedSecret: bytes.Repeat([]byte{1}, 32)}
 	}
 	for peer := range uint64(capPerFabric) {
 		if err := s.UpsertResumption(ctx, rec(peer)); err != nil {

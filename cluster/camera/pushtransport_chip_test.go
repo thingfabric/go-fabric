@@ -25,6 +25,7 @@ import (
 	tcmdef "thingfabric.dev/go-fabric/cluster/spec/tlscertificatemanagement"
 	tcldef "thingfabric.dev/go-fabric/cluster/spec/tlsclientmanagement"
 	zmdef "thingfabric.dev/go-fabric/cluster/spec/zonemanagement"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -46,7 +47,7 @@ func newMockPush() *mockPush {
 	return &mockPush{allocated: map[uint16]padef.TransportOptionsStruct{}, busy: map[uint16]bool{}, statuses: map[uint16]padef.TransportStatusEnum{}}
 }
 
-func (m *mockPush) AllocatePushTransport(_ context.Context, id uint16, _ uint8, o padef.TransportOptionsStruct, c camera.TLSCredentials) error {
+func (m *mockPush) AllocatePushTransport(_ context.Context, id uint16, _ datatype.FabricIndex, o padef.TransportOptionsStruct, c padef.TLSCredentials) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if m.err != nil {
@@ -109,7 +110,7 @@ func (m *mockPush) CMAFSessionNumber(id uint16) (uint64, bool) { return uint64(i
 // TestTLSClientManagementDelegateNullClientCertId (:411-423).
 type fakeTLS struct{ nullCCDID bool }
 
-func (f fakeTLS) ProvisionedEndpoint(fabric uint8, id uint16) (tcldef.TLSEndpointStruct, bool) {
+func (f fakeTLS) ProvisionedEndpoint(fabric datatype.FabricIndex, id uint16) (tcldef.TLSEndpointStruct, bool) {
 	ccdid := spec.ValueOf[uint16](4)
 	if f.nullCCDID {
 		ccdid = spec.NullOf[uint16]()
@@ -120,12 +121,12 @@ func (f fakeTLS) ProvisionedEndpoint(fabric uint8, id uint16) (tcldef.TLSEndpoin
 // fakeCerts holds the endpoint's certificates.
 type fakeCerts struct{}
 
-func (fakeCerts) RootCertificate(fabric uint8, caid uint16) (tcmdef.TLSCertStruct, bool) {
+func (fakeCerts) RootCertificate(fabric datatype.FabricIndex, caid uint16) (tcmdef.TLSCertStruct, bool) {
 	c := []byte("root")
 	return tcmdef.TLSCertStruct{Caid: caid, Certificate: &c, FabricIndex: fabric}, true
 }
 
-func (fakeCerts) ClientCertificate(fabric uint8, ccdid uint16) (tcmdef.TLSClientCertificateDetailStruct, bool) {
+func (fakeCerts) ClientCertificate(fabric datatype.FabricIndex, ccdid uint16) (tcmdef.TLSClientCertificateDetailStruct, bool) {
 	c := spec.ValueOf([]byte("client"))
 	return tcmdef.TLSClientCertificateDetailStruct{Ccdid: ccdid, ClientCertificate: &c, FabricIndex: fabric}, true
 }

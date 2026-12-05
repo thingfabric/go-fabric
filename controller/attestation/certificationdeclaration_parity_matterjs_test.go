@@ -20,6 +20,7 @@ import (
 	"strings"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	secattestation "thingfabric.dev/go-fabric/secure/attestation"
 )
 
@@ -29,7 +30,7 @@ const (
 	certificationDeclarationSignerSKID       = "62FA823359ACFAA9963E1CFA140ADDF504F37160"
 )
 
-func certificationDeclarationParsed(t *testing.T, vid, pid uint16) *declaration {
+func certificationDeclarationParsed(t *testing.T, vid datatype.VendorID, pid uint16) *declaration {
 	t.Helper()
 	cd, err := secattestation.BuildTestCertificationDeclaration(vid, pid)
 	if err != nil {

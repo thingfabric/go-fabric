@@ -12,6 +12,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/light"
 	ccdef "thingfabric.dev/go-fabric/cluster/spec/colorcontrol"
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/paritytest"
 )
@@ -88,12 +89,12 @@ func TestParityMatterJS_ExtendedColorLightFeatures(t *testing.T) {
 		}
 	}
 	srv := light.NewColorControlServer(light.ColorControlServerConfig{Features: light.ColorFeatureXY | light.ColorFeatureColorTemperature})
-	for _, id := range []uint32{ccdef.AttrCurrentX, ccdef.AttrCurrentY, ccdef.AttrRemainingTime, ccdef.AttrColorTemperatureMireds} {
+	for _, id := range []datatype.AttributeID{ccdef.AttrCurrentX, ccdef.AttrCurrentY, ccdef.AttrRemainingTime, ccdef.AttrColorTemperatureMireds} {
 		if !slices.Contains(srv.MatterAttributes(), id) {
 			t.Errorf("XY+CT server lacks 0x%04X", id)
 		}
 	}
-	for _, id := range []uint32{ccdef.CmdMoveToColor, ccdef.CmdMoveColor, ccdef.CmdStepColor, ccdef.CmdStopMoveStep, ccdef.CmdMoveToColorTemperature} {
+	for _, id := range []datatype.CommandID{ccdef.CmdMoveToColor, ccdef.CmdMoveColor, ccdef.CmdStepColor, ccdef.CmdStopMoveStep, ccdef.CmdMoveToColorTemperature} {
 		if !slices.Contains(srv.MatterAcceptedCommands(), id) {
 			t.Errorf("XY+CT server does not accept 0x%02X", id)
 		}
@@ -112,7 +113,7 @@ func TestParityMatterJS_ExtendedColorLightFeatures(t *testing.T) {
 func TestColorControlUnsupportedCommandAndInitialMode(t *testing.T) {
 	t.Parallel()
 	srv := light.NewColorControlServer(light.DefaultColorControlServerConfig())
-	for _, cmd := range []uint32{ccdef.CmdMoveToHue, ccdef.CmdMoveToColor, ccdef.CmdEnhancedMoveHue, ccdef.CmdColorLoopSet} {
+	for _, cmd := range []datatype.CommandID{ccdef.CmdMoveToHue, ccdef.CmdMoveToColor, ccdef.CmdEnhancedMoveHue, ccdef.CmdColorLoopSet} {
 		_, err := srv.MatterInvoke(context.Background(), cmd, map[uint8]any{})
 		if !statusIs(err, im.StatusUnsupportedCommand) {
 			t.Errorf("CT-only command 0x%02X: %v, want UNSUPPORTED_COMMAND", cmd, err)
@@ -150,7 +151,7 @@ func TestColorControlUnsupportedCommandAndInitialMode(t *testing.T) {
 func TestColorControlNegativeWrites(t *testing.T) {
 	t.Parallel()
 	srv := light.NewColorControlServer(light.ColorControlServerConfig{Features: allColorFeatures})
-	for _, id := range []uint32{
+	for _, id := range []datatype.AttributeID{
 		ccdef.AttrCurrentHue, ccdef.AttrCurrentSaturation, ccdef.AttrCurrentX, ccdef.AttrCurrentY,
 		ccdef.AttrEnhancedCurrentHue, ccdef.AttrEnhancedColorMode, ccdef.AttrColorMode, ccdef.AttrColorLoopActive,
 		ccdef.AttrColorLoopDirection, ccdef.AttrColorLoopTime, ccdef.AttrColorLoopStartEnhancedHue,

@@ -11,6 +11,7 @@ import (
 	"sync"
 	"time"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/deepcopy"
 
 	"thingfabric.dev/go-fabric/clock"
@@ -133,7 +134,7 @@ type PushTransport struct {
 	op       sync.Mutex
 	pub      sync.Mutex
 	mu       sync.Mutex
-	endpoint uint16
+	endpoint datatype.EndpointNumber
 	conns    []TransportConfiguration
 	timers   map[uint16]*expiry
 	// quiesced is set by MatterQuiesce, which stopped the expiries;
@@ -179,7 +180,7 @@ func NewPushTransport(cfg PushTransportConfig) (*PushTransport, error) {
 		tlsEP: cfg.TLSEndpoints, tlsCerts: cfg.TLSCertificates,
 	}
 	p.conns = deepcopy.Each(cfg.Connections)
-	handlers := map[uint32]specserver.CommandHandler{
+	handlers := map[datatype.CommandID]specserver.CommandHandler{
 		padef.CmdAllocatePushTransport:    serial(&p.op, p.allocate),
 		padef.CmdDeallocatePushTransport:  serial(&p.op, p.deallocate),
 		padef.CmdModifyPushTransport:      serial(&p.op, p.modify),
@@ -192,7 +193,7 @@ func NewPushTransport(cfg PushTransportConfig) (*PushTransport, error) {
 		return nil, fmt.Errorf("camera: %w", err)
 	}
 	p.srv, p.Elements, p.SelfHeld = srv, srv.Elements, specserver.NewSelfHeld(srv)
-	if err := srv.SetAttributes(map[uint32]any{
+	if err := srv.SetAttributes(map[datatype.AttributeID]any{
 		padef.AttrSupportedFormats: spec.List[padef.SupportedFormatStruct]{{
 			ContainerFormat: padef.ContainerFormatCmaf, IngestMethod: padef.IngestMethodsCmafIngest, // :91-92
 		}},
@@ -273,7 +274,7 @@ func (p *PushTransport) change(edit func([]TransportConfiguration) ([]TransportC
 	if !changed {
 		return nil
 	}
-	if err := p.srv.SetAttributesFrom(contract.OriginCommand, map[uint32]any{padef.AttrCurrentConnections: spec.List[TransportConfiguration](nonNil(next))}); err != nil {
+	if err := p.srv.SetAttributesFrom(contract.OriginCommand, map[datatype.AttributeID]any{padef.AttrCurrentConnections: spec.List[TransportConfiguration](nonNil(next))}); err != nil {
 		return fmt.Errorf("camera: CurrentConnections: %w", err)
 	}
 	p.mu.Lock()
@@ -290,7 +291,7 @@ func commitError(err error) error {
 // indexLocked returns the index of the fabric's connection of the id (chip's
 // FindStreamTransportConnectionWithinFabric, :232-246); the caller holds
 // mu.
-func (p *PushTransport) indexLocked(id uint16, fabric uint8, anyFabric bool) int {
+func (p *PushTransport) indexLocked(id uint16, fabric datatype.FabricIndex, anyFabric bool) int {
 	return slices.IndexFunc(p.conns, func(c TransportConfiguration) bool {
 		return c.ConnectionId == id && (anyFabric || c.FabricIndex == fabric)
 	})
@@ -576,7 +577,7 @@ func pushRequest[T any](fields any, name string) (T, error) {
 // certificate, and — with the certificate server — its root and client
 // certificates; InvalidTLSEndpoint otherwise, and always without the
 // endpoint server (:966-972).
-func (p *PushTransport) credentials(fabric uint8, endpointID uint16) (TLSCredentials, error) {
+func (p *PushTransport) credentials(fabric datatype.FabricIndex, endpointID uint16) (TLSCredentials, error) {
 	p.mu.Lock()
 	endpoints, certificates := p.tlsEP, p.tlsCerts
 	p.mu.Unlock()
@@ -1088,13 +1089,13 @@ func (p *PushTransport) eventFields(connectionID uint16) (padef.ContainerFormatE
 }
 
 // accessingFabricOf is the invoking fabric; 0 without one.
-func accessingFabricOf(ctx context.Context) uint8 {
+func accessingFabricOf(ctx context.Context) datatype.FabricIndex {
 	_, fabric, _ := im.LookupFabricFilter(ctx)
 	return fabric
 }
 
 // MatterDataVersion implements [contract.ClusterDataVersion].
-func (p *PushTransport) MatterDataVersion() uint32 { return p.srv.MatterDataVersion() }
+func (p *PushTransport) MatterDataVersion() datatype.DataVersion { return p.srv.MatterDataVersion() }
 
 // OnAttributeChange implements [contract.AttributeChangeNotifier]; the
 // host persists CurrentConnections from it.
@@ -1104,12 +1105,14 @@ func (p *PushTransport) OnAttributeChange(cb func(change contract.Change)) (unsu
 
 // MatterRead resolves an attribute for a local caller: CurrentConnections
 // holds every fabric's connections.
-func (p *PushTransport) MatterRead(attrID uint32) (any, bool) { return p.srv.MatterRead(attrID) }
+func (p *PushTransport) MatterRead(attrID datatype.AttributeID) (any, bool) {
+	return p.srv.MatterRead(attrID)
+}
 
 // MatterReadFiltered implements [contract.FabricScopedReader]:
 // CurrentConnections is fabric-sensitive ("R S V"), so a peer's read sees
 // its own fabric's connections only.
-func (p *PushTransport) MatterReadFiltered(ctx context.Context, attrID uint32) (any, bool) {
+func (p *PushTransport) MatterReadFiltered(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	_, fabric, remote := im.LookupFabricFilter(ctx)
 	if attrID != padef.AttrCurrentConnections || !remote {
 		return p.MatterRead(attrID) //nolint:contextcheck // MatterRead is the unfiltered cluster-interface read
@@ -1125,19 +1128,19 @@ func (p *PushTransport) MatterReadFiltered(ctx context.Context, attrID uint32) (
 
 // MatterWrite answers every write by the definition: the cluster has no
 // writable attribute.
-func (p *PushTransport) MatterWrite(ctx context.Context, attrID uint32, value any) error {
+func (p *PushTransport) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) error {
 	return p.srv.MatterWrite(ctx, attrID, value)
 }
 
 // MatterWriteChanged implements [contract.ChangeReportingWriter]: the
 // generated server's write and its verdict.
-func (p *PushTransport) MatterWriteChanged(ctx context.Context, attrID uint32, value any) (bool, error) {
+func (p *PushTransport) MatterWriteChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
 	return p.srv.MatterWriteChanged(ctx, attrID, value)
 }
 
 // MatterInvoke dispatches an accepted command; a host's handler runs in
 // its place ([specserver.SelfHeld.Handle]).
-func (p *PushTransport) MatterInvoke(ctx context.Context, cmdID uint32, fields any) (any, error) {
+func (p *PushTransport) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, fields any) (any, error) {
 	return specserver.InvokeHeld(ctx, &p.SelfHeld, cmdID, fields)
 }
 
@@ -1150,7 +1153,7 @@ func (p *PushTransport) SetMatterEventEmitter(emitter contract.EventEmitter) {
 // calls it at reassembly, for every server of the new topology. A server
 // [PushTransport.MatterQuiesce] stopped comes back here, and each kept
 // expiry is armed again for the time left (review II, R2-P6-conc-1606).
-func (p *PushTransport) SetEndpoint(endpoint uint16) {
+func (p *PushTransport) SetEndpoint(endpoint datatype.EndpointNumber) {
 	// The store is stamped first: an expiry re-armed below that fires at
 	// once publishes on the new endpoint (review II, appinfra round 3).
 	p.srv.SetEndpoint(endpoint) // the store emits on it (EmitEvent, the typed Record<Event>)

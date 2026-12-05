@@ -11,6 +11,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/levelcontrol"
 	"thingfabric.dev/go-fabric/cluster/wire"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -27,8 +28,8 @@ func TestSceneRecallBypassesTheHostHandler(t *testing.T) {
 	scenes, err := core.NewScenesManagement(core.ScenesConfig{
 		State:       st,
 		Siblings:    func() []contract.ClusterServer { return []contract.ClusterServer{lc} },
-		GroupKnown:  func(context.Context, uint8, uint16) bool { return true },
-		ListFabrics: func(context.Context) ([]uint8, error) { return []uint8{1}, nil },
+		GroupKnown:  func(context.Context, datatype.FabricIndex, datatype.GroupID) bool { return true },
+		ListFabrics: func(context.Context) ([]datatype.FabricIndex, error) { return []datatype.FabricIndex{1}, nil },
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -39,7 +40,7 @@ func TestSceneRecallBypassesTheHostHandler(t *testing.T) {
 		t.Fatal(err)
 	}
 	ctx := im.WithFabricFilter(context.Background(), true, 1)
-	run := func(cmd uint32, fields any) any {
+	run := func(cmd datatype.CommandID, fields any) any {
 		t.Helper()
 		resp, err := scenes.MatterInvoke(ctx, cmd, fields)
 		if err != nil {

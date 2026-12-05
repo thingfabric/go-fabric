@@ -15,29 +15,30 @@ package tlsclientmanagement
 
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
 // Cluster identity.
 const (
-	ClusterID uint32 = 0x0802
-	Name             = "TlsClientManagement"
-	Revision  uint16 = 1
+	ClusterID datatype.ClusterID = 0x0802
+	Name                         = "TlsClientManagement"
+	Revision  uint16             = 1
 )
 
 // Attribute ids.
 const (
-	AttrMaxProvisioned       uint32 = 0x0000 // uint8, M, R V, F
-	AttrProvisionedEndpoints uint32 = 0x0001 // list[TLSEndpointStruct], M, R S V, N
+	AttrMaxProvisioned       datatype.AttributeID = 0x0000 // uint8, M, R V, F
+	AttrProvisionedEndpoints datatype.AttributeID = 0x0001 // list[TLSEndpointStruct], M, R S V, N
 )
 
 // Command ids.
 const (
-	CmdProvisionEndpoint         uint32 = 0x00 // request → ProvisionEndpointResponse, M
-	CmdProvisionEndpointResponse uint32 = 0x01 // response, M
-	CmdFindEndpoint              uint32 = 0x02 // request → FindEndpointResponse, M
-	CmdFindEndpointResponse      uint32 = 0x03 // response, M
-	CmdRemoveEndpoint            uint32 = 0x04 // request, M
+	CmdProvisionEndpoint         datatype.CommandID = 0x00 // request → ProvisionEndpointResponse, M
+	CmdProvisionEndpointResponse datatype.CommandID = 0x01 // response, M
+	CmdFindEndpoint              datatype.CommandID = 0x02 // request → FindEndpointResponse, M
+	CmdFindEndpointResponse      datatype.CommandID = 0x03 // response, M
+	CmdRemoveEndpoint            datatype.CommandID = 0x04 // request, M
 )
 
 // StatusCodeEnum is the StatusCodeEnum enum8.
@@ -69,7 +70,7 @@ type TLSEndpointStruct struct {
 	Caid           uint16                // 3: TlsCertificateManagement.TLSCAID, M, 0 to 65534
 	Ccdid          spec.Nullable[uint16] // 4: TlsCertificateManagement.TLSCCDID, M, X
 	ReferenceCount uint8                 // 5: uint8, M
-	FabricIndex    uint8                 // 254: FabricIndex, M, 1 to 254
+	FabricIndex    datatype.FabricIndex  // 254: FabricIndex, M, 1 to 254
 }
 
 // EncodeTLV implements spec.Encodable.
@@ -81,7 +82,7 @@ func (v TLSEndpointStruct) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 	spec.PutUint[uint16](enc, tlv.ContextTag(3), v.Caid)
 	spec.PutNullable(spec.PutUint[uint16])(enc, tlv.ContextTag(4), v.Ccdid)
 	spec.PutUint[uint8](enc, tlv.ContextTag(5), v.ReferenceCount)
-	spec.PutUint[uint8](enc, tlv.ContextTag(254), v.FabricIndex)
+	spec.PutUint[datatype.FabricIndex](enc, tlv.ContextTag(254), v.FabricIndex)
 	_ = enc.EndContainer()
 }
 
@@ -94,7 +95,7 @@ func (v *TLSEndpointStruct) DecodeTLV(n spec.Node) error {
 		spec.Bind(3, "Caid", true, &v.Caid, spec.DecodeUintIn[uint16](16, 0, 65534)),
 		spec.Bind(4, "Ccdid", true, &v.Ccdid, spec.DecodeNullable(spec.DecodeUint[uint16](16))),
 		spec.Bind(5, "ReferenceCount", true, &v.ReferenceCount, spec.DecodeUint[uint8](8)),
-		spec.Bind(254, "FabricIndex", true, &v.FabricIndex, spec.DecodeUintIn[uint8](8, 1, 254)),
+		spec.Bind(254, "FabricIndex", true, &v.FabricIndex, spec.DecodeUintIn[datatype.FabricIndex](8, 1, 254)),
 	)
 }
 
@@ -192,7 +193,7 @@ func (v *ProvisionEndpointResponse) DecodeTLV(n spec.Node) error {
 }
 
 // ResponseCommand implements spec.ResponsePayload.
-func (ProvisionEndpointResponse) ResponseCommand() (clusterID, commandID uint32) {
+func (ProvisionEndpointResponse) ResponseCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
 	return ClusterID, CmdProvisionEndpointResponse
 }
 
@@ -244,7 +245,7 @@ func (v FindEndpointResponse) Clone() FindEndpointResponse {
 }
 
 // ResponseCommand implements spec.ResponsePayload.
-func (FindEndpointResponse) ResponseCommand() (clusterID, commandID uint32) {
+func (FindEndpointResponse) ResponseCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
 	return ClusterID, CmdFindEndpointResponse
 }
 

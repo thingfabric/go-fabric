@@ -17,41 +17,42 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
 // Cluster identity.
 const (
-	ClusterID uint32 = 0x0081
-	Name             = "ValveConfigurationAndControl"
-	Revision  uint16 = 1
+	ClusterID datatype.ClusterID = 0x0081
+	Name                         = "ValveConfigurationAndControl"
+	Revision  uint16             = 1
 )
 
 // Attribute ids.
 const (
-	AttrOpenDuration        uint32 = 0x0000 // elapsed-s, M, R V, X
-	AttrDefaultOpenDuration uint32 = 0x0001 // elapsed-s, M, RW VO, X N
-	AttrAutoCloseTime       uint32 = 0x0002 // epoch-us, TS, R V, X
-	AttrRemainingDuration   uint32 = 0x0003 // elapsed-s, M, R V, X Q
-	AttrCurrentState        uint32 = 0x0004 // ValveStateEnum, M, R V, X
-	AttrTargetState         uint32 = 0x0005 // ValveStateEnum, M, R V, X
-	AttrCurrentLevel        uint32 = 0x0006 // percent, LVL, R V, X
-	AttrTargetLevel         uint32 = 0x0007 // percent, LVL, R V, X
-	AttrDefaultOpenLevel    uint32 = 0x0008 // percent, [LVL], RW VO, N
-	AttrValveFault          uint32 = 0x0009 // ValveFaultBitmap, O, R V
-	AttrLevelStep           uint32 = 0x000A // uint8, [LVL], R V, F
+	AttrOpenDuration        datatype.AttributeID = 0x0000 // elapsed-s, M, R V, X
+	AttrDefaultOpenDuration datatype.AttributeID = 0x0001 // elapsed-s, M, RW VO, X N
+	AttrAutoCloseTime       datatype.AttributeID = 0x0002 // epoch-us, TS, R V, X
+	AttrRemainingDuration   datatype.AttributeID = 0x0003 // elapsed-s, M, R V, X Q
+	AttrCurrentState        datatype.AttributeID = 0x0004 // ValveStateEnum, M, R V, X
+	AttrTargetState         datatype.AttributeID = 0x0005 // ValveStateEnum, M, R V, X
+	AttrCurrentLevel        datatype.AttributeID = 0x0006 // percent, LVL, R V, X
+	AttrTargetLevel         datatype.AttributeID = 0x0007 // percent, LVL, R V, X
+	AttrDefaultOpenLevel    datatype.AttributeID = 0x0008 // percent, [LVL], RW VO, N
+	AttrValveFault          datatype.AttributeID = 0x0009 // ValveFaultBitmap, O, R V
+	AttrLevelStep           datatype.AttributeID = 0x000A // uint8, [LVL], R V, F
 )
 
 // Command ids.
 const (
-	CmdOpen  uint32 = 0x00 // request → status, M
-	CmdClose uint32 = 0x01 // request → status, M
+	CmdOpen  datatype.CommandID = 0x00 // request → status, M
+	CmdClose datatype.CommandID = 0x01 // request → status, M
 )
 
 // Event ids.
 const (
-	EventValveStateChanged uint32 = 0x00 // info, O
-	EventValveFault        uint32 = 0x01 // info, O
+	EventValveStateChanged datatype.EventID = 0x00 // info, O
+	EventValveFault        datatype.EventID = 0x01 // info, O
 )
 
 // Feature is a ValveConfigurationAndControl FeatureMap bit.

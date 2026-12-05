@@ -8,6 +8,8 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // metadataKey is the KV key for the monotonically-advancing fabric-index
@@ -17,7 +19,7 @@ const metadataKeyNextFabricIndex = "next_fabric_index"
 // getNextFabricIndexFromMetadata reads the persisted next_fabric_index
 // counter from matter_metadata, or returns 1 as the default when the
 // table/row is absent (supports databases migrated before migration 013).
-func getNextFabricIndexFromMetadata(ctx context.Context, tx *sql.Tx) (uint8, error) {
+func getNextFabricIndexFromMetadata(ctx context.Context, tx *sql.Tx) (datatype.FabricIndex, error) {
 	row := tx.QueryRowContext(ctx, `SELECT value FROM matter_metadata WHERE key = ?`, metadataKeyNextFabricIndex)
 	var v int64
 	if err := row.Scan(&v); err != nil {
@@ -29,7 +31,7 @@ func getNextFabricIndexFromMetadata(ctx context.Context, tx *sql.Tx) (uint8, err
 	if v < 1 || v > 254 {
 		return 0, fmt.Errorf("store: next_fabric_index out of range: %d", v)
 	}
-	return uint8(v), nil //nolint:gosec // bounded by range check above; see #20
+	return datatype.FabricIndex(v), nil //nolint:gosec // bounded by range check above; see #20
 }
 
 // bumpNextFabricIndex advances the next_fabric_index counter to the next
@@ -41,9 +43,9 @@ func getNextFabricIndexFromMetadata(ctx context.Context, tx *sql.Tx) (uint8, err
 // AddFabric skips occupied slots from whatever the counter holds. (The
 // table itself cannot be absent here: AddFabric's first statement writes
 // it, review II, R2-P7-sec-03.)
-func bumpNextFabricIndex(ctx context.Context, tx *sql.Tx, occupied []uint8) error {
+func bumpNextFabricIndex(ctx context.Context, tx *sql.Tx, occupied []datatype.FabricIndex) error {
 	// Build lookup set of occupied indices.
-	occupiedSet := make(map[uint8]struct{}, len(occupied))
+	occupiedSet := make(map[datatype.FabricIndex]struct{}, len(occupied))
 	for _, idx := range occupied {
 		occupiedSet[idx] = struct{}{}
 	}

@@ -15,6 +15,7 @@ import (
 
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	mattermeasure "thingfabric.dev/go-fabric/cluster/measurement"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -271,7 +272,7 @@ func TestDefaultAttributeValueWriter_GroupKeyMapStructSlice(t *testing.T) {
 func TestDefaultAttributeValueWriter_GroupInfoMapStructSlice(t *testing.T) {
 	t.Parallel()
 	v := []mattercore.GroupInfoMapStruct{
-		{GroupID: 1, Endpoints: []uint16{2, 3}, GroupName: "lights", FabricIndex: 1},
+		{GroupID: 1, Endpoints: []datatype.EndpointNumber{2, 3}, GroupName: "lights", FabricIndex: 1},
 	}
 	verifyNonEmpty(t, "[]GroupInfoMapStruct", callAttributeWriter(im.AttributeValue{Value: v}))
 }
@@ -409,7 +410,7 @@ func TestDefaultAttributeValueWriter_ReachableChangedEvent(t *testing.T) {
 
 func TestDefaultAttributeValueWriter_AccessControlEntryChangedEvent_NilLatestValue(t *testing.T) {
 	t.Parallel()
-	nodeID := uint64(0xABCD)
+	nodeID := datatype.NodeID(0xABCD)
 	passcodeID := uint16(7)
 	v := mattercore.AccessControlEntryChangedEvent{
 		AdminNodeID:     &nodeID,
@@ -441,9 +442,9 @@ func TestDefaultAttributeValueWriter_AccessControlEntryChangedEvent_WithLatestVa
 
 func TestDefaultAttributeValueWriter_AccessControlEntryChangedEvent_WithTargets(t *testing.T) {
 	t.Parallel()
-	cluster := uint32(0x0006)
-	endpoint := uint16(1)
-	devType := uint32(0x0100)
+	cluster := datatype.ClusterID(0x0006)
+	endpoint := datatype.EndpointNumber(1)
+	devType := datatype.DeviceTypeID(0x0100)
 	lv := &mattercore.AccessControlEntryStruct{
 		Privilege: 3,
 		AuthMode:  1,
@@ -471,7 +472,7 @@ func TestDefaultAttributeValueWriter_AccessControlEntryChangedEvent_WithTargets(
 // two outcomes.
 func TestDefaultAttributeValueWriter_AccessControlExtensionChangedEvent_NilLatestValue(t *testing.T) {
 	t.Parallel()
-	nodeID := uint64(0xABCD)
+	nodeID := datatype.NodeID(0xABCD)
 	passcodeID := uint16(7)
 	v := mattercore.AccessControlExtensionChangedEvent{
 		AdminNodeID:     &nodeID,

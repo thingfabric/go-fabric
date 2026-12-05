@@ -24,6 +24,7 @@ import (
 	basicinfo "thingfabric.dev/go-fabric/cluster/spec/basicinformation"
 	"thingfabric.dev/go-fabric/controller/attestation"
 	"thingfabric.dev/go-fabric/controller/ca"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/node"
 	"thingfabric.dev/go-fabric/secure/sessionparams"
@@ -32,12 +33,12 @@ import (
 )
 
 const (
-	nodePasscode      uint32 = 20202021
-	nodeDiscriminator uint16 = 3840
-	testFabricID      uint64 = 0x0000_0000_0000_0F0B
-	controllerNodeID  uint64 = 112233
-	commissionedNode  uint64 = 0x0000_0000_0000_4321
-	fabricLabel              = "go-fabric commissioner"
+	nodePasscode      uint32            = 20202021
+	nodeDiscriminator uint16            = 3840
+	testFabricID      datatype.FabricID = 0x0000_0000_0000_0F0B
+	controllerNodeID  datatype.NodeID   = 112233
+	commissionedNode  uint64            = 0x0000_0000_0000_4321
+	fabricLabel                         = "go-fabric commissioner"
 )
 
 // startNode starts an uncommissioned node on loopback, as the
@@ -176,7 +177,7 @@ func newControllerWith(t *testing.T, names *discovery.Names, listen string, auth
 
 // announceNode injects the node's commissionable record and its
 // operational record for nodeID on the controller's fabric.
-func (c *controller) announceNode(t *testing.T, conn *fakeMDNS, port int, nodeID uint64) {
+func (c *controller) announceNode(t *testing.T, conn *fakeMDNS, port int, nodeID datatype.NodeID) {
 	t.Helper()
 	const inst = "C0FFEE0123456789._matterc._udp.local"
 	const host = "commissioned-node.local"
@@ -228,7 +229,7 @@ func TestCommissionTheNode(t *testing.T) {
 	n, addr := startNode(t, nil, "127.0.0.1:0")
 	conn := newFakeMDNS()
 	c := newController(t, discovery.NewNames(conn, discard()), "127.0.0.1:0")
-	c.announceNode(t, conn, addr.Port, commissionedNode)
+	c.announceNode(t, conn, addr.Port, datatype.NodeID(commissionedNode))
 	dev := c.find(t)
 	if dev.D != nodeDiscriminator || len(dev.Addresses) == 0 {
 		t.Fatalf("device %+v", dev)
@@ -237,23 +238,23 @@ func TestCommissionTheNode(t *testing.T) {
 	defer cancel()
 
 	// A wrong passcode: the device is dropped; the error is the passcode's.
-	_, err := c.com.Commission(ctx, Options{Fabric: c.fabric, Passcode: 11111111, NodeID: commissionedNode, Addresses: udpAddrs(dev), DiscoveryData: &dev})
+	_, err := c.com.Commission(ctx, Options{Fabric: c.fabric, Passcode: 11111111, NodeID: datatype.NodeID(commissionedNode), Addresses: udpAddrs(dev), DiscoveryData: &dev})
 	if !errors.Is(err, handshake.ErrPasscodeMismatch) {
 		t.Fatalf("wrong passcode: %v", err)
 	}
 
-	res, err := c.com.Commission(ctx, Options{Fabric: c.fabric, Passcode: nodePasscode, NodeID: commissionedNode, Addresses: udpAddrs(dev), DiscoveryData: &dev})
+	res, err := c.com.Commission(ctx, Options{Fabric: c.fabric, Passcode: nodePasscode, NodeID: datatype.NodeID(commissionedNode), Addresses: udpAddrs(dev), DiscoveryData: &dev})
 	if err != nil {
 		t.Fatalf("Commission: %v", err)
 	}
-	if res.Address != c.fabric.AddressOf(commissionedNode) || res.FabricIndexOnPeer == 0 {
+	if res.Address != c.fabric.AddressOf(datatype.NodeID(commissionedNode)) || res.FabricIndexOnPeer == 0 {
 		t.Fatalf("result %+v", res)
 	}
 	fabrics, err := n.FabricInfos(ctx)
 	if err != nil || len(fabrics) != 1 {
 		t.Fatalf("node fabrics %+v (%v)", fabrics, err)
 	}
-	if f := fabrics[0]; f.FabricID != testFabricID || f.NodeID != commissionedNode || f.Label != fabricLabel || f.VendorID != 0xFFF1 {
+	if f := fabrics[0]; f.FabricID != testFabricID || f.NodeID != datatype.NodeID(commissionedNode) || f.Label != fabricLabel || f.VendorID != 0xFFF1 {
 		t.Fatalf("node fabric %+v", f)
 	}
 	if n.Root().GeneralCommissioning.FailSafeArmed() {
@@ -261,7 +262,7 @@ func TestCommissionTheNode(t *testing.T) {
 	}
 	p := c.set.Get(res.Address)
 	s := p.NewestSession()
-	if p == nil || s == nil || s.PeerNodeID() != commissionedNode || s.NodeID() != controllerNodeID {
+	if p == nil || s == nil || s.PeerNodeID() != datatype.NodeID(commissionedNode) || s.NodeID() != controllerNodeID {
 		t.Fatal("the CASE session is not the peer's")
 	}
 	report, err := interaction.New(c.mgr, s, nil).Read(ctx, rootAttr(basicinfo.ClusterID, basicinfo.AttrNodeLabel))
@@ -290,7 +291,7 @@ func TestCommissionTheNode(t *testing.T) {
 		t.Fatalf("%d peers after the refused commissioning, want 1", c.set.Size())
 	}
 	// The requested node id is a peer now.
-	if _, err := c.com.Commission(ctx, Options{Fabric: c.fabric, Passcode: nodePasscode, NodeID: commissionedNode, Addresses: []*net.UDPAddr{addr}}); !errors.Is(err, ErrNodeIDConflict) {
+	if _, err := c.com.Commission(ctx, Options{Fabric: c.fabric, Passcode: nodePasscode, NodeID: datatype.NodeID(commissionedNode), Addresses: []*net.UDPAddr{addr}}); !errors.Is(err, ErrNodeIDConflict) {
 		t.Fatalf("node id conflict: %v", err)
 	}
 }
@@ -443,11 +444,11 @@ func TestCommissionForgetsTheDevice(t *testing.T) {
 	c := newController(t, discovery.NewNames(conn, discard()), "127.0.0.1:0")
 	rec := &forgetRecorder{}
 	c.com.ctx.Scanners = []CommissionedScanner{rec}
-	c.announceNode(t, conn, addr.Port, commissionedNode)
+	c.announceNode(t, conn, addr.Port, datatype.NodeID(commissionedNode))
 	dev := c.find(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
-	if _, err := c.com.Commission(ctx, Options{Fabric: c.fabric, Passcode: 11111111, NodeID: commissionedNode, Addresses: udpAddrs(dev), DiscoveryData: &dev}); err == nil {
+	if _, err := c.com.Commission(ctx, Options{Fabric: c.fabric, Passcode: 11111111, NodeID: datatype.NodeID(commissionedNode), Addresses: udpAddrs(dev), DiscoveryData: &dev}); err == nil {
 		t.Fatal("a wrong passcode commissioned")
 	}
 	rec.mu.Lock()
@@ -455,7 +456,7 @@ func TestCommissionForgetsTheDevice(t *testing.T) {
 		t.Errorf("a failed commissioning forgot the device: %+v", rec.calls)
 	}
 	rec.mu.Unlock()
-	if _, err := c.com.Commission(ctx, Options{Fabric: c.fabric, Passcode: nodePasscode, NodeID: commissionedNode, Addresses: udpAddrs(dev), DiscoveryData: &dev}); err != nil {
+	if _, err := c.com.Commission(ctx, Options{Fabric: c.fabric, Passcode: nodePasscode, NodeID: datatype.NodeID(commissionedNode), Addresses: udpAddrs(dev), DiscoveryData: &dev}); err != nil {
 		t.Fatal(err)
 	}
 	rec.mu.Lock()

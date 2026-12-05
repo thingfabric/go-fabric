@@ -7,6 +7,7 @@ import (
 	"bytes"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/transport/message"
 )
 
@@ -26,11 +27,11 @@ func TestDecryptNonceUsesTheSessionPeerNotTheHeaderSourceNodeID(t *testing.T) {
 		aliceID uint64 = 0xAAAA_BBBB_CCCC_DDDD
 		bobID   uint64 = 0x1111_2222_3333_4444
 	)
-	alice, err := New(Config{EncryptKey: keyAB, DecryptKey: keyBA, LocalNodeID: aliceID, PeerNodeID: bobID, InitialCounter: 10})
+	alice, err := New(Config{EncryptKey: keyAB, DecryptKey: keyBA, LocalNodeID: datatype.NodeID(aliceID), PeerNodeID: datatype.NodeID(bobID), InitialCounter: 10})
 	if err != nil {
 		t.Fatal(err)
 	}
-	bob, err := New(Config{EncryptKey: keyBA, DecryptKey: keyAB, LocalNodeID: bobID, PeerNodeID: aliceID, InitialCounter: 20})
+	bob, err := New(Config{EncryptKey: keyBA, DecryptKey: keyAB, LocalNodeID: datatype.NodeID(bobID), PeerNodeID: datatype.NodeID(aliceID), InitialCounter: 20})
 	if err != nil {
 		t.Fatal(err)
 	}

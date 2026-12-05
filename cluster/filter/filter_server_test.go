@@ -14,6 +14,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	hepa "thingfabric.dev/go-fabric/cluster/spec/hepafiltermonitoring"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -97,26 +98,26 @@ func TestListsAndReads(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := minimal.MatterAttributes(); !slices.Equal(got, []uint32{hepa.AttrChangeIndication}) {
+	if got := minimal.MatterAttributes(); !slices.Equal(got, []datatype.AttributeID{hepa.AttrChangeIndication}) {
 		t.Errorf("minimal attributes %v", got)
 	}
 	if minimal.MatterClusterID() != filter.ClusterIDActivatedCarbonFilterMonitoring || len(minimal.MatterAcceptedCommands()) != 0 {
 		t.Error("minimal identity")
 	}
 	srv := full(t, &host{})
-	if got := srv.MatterAttributes(); !slices.Equal(got, []uint32{0, 1, 2, 3, 4, 5}) {
+	if got := srv.MatterAttributes(); !slices.Equal(got, []datatype.AttributeID{0, 1, 2, 3, 4, 5}) {
 		t.Errorf("attributes %v", got)
 	}
-	if got := srv.MatterReportable(); !slices.Equal(got, []uint32{0, 2, 3, 4}) {
+	if got := srv.MatterReportable(); !slices.Equal(got, []datatype.AttributeID{0, 2, 3, 4}) {
 		t.Errorf("reportable %v: DegradationDirection and the product list are fixed", got)
 	}
-	if got := srv.MatterAcceptedCommands(); !slices.Equal(got, []uint32{hepa.CmdResetCondition}) {
+	if got := srv.MatterAcceptedCommands(); !slices.Equal(got, []datatype.CommandID{hepa.CmdResetCondition}) {
 		t.Errorf("accepted %v", got)
 	}
 	if got := srv.MatterGeneratedCommands(); len(got) != 0 {
 		t.Errorf("ResetCondition answers with a status: %v", got)
 	}
-	want := map[uint32]any{
+	want := map[datatype.AttributeID]any{
 		spec.AttrFeatureMap: uint32(7), spec.AttrClusterRevision: hepa.Revision,
 		hepa.AttrCondition: uint8(40), hepa.AttrDegradationDirection: uint8(1), hepa.AttrChangeIndication: uint8(1),
 		hepa.AttrInPlaceIndicator: true, hepa.AttrLastChangedTime: nil,
@@ -162,7 +163,7 @@ func TestWrite(t *testing.T) {
 		t.Errorf("host saw %d writes", len(h.written))
 	}
 	for _, c := range []struct {
-		attr   uint32
+		attr   datatype.AttributeID
 		value  any
 		status im.StatusCode
 	}{
@@ -206,7 +207,7 @@ func TestWriteVerdict(t *testing.T) {
 			changed, err, len(h.written), srv.MatterDataVersion() != before)
 	}
 	for _, c := range []struct {
-		attr   uint32
+		attr   datatype.AttributeID
 		value  any
 		status im.StatusCode
 	}{
@@ -272,7 +273,7 @@ func TestResetCondition(t *testing.T) {
 func TestSetState(t *testing.T) {
 	t.Parallel()
 	srv := full(t, &host{})
-	var seen [][]uint32
+	var seen [][]datatype.AttributeID
 	srv.OnAttributeChange(func(change contract.Change) { ids := change.Attributes; seen = append(seen, ids) })
 	if err := srv.SetState(filter.State{Condition: 120}); !errors.Is(err, filter.ErrInvalidValue) {
 		t.Errorf("Condition 120: %v", err)
@@ -280,7 +281,7 @@ func TestSetState(t *testing.T) {
 	if err := srv.SetState(filter.State{Condition: 10, ChangeIndication: filter.ChangeIndicationCritical, InPlaceIndicator: true}); err != nil {
 		t.Fatal(err)
 	}
-	if len(seen) != 1 || !slices.Equal(seen[0], []uint32{hepa.AttrCondition, hepa.AttrChangeIndication}) {
+	if len(seen) != 1 || !slices.Equal(seen[0], []datatype.AttributeID{hepa.AttrCondition, hepa.AttrChangeIndication}) {
 		t.Errorf("changes %v", seen)
 	}
 }

@@ -27,20 +27,21 @@ import (
 	"thingfabric.dev/go-fabric/controller/ble"
 	"thingfabric.dev/go-fabric/controller/ble/bletest"
 	"thingfabric.dev/go-fabric/controller/commissioner"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/node"
 )
 
 const (
-	bleFabricID uint64 = 0x0000_0000_0000_0B1E
-	bleAdmin    uint64 = 0xB0
-	bleNodeID   uint64 = 0xB1
+	bleFabricID datatype.FabricID = 0x0000_0000_0000_0B1E
+	bleAdmin    datatype.NodeID   = 0xB0
+	bleNodeID   datatype.NodeID   = 0xB1
 )
 
 // announceOperational puts the node's operational record into the
 // fabric's DNS-SD cache, as ccFabric.commission does.
-func (f *ccFabric) announceOperational(t *testing.T, addr *net.UDPAddr, nodeID uint64, host string) {
+func (f *ccFabric) announceOperational(t *testing.T, addr *net.UDPAddr, nodeID datatype.NodeID, host string) {
 	t.Helper()
 	op := discovery.OperationalQName(f.fab.Identity.CompressedFabricID, nodeID)
 	hdr := func(name string, typ uint16) dns.RR_Header {

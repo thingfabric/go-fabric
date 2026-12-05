@@ -8,6 +8,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	ccdef "thingfabric.dev/go-fabric/cluster/spec/closurecontrol"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -15,37 +16,37 @@ import (
 // ClosureControl.
 //
 // Mirrors matter.js packages/model/src/standard/elements/closure-control.element.ts:20.
-const ClosureControlClusterID uint32 = 0x0104
+const ClosureControlClusterID datatype.ClusterID = 0x0104
 
 // ClosureControl attribute IDs.
 //
 // Mirrors matter.js closure-control.element.ts:37-56.
 const (
-	ClosureControlAttrCountdownTime       uint32 = 0x0000
-	ClosureControlAttrMainState           uint32 = 0x0001
-	ClosureControlAttrCurrentErrorList    uint32 = 0x0002
-	ClosureControlAttrOverallCurrentState uint32 = 0x0003
-	ClosureControlAttrOverallTargetState  uint32 = 0x0004
-	ClosureControlAttrLatchControlModes   uint32 = 0x0005
+	ClosureControlAttrCountdownTime       datatype.AttributeID = 0x0000
+	ClosureControlAttrMainState           datatype.AttributeID = 0x0001
+	ClosureControlAttrCurrentErrorList    datatype.AttributeID = 0x0002
+	ClosureControlAttrOverallCurrentState datatype.AttributeID = 0x0003
+	ClosureControlAttrOverallTargetState  datatype.AttributeID = 0x0004
+	ClosureControlAttrLatchControlModes   datatype.AttributeID = 0x0005
 )
 
 // ClosureControl command IDs.
 //
 // Mirrors matter.js closure-control.element.ts:75-85.
 const (
-	ClosureControlCmdStop      uint32 = 0x00
-	ClosureControlCmdMoveTo    uint32 = 0x01
-	ClosureControlCmdCalibrate uint32 = 0x02
+	ClosureControlCmdStop      datatype.CommandID = 0x00
+	ClosureControlCmdMoveTo    datatype.CommandID = 0x01
+	ClosureControlCmdCalibrate datatype.CommandID = 0x02
 )
 
 // ClosureControl event IDs.
 //
 // Mirrors matter.js closure-control.element.ts:58-73.
 const (
-	ClosureControlEventOperationalError   uint32 = 0x00
-	ClosureControlEventMovementCompleted  uint32 = 0x01
-	ClosureControlEventEngageStateChanged uint32 = 0x02
-	ClosureControlEventSecureStateChanged uint32 = 0x03
+	ClosureControlEventOperationalError   datatype.EventID = 0x00
+	ClosureControlEventMovementCompleted  datatype.EventID = 0x01
+	ClosureControlEventEngageStateChanged datatype.EventID = 0x02
+	ClosureControlEventSecureStateChanged datatype.EventID = 0x03
 )
 
 // ClosureControl FeatureMap bits.

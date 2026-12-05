@@ -19,6 +19,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	csdef "thingfabric.dev/go-fabric/cluster/spec/cameraavstreammanagement"
 	wpdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportprovider"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -50,7 +51,7 @@ func sliceBVideoOnly(a *startArgs) {
 }
 
 // sliceBStart is the source's start(): VIDEO_OFFER, video {}, audio false.
-func sliceBStart(m *manager, conn string, node uint64, ep uint16) (*startResult, error) {
+func sliceBStart(m *manager, conn string, node datatype.NodeID, ep datatype.EndpointNumber) (*startResult, error) {
 	return m.startStream(sliceBCtx, sliceBArgs(videoOffer, func(a *startArgs) {
 		a.connectionID, a.t = conn, target{node, ep}
 		sliceBVideoOnly(a)
@@ -67,7 +68,7 @@ func sliceBStartKeyed(ctx context.Context, m *manager, conn, key string) (*start
 
 func sliceBMustStart(t *testing.T, m *manager, conn string) *startResult {
 	t.Helper()
-	r, err := sliceBStart(m, conn, tNode, tEndpoint)
+	r, err := sliceBStart(m, conn, datatype.NodeID(tNode), datatype.EndpointNumber(tEndpoint))
 	if err != nil {
 		t.Fatalf("start %s: %v", conn, err)
 	}
@@ -171,7 +172,7 @@ func sliceBDeallocatedVideo(io *fakeIO) []uint16 {
 }
 
 type sliceBEnd struct {
-	node uint64
+	node datatype.NodeID
 	id   uint16
 }
 
@@ -187,7 +188,7 @@ func sliceBEndedSessions(io *fakeIO) []sliceBEnd {
 }
 
 func sliceBEnding(id uint16, owner string, end sessionEnd) cameraSessionEnded {
-	return cameraSessionEnded{sessionEnd: end, nodeID: tNode, endpointID: tEndpoint, webRTCSessionID: id, ownerID: owner}
+	return cameraSessionEnded{sessionEnd: end, nodeID: datatype.NodeID(tNode), endpointID: datatype.EndpointNumber(tEndpoint), webRTCSessionID: id, ownerID: owner}
 }
 
 func sliceBSameEndings(t *testing.T, got, want []cameraSessionEnded) {
@@ -222,10 +223,10 @@ func sliceBSameStrings(t *testing.T, got, want []string) {
 }
 
 func sliceBReport(m *manager, restarted bool, ids ...uint16) {
-	sliceBReportOn(m, tNode, tEndpoint, restarted, ids...)
+	sliceBReportOn(m, datatype.NodeID(tNode), datatype.EndpointNumber(tEndpoint), restarted, ids...)
 }
 
-func sliceBReportOn(m *manager, node uint64, ep uint16, restarted bool, ids ...uint16) {
+func sliceBReportOn(m *manager, node datatype.NodeID, ep datatype.EndpointNumber, restarted bool, ids ...uint16) {
 	present := map[uint16]bool{}
 	for _, id := range ids {
 		present[id] = true
@@ -238,13 +239,13 @@ func sliceBReportOn(m *manager, node uint64, ep uint16, restarted bool, ids ...u
 }
 
 func sliceBOwner(m *manager, id uint16) (string, bool) {
-	o, ok := m.sessions.signallingOwner(tNode, tEndpoint, id)
+	o, ok := m.sessions.signallingOwner(datatype.NodeID(tNode), datatype.EndpointNumber(tEndpoint), id)
 	return o.connectionID, ok
 }
 
 func sliceBNoOwner(t *testing.T, m *manager, id uint16) {
 	t.Helper()
-	if o, ok := m.sessions.signallingOwner(tNode, tEndpoint, id); ok {
+	if o, ok := m.sessions.signallingOwner(datatype.NodeID(tNode), datatype.EndpointNumber(tEndpoint), id); ok {
 		t.Fatalf("signallingOwner(%d) = %+v, want none", id, o)
 	}
 }
@@ -452,7 +453,7 @@ func (w sliceBCountingIO) readCameraState(ctx context.Context, t target) (*camer
 	return w.fakeIO.readCameraState(ctx, t)
 }
 
-func (w sliceBCountingIO) missingCameraClusters(ctx context.Context, t target) []uint32 {
+func (w sliceBCountingIO) missingCameraClusters(ctx context.Context, t target) []datatype.ClusterID {
 	w.reads.Add(1)
 	return w.fakeIO.missingCameraClusters(ctx, t)
 }
@@ -469,7 +470,7 @@ func sliceBTalk(v csdef.TwoWayTalkSupportTypeEnum) *csdef.TwoWayTalkSupportTypeE
 // sliceBRoundTrip encodes an offer command as the provider path sends it
 // (with its OriginatingEndpointID) and decodes it as a camera would.
 func sliceBRoundTrip(fields spec.Encodable) error {
-	origin := uint16(1)
+	origin := datatype.EndpointNumber(1)
 	var decode func(spec.Node) error
 	switch f := fields.(type) {
 	case wpdef.ProvideOfferRequest:
@@ -1068,7 +1069,7 @@ func TestSliceBSessionsStopsParityMatterjsServer(t *testing.T) {
 		m, _ := sliceBAllocating()
 		endings := endingsOf(m)
 		sliceBMustStart(t, m, "conn-1")
-		if !m.sessions.peerEnded(tNode, tEndpoint, 42, 9, true) {
+		if !m.sessions.peerEnded(datatype.NodeID(tNode), datatype.EndpointNumber(tEndpoint), 42, 9, true) {
 			t.Fatal("endedByPeer = false")
 		}
 		sliceBSameEndings(t, endings(), []cameraSessionEnded{sliceBEnding(42, "conn-1", sessionEnd{cause: endPeer, reason: 9, hasReason: true})})
@@ -1079,7 +1080,7 @@ func TestSliceBSessionsStopsParityMatterjsServer(t *testing.T) {
 		if ended, err := m.stopStream(sliceBCtx, tTarget, 999, ""); err != nil || !ended {
 			t.Fatalf("stopStream = %v, %v", ended, err)
 		}
-		if got := sliceBEndedSessions(io); !slices.Equal(got, []sliceBEnd{{tNode, 999}}) {
+		if got := sliceBEndedSessions(io); !slices.Equal(got, []sliceBEnd{{datatype.NodeID(tNode), 999}}) {
 			t.Fatalf("EndSession = %v", got)
 		}
 	})
@@ -1109,7 +1110,7 @@ func TestSliceBSessionsStopsParityMatterjsServer(t *testing.T) {
 
 	t.Run("leaves a session tracked for another node alone and asks the named node instead", func(t *testing.T) {
 		m, io := sliceBTracked(t)
-		if _, err := m.stopStream(sliceBCtx, target{999, tEndpoint}, 42, ""); err != nil {
+		if _, err := m.stopStream(sliceBCtx, target{999, datatype.EndpointNumber(tEndpoint)}, 42, ""); err != nil {
 			t.Fatal(err)
 		}
 		if got := sliceBEndedSessions(io); !slices.Equal(got, []sliceBEnd{{999, 42}}) {
@@ -1122,16 +1123,16 @@ func TestSliceBSessionsStopsParityMatterjsServer(t *testing.T) {
 
 	t.Run("leaves a session tracked for another endpoint alone and asks the named endpoint instead", func(t *testing.T) {
 		m, io := sliceBTracked(t)
-		if _, err := m.stopStream(sliceBCtx, target{tNode, 99}, 42, ""); err != nil {
+		if _, err := m.stopStream(sliceBCtx, target{datatype.NodeID(tNode), 99}, 42, ""); err != nil {
 			t.Fatal(err)
 		}
-		var endpoints []uint16
+		var endpoints []datatype.EndpointNumber
 		for _, r := range io.recorded() {
 			if r.command == callEndSession {
 				endpoints = append(endpoints, r.t.endpointID)
 			}
 		}
-		if !slices.Equal(endpoints, []uint16{99}) {
+		if !slices.Equal(endpoints, []datatype.EndpointNumber{99}) {
 			t.Fatalf("EndSession endpoints = %v", endpoints)
 		}
 		if ended, err := m.stopStream(sliceBCtx, tTarget, 42, ""); err != nil || !ended {
@@ -1216,7 +1217,9 @@ func TestSliceBSessionsEndpointLockParityMatterjsServer(t *testing.T) {
 			}
 			return nil, nil
 		})
-		first := sliceBGo(func() (*startResult, error) { return sliceBStart(m, "conn-1", tNode, tEndpoint) })
+		first := sliceBGo(func() (*startResult, error) {
+			return sliceBStart(m, "conn-1", datatype.NodeID(tNode), datatype.EndpointNumber(tEndpoint))
+		})
 		sliceBAwait(t, atOffer.ch, "the first offer")
 		queued := sliceBNewProbe()
 		second := sliceBGo(func() (*startResult, error) {
@@ -1251,7 +1254,7 @@ func TestSliceBSessionsEndpointLockParityMatterjsServer(t *testing.T) {
 			case cmdVideoStreamAllocate:
 				return csdef.VideoStreamAllocateResponse{VideoStreamId: 20}, nil
 			case callProvideOffer:
-				if r.t.endpointID == tEndpoint {
+				if r.t.endpointID == datatype.EndpointNumber(tEndpoint) {
 					atOffer.fire()
 					<-gate
 					return wpdef.ProvideOfferResponse{WebRtcSessionId: 1}, nil
@@ -1260,9 +1263,11 @@ func TestSliceBSessionsEndpointLockParityMatterjsServer(t *testing.T) {
 			}
 			return nil, nil
 		})
-		first := sliceBGo(func() (*startResult, error) { return sliceBStart(m, "conn-1", tNode, tEndpoint) })
+		first := sliceBGo(func() (*startResult, error) {
+			return sliceBStart(m, "conn-1", datatype.NodeID(tNode), datatype.EndpointNumber(tEndpoint))
+		})
 		sliceBAwait(t, atOffer.ch, "the first offer")
-		second := sliceBRecv(t, sliceBGo(func() (*startResult, error) { return sliceBStart(m, "conn-2", tNode, 2) }), "the other endpoint's start")
+		second := sliceBRecv(t, sliceBGo(func() (*startResult, error) { return sliceBStart(m, "conn-2", datatype.NodeID(tNode), 2) }), "the other endpoint's start")
 		if second.err != nil || second.v.sessionID != 2 {
 			t.Fatalf("second = %+v, %v", second.v, second.err)
 		}
@@ -1300,13 +1305,13 @@ func TestSliceBSessionsRegistryParityMatterjsServer(t *testing.T) {
 		m, io, _ := managerWith(fixtureState(), sliceBAnswers{video: 9, offer: 1}.respond)
 		for _, s := range []struct {
 			conn string
-			node uint64
-		}{{"conn-1", tNode}, {"conn-2", 6}} {
-			if _, err := sliceBStart(m, s.conn, s.node, tEndpoint); err != nil {
+			node datatype.NodeID
+		}{{"conn-1", datatype.NodeID(tNode)}, {"conn-2", 6}} {
+			if _, err := sliceBStart(m, s.conn, s.node, datatype.EndpointNumber(tEndpoint)); err != nil {
 				t.Fatal(err)
 			}
 		}
-		if ended, err := m.stopStream(sliceBCtx, target{6, tEndpoint}, 1, ""); err != nil || !ended {
+		if ended, err := m.stopStream(sliceBCtx, target{6, datatype.EndpointNumber(tEndpoint)}, 1, ""); err != nil || !ended {
 			t.Fatalf("stopStream = %v, %v", ended, err)
 		}
 		if got := sliceBEndedSessions(io); !slices.Equal(got, []sliceBEnd{{6, 1}}) {
@@ -1315,7 +1320,7 @@ func TestSliceBSessionsRegistryParityMatterjsServer(t *testing.T) {
 		if ended, err := m.stopStream(sliceBCtx, tTarget, 1, ""); err != nil || !ended {
 			t.Fatalf("stopStream = %v, %v", ended, err)
 		}
-		if got := sliceBEndedSessions(io); !slices.Equal(got, []sliceBEnd{{6, 1}, {tNode, 1}}) {
+		if got := sliceBEndedSessions(io); !slices.Equal(got, []sliceBEnd{{6, 1}, {datatype.NodeID(tNode), 1}}) {
 			t.Fatalf("EndSession = %v", got)
 		}
 	})
@@ -1392,7 +1397,7 @@ func TestSliceBSessionsRegistryParityMatterjsServer(t *testing.T) {
 			return sliceBAnswers{video: 9, offer: 42}.respond(r)
 		})
 		sliceBMustStart(t, m, "conn-1")
-		if !m.sessions.peerEnded(tNode, tEndpoint, 42, 0, false) {
+		if !m.sessions.peerEnded(datatype.NodeID(tNode), datatype.EndpointNumber(tEndpoint), 42, 0, false) {
 			t.Fatal("endedByPeer = false")
 		}
 		if ended, err := m.stopStream(sliceBCtx, tTarget, 42, ""); err != nil || ended {
@@ -1428,7 +1433,7 @@ func TestSliceBSessionsRegistryParityMatterjsServer(t *testing.T) {
 	t.Run("announces the peer's End once, and nothing for an End no entry names", func(t *testing.T) {
 		m, _ := sliceBTracked(t)
 		endings := endingsOf(m)
-		if !m.sessions.peerEnded(tNode, tEndpoint, 42, 0, false) || m.sessions.peerEnded(tNode, tEndpoint, 42, 0, false) || m.sessions.peerEnded(tNode, tEndpoint, 7, 0, false) {
+		if !m.sessions.peerEnded(datatype.NodeID(tNode), datatype.EndpointNumber(tEndpoint), 42, 0, false) || m.sessions.peerEnded(datatype.NodeID(tNode), datatype.EndpointNumber(tEndpoint), 42, 0, false) || m.sessions.peerEnded(datatype.NodeID(tNode), datatype.EndpointNumber(tEndpoint), 7, 0, false) {
 			t.Fatal("endedByPeer answered other than true, false, false")
 		}
 		sliceBSameEndings(t, endings(), []cameraSessionEnded{sliceBEnding(42, "conn-1", sessionEnd{cause: endPeer})})
@@ -1459,21 +1464,21 @@ func TestSliceBSessionsRegistryParityMatterjsServer(t *testing.T) {
 			switch r.command {
 			case callProvideOffer:
 				r.establishing(42)
-				foundNoEntry = append(foundNoEntry, !m.sessions.peerEnded(tNode, tEndpoint, 42, 0, false))
+				foundNoEntry = append(foundNoEntry, !m.sessions.peerEnded(datatype.NodeID(tNode), datatype.EndpointNumber(tEndpoint), 42, 0, false))
 				return wpdef.ProvideOfferResponse{WebRtcSessionId: 42}, nil
 			case callEndSession:
 				return nil, statusErr(im.StatusNotFound)
 			}
 			return sliceBAnswers{video: 9}.respond(r)
 		})
-		_, err := sliceBStart(m, "conn-1", tNode, tEndpoint)
+		_, err := sliceBStart(m, "conn-1", datatype.NodeID(tNode), datatype.EndpointNumber(tEndpoint))
 		if !slices.Equal(foundNoEntry, []bool{true}) {
 			t.Fatalf("peer End found an entry: %v", foundNoEntry)
 		}
 		if le := sliceBLocal(t, err); !strings.Contains(le.msg, "was ended before this controller could track it") {
 			t.Fatalf("err = %v", err)
 		}
-		if m.sessions.peerEnded(tNode, tEndpoint, 42, 0, false) || sliceBCount(io, cmdVideoStreamDeallocate) != 1 {
+		if m.sessions.peerEnded(datatype.NodeID(tNode), datatype.EndpointNumber(tEndpoint), 42, 0, false) || sliceBCount(io, cmdVideoStreamDeallocate) != 1 {
 			t.Fatalf("still named, or commands %v", io.commands())
 		}
 	})
@@ -1490,12 +1495,12 @@ func TestSliceBSessionsRegistryParityMatterjsServer(t *testing.T) {
 			}
 			return sliceBAnswers{video: 9}.respond(r)
 		})
-		_, err := sliceBStart(m, "conn-1", tNode, tEndpoint)
+		_, err := sliceBStart(m, "conn-1", datatype.NodeID(tNode), datatype.EndpointNumber(tEndpoint))
 		if !slices.Equal(stopped, []bool{true}) {
 			t.Fatalf("stopped = %v", stopped)
 		}
 		sliceBLocal(t, err)
-		if m.sessions.peerEnded(tNode, tEndpoint, 42, 0, false) || sliceBCount(io, cmdVideoStreamDeallocate) != 1 {
+		if m.sessions.peerEnded(datatype.NodeID(tNode), datatype.EndpointNumber(tEndpoint), 42, 0, false) || sliceBCount(io, cmdVideoStreamDeallocate) != 1 {
 			t.Fatalf("still named, or commands %v", io.commands())
 		}
 	})
@@ -1505,7 +1510,7 @@ func TestSliceBSessionsRegistryParityMatterjsServer(t *testing.T) {
 		m, _, _ = managerWith(fixtureState(), func(r *recordedInvoke) (any, error) {
 			if r.command == callProvideOffer {
 				r.establishing(42)
-				m.sessions.peerEnded(tNode, tEndpoint, 41, 0, false)
+				m.sessions.peerEnded(datatype.NodeID(tNode), datatype.EndpointNumber(tEndpoint), 41, 0, false)
 				return wpdef.ProvideOfferResponse{WebRtcSessionId: 42}, nil
 			}
 			return sliceBAnswers{video: 9}.respond(r)
@@ -1513,7 +1518,7 @@ func TestSliceBSessionsRegistryParityMatterjsServer(t *testing.T) {
 		if res := sliceBMustStart(t, m, "conn-1"); res.sessionID != 42 {
 			t.Fatalf("session = %d", res.sessionID)
 		}
-		if !m.sessions.peerEnded(tNode, tEndpoint, 42, 0, false) {
+		if !m.sessions.peerEnded(datatype.NodeID(tNode), datatype.EndpointNumber(tEndpoint), 42, 0, false) {
 			t.Fatal("session 42 is not tracked")
 		}
 	})
@@ -1584,7 +1589,7 @@ func TestSliceBSessionsRegistryParityMatterjsServer(t *testing.T) {
 			if r.command == callProvideOffer {
 				if secondInFlight.Load() {
 					r.establishing(42)
-					m.sessions.peerEnded(tNode, tEndpoint, 42, 0, false)
+					m.sessions.peerEnded(datatype.NodeID(tNode), datatype.EndpointNumber(tEndpoint), 42, 0, false)
 				}
 				return wpdef.ProvideOfferResponse{WebRtcSessionId: 42}, nil
 			}
@@ -1592,7 +1597,7 @@ func TestSliceBSessionsRegistryParityMatterjsServer(t *testing.T) {
 		})
 		sliceBMustStart(t, m, "conn-1")
 		secondInFlight.Store(true)
-		_, err := sliceBStart(m, "conn-2", tNode, tEndpoint)
+		_, err := sliceBStart(m, "conn-2", datatype.NodeID(tNode), datatype.EndpointNumber(tEndpoint))
 		if le := sliceBLocal(t, err); !strings.Contains(le.msg, "was ended before this controller could track it") {
 			t.Fatalf("err = %v", err)
 		}
@@ -1806,7 +1811,7 @@ func TestSliceBSessionsAnnouncesExactlyOnceParityMatterjsServer(t *testing.T) {
 						case "report":
 							sliceBReport(g.m, false)
 						case "peer":
-							g.m.sessions.peerEnded(tNode, tEndpoint, 42, 0, false)
+							g.m.sessions.peerEnded(datatype.NodeID(tNode), datatype.EndpointNumber(tEndpoint), 42, 0, false)
 						default:
 							g.answers <- outcome
 							sliceBRecv(t, ending, "the EndSession")
@@ -1858,8 +1863,8 @@ func TestSliceBSessionsReportsParityMatterjsServer(t *testing.T) {
 		m, _, _ := managerWith(fixtureState(), sliceBNumbering())
 		sliceBMustStart(t, m, "conn-1")
 		sliceBReport(m, false, 42)
-		sliceBReportOn(m, tNode, 2, false)
-		sliceBReportOn(m, 6, tEndpoint, false)
+		sliceBReportOn(m, datatype.NodeID(tNode), 2, false)
+		sliceBReportOn(m, 6, datatype.EndpointNumber(tEndpoint), false)
 		if owner, _ := sliceBOwner(m, 42); owner != "conn-1" {
 			t.Fatalf("owner = %q", owner)
 		}
@@ -1871,9 +1876,9 @@ func TestSliceBSessionsReportsParityMatterjsServer(t *testing.T) {
 		sliceBMustStart(t, m, "conn-2")
 		endings := endingsOf(m)
 		sliceBReport(m, false, 42, 43)
-		m.sessions.peerEnded(tNode, tEndpoint, 42, 2, true)
+		m.sessions.peerEnded(datatype.NodeID(tNode), datatype.EndpointNumber(tEndpoint), 42, 2, true)
 		sliceBReport(m, false)
-		m.sessions.peerEnded(tNode, tEndpoint, 43, 2, true)
+		m.sessions.peerEnded(datatype.NodeID(tNode), datatype.EndpointNumber(tEndpoint), 43, 2, true)
 		es := endings()
 		got := make([]string, 0, len(es))
 		for _, e := range es {
@@ -1885,11 +1890,11 @@ func TestSliceBSessionsReportsParityMatterjsServer(t *testing.T) {
 	t.Run("drops and announces every session of a removed node, and only that node's", func(t *testing.T) {
 		m, io, _ := managerWith(fixtureState(), sliceBNumbering())
 		sliceBMustStart(t, m, "conn-1")
-		if _, err := sliceBStart(m, "conn-1", 6, tEndpoint); err != nil {
+		if _, err := sliceBStart(m, "conn-1", 6, datatype.EndpointNumber(tEndpoint)); err != nil {
 			t.Fatal(err)
 		}
 		endings := endingsOf(m)
-		m.sessions.forgetNode(tNode)
+		m.sessions.forgetNode(datatype.NodeID(tNode))
 		sliceBSameEndings(t, endings(), []cameraSessionEnded{sliceBEnding(42, "conn-1", sessionEnd{cause: endNodeRemoved})})
 		m.releaseConnection(sliceBCtx, "conn-1")
 		if got := sliceBEndedSessions(io); !slices.Equal(got, []sliceBEnd{{6, 43}}) {
@@ -1901,12 +1906,12 @@ func TestSliceBSessionsReportsParityMatterjsServer(t *testing.T) {
 		var m *manager
 		m, _, _ = managerWith(fixtureState(), func(r *recordedInvoke) (any, error) {
 			if r.command == callProvideOffer {
-				m.sessions.forgetNode(tNode)
+				m.sessions.forgetNode(datatype.NodeID(tNode))
 				return wpdef.ProvideOfferResponse{WebRtcSessionId: 42}, nil
 			}
 			return sliceBAnswers{video: 9}.respond(r)
 		})
-		_, err := sliceBStart(m, "conn-1", tNode, tEndpoint)
+		_, err := sliceBStart(m, "conn-1", datatype.NodeID(tNode), datatype.EndpointNumber(tEndpoint))
 		sliceBLocal(t, err)
 		sliceBNoOwner(t, m, 42)
 	})
@@ -1915,7 +1920,7 @@ func TestSliceBSessionsReportsParityMatterjsServer(t *testing.T) {
 		m, io, _ := managerWith(fixtureState(), sliceBNumbering())
 		sliceBMustStart(t, m, "conn-1")
 		endings := endingsOf(m)
-		m.sessions.issued(tNode, tEndpoint, 42)
+		m.sessions.issued(datatype.NodeID(tNode), datatype.EndpointNumber(tEndpoint), 42)
 		sliceBSameEndings(t, endings(), []cameraSessionEnded{sliceBEnding(42, "conn-1", sessionEnd{cause: endCameraRestarted})})
 		sliceBNoOwner(t, m, 42)
 		m.releaseConnection(sliceBCtx, "conn-1")
@@ -1930,13 +1935,13 @@ func TestSliceBSessionsReportsParityMatterjsServer(t *testing.T) {
 		m, io, _ := managerWith(fixtureState(), func(r *recordedInvoke) (any, error) {
 			if r.command == callProvideOffer {
 				r.establishing(42)
-				m.sessions.issued(tNode, tEndpoint, 42)
+				m.sessions.issued(datatype.NodeID(tNode), datatype.EndpointNumber(tEndpoint), 42)
 				_, ownerOnceIssued = sliceBOwner(m, 42)
 				return wpdef.ProvideOfferResponse{WebRtcSessionId: 42}, nil
 			}
 			return sliceBAnswers{video: 9}.respond(r)
 		})
-		_, err := sliceBStart(m, "conn-1", tNode, tEndpoint)
+		_, err := sliceBStart(m, "conn-1", datatype.NodeID(tNode), datatype.EndpointNumber(tEndpoint))
 		sliceBLocal(t, err)
 		if ownerOnceIssued {
 			t.Fatal("the superseded registration was named the owner")
@@ -1992,7 +1997,9 @@ func TestSliceBSessionsReportsParityMatterjsServer(t *testing.T) {
 		})
 		endings := endingsOf(m)
 		joined := sliceBJoined()
-		starting := sliceBGo(func() (*startResult, error) { return sliceBStart(m, "conn-1", tNode, tEndpoint) })
+		starting := sliceBGo(func() (*startResult, error) {
+			return sliceBStart(m, "conn-1", datatype.NodeID(tNode), datatype.EndpointNumber(tEndpoint))
+		})
 		sliceBAwaitJoined(t, "the start to join the stop's EndSession", joined)
 		close(answered)
 		if r := sliceBRecv(t, starting, "the start"); r.err == nil {
@@ -2029,7 +2036,7 @@ func TestSliceBSessionsReportsParityMatterjsServer(t *testing.T) {
 			return sliceBAnswers{video: 9}.respond(r)
 		})
 		endings := endingsOf(m)
-		_, err := sliceBStart(m, "conn-1", tNode, tEndpoint)
+		_, err := sliceBStart(m, "conn-1", datatype.NodeID(tNode), datatype.EndpointNumber(tEndpoint))
 		if le := sliceBLocal(t, err); !strings.Contains(le.msg, "was ended before this controller could track it") {
 			t.Fatalf("err = %v", err)
 		}
@@ -2128,7 +2135,7 @@ func TestSliceBSessionsFailedStartsParityMatterjsServer(t *testing.T) {
 
 	t.Run("gives back the stream it allocated when the provider returns no session id", func(t *testing.T) {
 		m, io, _ := managerWith(fixtureState(), sliceBAnswers{video: 9}.respond)
-		_, err := sliceBStart(m, "conn-1", tNode, tEndpoint)
+		_, err := sliceBStart(m, "conn-1", datatype.NodeID(tNode), datatype.EndpointNumber(tEndpoint))
 		sliceBLocal(t, err)
 		if ids := sliceBDeallocatedVideo(io); !slices.Equal(ids, []uint16{9}) {
 			t.Fatalf("deallocated = %v", ids)
@@ -2165,7 +2172,7 @@ func TestSliceBSessionsFailedStartsParityMatterjsServer(t *testing.T) {
 			}
 			return sliceBAnswers{video: 9}.respond(r)
 		})
-		if _, err := sliceBStart(m, "conn-1", tNode, tEndpoint); err == nil || err.Error() != "provider refused" {
+		if _, err := sliceBStart(m, "conn-1", datatype.NodeID(tNode), datatype.EndpointNumber(tEndpoint)); err == nil || err.Error() != "provider refused" {
 			t.Fatalf("err = %v", err)
 		}
 		if err := m.releaseStream(sliceBCtx, tTarget, StreamVideo, 9); err == nil || err.Error() != "deallocate refused" {
@@ -2194,13 +2201,15 @@ func TestSliceBSessionsReleasesParityMatterjsServer(t *testing.T) {
 			return sliceBAnswers{video: 9}.respond(r)
 		})
 		endings := endingsOf(m)
-		starting := sliceBGo(func() (*startResult, error) { return sliceBStart(m, "conn-1", tNode, tEndpoint) })
+		starting := sliceBGo(func() (*startResult, error) {
+			return sliceBStart(m, "conn-1", datatype.NodeID(tNode), datatype.EndpointNumber(tEndpoint))
+		})
 		sliceBAwait(t, atOffer.ch, "the offer")
 		releasing := sliceBGo(func() (struct{}, error) { m.releaseConnection(sliceBCtx, "conn-1"); return struct{}{}, nil })
 		sliceBEventually(t, "the release to claim the start", func() bool { return sliceBClaimed(m) == 1 })
 		close(offerGate)
 		sliceBAwait(t, entered, "the start's EndSession")
-		if got := sliceBEndedSessions(io); !slices.Equal(got, []sliceBEnd{{tNode, 42}}) {
+		if got := sliceBEndedSessions(io); !slices.Equal(got, []sliceBEnd{{datatype.NodeID(tNode), 42}}) {
 			t.Fatalf("EndSession = %v", got)
 		}
 		select {
@@ -2243,7 +2252,9 @@ func TestSliceBSessionsReleasesParityMatterjsServer(t *testing.T) {
 			}
 			return sliceBAnswers{video: 9}.respond(r)
 		})
-		first := sliceBGo(func() (*startResult, error) { return sliceBStart(m, "conn-1", tNode, tEndpoint) })
+		first := sliceBGo(func() (*startResult, error) {
+			return sliceBStart(m, "conn-1", datatype.NodeID(tNode), datatype.EndpointNumber(tEndpoint))
+		})
 		sliceBAwait(t, atOffer.ch, "the first offer")
 		atLock := sliceBNewProbe()
 		queued := sliceBGo(func() (*startResult, error) {
@@ -2326,20 +2337,20 @@ func TestSliceBSessionsReleasesParityMatterjsServer(t *testing.T) {
 
 	t.Run("ends the remaining sessions at shutdown when one camera refuses EndSession", func(t *testing.T) {
 		m, io, _ := managerWith(fixtureState(), func(r *recordedInvoke) (any, error) {
-			if r.command == callEndSession && r.t.nodeID == tNode {
+			if r.command == callEndSession && r.t.nodeID == datatype.NodeID(tNode) {
 				return nil, errors.New("device unreachable")
 			}
 			return sliceBAnswers{video: 9, offer: 42}.respond(r)
 		})
 		sliceBMustStart(t, m, "conn-1")
-		if _, err := sliceBStart(m, "conn-2", 6, tEndpoint); err != nil {
+		if _, err := sliceBStart(m, "conn-2", 6, datatype.EndpointNumber(tEndpoint)); err != nil {
 			t.Fatal(err)
 		}
 		m.stopAll(sliceBCtx)
 		// The ends run concurrently, so their order is not the source's.
 		got := sliceBEndedSessions(io)
 		slices.SortFunc(got, func(a, b sliceBEnd) int { return int(a.node) - int(b.node) })
-		if !slices.Equal(got, []sliceBEnd{{tNode, 42}, {6, 42}}) {
+		if !slices.Equal(got, []sliceBEnd{{datatype.NodeID(tNode), 42}, {6, 42}}) {
 			t.Fatalf("EndSession = %v", got)
 		}
 	})
@@ -2423,14 +2434,14 @@ func TestSliceBSessionsClientSessionKeysParityMatterjsServer(t *testing.T) {
 		started := sliceBGo(func() (*startResult, error) { return sliceBStartKeyed(sliceBCtx, g.m, "conn-1", "key-a") })
 		sliceBAwait(t, g.atOffer.ch, "the offer")
 		want := sessionOwner{connectionID: "conn-1", clientSessionKey: "key-a"}
-		if o, _ := g.m.sessions.signallingOwner(tNode, tEndpoint, 42); o != want {
+		if o, _ := g.m.sessions.signallingOwner(datatype.NodeID(tNode), datatype.EndpointNumber(tEndpoint), 42); o != want {
 			t.Fatalf("owner at the offer = %+v", o)
 		}
 		close(g.gate)
 		if r := sliceBRecv(t, started, "the start"); r.err != nil {
 			t.Fatal(r.err)
 		}
-		if o, _ := g.m.sessions.signallingOwner(tNode, tEndpoint, 42); o != want {
+		if o, _ := g.m.sessions.signallingOwner(datatype.NodeID(tNode), datatype.EndpointNumber(tEndpoint), 42); o != want {
 			t.Fatalf("owner once tracked = %+v", o)
 		}
 	})
@@ -2439,10 +2450,10 @@ func TestSliceBSessionsClientSessionKeysParityMatterjsServer(t *testing.T) {
 		m, _ := sliceBAllocating()
 		endings := endingsOf(m)
 		sliceBMustStart(t, m, "conn-1")
-		if o, ok := m.sessions.signallingOwner(tNode, tEndpoint, 42); !ok || o != (sessionOwner{connectionID: "conn-1"}) {
+		if o, ok := m.sessions.signallingOwner(datatype.NodeID(tNode), datatype.EndpointNumber(tEndpoint), 42); !ok || o != (sessionOwner{connectionID: "conn-1"}) {
 			t.Fatalf("owner = %+v", o)
 		}
-		m.sessions.peerEnded(tNode, tEndpoint, 42, 0, false)
+		m.sessions.peerEnded(datatype.NodeID(tNode), datatype.EndpointNumber(tEndpoint), 42, 0, false)
 		if got := endings(); len(got) != 1 || got[0].clientSessionKey != "" {
 			t.Fatalf("endings = %+v", got)
 		}
@@ -2474,7 +2485,7 @@ func TestSliceBSessionsClientSessionKeysParityMatterjsServer(t *testing.T) {
 			t.Fatal(r.err)
 		}
 		_, err := g.m.startStream(sliceBCtx, sliceBArgs(videoOffer, func(a *startArgs) {
-			a.t, a.clientSessionKey = target{6, tEndpoint}, "key-a"
+			a.t, a.clientSessionKey = target{6, datatype.EndpointNumber(tEndpoint)}, "key-a"
 			sliceBVideoOnly(a)
 		}))
 		if !errors.Is(err, ErrInvalidArgument) {
@@ -2534,7 +2545,7 @@ func TestSliceBSessionsClientSessionKeysParityMatterjsServer(t *testing.T) {
 		if _, ok := g.m.clientSessionID(tTarget, "conn-2", "key-a"); ok {
 			t.Fatal("another connection resolved the key")
 		}
-		if _, ok := g.m.clientSessionID(target{tNode, 2}, "conn-1", "key-a"); ok {
+		if _, ok := g.m.clientSessionID(target{datatype.NodeID(tNode), 2}, "conn-1", "key-a"); ok {
 			t.Fatal("another endpoint resolved the key")
 		}
 	})
@@ -2556,7 +2567,7 @@ func TestSliceBSessionsClientSessionKeysParityMatterjsServer(t *testing.T) {
 		if ok, err := m.stopStreamByKey(sliceBCtx, tTarget, "conn-1", "key-a"); err != nil || !ok {
 			t.Fatalf("own key: %v, %v", ok, err)
 		}
-		if got := sliceBEndedSessions(io); !slices.Equal(got, []sliceBEnd{{tNode, 42}}) {
+		if got := sliceBEndedSessions(io); !slices.Equal(got, []sliceBEnd{{datatype.NodeID(tNode), 42}}) {
 			t.Fatalf("EndSession = %v", got)
 		}
 		if got := endings(); len(got) != 1 || got[0].requestedBy != "conn-1" {
@@ -2582,7 +2593,7 @@ func TestSliceBSessionsClientSessionKeysParityMatterjsServer(t *testing.T) {
 		if r := sliceBRecv(t, stopping, "the stop"); r.err != nil || !r.v {
 			t.Fatalf("stop = %v, %v", r.v, r.err)
 		}
-		if got := sliceBEndedSessions(g.io); !slices.Equal(got, []sliceBEnd{{tNode, 42}}) {
+		if got := sliceBEndedSessions(g.io); !slices.Equal(got, []sliceBEnd{{datatype.NodeID(tNode), 42}}) {
 			t.Fatalf("EndSession = %v", got)
 		}
 		sliceBNoOwner(t, g.m, 42)
@@ -2786,7 +2797,7 @@ func TestSliceBSessionsClientSessionKeysParityMatterjsServer(t *testing.T) {
 			return out
 		}
 		sliceBSameStrings(t, keys(), []string{"camera_restarted key-old"})
-		if o, _ := m.sessions.signallingOwner(tNode, tEndpoint, 42); o.clientSessionKey != "key-new" {
+		if o, _ := m.sessions.signallingOwner(datatype.NodeID(tNode), datatype.EndpointNumber(tEndpoint), 42); o.clientSessionKey != "key-new" {
 			t.Fatalf("owner = %+v", o)
 		}
 		if _, ok := m.clientSessionID(tTarget, "conn-1", "key-old"); ok {
@@ -2795,7 +2806,7 @@ func TestSliceBSessionsClientSessionKeysParityMatterjsServer(t *testing.T) {
 		if id, ok := m.clientSessionID(tTarget, "conn-1", "key-new"); !ok || id != 42 {
 			t.Fatalf("key-new = %d, %v", id, ok)
 		}
-		m.sessions.peerEnded(tNode, tEndpoint, 42, 0, false)
+		m.sessions.peerEnded(datatype.NodeID(tNode), datatype.EndpointNumber(tEndpoint), 42, 0, false)
 		sliceBSameStrings(t, keys(), []string{"camera_restarted key-old", "peer key-new"})
 	})
 

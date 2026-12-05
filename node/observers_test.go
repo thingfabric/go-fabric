@@ -18,6 +18,7 @@ import (
 
 	"thingfabric.dev/go-fabric/bridge/bridgetest"
 	"thingfabric.dev/go-fabric/cluster/wire"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/node"
 )
@@ -78,11 +79,11 @@ func TestObserversOnCommissioning(t *testing.T) {
 		added = info
 		recAt = hasOperationalRecord(adv)
 	}
-	cfg.Observers.OnCommissioningComplete = func(fabricIndex uint8) {
+	cfg.Observers.OnCommissioningComplete = func(fabricIndex datatype.FabricIndex) {
 		mu.Lock()
 		defer mu.Unlock()
 		events = append(events, "complete")
-		doneAt = fabricIndex
+		doneAt = uint8(fabricIndex)
 	}
 	n := newNode(t, cfg)
 	if err := n.Start(context.Background()); err != nil {
@@ -112,7 +113,7 @@ func TestObserversOnCommissioning(t *testing.T) {
 	if !recAt {
 		t.Error("OnFabricAdded ran before the facade announced the operational record")
 	}
-	if doneAt != c.FabricIndex() {
+	if datatype.FabricIndex(doneAt) != c.FabricIndex() {
 		t.Errorf("OnCommissioningComplete fabric index %d, want %d", doneAt, c.FabricIndex())
 	}
 }

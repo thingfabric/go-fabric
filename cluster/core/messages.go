@@ -14,6 +14,7 @@ import (
 	"sync"
 	"sync/atomic"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/deepcopy"
 
 	"thingfabric.dev/go-fabric/cluster"
@@ -116,7 +117,7 @@ type Messages struct {
 	messages []messagesdef.MessageStruct
 	active   [][]byte
 	emitter  contract.EventEmitter
-	endpoint uint16
+	endpoint datatype.EndpointNumber
 	// presenting counts the new messages whose PresentMessage runs, held
 	// against the queue's eight so two presents cannot both take its last
 	// slot while the presenter has them.
@@ -127,7 +128,7 @@ type Messages struct {
 	// presenter has it.
 	inFlight []*messagesInFlight
 	// pending holds what a change under mu reports once mu is released.
-	pendingAttrs  []uint32
+	pendingAttrs  []datatype.AttributeID
 	pendingEvents []messagesEvent
 	// takeDowns are the removals whose cancels wait for the presenter,
 	// in removal order; takingDown is set while takeDownRemoved runs
@@ -140,7 +141,7 @@ type Messages struct {
 // flights that hold its ids until each cancel returned.
 type messagesTakeDown struct {
 	ctx     context.Context
-	fabric  uint8
+	fabric  datatype.FabricIndex
 	flights []*messagesInFlight
 }
 
@@ -152,7 +153,7 @@ type messagesTakeDown struct {
 // (R3-conc-3101, R3-conc-3102).
 type messagesInFlight struct {
 	id        []byte
-	fabric    uint8
+	fabric    datatype.FabricIndex
 	present   bool
 	removed   bool
 	cancelled bool
@@ -165,7 +166,7 @@ type messagesInFlight struct {
 
 // beginFlightLocked records an id at the presenter; endFlightLocked takes
 // it back. Caller holds mu.
-func (m *Messages) beginFlightLocked(id []byte, fabric uint8) *messagesInFlight {
+func (m *Messages) beginFlightLocked(id []byte, fabric datatype.FabricIndex) *messagesInFlight {
 	f := &messagesInFlight{id: id, fabric: fabric}
 	m.inFlight = append(m.inFlight, f)
 	return f
@@ -177,7 +178,7 @@ func (m *Messages) endFlightLocked(f *messagesInFlight) {
 
 // messagesEvent is an event a change emits once the lock is released.
 type messagesEvent struct {
-	id   uint32
+	id   datatype.EventID
 	data any
 }
 
@@ -212,11 +213,11 @@ func (m *Messages) tracker() *cluster.DataVersionTracker {
 }
 
 // MatterDataVersion implements [contract.ClusterDataVersion].
-func (m *Messages) MatterDataVersion() uint32 { return m.tracker().Current() }
+func (m *Messages) MatterDataVersion() datatype.DataVersion { return m.tracker().Current() }
 
 // MatterRead implements [contract.ClusterServer]: every fabric's messages,
 // as a read without a request behind it sees them.
-func (m *Messages) MatterRead(attrID uint32) (any, bool) {
+func (m *Messages) MatterRead(attrID datatype.AttributeID) (any, bool) {
 	if v, ok := m.ReadGlobal(attrID); ok {
 		return v, true
 	}
@@ -249,7 +250,7 @@ func activeIDs(active [][]byte) [][]byte {
 // every fabric's, whole: the dispatcher withholds another fabric's
 // fabric-sensitive fields from the request, as it scopes every
 // fabric-scoped attribute of the model.
-func (m *Messages) MatterReadFiltered(ctx context.Context, attrID uint32) (any, bool) {
+func (m *Messages) MatterReadFiltered(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	filtered, fabric, request := im.LookupFabricFilter(ctx)
 	if attrID != messagesdef.AttrMessages || !request {
 		return m.MatterRead(attrID) //nolint:contextcheck // MatterRead is the cluster-interface read without a request; it takes no ctx by contract
@@ -267,19 +268,19 @@ func (m *Messages) MatterReadFiltered(ctx context.Context, attrID uint32) (any, 
 
 // MatterWrite implements [contract.ClusterServer]: both attributes are
 // read-only, refused with the status the definition gives.
-func (m *Messages) MatterWrite(_ context.Context, attrID uint32, value any) error {
+func (m *Messages) MatterWrite(_ context.Context, attrID datatype.AttributeID, value any) error {
 	_, err := m.ValidateWrite(attrID, value, nil)
 	return refusedWrite{sentinel: fmt.Errorf("core: Messages has no writable attribute 0x%04X", attrID), status: err}
 }
 
 // MatterWriteChanged implements [contract.ChangeReportingWriter]: the
 // server stores no written value, so no write changes it.
-func (m *Messages) MatterWriteChanged(ctx context.Context, attrID uint32, value any) (bool, error) {
+func (m *Messages) MatterWriteChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
 	return false, m.MatterWrite(ctx, attrID, value)
 }
 
 // MatterInvoke implements [contract.ClusterServer].
-func (m *Messages) MatterInvoke(ctx context.Context, cmdID uint32, fields any) (any, error) {
+func (m *Messages) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, fields any) (any, error) {
 	if !m.Accepts(cmdID) {
 		return nil, im.UnsupportedCommandf("core: Messages: command 0x%02X is not supported", cmdID)
 	}
@@ -321,7 +322,7 @@ func messagesRequest[T any](fields any) (T, bool) {
 }
 
 // present queues a message for the accessing fabric.
-func (m *Messages) present(ctx context.Context, fabric uint8, req messagesdef.PresentMessagesRequestRequest) error {
+func (m *Messages) present(ctx context.Context, fabric datatype.FabricIndex, req messagesdef.PresentMessagesRequestRequest) error {
 	if req.Responses != nil && !m.HasFeature("RESP") {
 		// messages-server.cpp:359-363.
 		return bindingStatusError{code: im.StatusInvalidCommand, msg: "core: Messages: Responses without ConfirmationResponse"}
@@ -474,7 +475,7 @@ func (m *Messages) supersededLocked(flight *messagesInFlight) bool {
 
 // takeDownOfLocked is the done channel of a take-down of id under fabric
 // that runs at the presenter, nil when none does. Caller holds mu.
-func (m *Messages) takeDownOfLocked(id []byte, fabric uint8) chan struct{} {
+func (m *Messages) takeDownOfLocked(id []byte, fabric datatype.FabricIndex) chan struct{} {
 	for _, e := range m.inFlight {
 		if e.takingDown != nil && e.fabric == fabric && bytes.Equal(e.id, id) {
 			return e.takingDown
@@ -486,7 +487,7 @@ func (m *Messages) takeDownOfLocked(id []byte, fabric uint8) chan struct{} {
 // cancelPresentsLocked marks the accessing fabric's presents of id at the
 // presenter as cancelled: each then queues nothing (R2-C2-conc-1201).
 // Caller holds mu.
-func (m *Messages) cancelPresentsLocked(id []byte, fabric uint8) {
+func (m *Messages) cancelPresentsLocked(id []byte, fabric datatype.FabricIndex) {
 	for _, f := range m.inFlight {
 		if f.present && f.fabric == fabric && bytes.Equal(f.id, id) {
 			f.cancelled = true
@@ -495,7 +496,7 @@ func (m *Messages) cancelPresentsLocked(id []byte, fabric uint8) {
 }
 
 // cancel takes the accessing fabric's messages with the given ids down.
-func (m *Messages) cancel(ctx context.Context, fabric uint8, ids [][]byte) error {
+func (m *Messages) cancel(ctx context.Context, fabric datatype.FabricIndex, ids [][]byte) error {
 	// Each id is looked up under mu, cancelled at the presenter without it,
 	// and removed under it again if it is still queued (ADR 0026 P6).
 	changed := false
@@ -572,7 +573,7 @@ func messagesStatus(err error) error {
 
 // heldByAnotherLocked reports whether a message of a fabric other than
 // fabric holds id: queued, or at the presenter (R2-P6-sec-1201).
-func (m *Messages) heldByAnotherLocked(id []byte, fabric uint8) bool {
+func (m *Messages) heldByAnotherLocked(id []byte, fabric datatype.FabricIndex) bool {
 	if i := m.indexLocked(id); i >= 0 && m.messages[i].FabricIndex != fabric {
 		return true
 	}
@@ -624,7 +625,7 @@ func (m *Messages) nullReply() *spec.Nullable[string] {
 
 // changedLocked bumps the data version; attrIDs are reported once the
 // lock is released (unlock).
-func (m *Messages) changedLocked(attrIDs ...uint32) {
+func (m *Messages) changedLocked(attrIDs ...datatype.AttributeID) {
 	m.tracker().Bump()
 	for _, id := range attrIDs {
 		if !slices.Contains(m.pendingAttrs, id) {
@@ -635,7 +636,7 @@ func (m *Messages) changedLocked(attrIDs ...uint32) {
 
 // emitLocked queues eventID; it is emitted, with the definition's
 // priority, once the lock is released (unlock).
-func (m *Messages) emitLocked(eventID uint32, data any) {
+func (m *Messages) emitLocked(eventID datatype.EventID, data any) {
 	m.pendingEvents = append(m.pendingEvents, messagesEvent{id: eventID, data: data})
 }
 
@@ -731,13 +732,13 @@ func (m *Messages) Complete(id []byte, outcome MessageOutcome) bool {
 // nor the command's answer (decision 624). Until a cancel returned its id stays held: another
 // fabric's present of it is refused meanwhile, so the cancel never takes
 // that fabric's display down (review II, R4-fsm-4103, decision 598).
-func (m *Messages) RemoveFabric(fabricIndex uint8) {
+func (m *Messages) RemoveFabric(fabricIndex datatype.FabricIndex) {
 	m.removeFabric(context.Background(), fabricIndex)
 }
 
 // removeFabric is RemoveFabric with ctx, without its cancellation, for
 // the presenter's cancels (takeDownRemoved).
-func (m *Messages) removeFabric(ctx context.Context, fabricIndex uint8) {
+func (m *Messages) removeFabric(ctx context.Context, fabricIndex datatype.FabricIndex) {
 	m.mu.Lock()
 	for _, f := range m.inFlight {
 		if f.fabric == fabricIndex {
@@ -832,17 +833,17 @@ func (m *Messages) cancelRemoved(ctx context.Context, id []byte) (err error) {
 // MatterDropFabric implements [contract.FabricScopedState]
 // ([Messages.RemoveFabric]): the queue is memory only, so the drop always
 // lands and answers nil. The presenter's take-down runs after it.
-func (m *Messages) MatterDropFabric(ctx context.Context, fabricIndex uint8) error {
+func (m *Messages) MatterDropFabric(ctx context.Context, fabricIndex datatype.FabricIndex) error {
 	m.removeFabric(ctx, fabricIndex)
 	return nil
 }
 
 // MatterHeldFabrics implements [contract.FabricScopedState]: the fabrics
 // of the queued messages.
-func (m *Messages) MatterHeldFabrics() []uint8 {
+func (m *Messages) MatterHeldFabrics() []datatype.FabricIndex {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	return fabricsOf(m.messages, func(msg messagesdef.MessageStruct) uint8 { return msg.FabricIndex })
+	return fabricsOf(m.messages, func(msg messagesdef.MessageStruct) datatype.FabricIndex { return msg.FabricIndex })
 }
 
 // SetMatterEventEmitter implements [contract.EventReceiver].
@@ -854,7 +855,7 @@ func (m *Messages) SetMatterEventEmitter(emitter contract.EventEmitter) {
 
 // SetEndpoint stamps the endpoint the events are addressed to; the bridge
 // calls it when it mounts the server.
-func (m *Messages) SetEndpoint(endpoint uint16) {
+func (m *Messages) SetEndpoint(endpoint datatype.EndpointNumber) {
 	m.mu.Lock()
 	m.endpoint = endpoint
 	m.mu.Unlock()

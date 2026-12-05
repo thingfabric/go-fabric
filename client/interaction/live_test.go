@@ -20,6 +20,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/controller/attestation"
 	"thingfabric.dev/go-fabric/controller/commissioner"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/im"
@@ -29,9 +30,9 @@ import (
 )
 
 const (
-	liveFabricID   uint64 = 0x0000_0000_0000_0F0C
-	liveController uint64 = 112233
-	liveNode       uint64 = 0x0000_0000_0000_4322
+	liveFabricID   datatype.FabricID = 0x0000_0000_0000_0F0C
+	liveController datatype.NodeID   = 112233
+	liveNode       datatype.NodeID   = 0x0000_0000_0000_4322
 )
 
 // plug is a bridged OnOffPlugInUnit holding an onoff.Server.
@@ -44,7 +45,7 @@ func (p *plug) Spec() endpoint.Spec {
 	}
 }
 
-func (p *plug) MatterDeviceType() uint16 { return onoff.DeviceTypeOnOffPlugInUnit }
+func (p *plug) MatterDeviceType() datatype.DeviceTypeID { return onoff.DeviceTypeOnOffPlugInUnit }
 
 func (p *plug) MatterClusterServers() []contract.ClusterServer {
 	return []contract.ClusterServer{p.srv}
@@ -115,7 +116,7 @@ func newLiveOn(t *testing.T, regLog *slog.Logger, opts fabrictest.Options) *live
 	if !ok {
 		t.Fatal("the plug has no endpoint")
 	}
-	lv.plugEP = ep
+	lv.plugEP = uint16(ep)
 	return lv
 }
 
@@ -131,7 +132,7 @@ func stringValue(v string) spec.Encodable {
 }
 
 func (lv *live) onOff() im.ConcreteAttributePath {
-	return im.ConcreteAttributePath{Endpoint: lv.plugEP, Cluster: onoff.ClusterID, Attribute: onoff.AttrOnOff, HasEndpoint: true, HasCluster: true, HasAttribute: true}
+	return im.ConcreteAttributePath{Endpoint: datatype.EndpointNumber(lv.plugEP), Cluster: onoff.ClusterID, Attribute: onoff.AttrOnOff, HasEndpoint: true, HasCluster: true, HasAttribute: true}
 }
 
 func (lv *live) toggle(t *testing.T) {
@@ -139,7 +140,7 @@ func (lv *live) toggle(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 	if err := lv.run(ctx, func(ctx context.Context) error {
-		_, err := lv.c.Invoke(ctx, im.ConcreteCommandPath{Endpoint: lv.plugEP, Cluster: onoff.ClusterID, Command: onoff.CmdToggle}, nil, interaction.InvokeOptions{})
+		_, err := lv.c.Invoke(ctx, im.ConcreteCommandPath{Endpoint: datatype.EndpointNumber(lv.plugEP), Cluster: onoff.ClusterID, Command: onoff.CmdToggle}, nil, interaction.InvokeOptions{})
 		return err
 	}); err != nil {
 		t.Fatalf("Toggle: %v", err)
@@ -156,7 +157,7 @@ func waitOnOff(t *testing.T, lv *live, reports <-chan *interaction.Report, want 
 		for {
 			select {
 			case r := <-reports:
-				if v, ok := r.Value(lv.plugEP, onoff.ClusterID, onoff.AttrOnOff); ok && v.El.Bool == want {
+				if v, ok := r.Value(datatype.EndpointNumber(lv.plugEP), onoff.ClusterID, onoff.AttrOnOff); ok && v.El.Bool == want {
 					return true
 				}
 			default:

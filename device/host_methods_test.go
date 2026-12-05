@@ -121,6 +121,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/threadbr"
 	"thingfabric.dev/go-fabric/cluster/valve"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // hostCase is one kit server of the device's defaults and the decision on
@@ -158,130 +159,130 @@ func kitOf[T contract.ClusterServer]() reflect.Type { return reflect.TypeFor[T](
 // Set covers every attribute setter and getter of these servers; the
 // lists name the kit methods Set / Get reach or that are wiring.
 var hostCases = map[uint32]hostCase{
-	h_onoff.ClusterID: {kit: kitOf[*onoff.Server](), covered: []string{"OnOff", "Set", "SetAttributesFrom", "SetScenes"}},
-	h_level.ClusterID: {kit: kitOf[*levelcontrol.Server](), covered: []string{"SetScenes"}},
+	uint32(h_onoff.ClusterID): {kit: kitOf[*onoff.Server](), covered: []string{"OnOff", "Set", "SetAttributesFrom", "SetScenes"}},
+	uint32(h_level.ClusterID): {kit: kitOf[*levelcontrol.Server](), covered: []string{"SetScenes"}},
 	// Binding: Persist and RemoveFabric are the node's wiring.
-	h_binding.ClusterID: {kit: kitOf[*core.Binding](), host: hostOf[h_binding.Host](h_binding.Wrap), covered: []string{"Persist", "RemoveFabric", "SetFabricSource"}},
-	h_switch.ClusterID:  {kit: kitOf[*switchserver.Server](), host: hostOf[h_switch.Host](h_switch.Wrap), covered: []string{"CurrentPosition", "Endpoint"}},
-	h_lock.ClusterID:    {kit: kitOf[*lock.DoorLockServer](), host: hostOf[h_lock.Host](h_lock.Wrap), covered: []string{"ReportAlarm", "SetLockState", "User"}},
-	h_wc.ClusterID:      {kit: kitOf[*cover.WindowCoveringServer](), covered: []string{"SetCurrentPosition", "SetOperationalStatus", "SetTargetPosition"}},
+	uint32(h_binding.ClusterID): {kit: kitOf[*core.Binding](), host: hostOf[h_binding.Host](h_binding.Wrap), covered: []string{"Persist", "RemoveFabric", "SetFabricSource"}},
+	uint32(h_switch.ClusterID):  {kit: kitOf[*switchserver.Server](), host: hostOf[h_switch.Host](h_switch.Wrap), covered: []string{"CurrentPosition", "Endpoint"}},
+	uint32(h_lock.ClusterID):    {kit: kitOf[*lock.DoorLockServer](), host: hostOf[h_lock.Host](h_lock.Wrap), covered: []string{"ReportAlarm", "SetLockState", "User"}},
+	uint32(h_wc.ClusterID):      {kit: kitOf[*cover.WindowCoveringServer](), covered: []string{"SetCurrentPosition", "SetOperationalStatus", "SetTargetPosition"}},
 	// Thermostat and Valve: AttachMatterTime and RequiresMatterTime are the
 	// node's wiring.
-	h_thermostat.ClusterID: {kit: kitOf[*thermo.ThermostatServer](), host: hostOf[h_thermostat.Host](h_thermostat.Wrap), covered: []string{
+	uint32(h_thermostat.ClusterID): {kit: kitOf[*thermo.ThermostatServer](), host: hostOf[h_thermostat.Host](h_thermostat.Wrap), covered: []string{
 		"ActivePresetHandle", "ActiveScheduleHandle", "AttachMatterTime", "CurrentSuggestion", "Presets", "RequiresMatterTime", "Schedules",
 		"SetAbsoluteSetpointLimit", "SetActivePresetHandle", "SetActiveScheduleHandle", "SetLocalTemperature",
 		"SetOccupiedCoolingSetpoint", "SetOccupiedHeatingSetpoint", "SetPresets", "SetSchedules",
 		"SetSystemMode", "SetTemperatureSetpointHold", "SetThermostatRunningMode", "SetThermostatRunningState",
 		"Suggestions",
 	}},
-	h_color.ClusterID:  {kit: kitOf[*light.ColorControlServer](), covered: []string{"Color", "Set", "SetColorWriter", "SetScenes", "SetWriter", "SyncColorTemperatureWithLevel"}},
-	h_eco.ClusterID:    {kit: kitOf[*core.EcosystemInformation](), host: hostOf[h_eco.Host](h_eco.Wrap)},
-	h_fixed.ClusterID:  {kit: kitOf[*specserver.Server]()},
-	h_user.ClusterID:   {kit: kitOf[*specserver.Server]()},
-	h_fan.ClusterID:    {kit: kitOf[*fan.Server]()},
-	h_wifi.ClusterID:   {kit: kitOf[*netinfra.WiFiManagementServer](), host: hostOf[h_wifi.Host](h_wifi.Wrap), covered: []string{"HasNetworkCredentials", "SSID"}},
-	h_tdir.ClusterID:   {kit: kitOf[*netinfra.ThreadDirectoryServer](), host: hostOf[h_tdir.Host](h_tdir.Wrap), covered: []string{"SetPreferredExtendedPanID"}},
-	h_washer.ClusterID: {kit: kitOf[*appliance.WasherServer](), covered: []string{"NumberOfRinses", "SetNumberOfRinses", "SetSpinSpeedCurrent", "SpinSpeedCurrent"}},
-	h_rfa.ClusterID:    {kit: kitOf[*alarmbase.Server](), host: hostOf[h_rfa.Host](h_rfa.Wrap), covered: alarmBaseCovered},
-	h_dwa.ClusterID:    {kit: kitOf[*alarmbase.Server](), host: hostOf[h_dwa.Host](h_dwa.Wrap), covered: alarmBaseCovered},
-	h_ta.ClusterID:     {kit: kitOf[*alarmbase.Server](), host: hostOf[h_ta.Host](h_ta.Wrap), covered: alarmBaseCovered},
-	h_hepa.ClusterID:   {kit: kitOf[*filter.Server](), covered: filterCovered},
-	h_acf.ClusterID:    {kit: kitOf[*filter.Server](), covered: filterCovered},
-	h_bsc.ClusterID:    {kit: kitOf[*boolcfg.Server](), host: hostOf[h_bsc.Host](h_bsc.Wrap), covered: []string{"ClearAllAlarms", "SetAlarmsActive", "SetAllEnabledAlarmsActive", "SetCurrentSensitivityLevel", "State"}},
-	h_price.ClusterID:  {kit: kitOf[*energy.CommodityPriceServer](), covered: []string{"CurrentPrice", "SetCurrency", "SetCurrentPrice", "SetForecast", "SetTariffUnit"}},
-	h_evse.ClusterID: {kit: kitOf[*energy.EvseServer](), host: hostOf[h_evse.Host](h_evse.Wrap), covered: []string{
+	uint32(h_color.ClusterID):  {kit: kitOf[*light.ColorControlServer](), covered: []string{"Color", "Set", "SetColorWriter", "SetScenes", "SetWriter", "SyncColorTemperatureWithLevel"}},
+	uint32(h_eco.ClusterID):    {kit: kitOf[*core.EcosystemInformation](), host: hostOf[h_eco.Host](h_eco.Wrap)},
+	uint32(h_fixed.ClusterID):  {kit: kitOf[*specserver.Server]()},
+	uint32(h_user.ClusterID):   {kit: kitOf[*specserver.Server]()},
+	uint32(h_fan.ClusterID):    {kit: kitOf[*fan.Server]()},
+	uint32(h_wifi.ClusterID):   {kit: kitOf[*netinfra.WiFiManagementServer](), host: hostOf[h_wifi.Host](h_wifi.Wrap), covered: []string{"HasNetworkCredentials", "SSID"}},
+	uint32(h_tdir.ClusterID):   {kit: kitOf[*netinfra.ThreadDirectoryServer](), host: hostOf[h_tdir.Host](h_tdir.Wrap), covered: []string{"SetPreferredExtendedPanID"}},
+	uint32(h_washer.ClusterID): {kit: kitOf[*appliance.WasherServer](), covered: []string{"NumberOfRinses", "SetNumberOfRinses", "SetSpinSpeedCurrent", "SpinSpeedCurrent"}},
+	uint32(h_rfa.ClusterID):    {kit: kitOf[*alarmbase.Server](), host: hostOf[h_rfa.Host](h_rfa.Wrap), covered: alarmBaseCovered},
+	uint32(h_dwa.ClusterID):    {kit: kitOf[*alarmbase.Server](), host: hostOf[h_dwa.Host](h_dwa.Wrap), covered: alarmBaseCovered},
+	uint32(h_ta.ClusterID):     {kit: kitOf[*alarmbase.Server](), host: hostOf[h_ta.Host](h_ta.Wrap), covered: alarmBaseCovered},
+	uint32(h_hepa.ClusterID):   {kit: kitOf[*filter.Server](), covered: filterCovered},
+	uint32(h_acf.ClusterID):    {kit: kitOf[*filter.Server](), covered: filterCovered},
+	uint32(h_bsc.ClusterID):    {kit: kitOf[*boolcfg.Server](), host: hostOf[h_bsc.Host](h_bsc.Wrap), covered: []string{"ClearAllAlarms", "SetAlarmsActive", "SetAllEnabledAlarmsActive", "SetCurrentSensitivityLevel", "State"}},
+	uint32(h_price.ClusterID):  {kit: kitOf[*energy.CommodityPriceServer](), covered: []string{"CurrentPrice", "SetCurrency", "SetCurrentPrice", "SetForecast", "SetTariffUnit"}},
+	uint32(h_evse.ClusterID): {kit: kitOf[*energy.EvseServer](), host: hostOf[h_evse.Host](h_evse.Wrap), covered: []string{
 		"BatteryCapacity", "CircuitCapacity", "FaultState", "MaximumChargeCurrent", "MaximumDischargeCurrent", "SessionID",
 		"SetBatteryCapacity", "SetChargeSchedule", "SetCircuitCapacity", "SetStateOfCharge", "SetUserMaximumChargeCurrent",
 		"SetVehicleID", "State", "StateOfCharge", "SupplyState", "UserMaximumChargeCurrent",
 	}},
-	h_grid.ClusterID:  {kit: kitOf[*energy.GridConditionsServer](), covered: []string{"SetCurrentConditions", "SetForecastConditions", "SetLocalGenerationAvailable"}},
-	h_tui.ClusterID:   {kit: kitOf[*thermo.ThermostatUIServer]()},
-	h_meter.ClusterID: {kit: kitOf[*energy.CommodityMeteringServer](), covered: []string{"MaximumMeteredQuantities", "MeteredQuantity", "MeteredQuantityTimestamp", "SetMaximumMeteredQuantities", "SetMeteredQuantity", "SetMeteredQuantityTimestamp", "SetTariffUnit", "TariffUnit"}},
+	uint32(h_grid.ClusterID):  {kit: kitOf[*energy.GridConditionsServer](), covered: []string{"SetCurrentConditions", "SetForecastConditions", "SetLocalGenerationAvailable"}},
+	uint32(h_tui.ClusterID):   {kit: kitOf[*thermo.ThermostatUIServer]()},
+	uint32(h_meter.ClusterID): {kit: kitOf[*energy.CommodityMeteringServer](), covered: []string{"MaximumMeteredQuantities", "MeteredQuantity", "MeteredQuantityTimestamp", "SetMaximumMeteredQuantities", "SetMeteredQuantity", "SetMeteredQuantityTimestamp", "SetTariffUnit", "TariffUnit"}},
 	// The camera servers (cluster/camera). HoldUnknownSignals is the kit's
 	// own (decision 744: wrdef.Host stays unchanged), not reached through
 	// the facade yet.
-	h_wr.ClusterID: {kit: kitOf[*camera.Requestor](), host: hostOf[h_wr.Host](h_wr.Wrap), covered: []string{"Sessions"}, deferred: []string{"HoldUnknownSignals"}},
+	uint32(h_wr.ClusterID): {kit: kitOf[*camera.Requestor](), host: hostOf[h_wr.Host](h_wr.Wrap), covered: []string{"Sessions"}, deferred: []string{"HoldUnknownSignals"}},
 	// The Thread border router (cluster/threadbr): BorderRouter is the
 	// host's own port, the fail-safe methods the node's wiring.
-	h_tbrm.ClusterID: {kit: kitOf[*threadbr.ManagementServer](), host: hostOf[h_tbrm.Host](h_tbrm.Wrap), covered: []string{
+	uint32(h_tbrm.ClusterID): {kit: kitOf[*threadbr.ManagementServer](), host: hostOf[h_tbrm.Host](h_tbrm.Wrap), covered: []string{
 		"AttachFailSafe", "BorderRouter", "OnCommissioningComplete", "OnFailSafeExpired",
 	}},
-	h_tnd.ClusterID:   {kit: kitOf[*threadbr.DiagnosticsServer](), host: hostOf[h_tnd.Host](h_tnd.Wrap)},
-	h_chime.ClusterID: {kit: kitOf[*camera.Chime](), host: hostOf[h_chime.Host](h_chime.Wrap), covered: []string{"Enabled", "SelectedChime"}},
-	h_av.ClusterID: {kit: kitOf[*camera.AvSettings](), host: hostOf[h_av.Host](h_av.Wrap), covered: []string{
+	uint32(h_tnd.ClusterID):   {kit: kitOf[*threadbr.DiagnosticsServer](), host: hostOf[h_tnd.Host](h_tnd.Wrap)},
+	uint32(h_chime.ClusterID): {kit: kitOf[*camera.Chime](), host: hostOf[h_chime.Host](h_chime.Wrap), covered: []string{"Enabled", "SelectedChime"}},
+	uint32(h_av.ClusterID): {kit: kitOf[*camera.AvSettings](), host: hostOf[h_av.Host](h_av.Wrap), covered: []string{
 		"MovementState", "NextPresetID", "Position", "Presets", "SetPanMax", "SetPanMin", "SetPosition", "SetTiltMax", "SetTiltMin", "SetZoomMax", "Streams",
 	}},
-	h_cs.ClusterID: {kit: kitOf[*camera.AvStream](), host: hostOf[h_cs.Host](h_cs.Wrap), covered: []string{"AudioStreams", "PrivacyModes", "SnapshotStreams", "StreamUsagePriorities", "SupportedStreamUsages", "VideoStreams"}},
-	h_zm.ClusterID: {kit: kitOf[*camera.Zones](), host: hostOf[h_zm.Host](h_zm.Wrap), covered: []string{"MaxZones", "Sensitivity", "SetSensitivity", "TriggerFor", "TriggerList", "ZoneList"}},
-	h_wp.ClusterID: {kit: kitOf[*camera.Provider](), host: hostOf[h_wp.Host](h_wp.Wrap), covered: []string{"Sessions", "AttachPeerConnector", "Offer", "Answer", "IceCandidates", "End", "EndLostPeer"}},
-	h_pa.ClusterID: {kit: kitOf[*camera.PushTransport](), host: hostOf[h_pa.Host](h_pa.Wrap), covered: []string{"AttachTLS", "Close", "Connections"}},
+	uint32(h_cs.ClusterID): {kit: kitOf[*camera.AvStream](), host: hostOf[h_cs.Host](h_cs.Wrap), covered: []string{"AudioStreams", "PrivacyModes", "SnapshotStreams", "StreamUsagePriorities", "SupportedStreamUsages", "VideoStreams"}},
+	uint32(h_zm.ClusterID): {kit: kitOf[*camera.Zones](), host: hostOf[h_zm.Host](h_zm.Wrap), covered: []string{"MaxZones", "Sensitivity", "SetSensitivity", "TriggerFor", "TriggerList", "ZoneList"}},
+	uint32(h_wp.ClusterID): {kit: kitOf[*camera.Provider](), host: hostOf[h_wp.Host](h_wp.Wrap), covered: []string{"Sessions", "AttachPeerConnector", "Offer", "Answer", "IceCandidates", "End", "EndLostPeer"}},
+	uint32(h_pa.ClusterID): {kit: kitOf[*camera.PushTransport](), host: hostOf[h_pa.Host](h_pa.Wrap), covered: []string{"AttachTLS", "Close", "Connections"}},
 	// AmbientContextSensing (cluster/sensing): HoldTime and
 	// ObjectCountConfig are what Get reads.
 	// The Joint Fabric servers (cluster/jointfabric): the datastore's
 	// getters are what Get reads, OnFabricRemoved and the Attach and
 	// fail-safe methods the node's wiring.
-	h_jfds.ClusterID: {kit: kitOf[*jointfabric.Datastore](), host: hostOf[h_jfds.Host](h_jfds.Wrap), covered: []string{
+	uint32(h_jfds.ClusterID): {kit: kitOf[*jointfabric.Datastore](), host: hostOf[h_jfds.Host](h_jfds.Wrap), covered: []string{
 		"AdminList", "AnchorNodeID", "AnchorRootCA", "AnchorVendorID", "AttachNode", "EndpointBindingList", "EndpointGroupIDList", "FriendlyName",
 		"GroupKeySetList", "GroupList", "NodeACLList", "NodeEndpointList", "NodeKeySetList", "NodeList", "OnFabricRemoved", "Status",
 	}},
-	h_jfa.ClusterID: {kit: kitOf[*jointfabric.Administrator](), host: hostOf[h_jfa.Host](h_jfa.Wrap), covered: []string{
+	uint32(h_jfa.ClusterID): {kit: kitOf[*jointfabric.Administrator](), host: hostOf[h_jfa.Host](h_jfa.Wrap), covered: []string{
 		"AttachCommissionerReach", "AttachFailSafe", "AttachNode", "OnCommissioningComplete", "OnFabricRemoved", "OnFailSafeExpired",
 	}},
-	h_acs.ClusterID: {kit: kitOf[*sensing.AmbientContext](), host: hostOf[h_acs.Host](h_acs.Wrap), covered: []string{"HoldTime", "ObjectCountConfig"}},
+	uint32(h_acs.ClusterID): {kit: kitOf[*sensing.AmbientContext](), host: hostOf[h_acs.Host](h_acs.Wrap), covered: []string{"HoldTime", "ObjectCountConfig"}},
 	// OccupancySensing (cluster/sensing): HoldTime is what Get reads,
 	// Close the quiesce.
-	h_occ.ClusterID: {kit: kitOf[*sensing.Occupancy](), covered: []string{"Close", "HoldTime"}},
+	uint32(h_occ.ClusterID): {kit: kitOf[*sensing.Occupancy](), covered: []string{"Close", "HoldTime"}},
 	// The media servers: their event helpers are Emit<Event>'s.
-	h_mp.ClusterID:       {kit: kitOf[*media.PlaybackServer](), covered: []string{"EmitStateChanged"}},
-	h_keypad.ClusterID:   {kit: kitOf[*media.KeypadServer]()},
-	h_launch.ClusterID:   {kit: kitOf[*media.ContentLauncherServer]()},
-	h_launcher.ClusterID: {kit: kitOf[*media.AppLauncherServer]()},
-	h_input.ClusterID:    {kit: kitOf[*media.InputsServer]()},
-	h_output.ClusterID:   {kit: kitOf[*media.OutputsServer]()},
-	h_channel.ClusterID:  {kit: kitOf[*media.ChannelsServer]()},
-	h_target.ClusterID:   {kit: kitOf[*media.TargetsServer](), covered: []string{"EmitTargetUpdated"}},
-	h_lowpower.ClusterID: {kit: kitOf[*media.LowPowerServer]()},
-	h_login.ClusterID:    {kit: kitOf[*media.AccountLoginServer](), covered: []string{"EmitLoggedOut"}},
-	h_wol.ClusterID:      {kit: kitOf[*media.WakeOnLanServer]()},
-	h_basic.ClusterID:    {kit: kitOf[*media.AppBasicServer]()},
-	h_content.ClusterID:  {kit: kitOf[*media.ContentControlServer](), covered: []string{"EmitEnteringBlockContentTimeWindow", "EmitRemainingScreenTimeExpired"}},
-	h_pump.ClusterID:     {kit: kitOf[*pump.Server](), covered: []string{"Endpoint", "SupportsControlMode", "SupportsOperationMode"}},
-	h_valve.ClusterID:    {kit: kitOf[*valve.Server](), covered: []string{"AttachMatterTime", "FeatureMap", "RequiresMatterTime"}},
-	h_ms.ClusterID:       {kit: kitOf[*modeselect.Server]()},
-	h_sa.ClusterID: {kit: kitOf[*servicearea.Server](), host: hostOf[h_sa.Host](h_sa.Wrap), covered: []string{
+	uint32(h_mp.ClusterID):       {kit: kitOf[*media.PlaybackServer](), covered: []string{"EmitStateChanged"}},
+	uint32(h_keypad.ClusterID):   {kit: kitOf[*media.KeypadServer]()},
+	uint32(h_launch.ClusterID):   {kit: kitOf[*media.ContentLauncherServer]()},
+	uint32(h_launcher.ClusterID): {kit: kitOf[*media.AppLauncherServer]()},
+	uint32(h_input.ClusterID):    {kit: kitOf[*media.InputsServer]()},
+	uint32(h_output.ClusterID):   {kit: kitOf[*media.OutputsServer]()},
+	uint32(h_channel.ClusterID):  {kit: kitOf[*media.ChannelsServer]()},
+	uint32(h_target.ClusterID):   {kit: kitOf[*media.TargetsServer](), covered: []string{"EmitTargetUpdated"}},
+	uint32(h_lowpower.ClusterID): {kit: kitOf[*media.LowPowerServer]()},
+	uint32(h_login.ClusterID):    {kit: kitOf[*media.AccountLoginServer](), covered: []string{"EmitLoggedOut"}},
+	uint32(h_wol.ClusterID):      {kit: kitOf[*media.WakeOnLanServer]()},
+	uint32(h_basic.ClusterID):    {kit: kitOf[*media.AppBasicServer]()},
+	uint32(h_content.ClusterID):  {kit: kitOf[*media.ContentControlServer](), covered: []string{"EmitEnteringBlockContentTimeWindow", "EmitRemainingScreenTimeExpired"}},
+	uint32(h_pump.ClusterID):     {kit: kitOf[*pump.Server](), covered: []string{"Endpoint", "SupportsControlMode", "SupportsOperationMode"}},
+	uint32(h_valve.ClusterID):    {kit: kitOf[*valve.Server](), covered: []string{"AttachMatterTime", "FeatureMap", "RequiresMatterTime"}},
+	uint32(h_ms.ClusterID):       {kit: kitOf[*modeselect.Server]()},
+	uint32(h_sa.ClusterID): {kit: kitOf[*servicearea.Server](), host: hostOf[h_sa.Host](h_sa.Wrap), covered: []string{
 		"SetCurrentArea", "SetEstimatedEndTime", "SetProgress", "SetSelectedAreas", "SetSupportedAreas", "SetSupportedMaps",
 	}},
-	h_ccl.ClusterID:  {kit: kitOf[*closure.ControlServer](), covered: []string{"FeatureMap", "ReportError", "SetCurrentLatch", "SetCurrentPosition", "SetCurrentSpeed", "SetEngaged", "SetErrorList", "SetMainState"}},
-	h_cd.ClusterID:   {kit: kitOf[*closure.DimensionServer](), covered: []string{"CurrentState", "SetCurrentState", "SetLimitRange", "SetTargetState", "SetUnitRange", "TargetState"}},
-	h_tc.ClusterID:   {kit: kitOf[*thermo.TemperatureControlServer](), covered: []string{"SetSelectedTemperatureLevel", "SetTemperatureSetpoint"}},
-	h_mwoc.ClusterID: {kit: kitOf[*appliance.MicrowaveServer](), covered: []string{"CookTime", "MaxCookTime", "SetCookTime", "SetPowerSetting", "SetSelectedWattIndex"}},
-	h_mwom.ClusterID: {kit: kitOf[*modebase.Server](), covered: modeCovered},
-	h_whmg.ClusterID: {kit: kitOf[*energy.WaterHeaterManagementServer](), covered: []string{
+	uint32(h_ccl.ClusterID):  {kit: kitOf[*closure.ControlServer](), covered: []string{"FeatureMap", "ReportError", "SetCurrentLatch", "SetCurrentPosition", "SetCurrentSpeed", "SetEngaged", "SetErrorList", "SetMainState"}},
+	uint32(h_cd.ClusterID):   {kit: kitOf[*closure.DimensionServer](), covered: []string{"CurrentState", "SetCurrentState", "SetLimitRange", "SetTargetState", "SetUnitRange", "TargetState"}},
+	uint32(h_tc.ClusterID):   {kit: kitOf[*thermo.TemperatureControlServer](), covered: []string{"SetSelectedTemperatureLevel", "SetTemperatureSetpoint"}},
+	uint32(h_mwoc.ClusterID): {kit: kitOf[*appliance.MicrowaveServer](), covered: []string{"CookTime", "MaxCookTime", "SetCookTime", "SetPowerSetting", "SetSelectedWattIndex"}},
+	uint32(h_mwom.ClusterID): {kit: kitOf[*modebase.Server](), covered: modeCovered},
+	uint32(h_whmg.ClusterID): {kit: kitOf[*energy.WaterHeaterManagementServer](), covered: []string{
 		"BoostState", "EndBoost", "SetEstimatedHeatRequired", "SetHeatDemand", "SetTankPercentage", "SetTankVolume", "State",
 	}},
-	h_dem.ClusterID: {kit: kitOf[*energy.DeviceEnergyManagementServer](), host: hostOf[h_dem.Host](h_dem.Wrap), covered: []string{
+	uint32(h_dem.ClusterID): {kit: kitOf[*energy.DeviceEnergyManagementServer](), host: hostOf[h_dem.Host](h_dem.Wrap), covered: []string{
 		"AbsMaxPower", "AbsMinPower", "EsaState", "Forecast", "OptOutState", "PowerAdjustmentCapability",
 		"SetAbsMaxPower", "SetAbsMinPower", "SetEsaState", "SetForecast", "SetOptOutState", "SetPowerAdjustmentCapability",
 	}},
-	h_ldc.ClusterID:    {kit: kitOf[*appliance.DryerServer](), covered: []string{"SelectedDrynessLevel", "SetSelectedDrynessLevel"}},
-	h_smoke.ClusterID:  {kit: kitOf[*alarm.Server](), host: hostOf[h_smoke.Host](h_smoke.Wrap), covered: []string{"ExpressedStateOf"}},
-	h_tariff.ClusterID: {kit: kitOf[*energy.CommodityTariffServer](), host: hostOf[h_tariff.Host](h_tariff.Wrap), covered: []string{"ClearTariff", "UpdateTariff"}},
-	h_ep.ClusterID:     {kit: kitOf[*energy.PreferenceServer](), covered: []string{"CurrentEnergyBalance", "CurrentLowPowerModeSensitivity"}},
-	h_bs.ClusterID:     {kit: kitOf[*measurement.HeldBooleanState]()},
+	uint32(h_ldc.ClusterID):    {kit: kitOf[*appliance.DryerServer](), covered: []string{"SelectedDrynessLevel", "SetSelectedDrynessLevel"}},
+	uint32(h_smoke.ClusterID):  {kit: kitOf[*alarm.Server](), host: hostOf[h_smoke.Host](h_smoke.Wrap), covered: []string{"ExpressedStateOf"}},
+	uint32(h_tariff.ClusterID): {kit: kitOf[*energy.CommodityTariffServer](), host: hostOf[h_tariff.Host](h_tariff.Wrap), covered: []string{"ClearTariff", "UpdateTariff"}},
+	uint32(h_ep.ClusterID):     {kit: kitOf[*energy.PreferenceServer](), covered: []string{"CurrentEnergyBalance", "CurrentLowPowerModeSensitivity"}},
+	uint32(h_bs.ClusterID):     {kit: kitOf[*measurement.HeldBooleanState]()},
 	// The ModeBase derivations (cluster/modebase).
-	h_lwm.ClusterID:   {kit: kitOf[*modebase.Server](), covered: modeCovered},
-	h_dwm.ClusterID:   {kit: kitOf[*modebase.Server](), covered: modeCovered},
-	h_rvcr.ClusterID:  {kit: kitOf[*modebase.Server](), covered: modeCovered},
-	h_rvcc.ClusterID:  {kit: kitOf[*modebase.Server](), covered: modeCovered},
-	h_ovenm.ClusterID: {kit: kitOf[*modebase.Server](), covered: modeCovered},
-	h_rtcc.ClusterID:  {kit: kitOf[*modebase.Server](), covered: modeCovered},
-	h_evsem.ClusterID: {kit: kitOf[*modebase.Server](), covered: modeCovered},
-	h_whm.ClusterID:   {kit: kitOf[*modebase.Server](), covered: modeCovered},
-	h_demm.ClusterID:  {kit: kitOf[*modebase.Server](), covered: modeCovered},
+	uint32(h_lwm.ClusterID):   {kit: kitOf[*modebase.Server](), covered: modeCovered},
+	uint32(h_dwm.ClusterID):   {kit: kitOf[*modebase.Server](), covered: modeCovered},
+	uint32(h_rvcr.ClusterID):  {kit: kitOf[*modebase.Server](), covered: modeCovered},
+	uint32(h_rvcc.ClusterID):  {kit: kitOf[*modebase.Server](), covered: modeCovered},
+	uint32(h_ovenm.ClusterID): {kit: kitOf[*modebase.Server](), covered: modeCovered},
+	uint32(h_rtcc.ClusterID):  {kit: kitOf[*modebase.Server](), covered: modeCovered},
+	uint32(h_evsem.ClusterID): {kit: kitOf[*modebase.Server](), covered: modeCovered},
+	uint32(h_whm.ClusterID):   {kit: kitOf[*modebase.Server](), covered: modeCovered},
+	uint32(h_demm.ClusterID):  {kit: kitOf[*modebase.Server](), covered: modeCovered},
 	// The OperationalState derivations (cluster/opstate).
-	h_op.ClusterID:    {kit: kitOf[*opstate.Server](), covered: opstateCovered},
-	h_rvcop.ClusterID: {kit: kitOf[*opstate.Server](), covered: opstateCovered},
-	h_oven.ClusterID:  {kit: kitOf[*opstate.Server](), covered: opstateCovered},
+	uint32(h_op.ClusterID):    {kit: kitOf[*opstate.Server](), covered: opstateCovered},
+	uint32(h_rvcop.ClusterID): {kit: kitOf[*opstate.Server](), covered: opstateCovered},
+	uint32(h_oven.ClusterID):  {kit: kitOf[*opstate.Server](), covered: opstateCovered},
 }
 
 var (
@@ -384,12 +385,12 @@ func kitMethods(kit, host reflect.Type) []string {
 func TestEveryKitServerHasItsHostDecided(t *testing.T) {
 	t.Parallel()
 	for id := range selfHeldDefaults {
-		if _, ok := hostCases[id]; !ok {
+		if _, ok := hostCases[uint32(id)]; !ok {
 			t.Errorf("cluster 0x%04X: a kit default without a host decision", id)
 		}
 	}
 	for id, c := range hostCases {
-		if _, ok := selfHeldDefaults[id]; !ok {
+		if _, ok := selfHeldDefaults[datatype.ClusterID(id)]; !ok {
 			t.Errorf("cluster 0x%04X: decided but not a kit default", id)
 		}
 		var inHost []string
@@ -436,8 +437,12 @@ func TestHostIsTheKitServer(t *testing.T) {
 // else.
 type ownServer struct{ id uint32 }
 
-func (s ownServer) MatterClusterID() uint32                              { return s.id }
-func (ownServer) MatterRead(uint32) (any, bool)                          { return nil, false }
-func (ownServer) MatterWrite(context.Context, uint32, any) error         { return nil }
-func (ownServer) MatterInvoke(context.Context, uint32, any) (any, error) { return nil, nil }
-func (ownServer) MatterReportable() []uint32                             { return nil }
+func (s ownServer) MatterClusterID() datatype.ClusterID { return datatype.ClusterID(s.id) }
+
+func (ownServer) MatterRead(datatype.AttributeID) (any, bool) { return nil, false }
+
+func (ownServer) MatterWrite(context.Context, datatype.AttributeID, any) error { return nil }
+
+func (ownServer) MatterInvoke(context.Context, datatype.CommandID, any) (any, error) { return nil, nil }
+
+func (ownServer) MatterReportable() []datatype.AttributeID { return nil }

@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/endpoint/endpointtest"
 	"thingfabric.dev/go-fabric/im"
@@ -32,7 +33,7 @@ func TestLateWriteOnSupersededInstanceAdvancesServedVersion(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			assemble := func(instance any) (*endpoint.TopologyDispatcher, uint16) {
+			assemble := func(instance any) (*endpoint.TopologyDispatcher, datatype.EndpointNumber) {
 				t.Helper()
 				s := endpoint.Spec{
 					StableKey: endpoint.StringKey("k1"), FriendlyName: "Flow Meter", Instance: instance,
@@ -45,7 +46,7 @@ func TestLateWriteOnSupersededInstanceAdvancesServedVersion(t *testing.T) {
 				return endpoint.NewTopologyDispatcher(topo), topo.Bridged()[0].ID
 			}
 			path := im.ConcreteAttributePath{Cluster: 0x0039, Attribute: 0x0005, HasEndpoint: true, HasCluster: true, HasAttribute: true}
-			version := func(d *endpoint.TopologyDispatcher) uint32 {
+			version := func(d *endpoint.TopologyDispatcher) datatype.DataVersion {
 				v, _ := d.CurrentDataVersion(context.Background(), path.Endpoint, path.Cluster)
 				return v
 			}

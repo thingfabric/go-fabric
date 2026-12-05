@@ -13,6 +13,7 @@ import (
 	"sync/atomic"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/secure/operational"
 	"thingfabric.dev/go-fabric/secure/sigma"
@@ -443,11 +444,11 @@ func (bridgeNoopResumptionStore) GetResumptionByID(_ context.Context, _ []byte) 
 	return mstore.ResumptionRecord{}, mstore.ErrResumptionNotFound
 }
 
-func (bridgeNoopResumptionStore) GetResumptionByPeer(_ context.Context, _ uint8, _ uint64) (mstore.ResumptionRecord, error) {
+func (bridgeNoopResumptionStore) GetResumptionByPeer(_ context.Context, _ datatype.FabricIndex, _ datatype.NodeID) (mstore.ResumptionRecord, error) {
 	return mstore.ResumptionRecord{}, mstore.ErrResumptionNotFound
 }
 
-func (bridgeNoopResumptionStore) RemoveResumption(_ context.Context, _ uint8, _ uint64) error {
+func (bridgeNoopResumptionStore) RemoveResumption(_ context.Context, _ datatype.FabricIndex, _ datatype.NodeID) error {
 	return nil
 }
 

@@ -9,6 +9,7 @@ import (
 	"crypto/sha256"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/secure/spake2"
 	"thingfabric.dev/go-fabric/transport/message"
 	"thingfabric.dev/go-fabric/transport/mrp"
@@ -17,7 +18,7 @@ import (
 // sendAtCounter is pipelinePeer.send with an explicit message counter, so a
 // retransmission carries the counter of the message it repeats.
 func sendAtCounter(p *pipelinePeer, counter uint32, opcode uint8, exchangeID uint16, payload []byte, ack *uint32) error {
-	hdr := message.Header{MessageCounter: counter, HasSourceNodeID: true, SourceNodeID: p.nodeID}
+	hdr := message.Header{MessageCounter: counter, HasSourceNodeID: true, SourceNodeID: uint64(p.nodeID)}
 	proto := message.ProtocolHeader{
 		Initiator: true, NeedsAck: true, Opcode: opcode,
 		ExchangeID: exchangeID, ProtocolID: mrp.SecureChannelProtocolID,
@@ -56,7 +57,7 @@ func TestUnsecuredWindowLivesWithItsHandshake(t *testing.T) {
 		r.b.attachSharedPaseHandler(pase)
 
 		for i := range maxUnsecuredWindows {
-			s := newPipelinePeer(t, r.b, r.net, 0x1_0000_0000+uint64(i))
+			s := newPipelinePeer(t, r.b, r.net, datatype.NodeID(0x1_0000_0000+uint64(i)))
 			_ = s.send(mrp.StandaloneAckOpcode, uint16(0x4000+i), nil, nil)
 		}
 		strangers := r.b.unsecuredWindows.len()
@@ -205,14 +206,14 @@ func TestUnsecuredWindowExchangesAreBounded(t *testing.T) {
 	t.Parallel()
 	b := newUnstartedBridge(t)
 	hdr := &message.Header{HasSourceNodeID: true, SourceNodeID: 0xC0FFEE}
-	b.acquireUnsecuredWindow(hdr.SourceNodeID, true) // held in dispatch
+	b.acquireUnsecuredWindow(datatype.NodeID(hdr.SourceNodeID), true) // held in dispatch
 	for exchange := range uint16(1024) {
-		b.acquireUnsecuredWindow(hdr.SourceNodeID, true)
+		b.acquireUnsecuredWindow(datatype.NodeID(hdr.SourceNodeID), true)
 		b.bindUnsecuredWindow(hdr, exchange)
 		b.releaseUnsecuredWindow(hdr)
 	}
 	b.unsecuredWindows.mu.Lock()
-	n := len(b.unsecuredWindows.entries[hdr.SourceNodeID].exchanges)
+	n := len(b.unsecuredWindows.entries[datatype.NodeID(hdr.SourceNodeID)].exchanges)
 	b.unsecuredWindows.mu.Unlock()
 	if n > maxUnsecuredWindowExchanges {
 		t.Fatalf("the window of one source is bound to %d exchanges, want at most %d", n, maxUnsecuredWindowExchanges)

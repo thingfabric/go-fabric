@@ -19,6 +19,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	lvldef "thingfabric.dev/go-fabric/cluster/spec/levelcontrol"
 	"thingfabric.dev/go-fabric/cluster/wire"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -229,7 +230,7 @@ func TestNativeSourceCommands(t *testing.T) {
 
 	steps := []struct {
 		name   string
-		cmd    uint32
+		cmd    datatype.CommandID
 		fields any
 		want   []string
 	}{
@@ -304,7 +305,7 @@ func TestNativeSourceExecuteIfOff(t *testing.T) {
 	ctx := context.Background()
 	srv, d := nativeServer(100, false, false, levelcontrol.NativeConfig{})
 	gated := []struct {
-		cmd    uint32
+		cmd    datatype.CommandID
 		fields any
 	}{
 		{levelcontrol.CmdMoveToLevel, wire.MoveToLevelRequest{Level: 50}},
@@ -589,7 +590,7 @@ func TestNativeSourceWithoutOnOff(t *testing.T) {
 	srv := levelcontrol.NewServer(levelcontrol.Config{Source: src})
 	srv.OnMatterValueChanged(func() {})()
 	for _, c := range []struct {
-		cmd    uint32
+		cmd    datatype.CommandID
 		fields any
 	}{
 		{levelcontrol.CmdMoveToLevel, wire.MoveToLevelRequest{Level: 0}},
@@ -615,7 +616,7 @@ func TestNativeSourceRatedMoveOnUnknownLevel(t *testing.T) {
 	ctx := context.Background()
 	for _, c := range []struct {
 		name string
-		cmd  uint32
+		cmd  datatype.CommandID
 		req  wire.MoveRequest
 		want []string
 	}{
@@ -691,7 +692,7 @@ func TestNativeSourceMover(t *testing.T) {
 	m := &moverDevice{rampDevice: d}
 	d.src = levelcontrol.NewNativeSource(m, d, levelcontrol.NativeConfig{Lighting: true})
 	srv := levelcontrol.NewServer(levelcontrol.Config{Source: d.src, Lighting: true})
-	for _, cmd := range []uint32{levelcontrol.CmdMove, levelcontrol.CmdMoveWithOnOff} {
+	for _, cmd := range []datatype.CommandID{levelcontrol.CmdMove, levelcontrol.CmdMoveWithOnOff} {
 		if _, err := srv.MatterInvoke(ctx, cmd, wire.MoveRequest{MoveMode: levelcontrol.MoveModeDown, Rate: u8(10)}); err != nil {
 			t.Fatalf("Move %#x through a NativeMover: %v", cmd, err)
 		}

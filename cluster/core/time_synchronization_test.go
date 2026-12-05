@@ -11,6 +11,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/core"
 	tsdef "thingfabric.dev/go-fabric/cluster/spec/timesynchronization"
 	"thingfabric.dev/go-fabric/cluster/specserver"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -87,7 +88,7 @@ func TestTimeSync_WriteReturnsError(t *testing.T) {
 	for attrID, want := range map[uint32]im.StatusCode{
 		0x0000: im.StatusUnsupportedWrite, 0x0001: im.StatusUnsupportedWrite, 0xFFFD: im.StatusUnsupportedAttribute,
 	} {
-		err := ts.MatterWrite(context.Background(), attrID, nil)
+		err := ts.MatterWrite(context.Background(), datatype.AttributeID(attrID), nil)
 		if specserver.StatusOf(err) != want {
 			t.Errorf("MatterWrite(0x%04X): status %v (%v), want %v", attrID, specserver.StatusOf(err), err, want)
 		}
@@ -109,7 +110,7 @@ func TestTimeSync_InvokeUnknownCmdReturnsError(t *testing.T) {
 	t.Parallel()
 	ts := core.NewTimeSynchronization()
 	for _, cmdID := range []uint32{0x01, 0xFF} {
-		_, err := ts.MatterInvoke(context.Background(), cmdID, nil)
+		_, err := ts.MatterInvoke(context.Background(), datatype.CommandID(cmdID), nil)
 		if specserver.StatusOf(err) != im.StatusUnsupportedCommand {
 			t.Errorf("MatterInvoke(0x%02X): status %v (%v), want %v", cmdID, specserver.StatusOf(err), err, im.StatusUnsupportedCommand)
 		}
@@ -122,7 +123,7 @@ func TestTimeSync_MatterReportable(t *testing.T) {
 	list := ts.MatterReportable()
 	have := make(map[uint32]bool)
 	for _, a := range list {
-		have[a] = true
+		have[uint32(a)] = true
 	}
 	for _, want := range []uint32{0x0000, 0x0001} {
 		if !have[want] {
@@ -137,7 +138,7 @@ func TestTimeSync_MatterAttributes(t *testing.T) {
 	list := ts.MatterAttributes()
 	have := make(map[uint32]bool)
 	for _, a := range list {
-		have[a] = true
+		have[uint32(a)] = true
 	}
 	for _, want := range []uint32{0x0000, 0x0001} {
 		if !have[want] {

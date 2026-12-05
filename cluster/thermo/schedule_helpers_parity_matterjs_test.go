@@ -19,6 +19,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	tdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
 	"thingfabric.dev/go-fabric/cluster/thermo"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/fabrictestseam"
@@ -225,7 +226,7 @@ func (p *thermostatPair) readSchedules(t *testing.T, q *fabrictest.Pair) []therm
 
 // atomic invokes AtomicRequest of attrs from q and decodes the answer;
 // BeginWrite carries a timeout of 5000 ms.
-func (p *thermostatPair) atomic(t *testing.T, q *fabrictest.Pair, requestType uint8, attrs ...uint32) tdef.AtomicResponse {
+func (p *thermostatPair) atomic(t *testing.T, q *fabrictest.Pair, requestType uint8, attrs ...datatype.AttributeID) tdef.AtomicResponse {
 	t.Helper()
 	var timeout *uint16
 	if requestType == beginWrite {
@@ -309,7 +310,7 @@ func (p *thermostatPair) writeSchedulesPaths(t *testing.T, schedules []thermo.Sc
 }
 
 // invokeAs invokes cmd with fields from the pair's controller.
-func invokeAs(t *testing.T, p *thermostatPair, cmd uint32, fields spec.Encodable) (interaction.Result, error) {
+func invokeAs(t *testing.T, p *thermostatPair, cmd datatype.CommandID, fields spec.Encodable) (interaction.Result, error) {
 	t.Helper()
 	return fabrictest.Invoke(parityCtx(t), p.pair, p.commandPath(cmd), fields)
 }

@@ -25,6 +25,7 @@ import (
 	"fmt"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/store"
 )
 
@@ -43,13 +44,13 @@ const (
 
 // benchEpochKey is a 16-byte epoch key unique to (fabric, key set, epoch)
 // unless shared is set, when every call returns the same key.
-func benchEpochKey(fabric uint8, keySet uint16, epoch int, shared bool) []byte {
+func benchEpochKey(fabric datatype.FabricIndex, keySet uint16, epoch int, shared bool) []byte {
 	k := make([]byte, 16)
 	if shared {
 		copy(k, "shared-epoch-key")
 		return k
 	}
-	k[0], k[1] = 0x5A, fabric
+	k[0], k[1] = 0x5A, byte(fabric)
 	binary.BigEndian.PutUint16(k[2:4], keySet)
 	k[4] = byte(epoch)
 	return k
@@ -62,12 +63,12 @@ func newBenchManager(tb testing.TB, fabrics, keySets int, shared bool) (m *Manag
 	tb.Helper()
 	st := newMemStore()
 	for f := 1; f <= fabrics; f++ {
-		idx := uint8(f) //nolint:gosec // G115: f ≤ 254
+		idx := datatype.FabricIndex(f) //nolint:gosec // G115: f ≤ 254
 		compressed := testCompressed
 		if !shared {
-			compressed[7] = idx
+			compressed[7] = byte(idx)
 		}
-		st.addFabric(idx, uint64(f), compressed)
+		st.addFabric(idx, datatype.FabricID(f), compressed)
 		st.putKeySet(idx, store.GroupKeySet{GroupKeySetID: 0, EpochKey0: epochKeyOf(0x99)})
 		for k := 1; k <= keySets; k++ {
 			id := uint16(k) //nolint:gosec // G115: k ≤ 19
@@ -134,7 +135,7 @@ func BenchmarkDecodeUnopenedDatagram(b *testing.B) {
 			b.Run(c.name+"/"+sid.name, func(b *testing.B) {
 				// Sealed under a key the node does not hold, with the
 				// session id under test in its header.
-				datagram := sealGroup(b, foreignKey, sid.id, 0x0101, 0x77, 1, false, imPayload([]byte("toggle")))
+				datagram := sealGroup(b, foreignKey, datatype.GroupID(sid.id), 0x0101, 0x77, 1, false, imPayload([]byte("toggle")))
 				candidates := len(m.candidates(sid.id))
 				b.ReportAllocs()
 				for b.Loop() {

@@ -15,6 +15,7 @@ import (
 	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -35,7 +36,7 @@ type failingStore struct {
 	saves int
 }
 
-func (s *failingStore) Save(nodeID string, ep uint16, cluster uint32, values map[uint32][]byte, version *uint32) error {
+func (s *failingStore) Save(nodeID string, ep datatype.EndpointNumber, cluster datatype.ClusterID, values map[datatype.AttributeID][]byte, version *datatype.DataVersion) error {
 	s.mu.Lock()
 	s.saves++
 	fail := s.fail
@@ -75,7 +76,7 @@ func listNode(vs ...uint64) spec.Node {
 func ptr[T any](v T) *T { return &v }
 
 // stored loads one cluster of the store.
-func stored(t *testing.T, st Store, ep uint16, cluster uint32) (values map[uint32]spec.Node, version *uint32, ok bool) {
+func stored(t *testing.T, st Store, ep datatype.EndpointNumber, cluster datatype.ClusterID) (values map[datatype.AttributeID]spec.Node, version *datatype.DataVersion, ok bool) {
 	t.Helper()
 	eps, err := st.Load("n")
 	if err != nil {
@@ -89,7 +90,7 @@ func stored(t *testing.T, st Store, ep uint16, cluster uint32) (values map[uint3
 			if c.ID != cluster {
 				continue
 			}
-			out := map[uint32]spec.Node{}
+			out := map[datatype.AttributeID]spec.Node{}
 			for k, b := range c.Values {
 				n, err := decodeValue(b)
 				if err != nil {
@@ -117,16 +118,16 @@ func TestCacheWriteThrough(t *testing.T) {
 	p, image := newTestPersister(st, 0, newManualClock())
 	image.Lock()
 	c := newCache(p, 1, 6, nil, nil)
-	c.externalSet(map[uint32]*spec.Node{0: ptr(boolNode(true)), 0xFFFB: ptr(listNode(0, 0xFFFB))}, ptr(uint32(7)))
+	c.externalSet(map[datatype.AttributeID]*spec.Node{0: ptr(boolNode(true)), 0xFFFB: ptr(listNode(0, 0xFFFB))}, new(datatype.DataVersion(7)))
 	image.Unlock()
 	values, version, ok := stored(t, st, 1, 6)
 	if !ok || version == nil || *version != 7 || !values[0].El.Bool || len(values[0xFFFB].Children) != 2 {
 		t.Fatalf("stored %v version %v", values, version)
 	}
 	image.Lock()
-	c.externalSet(map[uint32]*spec.Node{0: nil}, nil)
+	c.externalSet(map[datatype.AttributeID]*spec.Node{0: nil}, nil)
 	c.invalidateVersion()
-	c.externalSet(map[uint32]*spec.Node{0xFFFC: ptr(uintNode(1))}, nil)
+	c.externalSet(map[datatype.AttributeID]*spec.Node{0xFFFC: ptr(uintNode(1))}, nil)
 	image.Unlock()
 	values, version, _ = stored(t, st, 1, 6)
 	if _, has := values[0]; has || version != nil || values[0xFFFC].El.Uint != 1 {
@@ -134,7 +135,7 @@ func TestCacheWriteThrough(t *testing.T) {
 	}
 	image.Lock()
 	c.erase()
-	c.externalSet(map[uint32]*spec.Node{1: ptr(uintNode(1))}, nil)
+	c.externalSet(map[datatype.AttributeID]*spec.Node{1: ptr(uintNode(1))}, nil)
 	image.Unlock()
 	if _, _, ok := stored(t, st, 1, 6); ok {
 		t.Fatal("an erased cache is still stored, or wrote again")
@@ -153,9 +154,9 @@ func TestCacheBuffered(t *testing.T) {
 	image.Lock()
 	a := newCache(p, 1, 6, nil, nil)
 	b := newCache(p, 2, 6, nil, nil)
-	a.externalSet(map[uint32]*spec.Node{0: ptr(boolNode(true))}, ptr(uint32(1)))
-	b.externalSet(map[uint32]*spec.Node{0: ptr(boolNode(false))}, nil)
-	a.externalSet(map[uint32]*spec.Node{0: ptr(boolNode(false))}, nil)
+	a.externalSet(map[datatype.AttributeID]*spec.Node{0: ptr(boolNode(true))}, new(datatype.DataVersion(1)))
+	b.externalSet(map[datatype.AttributeID]*spec.Node{0: ptr(boolNode(false))}, nil)
+	a.externalSet(map[datatype.AttributeID]*spec.Node{0: ptr(boolNode(false))}, nil)
 	image.Unlock()
 	if clock.armed() != 1 {
 		t.Fatalf("%d timers armed, want one per node", clock.armed())
@@ -183,8 +184,8 @@ func TestCacheBuffered(t *testing.T) {
 		t.Fatal("a clean flush wrote again or re-armed")
 	}
 	image.Lock()
-	a.externalSet(map[uint32]*spec.Node{1: ptr(uintNode(3))}, nil)
-	b.externalSet(map[uint32]*spec.Node{1: ptr(uintNode(3))}, nil)
+	a.externalSet(map[datatype.AttributeID]*spec.Node{1: ptr(uintNode(3))}, nil)
+	b.externalSet(map[datatype.AttributeID]*spec.Node{1: ptr(uintNode(3))}, nil)
 	b.discard()
 	image.Unlock()
 	p.stop()
@@ -195,7 +196,7 @@ func TestCacheBuffered(t *testing.T) {
 		t.Fatal("a discarded cache was flushed")
 	}
 	image.Lock()
-	a.externalSet(map[uint32]*spec.Node{2: ptr(uintNode(3))}, nil)
+	a.externalSet(map[datatype.AttributeID]*spec.Node{2: ptr(uintNode(3))}, nil)
 	image.Unlock()
 	if clock.armed() != 0 {
 		t.Fatal("a stopped persister armed its timer")
@@ -214,7 +215,7 @@ type blockingStore struct {
 	once    sync.Once
 }
 
-func (s *blockingStore) Save(nodeID string, ep uint16, cluster uint32, values map[uint32][]byte, version *uint32) error {
+func (s *blockingStore) Save(nodeID string, ep datatype.EndpointNumber, cluster datatype.ClusterID, values map[datatype.AttributeID][]byte, version *datatype.DataVersion) error {
 	s.once.Do(func() { close(s.entered) })
 	<-s.release
 	return s.MemoryStore.Save(nodeID, ep, cluster, values, version)
@@ -233,7 +234,7 @@ func TestPersisterStopWaitsForTheRunningFlush(t *testing.T) {
 	p, image := newTestPersister(st, 5*time.Second, clock)
 	image.Lock()
 	c := newCache(p, 1, 6, nil, nil)
-	c.externalSet(map[uint32]*spec.Node{0: ptr(boolNode(true))}, nil)
+	c.externalSet(map[datatype.AttributeID]*spec.Node{0: ptr(boolNode(true))}, nil)
 	image.Unlock()
 	advanced := make(chan struct{})
 	go func() {
@@ -272,7 +273,7 @@ func TestMemoryStore(t *testing.T) {
 	b, _ := encodeValue(uintNode(9))
 	for _, ep := range []uint16{2, 0, 1} {
 		for _, c := range []uint32{6, 0x1D} {
-			if err := st.Save("n", ep, c, map[uint32][]byte{0: b}, ptr(uint32(ep))); err != nil {
+			if err := st.Save("n", datatype.EndpointNumber(ep), datatype.ClusterID(c), map[datatype.AttributeID][]byte{0: b}, new(datatype.DataVersion(ep))); err != nil {
 				t.Fatal(err)
 			}
 		}
@@ -291,7 +292,7 @@ func TestMemoryStore(t *testing.T) {
 	if len(eps) != 2 || len(eps[1].Clusters) != 1 {
 		t.Fatalf("after the erases %+v", eps)
 	}
-	_ = st.Save("m", 0, 6, map[uint32][]byte{0: b}, nil)
+	_ = st.Save("m", 0, 6, map[datatype.AttributeID][]byte{0: b}, nil)
 	if ids, err := st.NodeIDs(); err != nil || !slices.Equal(ids, []string{"m", "n"}) {
 		t.Fatalf("NodeIDs %v %v", ids, err)
 	}
@@ -317,7 +318,7 @@ func TestMemoryStoreConcurrent(t *testing.T) {
 			defer wg.Done()
 			id := fmt.Sprint("n", i%2)
 			for j := range 50 {
-				_ = st.Save(id, uint16(j%3), 6, map[uint32][]byte{uint32(j): b}, nil) //nolint:gosec // a test index
+				_ = st.Save(id, datatype.EndpointNumber(j%3), 6, map[datatype.AttributeID][]byte{datatype.AttributeID(j): b}, nil) //nolint:gosec // a test index
 				_, _ = st.Load(id)
 				if j%10 == 0 {
 					_ = st.EraseEndpoint(id, 1)
@@ -360,10 +361,10 @@ func TestSettingsRoundTrip(t *testing.T) {
 	if err != nil || back.Attributes != nil || back.Events[0] != ev.Events[0] || *back.MaxIntervalCeiling != floor {
 		t.Fatalf("event paths %+v %v", back, err)
 	}
-	if _, err := decodeSettings(map[uint32][]byte{settingDisabled: {0x04, 0x01}}); err == nil {
+	if _, err := decodeSettings(map[datatype.AttributeID][]byte{settingDisabled: {0x04, 0x01}}); err == nil {
 		t.Fatal("a malformed setting decoded")
 	}
-	if _, err := decodeSettings(map[uint32][]byte{settingDisabled: {0x15}}); err == nil {
+	if _, err := decodeSettings(map[datatype.AttributeID][]byte{settingDisabled: {0x15}}); err == nil {
 		t.Fatal("a truncated setting decoded")
 	}
 }
@@ -375,7 +376,7 @@ type gatedStore struct {
 	release chan struct{}
 }
 
-func (b *gatedStore) Save(node string, ep uint16, cluster uint32, values map[uint32][]byte, version *uint32) error {
+func (b *gatedStore) Save(node string, ep datatype.EndpointNumber, cluster datatype.ClusterID, values map[datatype.AttributeID][]byte, version *datatype.DataVersion) error {
 	b.entered <- struct{}{}
 	<-b.release
 	return b.MemoryStore.Save(node, ep, cluster, values, version)
@@ -393,7 +394,7 @@ func TestFlushesAreSerialised(t *testing.T) {
 	p, image := newTestPersister(st, time.Minute, clock)
 	image.Lock()
 	c := newCache(p, 1, 6, nil, nil)
-	c.externalSet(map[uint32]*spec.Node{0: ptr(boolNode(true))}, nil)
+	c.externalSet(map[datatype.AttributeID]*spec.Node{0: ptr(boolNode(true))}, nil)
 	image.Unlock()
 	if clock.Pending() != 1 {
 		t.Fatalf("%d timers armed, want 1", clock.Pending())
@@ -405,7 +406,7 @@ func TestFlushesAreSerialised(t *testing.T) {
 		t.Fatalf("%d timers armed after the direct flush, want 0", clock.Pending())
 	}
 	image.Lock()
-	c.externalSet(map[uint32]*spec.Node{0: ptr(boolNode(false))}, nil)
+	c.externalSet(map[datatype.AttributeID]*spec.Node{0: ptr(boolNode(false))}, nil)
 	image.Unlock()
 	second := make(chan struct{})
 	go func() { p.flush(); close(second) }()

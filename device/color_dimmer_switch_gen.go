@@ -8,13 +8,14 @@ package device
 import (
 	bindingdef "thingfabric.dev/go-fabric/cluster/spec/binding"
 	identifydef "thingfabric.dev/go-fabric/cluster/spec/identify"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
 
 // ColorDimmerSwitch device type identity: 0x0105, revision 4.
 const (
-	ColorDimmerSwitchID       schema.DeviceTypeID = 0x0105
-	ColorDimmerSwitchRevision uint16              = 4
+	ColorDimmerSwitchID       datatype.DeviceTypeID = 0x0105
+	ColorDimmerSwitchRevision uint16                = 4
 )
 
 // ColorDimmerSwitchType returns the ColorDimmerSwitch device type, matter.js's packages/node/src/devices/color-dimmer-switch.ts;

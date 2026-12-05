@@ -12,6 +12,7 @@ import (
 	doorlockcluster "thingfabric.dev/go-fabric/cluster/lock"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/cluster/wire"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	matterparity "thingfabric.dev/go-fabric/parity"
 )
@@ -26,8 +27,8 @@ type stubSource struct {
 
 func (s *stubSource) IsJammed() bool                    { return s.jammed }
 func (s *stubSource) IsLocked() (locked, observed bool) { return s.locked, s.observed }
-func (s *stubSource) LockInvoke(_ context.Context, cmdID uint32) error {
-	s.invoked = append(s.invoked, cmdID)
+func (s *stubSource) LockInvoke(_ context.Context, cmdID datatype.CommandID) error {
+	s.invoked = append(s.invoked, uint32(cmdID))
 	return nil
 }
 
@@ -65,7 +66,7 @@ func TestParityMatterJS_DoorLockClusterRevision(t *testing.T) {
 	t.Parallel()
 
 	schema := loadSchema(t)
-	js, ok := clusterByID(schema, wire.DoorLockClusterID)
+	js, ok := clusterByID(schema, uint32(wire.DoorLockClusterID))
 	if !ok {
 		t.Fatalf("matter.js schema has no cluster 0x%04X (DoorLock)", wire.DoorLockClusterID)
 	}
@@ -101,25 +102,25 @@ func TestParityMatterJS_DoorLockMandatoryAttributes(t *testing.T) {
 
 	attrs := make(map[uint32]bool)
 	for _, id := range srv.MatterAttributes() {
-		attrs[id] = true
+		attrs[uint32(id)] = true
 	}
 
 	mandatory := []struct {
 		id   uint32
 		name string
 	}{
-		{wire.DoorLockAttrLockState, "LockState (0x0000)"},
-		{wire.DoorLockAttrLockType, "LockType (0x0001)"},
-		{wire.DoorLockAttrActuatorEnabled, "ActuatorEnabled (0x0002)"},
-		{wire.DoorLockAttrOperatingMode, "OperatingMode (0x0025)"},
-		{wire.DoorLockAttrSupportedOperatingModes, "SupportedOperatingModes (0x0026)"},
+		{uint32(wire.DoorLockAttrLockState), "LockState (0x0000)"},
+		{uint32(wire.DoorLockAttrLockType), "LockType (0x0001)"},
+		{uint32(wire.DoorLockAttrActuatorEnabled), "ActuatorEnabled (0x0002)"},
+		{uint32(wire.DoorLockAttrOperatingMode), "OperatingMode (0x0025)"},
+		{uint32(wire.DoorLockAttrSupportedOperatingModes), "SupportedOperatingModes (0x0026)"},
 	}
 
 	for _, m := range mandatory {
 		if !attrs[m.id] {
 			t.Errorf("DoorLockServer.MatterAttributes() missing %s", m.name)
 		}
-		_, ok := srv.MatterRead(m.id)
+		_, ok := srv.MatterRead(datatype.AttributeID(m.id))
 		if !ok {
 			t.Errorf("DoorLockServer.MatterRead(0x%04X) returned ok=false for %s", m.id, m.name)
 		}
@@ -190,9 +191,9 @@ func TestParityMatterJS_DoorLockCommandDispatch(t *testing.T) {
 	t.Parallel()
 
 	cmds := []uint32{
-		wire.DoorLockCmdLockDoor,
-		wire.DoorLockCmdUnlockDoor,
-		wire.DoorLockCmdUnboltDoor,
+		uint32(wire.DoorLockCmdLockDoor),
+		uint32(wire.DoorLockCmdUnlockDoor),
+		uint32(wire.DoorLockCmdUnboltDoor),
 	}
 
 	for _, cmdID := range cmds {
@@ -202,7 +203,7 @@ func TestParityMatterJS_DoorLockCommandDispatch(t *testing.T) {
 			srv := doorlockcluster.NewDoorLockServer(doorlockcluster.DoorLockConfig{Features: doorlockcluster.FeatureUBOLT, Source: src})
 			dvBefore := srv.MatterDataVersion()
 
-			_, err := srv.MatterInvoke(im.WithFabricFilter(context.Background(), false, 1), cmdID, nil)
+			_, err := srv.MatterInvoke(im.WithFabricFilter(context.Background(), false, 1), datatype.CommandID(cmdID), nil)
 			if err != nil {
 				t.Fatalf("MatterInvoke(0x%02X) error: %v", cmdID, err)
 			}
@@ -227,16 +228,16 @@ func TestParityMatterJS_DoorLockAcceptedCommands(t *testing.T) {
 	})
 	accepted := make(map[uint32]bool)
 	for _, id := range srv.MatterAcceptedCommands() {
-		accepted[id] = true
+		accepted[uint32(id)] = true
 	}
 
 	required := []struct {
 		id   uint32
 		name string
 	}{
-		{wire.DoorLockCmdLockDoor, "LockDoor (0x00)"},
-		{wire.DoorLockCmdUnlockDoor, "UnlockDoor (0x01)"},
-		{wire.DoorLockCmdUnboltDoor, "UnboltDoor (0x27)"},
+		{uint32(wire.DoorLockCmdLockDoor), "LockDoor (0x00)"},
+		{uint32(wire.DoorLockCmdUnlockDoor), "UnlockDoor (0x01)"},
+		{uint32(wire.DoorLockCmdUnboltDoor), "UnboltDoor (0x27)"},
 	}
 	for _, r := range required {
 		if !accepted[r.id] {

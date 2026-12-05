@@ -15,6 +15,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/paritytest"
 )
@@ -118,11 +119,11 @@ type recScenes struct {
 
 func (r *recScenes) MakeAllFabricSceneInfoEntriesInvalid() { r.calls = append(r.calls, "invalidate") }
 
-func (r *recScenes) StoreGlobalScene(_ context.Context, fabric uint8) {
+func (r *recScenes) StoreGlobalScene(_ context.Context, fabric datatype.FabricIndex) {
 	r.calls = append(r.calls, fmt.Sprintf("store:%d", fabric))
 }
 
-func (r *recScenes) RecallGlobalScene(ctx context.Context, fabric uint8) {
+func (r *recScenes) RecallGlobalScene(ctx context.Context, fabric datatype.FabricIndex) {
 	r.calls = append(r.calls, fmt.Sprintf("recall:%d", fabric))
 	if r.recall != nil {
 		r.recall(ctx)
@@ -142,7 +143,7 @@ func TestParityMatterJS_OnOffScenePaths(t *testing.T) {
 	fabric1 := im.WithFabricFilter(context.Background(), true, 1)
 	type step struct {
 		ctx    context.Context //nolint:containedctx // a row's accessing fabric
-		cmd    uint32
+		cmd    datatype.CommandID
 		fields any
 	}
 	for _, tc := range []struct {
@@ -165,7 +166,7 @@ func TestParityMatterJS_OnOffScenePaths(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			f := newFixture(t, onoff.FeatureLT, map[uint32]any{onoff.AttrOnOff: tc.start.OnOff, onoff.AttrGlobalSceneControl: tc.start.GSC})
+			f := newFixture(t, onoff.FeatureLT, map[datatype.AttributeID]any{onoff.AttrOnOff: tc.start.OnOff, onoff.AttrGlobalSceneControl: tc.start.GSC})
 			sc := &recScenes{}
 			f.srv.SetScenes(sc)
 			for _, s := range tc.steps {
@@ -186,7 +187,7 @@ func TestParityMatterJS_OnOffScenePaths(t *testing.T) {
 		sc := &recScenes{}
 		sc.recall = func(ctx context.Context) {
 			// The stored scene is on: applied at once to the command's state.
-			f.srv.MatterApplySceneValues(ctx, map[uint32]uint64{onoff.AttrOnOff: 1}, 0)
+			f.srv.MatterApplySceneValues(ctx, map[datatype.AttributeID]uint64{onoff.AttrOnOff: 1}, 0)
 		}
 		f.srv.SetScenes(sc)
 		f.mustInvokeCtx(fabric1, onoff.CmdOnWithRecallGlobalScene, nil)
@@ -202,29 +203,29 @@ func TestParityMatterJS_OnOffScenePaths(t *testing.T) {
 		sc := &recScenes{}
 		f.srv.SetScenes(sc)
 		ctx := context.Background()
-		f.srv.MatterApplySceneValues(ctx, map[uint32]uint64{onoff.AttrOnOff: 2}, 0) // not a boolean (:273)
-		f.srv.MatterApplySceneValues(ctx, map[uint32]uint64{}, 0)                   // no OnOff value
-		f.srv.MatterApplySceneValues(ctx, map[uint32]uint64{onoff.AttrOnOff: 0}, 0) // equals OnOff
+		f.srv.MatterApplySceneValues(ctx, map[datatype.AttributeID]uint64{onoff.AttrOnOff: 2}, 0) // not a boolean (:273)
+		f.srv.MatterApplySceneValues(ctx, map[datatype.AttributeID]uint64{}, 0)                   // no OnOff value
+		f.srv.MatterApplySceneValues(ctx, map[datatype.AttributeID]uint64{onoff.AttrOnOff: 0}, 0) // equals OnOff
 		f.want(lt{})
-		f.srv.MatterApplySceneValues(ctx, map[uint32]uint64{onoff.AttrOnOff: 1}, 0) // :277-281 at once
+		f.srv.MatterApplySceneValues(ctx, map[datatype.AttributeID]uint64{onoff.AttrOnOff: 1}, 0) // :277-281 at once
 		f.want(lt{OnOff: true, GSC: true})
 
-		f.srv.MatterApplySceneValues(ctx, map[uint32]uint64{onoff.AttrOnOff: 0}, 1500) // :283-288 delayed
+		f.srv.MatterApplySceneValues(ctx, map[datatype.AttributeID]uint64{onoff.AttrOnOff: 0}, 1500) // :283-288 delayed
 		f.clock.Advance(1400 * time.Millisecond)
 		f.want(lt{OnOff: true, GSC: true})
 		f.clock.Advance(100 * time.Millisecond) // :299-309
 		f.want(lt{GSC: true})
 
-		f.srv.MatterApplySceneValues(ctx, map[uint32]uint64{onoff.AttrOnOff: 1}, 1000)
+		f.srv.MatterApplySceneValues(ctx, map[datatype.AttributeID]uint64{onoff.AttrOnOff: 1}, 1000)
 		f.mustInvoke(onoff.CmdOn, nil) // OnOff changes: the pending value goes (:62)
 		f.mustInvoke(onoff.CmdOff, nil)
 		f.clock.Advance(2 * time.Second)
 		f.want(lt{GSC: true})
 
-		f.srv.MatterApplySceneValues(ctx, map[uint32]uint64{onoff.AttrOnOff: 1}, 200) // delayed on (:305-306)
+		f.srv.MatterApplySceneValues(ctx, map[datatype.AttributeID]uint64{onoff.AttrOnOff: 1}, 200) // delayed on (:305-306)
 		f.clock.Advance(200 * time.Millisecond)
 		f.want(lt{OnOff: true, GSC: true})
-		f.srv.MatterApplySceneValues(ctx, map[uint32]uint64{onoff.AttrOnOff: 0}, 0) // off at once (:281)
+		f.srv.MatterApplySceneValues(ctx, map[datatype.AttributeID]uint64{onoff.AttrOnOff: 0}, 0) // off at once (:281)
 		f.want(lt{GSC: true})
 		if want := slices.Repeat([]string{"invalidate"}, 6); !slices.Equal(sc.calls, want) {
 			t.Errorf("scenes calls %v, want %v", sc.calls, want)
@@ -233,7 +234,7 @@ func TestParityMatterJS_OnOffScenePaths(t *testing.T) {
 
 	t.Run("without a port", func(t *testing.T) {
 		t.Parallel()
-		f := newFixture(t, onoff.FeatureLT, map[uint32]any{onoff.AttrOnOff: true, onoff.AttrGlobalSceneControl: true})
+		f := newFixture(t, onoff.FeatureLT, map[datatype.AttributeID]any{onoff.AttrOnOff: true, onoff.AttrGlobalSceneControl: true})
 		if f.srv.MatterInvalidatesScenes() {
 			t.Fatal("a server without a scenes port claims the invalidation")
 		}

@@ -14,6 +14,7 @@ import (
 
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/cluster/wire"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/bridgeseam"
 	"thingfabric.dev/go-fabric/internal/clockvar"
@@ -117,9 +118,9 @@ type CommissioningWindow struct {
 	expiresAt      time.Time
 	discriminator  uint16
 	durationSec    uint16
-	adminFabric    uint8
+	adminFabric    datatype.FabricIndex
 	adminFabricSet bool
-	adminVendor    uint16
+	adminVendor    datatype.VendorID
 	adminVendorSet bool
 	// own marks a window the node opened itself ([CommissioningWindow.OpenOwnWindow])
 	// rather than an administrator. It is open (IsOpen) but reads as
@@ -977,7 +978,7 @@ type CommissioningWindowOpener struct {
 	window        *CommissioningWindow
 	discriminator uint16
 	passcode      uint32
-	vendorID      uint16
+	vendorID      datatype.VendorID
 	productID     uint16
 
 	// mu guards ephemeral.
@@ -987,7 +988,7 @@ type CommissioningWindowOpener struct {
 
 // NewCommissioningWindowOpener wires the opener against an existing
 // window controller and the bridge's setup-payload parameters.
-func NewCommissioningWindowOpener(w *CommissioningWindow, discriminator uint16, passcode uint32, vendorID, productID uint16) *CommissioningWindowOpener {
+func NewCommissioningWindowOpener(w *CommissioningWindow, discriminator uint16, passcode uint32, vendorID datatype.VendorID, productID uint16) *CommissioningWindowOpener {
 	return &CommissioningWindowOpener{
 		window:        w,
 		discriminator: discriminator,
@@ -1245,7 +1246,7 @@ func (w *CommissioningWindow) EndCommissioning() {
 // matter.js AdministratorCommissioningServer #fabricRemovedCallback, wired
 // to the admin fabric's deleting event when the window opens; the window
 // itself and AdminVendorId stay (TC-CADMIN-1.25 step 29).
-func (w *CommissioningWindow) FabricRemoved(fabricIndex uint8) {
+func (w *CommissioningWindow) FabricRemoved(fabricIndex datatype.FabricIndex) {
 	w.mu.Lock()
 	if !w.open || !w.adminFabricSet || w.adminFabric != fabricIndex {
 		w.mu.Unlock()

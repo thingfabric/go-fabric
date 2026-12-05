@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -46,7 +47,7 @@ func statusOf(err error) im.StatusCode {
 // server reported changed.
 type dirtyList struct {
 	mu  sync.Mutex
-	ids []uint32
+	ids []datatype.AttributeID
 }
 
 func watch(srv contract.AttributeChangeNotifier) *dirtyList {
@@ -62,7 +63,7 @@ func watch(srv contract.AttributeChangeNotifier) *dirtyList {
 func (d *dirtyList) has(id uint32) bool {
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	return slices.Contains(d.ids, id)
+	return slices.Contains(d.ids, datatype.AttributeID(id))
 }
 
 func (d *dirtyList) empty() bool {
@@ -79,8 +80,8 @@ func (d *dirtyList) clear() {
 
 // clusterAttributes is the cluster's own attributes of its AttributeList:
 // chip's IsAttributesListEqualTo adds the globals itself.
-func clusterAttributes(srv contract.ClusterAttributeLister) []uint32 {
-	var out []uint32
+func clusterAttributes(srv contract.ClusterAttributeLister) []datatype.AttributeID {
+	var out []datatype.AttributeID
 	for _, id := range srv.MatterAttributes() {
 		if id < 0xF000 {
 			out = append(out, id)

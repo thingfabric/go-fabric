@@ -15,29 +15,30 @@ package modeselect
 
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
 // Cluster identity.
 const (
-	ClusterID uint32 = 0x0050
-	Name             = "ModeSelect"
-	Revision  uint16 = 2
+	ClusterID datatype.ClusterID = 0x0050
+	Name                         = "ModeSelect"
+	Revision  uint16             = 2
 )
 
 // Attribute ids.
 const (
-	AttrDescription       uint32 = 0x0000 // string, M, R V, F
-	AttrStandardNamespace uint32 = 0x0001 // namespace, M, R V, X F
-	AttrSupportedModes    uint32 = 0x0002 // list[ModeOptionStruct], M, R V, F
-	AttrCurrentMode       uint32 = 0x0003 // uint8, M, R V, N
-	AttrStartUpMode       uint32 = 0x0004 // uint8, O, RW VO, X N
-	AttrOnMode            uint32 = 0x0005 // uint8, DEPONOFF, RW VO, X N
+	AttrDescription       datatype.AttributeID = 0x0000 // string, M, R V, F
+	AttrStandardNamespace datatype.AttributeID = 0x0001 // namespace, M, R V, X F
+	AttrSupportedModes    datatype.AttributeID = 0x0002 // list[ModeOptionStruct], M, R V, F
+	AttrCurrentMode       datatype.AttributeID = 0x0003 // uint8, M, R V, N
+	AttrStartUpMode       datatype.AttributeID = 0x0004 // uint8, O, RW VO, X N
+	AttrOnMode            datatype.AttributeID = 0x0005 // uint8, DEPONOFF, RW VO, X N
 )
 
 // Command ids.
 const (
-	CmdChangeToMode uint32 = 0x00 // request → status, M
+	CmdChangeToMode datatype.CommandID = 0x00 // request → status, M
 )
 
 // Feature is a ModeSelect FeatureMap bit.
@@ -98,14 +99,14 @@ var ModeOptionStructDef = &spec.Struct{Name: "ModeOptionStruct", Fields: []spec.
 
 // SemanticTagStruct is the SemanticTagStruct struct.
 type SemanticTagStruct struct {
-	MfgCode uint16 // 0: vendor-id, M, desc, F
-	Value   uint16 // 1: uint16, M, F
+	MfgCode datatype.VendorID // 0: vendor-id, M, desc, F
+	Value   uint16            // 1: uint16, M, F
 }
 
 // EncodeTLV implements spec.Encodable.
 func (v SemanticTagStruct) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 	enc.StartStruct(tag)
-	spec.PutUint[uint16](enc, tlv.ContextTag(0), v.MfgCode)
+	spec.PutUint[datatype.VendorID](enc, tlv.ContextTag(0), v.MfgCode)
 	spec.PutUint[uint16](enc, tlv.ContextTag(1), v.Value)
 	_ = enc.EndContainer()
 }
@@ -113,7 +114,7 @@ func (v SemanticTagStruct) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 // DecodeTLV decodes the structure n into v.
 func (v *SemanticTagStruct) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "SemanticTagStruct",
-		spec.Bind(0, "MfgCode", true, &v.MfgCode, spec.DecodeUint[uint16](16)),
+		spec.Bind(0, "MfgCode", true, &v.MfgCode, spec.DecodeUint[datatype.VendorID](16)),
 		spec.Bind(1, "Value", true, &v.Value, spec.DecodeUint[uint16](16)),
 	)
 }

@@ -17,6 +17,7 @@ import (
 	netcommdef "thingfabric.dev/go-fabric/cluster/spec/networkcommissioning"
 	tsdef "thingfabric.dev/go-fabric/cluster/spec/timesynchronization"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/internal/deviceseam"
 	"thingfabric.dev/go-fabric/schema"
@@ -45,7 +46,7 @@ var ErrReservedKey = errors.New("node: the endpoint's key is reserved")
 // tags each root feature its configuration selects and a declaration
 // names with its register row, which the reference policy refuses unless
 // [Config].Surface enables it.
-var aheadByCluster = map[uint32]surface.AheadSet{
+var aheadByCluster = map[datatype.ClusterID]surface.AheadSet{
 	tsdef.ClusterID:      mattercore.TimeSynchronizationAhead,
 	netcommdef.ClusterID: mattercore.NetworkCommissioningAhead,
 	gencommdef.ClusterID: mattercore.GeneralCommissioningAhead,
@@ -79,8 +80,8 @@ func AheadRows() []string {
 // ([Config].TimeSynchronization; none without it, no entry when it is
 // disabled) and NetworkCommissioning's network interface — Wi-Fi with
 // the Wi-Fi commissioning seam, Ethernet otherwise.
-func rootFeatures(cfg *Config) map[uint32]uint32 {
-	out := map[uint32]uint32{}
+func rootFeatures(cfg *Config) map[datatype.ClusterID]uint32 {
+	out := map[datatype.ClusterID]uint32{}
 	if !cfg.TimeSynchronization.Off {
 		var f uint32
 		if tc := cfg.TimeSynchronization.Config; tc != nil {
@@ -116,7 +117,7 @@ func rootCandidates(cfg *Config) []surface.Element {
 				continue
 			}
 			out = append(out, surface.Element{
-				Cluster: cid, Kind: surface.KindFeature, ID: bit,
+				Cluster: uint32(cid), Kind: surface.KindFeature, ID: bit,
 				Provenance: surface.ProvenanceHostDeclared, Reference: surface.Reference{Ahead: row},
 			})
 		}
@@ -159,7 +160,7 @@ func composeRoot(cfg *Config) ([]surface.Decision, []surface.Element, error) {
 		if keep[e] {
 			continue
 		}
-		switch e.Cluster {
+		switch datatype.ClusterID(e.Cluster) {
 		case tsdef.ClusterID:
 			ts := *cfg.TimeSynchronization.Config
 			ts.Features &^= tsdef.Feature(e.ID)
@@ -174,14 +175,14 @@ func composeRoot(cfg *Config) ([]surface.Decision, []surface.Element, error) {
 }
 
 // rootNodeType is the Matter RootNode device type (0x0016).
-const rootNodeType schema.DeviceTypeID = 0x0016
+const rootNodeType datatype.DeviceTypeID = 0x0016
 
 // rootClusterElement is the candidate of the root cluster id that
 // [Node.levelRootClusters] judges: mandatory when the RootNode device type
 // may mandate it at the pin, host-declared when the configuration adds
 // it (configured), a kit default otherwise.
-func rootClusterElement(id uint32, configured bool) surface.Element {
-	el := surface.Element{Cluster: id, Kind: surface.KindCluster, ID: id, Provenance: surface.ProvenanceKitDefault}
+func rootClusterElement(id datatype.ClusterID, configured bool) surface.Element {
+	el := surface.Element{Cluster: uint32(id), Kind: surface.KindCluster, ID: uint32(id), Provenance: surface.ProvenanceKitDefault}
 	switch {
 	case rootMandatory(id):
 		el.Provenance, el.Mandatory = surface.ProvenanceDeviceType, true
@@ -203,7 +204,7 @@ func rootClusterElement(id uint32, configured bool) surface.Element {
 // which the root's clusters are judged before. An element the pin may
 // mandate is never removed by an operator-side policy (ADR 0030
 // decision 3); the level keeps it.
-func rootMandatory(id uint32) bool {
+func rootMandatory(id datatype.ClusterID) bool {
 	r, ok := schema.DeviceTypeClusterRequirement(rootNodeType, id, schema.RequirementServerCluster)
 	return ok && mayBeMandatory(r.Conformance)
 }
@@ -245,7 +246,7 @@ func (n *Node) buildLevelledRoot(ctx context.Context, d rootDeps) error {
 // The root servers' own optional elements are not level-controlled
 // ([Node.Surface] records them, surface.Policies.ServerInternal).
 func (n *Node) levelRootClusters() error {
-	configured := map[uint32]bool{}
+	configured := map[datatype.ClusterID]bool{}
 	for _, s := range n.root.configured() {
 		configured[s.MatterClusterID()] = true
 	}
@@ -258,9 +259,9 @@ func (n *Node) levelRootClusters() error {
 	if err != nil {
 		return fmt.Errorf("node: the root endpoint: %w", err)
 	}
-	keep := map[uint32]bool{}
+	keep := map[datatype.ClusterID]bool{}
 	for _, e := range kept {
-		keep[e.ID] = true
+		keep[datatype.ClusterID(e.ID)] = true
 	}
 	servers := slices.DeleteFunc(slices.Clone(n.root.servers), func(s contract.ClusterServer) bool { return !keep[s.MatterClusterID()] })
 	if len(servers) != len(n.root.servers) {
@@ -485,7 +486,7 @@ func (n *Node) Surface() surface.Report {
 		agg := endpoint.SurfaceEndpoint(AggregatorSurfaceKey, n.aggServers)
 		if topo := n.br.Topology(); topo != nil {
 			if ep := topo.Aggregator(); ep != nil {
-				agg.Number = ep.ID
+				agg.Number = uint16(ep.ID)
 			}
 		}
 		entries = append(entries, entry{ep: agg, decisions: policies.ServerInternal(agg, nil)})
@@ -607,7 +608,7 @@ func plainSurface(key string, spec endpoint.Spec) surface.Endpoint {
 	ep := endpoint.SurfaceEndpoint(key, servers)
 	ep.DeviceTypes = nil
 	if spec.DeviceType != 0 {
-		id := schema.DeviceTypeID(spec.DeviceType)
+		id := spec.DeviceType
 		ep.DeviceTypes = []surface.DeviceTypeRef{{ID: uint32(id), Revision: deviceTypeRevision(id)}}
 	}
 	return ep

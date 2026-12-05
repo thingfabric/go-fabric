@@ -12,6 +12,7 @@ import (
 	wpdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportprovider"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -39,7 +40,7 @@ func TestProviderPortStatusError(t *testing.T) {
 			if got := specserver.StatusOf(err); got != tc.status {
 				t.Fatalf("SolicitOffer: %v, status %s, want %s", err, got, tc.status)
 			}
-			u, ep := wpdef.StreamUsageLiveView, uint16(1)
+			u, ep := wpdef.StreamUsageLiveView, datatype.EndpointNumber(1)
 			offer := wpdef.ProvideOfferRequest{WebRtcSessionId: spec.NullOf[uint16](), Sdp: "v=0", StreamUsage: &u, OriginatingEndpointId: &ep, VideoStreamId: nnull()}
 			_, err = p.MatterInvoke(ctx, wpdef.CmdProvideOffer, offer)
 			if got := specserver.StatusOf(err); got != tc.status {

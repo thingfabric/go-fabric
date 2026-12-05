@@ -13,20 +13,23 @@
 // bridge decodes the cluster's request payloads.
 package timeformatlocalization
 
-import "thingfabric.dev/go-fabric/cluster/spec"
+import (
+	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/datatype"
+)
 
 // Cluster identity.
 const (
-	ClusterID uint32 = 0x002C
-	Name             = "TimeFormatLocalization"
-	Revision  uint16 = 1
+	ClusterID datatype.ClusterID = 0x002C
+	Name                         = "TimeFormatLocalization"
+	Revision  uint16             = 1
 )
 
 // Attribute ids.
 const (
-	AttrHourFormat             uint32 = 0x0000 // HourFormatEnum, M, RW VM, N
-	AttrActiveCalendarType     uint32 = 0x0001 // CalendarTypeEnum, CALFMT, RW VM, N
-	AttrSupportedCalendarTypes uint32 = 0x0002 // list[CalendarTypeEnum], CALFMT, R V, F
+	AttrHourFormat             datatype.AttributeID = 0x0000 // HourFormatEnum, M, RW VM, N
+	AttrActiveCalendarType     datatype.AttributeID = 0x0001 // CalendarTypeEnum, CALFMT, RW VM, N
+	AttrSupportedCalendarTypes datatype.AttributeID = 0x0002 // list[CalendarTypeEnum], CALFMT, R V, F
 )
 
 // Feature is a TimeFormatLocalization FeatureMap bit.

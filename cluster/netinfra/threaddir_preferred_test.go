@@ -12,6 +12,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/netinfra"
 	tdir "thingfabric.dev/go-fabric/cluster/spec/threadnetworkdirectory"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -46,7 +47,7 @@ func TestThreadDirectoryPreferredRoundTrip(t *testing.T) {
 		t.Errorf("saved preferred %X (%v) after the host's clear, want null", id, ok)
 	}
 	mustT(t, again.SetPreferredExtendedPanID(exPanID2))
-	again.SetBeforeWrite(func(context.Context, uint32, any) error { return errors.New("no") })
+	again.SetBeforeWrite(func(context.Context, datatype.AttributeID, any) error { return errors.New("no") })
 	if err := again.MatterWrite(caseCtx(), tdir.AttrPreferredExtendedPanId, exPanID1); err == nil {
 		t.Error("the veto did not refuse the write")
 	}
@@ -55,12 +56,12 @@ func TestThreadDirectoryPreferredRoundTrip(t *testing.T) {
 	}
 
 	// A Set the server refuses in part saves nothing.
-	for _, other := range []map[uint32]any{
+	for _, other := range []map[datatype.AttributeID]any{
 		{tdir.AttrThreadNetworkTableSize: uint8(1)},
 		{tdir.AttrThreadNetworks: nil},
 		{0x00FF: uint8(1)}, // no attribute of the cluster
 	} {
-		values := map[uint32]any{tdir.AttrPreferredExtendedPanId: exPanID1}
+		values := map[datatype.AttributeID]any{tdir.AttrPreferredExtendedPanId: exPanID1}
 		for id, v := range other {
 			values[id] = v
 		}

@@ -99,8 +99,8 @@ func TestFleetWireShapes(t *testing.T) {
 			v := r.Value
 			switch {
 			case v.IsNull || v.Value == nil:
-				attrs, known := nullable[p.Cluster]
-				isNullable, listed := attrs[p.Attribute]
+				attrs, known := nullable[uint32(p.Cluster)]
+				isNullable, listed := attrs[uint32(p.Attribute)]
 				if known && listed && !isNullable {
 					findings = append(findings, where+": null, but the attribute is not nullable (parity/schema.json)")
 				}

@@ -30,6 +30,7 @@ import (
 	def "thingfabric.dev/go-fabric/cluster/spec/booleanstateconfiguration"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/changetx"
 	"thingfabric.dev/go-fabric/internal/specseam"
@@ -153,7 +154,7 @@ type Server struct {
 
 	// publishing, when set, runs as a publish of values begins: a test
 	// seam that holds one publish while another path stores and publishes.
-	publishing func(values map[uint32]any)
+	publishing func(values map[datatype.AttributeID]any)
 
 	// sinkSet, when set, runs once the Sink of a controller's
 	// CurrentSensitivityLevel write set the field, before the generated
@@ -179,7 +180,7 @@ type Server struct {
 
 	// mu guards active, current, enabled, endpoint, fault and suppressed.
 	mu         sync.Mutex
-	endpoint   uint16
+	endpoint   datatype.EndpointNumber
 	current    uint8
 	active     AlarmMode
 	suppressed AlarmMode
@@ -245,7 +246,7 @@ func New(cfg Config) (*Server, error) {
 		return nil, fmt.Errorf("%w: AlarmsSupported 0x%02X / AlarmsEnabled 0x%02X", ErrInvalidConfig, cfg.AlarmsSupported, cfg.AlarmsEnabled)
 	}
 
-	handlers := map[uint32]specserver.CommandHandler{
+	handlers := map[datatype.CommandID]specserver.CommandHandler{
 		def.CmdEnableDisableAlarm: s.enableDisableAlarm,
 		def.CmdSuppressAlarm:      s.suppressAlarm,
 	}
@@ -254,7 +255,7 @@ func New(cfg Config) (*Server, error) {
 		return nil, fmt.Errorf("boolcfg: %w", err)
 	}
 	s.srv, s.Elements, s.SelfHeld = srv, srv.Elements, specserver.NewSelfHeld(srv)
-	initial := s.served(map[uint32]any{
+	initial := s.served(map[datatype.AttributeID]any{
 		def.AttrCurrentSensitivityLevel:    s.current,
 		def.AttrSupportedSensitivityLevels: s.supported,
 		def.AttrDefaultSensitivityLevel:    defaultLevel,
@@ -271,8 +272,8 @@ func New(cfg Config) (*Server, error) {
 }
 
 // served keeps the values of the attributes the instance serves.
-func (s *Server) served(values map[uint32]any) map[uint32]any {
-	out := make(map[uint32]any, len(values))
+func (s *Server) served(values map[datatype.AttributeID]any) map[datatype.AttributeID]any {
+	out := make(map[datatype.AttributeID]any, len(values))
 	for id, v := range values {
 		if s.Serves(id) {
 			out[id] = v
@@ -293,7 +294,7 @@ func (s *Server) served(values map[uint32]any) map[uint32]any {
 // leaves the store at the fields (R2-C2-conc-1551). A value of values
 // that is not one of the fields is stored as given. tx is the host set
 // the store is a part of (internal/changetx), nil outside one.
-func (s *Server) publish(tx *changetx.Tx, origin contract.Origin, values map[uint32]any) {
+func (s *Server) publish(tx *changetx.Tx, origin contract.Origin, values map[datatype.AttributeID]any) {
 	if s.publishing != nil {
 		s.publishing(values)
 	}
@@ -313,8 +314,8 @@ func (s *Server) publish(tx *changetx.Tx, origin contract.Origin, values map[uin
 
 // fieldsLocked is values with every attribute the server keeps in a field
 // replaced by the field's value; the caller holds s.mu.
-func (s *Server) fieldsLocked(values map[uint32]any) map[uint32]any {
-	out := make(map[uint32]any, len(values))
+func (s *Server) fieldsLocked(values map[datatype.AttributeID]any) map[datatype.AttributeID]any {
+	out := make(map[datatype.AttributeID]any, len(values))
 	for id, v := range values {
 		switch id {
 		case def.AttrCurrentSensitivityLevel:
@@ -334,7 +335,7 @@ func (s *Server) fieldsLocked(values map[uint32]any) map[uint32]any {
 }
 
 // MatterDataVersion implements [contract.ClusterDataVersion].
-func (s *Server) MatterDataVersion() uint32 { return s.srv.MatterDataVersion() }
+func (s *Server) MatterDataVersion() datatype.DataVersion { return s.srv.MatterDataVersion() }
 
 // OnAttributeChange implements [contract.AttributeChangeNotifier].
 func (s *Server) OnAttributeChange(cb func(change contract.Change)) (unsubscribe func()) {
@@ -342,11 +343,11 @@ func (s *Server) OnAttributeChange(cb func(change contract.Change)) (unsubscribe
 }
 
 // MatterRead resolves an attribute.
-func (s *Server) MatterRead(attrID uint32) (any, bool) { return s.srv.MatterRead(attrID) }
+func (s *Server) MatterRead(attrID datatype.AttributeID) (any, bool) { return s.srv.MatterRead(attrID) }
 
 // MatterWrite applies a CurrentSensitivityLevel write, the one writable
 // attribute; the definition answers every other write.
-func (s *Server) MatterWrite(ctx context.Context, attrID uint32, value any) error {
+func (s *Server) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) error {
 	_, err := s.MatterWriteChanged(ctx, attrID, value)
 	return err
 }
@@ -360,10 +361,10 @@ func (s *Server) MatterWrite(ctx context.Context, attrID uint32, value any) erro
 // written one. After every accepted CurrentSensitivityLevel write, the
 // field is published again, so the store ends at the field as after every
 // publish (R3-conc-3203); the publish stores nothing when they agree.
-func (s *Server) MatterWriteChanged(ctx context.Context, attrID uint32, value any) (bool, error) {
+func (s *Server) MatterWriteChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
 	changed, err := s.srv.MatterWriteChanged(ctx, attrID, value)
 	if err == nil && attrID == def.AttrCurrentSensitivityLevel {
-		s.publish(nil, contract.OriginHostSet, map[uint32]any{def.AttrCurrentSensitivityLevel: nil})
+		s.publish(nil, contract.OriginHostSet, map[datatype.AttributeID]any{def.AttrCurrentSensitivityLevel: nil})
 	}
 	return changed, err
 }
@@ -372,7 +373,7 @@ func (s *Server) MatterWriteChanged(ctx context.Context, attrID uint32, value an
 // answers any other with UNSUPPORTED_COMMAND — SuppressAlarm without SPRS
 // and EnableDisableAlarm without VIS or AUD, as chip's AcceptedCommands
 // (.cpp:119-134) and SuppressAlarms (.cpp:405-407) answer them.
-func (s *Server) MatterInvoke(ctx context.Context, cmdID uint32, fields any) (any, error) {
+func (s *Server) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, fields any) (any, error) {
 	return specserver.InvokeHeld(ctx, &s.SelfHeld, cmdID, fields) // a host's handler first ([specserver.SelfHeld.Handle])
 }
 
@@ -383,7 +384,7 @@ func (s *Server) SetMatterEventEmitter(emitter contract.EventEmitter) {
 
 // SetEndpoint stamps the endpoint the events are addressed to; the bridge
 // calls it at reassembly.
-func (s *Server) SetEndpoint(endpoint uint16) {
+func (s *Server) SetEndpoint(endpoint datatype.EndpointNumber) {
 	s.mu.Lock()
 	s.endpoint = endpoint
 	s.mu.Unlock()
@@ -440,7 +441,7 @@ func (s *Server) hasAlarms() bool { return s.HasFeature("VIS") || s.HasFeature("
 type sensitivitySink struct{ s *Server }
 
 // MatterWriteAttribute implements [specserver.Sink].
-func (k sensitivitySink) MatterWriteAttribute(ctx context.Context, _ uint32, value any) error {
+func (k sensitivitySink) MatterWriteAttribute(ctx context.Context, _ datatype.AttributeID, value any) error {
 	level, _ := value.(uint8)
 	s := k.s
 	s.mu.Lock()
@@ -473,7 +474,7 @@ func (s *Server) SetCurrentSensitivityLevel(level uint8) error {
 		return fmt.Errorf("%w: CurrentSensitivityLevel %d ≥ %d", ErrInvalidConfig, level, s.supported)
 	}
 	notify := func() {
-		s.publish(nil, contract.OriginHostSet, map[uint32]any{def.AttrCurrentSensitivityLevel: level})
+		s.publish(nil, contract.OriginHostSet, map[datatype.AttributeID]any{def.AttrCurrentSensitivityLevel: level})
 	}
 	s.mu.Lock()
 	s.current = level
@@ -525,7 +526,7 @@ func (s *Server) enableDisableAlarm(ctx context.Context, fields any) (any, error
 		}
 		s.mu.Lock()
 		s.enabled = alarms
-		s.storeLocked(map[uint32]any{def.AttrAlarmsEnabled: alarms})
+		s.storeLocked(map[datatype.AttributeID]any{def.AttrAlarmsEnabled: alarms})
 		s.mu.Unlock()
 	}
 
@@ -544,7 +545,7 @@ func (s *Server) enableDisableAlarm(ctx context.Context, fields any) (any, error
 		s.mu.Lock()
 		next = s.active &^ disable
 		s.active = next
-		s.storeLocked(map[uint32]any{def.AttrAlarmsActive: next})
+		s.storeLocked(map[datatype.AttributeID]any{def.AttrAlarmsActive: next})
 		s.mu.Unlock()
 		event = true
 	}
@@ -558,7 +559,7 @@ func (s *Server) enableDisableAlarm(ctx context.Context, fields any) (any, error
 		s.mu.Lock()
 		next = s.suppressed &^ disable // re-read, as AlarmsActive
 		s.suppressed = next
-		s.storeLocked(map[uint32]any{def.AttrAlarmsSuppressed: next})
+		s.storeLocked(map[datatype.AttributeID]any{def.AttrAlarmsSuppressed: next})
 		s.mu.Unlock()
 		event = true
 	}
@@ -593,7 +594,7 @@ func (s *Server) suppressAlarm(ctx context.Context, fields any) (any, error) {
 		return nil, err
 	}
 	// Published once cmd is released, as EnableDisableAlarm's changes.
-	s.publish(nil, contract.OriginCommand, map[uint32]any{def.AttrAlarmsSuppressed: *next})
+	s.publish(nil, contract.OriginCommand, map[datatype.AttributeID]any{def.AttrAlarmsSuppressed: *next})
 	s.alarmsStateChanged()
 	return nil, nil
 }
@@ -624,7 +625,7 @@ func (s *Server) unlockCommand() []func() {
 
 // storeLocked hands the publish of what the command holding cmd stored
 // to later; the caller holds s.mu.
-func (s *Server) storeLocked(values map[uint32]any) {
+func (s *Server) storeLocked(values map[datatype.AttributeID]any) {
 	s.later = append(s.later, func() { s.publish(nil, contract.OriginCommand, values) })
 }
 
@@ -701,7 +702,7 @@ func (s *Server) SetAlarmsActive(alarms AlarmMode) error {
 	}
 	s.active = alarms
 	s.notifyUnlock(func() {
-		s.publish(nil, contract.OriginHostSet, map[uint32]any{def.AttrAlarmsActive: alarms})
+		s.publish(nil, contract.OriginHostSet, map[datatype.AttributeID]any{def.AttrAlarmsActive: alarms})
 		s.alarmsStateChanged()
 	})
 	return nil
@@ -727,7 +728,7 @@ func (s *Server) ClearAllAlarms() {
 	}
 	s.active, s.suppressed = 0, 0
 	s.notifyUnlock(func() {
-		s.publish(nil, contract.OriginHostSet, map[uint32]any{def.AttrAlarmsActive: AlarmMode(0), def.AttrAlarmsSuppressed: AlarmMode(0)})
+		s.publish(nil, contract.OriginHostSet, map[datatype.AttributeID]any{def.AttrAlarmsActive: AlarmMode(0), def.AttrAlarmsSuppressed: AlarmMode(0)})
 		s.alarmsStateChanged()
 	})
 }
@@ -749,7 +750,7 @@ func (s *Server) setSensorFault(tx *changetx.Tx, fault SensorFault) {
 		if s.Emits(def.EventSensorFault) {
 			_ = s.srv.EmitEvent(def.EventSensorFault, def.SensorFaultEvent{SensorFault: fault})
 		}
-		s.publish(tx, contract.OriginHostSet, map[uint32]any{def.AttrSensorFault: fault})
+		s.publish(tx, contract.OriginHostSet, map[datatype.AttributeID]any{def.AttrSensorFault: fault})
 	})
 }
 

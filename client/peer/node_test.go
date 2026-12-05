@@ -20,6 +20,7 @@ import (
 	"thingfabric.dev/go-fabric/client/handshake"
 	"thingfabric.dev/go-fabric/client/peer"
 	"thingfabric.dev/go-fabric/clock"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/mdns"
@@ -34,9 +35,9 @@ import (
 // §5), with their own copies of the DNS-SD helpers of helpers_test.go.
 
 const (
-	nodePasscode uint32 = 20202021
-	nodeFabricID uint64 = 0x0000_0000_0000_0F0B
-	testNode     uint64 = 0x1234
+	nodePasscode uint32            = 20202021
+	nodeFabricID datatype.FabricID = 0x0000_0000_0000_0F0B
+	testNode     datatype.NodeID   = 0x1234
 )
 
 var testAddr = handshake.PeerAddress{FabricIndex: 1, NodeID: testNode}

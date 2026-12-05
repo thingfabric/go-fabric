@@ -77,7 +77,7 @@ func newConnHarness(t *testing.T, cfg Config) *tcpHarness {
 	})
 	if err := st.ReplaceACL(context.Background(), fabric, []store.ACLEntry{{
 		FabricIndex: fabric, Privilege: store.PrivilegeAdminister, AuthMode: store.AuthModeCASE,
-		Subjects: []uint64{harnessControllerNodeID},
+		Subjects: []uint64{uint64(harnessControllerNodeID)},
 	}}); err != nil {
 		t.Fatalf("ReplaceACL: %v", err)
 	}

@@ -16,6 +16,7 @@ import (
 	"context"
 
 	"thingfabric.dev/go-fabric/clock"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 )
 
@@ -31,7 +32,7 @@ type Host interface {
 	Running() bool
 	// EndpointNumber is the endpoint number the node assembled the
 	// endpoint with key under; false before the endpoint is assembled.
-	EndpointNumber(key endpoint.SourceKey) (uint16, bool)
+	EndpointNumber(key endpoint.SourceKey) (datatype.EndpointNumber, bool)
 	// NotifyReachable tells the controllers that the endpoint with key
 	// became reachable or unreachable (the ReachableChanged event and the
 	// Reachable attribute); a no-op before the endpoint is assembled.

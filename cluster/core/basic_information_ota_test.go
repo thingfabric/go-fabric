@@ -10,6 +10,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -79,7 +80,7 @@ func TestSetSoftwareVersionReportsWhatChanged(t *testing.T) {
 		t.Fatal(err)
 	}
 	h := got()
-	if len(h) != 1 || !slices.Equal(h[0].Attributes, []uint32{0x0009, 0x000A}) || h[0].Origin != contract.OriginHostSet {
+	if len(h) != 1 || !slices.Equal(h[0].Attributes, []datatype.AttributeID{0x0009, 0x000A}) || h[0].Origin != contract.OriginHostSet {
 		t.Fatalf("reported %+v, want SoftwareVersion and SoftwareVersionString once, from the host", h)
 	}
 	if bi.MatterDataVersion() != before+1 {
@@ -95,7 +96,7 @@ func TestSetSoftwareVersionReportsWhatChanged(t *testing.T) {
 	if err := bi.SetSoftwareVersion(2, "2.0.1"); err != nil {
 		t.Fatal(err)
 	}
-	if last := got(); len(last) != 2 || !slices.Equal(last[1].Attributes, []uint32{0x000A}) {
+	if last := got(); len(last) != 2 || !slices.Equal(last[1].Attributes, []datatype.AttributeID{0x000A}) {
 		t.Errorf("a string-only change reported %+v, want SoftwareVersionString alone", last[1:])
 	}
 }

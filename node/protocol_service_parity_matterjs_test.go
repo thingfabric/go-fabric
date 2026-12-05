@@ -39,6 +39,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/controller/client"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/im"
@@ -136,7 +137,9 @@ func (r testResponse) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 	_ = enc.EndContainer()
 }
 
-func (testResponse) ResponseCommand() (cluster, command uint32) { return testClusterID, 1 }
+func (testResponse) ResponseCommand() (cluster datatype.ClusterID, command datatype.CommandID) {
+	return testClusterID, 1
+}
 
 var testClusterDef = &spec.Cluster{
 	ID: testClusterID, Name: "TestCluster", Revision: 1,
@@ -180,9 +183,9 @@ func init() { spec.Register(testClusterDef) }
 
 // testDevice is a commissioned pair whose bridged endpoint serves the
 // TestCluster with handler.
-func testDevice(t *testing.T, handler func(req testRequest) testResponse) (p *fabrictest.Pair, ep uint16) {
+func testDevice(t *testing.T, handler func(req testRequest) testResponse) (p *fabrictest.Pair, ep datatype.EndpointNumber) {
 	t.Helper()
-	srv, err := specserver.New(testClusterDef, specserver.Selection{}, specserver.Config{Handlers: map[uint32]specserver.CommandHandler{
+	srv, err := specserver.New(testClusterDef, specserver.Selection{}, specserver.Config{Handlers: map[datatype.CommandID]specserver.CommandHandler{
 		1: specserver.HandlerOf(func(_ context.Context, req testRequest) (testResponse, error) { return handler(req), nil }),
 	}})
 	if err != nil {
@@ -268,7 +271,7 @@ func TestProtocolServiceParityMatterJS(t *testing.T) {
 
 			p2 := secondFabric(t, site, p1)
 			f2 := fabricIndexOf(t, p2)
-			var seen []uint32
+			var seen []datatype.AttributeID
 			var fabricCount, fabricList int
 			err = site.Eventually(parityCtx(t), "the fabric reports", func() bool {
 				for {
@@ -327,8 +330,8 @@ func TestProtocolServiceParityMatterJS(t *testing.T) {
 		t.Run("indicates support only for implemented commands", func(t *testing.T) {
 			srv, err := specserver.New(ncdef.Definition, specserver.Selection{Features: uint32(ncdef.FeatureWiFiNetworkInterface)}, specserver.Config{
 				Unimplemented: true,
-				Initial:       map[uint32]any{ncdef.AttrMaxNetworks: uint8(4)},
-				Handlers: map[uint32]specserver.CommandHandler{
+				Initial:       map[datatype.AttributeID]any{ncdef.AttrMaxNetworks: uint8(4)},
+				Handlers: map[datatype.CommandID]specserver.CommandHandler{
 					ncdef.CmdScanNetworks: specserver.HandlerOf(func(context.Context, ncdef.ScanNetworksRequest) (ncdef.ScanNetworksResponse, error) {
 						return ncdef.ScanNetworksResponse{NetworkingStatus: ncdef.NetworkCommissioningStatusSuccess}, nil
 					}),
@@ -374,7 +377,7 @@ func TestProtocolServiceParityMatterJS(t *testing.T) {
 				var received *onoffdef.OffWithEffectRequest
 				srv, err := specserver.New(onoffdef.Definition, specserver.Selection{Features: uint32(onoffdef.FeatureLighting)}, specserver.Config{
 					Unimplemented: true,
-					Handlers: map[uint32]specserver.CommandHandler{
+					Handlers: map[datatype.CommandID]specserver.CommandHandler{
 						onoffdef.CmdOffWithEffect: specserver.HandlerOf(func(_ context.Context, req onoffdef.OffWithEffectRequest) (struct{}, error) {
 							received = &req
 							return struct{}{}, nil
@@ -418,7 +421,7 @@ func TestProtocolServiceParityMatterJS(t *testing.T) {
 				features := ccdef.FeatureHueSaturation | ccdef.FeatureEnhancedHue | ccdef.FeatureColorLoop
 				srv, err := specserver.New(ccdef.Definition, specserver.Selection{Features: uint32(features)}, specserver.Config{
 					Unimplemented: true,
-					Handlers: map[uint32]specserver.CommandHandler{
+					Handlers: map[datatype.CommandID]specserver.CommandHandler{
 						ccdef.CmdColorLoopSet: func(context.Context, any) (any, error) { ran.Store(true); return nil, nil },
 					},
 				})
@@ -465,7 +468,7 @@ func TestProtocolServiceParityMatterJS(t *testing.T) {
 					t.Helper()
 					return quietSite(t).CommissionedPair(fabrictest.PairOptions{})
 				}
-				invokeOnNode := func(t *testing.T, p *fabrictest.Pair, ep uint16, cluster, cmd uint32, fields spec.Encodable) (interaction.Result, error) {
+				invokeOnNode := func(t *testing.T, p *fabrictest.Pair, ep datatype.EndpointNumber, cluster datatype.ClusterID, cmd datatype.CommandID, fields spec.Encodable) (interaction.Result, error) {
 					t.Helper()
 					return fabrictest.Invoke(parityCtx(t), p, client.CommandAt(ep, cluster, cmd), fields)
 				}
@@ -508,7 +511,7 @@ func TestProtocolServiceParityMatterJS(t *testing.T) {
 
 				// identifyingPair is a pair whose bridged endpoint's source is
 				// the host's IdentifyHandler, recording each effect.
-				identifyingPair := func(t *testing.T) (*fabrictest.Pair, uint16, *effectSource) {
+				identifyingPair := func(t *testing.T) (*fabrictest.Pair, datatype.EndpointNumber, *effectSource) {
 					t.Helper()
 					src := &effectSource{}
 					p := quietSite(t).CommissionedPair(fabrictest.PairOptions{Device: fabrictest.Topology{

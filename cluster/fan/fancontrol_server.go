@@ -53,6 +53,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	clusterwire "thingfabric.dev/go-fabric/cluster/wire"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -63,9 +64,9 @@ const ClusterID = fandef.ClusterID
 // matter.js fan.element.ts, air-purifier.element.ts,
 // extractor-hood.element.ts).
 const (
-	DeviceTypeFan           uint16 = 0x002B
-	DeviceTypeAirPurifier   uint16 = 0x002D
-	DeviceTypeExtractorHood uint16 = 0x007A
+	DeviceTypeFan           datatype.DeviceTypeID = 0x002B
+	DeviceTypeAirPurifier   datatype.DeviceTypeID = 0x002D
+	DeviceTypeExtractorHood datatype.DeviceTypeID = 0x007A
 )
 
 // Attribute ids (fan-control.element.ts:32-67).
@@ -283,7 +284,7 @@ type Config struct {
 	// DeviceType, when set, is checked against the device type's own
 	// restrictions on the cluster: ExtractorHood excludes RCK, WND and
 	// DIR (extractor-hood.element.ts).
-	DeviceType uint16
+	DeviceType datatype.DeviceTypeID
 }
 
 // Configuration errors.
@@ -377,30 +378,36 @@ func (s *Server) tracker() *cluster.DataVersionTracker {
 func (s *Server) has(f Feature) bool { return s.cfg.Features&f != 0 }
 
 // MatterClusterID returns 0x0202.
-func (*Server) MatterClusterID() uint32 { return ClusterID }
+func (*Server) MatterClusterID() datatype.ClusterID { return ClusterID }
 
 // MatterDataVersion implements [contract.ClusterDataVersion].
-func (s *Server) MatterDataVersion() uint32 { return s.tracker().Current() }
+func (s *Server) MatterDataVersion() datatype.DataVersion { return s.tracker().Current() }
 
 // MatterAttributes implements [contract.ClusterAttributeLister]: the four
 // mandatory attributes and those of each advertised feature, in id order.
-func (s *Server) MatterAttributes() []uint32 { return s.inst.MatterAttributes() }
+func (s *Server) MatterAttributes() []datatype.AttributeID { return s.inst.MatterAttributes() }
 
 // MatterReportable lists the served attributes that move; the fixed ones
 // (FanModeSequence, SpeedMax, RockSupport, WindSupport — quality F) are
 // left out.
-func (s *Server) MatterReportable() []uint32 { return s.inst.MatterReportable() }
+func (s *Server) MatterReportable() []datatype.AttributeID { return s.inst.MatterReportable() }
 
 // MatterAcceptedCommands implements [contract.ClusterCommandLister].
-func (s *Server) MatterAcceptedCommands() []uint32 { return s.inst.MatterAcceptedCommands() }
+func (s *Server) MatterAcceptedCommands() []datatype.CommandID {
+	return s.inst.MatterAcceptedCommands()
+}
 
 // MatterGeneratedCommands implements [contract.ClusterCommandLister]; Step
 // answers with a status.
-func (s *Server) MatterGeneratedCommands() []uint32 { return s.inst.MatterGeneratedCommands() }
+func (s *Server) MatterGeneratedCommands() []datatype.CommandID {
+	return s.inst.MatterGeneratedCommands()
+}
 
 // MinWritePrivilege implements [contract.ClusterAttributeWritePrivilege]:
 // every writable attribute is "RW VO".
-func (s *Server) MinWritePrivilege(attrID uint32) uint8 { return s.inst.MinWritePrivilege(attrID) }
+func (s *Server) MinWritePrivilege(attrID datatype.AttributeID) uint8 {
+	return s.inst.MinWritePrivilege(attrID)
+}
 
 // MatterRead resolves an attribute. Host values are held to the
 // attribute constraints on the way out, so a device reporting 120 % or a
@@ -410,7 +417,7 @@ func (s *Server) MinWritePrivilege(attrID uint32) uint8 { return s.inst.MinWrite
 // does not admit (a value outside the enum, Auto without the Auto
 // feature) is logged and the last admitted one served instead — Off and
 // Forward before the host reported one (R2-P6-wire-1564).
-func (s *Server) MatterRead(attrID uint32) (any, bool) {
+func (s *Server) MatterRead(attrID datatype.AttributeID) (any, bool) {
 	if v, ok := s.inst.ReadGlobal(attrID); ok {
 		return v, true
 	}
@@ -452,7 +459,7 @@ func (*Server) logger() *slog.Logger { return slog.Default() }
 
 // admitted is the host's enum value v of attrID when the selection admits
 // it, remembered in last; the last admitted one otherwise, with a warning.
-func (s *Server) admitted(attrID uint32, v uint8, last *atomic.Uint32) uint8 {
+func (s *Server) admitted(attrID datatype.AttributeID, v uint8, last *atomic.Uint32) uint8 {
 	if _, err := s.inst.CheckValue(attrID, uint64(v), nil); err == nil {
 		last.Store(uint32(v))
 		return v
@@ -479,7 +486,7 @@ func nullableCapped(v *uint8, ceiling uint8) (any, bool) {
 // reaches no setter and leaves the DataVersion, as a null PercentSetting
 // or SpeedSetting does; any other value reaches the host's setter and
 // advances it once ([Server.MatterWriteChanged]).
-func (s *Server) MatterWrite(ctx context.Context, attrID uint32, value any) error {
+func (s *Server) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) error {
 	_, err := s.MatterWriteChanged(ctx, attrID, value)
 	return err
 }
@@ -499,7 +506,7 @@ func (s *Server) MatterWrite(ctx context.Context, attrID uint32, value any) erro
 // (packages/node/src/behavior/state/managed/Datasource.ts:1476-1492 at
 // db021da0, #noteIfChanged); its FanControlServer adds no behaviour to a
 // write (packages/node/src/behaviors/fan-control/FanControlServer.ts:13-19).
-func (s *Server) MatterWriteChanged(ctx context.Context, attrID uint32, value any) (bool, error) {
+func (s *Server) MatterWriteChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
 	changed, err := s.MatterWriteCommit(ctx, attrID, value)
 	return len(changed) > 0, err
 }
@@ -515,7 +522,7 @@ func (s *Server) MatterWriteChanged(ctx context.Context, attrID uint32, value an
 // :1456-1457, the list handed on at :1319, at db021da0); the sibling
 // movement itself is connectedhomeip's (percentSettings, speedSettings;
 // F-db021da0-57).
-func (s *Server) MatterWriteCommit(ctx context.Context, attrID uint32, value any) ([]uint32, error) {
+func (s *Server) MatterWriteCommit(ctx context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
 	before := s.src.FanState()
 	var (
 		set    settings
@@ -530,8 +537,8 @@ func (s *Server) MatterWriteCommit(ctx context.Context, attrID uint32, value any
 	if err != nil || !stored {
 		return nil, err
 	}
-	changed := []uint32{attrID}
-	name := func(id uint32, moved bool) {
+	changed := []datatype.AttributeID{attrID}
+	name := func(id datatype.AttributeID, moved bool) {
 		if moved && id != attrID {
 			changed = append(changed, id)
 		}
@@ -555,7 +562,7 @@ func (v *setting) equals(held *uint8) bool {
 // writeChecked applies a write the definition has checked; stored reports
 // whether it reached the host — a value equal to the held one does not —
 // and set what a PercentSetting or SpeedSetting write handed it.
-func (s *Server) writeChecked(ctx context.Context, attrID uint32, value any) (set settings, stored bool, err error) {
+func (s *Server) writeChecked(ctx context.Context, attrID datatype.AttributeID, value any) (set settings, stored bool, err error) {
 	v, err := s.inst.ValidateWrite(attrID, value, s.peer)
 	if err != nil {
 		return settings{}, false, err
@@ -615,7 +622,7 @@ func (s *Server) writeChecked(ctx context.Context, attrID uint32, value any) (se
 
 // peer resolves the one sibling a FanControl constraint names: SpeedMax,
 // for SpeedSetting's "max speedMax".
-func (s *Server) peer(uint32) (any, bool) { return s.cfg.SpeedMax, true }
+func (s *Server) peer(datatype.AttributeID) (any, bool) { return s.cfg.SpeedMax, true }
 
 // supports reports whether FanMode m is one the FanModeSequence offers:
 // Off and High always, Low "if and only if the FanModeSequence attribute
@@ -802,7 +809,7 @@ func (s *Server) writeWindSetting(ctx context.Context, wind WindBitmap, veto fun
 // the specification's own example gives (resource :219-224). Off is a
 // rung only with LowestOff; Wrap carries a step past either end round
 // to the other, and without it the step stops at the end.
-func (s *Server) MatterInvoke(ctx context.Context, cmdID uint32, fields any) (any, error) {
+func (s *Server) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, fields any) (any, error) {
 	if cmdID != CmdStep || !s.has(FeatureStep) {
 		return nil, im.UnsupportedCommandf("fan: unknown command 0x%02X", cmdID)
 	}
@@ -1002,7 +1009,7 @@ func fromStepRequest(v fandef.StepRequest) clusterwire.FanStepRequest {
 // through it — and FanModeSequence, SpeedMax, RockSupport and WindSupport
 // are fixed by the [Config]. Each refuses with [specserver.ErrNotHeld]; an
 // empty map changes nothing.
-func (s *Server) SetAttributes(values map[uint32]any) error {
+func (s *Server) SetAttributes(values map[datatype.AttributeID]any) error {
 	ids := slices.Sorted(maps.Keys(values))
 	for _, id := range ids {
 		if _, err := s.inst.CheckSet(id, values[id], s.peer); err != nil {
@@ -1019,13 +1026,13 @@ func (s *Server) SetAttributes(values map[uint32]any) error {
 // handling of Step — its checks, the [Stepper] and the default step
 // included; nil hands it back. Step is accepted with the Step feature
 // only; any other command is refused with [specserver.ErrNotAccepted].
-func (s *Server) Handle(cmdID uint32, fn specserver.CommandHandler) error {
+func (s *Server) Handle(cmdID datatype.CommandID, fn specserver.CommandHandler) error {
 	return s.host.Register(s.inst, cmdID, fn)
 }
 
 // EmitEvent implements [specserver.EventEmitting]. FanControl defines no event, so
 // every event is refused with [specserver.ErrNotEmitted].
-func (s *Server) EmitEvent(eventID uint32, data any) error {
+func (s *Server) EmitEvent(eventID datatype.EventID, data any) error {
 	return s.events.EmitEvent(s.inst, eventID, data)
 }
 
@@ -1036,7 +1043,7 @@ func (s *Server) SetMatterEventEmitter(emitter contract.EventEmitter) { s.events
 // controller's write after the definition's (and FanMode's) checks and
 // before it reaches the [source], with the value in its stored form
 // (a uint8, nil for null; FanMode as the resolved [FanMode]).
-func (s *Server) SetBeforeWrite(fn func(ctx context.Context, attrID uint32, value any) error) {
+func (s *Server) SetBeforeWrite(fn func(ctx context.Context, attrID datatype.AttributeID, value any) error) {
 	s.veto.Set(fn)
 }
 

@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/bdx/otaimage"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // DefaultDownloadTimeout bounds an image download — OTA_DOWNLOAD_TIMEOUT,
@@ -99,7 +100,7 @@ func (o *OTAVersions) log() *slog.Logger {
 // stored images: the production ledger, then the test-net ledger, the
 // highest version of the two. With target set only that version is
 // considered. A failed lookup is logged and finds nothing.
-func (o *OTAVersions) CheckForUpdate(ctx context.Context, vid, pid uint16, current uint32, target *uint32) (OTAUpdate, bool) {
+func (o *OTAVersions) CheckForUpdate(ctx context.Context, vid datatype.VendorID, pid uint16, current uint32, target *uint32) (OTAUpdate, bool) {
 	var found []OTAUpdate
 	for _, src := range []struct {
 		client *Client
@@ -147,7 +148,7 @@ const maxOTAVersionsPerCheck = 64
 // queryDCLForUpdate is #queryDclForUpdate (:182-281): the targeted version
 // alone, or the listed versions above current, highest first, until one
 // is applicable — at most maxOTAVersionsPerCheck of them.
-func (o *OTAVersions) queryDCLForUpdate(ctx context.Context, c *Client, source string, vid, pid uint16, current uint32, target *uint32) (SoftwareVersion, bool) {
+func (o *OTAVersions) queryDCLForUpdate(ctx context.Context, c *Client, source string, vid datatype.VendorID, pid uint16, current uint32, target *uint32) (SoftwareVersion, bool) {
 	attrs := []any{slog.String("source", source), slog.Int("vendor_id", int(vid)), slog.Int("product_id", int(pid)), slog.Uint64("current", uint64(current))}
 	if target != nil {
 		v, ok, err := o.CheckVersion(ctx, c, vid, pid, *target, current)
@@ -192,7 +193,7 @@ func (o *OTAVersions) queryDCLForUpdate(ctx context.Context, c *Client, source s
 
 // logLookupFailure is :273-280: NOT_FOUND is no update, anything else a
 // failed check.
-func (o *OTAVersions) logLookupFailure(err error, vid, pid uint16, attrs []any) {
+func (o *OTAVersions) logLookupFailure(err error, vid datatype.VendorID, pid uint16, attrs []any) {
 	if IsNotFound(err) {
 		o.log().Debug("dcl.ota.no_applicable_update", attrs...)
 		return
@@ -205,7 +206,7 @@ func (o *OTAVersions) logLookupFailure(err error, vid, pid uint16, attrs []any) 
 // whether it is applicable over current — #checkSpecificVersion
 // (:722-764). An applicable version carries the specification version of
 // its compliance record, else the version record's.
-func (o *OTAVersions) CheckVersion(ctx context.Context, c *Client, vid, pid uint16, version, current uint32) (SoftwareVersion, bool, error) {
+func (o *OTAVersions) CheckVersion(ctx context.Context, c *Client, vid datatype.VendorID, pid uint16, version, current uint32) (SoftwareVersion, bool, error) {
 	v, err := c.ModelVersion(ctx, vid, pid, version)
 	if err != nil {
 		return SoftwareVersion{}, false, err
@@ -236,7 +237,7 @@ func (o *OTAVersions) CheckVersion(ctx context.Context, c *Client, vid, pid uint
 // (#specificationVersionOf) with DclClient.fetchComplianceInfo
 // (packages/protocol/src/dcl/DclClient.ts:229-257): the record must answer
 // that vid, pid, version and certification type in schema version 0 or 1.
-func (o *OTAVersions) specificationVersionOf(ctx context.Context, c *Client, vid, pid uint16, version uint32) uint32 {
+func (o *OTAVersions) specificationVersionOf(ctx context.Context, c *Client, vid datatype.VendorID, pid uint16, version uint32) uint32 {
 	info, err := c.ComplianceInfo(ctx, vid, pid, version, "matter")
 	if err == nil {
 		return info.SpecificationVersion
@@ -470,7 +471,7 @@ var errNoClient = errors.New("dcl: no client")
 // Lookup returns the production ledger's record of one software version —
 // "is this version in the ledger, with which checksum": false when the
 // ledger has none (NOT_FOUND, or an answer for another version).
-func (o *OTAVersions) Lookup(ctx context.Context, vid, pid uint16, version uint32) (SoftwareVersion, bool, error) {
+func (o *OTAVersions) Lookup(ctx context.Context, vid datatype.VendorID, pid uint16, version uint32) (SoftwareVersion, bool, error) {
 	if o.Client == nil {
 		return SoftwareVersion{}, false, errNoClient
 	}

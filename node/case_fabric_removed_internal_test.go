@@ -14,6 +14,7 @@ import (
 	"sync"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/secure/operational"
 	"thingfabric.dev/go-fabric/secure/sigma"
 )
@@ -40,19 +41,19 @@ func (v rawKeyVerifier) subject(noc []byte) ([2]uint64, error) {
 	return s, nil
 }
 
-func (v rawKeyVerifier) PeerNodeIDFromNOC(noc []byte) (uint64, error) {
+func (v rawKeyVerifier) PeerNodeIDFromNOC(noc []byte) (datatype.NodeID, error) {
 	s, err := v.subject(noc)
-	return s[0], err
+	return datatype.NodeID(s[0]), err
 }
 
-func (v rawKeyVerifier) PeerFabricIDFromNOC(noc []byte) (uint64, error) {
+func (v rawKeyVerifier) PeerFabricIDFromNOC(noc []byte) (datatype.FabricID, error) {
 	s, err := v.subject(noc)
-	return s[1], err
+	return datatype.FabricID(s[1]), err
 }
 
 // rawKeyIdentity returns an identity on fabricID whose NOC is its raw
 // public key, registered with v.
-func rawKeyIdentity(t *testing.T, v rawKeyVerifier, nodeID, fabricID uint64, fabricIndex uint8, ipk [16]byte) *sigma.Identity {
+func rawKeyIdentity(t *testing.T, v rawKeyVerifier, nodeID datatype.NodeID, fabricID datatype.FabricID, fabricIndex datatype.FabricIndex, ipk [16]byte) *sigma.Identity {
 	t.Helper()
 	priv, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	if err != nil {
@@ -64,7 +65,7 @@ func rawKeyIdentity(t *testing.T, v rawKeyVerifier, nodeID, fabricID uint64, fab
 	}
 	noc := pub.Bytes()
 	v.mu.Lock()
-	v.subjects[string(noc)] = [2]uint64{nodeID, fabricID}
+	v.subjects[string(noc)] = [2]uint64{uint64(nodeID), uint64(fabricID)}
 	v.mu.Unlock()
 	return &sigma.Identity{NOC: noc, PrivateKey: priv, NodeID: nodeID, FabricID: fabricID, FabricIndex: fabricIndex, IPK: ipk}
 }

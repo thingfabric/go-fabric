@@ -11,6 +11,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/cluster/specserver"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -112,7 +113,7 @@ func TestBinding_InvokeReturnsError(t *testing.T) {
 	b := sourcedBinding()
 	ctx := context.Background()
 	for _, cmdID := range []uint32{0x00, 0x01} {
-		_, err := b.MatterInvoke(ctx, cmdID, nil)
+		_, err := b.MatterInvoke(ctx, datatype.CommandID(cmdID), nil)
 		if specserver.StatusOf(err) != im.StatusUnsupportedCommand {
 			t.Errorf("MatterInvoke(0x%02X): status %v (%v), want %v", cmdID, specserver.StatusOf(err), err, im.StatusUnsupportedCommand)
 		}
@@ -131,7 +132,7 @@ func TestBinding_ConcurrentReadWrite(t *testing.T) {
 	for i := range goroutines {
 		go func(i int) {
 			defer wg.Done()
-			targets := []core.TargetStruct{{Node: uint64(i), FabricIndex: 1}} //nolint:gosec // G115: i is a small goroutine index bounded by test parallelism count
+			targets := []core.TargetStruct{{Node: datatype.NodeID(i), FabricIndex: 1}} //nolint:gosec // G115: i is a small goroutine index bounded by test parallelism count
 			_ = b.MatterWrite(ctx, 0x0000, targets)
 		}(i)
 		go func() {
@@ -149,7 +150,7 @@ func TestBinding_MatterReportable(t *testing.T) {
 	// Binding (0x0000) must be listed per Matter §9.6.
 	have := make(map[uint32]bool)
 	for _, a := range list {
-		have[a] = true
+		have[uint32(a)] = true
 	}
 	if !have[0x0000] {
 		t.Errorf("MatterReportable() missing Binding attr (0x0000); list = %v", list)
@@ -165,7 +166,7 @@ func TestBinding_MatterAttributes(t *testing.T) {
 	}
 	have := make(map[uint32]bool)
 	for _, a := range list {
-		have[a] = true
+		have[uint32(a)] = true
 	}
 	if !have[0x0000] {
 		t.Errorf("MatterAttributes() missing Binding attr (0x0000); list = %v", list)

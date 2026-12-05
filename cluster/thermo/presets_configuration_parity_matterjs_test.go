@@ -28,6 +28,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	tdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
 	"thingfabric.dev/go-fabric/cluster/thermo"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/node"
@@ -82,14 +83,14 @@ func TestParityMatterJS_PresetsConfigurationTest(t *testing.T) {
 		// The same write inside an atomic write is accepted, so the refusal
 		// above is the atomicity rule rather than the endpoint failing to
 		// serve the attribute at all.
-		if _, err := p.atomicRequest(ctx, p.pair, beginWrite, []uint32{presetsAttribute}, timeoutMs(5000)); err != nil {
+		if _, err := p.atomicRequest(ctx, p.pair, beginWrite, []datatype.AttributeID{presetsAttribute}, timeoutMs(5000)); err != nil {
 			t.Fatal(err)
 		}
 		statuses, err = p.writePresets(ctx, p.pair, []thermo.Preset{newPreset()})
 		if err != nil || statuses.Err() != nil {
 			t.Fatalf("write inside the atomic write: %+v, %v", statuses, err)
 		}
-		if _, err := p.atomicRequest(ctx, p.pair, commitWrite, []uint32{presetsAttribute}, nil); err != nil {
+		if _, err := p.atomicRequest(ctx, p.pair, commitWrite, []datatype.AttributeID{presetsAttribute}, nil); err != nil {
 			t.Fatal(err)
 		}
 		got := servedPresets(t, p.srv)

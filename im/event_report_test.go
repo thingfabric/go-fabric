@@ -6,6 +6,7 @@ package im
 import (
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -733,7 +734,7 @@ func TestBuildEventReports_MultiPathOutputIsGloballyAscending(t *testing.T) {
 	for _, ep := range []uint16{1, 2, 1, 2} {
 		log.Append(EventRecord{
 			Priority: EventPriorityInfo,
-			Endpoint: ep,
+			Endpoint: datatype.EndpointNumber(ep),
 			Cluster:  0x003B,
 			EventID:  0x01,
 			Payload:  uint8(1),
@@ -752,7 +753,7 @@ func TestBuildEventReports_MultiPathOutputIsGloballyAscending(t *testing.T) {
 		if got[i-1].Number >= got[i].Number {
 			nums := make([]uint64, len(got))
 			for j, rep := range got {
-				nums[j] = rep.Number
+				nums[j] = uint64(rep.Number)
 			}
 			t.Fatalf("EventNumbers not ascending across paths: %v", nums)
 		}

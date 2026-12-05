@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/store"
@@ -23,12 +24,21 @@ type statefulServer struct {
 	cbs []func(contract.Change)
 }
 
-func (*statefulServer) MatterClusterID() uint32 { return 0xFFF1_FC01 }
+func (*statefulServer) MatterClusterID() datatype.ClusterID { return 0xFFF1_FC01 }
 
-func (*statefulServer) MatterRead(attrID uint32) (any, bool)                   { return uint8(attrID), attrID < 3 }
-func (*statefulServer) MatterWrite(context.Context, uint32, any) error         { return nil }
-func (*statefulServer) MatterInvoke(context.Context, uint32, any) (any, error) { return nil, nil }
-func (*statefulServer) MatterReportable() []uint32                             { return []uint32{0, 1, 2} }
+func (*statefulServer) MatterRead(attrID datatype.AttributeID) (any, bool) {
+	return uint8(attrID), attrID < 3
+}
+
+func (*statefulServer) MatterWrite(context.Context, datatype.AttributeID, any) error { return nil }
+
+func (*statefulServer) MatterInvoke(context.Context, datatype.CommandID, any) (any, error) {
+	return nil, nil
+}
+
+func (*statefulServer) MatterReportable() []datatype.AttributeID {
+	return []datatype.AttributeID{0, 1, 2}
+}
 
 func (s *statefulServer) OnAttributeChange(cb func(contract.Change)) func() {
 	s.mu.Lock()
@@ -37,7 +47,7 @@ func (s *statefulServer) OnAttributeChange(cb func(contract.Change)) func() {
 	return func() {}
 }
 
-func (s *statefulServer) fire(attrs ...uint32) {
+func (s *statefulServer) fire(attrs ...datatype.AttributeID) {
 	s.mu.Lock()
 	cbs := slices.Clone(s.cbs)
 	s.mu.Unlock()
@@ -62,12 +72,12 @@ func TestAttributeChangeNotifierMarksOnlyTheNamedAttributes(t *testing.T) {
 		mgr := newSpiedManager(subscription.Config{}, spy.report, nil)
 		if _, err := mgr.Subscribe(subscription.SubscribeArgs{
 			FabricIndex: h.fabric, PeerNodeID: harnessControllerNodeID, SessionID: 1, MaxIntervalCeiling: 60,
-			AttributePaths: []im.ConcreteAttributePath{{HasEndpoint: true, HasCluster: true, Endpoint: ep, Cluster: srv.MatterClusterID()}},
+			AttributePaths: []im.ConcreteAttributePath{{HasEndpoint: true, HasCluster: true, Endpoint: datatype.EndpointNumber(ep), Cluster: srv.MatterClusterID()}},
 		}); err != nil {
 			t.Fatal(err)
 		}
 		attachSpied(h.bridge, mgr)
-		endpoint := h.bridge.Topology().FindByID(ep)
+		endpoint := h.bridge.Topology().FindByID(datatype.EndpointNumber(ep))
 		before := endpoint.ClusterDataVersion(srv.MatterClusterID())
 
 		srv.fire()
@@ -85,7 +95,7 @@ func TestAttributeChangeNotifierMarksOnlyTheNamedAttributes(t *testing.T) {
 		for _, call := range spy.calls {
 			for _, p := range call {
 				if p.Cluster == srv.MatterClusterID() {
-					dirty = append(dirty, p.Attribute)
+					dirty = append(dirty, uint32(p.Attribute))
 				}
 			}
 		}
@@ -105,7 +115,7 @@ func TestAttributeChangeNotifierOnRootIsReported(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		srv := &statefulServer{}
-		h := newSecureHarnessWith(t, func(*store.Store, uint8) (Snapshotter, []contract.ClusterServer) {
+		h := newSecureHarnessWith(t, func(*store.Store, datatype.FabricIndex) (Snapshotter, []contract.ClusterServer) {
 			return nil, []contract.ClusterServer{srv}
 		})
 		spy := &reachAttrReporterSpy{}

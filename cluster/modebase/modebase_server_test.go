@@ -21,6 +21,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec/rvcrunmode"
 	"thingfabric.dev/go-fabric/cluster/spec/waterheatermode"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 
 	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/modebase"
@@ -54,7 +55,9 @@ func tags(values ...uint16) []modebase.ModeTag {
 	return out
 }
 
-func mfg(code, value uint16) modebase.ModeTag { return modebase.ModeTag{MfgCode: &code, Value: value} }
+func mfg(code datatype.VendorID, value uint16) modebase.ModeTag {
+	return modebase.ModeTag{MfgCode: &code, Value: value}
+}
 
 var runModes = []modebase.ModeOption{
 	{Label: "Idle", Mode: 0, Tags: tags(modebase.RvcRunTagIdle)},
@@ -157,16 +160,16 @@ func TestReadsAndLists(t *testing.T) {
 		modes []modebase.ModeOption
 		id    uint32
 	}{
-		{modebase.NewLaundryWasherMode, laundryModes, modebase.ClusterIDLaundryWasherMode},
-		{modebase.NewDishwasherMode, dishModes, modebase.ClusterIDDishwasherMode},
-		{modebase.NewRvcRunMode, runModes, modebase.ClusterIDRvcRunMode},
-		{modebase.NewRvcCleanMode, cleanModes, modebase.ClusterIDRvcCleanMode},
+		{modebase.NewLaundryWasherMode, laundryModes, uint32(modebase.ClusterIDLaundryWasherMode)},
+		{modebase.NewDishwasherMode, dishModes, uint32(modebase.ClusterIDDishwasherMode)},
+		{modebase.NewRvcRunMode, runModes, uint32(modebase.ClusterIDRvcRunMode)},
+		{modebase.NewRvcCleanMode, cleanModes, uint32(modebase.ClusterIDRvcCleanMode)},
 	} {
 		srv, err := tc.build(modebase.Config{Changer: &changer{}, SupportedModes: tc.modes, CurrentMode: tc.modes[1].Mode})
 		if err != nil {
 			t.Fatal(err)
 		}
-		if srv.MatterClusterID() != tc.id || srv.Revision() == 0 {
+		if srv.MatterClusterID() != datatype.ClusterID(tc.id) || srv.Revision() == 0 {
 			t.Errorf("0x%04X: id / revision", tc.id)
 		}
 		if rev, _ := srv.MatterRead(cluster.AttrGlobalClusterRevision); rev != srv.Revision() {
@@ -183,13 +186,13 @@ func TestReadsAndLists(t *testing.T) {
 		if len(list) != len(tc.modes) || list[0].Label != tc.modes[0].Label || list[0].ModeTags[0].Value != tc.modes[0].Tags[0].Value {
 			t.Errorf("0x%04X SupportedModes %+v", tc.id, list)
 		}
-		if !slices.Equal(srv.MatterAttributes(), []uint32{0, 1}) || !slices.Equal(srv.MatterReportable(), []uint32{1}) ||
-			!slices.Equal(srv.MatterAcceptedCommands(), []uint32{0}) || !slices.Equal(srv.MatterGeneratedCommands(), []uint32{1}) ||
+		if !slices.Equal(srv.MatterAttributes(), []datatype.AttributeID{0, 1}) || !slices.Equal(srv.MatterReportable(), []datatype.AttributeID{1}) ||
+			!slices.Equal(srv.MatterAcceptedCommands(), []datatype.CommandID{0}) || !slices.Equal(srv.MatterGeneratedCommands(), []datatype.CommandID{1}) ||
 			len(srv.MatterEvents()) != 0 {
 			t.Errorf("0x%04X lists", tc.id)
 		}
 		for _, attr := range []uint32{0x0002, 0x0003} { // StartUpMode, OnMode: "X"
-			if _, ok := srv.MatterRead(attr); ok {
+			if _, ok := srv.MatterRead(datatype.AttributeID(attr)); ok {
 				t.Errorf("0x%04X serves attribute 0x%04X", tc.id, attr)
 			}
 		}
@@ -209,7 +212,7 @@ func TestChangeToModeFollowsModeUtils(t *testing.T) {
 	t.Parallel()
 	c := &changer{}
 	srv := newRun(t, c)
-	var notes [][]uint32
+	var notes [][]datatype.AttributeID
 	srv.OnAttributeChange(func(change contract.Change) { ids := change.Attributes; notes = append(notes, ids) })
 
 	// The current mode: Success, the device is not asked.
@@ -224,7 +227,7 @@ func TestChangeToModeFollowsModeUtils(t *testing.T) {
 	if r := change(t, srv, 1); r.Status != 0 || current(srv) != 1 {
 		t.Errorf("accepted change: %+v, current %d", r, current(srv))
 	}
-	if len(notes) != 1 || !slices.Equal(notes[0], []uint32{modebase.AttrCurrentMode}) {
+	if len(notes) != 1 || !slices.Equal(notes[0], []datatype.AttributeID{modebase.AttrCurrentMode}) {
 		t.Errorf("notifications %v", notes)
 	}
 	// The device refuses with a derivation status and text; nothing moves.

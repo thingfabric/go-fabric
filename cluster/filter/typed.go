@@ -13,6 +13,7 @@ import (
 	carbon "thingfabric.dev/go-fabric/cluster/spec/activatedcarbonfiltermonitoring"
 	hepa "thingfabric.dev/go-fabric/cluster/spec/hepafiltermonitoring"
 	"thingfabric.dev/go-fabric/cluster/specserver"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // The typed server's optional interfaces: Handle, Emit and SetBeforeWrite
@@ -32,7 +33,7 @@ var (
 // [specserver.ErrInvalidValue]), stored and reported; no LastChangedTimeWriter is
 // called. DegradationDirection and ReplacementProductList are the
 // configuration's: a different value is refused ([specserver.ErrNotHeld]).
-func (s *Server) SetAttributes(values map[uint32]any) error {
+func (s *Server) SetAttributes(values map[datatype.AttributeID]any) error {
 	for _, id := range slices.Sorted(maps.Keys(values)) {
 		v, err := s.CheckSet(id, values[id], nil)
 		if err != nil {

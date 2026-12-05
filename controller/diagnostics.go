@@ -21,6 +21,7 @@ import (
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/controller/client"
 	"thingfabric.dev/go-fabric/controller/softwareupdate"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/diag"
 	"thingfabric.dev/go-fabric/diagevent"
 	"thingfabric.dev/go-fabric/mdns"
@@ -213,7 +214,7 @@ func printable(s string) string {
 
 // nodeHex is a node id as the trace writes it: 16 upper-case hex digits,
 // the operational instance name's form.
-func nodeHex(id uint64) string { return fmt.Sprintf("%016X", id) }
+func nodeHex(id datatype.NodeID) string { return fmt.Sprintf("%016X", id) }
 
 // pairTrace is one Pair's state in the trace: the step that failed
 // last, which names the pairing's failure.

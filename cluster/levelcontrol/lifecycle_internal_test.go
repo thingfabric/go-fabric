@@ -16,6 +16,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	lvldef "thingfabric.dev/go-fabric/cluster/spec/levelcontrol"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -198,7 +199,7 @@ func TestSetAttributesAllOrNothingOverAPort(t *testing.T) {
 	s := NewServer(Config{Source: port})
 	var reports atomic.Int32
 	s.OnAttributeChange(func(contract.Change) { reports.Add(1) })
-	err := s.SetAttributes(map[uint32]any{AttrOptions: OptionExecuteIfOff, AttrOnLevel: uint8(5)})
+	err := s.SetAttributes(map[datatype.AttributeID]any{AttrOptions: OptionExecuteIfOff, AttrOnLevel: uint8(5)})
 	if err == nil {
 		t.Fatal("the refused set succeeded")
 	}

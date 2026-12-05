@@ -7,10 +7,12 @@
 
 package schema
 
+import "thingfabric.dev/go-fabric/datatype"
+
 // largeMessageCommands lists every request command whose effective quality
 // in parity/schema.json carries the Large Message quality ("L"): its
 // invoke needs a transport that carries large messages (TCP).
-var largeMessageCommands = map[uint32]map[uint32]struct{}{
+var largeMessageCommands = map[datatype.ClusterID]map[datatype.CommandID]struct{}{
 	0x0095: { // CommodityPrice
 		0x02: {}, // GetDetailedForecastRequest
 	},

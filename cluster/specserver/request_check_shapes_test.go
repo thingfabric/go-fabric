@@ -12,6 +12,7 @@ import (
 	bsdef "thingfabric.dev/go-fabric/cluster/spec/booleanstate"
 	"thingfabric.dev/go-fabric/cluster/spec/powersource"
 	"thingfabric.dev/go-fabric/cluster/specserver"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -45,7 +46,7 @@ func TestCheckRequestShapes(t *testing.T) {
 		}},
 	}
 	calls := 0
-	srv, err := specserver.New(def, specserver.Selection{}, specserver.Config{Handlers: map[uint32]specserver.CommandHandler{0: noop}})
+	srv, err := specserver.New(def, specserver.Selection{}, specserver.Config{Handlers: map[datatype.CommandID]specserver.CommandHandler{0: noop}})
 	if err != nil {
 		t.Fatal(err)
 	}

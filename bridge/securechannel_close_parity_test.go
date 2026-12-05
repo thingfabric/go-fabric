@@ -30,6 +30,7 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/diagevent"
 	"thingfabric.dev/go-fabric/internal/memnet"
 	"thingfabric.dev/go-fabric/mdns"
@@ -45,7 +46,7 @@ type fakeSessionRegistry struct {
 	mu           sync.Mutex
 	closed       []uint16
 	notifier     func(sessionID uint16, sess *channel.Session)
-	reannounce   func(fabricIndex uint8)
+	reannounce   func(fabricIndex datatype.FabricIndex)
 	closeAll     func(deadline time.Time) int // optional override
 	closeAllRuns int
 	// closedSig, when set before the registry is in use, receives every
@@ -84,7 +85,7 @@ func (f *fakeSessionRegistry) SetGracefulCloseNotifier(fn func(sessionID uint16,
 	f.mu.Unlock()
 }
 
-func (f *fakeSessionRegistry) SetReannounceTrigger(fn func(fabricIndex uint8)) {
+func (f *fakeSessionRegistry) SetReannounceTrigger(fn func(fabricIndex datatype.FabricIndex)) {
 	f.mu.Lock()
 	f.reannounce = fn
 	f.mu.Unlock()
@@ -337,9 +338,9 @@ func TestStop_DrainsSessionsGracefully(t *testing.T) {
 		b.AttachSessionRegistry(opMgr)
 
 		const (
-			localNodeID   uint64 = 0xB0B
-			peerNodeID    uint64 = 0xA11
-			peerSessionID uint16 = 0x4321
+			localNodeID   datatype.NodeID = 0xB0B
+			peerNodeID    datatype.NodeID = 0xA11
+			peerSessionID uint16          = 0x4321
 		)
 		secret := []byte("stop-drain-shared-secret")
 		entry, err := opMgr.OpenFromPase(localNodeID, peerNodeID, peerSessionID, secret)

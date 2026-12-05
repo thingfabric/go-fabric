@@ -17,6 +17,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	tcmdef "thingfabric.dev/go-fabric/cluster/spec/tlscertificatemanagement"
 	"thingfabric.dev/go-fabric/cluster/tls"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 func FuzzCertificateUpserts(f *testing.F) {
@@ -55,7 +56,7 @@ func FuzzCertificateUpserts(f *testing.F) {
 		}
 		for len(ops) > 0 {
 			fabric := next()%3 + 1
-			ctx := peer(fabric)
+			ctx := peer(datatype.FabricIndex(fabric))
 			switch next() % 5 {
 			case 0: // RootUpsertDoesNotCrash
 				_, _ = c.MatterInvoke(ctx, tcmdef.CmdProvisionRootCertificate, tcmdef.ProvisionRootCertificateRequest{Certificate: blob(), Caid: id()})
@@ -89,9 +90,9 @@ func checkTables(t *testing.T, c *tls.CertificateManagement) {
 			t.Fatalf("root table %+v", roots)
 		}
 		seen[r.Caid] = true
-		per[r.FabricIndex]++
-		if per[r.FabricIndex] > 5 {
-			t.Fatalf("fabric %d holds %d root certificates", r.FabricIndex, per[r.FabricIndex])
+		per[uint8(r.FabricIndex)]++
+		if per[uint8(r.FabricIndex)] > 5 {
+			t.Fatalf("fabric %d holds %d root certificates", r.FabricIndex, per[uint8(r.FabricIndex)])
 		}
 	}
 	clients := readAs[[]tcmdef.TLSClientCertificateDetailStruct](t, c.MatterRead, tcmdef.AttrProvisionedClientCertificates)
@@ -101,9 +102,9 @@ func checkTables(t *testing.T, c *tls.CertificateManagement) {
 			t.Fatalf("client table %+v", clients)
 		}
 		seen[cl.Ccdid] = true
-		per[cl.FabricIndex]++
-		if per[cl.FabricIndex] > 5 {
-			t.Fatalf("fabric %d holds %d client certificates", cl.FabricIndex, per[cl.FabricIndex])
+		per[uint8(cl.FabricIndex)]++
+		if per[uint8(cl.FabricIndex)] > 5 {
+			t.Fatalf("fabric %d holds %d client certificates", cl.FabricIndex, per[uint8(cl.FabricIndex)])
 		}
 	}
 }

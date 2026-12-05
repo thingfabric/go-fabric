@@ -18,13 +18,14 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec/rvccleanmode"
 	"thingfabric.dev/go-fabric/cluster/spec/rvcrunmode"
 	"thingfabric.dev/go-fabric/cluster/specserver"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
 // readFields encodes req as a command's fields and runs commandFieldsReader
 // on them.
-func readFields(t *testing.T, cluster, command uint32, req spec.Encodable) any {
+func readFields(t *testing.T, cluster datatype.ClusterID, command datatype.CommandID, req spec.Encodable) any {
 	t.Helper()
 	enc := tlv.NewEncoder()
 	req.EncodeTLV(enc, tlv.AnonymousTag())
@@ -56,8 +57,9 @@ func readFields(t *testing.T, cluster, command uint32, req spec.Encodable) any {
 func TestCommandFieldsReader_DefinitionFirst(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
-		cluster, command uint32
-		req              spec.Encodable
+		cluster datatype.ClusterID
+		command datatype.CommandID
+		req     spec.Encodable
 	}{
 		{lvldef.ClusterID, lvldef.CmdMoveToLevel, lvldef.MoveToLevelRequest{Level: 100, TransitionTime: spec.ValueOf(uint16(5))}},
 		{lvldef.ClusterID, lvldef.CmdMove, lvldef.MoveRequest{Rate: spec.ValueOf(uint8(10))}},

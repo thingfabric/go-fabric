@@ -8,6 +8,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/cluster/specserver"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // TestRevisionConditionResolvesAgainstTheDefinition: "Rev >= vN" is
@@ -67,7 +68,7 @@ func TestRevisionConditionResolvesAgainstTheDefinition(t *testing.T) {
 		def := &spec.Cluster{ID: 0xFFF1_FC01, Name: "Synthetic", Revision: tc.revision, Attributes: []spec.Attribute{attr(tc.c)}}
 		var opts specserver.Selection
 		if tc.declared {
-			opts.Attributes = []uint32{2}
+			opts.Attributes = []datatype.AttributeID{2}
 		}
 		inst, err := specserver.NewElements(def, opts)
 		if (err != nil) != tc.refused {

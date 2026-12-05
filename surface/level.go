@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
 
@@ -221,7 +222,7 @@ func newLevelPolicy(level Level, candidates []Element) *levelPolicy {
 // first, until the remaining selection passes spec.CheckFeatures (rule
 // 4); when none does, the cluster withholds its endpoint.
 func (p *levelPolicy) checkFeatureSet(k clusterKey, feats []Element, clusters map[clusterKey]Element) {
-	def := spec.Lookup(k.cluster)
+	def := spec.Lookup(datatype.ClusterID(k.cluster))
 	if def == nil {
 		return
 	}
@@ -333,26 +334,26 @@ func (p Policies) ServerInternal(ep Endpoint, decided []Element) []Decision {
 		out = append(out, Decision{Element: el, Policy: levelPolicyName, Verdict: Keep, Reason: reason})
 	}
 	for _, c := range ep.Clusters {
-		add(c.ID, KindCluster, c.ID, schema.ClusterLevels(c.ID))
+		add(c.ID, KindCluster, c.ID, schema.ClusterLevels(datatype.ClusterID(c.ID)))
 		for x := c.FeatureMap; x != 0; x &= x - 1 {
 			b := bits.TrailingZeros32(x)
-			add(c.ID, KindFeature, uint32(1)<<b, schema.ClusterFeatureLevels(c.ID, uint8(b))) //nolint:gosec // G115: a bit index below 32
+			add(c.ID, KindFeature, uint32(1)<<b, schema.ClusterFeatureLevels(datatype.ClusterID(c.ID), uint8(b))) //nolint:gosec // G115: a bit index below 32
 		}
 		for _, id := range sortedIDs(c.Attributes) {
-			add(c.ID, KindAttribute, id, schema.ClusterAttributeLevels(c.ID, id))
+			add(c.ID, KindAttribute, id, schema.ClusterAttributeLevels(datatype.ClusterID(c.ID), datatype.AttributeID(id)))
 		}
 		for _, id := range sortedIDs(append(slices.Clone(c.Accepted), c.Generated...)) {
 			var levels schema.LevelSet
 			if slices.Contains(c.Accepted, id) {
-				levels |= schema.ClusterRequestCommandLevels(c.ID, id)
+				levels |= schema.ClusterRequestCommandLevels(datatype.ClusterID(c.ID), datatype.CommandID(id))
 			}
 			if slices.Contains(c.Generated, id) {
-				levels |= schema.ClusterResponseCommandLevels(c.ID, id)
+				levels |= schema.ClusterResponseCommandLevels(datatype.ClusterID(c.ID), datatype.CommandID(id))
 			}
 			add(c.ID, KindCommand, id, levels)
 		}
 		for _, id := range sortedIDs(c.Events) {
-			add(c.ID, KindEvent, id, schema.ClusterEventLevels(c.ID, id))
+			add(c.ID, KindEvent, id, schema.ClusterEventLevels(datatype.ClusterID(c.ID), datatype.EventID(id)))
 		}
 	}
 	return out
@@ -370,23 +371,23 @@ func sortedIDs(ids []uint32) []uint32 {
 func ElementLevels(el Element) schema.LevelSet {
 	switch el.Kind {
 	case KindDeviceType:
-		return schema.DeviceTypeLevels(schema.DeviceTypeID(el.ID)) //nolint:gosec // G115: a device type id is 16-bit
+		return schema.DeviceTypeLevels(datatype.DeviceTypeID(el.ID)) //nolint:gosec // G115: a device type id is 16-bit
 	case KindCluster:
-		return schema.ClusterLevels(el.ID)
+		return schema.ClusterLevels(datatype.ClusterID(el.ID))
 	case KindFeature:
 		if el.ID == 0 {
 			return 0
 		}
-		return schema.ClusterFeatureLevels(el.Cluster, uint8(bits.TrailingZeros32(el.ID))) //nolint:gosec // G115: a bit index below 32
+		return schema.ClusterFeatureLevels(datatype.ClusterID(el.Cluster), uint8(bits.TrailingZeros32(el.ID))) //nolint:gosec // G115: a bit index below 32
 	case KindAttribute:
-		return schema.ClusterAttributeLevels(el.Cluster, el.ID)
+		return schema.ClusterAttributeLevels(datatype.ClusterID(el.Cluster), datatype.AttributeID(el.ID))
 	case KindCommand:
 		// A command candidate is a request: the device layer declares its
 		// commands from the accepted ones (specserver.Selection.Commands, read as
 		// spec.Request — device/surface.go conformanceOf).
-		return schema.ClusterRequestCommandLevels(el.Cluster, el.ID)
+		return schema.ClusterRequestCommandLevels(datatype.ClusterID(el.Cluster), datatype.CommandID(el.ID))
 	case KindEvent:
-		return schema.ClusterEventLevels(el.Cluster, el.ID)
+		return schema.ClusterEventLevels(datatype.ClusterID(el.Cluster), datatype.EventID(el.ID))
 	default:
 		return 0
 	}

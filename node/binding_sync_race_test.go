@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/spec/binding"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/node"
@@ -89,7 +90,7 @@ func TestBindingSyncFollowsTheNewestTopology(t *testing.T) {
 	if err := <-added; err != nil {
 		t.Fatal(err)
 	}
-	var want []uint16
+	var want []datatype.EndpointNumber
 	for _, e := range n.Endpoints() {
 		for _, c := range e.Clusters {
 			if c.ID == binding.ClusterID {

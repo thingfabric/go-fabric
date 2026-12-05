@@ -10,6 +10,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/servicearea"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	sa "thingfabric.dev/go-fabric/cluster/spec/servicearea"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // removingSelector stands for a device whose map changes while it takes a
@@ -56,7 +57,7 @@ func TestProgressIsCopiedDeep(t *testing.T) {
 	}{
 		{"SetProgress", func(srv *servicearea.Server, p []servicearea.Progress) error { return srv.SetProgress(p) }},
 		{"SetAttributes", func(srv *servicearea.Server, p []servicearea.Progress) error {
-			return srv.SetAttributes(map[uint32]any{sa.AttrProgress: p})
+			return srv.SetAttributes(map[datatype.AttributeID]any{sa.AttrProgress: p})
 		}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

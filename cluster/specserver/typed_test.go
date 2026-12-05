@@ -14,6 +14,7 @@ import (
 	hepa "thingfabric.dev/go-fabric/cluster/spec/hepafiltermonitoring"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -29,7 +30,7 @@ type hepaState struct {
 	Note                   string // no attribute
 }
 
-func (st *hepaState) FromAttributeValues(read func(attrID uint32) (any, bool)) {
+func (st *hepaState) FromAttributeValues(read func(attrID datatype.AttributeID) (any, bool)) {
 	if v, ok := read(hepa.AttrCondition); ok {
 		spec.Assign(&st.Condition, v)
 	}
@@ -52,11 +53,11 @@ type hepaPatch struct {
 	ChangeIndication       *hepa.ChangeIndicationEnum
 	LastChangedTime        *uint32
 	ReplacementProductList *[]hepa.ReplacementProductStruct
-	Null                   []uint32
+	Null                   []datatype.AttributeID
 }
 
-func (p hepaPatch) AttributeValues() map[uint32]any {
-	v := map[uint32]any{}
+func (p hepaPatch) AttributeValues() map[datatype.AttributeID]any {
+	v := map[datatype.AttributeID]any{}
 	if p.Condition != nil {
 		v[hepa.AttrCondition] = *p.Condition
 	}
@@ -87,7 +88,7 @@ func TestTypedStateAndPatch(t *testing.T) {
 	}
 
 	p := hepaPatch{Condition: ptr(uint8(50)), LastChangedTime: ptr(uint32(1000))}
-	if got := p.AttributeValues(); !reflect.DeepEqual(got, map[uint32]any{hepa.AttrCondition: uint8(50), hepa.AttrLastChangedTime: uint32(1000)}) {
+	if got := p.AttributeValues(); !reflect.DeepEqual(got, map[datatype.AttributeID]any{hepa.AttrCondition: uint8(50), hepa.AttrLastChangedTime: uint32(1000)}) {
 		t.Errorf("patch values %#v", got)
 	}
 	if err := specserver.SetPatch(srv, p); err != nil {
@@ -97,7 +98,7 @@ func TestTypedStateAndPatch(t *testing.T) {
 	if st.Condition != 50 || st.LastChangedTime == nil || *st.LastChangedTime != 1000 {
 		t.Errorf("after the patch: %+v", st)
 	}
-	if err := specserver.SetPatch(srv, hepaPatch{Null: []uint32{hepa.AttrLastChangedTime}}); err != nil {
+	if err := specserver.SetPatch(srv, hepaPatch{Null: []datatype.AttributeID{hepa.AttrLastChangedTime}}); err != nil {
 		t.Fatal(err)
 	}
 	if st = specserver.StateOf[hepaState](srv); st.LastChangedTime != nil {
@@ -117,7 +118,7 @@ func TestTypedOnChanged(t *testing.T) {
 	t.Parallel()
 	srv := hepaServer(t, specserver.Config{})
 	var states []hepaState
-	var ids [][]uint32
+	var ids [][]datatype.AttributeID
 	unsubscribe := specserver.OnChanged(srv, func(s hepaState, change contract.Change) {
 		changed := change.Attributes
 		states = append(states, s)
@@ -126,7 +127,7 @@ func TestTypedOnChanged(t *testing.T) {
 	if err := specserver.SetPatch(srv, hepaPatch{Condition: ptr(uint8(7)), LastChangedTime: ptr(uint32(3))}); err != nil {
 		t.Fatal(err)
 	}
-	if len(states) != 1 || states[0].Condition != 7 || !slices.Equal(ids[0], []uint32{hepa.AttrCondition, hepa.AttrLastChangedTime}) {
+	if len(states) != 1 || states[0].Condition != 7 || !slices.Equal(ids[0], []datatype.AttributeID{hepa.AttrCondition, hepa.AttrLastChangedTime}) {
 		t.Errorf("notified %+v %v", states, ids)
 	}
 	unsubscribe()
@@ -146,9 +147,9 @@ func TestTypedBeforeWrite(t *testing.T) {
 	refusal := errors.New("the relay says constraint") // wording is no status: the dispatcher answers FAILURE
 	var veto error
 	var seen []hepaState
-	var attrs []uint32
+	var attrs []datatype.AttributeID
 	srv := hepaServer(t, specserver.Config{Sink: sk})
-	if err := specserver.OnWrite(srv, func(_ context.Context, next hepaState, attrID uint32) error {
+	if err := specserver.OnWrite(srv, func(_ context.Context, next hepaState, attrID datatype.AttributeID) error {
 		seen = append(seen, next)
 		attrs = append(attrs, attrID)
 		return veto
@@ -198,7 +199,7 @@ func TestTypedBeforeWrite(t *testing.T) {
 
 	// The veto set on the server directly.
 	direct := hepaServer(t, specserver.Config{})
-	direct.SetBeforeWrite(func(context.Context, uint32, any) error { return refusal })
+	direct.SetBeforeWrite(func(context.Context, datatype.AttributeID, any) error { return refusal })
 	if err := direct.MatterWrite(ctx, hepa.AttrLastChangedTime, uint64(1)); !errors.Is(err, refusal) {
 		t.Errorf("Server.SetBeforeWrite: %v", err)
 	}
@@ -248,17 +249,20 @@ func TestTypedHandler(t *testing.T) {
 }
 
 // bare is a server with none of the optional interfaces.
-type bare struct{ values map[uint32]any }
+type bare struct{ values map[datatype.AttributeID]any }
 
-func (b bare) MatterClusterID() uint32 { return 0xFFF1FC7E }
+func (b bare) MatterClusterID() datatype.ClusterID { return 0xFFF1FC7E }
 
-func (b bare) MatterRead(attrID uint32) (any, bool) { v, ok := b.values[attrID]; return v, ok }
+func (b bare) MatterRead(attrID datatype.AttributeID) (any, bool) {
+	v, ok := b.values[attrID]
+	return v, ok
+}
 
-func (bare) MatterWrite(context.Context, uint32, any) error { return nil }
+func (bare) MatterWrite(context.Context, datatype.AttributeID, any) error { return nil }
 
-func (bare) MatterInvoke(context.Context, uint32, any) (any, error) { return nil, nil }
+func (bare) MatterInvoke(context.Context, datatype.CommandID, any) (any, error) { return nil, nil }
 
-func (bare) MatterReportable() []uint32 { return []uint32{0, 2} }
+func (bare) MatterReportable() []datatype.AttributeID { return []datatype.AttributeID{0, 2} }
 
 // valueNotifier reports its changes through contract.ChangeNotifier only.
 type valueNotifier struct {
@@ -293,7 +297,7 @@ func TestWrapper(t *testing.T) {
 // subscribe through MatterRead and the ChangeNotifier.
 func TestTypedOverAServerWithoutInterfaces(t *testing.T) {
 	t.Parallel()
-	vn := &valueNotifier{bare: bare{values: map[uint32]any{hepa.AttrCondition: uint64(30), hepa.AttrChangeIndication: uint8(2)}}}
+	vn := &valueNotifier{bare: bare{values: map[datatype.AttributeID]any{hepa.AttrCondition: uint64(30), hepa.AttrChangeIndication: uint8(2)}}}
 	if err := specserver.SetPatch(vn, hepaPatch{Condition: ptr(uint8(1))}); !errors.Is(err, specserver.ErrNotSettable) {
 		t.Errorf("SetPatch: %v", err)
 	}
@@ -309,11 +313,11 @@ func TestTypedOverAServerWithoutInterfaces(t *testing.T) {
 	if st := specserver.StateOf[hepaState](vn); st.Condition != 30 || st.ChangeIndication != hepa.ChangeIndicationCritical {
 		t.Errorf("StateOf over MatterRead: %+v", st)
 	}
-	var got [][]uint32
+	var got [][]datatype.AttributeID
 	unsubscribe := specserver.OnChanged(vn, func(st hepaState, change contract.Change) { changed := change.Attributes; got = append(got, changed) })
 	vn.cb()
 	unsubscribe()
-	if len(got) != 1 || !slices.Equal(got[0], []uint32{0, 2}) {
+	if len(got) != 1 || !slices.Equal(got[0], []datatype.AttributeID{0, 2}) {
 		t.Errorf("OnChangedOf over the ChangeNotifier: %v", got)
 	}
 	specserver.OnChanged(bare{}, func(hepaState, contract.Change) { t.Error("a silent server reported") })()

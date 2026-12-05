@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/transport/mrp"
 )
@@ -20,7 +21,7 @@ type icdLookup struct{}
 
 func (icdLookup) Lookup(uint16) (*channel.Session, bool) { return nil, false }
 
-func (icdLookup) FabricFor(id uint16) (uint8, bool) {
+func (icdLookup) FabricFor(id uint16) (datatype.FabricIndex, bool) {
 	switch id {
 	case 7:
 		return 1, true
@@ -30,7 +31,7 @@ func (icdLookup) FabricFor(id uint16) (uint8, bool) {
 	return 0, false
 }
 
-func (icdLookup) SubjectFor(id uint16) (nodeID uint64, cats []uint32, ok bool) {
+func (icdLookup) SubjectFor(id uint16) (nodeID datatype.NodeID, cats []uint32, ok bool) {
 	if id == 7 {
 		return 0x1234, []uint32{0x0001_0001}, true
 	}
@@ -163,18 +164,18 @@ func TestICDSeams(t *testing.T) {
 type sessionTable map[uint16]tableSession
 
 type tableSession struct {
-	fabric uint8
-	node   uint64
+	fabric datatype.FabricIndex
+	node   datatype.NodeID
 }
 
 func (sessionTable) Lookup(uint16) (*channel.Session, bool) { return nil, false }
 
-func (s sessionTable) FabricFor(id uint16) (uint8, bool) {
+func (s sessionTable) FabricFor(id uint16) (datatype.FabricIndex, bool) {
 	e, ok := s[id]
 	return e.fabric, ok
 }
 
-func (s sessionTable) SubjectFor(id uint16) (nodeID uint64, cats []uint32, ok bool) {
+func (s sessionTable) SubjectFor(id uint16) (nodeID datatype.NodeID, cats []uint32, ok bool) {
 	e, ok := s[id]
 	return e.node, nil, ok
 }
@@ -217,7 +218,7 @@ func TestPeerSessionAddressIsPerFabric(t *testing.T) {
 // emptyResolver answers a resolve with no address and no error.
 type emptyResolver struct{}
 
-func (emptyResolver) ResolveOperational(context.Context, [8]byte, uint64) ([]*net.UDPAddr, error) {
+func (emptyResolver) ResolveOperational(context.Context, [8]byte, datatype.NodeID) ([]*net.UDPAddr, error) {
 	return nil, nil
 }
 

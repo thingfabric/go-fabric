@@ -13,19 +13,22 @@
 // bridge decodes the cluster's request payloads.
 package powertopology
 
-import "thingfabric.dev/go-fabric/cluster/spec"
+import (
+	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/datatype"
+)
 
 // Cluster identity.
 const (
-	ClusterID uint32 = 0x009C
-	Name             = "PowerTopology"
-	Revision  uint16 = 1
+	ClusterID datatype.ClusterID = 0x009C
+	Name                         = "PowerTopology"
+	Revision  uint16             = 1
 )
 
 // Attribute ids.
 const (
-	AttrAvailableEndpoints uint32 = 0x0000 // list[endpoint-no], SET, R V, F
-	AttrActiveEndpoints    uint32 = 0x0001 // list[endpoint-no], DYPF, R V, N
+	AttrAvailableEndpoints datatype.AttributeID = 0x0000 // list[endpoint-no], SET, R V, F
+	AttrActiveEndpoints    datatype.AttributeID = 0x0001 // list[endpoint-no], DYPF, R V, N
 )
 
 // Feature is a PowerTopology FeatureMap bit.

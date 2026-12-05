@@ -35,6 +35,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/im"
 	mstore "thingfabric.dev/go-fabric/store"
@@ -78,7 +79,7 @@ func TestGroupKeyManagementProvisionalGroupcast(t *testing.T) {
 			t.Errorf("GroupcastAdoption served: %v", v)
 		}
 		list, _ := gkm.MatterRead(cluster.AttrGlobalAttributeList)
-		if slices.Contains(list.([]uint32), 0x0004) || slices.Contains(gkm.MatterAttributes(), 0x0004) {
+		if slices.Contains(list.([]datatype.AttributeID), 0x0004) || slices.Contains(gkm.MatterAttributes(), 0x0004) {
 			t.Error("GroupcastAdoption listed")
 		}
 	})

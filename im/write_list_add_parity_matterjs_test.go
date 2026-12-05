@@ -3,7 +3,11 @@
 
 package im
 
-import "testing"
+import (
+	"testing"
+
+	"thingfabric.dev/go-fabric/datatype"
+)
 
 // TestListAddMarkerParityMatterJS: a list ADD (null list index) is valid
 // only right after a write path of the same attribute in the same write
@@ -14,7 +18,7 @@ import "testing"
 // a BUSY path :529, at db021da0; issue 438).
 func TestListAddMarkerParityMatterJS(t *testing.T) {
 	t.Parallel()
-	nodeLabel, location := holdAttr(holdNodeLabel), holdAttr(holdLocation)
+	nodeLabel, location := holdAttr(datatype.AttributeID(holdNodeLabel)), holdAttr(datatype.AttributeID(holdLocation))
 	add := func(p ConcreteAttributePath) ConcreteAttributePath {
 		p.ListAppend = true
 		return p

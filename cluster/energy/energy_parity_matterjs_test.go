@@ -14,6 +14,7 @@ import (
 	mtrid "thingfabric.dev/go-fabric/cluster/spec/meteridentification"
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
 	whm "thingfabric.dev/go-fabric/cluster/spec/waterheatermanagement"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/paritytest"
 	matterparity "thingfabric.dev/go-fabric/parity"
@@ -100,11 +101,14 @@ func TestParityMatterJS_EnergySnapshot(t *testing.T) {
 		"Efficiency": uint64(energy.PriorityEfficiency), "WaterConsumption": uint64(energy.PriorityWaterConsumption),
 	})
 
-	for _, c := range []struct{ deviceType, cluster uint32 }{
+	for _, c := range []struct {
+		deviceType datatype.DeviceTypeID
+		cluster    datatype.ClusterID
+	}{
 		{0x050F, energy.ClusterIDWaterHeaterManagement}, // WaterHeater
 		{0x0301, energy.ClusterIDEnergyPreference},      // Thermostat
 	} {
-		if allowed, known := schema.DeviceTypeAllowsServerCluster(schema.DeviceTypeID(c.deviceType), c.cluster); !allowed || !known {
+		if allowed, known := schema.DeviceTypeAllowsServerCluster(c.deviceType, c.cluster); !allowed || !known {
 			t.Errorf("device type 0x%04X does not offer 0x%04X", c.deviceType, c.cluster)
 		}
 	}
@@ -122,7 +126,7 @@ func TestParityChip_EnergyPreferenceIndexWrites(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, c := range []struct {
-		attr uint32
+		attr datatype.AttributeID
 		n    int
 	}{
 		{ep.AttrCurrentEnergyBalance, len(cfg.EnergyBalances)},
@@ -211,7 +215,7 @@ func wantStatus(t *testing.T, err error, want im.StatusCode) {
 
 // snapshotDatatypes maps each datatype of the cluster to its value (enum)
 // or bit (bitmap) per name, read from the embedded snapshot.
-func snapshotDatatypes(t *testing.T, clusterID uint32) map[string]map[string]uint64 {
+func snapshotDatatypes(t *testing.T, clusterID datatype.ClusterID) map[string]map[string]uint64 {
 	t.Helper()
 	var s struct {
 		Clusters []struct {
@@ -233,7 +237,7 @@ func snapshotDatatypes(t *testing.T, clusterID uint32) map[string]map[string]uin
 		t.Fatal(err)
 	}
 	for _, c := range s.Clusters {
-		if c.ID != clusterID {
+		if datatype.ClusterID(c.ID) != clusterID {
 			continue
 		}
 		out := map[string]map[string]uint64{}
@@ -265,7 +269,7 @@ func TestParityMatterJS_MeterIdentification(t *testing.T) {
 		t.Fatal(err)
 	}
 	spectest.CheckServer(t, srv, mtrid.Definition, 0)
-	for id, want := range map[uint32]any{mtrid.AttrMeterType: uint8(energy.MeterTypeUtility), mtrid.AttrMeterSerialNumber: "M-1", mtrid.AttrPointOfDelivery: nil} {
+	for id, want := range map[datatype.AttributeID]any{mtrid.AttrMeterType: uint8(energy.MeterTypeUtility), mtrid.AttrMeterSerialNumber: "M-1", mtrid.AttrPointOfDelivery: nil} {
 		if v, ok := srv.MatterRead(id); !ok || v != want {
 			t.Errorf("0x%04X = %v (%v), want %v", id, v, ok, want)
 		}

@@ -16,6 +16,7 @@ import (
 	basicinfo "thingfabric.dev/go-fabric/cluster/spec/basicinformation"
 	"thingfabric.dev/go-fabric/cluster/spec/descriptor"
 	"thingfabric.dev/go-fabric/controller/client"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
 	"thingfabric.dev/go-fabric/transport/message"
@@ -62,7 +63,9 @@ func TestSubscriptionAliveFollowsTheReportsHooks(t *testing.T) {
 						}
 						record("changed")
 					},
-					Event:                     func(uint16, uint32, uint32, client.EventData, any) { record("event") },
+					Event: func(datatype.EndpointNumber, datatype.ClusterID, datatype.EventID, client.EventData, any) {
+						record("event")
+					},
 					SubscriptionStatusChanged: func(active bool) { live.Store(active) },
 					SubscriptionAlive:         func() { record("alive") },
 				}
@@ -246,8 +249,8 @@ func TestEstablishedAliveFollowsThePrimingReportsHooks(t *testing.T) {
 			case r.Path.Endpoint == 1:
 				light = append(light, r)
 			case r.Path.Cluster == descriptor.ClusterID && r.Path.Attribute == descriptor.AttrPartsList:
-				light = append(light, value(0, descriptor.ClusterID, descriptor.AttrPartsList, r.DataVersion+1, listN(1)))
-				root = append(root, value(0, descriptor.ClusterID, descriptor.AttrPartsList, r.DataVersion, listN()))
+				light = append(light, value(0, descriptor.ClusterID, descriptor.AttrPartsList, uint32(r.DataVersion+1), listN(1)))
+				root = append(root, value(0, descriptor.ClusterID, descriptor.AttrPartsList, uint32(r.DataVersion), listN()))
 			default:
 				root = append(root, r)
 			}

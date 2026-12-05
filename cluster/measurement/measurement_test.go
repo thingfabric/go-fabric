@@ -15,6 +15,7 @@ import (
 	switchserver "thingfabric.dev/go-fabric/cluster/switch"
 	"thingfabric.dev/go-fabric/cluster/wire"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -78,7 +79,7 @@ var (
 )
 
 // attrClusterRevision is the global cluster-revision attribute ID.
-const attrClusterRevision uint32 = 0xFFFD
+const attrClusterRevision datatype.AttributeID = 0xFFFD
 
 // --- TemperatureServer ---
 
@@ -216,7 +217,7 @@ func TestTemperatureServerDataVersion_DistinctAcrossInstances(t *testing.T) {
 	seen := make(map[uint32]struct{}, 50)
 	for i := range 50 {
 		s := measurement.NewTemperatureServer(fakeFloat{val: float64(i), obs: true})
-		seen[s.MatterDataVersion()] = struct{}{}
+		seen[uint32(s.MatterDataVersion())] = struct{}{}
 	}
 	if len(seen) < 45 {
 		t.Errorf("only %d distinct DataVersions in 50 fresh TemperatureServers — random init regressed?", len(seen))
@@ -231,7 +232,7 @@ func TestTemperatureServerDataVersion_ImplementsMatterClusterDataVersion(t *test
 	s := measurement.NewTemperatureServer(fakeFloat{val: 0, obs: true})
 	// The following line fails to compile if TemperatureServer does not implement
 	// the interface — the test verifies the structural contract.
-	var _ interface{ MatterDataVersion() uint32 } = s
+	var _ interface{ MatterDataVersion() datatype.DataVersion } = s
 }
 
 // --- HumidityServer ---
@@ -749,16 +750,16 @@ func TestFromMeasurementClassAirQualityMountsMandatoryCluster(t *testing.T) {
 		class      contract.MeasurementClass
 		concentrID uint32
 	}{
-		{name: "co2", class: contract.MeasurementCO2, concentrID: measurement.ClusterCO2Concentration},
-		{name: "pm25", class: contract.MeasurementPM25, concentrID: measurement.ClusterPM25Concentration},
-		{name: "pm10", class: contract.MeasurementPM10, concentrID: measurement.ClusterPM10Concentration},
-		{name: "co", class: contract.MeasurementCO, concentrID: measurement.ClusterCOConcentration},
-		{name: "no2", class: contract.MeasurementNO2, concentrID: measurement.ClusterNO2Concentration},
-		{name: "ozone", class: contract.MeasurementOzone, concentrID: measurement.ClusterOzoneConcentration},
-		{name: "formaldehyde", class: contract.MeasurementFormaldehyde, concentrID: measurement.ClusterFormaldehydeConcentration},
-		{name: "pm1", class: contract.MeasurementPM1, concentrID: measurement.ClusterPM1Concentration},
-		{name: "tvoc", class: contract.MeasurementTVOC, concentrID: measurement.ClusterTVOCConcentration},
-		{name: "radon", class: contract.MeasurementRadon, concentrID: measurement.ClusterRadonConcentration},
+		{name: "co2", class: contract.MeasurementCO2, concentrID: uint32(measurement.ClusterCO2Concentration)},
+		{name: "pm25", class: contract.MeasurementPM25, concentrID: uint32(measurement.ClusterPM25Concentration)},
+		{name: "pm10", class: contract.MeasurementPM10, concentrID: uint32(measurement.ClusterPM10Concentration)},
+		{name: "co", class: contract.MeasurementCO, concentrID: uint32(measurement.ClusterCOConcentration)},
+		{name: "no2", class: contract.MeasurementNO2, concentrID: uint32(measurement.ClusterNO2Concentration)},
+		{name: "ozone", class: contract.MeasurementOzone, concentrID: uint32(measurement.ClusterOzoneConcentration)},
+		{name: "formaldehyde", class: contract.MeasurementFormaldehyde, concentrID: uint32(measurement.ClusterFormaldehydeConcentration)},
+		{name: "pm1", class: contract.MeasurementPM1, concentrID: uint32(measurement.ClusterPM1Concentration)},
+		{name: "tvoc", class: contract.MeasurementTVOC, concentrID: uint32(measurement.ClusterTVOCConcentration)},
+		{name: "radon", class: contract.MeasurementRadon, concentrID: uint32(measurement.ClusterRadonConcentration)},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -768,9 +769,9 @@ func TestFromMeasurementClassAirQualityMountsMandatoryCluster(t *testing.T) {
 
 			got := make(map[uint32]bool, len(servers))
 			for _, s := range servers {
-				got[s.MatterClusterID()] = true
+				got[uint32(s.MatterClusterID())] = true
 			}
-			if !got[measurement.ClusterAirQuality] {
+			if !got[uint32(measurement.ClusterAirQuality)] {
 				t.Errorf("AirQuality (0x%04X) not materialised; got %v", measurement.ClusterAirQuality, got)
 			}
 			if !got[tc.concentrID] {
@@ -836,7 +837,7 @@ func TestAirQualityServerGlobalAttributes(t *testing.T) {
 		fakeFloat{class: contract.MeasurementCO2, val: 425, obs: true},
 	)
 
-	if got, want := s.MatterClusterID(), uint32(0x005B); got != want {
+	if got, want := s.MatterClusterID(), uint32(0x005B); got != datatype.ClusterID(want) {
 		t.Errorf("ClusterID = 0x%04X, want 0x%04X", got, want)
 	}
 	rev, ok := s.MatterRead(attrClusterRevision)
@@ -882,7 +883,7 @@ func TestCO2ConcentrationServerHappyPath(t *testing.T) {
 	src := fakeFloat{class: contract.MeasurementCO2, val: 425.0, obs: true}
 	s := measurement.NewCO2ConcentrationServer(src)
 
-	if got, want := s.MatterClusterID(), uint32(0x040D); got != want {
+	if got, want := s.MatterClusterID(), uint32(0x040D); got != datatype.ClusterID(want) {
 		t.Errorf("ClusterID = 0x%04X, want 0x%04X", got, want)
 	}
 
@@ -989,7 +990,7 @@ func TestPM25ConcentrationServerHappyPath(t *testing.T) {
 	src := fakeFloat{class: contract.MeasurementPM25, val: 42.5, obs: true}
 	s := measurement.NewPM25ConcentrationServer(src)
 
-	if got, want := s.MatterClusterID(), uint32(0x042A); got != want {
+	if got, want := s.MatterClusterID(), uint32(0x042A); got != datatype.ClusterID(want) {
 		t.Errorf("ClusterID = 0x%04X, want 0x%04X", got, want)
 	}
 
@@ -1040,7 +1041,7 @@ func TestPM10ConcentrationServerHappyPath(t *testing.T) {
 	src := fakeFloat{class: contract.MeasurementPM10, val: 65.0, obs: true}
 	s := measurement.NewPM10ConcentrationServer(src)
 
-	if got, want := s.MatterClusterID(), uint32(0x042D); got != want {
+	if got, want := s.MatterClusterID(), uint32(0x042D); got != datatype.ClusterID(want) {
 		t.Errorf("ClusterID = 0x%04X, want 0x%04X", got, want)
 	}
 
@@ -1071,7 +1072,7 @@ func TestPowerSourceServerStatusActive(t *testing.T) {
 	t.Parallel()
 	s := measurement.NewPowerSourceServer(fakeBool{class: contract.MeasurementBattery, val: false, obs: true})
 
-	if got, want := s.MatterClusterID(), uint32(0x002F); got != want {
+	if got, want := s.MatterClusterID(), uint32(0x002F); got != datatype.ClusterID(want) {
 		t.Errorf("ClusterID = 0x%04X, want 0x%04X", got, want)
 	}
 
@@ -1447,7 +1448,7 @@ func TestFromMeasurementClassP2Coverage(t *testing.T) {
 			}
 			got := make([]uint32, 0, len(servers))
 			for _, s := range servers {
-				got = append(got, s.MatterClusterID())
+				got = append(got, uint32(s.MatterClusterID()))
 			}
 			if !slices.Equal(got, r.wantIDs) {
 				t.Errorf("cluster IDs = %#04x, want %#04x", got, r.wantIDs)
@@ -1530,7 +1531,7 @@ func TestElectricalPowerServerNullAttributes(t *testing.T) {
 	t.Parallel()
 	s := measurement.NewElectricalPowerServer(fakeFloat{val: 1500.0, obs: true})
 	for _, attrID := range []uint32{0x0004, 0x0005, 0x000E} {
-		v, ok := s.MatterRead(attrID)
+		v, ok := s.MatterRead(datatype.AttributeID(attrID))
 		if !ok {
 			t.Errorf("MatterRead(0x%04X): ok = false, want true (null present)", attrID)
 		}
@@ -1798,7 +1799,7 @@ func TestPowerSourceServerFeatureMapHasBATWithoutREPLC(t *testing.T) {
 func TestHumidityServer_DataVersion_StartsNonZero(t *testing.T) {
 	t.Parallel()
 	s := measurement.NewHumidityServer(fakeFloat{val: 50.0, obs: true})
-	var _ interface{ MatterDataVersion() uint32 } = s
+	var _ interface{ MatterDataVersion() datatype.DataVersion } = s
 	if v := s.MatterDataVersion(); v == 0 {
 		t.Errorf("HumidityServer.MatterDataVersion() = 0, want non-zero (Matter §10.6.5)")
 	}
@@ -1807,7 +1808,7 @@ func TestHumidityServer_DataVersion_StartsNonZero(t *testing.T) {
 func TestIlluminanceServer_DataVersion_StartsNonZero(t *testing.T) {
 	t.Parallel()
 	s := measurement.NewIlluminanceServer(fakeFloat{val: 100.0, obs: true})
-	var _ interface{ MatterDataVersion() uint32 } = s
+	var _ interface{ MatterDataVersion() datatype.DataVersion } = s
 	if v := s.MatterDataVersion(); v == 0 {
 		t.Errorf("IlluminanceServer.MatterDataVersion() = 0, want non-zero (Matter §10.6.5)")
 	}
@@ -1816,7 +1817,7 @@ func TestIlluminanceServer_DataVersion_StartsNonZero(t *testing.T) {
 func TestPressureServer_DataVersion_StartsNonZero(t *testing.T) {
 	t.Parallel()
 	s := measurement.NewPressureServer(fakeFloat{val: 1013.25, obs: true})
-	var _ interface{ MatterDataVersion() uint32 } = s
+	var _ interface{ MatterDataVersion() datatype.DataVersion } = s
 	if v := s.MatterDataVersion(); v == 0 {
 		t.Errorf("PressureServer.MatterDataVersion() = 0, want non-zero (Matter §10.6.5)")
 	}
@@ -1825,7 +1826,7 @@ func TestPressureServer_DataVersion_StartsNonZero(t *testing.T) {
 func TestBooleanStateServer_DataVersion_StartsNonZero(t *testing.T) {
 	t.Parallel()
 	s := measurement.NewBooleanStateServer(fakeBool{val: false, obs: true})
-	var _ interface{ MatterDataVersion() uint32 } = s
+	var _ interface{ MatterDataVersion() datatype.DataVersion } = s
 	if v := s.MatterDataVersion(); v == 0 {
 		t.Errorf("BooleanStateServer.MatterDataVersion() = 0, want non-zero (Matter §10.6.5)")
 	}
@@ -1834,7 +1835,7 @@ func TestBooleanStateServer_DataVersion_StartsNonZero(t *testing.T) {
 func TestOccupancySensingServer_DataVersion_StartsNonZero(t *testing.T) {
 	t.Parallel()
 	s := measurement.NewOccupancySensingServer(fakeBool{val: false, obs: true})
-	var _ interface{ MatterDataVersion() uint32 } = s
+	var _ interface{ MatterDataVersion() datatype.DataVersion } = s
 	if v := s.MatterDataVersion(); v == 0 {
 		t.Errorf("OccupancySensingServer.MatterDataVersion() = 0, want non-zero (Matter §10.6.5)")
 	}
@@ -1843,7 +1844,7 @@ func TestOccupancySensingServer_DataVersion_StartsNonZero(t *testing.T) {
 func TestCO2ConcentrationServer_DataVersion_StartsNonZero(t *testing.T) {
 	t.Parallel()
 	s := measurement.NewCO2ConcentrationServer(fakeFloat{val: 400.0, obs: true})
-	var _ interface{ MatterDataVersion() uint32 } = s
+	var _ interface{ MatterDataVersion() datatype.DataVersion } = s
 	if v := s.MatterDataVersion(); v == 0 {
 		t.Errorf("CO2ConcentrationServer.MatterDataVersion() = 0, want non-zero (Matter §10.6.5)")
 	}
@@ -1852,7 +1853,7 @@ func TestCO2ConcentrationServer_DataVersion_StartsNonZero(t *testing.T) {
 func TestPM25ConcentrationServer_DataVersion_StartsNonZero(t *testing.T) {
 	t.Parallel()
 	s := measurement.NewPM25ConcentrationServer(fakeFloat{val: 12.0, obs: true})
-	var _ interface{ MatterDataVersion() uint32 } = s
+	var _ interface{ MatterDataVersion() datatype.DataVersion } = s
 	if v := s.MatterDataVersion(); v == 0 {
 		t.Errorf("PM25ConcentrationServer.MatterDataVersion() = 0, want non-zero (Matter §10.6.5)")
 	}
@@ -1861,7 +1862,7 @@ func TestPM25ConcentrationServer_DataVersion_StartsNonZero(t *testing.T) {
 func TestPM10ConcentrationServer_DataVersion_StartsNonZero(t *testing.T) {
 	t.Parallel()
 	s := measurement.NewPM10ConcentrationServer(fakeFloat{val: 20.0, obs: true})
-	var _ interface{ MatterDataVersion() uint32 } = s
+	var _ interface{ MatterDataVersion() datatype.DataVersion } = s
 	if v := s.MatterDataVersion(); v == 0 {
 		t.Errorf("PM10ConcentrationServer.MatterDataVersion() = 0, want non-zero (Matter §10.6.5)")
 	}
@@ -1870,7 +1871,7 @@ func TestPM10ConcentrationServer_DataVersion_StartsNonZero(t *testing.T) {
 func TestPowerSourceServer_DataVersion_StartsNonZero(t *testing.T) {
 	t.Parallel()
 	s := measurement.NewPowerSourceServer(fakeBool{val: false, obs: true})
-	var _ interface{ MatterDataVersion() uint32 } = s
+	var _ interface{ MatterDataVersion() datatype.DataVersion } = s
 	if v := s.MatterDataVersion(); v == 0 {
 		t.Errorf("PowerSourceServer.MatterDataVersion() = 0, want non-zero (Matter §10.6.5)")
 	}
@@ -1879,7 +1880,7 @@ func TestPowerSourceServer_DataVersion_StartsNonZero(t *testing.T) {
 func TestElectricalPowerServer_DataVersion_StartsNonZero(t *testing.T) {
 	t.Parallel()
 	s := measurement.NewElectricalPowerServer(fakeFloat{val: 1500.0, obs: true})
-	var _ interface{ MatterDataVersion() uint32 } = s
+	var _ interface{ MatterDataVersion() datatype.DataVersion } = s
 	if v := s.MatterDataVersion(); v == 0 {
 		t.Errorf("ElectricalPowerServer.MatterDataVersion() = 0, want non-zero (Matter §10.6.5)")
 	}
@@ -1888,7 +1889,7 @@ func TestElectricalPowerServer_DataVersion_StartsNonZero(t *testing.T) {
 func TestElectricalEnergyServer_DataVersion_StartsNonZero(t *testing.T) {
 	t.Parallel()
 	s := measurement.NewElectricalEnergyServer(fakeFloat{val: 123.4, obs: true})
-	var _ interface{ MatterDataVersion() uint32 } = s
+	var _ interface{ MatterDataVersion() datatype.DataVersion } = s
 	if v := s.MatterDataVersion(); v == 0 {
 		t.Errorf("ElectricalEnergyServer.MatterDataVersion() = 0, want non-zero (Matter §10.6.5)")
 	}
@@ -2309,9 +2310,9 @@ func TestPowerSourceServer_EndpointList(t *testing.T) {
 		if !ok {
 			t.Fatal("MatterRead(0x001F) ok = false, want true")
 		}
-		list, cast := v.([]uint16)
+		list, cast := v.([]datatype.EndpointNumber)
 		if !cast {
-			t.Fatalf("EndpointList type = %T, want []uint16", v)
+			t.Fatalf("EndpointList type = %T, want []datatype.EndpointNumber", v)
 		}
 		if len(list) != 0 {
 			t.Errorf("EndpointList = %v, want empty (Matter §11.7.6.20 unspecified)", list)
@@ -2326,9 +2327,9 @@ func TestPowerSourceServer_EndpointList(t *testing.T) {
 		if !ok {
 			t.Fatal("MatterRead(0x001F) ok = false, want true")
 		}
-		list, cast := v.([]uint16)
+		list, cast := v.([]datatype.EndpointNumber)
 		if !cast {
-			t.Fatalf("EndpointList type = %T, want []uint16", v)
+			t.Fatalf("EndpointList type = %T, want []datatype.EndpointNumber", v)
 		}
 		if len(list) != 1 || list[0] != 3 {
 			t.Errorf("EndpointList = %v, want [3]", list)
@@ -2344,9 +2345,9 @@ func TestPowerSourceServer_EndpointList(t *testing.T) {
 		if !ok {
 			t.Fatal("MatterRead(0x001F) ok = false, want true")
 		}
-		list, cast := v.([]uint16)
+		list, cast := v.([]datatype.EndpointNumber)
 		if !cast {
-			t.Fatalf("EndpointList type = %T, want []uint16", v)
+			t.Fatalf("EndpointList type = %T, want []datatype.EndpointNumber", v)
 		}
 		if len(list) != 0 {
 			t.Errorf("EndpointList = %v, want empty after SetEndpoint(0)", list)

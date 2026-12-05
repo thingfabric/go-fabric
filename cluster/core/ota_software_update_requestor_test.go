@@ -23,6 +23,7 @@ import (
 	provdef "thingfabric.dev/go-fabric/cluster/spec/otasoftwareupdateprovider"
 	otadef "thingfabric.dev/go-fabric/cluster/spec/otasoftwareupdaterequestor"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/tlv"
@@ -54,12 +55,12 @@ type eventRecorder struct {
 	events []recordedEvent
 }
 
-func (e *eventRecorder) MatterEmitEvent(_ uint16, clusterID, eventID uint32, data any, _ contract.EventPriority) {
+func (e *eventRecorder) MatterEmitEvent(_ datatype.EndpointNumber, clusterID datatype.ClusterID, eventID datatype.EventID, data any, _ contract.EventPriority) {
 	if clusterID != otadef.ClusterID {
 		return
 	}
 	e.mu.Lock()
-	e.events = append(e.events, recordedEvent{eventID, data})
+	e.events = append(e.events, recordedEvent{uint32(eventID), data})
 	e.mu.Unlock()
 }
 
@@ -103,17 +104,17 @@ func (s *memOtaStore) ListDefaultOTAProviders(context.Context) ([]store.OTAProvi
 	var out []store.OTAProviderLocation
 	for f := uint8(1); f < 255; f++ {
 		for _, e := range s.defaults[f] {
-			e.FabricIndex = f
+			e.FabricIndex = datatype.FabricIndex(f)
 			out = append(out, e)
 		}
 	}
 	return out, nil
 }
 
-func (s *memOtaStore) ReplaceDefaultOTAProviders(_ context.Context, f uint8, e []store.OTAProviderLocation) error {
+func (s *memOtaStore) ReplaceDefaultOTAProviders(_ context.Context, f datatype.FabricIndex, e []store.OTAProviderLocation) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.defaults[f] = slices.Clone(e)
+	s.defaults[uint8(f)] = slices.Clone(e)
 	return nil
 }
 
@@ -158,7 +159,7 @@ func (a *fakeApplier) ApplyUpdate(_ context.Context, v uint32, file string) erro
 // fakeProvider scripts the provider's answers and serves an image over BDX.
 type fakeProvider struct {
 	t       *testing.T
-	nodeID  uint64
+	nodeID  datatype.NodeID
 	mu      sync.Mutex
 	queries []provdef.QueryImageRequest
 	applies []provdef.ApplyUpdateRequestRequest
@@ -175,7 +176,7 @@ type fakeProvider struct {
 	connections int
 }
 
-func (p *fakeProvider) ConnectOtaProvider(_ context.Context, _ uint8, node uint64) (OtaProviderSession, error) {
+func (p *fakeProvider) ConnectOtaProvider(_ context.Context, _ datatype.FabricIndex, node datatype.NodeID) (OtaProviderSession, error) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	p.connections++
@@ -205,7 +206,7 @@ func nodeOf(t *testing.T, v spec.Encodable) *spec.Node {
 	return &n
 }
 
-func (p *fakeProvider) Invoke(_ context.Context, endpoint uint16, clusterID, cmd uint32, fields spec.Encodable) (*spec.Node, error) {
+func (p *fakeProvider) Invoke(_ context.Context, endpoint datatype.EndpointNumber, clusterID datatype.ClusterID, cmd datatype.CommandID, fields spec.Encodable) (*spec.Node, error) {
 	if clusterID != provdef.ClusterID || endpoint != 0 {
 		return nil, fmt.Errorf("invoke on 0x%04x ep %d", clusterID, endpoint)
 	}
@@ -323,7 +324,7 @@ func newOtaHarness(t *testing.T, mutate func(*OTARequestorConfig)) *otaHarness {
 		info: OtaNodeInformation{VendorID: 0xFFF1, ProductID: 0x8001, SoftwareVersion: 1, SoftwareVersionString: "1.0", HardwareVersion: 1, Location: "XX"},
 		dir:  t.TempDir(),
 	}
-	h.provider = &fakeProvider{t: t, nodeID: testProvider, image: h.image(2), apply: func(int) provdef.ApplyUpdateResponse {
+	h.provider = &fakeProvider{t: t, nodeID: datatype.NodeID(testProvider), image: h.image(2), apply: func(int) provdef.ApplyUpdateResponse {
 		return provdef.ApplyUpdateResponse{Action: provdef.ApplyUpdateActionProceed}
 	}}
 	h.provider.answer = func(int) (provdef.QueryImageResponse, error) { return h.available(2), nil }
@@ -373,7 +374,7 @@ func (h *otaHarness) available(version uint32) provdef.QueryImageResponse {
 
 func (h *otaHarness) addActive(t *testing.T) otadef.ProviderLocation {
 	t.Helper()
-	loc := otadef.ProviderLocation{FabricIndex: 1, ProviderNodeId: testProvider, Endpoint: 0}
+	loc := otadef.ProviderLocation{FabricIndex: 1, ProviderNodeId: datatype.NodeID(testProvider), Endpoint: 0}
 	h.r.addActiveOtaProvider(context.Background(), loc, nil)
 	return loc
 }
@@ -392,7 +393,7 @@ func states(ts []otadef.StateTransitionEvent) []string {
 }
 
 func fabricCtx(f uint8) context.Context {
-	return im.WithFabricFilter(context.Background(), true, f)
+	return im.WithFabricFilter(context.Background(), true, datatype.FabricIndex(f))
 }
 
 // --- tests -------------------------------------------------------------------
@@ -429,11 +430,11 @@ func TestOTARequestor_Initialize(t *testing.T) {
 func TestOTARequestor_OnlineAddsDefaultsAndSchedules(t *testing.T) {
 	t.Parallel()
 	h := newOtaHarness(t, func(c *OTARequestorConfig) { c.Rand = func(int) int { return 5 } })
-	_ = h.store.ReplaceDefaultOTAProviders(context.Background(), 1, []store.OTAProviderLocation{{ProviderNodeID: testProvider}})
+	_ = h.store.ReplaceDefaultOTAProviders(context.Background(), 1, []store.OTAProviderLocation{{ProviderNodeID: datatype.NodeID(testProvider)}})
 	if err := h.r.Start(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	if len(h.r.active) != 1 || h.r.active[0].Location.ProviderNodeId != testProvider {
+	if len(h.r.active) != 1 || h.r.active[0].Location.ProviderNodeId != datatype.NodeID(testProvider) {
 		t.Fatalf("active %+v", h.r.active)
 	}
 	if got := h.clock.pending(); len(got) != 1 || got[0] != 125*time.Second {
@@ -452,7 +453,7 @@ func TestOTARequestor_PreviousUpdateApplied(t *testing.T) {
 	t.Parallel()
 	h := newOtaHarness(t, nil)
 	h.info.SoftwareVersion = 2
-	loc := otadef.ProviderLocation{FabricIndex: 1, ProviderNodeId: testProvider}
+	loc := otadef.ProviderLocation{FabricIndex: 1, ProviderNodeId: datatype.NodeID(testProvider)}
 	h.r.active = []activeProvider{{Location: loc}}
 	h.r.inProgress = &updateInProgress{NewSoftwareVersion: 2, Location: &loc, UpdateToken: []byte("token-12345678")}
 	h.r.persist(context.Background())
@@ -461,7 +462,7 @@ func TestOTARequestor_PreviousUpdateApplied(t *testing.T) {
 		t.Fatal(err)
 	}
 	h.r.wg.Wait()
-	if got := h.events.of(otadef.EventVersionApplied); len(got) != 1 || got[0].(otadef.VersionAppliedEvent).SoftwareVersion != 2 || got[0].(otadef.VersionAppliedEvent).ProductId != 0x8001 { //nolint:forcetypeassert // test
+	if got := h.events.of(uint32(otadef.EventVersionApplied)); len(got) != 1 || got[0].(otadef.VersionAppliedEvent).SoftwareVersion != 2 || got[0].(otadef.VersionAppliedEvent).ProductId != 0x8001 { //nolint:forcetypeassert // test
 		t.Fatalf("VersionApplied %+v", got)
 	}
 	tr := h.events.transitions()
@@ -485,7 +486,7 @@ func TestOTARequestor_PreviousUpdateApplied(t *testing.T) {
 func TestOTARequestor_PreviousUpdateFailed(t *testing.T) {
 	t.Parallel()
 	h := newOtaHarness(t, nil)
-	loc := otadef.ProviderLocation{FabricIndex: 1, ProviderNodeId: testProvider}
+	loc := otadef.ProviderLocation{FabricIndex: 1, ProviderNodeId: datatype.NodeID(testProvider)}
 	h.r.active = []activeProvider{{Location: loc}}
 	h.r.inProgress = &updateInProgress{NewSoftwareVersion: 2, Location: &loc}
 	h.r.online(context.Background())
@@ -494,7 +495,7 @@ func TestOTARequestor_PreviousUpdateFailed(t *testing.T) {
 	if len(tr) != 1 || tr[0].Reason != otadef.ChangeReasonFailure {
 		t.Fatalf("transition %+v", tr)
 	}
-	if len(h.events.of(otadef.EventVersionApplied)) != 0 {
+	if len(h.events.of(uint32(otadef.EventVersionApplied))) != 0 {
 		t.Fatal("VersionApplied for a failed update")
 	}
 	if h.r.selected == nil || h.r.providerRetries != 1 {
@@ -536,7 +537,7 @@ func TestOTARequestor_EnableDisable(t *testing.T) {
 func TestOTARequestor_DefaultProvidersWrite(t *testing.T) {
 	t.Parallel()
 	h := newOtaHarness(t, func(c *OTARequestorConfig) { c.Rand = func(int) int { return 1 } })
-	list := spec.List[otadef.ProviderLocation]{{ProviderNodeId: testProvider, Endpoint: 0, FabricIndex: 9}}
+	list := spec.List[otadef.ProviderLocation]{{ProviderNodeId: datatype.NodeID(testProvider), Endpoint: 0, FabricIndex: 9}}
 	if err := h.r.MatterWrite(fabricCtx(1), otadef.AttrDefaultOtaProviders, list); err != nil {
 		t.Fatal(err)
 	}
@@ -544,7 +545,7 @@ func TestOTARequestor_DefaultProvidersWrite(t *testing.T) {
 		t.Fatal(err)
 	}
 	v, _ := h.r.MatterReadFiltered(fabricCtx(1), otadef.AttrDefaultOtaProviders)
-	if got := v.(spec.List[otadef.ProviderLocation]); len(got) != 1 || got[0].FabricIndex != 1 || got[0].ProviderNodeId != testProvider { //nolint:forcetypeassert // test
+	if got := v.(spec.List[otadef.ProviderLocation]); len(got) != 1 || got[0].FabricIndex != 1 || got[0].ProviderNodeId != datatype.NodeID(testProvider) { //nolint:forcetypeassert // test
 		t.Fatalf("fabric 1 reads %+v", got)
 	}
 	all, _ := h.r.MatterReadFiltered(im.WithFabricFilter(context.Background(), false, 1), otadef.AttrDefaultOtaProviders)
@@ -601,7 +602,7 @@ func TestOTARequestor_DecodeDefaultProvidersWrite(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := v.(spec.List[otadef.ProviderLocation]); len(got) != 1 || got[0].ProviderNodeId != testProvider || got[0].FabricIndex != 0 { //nolint:forcetypeassert // test
+	if got := v.(spec.List[otadef.ProviderLocation]); len(got) != 1 || got[0].ProviderNodeId != datatype.NodeID(testProvider) || got[0].FabricIndex != 0 { //nolint:forcetypeassert // test
 		t.Fatalf("%+v", got)
 	}
 	// One list-append item.
@@ -622,7 +623,7 @@ func TestOTARequestor_Announce(t *testing.T) {
 	t.Parallel()
 	quick := 250 * time.Millisecond
 	h := newOtaHarness(t, func(c *OTARequestorConfig) { c.AnnouncedUpdateQueryDelay = &quick })
-	req := otadef.AnnounceOtaProviderRequest{ProviderNodeId: testProvider, VendorId: 0xFFF1, AnnouncementReason: otadef.AnnouncementReasonSimpleAnnouncement}
+	req := otadef.AnnounceOtaProviderRequest{ProviderNodeId: datatype.NodeID(testProvider), VendorId: 0xFFF1, AnnouncementReason: otadef.AnnouncementReasonSimpleAnnouncement}
 	var se interface{ MatterStatusCode() im.StatusCode }
 	if _, err := h.r.MatterInvoke(context.Background(), otadef.CmdAnnounceOtaProvider, req); !errors.As(err, &se) || se.MatterStatusCode() != im.StatusUnsupportedAccess {
 		t.Fatalf("without a fabric: %v", err)
@@ -642,7 +643,7 @@ func TestOTARequestor_Announce(t *testing.T) {
 	if got := h.clock.pending(); len(got) != 1 || got[0] != quick {
 		t.Fatalf("urgent: pending %v", got)
 	}
-	if h.r.selected == nil || h.r.selected.ProviderNodeId != testProvider || h.r.selected.FabricIndex != 1 {
+	if h.r.selected == nil || h.r.selected.ProviderNodeId != datatype.NodeID(testProvider) || h.r.selected.FabricIndex != 1 {
 		t.Fatalf("selected %+v", h.r.selected)
 	}
 	if _, err := h.r.MatterInvoke(fabricCtx(1), 0x05, nil); !errors.Is(err, im.ErrUnsupportedCommand) {
@@ -765,7 +766,7 @@ func TestOTARequestor_NotAvailableAndBusy(t *testing.T) {
 func TestOTARequestor_DownloadProtocolNotSupported(t *testing.T) {
 	t.Parallel()
 	h := newOtaHarness(t, nil)
-	if err := h.r.MatterWrite(fabricCtx(1), otadef.AttrDefaultOtaProviders, spec.List[otadef.ProviderLocation]{{ProviderNodeId: testProvider}}); err != nil {
+	if err := h.r.MatterWrite(fabricCtx(1), otadef.AttrDefaultOtaProviders, spec.List[otadef.ProviderLocation]{{ProviderNodeId: datatype.NodeID(testProvider)}}); err != nil {
 		t.Fatal(err)
 	}
 	h.provider.answer = func(int) (provdef.QueryImageResponse, error) {
@@ -898,7 +899,7 @@ func TestOTARequestor_DownloadFailure(t *testing.T) {
 	if h.provider.transfers != 3 {
 		t.Fatalf("%d attempts", h.provider.transfers)
 	}
-	errs := h.events.of(otadef.EventDownloadError)
+	errs := h.events.of(uint32(otadef.EventDownloadError))
 	if len(errs) != 1 {
 		t.Fatalf("DownloadError %+v", errs)
 	}
@@ -924,7 +925,7 @@ func TestOTARequestor_InvalidImage(t *testing.T) {
 	h.addActive(t)
 	h.provider.image = h.image(3)
 	h.r.performUpdateQuery(context.Background())
-	errs := h.events.of(otadef.EventDownloadError)
+	errs := h.events.of(uint32(otadef.EventDownloadError))
 	if len(errs) != 1 {
 		t.Fatalf("DownloadError %+v", errs)
 	}
@@ -1124,7 +1125,7 @@ func TestOTARequestor_Persistence(t *testing.T) {
 	t.Parallel()
 	h := newOtaHarness(t, nil)
 	h.addActive(t)
-	h.r.markActiveOtaProviderNoUpdate(context.Background(), otadef.ProviderLocation{FabricIndex: 1, ProviderNodeId: testProvider})
+	h.r.markActiveOtaProviderNoUpdate(context.Background(), otadef.ProviderLocation{FabricIndex: 1, ProviderNodeId: datatype.NodeID(testProvider)})
 	h.r.prepareApplyUpdate(context.Background(), 2, h.r.downloadPath(), nil, []byte("token-12345678"))
 
 	r2, err := NewOTASoftwareUpdateRequestor(OTARequestorConfig{
@@ -1193,7 +1194,7 @@ func TestOTARequestor_BusyReportsDelayedOnQuery(t *testing.T) {
 		v, _ := h.r.MatterRead(otadef.AttrUpdateState)
 		mu.Lock()
 		reported = append(reported, v.(uint8))
-		versions = append(versions, h.r.MatterDataVersion())
+		versions = append(versions, uint32(h.r.MatterDataVersion()))
 		mu.Unlock()
 	})
 	defer unsub()
@@ -1207,7 +1208,7 @@ func TestOTARequestor_BusyReportsDelayedOnQuery(t *testing.T) {
 	if !slices.Equal(reported, want) {
 		t.Fatalf("reported UpdateState %v, want %v", reported, want)
 	}
-	if versions[0] == before || versions[1] == versions[0] {
+	if datatype.DataVersion(versions[0]) == before || versions[1] == versions[0] {
 		t.Fatalf("data versions %v (before %d) not bumped per change", versions, before)
 	}
 	if got := h.clock.pending(); len(got) != 1 || got[0] != 120*time.Second {
@@ -1264,7 +1265,7 @@ func TestOTARequestor_AnnouncementDuringQuery(t *testing.T) {
 	h.r.mu.Lock()
 	h.r.queryRunning = true
 	h.r.mu.Unlock()
-	req := otadef.AnnounceOtaProviderRequest{ProviderNodeId: testProvider, VendorId: 0xFFF1, AnnouncementReason: otadef.AnnouncementReasonUpdateAvailable}
+	req := otadef.AnnounceOtaProviderRequest{ProviderNodeId: datatype.NodeID(testProvider), VendorId: 0xFFF1, AnnouncementReason: otadef.AnnouncementReasonUpdateAvailable}
 	if _, err := h.r.MatterInvoke(fabricCtx(1), otadef.CmdAnnounceOtaProvider, req); err != nil {
 		t.Fatal(err)
 	}
@@ -1278,7 +1279,7 @@ func TestOTARequestor_AnnouncementDuringQuery(t *testing.T) {
 	if got := h.clock.pending(); len(got) != 1 || got[0] != quick {
 		t.Fatalf("pending %v after the query, want the announced %v", got, quick)
 	}
-	if h.r.selected == nil || h.r.selected.ProviderNodeId != testProvider {
+	if h.r.selected == nil || h.r.selected.ProviderNodeId != datatype.NodeID(testProvider) {
 		t.Fatalf("selected %+v, want the announced provider", h.r.selected)
 	}
 }
@@ -1293,12 +1294,12 @@ func TestOTARequestor_DefaultProvidersWriteReportsAChange(t *testing.T) {
 	h := newOtaHarness(t, nil)
 	var changes []contract.Change
 	h.r.OnAttributeChange(func(c contract.Change) { changes = append(changes, c) })
-	list := spec.List[otadef.ProviderLocation]{{ProviderNodeId: testProvider}}
+	list := spec.List[otadef.ProviderLocation]{{ProviderNodeId: datatype.NodeID(testProvider)}}
 	ctx := contract.WithOrigin(fabricCtx(1), contract.OriginControllerWrite)
 	if err := h.r.MatterWrite(ctx, otadef.AttrDefaultOtaProviders, list); err != nil {
 		t.Fatal(err)
 	}
-	if len(changes) != 1 || changes[0].Origin != contract.OriginControllerWrite || !slices.Equal(changes[0].Attributes, []uint32{otadef.AttrDefaultOtaProviders}) {
+	if len(changes) != 1 || changes[0].Origin != contract.OriginControllerWrite || !slices.Equal(changes[0].Attributes, []datatype.AttributeID{otadef.AttrDefaultOtaProviders}) {
 		t.Fatalf("changes %+v, want one DefaultOTAProviders from the controller's write", changes)
 	}
 	dv := h.r.MatterDataVersion()
@@ -1325,7 +1326,7 @@ func TestOTARequestor_BDXDownloadIsCapped(t *testing.T) {
 	if h.provider.transfers != 1 || len(h.applier.applied) != 0 {
 		t.Fatalf("%d transfers, applied %v; want one refused transfer", h.provider.transfers, h.applier.applied)
 	}
-	errs := h.events.of(otadef.EventDownloadError)
+	errs := h.events.of(uint32(otadef.EventDownloadError))
 	if len(errs) != 1 {
 		t.Fatalf("DownloadError %+v", errs)
 	}

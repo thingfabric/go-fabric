@@ -11,6 +11,7 @@ import (
 	tdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
 	"thingfabric.dev/go-fabric/cluster/thermo"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // TestThermostatAtomicWritesAreFabricScopedState (R2-P5-apidev-09): the
@@ -29,7 +30,7 @@ func TestThermostatAtomicWritesAreFabricScopedState(t *testing.T) {
 	peer, other := remoteCtx(1, 5), remoteCtx(2, 5)
 	begin := func(ctx context.Context) (tdef.AtomicResponse, error) {
 		r, err := srv.MatterInvoke(ctx, tdef.CmdAtomicRequest, tdef.AtomicRequestRequest{
-			RequestType: beginWrite, AttributeRequests: []uint32{presetsAttribute}, Timeout: timeoutMs(5000),
+			RequestType: beginWrite, AttributeRequests: []datatype.AttributeID{presetsAttribute}, Timeout: timeoutMs(5000),
 		})
 		if err != nil {
 			return tdef.AtomicResponse{}, err
@@ -39,7 +40,7 @@ func TestThermostatAtomicWritesAreFabricScopedState(t *testing.T) {
 	if _, err := begin(peer); err != nil {
 		t.Fatal(err)
 	}
-	if held := state.MatterHeldFabrics(); !slices.Equal(held, []uint8{1}) {
+	if held := state.MatterHeldFabrics(); !slices.Equal(held, []datatype.FabricIndex{1}) {
 		t.Fatalf("held fabrics %v with fabric 1's write open, want [1]", held)
 	}
 	if err := state.MatterDropFabric(context.Background(), 1); err != nil {

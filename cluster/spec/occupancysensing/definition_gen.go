@@ -15,37 +15,38 @@ package occupancysensing
 
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
 // Cluster identity.
 const (
-	ClusterID uint32 = 0x0406
-	Name             = "OccupancySensing"
-	Revision  uint16 = 7
+	ClusterID datatype.ClusterID = 0x0406
+	Name                         = "OccupancySensing"
+	Revision  uint16             = 7
 )
 
 // Attribute ids.
 const (
-	AttrOccupancy                                    uint32 = 0x0000 // OccupancyBitmap, M, R V
-	AttrOccupancySensorType                          uint32 = 0x0001 // OccupancySensorTypeEnum, M, D, R V, F
-	AttrOccupancySensorTypeBitmap                    uint32 = 0x0002 // OccupancySensorTypeBitmap, M, D, R V, F
-	AttrHoldTime                                     uint32 = 0x0003 // uint16, O, RW VM, N
-	AttrHoldTimeLimits                               uint32 = 0x0004 // HoldTimeLimitsStruct, HoldTime, R V, F
-	AttrPirOccupiedToUnoccupiedDelay                 uint32 = 0x0010 // uint16, [HoldTime & (PIR | !PIR & !US & !PHY)], D, RW VM, N
-	AttrPirUnoccupiedToOccupiedDelay                 uint32 = 0x0011 // uint16, HoldTime & (PIR | !PIR & !US & !PHY) & PirUnoccupiedToOccupiedThreshold, [HoldTime & (PIR | !PIR & !US & !PHY)], D, RW VM, N
-	AttrPirUnoccupiedToOccupiedThreshold             uint32 = 0x0012 // uint8, HoldTime & (PIR | !PIR & !US & !PHY) & PirUnoccupiedToOccupiedDelay, [HoldTime & (PIR | !PIR & !US & !PHY)], D, RW VM, N
-	AttrUltrasonicOccupiedToUnoccupiedDelay          uint32 = 0x0020 // uint16, [HoldTime & US], D, RW VM, N
-	AttrUltrasonicUnoccupiedToOccupiedDelay          uint32 = 0x0021 // uint16, HoldTime & US & UltrasonicUnoccupiedToOccupiedThreshold, [HoldTime & US], D, RW VM, N
-	AttrUltrasonicUnoccupiedToOccupiedThreshold      uint32 = 0x0022 // uint8, HoldTime & US & UltrasonicUnoccupiedToOccupiedDelay, [HoldTime & US], D, RW VM, N
-	AttrPhysicalContactOccupiedToUnoccupiedDelay     uint32 = 0x0030 // uint16, [HoldTime & PHY], D, RW VM, N
-	AttrPhysicalContactUnoccupiedToOccupiedDelay     uint32 = 0x0031 // uint16, HoldTime & PHY & PhysicalContactUnoccupiedToOccupiedThreshold, [HoldTime & PHY], D, RW VM, N
-	AttrPhysicalContactUnoccupiedToOccupiedThreshold uint32 = 0x0032 // uint8, HoldTime & PHY & PhysicalContactUnoccupiedToOccupiedDelay, [HoldTime & PHY], D, RW VM, N
+	AttrOccupancy                                    datatype.AttributeID = 0x0000 // OccupancyBitmap, M, R V
+	AttrOccupancySensorType                          datatype.AttributeID = 0x0001 // OccupancySensorTypeEnum, M, D, R V, F
+	AttrOccupancySensorTypeBitmap                    datatype.AttributeID = 0x0002 // OccupancySensorTypeBitmap, M, D, R V, F
+	AttrHoldTime                                     datatype.AttributeID = 0x0003 // uint16, O, RW VM, N
+	AttrHoldTimeLimits                               datatype.AttributeID = 0x0004 // HoldTimeLimitsStruct, HoldTime, R V, F
+	AttrPirOccupiedToUnoccupiedDelay                 datatype.AttributeID = 0x0010 // uint16, [HoldTime & (PIR | !PIR & !US & !PHY)], D, RW VM, N
+	AttrPirUnoccupiedToOccupiedDelay                 datatype.AttributeID = 0x0011 // uint16, HoldTime & (PIR | !PIR & !US & !PHY) & PirUnoccupiedToOccupiedThreshold, [HoldTime & (PIR | !PIR & !US & !PHY)], D, RW VM, N
+	AttrPirUnoccupiedToOccupiedThreshold             datatype.AttributeID = 0x0012 // uint8, HoldTime & (PIR | !PIR & !US & !PHY) & PirUnoccupiedToOccupiedDelay, [HoldTime & (PIR | !PIR & !US & !PHY)], D, RW VM, N
+	AttrUltrasonicOccupiedToUnoccupiedDelay          datatype.AttributeID = 0x0020 // uint16, [HoldTime & US], D, RW VM, N
+	AttrUltrasonicUnoccupiedToOccupiedDelay          datatype.AttributeID = 0x0021 // uint16, HoldTime & US & UltrasonicUnoccupiedToOccupiedThreshold, [HoldTime & US], D, RW VM, N
+	AttrUltrasonicUnoccupiedToOccupiedThreshold      datatype.AttributeID = 0x0022 // uint8, HoldTime & US & UltrasonicUnoccupiedToOccupiedDelay, [HoldTime & US], D, RW VM, N
+	AttrPhysicalContactOccupiedToUnoccupiedDelay     datatype.AttributeID = 0x0030 // uint16, [HoldTime & PHY], D, RW VM, N
+	AttrPhysicalContactUnoccupiedToOccupiedDelay     datatype.AttributeID = 0x0031 // uint16, HoldTime & PHY & PhysicalContactUnoccupiedToOccupiedThreshold, [HoldTime & PHY], D, RW VM, N
+	AttrPhysicalContactUnoccupiedToOccupiedThreshold datatype.AttributeID = 0x0032 // uint8, HoldTime & PHY & PhysicalContactUnoccupiedToOccupiedDelay, [HoldTime & PHY], D, RW VM, N
 )
 
 // Event ids.
 const (
-	EventOccupancyChanged uint32 = 0x00 // info, OCCEVENT, O
+	EventOccupancyChanged datatype.EventID = 0x00 // info, OCCEVENT, O
 )
 
 // Feature is a OccupancySensing FeatureMap bit.

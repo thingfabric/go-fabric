@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -24,8 +25,8 @@ func arrayNode(vs ...uint64) spec.Node {
 	return n
 }
 
-func full(ep uint16, cl, at uint32) im.ConcreteAttributePath {
-	return im.ConcreteAttributePath{Endpoint: ep, Cluster: cl, Attribute: at, HasEndpoint: true, HasCluster: true, HasAttribute: true}
+func full(ep datatype.EndpointNumber, cl, at uint32) im.ConcreteAttributePath {
+	return im.ConcreteAttributePath{Endpoint: ep, Cluster: datatype.ClusterID(cl), Attribute: datatype.AttributeID(at), HasEndpoint: true, HasCluster: true, HasAttribute: true}
 }
 
 func dataEntry(p im.ConcreteAttributePath, v spec.Node) im.AttributeReport {
@@ -162,7 +163,7 @@ func TestEncodeFitting(t *testing.T) {
 	t.Parallel()
 	filters := make([]im.DataVersionFilter, 0, 200)
 	for i := range 200 {
-		filters = append(filters, im.DataVersionFilter{Endpoint: uint16(i), Cluster: 6, DataVersion: 0x80000000})
+		filters = append(filters, im.DataVersionFilter{Endpoint: datatype.EndpointNumber(i), Cluster: 6, DataVersion: 0x80000000})
 	}
 	req := im.ReadRequest{AttributeRequests: []im.ConcreteAttributePath{full(1, 6, 0)}, FabricFiltered: true, DataVersionFilters: filters[:2]}
 	b, err := encodeReadingRequest(req)
@@ -192,7 +193,7 @@ func TestEncodeFitting(t *testing.T) {
 	}
 	paths := make([]im.ConcreteAttributePath, 0, 200)
 	for i := range 200 {
-		paths = append(paths, full(uint16(i), 6, 0))
+		paths = append(paths, full(datatype.EndpointNumber(i), 6, 0))
 	}
 	if _, err := encodeReadingRequest(im.ReadRequest{AttributeRequests: paths, DataVersionFilters: filters}); err == nil {
 		t.Fatal("a request too large without filters encoded")

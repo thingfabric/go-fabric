@@ -12,6 +12,7 @@ import (
 	fixedlabeldef "thingfabric.dev/go-fabric/cluster/spec/fixedlabel"
 	powersourcedef "thingfabric.dev/go-fabric/cluster/spec/powersource"
 	userlabeldef "thingfabric.dev/go-fabric/cluster/spec/userlabel"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
 
@@ -36,11 +37,12 @@ var baseOptionalServers = sync.OnceValue(func() []ClusterRequirement {
 			if r.Element != schema.RequirementServerCluster || !r.HasID || r.Conformance.Text != "O" {
 				continue
 			}
-			def := spec.Lookup(r.ID)
+			id := datatype.ClusterID(r.ID) // a server-cluster requirement names a cluster
+			def := spec.Lookup(id)
 			if def == nil {
 				continue // no generated definition committed: not declarable
 			}
-			out = append(out, ClusterRequirement{ID: r.ID, Name: r.Name, Conformance: r.Conformance.Text, Definition: def})
+			out = append(out, ClusterRequirement{ID: id, Name: r.Name, Conformance: r.Conformance.Text, Definition: def})
 		}
 	}
 	return out
@@ -139,7 +141,7 @@ func withBridgedPowerSource(t *Type, s *settings) (*Type, bool) {
 
 // names reports whether a declaration states anything about cluster id: a
 // typed declaration, an opt-in, a server, initial values or elements.
-func (s *settings) names(id uint32) bool {
+func (s *settings) names(id datatype.ClusterID) bool {
 	_, server := s.servers[id]
 	_, initial := s.initial[id]
 	_, elements := s.elements[id]

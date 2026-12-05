@@ -9,13 +9,14 @@ import (
 	groupsdef "thingfabric.dev/go-fabric/cluster/spec/groups"
 	identifydef "thingfabric.dev/go-fabric/cluster/spec/identify"
 	windowcoveringdef "thingfabric.dev/go-fabric/cluster/spec/windowcovering"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
 
 // WindowCovering device type identity: 0x0202, revision 7.
 const (
-	WindowCoveringID       schema.DeviceTypeID = 0x0202
-	WindowCoveringRevision uint16              = 7
+	WindowCoveringID       datatype.DeviceTypeID = 0x0202
+	WindowCoveringRevision uint16                = 7
 )
 
 // WindowCoveringType returns the WindowCovering device type, matter.js's packages/node/src/devices/window-covering.ts;

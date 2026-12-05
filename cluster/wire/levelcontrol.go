@@ -8,21 +8,22 @@ import (
 	"fmt"
 	"slices"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
 // LevelControl command IDs per Matter §1.6.7.
 const (
-	LevelCtrlCmdMoveToLevel            uint32 = 0x00
-	LevelCtrlCmdMove                   uint32 = 0x01
-	LevelCtrlCmdStep                   uint32 = 0x02
-	LevelCtrlCmdStop                   uint32 = 0x03
-	LevelCtrlCmdMoveToLevelWithOnOff   uint32 = 0x04
-	LevelCtrlCmdMoveWithOnOff          uint32 = 0x05
-	LevelCtrlCmdStepWithOnOff          uint32 = 0x06
-	LevelCtrlCmdStopWithOnOff          uint32 = 0x07
-	LevelCtrlCmdMoveToClosestFrequency uint32 = 0x08
+	LevelCtrlCmdMoveToLevel            datatype.CommandID = 0x00
+	LevelCtrlCmdMove                   datatype.CommandID = 0x01
+	LevelCtrlCmdStep                   datatype.CommandID = 0x02
+	LevelCtrlCmdStop                   datatype.CommandID = 0x03
+	LevelCtrlCmdMoveToLevelWithOnOff   datatype.CommandID = 0x04
+	LevelCtrlCmdMoveWithOnOff          datatype.CommandID = 0x05
+	LevelCtrlCmdStepWithOnOff          datatype.CommandID = 0x06
+	LevelCtrlCmdStopWithOnOff          datatype.CommandID = 0x07
+	LevelCtrlCmdMoveToClosestFrequency datatype.CommandID = 0x08
 )
 
 // MoveMode values per Matter §1.6.7.2.

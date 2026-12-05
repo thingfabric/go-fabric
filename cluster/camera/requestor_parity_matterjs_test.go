@@ -29,6 +29,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	wrdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportrequestor"
 	"thingfabric.dev/go-fabric/controller"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/node"
@@ -52,12 +53,12 @@ func withID(id uint16) func(*camera.WebRTCSession) {
 	return func(s *camera.WebRTCSession) { s.Id = id }
 }
 
-func withPeer(nodeID uint64) func(*camera.WebRTCSession) {
+func withPeer(nodeID datatype.NodeID) func(*camera.WebRTCSession) {
 	return func(s *camera.WebRTCSession) { s.PeerNodeId = nodeID }
 }
 
 func withFabric(f uint8) func(*camera.WebRTCSession) {
-	return func(s *camera.WebRTCSession) { s.FabricIndex = f }
+	return func(s *camera.WebRTCSession) { s.FabricIndex = datatype.FabricIndex(f) }
 }
 
 func withUsage(u wrdef.StreamUsageEnum) func(*camera.WebRTCSession) {
@@ -76,15 +77,15 @@ type recorder struct {
 }
 
 type answered struct {
-	peerNodeID uint64
+	peerNodeID datatype.NodeID
 	sdp        string
 }
 
 type refusal struct {
 	signal    camera.Signal
 	sessionID uint16
-	fabric    uint8
-	node      uint64
+	fabric    datatype.FabricIndex
+	node      datatype.NodeID
 }
 
 func (r *recorder) Offer(_ context.Context, s camera.WebRTCSession, _ wrdef.OfferRequest) {
@@ -111,7 +112,7 @@ func (r *recorder) End(_ context.Context, s camera.WebRTCSession, _ uint8) {
 	r.ends = append(r.ends, s)
 }
 
-func (r *recorder) Refused(_ context.Context, signal camera.Signal, id uint16, fabric uint8, nodeID uint64) {
+func (r *recorder) Refused(_ context.Context, signal camera.Signal, id uint16, fabric datatype.FabricIndex, nodeID datatype.NodeID) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.refusals = append(r.refusals, refusal{signal, id, fabric, nodeID})
@@ -137,7 +138,7 @@ func upsert(t *testing.T, r *camera.Requestor, sessions ...camera.WebRTCSession)
 
 // peer is withPeerContext (:85-97): a CASE invoke of fabricIndex's node
 // peerNodeID.
-func peer(fabricIndex uint8, peerNodeID uint64) context.Context {
+func peer(fabricIndex datatype.FabricIndex, peerNodeID datatype.NodeID) context.Context {
 	return im.WithSubject(im.WithFabricFilter(context.Background(), false, fabricIndex), peerNodeID, nil)
 }
 
@@ -179,12 +180,12 @@ func wantStatus(t *testing.T, err error, want im.StatusCode) {
 	}
 }
 
-func answer(r *camera.Requestor, fabric uint8, nodeID uint64, id uint16, sdp string) error {
+func answer(r *camera.Requestor, fabric datatype.FabricIndex, nodeID datatype.NodeID, id uint16, sdp string) error {
 	_, err := r.MatterInvoke(peer(fabric, nodeID), wrdef.CmdAnswer, wrdef.AnswerRequest{WebRtcSessionId: id, Sdp: sdp})
 	return err
 }
 
-func end(r *camera.Requestor, fabric uint8, nodeID uint64, id uint16) error {
+func end(r *camera.Requestor, fabric datatype.FabricIndex, nodeID datatype.NodeID, id uint16) error {
 	_, err := r.MatterInvoke(peer(fabric, nodeID), wrdef.CmdEnd, wrdef.EndRequest{WebRtcSessionId: id, Reason: userHangup})
 	return err
 }
@@ -277,7 +278,7 @@ func TestParityMatterJS_RequestorUpsertRemove(t *testing.T) {
 func peers(sessions []camera.WebRTCSession) []uint64 {
 	out := make([]uint64, 0, len(sessions))
 	for _, s := range sessions {
-		out = append(out, s.PeerNodeId)
+		out = append(out, uint64(s.PeerNodeId))
 	}
 	return out
 }
@@ -285,7 +286,7 @@ func peers(sessions []camera.WebRTCSession) []uint64 {
 func fabrics(sessions []camera.WebRTCSession) []uint8 {
 	out := make([]uint8, 0, len(sessions))
 	for _, s := range sessions {
-		out = append(out, s.FabricIndex)
+		out = append(out, uint8(s.FabricIndex))
 	}
 	return out
 }
@@ -301,7 +302,7 @@ func signallingRequestor(t *testing.T) (*camera.Requestor, *recorder) {
 	t.Helper()
 	rec := &recorder{}
 	r := newRequestor(t, rec)
-	upsert(t, r, makeSession(withID(sessionID), withPeer(peerNode), withFabric(fabric1)))
+	upsert(t, r, makeSession(withID(sessionID), withPeer(datatype.NodeID(peerNode)), withFabric(fabric1)))
 	return r, rec
 }
 
@@ -311,28 +312,28 @@ func TestParityMatterJS_RequestorCommands(t *testing.T) { //nolint:gocognit,gocy
 	for _, c := range commandCases { // :403-427
 		t.Run(c.name+" returns NOT_FOUND when session id is unknown", func(t *testing.T) {
 			r, _ := signallingRequestor(t)
-			wantStatus(t, c.invoke(peer(fabric1, peerNode), r, 999), im.StatusNotFound)
+			wantStatus(t, c.invoke(peer(datatype.FabricIndex(fabric1), datatype.NodeID(peerNode)), r, 999), im.StatusNotFound)
 		})
 		t.Run(c.name+" returns NOT_FOUND when fabric mismatches", func(t *testing.T) {
 			r, _ := signallingRequestor(t)
-			wantStatus(t, c.invoke(peer(2, peerNode), r, sessionID), im.StatusNotFound)
+			wantStatus(t, c.invoke(peer(2, datatype.NodeID(peerNode)), r, sessionID), im.StatusNotFound)
 		})
 		t.Run(c.name+" returns NOT_FOUND when peer node id mismatches", func(t *testing.T) {
 			r, _ := signallingRequestor(t)
-			wantStatus(t, c.invoke(peer(fabric1, 99), r, sessionID), im.StatusNotFound)
+			wantStatus(t, c.invoke(peer(datatype.FabricIndex(fabric1), 99), r, sessionID), im.StatusNotFound)
 		})
 	}
 	t.Run("refused names the signal, the unknown session id and the peer", func(t *testing.T) { // :429
 		r, rec := signallingRequestor(t)
-		_, err := r.MatterInvoke(peer(fabric1, peerNode), wrdef.CmdOffer, wrdef.OfferRequest{WebRtcSessionId: 999, Sdp: "offer"})
+		_, err := r.MatterInvoke(peer(datatype.FabricIndex(fabric1), datatype.NodeID(peerNode)), wrdef.CmdOffer, wrdef.OfferRequest{WebRtcSessionId: 999, Sdp: "offer"})
 		wantStatus(t, err, im.StatusNotFound)
-		if want := []refusal{{camera.Signal("offer"), 999, fabric1, peerNode}}; !slices.Equal(rec.refusals, want) {
+		if want := []refusal{{camera.Signal("offer"), 999, datatype.FabricIndex(fabric1), datatype.NodeID(peerNode)}}; !slices.Equal(rec.refusals, want) {
 			t.Fatalf("refusals %+v, want %+v", rec.refusals, want)
 		}
 	})
 	t.Run("refused does not fire for a session the peer holds", func(t *testing.T) { // :464
 		r, rec := signallingRequestor(t)
-		if _, err := r.MatterInvoke(peer(fabric1, peerNode), wrdef.CmdOffer, wrdef.OfferRequest{WebRtcSessionId: sessionID, Sdp: "offer"}); err != nil {
+		if _, err := r.MatterInvoke(peer(datatype.FabricIndex(fabric1), datatype.NodeID(peerNode)), wrdef.CmdOffer, wrdef.OfferRequest{WebRtcSessionId: sessionID, Sdp: "offer"}); err != nil {
 			t.Fatal(err)
 		}
 		if len(rec.refusals) != 0 {
@@ -341,27 +342,27 @@ func TestParityMatterJS_RequestorCommands(t *testing.T) { //nolint:gocognit,gocy
 	})
 	t.Run("iceCandidates records no refusal for an empty list, which never reaches a session", func(t *testing.T) { // :480
 		r, rec := signallingRequestor(t)
-		_, _ = r.MatterInvoke(peer(fabric1, peerNode), wrdef.CmdIceCandidates, wrdef.IceCandidatesRequest{WebRtcSessionId: sessionID})
+		_, _ = r.MatterInvoke(peer(datatype.FabricIndex(fabric1), datatype.NodeID(peerNode)), wrdef.CmdIceCandidates, wrdef.IceCandidatesRequest{WebRtcSessionId: sessionID})
 		if len(rec.refusals) != 0 {
 			t.Fatalf("refusals %+v", rec.refusals)
 		}
 	})
 	t.Run("iceCandidates returns CONSTRAINT_ERROR for an empty list", func(t *testing.T) { // :496
 		r, _ := signallingRequestor(t)
-		_, err := r.MatterInvoke(peer(fabric1, peerNode), wrdef.CmdIceCandidates, wrdef.IceCandidatesRequest{WebRtcSessionId: sessionID})
+		_, err := r.MatterInvoke(peer(datatype.FabricIndex(fabric1), datatype.NodeID(peerNode)), wrdef.CmdIceCandidates, wrdef.IceCandidatesRequest{WebRtcSessionId: sessionID})
 		wantStatus(t, err, im.StatusConstraintError)
 	})
 	t.Run("end removes the session and a subsequent answer returns NOT_FOUND", func(t *testing.T) { // :512
 		r, _ := signallingRequestor(t)
-		if err := end(r, fabric1, peerNode, sessionID); err != nil {
+		if err := end(r, datatype.FabricIndex(fabric1), datatype.NodeID(peerNode), sessionID); err != nil {
 			t.Fatal(err)
 		}
-		wantStatus(t, answer(r, fabric1, peerNode, sessionID, "answer"), im.StatusNotFound)
+		wantStatus(t, answer(r, datatype.FabricIndex(fabric1), datatype.NodeID(peerNode), sessionID, "answer"), im.StatusNotFound)
 	})
 	t.Run("end keeps the sessions of other fabrics", func(t *testing.T) { // :530
 		r, _ := signallingRequestor(t)
-		upsert(t, r, makeSession(withID(sessionID+1), withPeer(peerNode), withFabric(2)))
-		if err := end(r, fabric1, peerNode, sessionID); err != nil {
+		upsert(t, r, makeSession(withID(sessionID+1), withPeer(datatype.NodeID(peerNode)), withFabric(2)))
+		if err := end(r, datatype.FabricIndex(fabric1), datatype.NodeID(peerNode), sessionID); err != nil {
 			t.Fatal(err)
 		}
 		if got := r.Sessions(); len(got) != 1 || got[0].Id != sessionID+1 {
@@ -374,30 +375,30 @@ func TestParityMatterJS_RequestorCommands(t *testing.T) { //nolint:gocognit,gocy
 	withOtherPeer := func(t *testing.T) (*camera.Requestor, *recorder) {
 		t.Helper()
 		r, rec := signallingRequestor(t)
-		upsert(t, r, makeSession(withID(sessionID), withPeer(otherPeer), withFabric(fabric1), withUsage(wrdef.StreamUsageRecording)))
+		upsert(t, r, makeSession(withID(sessionID), withPeer(datatype.NodeID(otherPeer)), withFabric(fabric1), withUsage(wrdef.StreamUsageRecording)))
 		return r, rec
 	}
 	t.Run("delivers each peer's signaling with its own session", func(t *testing.T) { // :563
 		r, rec := withOtherPeer(t)
-		if err := answer(r, fabric1, peerNode, sessionID, "a"); err != nil {
+		if err := answer(r, datatype.FabricIndex(fabric1), datatype.NodeID(peerNode), sessionID, "a"); err != nil {
 			t.Fatal(err)
 		}
-		if err := answer(r, fabric1, otherPeer, sessionID, "b"); err != nil {
+		if err := answer(r, datatype.FabricIndex(fabric1), datatype.NodeID(otherPeer), sessionID, "b"); err != nil {
 			t.Fatal(err)
 		}
-		if want := []answered{{peerNode, "a"}, {otherPeer, "b"}}; !slices.Equal(rec.answers, want) {
+		if want := []answered{{datatype.NodeID(peerNode), "a"}, {datatype.NodeID(otherPeer), "b"}}; !slices.Equal(rec.answers, want) {
 			t.Fatalf("answers %+v, want %+v", rec.answers, want)
 		}
 	})
 	t.Run("end from one peer keeps the other peer's session", func(t *testing.T) { // :585
 		r, _ := withOtherPeer(t)
-		if err := end(r, fabric1, peerNode, sessionID); err != nil {
+		if err := end(r, datatype.FabricIndex(fabric1), datatype.NodeID(peerNode), sessionID); err != nil {
 			t.Fatal(err)
 		}
-		if got := r.Sessions(); len(got) != 1 || got[0].Id != sessionID || got[0].PeerNodeId != otherPeer {
+		if got := r.Sessions(); len(got) != 1 || got[0].Id != sessionID || got[0].PeerNodeId != datatype.NodeID(otherPeer) {
 			t.Fatalf("sessions %+v", got)
 		}
-		if err := answer(r, fabric1, otherPeer, sessionID, "b"); err != nil {
+		if err := answer(r, datatype.FabricIndex(fabric1), datatype.NodeID(otherPeer), sessionID, "b"); err != nil {
 			t.Fatal(err)
 		}
 	})
@@ -407,21 +408,21 @@ func TestParityMatterJS_RequestorCommands(t *testing.T) { //nolint:gocognit,gocy
 	t.Run("end on one fabric keeps the session on the other fabric", func(t *testing.T) { // :618
 		r, _ := signallingRequestor(t)
 		const otherFabric uint8 = 2
-		upsert(t, r, makeSession(withID(sessionID), withPeer(peerNode), withFabric(otherFabric)))
-		if err := end(r, fabric1, peerNode, sessionID); err != nil {
+		upsert(t, r, makeSession(withID(sessionID), withPeer(datatype.NodeID(peerNode)), withFabric(otherFabric)))
+		if err := end(r, datatype.FabricIndex(fabric1), datatype.NodeID(peerNode), sessionID); err != nil {
 			t.Fatal(err)
 		}
-		if got := r.Sessions(); len(got) != 1 || got[0].Id != sessionID || got[0].FabricIndex != otherFabric {
+		if got := r.Sessions(); len(got) != 1 || got[0].Id != sessionID || got[0].FabricIndex != datatype.FabricIndex(otherFabric) {
 			t.Fatalf("sessions %+v", got)
 		}
-		if err := answer(r, otherFabric, peerNode, sessionID, "b"); err != nil {
+		if err := answer(r, datatype.FabricIndex(otherFabric), datatype.NodeID(peerNode), sessionID, "b"); err != nil {
 			t.Fatal(err)
 		}
 	})
 
 	t.Run("offer emits the offer observable exactly once", func(t *testing.T) { // :641
 		r, rec := signallingRequestor(t)
-		if _, err := r.MatterInvoke(peer(fabric1, peerNode), wrdef.CmdOffer, wrdef.OfferRequest{WebRtcSessionId: sessionID, Sdp: "offer"}); err != nil {
+		if _, err := r.MatterInvoke(peer(datatype.FabricIndex(fabric1), datatype.NodeID(peerNode)), wrdef.CmdOffer, wrdef.OfferRequest{WebRtcSessionId: sessionID, Sdp: "offer"}); err != nil {
 			t.Fatal(err)
 		}
 		if len(rec.offers) != 1 {
@@ -430,7 +431,7 @@ func TestParityMatterJS_RequestorCommands(t *testing.T) { //nolint:gocognit,gocy
 	})
 	t.Run("answer emits the answer observable exactly once", func(t *testing.T) { // :657
 		r, rec := signallingRequestor(t)
-		if err := answer(r, fabric1, peerNode, sessionID, "answer"); err != nil {
+		if err := answer(r, datatype.FabricIndex(fabric1), datatype.NodeID(peerNode), sessionID, "answer"); err != nil {
 			t.Fatal(err)
 		}
 		if len(rec.answers) != 1 {
@@ -443,7 +444,7 @@ func TestParityMatterJS_RequestorCommands(t *testing.T) { //nolint:gocognit,gocy
 			Candidate: "candidate:1 1 udp 2113937151 192.168.1.1 54321 typ host",
 			SdpMid:    spec.ValueOf("0"), SdpmLineIndex: spec.ValueOf[uint16](0),
 		}
-		if _, err := r.MatterInvoke(peer(fabric1, peerNode), wrdef.CmdIceCandidates, wrdef.IceCandidatesRequest{
+		if _, err := r.MatterInvoke(peer(datatype.FabricIndex(fabric1), datatype.NodeID(peerNode)), wrdef.CmdIceCandidates, wrdef.IceCandidatesRequest{
 			WebRtcSessionId: sessionID, IceCandidates: []camera.ICECandidate{candidate},
 		}); err != nil {
 			t.Fatal(err)
@@ -454,7 +455,7 @@ func TestParityMatterJS_RequestorCommands(t *testing.T) { //nolint:gocognit,gocy
 	})
 	t.Run("end emits the end observable exactly once", func(t *testing.T) { // :695
 		r, rec := signallingRequestor(t)
-		if err := end(r, fabric1, peerNode, sessionID); err != nil {
+		if err := end(r, datatype.FabricIndex(fabric1), datatype.NodeID(peerNode), sessionID); err != nil {
 			t.Fatal(err)
 		}
 		if len(rec.ends) != 1 {
@@ -499,7 +500,7 @@ func cameraPairOn(t *testing.T, r *camera.Requestor, clk clock.Clock) (*fabricte
 	if !ok {
 		t.Fatal("no camera-controller endpoint")
 	}
-	return site, pair, ep
+	return site, pair, uint16(ep)
 }
 
 func wireCtx(t *testing.T) context.Context {
@@ -510,7 +511,7 @@ func wireCtx(t *testing.T) context.Context {
 }
 
 // requestorEntries are the ACL entries of :1473-1480 on the device's fabric.
-func requestorEntries(t *testing.T, pair *fabrictest.Pair, ep uint16) int {
+func requestorEntries(t *testing.T, pair *fabrictest.Pair, ep datatype.EndpointNumber) int {
 	t.Helper()
 	ctx := wireCtx(t)
 	fabs, err := pair.Device.Node().Store().ListFabrics(ctx)
@@ -539,7 +540,7 @@ func requestorEntries(t *testing.T, pair *fabrictest.Pair, ep uint16) int {
 func TestParityMatterJS_RequestorACLInstall(t *testing.T) {
 	t.Run("ACL install adds one entry on first online", func(t *testing.T) { // :1468
 		_, pair, ep := cameraPair(t, newRequestor(t, nil))
-		if n := requestorEntries(t, pair, ep); n != 1 {
+		if n := requestorEntries(t, pair, datatype.EndpointNumber(ep)); n != 1 {
 			t.Fatalf("%d requestor entries, want 1", n)
 		}
 	})
@@ -548,7 +549,7 @@ func TestParityMatterJS_RequestorACLInstall(t *testing.T) {
 		if err := pair.Device.Restart(wireCtx(t)); err != nil {
 			t.Fatal(err)
 		}
-		if n := requestorEntries(t, pair, ep); n != 1 {
+		if n := requestorEntries(t, pair, datatype.EndpointNumber(ep)); n != 1 {
 			t.Fatalf("%d requestor entries, want 1", n)
 		}
 	})
@@ -569,10 +570,10 @@ func TestRequestorSignallingOverTheWire(t *testing.T) {
 	}
 	own := fabs[0].FabricIndex
 	upsert(t, r,
-		makeSession(withID(sessionID), withPeer(bridgetest.DefaultControllerNodeID), withFabric(own)),
-		makeSession(withID(sessionID), withPeer(bridgetest.DefaultControllerNodeID), withFabric(own+1)))
-	path := func(cmd uint32) im.ConcreteCommandPath {
-		return im.ConcreteCommandPath{Endpoint: ep, Cluster: wrdef.ClusterID, Command: cmd, HasEndpoint: true}
+		makeSession(withID(sessionID), withPeer(bridgetest.DefaultControllerNodeID), withFabric(uint8(own))),
+		makeSession(withID(sessionID), withPeer(bridgetest.DefaultControllerNodeID), withFabric(uint8(own+1))))
+	path := func(cmd datatype.CommandID) im.ConcreteCommandPath {
+		return im.ConcreteCommandPath{Endpoint: datatype.EndpointNumber(ep), Cluster: wrdef.ClusterID, Command: cmd, HasEndpoint: true}
 	}
 	res, err := fabrictest.Invoke(ctx, pair, path(wrdef.CmdAnswer), wrdef.AnswerRequest{WebRtcSessionId: sessionID, Sdp: "v=0"})
 	if err != nil || res.Status != im.StatusSuccess {
@@ -585,7 +586,7 @@ func TestRequestorSignallingOverTheWire(t *testing.T) {
 	if res.Status != im.StatusNotFound {
 		t.Fatalf("Offer of an unknown session: %+v, %v", res, err)
 	}
-	d, err := fabrictest.Read(ctx, pair, im.ConcreteAttributePath{Endpoint: ep, Cluster: wrdef.ClusterID, Attribute: wrdef.AttrCurrentSessions, HasEndpoint: true, HasCluster: true, HasAttribute: true})
+	d, err := fabrictest.Read(ctx, pair, im.ConcreteAttributePath{Endpoint: datatype.EndpointNumber(ep), Cluster: wrdef.ClusterID, Attribute: wrdef.AttrCurrentSessions, HasEndpoint: true, HasCluster: true, HasAttribute: true})
 	if err != nil {
 		t.Fatal(err)
 	}

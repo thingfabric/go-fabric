@@ -15,6 +15,7 @@ import (
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
 	thermostatdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
 	"thingfabric.dev/go-fabric/controller/client"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/node"
@@ -28,7 +29,7 @@ type heatingSink struct {
 
 func (h *heatingSink) SetSystemMode(context.Context, uint8) error { return nil }
 
-func (h *heatingSink) SetSetpoint(_ context.Context, _ uint32, value int16, _ []thermostatdef.SetpointChange) error {
+func (h *heatingSink) SetSetpoint(_ context.Context, _ datatype.AttributeID, value int16, _ []thermostatdef.SetpointChange) error {
 	h.mu.Lock()
 	h.setpoint = value
 	h.mu.Unlock()

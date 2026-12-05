@@ -8,6 +8,7 @@ import (
 
 	"thingfabric.dev/go-fabric/bdx"
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // providerOf builds the OTA provider the controller builds over the
@@ -18,7 +19,7 @@ func providerOf(t *testing.T, r *managerRig, src mattercore.OTAImageSource, resp
 	pc := r.m.ProviderConfig()
 	p, err := mattercore.NewOTAProvider(mattercore.OTAProviderConfig{
 		ImageSource: src, Consent: pc.Consent, Manager: pc.Manager, ApplyDelay: pc.ApplyDelay,
-		BDX: responder, NodeID: func(uint8) (uint64, bool) { return 1, true },
+		BDX: responder, NodeID: func(datatype.FabricIndex) (datatype.NodeID, bool) { return 1, true },
 		Clock: r.clock,
 	})
 	if err != nil {

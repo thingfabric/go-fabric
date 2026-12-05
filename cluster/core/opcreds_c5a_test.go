@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/core"
+	"thingfabric.dev/go-fabric/datatype"
 	mstore "thingfabric.dev/go-fabric/store"
 )
 
@@ -39,7 +40,7 @@ func (s *holdReadStoreA1) ListFabrics(ctx context.Context) ([]mstore.FabricRecor
 	return recs, err
 }
 
-func (s *holdReadStoreA1) GetFabric(ctx context.Context, idx uint8) (mstore.FabricRecord, error) {
+func (s *holdReadStoreA1) GetFabric(ctx context.Context, idx datatype.FabricIndex) (mstore.FabricRecord, error) {
 	rec, err := s.fakeStore.GetFabric(ctx, idx)
 	if s.holdGet.CompareAndSwap(true, false) {
 		s.hold()
@@ -55,7 +56,7 @@ type invokeA1 struct {
 	done chan struct{}
 }
 
-func goInvokeA1(oc *core.OperationalCredentials, fabric uint8, cmd uint32, req any) *invokeA1 {
+func goInvokeA1(oc *core.OperationalCredentials, fabric datatype.FabricIndex, cmd datatype.CommandID, req any) *invokeA1 {
 	r := &invokeA1{done: make(chan struct{})}
 	go func() {
 		defer close(r.done)
@@ -77,7 +78,7 @@ func TestUpdateFabricLabelCheckAndWriteAreOneStepA1(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, id := range []uint64{1, 2} {
-		if _, err := st.AddFabric(ctx, mstore.FabricRecord{FabricID: id, RootPublicKey: []byte{4, byte(id)}}); err != nil {
+		if _, err := st.AddFabric(ctx, mstore.FabricRecord{FabricID: datatype.FabricID(id), RootPublicKey: []byte{4, byte(id)}}); err != nil {
 			t.Fatal(err)
 		}
 	}

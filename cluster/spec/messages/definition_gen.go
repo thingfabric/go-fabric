@@ -15,33 +15,34 @@ package messages
 
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
 // Cluster identity.
 const (
-	ClusterID uint32 = 0x0097
-	Name             = "Messages"
-	Revision  uint16 = 3
+	ClusterID datatype.ClusterID = 0x0097
+	Name                         = "Messages"
+	Revision  uint16             = 3
 )
 
 // Attribute ids.
 const (
-	AttrMessages         uint32 = 0x0000 // list[MessageStruct], M, R F V
-	AttrActiveMessageIds uint32 = 0x0001 // list[MessageID], M, R V
+	AttrMessages         datatype.AttributeID = 0x0000 // list[MessageStruct], M, R F V
+	AttrActiveMessageIds datatype.AttributeID = 0x0001 // list[MessageID], M, R V
 )
 
 // Command ids.
 const (
-	CmdPresentMessagesRequest uint32 = 0x00 // request → status, M
-	CmdCancelMessagesRequest  uint32 = 0x01 // request → status, M
+	CmdPresentMessagesRequest datatype.CommandID = 0x00 // request → status, M
+	CmdCancelMessagesRequest  datatype.CommandID = 0x01 // request → status, M
 )
 
 // Event ids.
 const (
-	EventMessageQueued    uint32 = 0x00 // info, M
-	EventMessagePresented uint32 = 0x01 // info, M
-	EventMessageComplete  uint32 = 0x02 // info, M
+	EventMessageQueued    datatype.EventID = 0x00 // info, M
+	EventMessagePresented datatype.EventID = 0x01 // info, M
+	EventMessageComplete  datatype.EventID = 0x02 // info, M
 )
 
 // Feature is a Messages FeatureMap bit.
@@ -153,7 +154,7 @@ type MessageStruct struct {
 	Duration       spec.Nullable[uint64]          // 4: uint64, M, X
 	MessageText    string                         // 5: string, M, max 256
 	Responses      *[]MessageResponseOptionStruct // 6: list[MessageResponseOptionStruct], RESP, max 4
-	FabricIndex    uint8                          // 254: FabricIndex, M, 1 to 254
+	FabricIndex    datatype.FabricIndex           // 254: FabricIndex, M, 1 to 254
 }
 
 // EncodeTLV implements spec.Encodable.
@@ -166,7 +167,7 @@ func (v MessageStruct) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 	spec.PutNullable(spec.PutUint[uint64])(enc, tlv.ContextTag(4), v.Duration)
 	spec.PutString(enc, tlv.ContextTag(5), v.MessageText)
 	spec.PutOptional(enc, tlv.ContextTag(6), v.Responses, spec.PutList(spec.PutStruct[MessageResponseOptionStruct]))
-	spec.PutUint[uint8](enc, tlv.ContextTag(254), v.FabricIndex)
+	spec.PutUint[datatype.FabricIndex](enc, tlv.ContextTag(254), v.FabricIndex)
 	_ = enc.EndContainer()
 }
 
@@ -180,7 +181,7 @@ func (v *MessageStruct) DecodeTLV(n spec.Node) error {
 		spec.Bind(4, "Duration", true, &v.Duration, spec.DecodeNullable(spec.DecodeUint[uint64](64))),
 		spec.Bind(5, "MessageText", true, &v.MessageText, spec.DecodeStringIn(0, 256)),
 		spec.Bind(6, "Responses", false, &v.Responses, spec.DecodeOptional(spec.DecodeListIn(spec.DecodeStruct[MessageResponseOptionStruct], 0, 4))),
-		spec.Bind(254, "FabricIndex", true, &v.FabricIndex, spec.DecodeUintIn[uint8](8, 1, 254)),
+		spec.Bind(254, "FabricIndex", true, &v.FabricIndex, spec.DecodeUintIn[datatype.FabricIndex](8, 1, 254)),
 	)
 }
 
@@ -339,15 +340,15 @@ func (v CancelMessagesRequestRequest) Clone() CancelMessagesRequestRequest {
 
 // MessageQueuedEvent is the MessageQueued event payload.
 type MessageQueuedEvent struct {
-	MessageId   []byte // 0: MessageID, M, 16
-	FabricIndex uint8  // 254: FabricIndex, M, 1 to 254
+	MessageId   []byte               // 0: MessageID, M, 16
+	FabricIndex datatype.FabricIndex // 254: FabricIndex, M, 1 to 254
 }
 
 // EncodeTLV implements spec.Encodable.
 func (v MessageQueuedEvent) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 	enc.StartStruct(tag)
 	spec.PutBytes(enc, tlv.ContextTag(0), v.MessageId)
-	spec.PutUint[uint8](enc, tlv.ContextTag(254), v.FabricIndex)
+	spec.PutUint[datatype.FabricIndex](enc, tlv.ContextTag(254), v.FabricIndex)
 	_ = enc.EndContainer()
 }
 
@@ -355,7 +356,7 @@ func (v MessageQueuedEvent) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 func (v *MessageQueuedEvent) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "MessageQueued",
 		spec.Bind(0, "MessageId", true, &v.MessageId, spec.DecodeBytesIn(16, 16)),
-		spec.Bind(254, "FabricIndex", true, &v.FabricIndex, spec.DecodeUintIn[uint8](8, 1, 254)),
+		spec.Bind(254, "FabricIndex", true, &v.FabricIndex, spec.DecodeUintIn[datatype.FabricIndex](8, 1, 254)),
 	)
 }
 
@@ -377,15 +378,15 @@ func (v MessageQueuedEvent) Clone() MessageQueuedEvent {
 
 // MessagePresentedEvent is the MessagePresented event payload.
 type MessagePresentedEvent struct {
-	MessageId   []byte // 0: MessageID, M, 16
-	FabricIndex uint8  // 254: FabricIndex, M, 1 to 254
+	MessageId   []byte               // 0: MessageID, M, 16
+	FabricIndex datatype.FabricIndex // 254: FabricIndex, M, 1 to 254
 }
 
 // EncodeTLV implements spec.Encodable.
 func (v MessagePresentedEvent) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 	enc.StartStruct(tag)
 	spec.PutBytes(enc, tlv.ContextTag(0), v.MessageId)
-	spec.PutUint[uint8](enc, tlv.ContextTag(254), v.FabricIndex)
+	spec.PutUint[datatype.FabricIndex](enc, tlv.ContextTag(254), v.FabricIndex)
 	_ = enc.EndContainer()
 }
 
@@ -393,7 +394,7 @@ func (v MessagePresentedEvent) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 func (v *MessagePresentedEvent) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "MessagePresented",
 		spec.Bind(0, "MessageId", true, &v.MessageId, spec.DecodeBytesIn(16, 16)),
-		spec.Bind(254, "FabricIndex", true, &v.FabricIndex, spec.DecodeUintIn[uint8](8, 1, 254)),
+		spec.Bind(254, "FabricIndex", true, &v.FabricIndex, spec.DecodeUintIn[datatype.FabricIndex](8, 1, 254)),
 	)
 }
 
@@ -419,7 +420,7 @@ type MessageCompleteEvent struct {
 	ResponseId               *spec.Nullable[uint32]                     // 1: uint32, RESP, X
 	Reply                    *spec.Nullable[string]                     // 2: string, RPLY, max 256, X
 	FutureMessagesPreference spec.Nullable[FutureMessagePreferenceEnum] // 3: FutureMessagePreferenceEnum, M, X
-	FabricIndex              uint8                                      // 254: FabricIndex, M, 1 to 254
+	FabricIndex              datatype.FabricIndex                       // 254: FabricIndex, M, 1 to 254
 }
 
 // EncodeTLV implements spec.Encodable.
@@ -429,7 +430,7 @@ func (v MessageCompleteEvent) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 	spec.PutOptional(enc, tlv.ContextTag(1), v.ResponseId, spec.PutNullable(spec.PutUint[uint32]))
 	spec.PutOptional(enc, tlv.ContextTag(2), v.Reply, spec.PutNullable(spec.PutString))
 	spec.PutNullable(spec.PutUint[FutureMessagePreferenceEnum])(enc, tlv.ContextTag(3), v.FutureMessagesPreference)
-	spec.PutUint[uint8](enc, tlv.ContextTag(254), v.FabricIndex)
+	spec.PutUint[datatype.FabricIndex](enc, tlv.ContextTag(254), v.FabricIndex)
 	_ = enc.EndContainer()
 }
 
@@ -440,7 +441,7 @@ func (v *MessageCompleteEvent) DecodeTLV(n spec.Node) error {
 		spec.Bind(1, "ResponseId", false, &v.ResponseId, spec.DecodeOptional(spec.DecodeNullable(spec.DecodeUint[uint32](32)))),
 		spec.Bind(2, "Reply", false, &v.Reply, spec.DecodeOptional(spec.DecodeNullable(spec.DecodeStringIn(0, 256)))),
 		spec.Bind(3, "FutureMessagesPreference", true, &v.FutureMessagesPreference, spec.DecodeNullable(spec.DecodeUint[FutureMessagePreferenceEnum](8))),
-		spec.Bind(254, "FabricIndex", true, &v.FabricIndex, spec.DecodeUintIn[uint8](8, 1, 254)),
+		spec.Bind(254, "FabricIndex", true, &v.FabricIndex, spec.DecodeUintIn[datatype.FabricIndex](8, 1, 254)),
 	)
 }
 

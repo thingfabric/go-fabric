@@ -15,6 +15,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	tsdef "thingfabric.dev/go-fabric/cluster/spec/timesynchronization"
 	"thingfabric.dev/go-fabric/controller/client"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/node"
@@ -86,9 +87,11 @@ func TestTimeSynchronizationClientOnTheWire(t *testing.T) {
 		t.Fatalf("commission the fallback: %v", err)
 	}
 	cmd := func(id uint32) im.ConcreteCommandPath {
-		return im.ConcreteCommandPath{Endpoint: 0, Cluster: tsdef.ClusterID, Command: id}
+		return im.ConcreteCommandPath{Endpoint: 0, Cluster: tsdef.ClusterID, Command: datatype.CommandID(id)}
 	}
-	attr := func(id uint32) fabrictest.AttributePath { return client.AttributeAt(0, tsdef.ClusterID, id) }
+	attr := func(id uint32) fabrictest.AttributePath {
+		return client.AttributeAt(0, tsdef.ClusterID, datatype.AttributeID(id))
+	}
 	invoke := func(p *fabrictest.Pair, id uint32, fields spec.Encodable) {
 		t.Helper()
 		res, err := fabrictest.Invoke(ctx, p, cmd(id), fields)
@@ -103,14 +106,14 @@ func TestTimeSynchronizationClientOnTheWire(t *testing.T) {
 		if err != nil || len(evs) != 1 {
 			t.Errorf("%s: TimeFailure events %d %v, want one", label, len(evs), err)
 		}
-		if v, err := fabrictest.Read(ctx, p, attr(tsdef.AttrUtcTime)); err != nil || v.Value.El.Type != tlv.TypeNull {
+		if v, err := fabrictest.Read(ctx, p, attr(uint32(tsdef.AttrUtcTime))); err != nil || v.Value.El.Type != tlv.TypeNull {
 			t.Errorf("%s: UTCTime %+v %v, want null", label, v.Value, err)
 		}
 	}
 
 	// SetUTCTime moves the source's UTC, not its host clock.
 	sourceAt := time.Now().Add(30 * 24 * time.Hour)
-	invoke(pairS, tsdef.CmdSetUtcTime, tsdef.SetUtcTimeRequest{
+	invoke(pairS, uint32(tsdef.CmdSetUtcTime), tsdef.SetUtcTimeRequest{
 		UtcTime: uint64(sourceAt.UnixMicro() - 946684800_000_000), Granularity: tsdef.GranularityMillisecondsGranularity, //nolint:gosec // after the epoch
 	})
 	utc, ok := source.Node().Root().TimeSynchronization.UTC()
@@ -121,17 +124,17 @@ func TestTimeSynchronizationClientOnTheWire(t *testing.T) {
 	// The reader may read the source; the fallback may not.
 	if err := source.Node().Store().ReplaceACL(ctx, 1, []store.ACLEntry{{
 		FabricIndex: 1, Privilege: store.PrivilegeAdminister, AuthMode: store.AuthModeCASE,
-		Subjects: []uint64{c.Fabric().RootNodeID},
+		Subjects: []uint64{uint64(c.Fabric().RootNodeID)},
 	}, {
 		FabricIndex: 1, Privilege: store.PrivilegeView, AuthMode: store.AuthModeCASE,
-		Subjects: []uint64{pairR.Address.NodeID},
+		Subjects: []uint64{uint64(pairR.Address.NodeID)},
 	}}); err != nil {
 		t.Fatal(err)
 	}
 	trusted := tsdef.SetTrustedTimeSourceRequest{TrustedTimeSource: spec.ValueOf(tsdef.FabricScopedTrustedTimeSourceStruct{NodeId: pairS.Address.NodeID, Endpoint: 0})}
-	invoke(pairF, tsdef.CmdSetDefaultNtp, tsdef.SetDefaultNtpRequest{DefaultNtp: spec.ValueOf("fd00::123")})
-	invoke(pairR, tsdef.CmdSetTrustedTimeSource, trusted)
-	invoke(pairF, tsdef.CmdSetTrustedTimeSource, trusted)
+	invoke(pairF, uint32(tsdef.CmdSetDefaultNtp), tsdef.SetDefaultNtpRequest{DefaultNtp: spec.ValueOf("fd00::123")})
+	invoke(pairR, uint32(tsdef.CmdSetTrustedTimeSource), trusted)
+	invoke(pairF, uint32(tsdef.CmdSetTrustedTimeSource), trusted)
 
 	quality := func(d *fabrictest.Device) (any, any) {
 		srv := d.Node().Root().TimeSynchronization
@@ -152,7 +155,7 @@ func TestTimeSynchronizationClientOnTheWire(t *testing.T) {
 	if !ok || utc.Sub(sourceAt).Abs() > time.Minute {
 		t.Errorf("reader UTC %v %v, want about the source's %v", utc, ok, sourceAt)
 	}
-	if v, err := fabrictest.Read(ctx, pairR, attr(tsdef.AttrTimeSource)); err != nil || v.Value.El.Uint != uint64(tsdef.TimeSourceNodeTimeCluster) {
+	if v, err := fabrictest.Read(ctx, pairR, attr(uint32(tsdef.AttrTimeSource))); err != nil || v.Value.El.Uint != uint64(tsdef.TimeSourceNodeTimeCluster) {
 		t.Errorf("reader TimeSource on the wire %+v %v", v.Value, err)
 	}
 

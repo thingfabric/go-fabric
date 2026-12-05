@@ -15,6 +15,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/core"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	mstore "thingfabric.dev/go-fabric/store"
 )
@@ -22,7 +23,7 @@ import (
 // vendorUpdatingStore adds the vendor-id capability to the fake store.
 type vendorUpdatingStore struct{ *fakeStore }
 
-func (s vendorUpdatingStore) UpdateFabricVendorID(_ context.Context, idx uint8, vid uint16) error {
+func (s vendorUpdatingStore) UpdateFabricVendorID(_ context.Context, idx datatype.FabricIndex, vid datatype.VendorID) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	f, ok := s.fabrics[idx]
@@ -150,10 +151,10 @@ func TestSignVidVerificationRequestParityMatterJS(t *testing.T) {
 	tbs := []byte{1}
 	tbs = append(tbs, clientChallenge...)
 	tbs = append(tbs, attChallenge...)
-	tbs = append(tbs, fabricIndex, 1)
+	tbs = append(tbs, byte(fabricIndex), 1)
 	tbs = append(tbs, fabric.RootPublicKey...)
-	tbs = binary.BigEndian.AppendUint64(tbs, fabric.FabricID)
-	tbs = binary.BigEndian.AppendUint16(tbs, fabric.VendorID)
+	tbs = binary.BigEndian.AppendUint64(tbs, uint64(fabric.FabricID))
+	tbs = binary.BigEndian.AppendUint16(tbs, uint16(fabric.VendorID))
 	digest := sha256.Sum256(tbs)
 	rr, ss := new(big.Int).SetBytes(r.Signature[:32]), new(big.Int).SetBytes(r.Signature[32:])
 	if !ecdsa.Verify(&priv.PublicKey, digest[:], rr, ss) {

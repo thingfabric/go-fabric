@@ -13,6 +13,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 var _ = spec.Register
@@ -37,17 +38,17 @@ func TestConstantsMatchTheDefinition(t *testing.T) {
 // struct and payload and decodes it back.
 func TestCodecsRoundTrip(t *testing.T) {
 	t.Parallel()
-	spectest.RoundTrip(t, WebRTCSessionStruct{Id: uint16(1), PeerNodeId: uint64(1), PeerEndpointId: uint16(1), StreamUsage: StreamUsageEnum(0), VideoStreamId: spectest.Ptr(spec.ValueOf(uint16(1))), AudioStreamId: spectest.Ptr(spec.ValueOf(uint16(1))), MetadataEnabled: true, VideoStreams: spectest.Ptr([]uint16{uint16(1)}), AudioStreams: spectest.Ptr([]uint16{uint16(1)}), FabricIndex: uint8(1)}, spec.DecodeStruct[WebRTCSessionStruct])
+	spectest.RoundTrip(t, WebRTCSessionStruct{Id: uint16(1), PeerNodeId: datatype.NodeID(1), PeerEndpointId: datatype.EndpointNumber(1), StreamUsage: StreamUsageEnum(0), VideoStreamId: spectest.Ptr(spec.ValueOf(uint16(1))), AudioStreamId: spectest.Ptr(spec.ValueOf(uint16(1))), MetadataEnabled: true, VideoStreams: spectest.Ptr([]uint16{uint16(1)}), AudioStreams: spectest.Ptr([]uint16{uint16(1)}), FabricIndex: datatype.FabricIndex(1)}, spec.DecodeStruct[WebRTCSessionStruct])
 	spectest.RoundTrip(t, ICEServerStruct{Urls: []string{"x"}, Username: spectest.Ptr("x"), Credential: spectest.Ptr("x"), Caid: spectest.Ptr(uint16(1))}, spec.DecodeStruct[ICEServerStruct])
 	spectest.RoundTrip(t, ICECandidateStruct{Candidate: "x", SdpMid: spec.ValueOf("x"), SdpmLineIndex: spec.ValueOf(uint16(1))}, spec.DecodeStruct[ICECandidateStruct])
-	spectest.RoundTripCommand(t, Definition, CmdSolicitOffer, spec.Request, SolicitOfferRequest{StreamUsage: StreamUsageEnum(0), OriginatingEndpointId: uint16(1), VideoStreamId: spectest.Ptr(spec.ValueOf(uint16(1))), AudioStreamId: spectest.Ptr(spec.ValueOf(uint16(1))), IceServers: spectest.Ptr([]ICEServerStruct{ICEServerStruct{Urls: []string{"x"}, Username: spectest.Ptr("x"), Credential: spectest.Ptr("x"), Caid: spectest.Ptr(uint16(1))}}), IceTransportPolicy: spectest.Ptr("x"), MetadataEnabled: spectest.Ptr(true), VideoStreams: spectest.Ptr([]uint16{uint16(1)}), AudioStreams: spectest.Ptr([]uint16{uint16(1)})})
+	spectest.RoundTripCommand(t, Definition, CmdSolicitOffer, spec.Request, SolicitOfferRequest{StreamUsage: StreamUsageEnum(0), OriginatingEndpointId: datatype.EndpointNumber(1), VideoStreamId: spectest.Ptr(spec.ValueOf(uint16(1))), AudioStreamId: spectest.Ptr(spec.ValueOf(uint16(1))), IceServers: spectest.Ptr([]ICEServerStruct{ICEServerStruct{Urls: []string{"x"}, Username: spectest.Ptr("x"), Credential: spectest.Ptr("x"), Caid: spectest.Ptr(uint16(1))}}), IceTransportPolicy: spectest.Ptr("x"), MetadataEnabled: spectest.Ptr(true), VideoStreams: spectest.Ptr([]uint16{uint16(1)}), AudioStreams: spectest.Ptr([]uint16{uint16(1)})})
 	spectest.RoundTripCommand(t, Definition, CmdSolicitOfferResponse, spec.Response, SolicitOfferResponse{WebRtcSessionId: uint16(1), DeferredOffer: true, VideoStreamId: spectest.Ptr(spec.ValueOf(uint16(1))), AudioStreamId: spectest.Ptr(spec.ValueOf(uint16(1)))})
-	spectest.RoundTripCommand(t, Definition, CmdProvideOffer, spec.Request, ProvideOfferRequest{WebRtcSessionId: spec.ValueOf(uint16(1)), Sdp: "x", StreamUsage: spectest.Ptr(StreamUsageEnum(0)), OriginatingEndpointId: spectest.Ptr(uint16(1)), VideoStreamId: spectest.Ptr(spec.ValueOf(uint16(1))), AudioStreamId: spectest.Ptr(spec.ValueOf(uint16(1))), IceServers: spectest.Ptr([]ICEServerStruct{ICEServerStruct{Urls: []string{"x"}, Username: spectest.Ptr("x"), Credential: spectest.Ptr("x"), Caid: spectest.Ptr(uint16(1))}}), IceTransportPolicy: spectest.Ptr("x"), MetadataEnabled: spectest.Ptr(true), VideoStreams: spectest.Ptr([]uint16{uint16(1)}), AudioStreams: spectest.Ptr([]uint16{uint16(1)})})
+	spectest.RoundTripCommand(t, Definition, CmdProvideOffer, spec.Request, ProvideOfferRequest{WebRtcSessionId: spec.ValueOf(uint16(1)), Sdp: "x", StreamUsage: spectest.Ptr(StreamUsageEnum(0)), OriginatingEndpointId: spectest.Ptr(datatype.EndpointNumber(1)), VideoStreamId: spectest.Ptr(spec.ValueOf(uint16(1))), AudioStreamId: spectest.Ptr(spec.ValueOf(uint16(1))), IceServers: spectest.Ptr([]ICEServerStruct{ICEServerStruct{Urls: []string{"x"}, Username: spectest.Ptr("x"), Credential: spectest.Ptr("x"), Caid: spectest.Ptr(uint16(1))}}), IceTransportPolicy: spectest.Ptr("x"), MetadataEnabled: spectest.Ptr(true), VideoStreams: spectest.Ptr([]uint16{uint16(1)}), AudioStreams: spectest.Ptr([]uint16{uint16(1)})})
 	spectest.RoundTripCommand(t, Definition, CmdProvideOfferResponse, spec.Response, ProvideOfferResponse{WebRtcSessionId: uint16(1), VideoStreamId: spectest.Ptr(spec.ValueOf(uint16(1))), AudioStreamId: spectest.Ptr(spec.ValueOf(uint16(1)))})
 	spectest.RoundTripCommand(t, Definition, CmdProvideAnswer, spec.Request, ProvideAnswerRequest{WebRtcSessionId: uint16(1), Sdp: "x"})
 	spectest.RoundTripCommand(t, Definition, CmdProvideIceCandidates, spec.Request, ProvideIceCandidatesRequest{WebRtcSessionId: uint16(1), IceCandidates: []ICECandidateStruct{ICECandidateStruct{Candidate: "x", SdpMid: spec.ValueOf("x"), SdpmLineIndex: spec.ValueOf(uint16(1))}}})
 	spectest.RoundTripCommand(t, Definition, CmdEndSession, spec.Request, EndSessionRequest{WebRtcSessionId: uint16(1), Reason: uint8(1)})
-	spectest.RoundTripAttribute(t, Definition, AttrCurrentSessions, spec.List[WebRTCSessionStruct]([]WebRTCSessionStruct{WebRTCSessionStruct{Id: uint16(1), PeerNodeId: uint64(1), PeerEndpointId: uint16(1), StreamUsage: StreamUsageEnum(0), VideoStreamId: spectest.Ptr(spec.ValueOf(uint16(1))), AudioStreamId: spectest.Ptr(spec.ValueOf(uint16(1))), MetadataEnabled: true, VideoStreams: spectest.Ptr([]uint16{uint16(1)}), AudioStreams: spectest.Ptr([]uint16{uint16(1)}), FabricIndex: uint8(1)}}))
+	spectest.RoundTripAttribute(t, Definition, AttrCurrentSessions, spec.List[WebRTCSessionStruct]([]WebRTCSessionStruct{WebRTCSessionStruct{Id: uint16(1), PeerNodeId: datatype.NodeID(1), PeerEndpointId: datatype.EndpointNumber(1), StreamUsage: StreamUsageEnum(0), VideoStreamId: spectest.Ptr(spec.ValueOf(uint16(1))), AudioStreamId: spectest.Ptr(spec.ValueOf(uint16(1))), MetadataEnabled: true, VideoStreams: spectest.Ptr([]uint16{uint16(1)}), AudioStreams: spectest.Ptr([]uint16{uint16(1)}), FabricIndex: datatype.FabricIndex(1)}}))
 }
 
 // TestCloneIsDeep holds every generated Clone to a deep copy
@@ -96,16 +97,16 @@ func TestTypedServer(t *testing.T) {
 	values := full.AttributeValues()
 	// The stored values read back into a State, field by field.
 	var back State
-	back.FromAttributeValues(func(id uint32) (any, bool) { v, ok := values[id]; return v, ok })
+	back.FromAttributeValues(func(id datatype.AttributeID) (any, bool) { v, ok := values[id]; return v, ok })
 	// A populated value of every attribute over the wire, decoded by the
 	// definition: the controller's typed read equals the State the
 	// device reads from the same stored values.
 	sample := Patch{
-		CurrentSessions: spectest.Ptr([]WebRTCSessionStruct{WebRTCSessionStruct{Id: uint16(1), PeerNodeId: uint64(1), PeerEndpointId: uint16(1), StreamUsage: StreamUsageEnum(0), VideoStreamId: spectest.Ptr(spec.ValueOf(uint16(1))), AudioStreamId: spectest.Ptr(spec.ValueOf(uint16(1))), MetadataEnabled: true, VideoStreams: spectest.Ptr([]uint16{uint16(1)}), AudioStreams: spectest.Ptr([]uint16{uint16(1)}), FabricIndex: uint8(1)}}),
+		CurrentSessions: spectest.Ptr([]WebRTCSessionStruct{WebRTCSessionStruct{Id: uint16(1), PeerNodeId: datatype.NodeID(1), PeerEndpointId: datatype.EndpointNumber(1), StreamUsage: StreamUsageEnum(0), VideoStreamId: spectest.Ptr(spec.ValueOf(uint16(1))), AudioStreamId: spectest.Ptr(spec.ValueOf(uint16(1))), MetadataEnabled: true, VideoStreams: spectest.Ptr([]uint16{uint16(1)}), AudioStreams: spectest.Ptr([]uint16{uint16(1)}), FabricIndex: datatype.FabricIndex(1)}}),
 	}
 	stored := sample.AttributeValues()
 	var device State
-	device.FromAttributeValues(func(id uint32) (any, bool) { v, ok := stored[id]; return v, ok })
+	device.FromAttributeValues(func(id datatype.AttributeID) (any, bool) { v, ok := stored[id]; return v, ok })
 	peer, absent := StateFrom(spectest.WireValues(t, stored))
 	spectest.EqualState(t, peer, device)
 	// Each State holds the patch it was read from, so a value
@@ -129,7 +130,7 @@ func TestTypedServer(t *testing.T) {
 		t.Error("MarkChanged without an attribute reported")
 	}
 	s.OnChangedAsync(func(State, contract.Change) { t.Error("OnChangedAsync without a queue delivered") })()
-	if err := s.OnWrite(func(context.Context, State, uint32) error { return nil }); err != nil {
+	if err := s.OnWrite(func(context.Context, State, datatype.AttributeID) error { return nil }); err != nil {
 		t.Error(err)
 	}
 	if err := s.HandleSolicitOffer(func(context.Context, SolicitOfferRequest) (SolicitOfferResponse, error) {
@@ -158,7 +159,7 @@ func TestTypedServer(t *testing.T) {
 		t.Error("Declare: NoFeatures beside Features is not refused")
 	}
 	// The declaration: its cluster, its kit form, its veto installed.
-	d := Declare{OnWrite: func(context.Context, State, uint32) error { return nil }}
+	d := Declare{OnWrite: func(context.Context, State, datatype.AttributeID) error { return nil }}
 	decl := d.ClusterDeclaration()
 	if d.ClusterID() != ClusterID || decl.Cluster != ClusterID || decl.Attach == nil {
 		t.Errorf("Declare: cluster %v / %v, attach %v", d.ClusterID(), decl.Cluster, decl.Attach != nil)
@@ -182,7 +183,7 @@ func TestTypedServer(t *testing.T) {
 	if decl := all.ClusterDeclaration(); len(decl.Elements.Commands) != 5 || decl.Attach(srv) == nil {
 		t.Error("Declare: every handler accepted by the empty definition")
 	}
-	if decl := (Declare{Commands: []uint32{CmdSolicitOffer}}).ClusterDeclaration(); len(decl.Elements.Commands) != 1 {
+	if decl := (Declare{Commands: []datatype.CommandID{CmdSolicitOffer}}).ClusterDeclaration(); len(decl.Elements.Commands) != 1 {
 		t.Error("Declare: an optional command not among the elements")
 	}
 }

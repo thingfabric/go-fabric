@@ -23,9 +23,9 @@ func buildReadRequestWithEventFilters(t *testing.T, filters []EventMinimumNumber
 	for _, f := range filters {
 		enc.StartStruct(tlv.AnonymousTag()) // struct inside array → anonymous
 		if f.HasNodeID {
-			enc.PutUint(tlv.ContextTag(0), f.NodeID)
+			enc.PutUint(tlv.ContextTag(0), uint64(f.NodeID))
 		}
-		enc.PutUint(tlv.ContextTag(1), f.EventMin)
+		enc.PutUint(tlv.ContextTag(1), uint64(f.EventMin))
 		if err := enc.EndContainer(); err != nil {
 			t.Fatalf("EndContainer filter struct: %v", err)
 		}

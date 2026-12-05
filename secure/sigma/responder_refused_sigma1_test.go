@@ -7,6 +7,8 @@ import (
 	"bytes"
 	"errors"
 	"testing"
+
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // oneDestination resolves the one destination id it holds to ours and
@@ -78,8 +80,8 @@ func TestRefusedSigma1LeavesTheResponderAsItWas(t *testing.T) {
 		}
 		begin := func(t *testing.T) (*Responder, *Initiator, Sigma2, []byte, *int, [32]byte) {
 			t.Helper()
-			ours := newTestIdentity(t, 0xBBBB, fabricID, ipk)
-			initiator := NewInitiator(newTestIdentity(t, 0xAAAA, fabricID, ipk), testVerifier{}, 0x1001, [32]byte{0xAA})
+			ours := newTestIdentity(t, 0xBBBB, datatype.FabricID(fabricID), ipk)
+			initiator := NewInitiator(newTestIdentity(t, 0xAAAA, datatype.FabricID(fabricID), ipk), testVerifier{}, 0x1001, [32]byte{0xAA})
 			s1, err := initiator.GenerateSigma1()
 			if err != nil {
 				t.Fatal(err)

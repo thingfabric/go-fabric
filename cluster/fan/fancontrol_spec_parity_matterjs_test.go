@@ -11,6 +11,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/fan"
 	fandef "thingfabric.dev/go-fabric/cluster/spec/fancontrol"
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // TestServerMatchesTheGeneratedDefinition holds every feature selection
@@ -82,7 +83,7 @@ func TestSetterRefusalReachesTheController(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, w := range []struct {
-		attr  uint32
+		attr  datatype.AttributeID
 		value any
 	}{{fan.AttrRockSetting, uint8(1)}, {fan.AttrWindSetting, uint8(1)}, {fan.AttrAirflowDirection, uint8(1)}} {
 		if err := srv.MatterWrite(context.Background(), w.attr, w.value); !errors.Is(err, errRefused) {

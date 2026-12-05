@@ -20,12 +20,13 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 )
 
 // descriptorList reads one Descriptor list attribute (ServerList 0x0001,
 // ClientList 0x0002) of the device's endpoint.
-func descriptorList(t *testing.T, topo *endpoint.Topology, d *Device, attr uint32) []uint32 {
+func descriptorList(t *testing.T, topo *endpoint.Topology, d *Device, attr datatype.AttributeID) []datatype.ClusterID {
 	t.Helper()
 	for _, ep := range topo.Endpoints {
 		if ep.Source != contract.EndpointSource(d) {
@@ -34,7 +35,10 @@ func descriptorList(t *testing.T, topo *endpoint.Topology, d *Device, attr uint3
 		for _, srv := range endpoint.ClusterServers(ep) {
 			if srv.MatterClusterID() == 0x001D {
 				v, _ := srv.MatterRead(attr)
-				l, _ := v.([]uint32)
+				l, ok := v.([]datatype.ClusterID)
+				if !ok {
+					t.Fatalf("Descriptor 0x%04X reads %T, want []datatype.ClusterID", attr, v)
+				}
 				return l
 			}
 		}

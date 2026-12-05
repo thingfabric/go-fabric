@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/client/discovery"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // TestCommissioningIdentityParity ports matter.js's CommissioningIdentityTest
@@ -17,7 +18,9 @@ import (
 func TestCommissioningIdentityParity(t *testing.T) {
 	t.Parallel()
 	const vendor, otherVendor, product, otherProduct = 0xfff1, 0xfff2, 0x8001, 0x8002
-	id := func(v, p uint16) discovery.Identity { return discovery.Identity{VendorID: v, ProductID: p} }
+	id := func(v, p uint16) discovery.Identity {
+		return discovery.Identity{VendorID: datatype.VendorID(v), ProductID: p}
+	}
 	none := func(t *testing.T, payload, advertised discovery.Identity) {
 		t.Helper()
 		if m := discovery.MismatchOf(payload, advertised); m != nil {

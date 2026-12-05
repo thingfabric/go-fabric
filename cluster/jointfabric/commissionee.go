@@ -11,6 +11,7 @@ import (
 
 	"thingfabric.dev/go-fabric/client/jcm"
 	opcreds "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/secure/mattercert"
 )
 
@@ -29,7 +30,7 @@ var errCommissionerInfo = errors.New("jointfabric: the commissioner's administra
 // JCMCommissionee.{h,cpp} at 6170af84.
 type commissionee struct {
 	a               *Administrator
-	accessingFabric uint8
+	accessingFabric datatype.FabricIndex
 	// peer is the commissioner the reach reads (the invoking session);
 	// reach is the administrator's at the announcement.
 	peer    CommissionerPeer
@@ -46,7 +47,7 @@ type commissionee struct {
 }
 
 // newCommissionee is the JCMCommissionee constructor (JCMCommissionee.h:54-66).
-func (a *Administrator) newCommissionee(accessingFabric uint8, endpointID uint16) *commissionee {
+func (a *Administrator) newCommissionee(accessingFabric datatype.FabricIndex, endpointID datatype.EndpointNumber) *commissionee {
 	c := &commissionee{a: a, accessingFabric: accessingFabric, info: jcm.NewInfo(), peer: CommissionerPeer{FabricIndex: accessingFabric}, reach: a.reachPort()}
 	c.info.AdminEndpointID = endpointID
 	return c
@@ -268,7 +269,7 @@ func (c *commissionee) crossCheckAdministratorIDs(ctx context.Context) jcm.Resul
 // validateAdministratorIDsMatch: the fabric ids differ, or the root keys
 // do, is AdministratorIDMismatched; a key not of 65 bytes InternalError
 // (ValidateAdministratorIdsMatch :481-505).
-func (c *commissionee) validateAdministratorIDsMatch(accessingFabricID uint64, accessingRootPublicKey []byte) jcm.Result {
+func (c *commissionee) validateAdministratorIDsMatch(accessingFabricID datatype.FabricID, accessingRootPublicKey []byte) jcm.Result {
 	if accessingFabricID != c.info.AdminFabricID { // :484-488
 		return jcm.AdministratorIDMismatched
 	}
@@ -288,6 +289,6 @@ type peerSigner struct {
 	peer  CommissionerPeer
 }
 
-func (s peerSigner) SignVIDVerification(ctx context.Context, fabricIndex uint8, clientChallenge []byte) (opcreds.SignVidVerificationResponse, []byte, error) {
+func (s peerSigner) SignVIDVerification(ctx context.Context, fabricIndex datatype.FabricIndex, clientChallenge []byte) (opcreds.SignVidVerificationResponse, []byte, error) {
 	return s.reach.SignVIDVerification(ctx, s.peer, fabricIndex, clientChallenge)
 }

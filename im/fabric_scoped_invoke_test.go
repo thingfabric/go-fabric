@@ -6,6 +6,8 @@ package im
 import (
 	"context"
 	"testing"
+
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // TestPASERefusesEveryFabricScopedClusterFamily invokes one fabric-scoped
@@ -18,8 +20,9 @@ import (
 func TestPASERefusesEveryFabricScopedClusterFamily(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {
-		name             string
-		cluster, command uint32
+		name    string
+		cluster datatype.ClusterID
+		command datatype.CommandID
 	}{
 		{"TlsCertificateManagement.ProvisionRootCertificate", 0x0801, 0x00},
 		{"TlsClientManagement.ProvisionEndpoint", 0x0802, 0x00},

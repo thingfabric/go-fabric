@@ -11,6 +11,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/levelcontrol"
 	"thingfabric.dev/go-fabric/cluster/wire"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // scenesPort is the endpoint's ScenesManagement as the LevelControl
@@ -25,8 +26,8 @@ func (p *scenesPort) MakeAllFabricSceneInfoEntriesInvalid() {
 	p.invalidated++
 	p.mu.Unlock()
 }
-func (*scenesPort) StoreGlobalScene(context.Context, uint8)  {}
-func (*scenesPort) RecallGlobalScene(context.Context, uint8) {}
+func (*scenesPort) StoreGlobalScene(context.Context, datatype.FabricIndex)  {}
+func (*scenesPort) RecallGlobalScene(context.Context, datatype.FabricIndex) {}
 
 // take returns the invalidations since the last call.
 func (p *scenesPort) take() int {
@@ -57,7 +58,7 @@ func TestCommandsInvalidateTheSceneAfterTheGate(t *testing.T) {
 	}
 	zero := u16(0)
 	plain := []struct {
-		cmd    uint32
+		cmd    datatype.CommandID
 		fields any
 	}{
 		{levelcontrol.CmdMoveToLevel, wire.MoveToLevelRequest{Level: 200, TransitionTime: zero}},
@@ -77,7 +78,7 @@ func TestCommandsInvalidateTheSceneAfterTheGate(t *testing.T) {
 		t.Fatalf("the gated commands moved the level to %d", l)
 	}
 	withOnOff := []struct {
-		cmd    uint32
+		cmd    datatype.CommandID
 		fields any
 	}{
 		{levelcontrol.CmdStopWithOnOff, wire.StopRequest{}},
@@ -215,7 +216,7 @@ func TestSceneRecallOfTheLevel(t *testing.T) {
 	if err := srv.MatterWrite(context.Background(), levelcontrol.AttrOptions, levelcontrol.OptionCoupleColorTempToLevel); err != nil {
 		t.Fatal(err)
 	}
-	for _, values := range []map[uint32]uint64{
+	for _, values := range []map[datatype.AttributeID]uint64{
 		{},
 		{levelcontrol.AttrCurrentLevel: 0},   // below MinLevel 1
 		{levelcontrol.AttrCurrentLevel: 255}, // above MaxLevel 254
@@ -229,7 +230,7 @@ func TestSceneRecallOfTheLevel(t *testing.T) {
 	if n := port.take(); n != 0 {
 		t.Errorf("an ignored recall invalidated the scene %d times", n)
 	}
-	srv.MatterApplySceneValues(context.Background(), map[uint32]uint64{levelcontrol.AttrCurrentLevel: 200}, 0)
+	srv.MatterApplySceneValues(context.Background(), map[datatype.AttributeID]uint64{levelcontrol.AttrCurrentLevel: 200}, 0)
 	if l := level(t, srv); l != 200 {
 		t.Errorf("recalling level 200 on a light that is off: level %d", l)
 	}
@@ -243,8 +244,8 @@ func TestSceneRecallOfTheLevel(t *testing.T) {
 	// On the hand-off path the level reaches the port as a MoveToLevel
 	// with ExecuteIfOff, over the scene's transition in whole tenths.
 	native, dev := nativeServer(100, false, true, levelcontrol.NativeConfig{})
-	native.MatterApplySceneValues(context.Background(), map[uint32]uint64{levelcontrol.AttrCurrentLevel: 0}, 1000)
+	native.MatterApplySceneValues(context.Background(), map[datatype.AttributeID]uint64{levelcontrol.AttrCurrentLevel: 0}, 1000)
 	wantLog(t, dev)
-	native.MatterApplySceneValues(context.Background(), map[uint32]uint64{levelcontrol.AttrCurrentLevel: 50}, 1550)
+	native.MatterApplySceneValues(context.Background(), map[datatype.AttributeID]uint64{levelcontrol.AttrCurrentLevel: 50}, 1550)
 	wantLog(t, dev, "ramp 50 1.5s false")
 }

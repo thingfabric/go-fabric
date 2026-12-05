@@ -17,6 +17,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec/thermostat"
 	"thingfabric.dev/go-fabric/cluster/spec/windowcovering"
 	"thingfabric.dev/go-fabric/controller/client"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
 
@@ -49,7 +50,7 @@ func init() {
 // its context tag in the generated response type, -1 for a response
 // without one. A command whose model is timed goes as a timed invoke with
 // a 2 s timeout (TC-DRLK-3.2.test.ts:59, :69).
-func commandSucceeds(th *goTH, n *client.Node, cluster, cmd uint32, fields spec.Encodable, statusTag int) (client.Result, error) {
+func commandSucceeds(th *goTH, n *client.Node, cluster datatype.ClusterID, cmd datatype.CommandID, fields spec.Encodable, statusTag int) (client.Result, error) {
 	var opts client.InvokeOptions
 	if schema.IsTimedInvoke(cluster, cmd) {
 		opts = client.InvokeOptions{Timed: true, TimedTimeout: 2 * time.Second}
@@ -184,7 +185,7 @@ func wncvPreconditions(n **client.Node, unmet func(th *goTH, fm uint64) string) 
 }
 
 // wncvSends is a step that sends cmd with fields and expects Success.
-func wncvSends(n **client.Node, name string, cmd uint32, fields spec.Encodable) func(th *goTH) error {
+func wncvSends(n **client.Node, name string, cmd datatype.CommandID, fields spec.Encodable) func(th *goTH) error {
 	return func(th *goTH) error {
 		if _, err := commandSucceeds(th, *n, windowcovering.ClusterID, cmd, fields, -1); err != nil {
 			return err
@@ -316,7 +317,7 @@ func caseDRLK32() goCertCase {
 	// sendsLockCommand (:58-74); statusTag is the Status field's tag in
 	// the command's response (definition_gen.go's response types), -1
 	// for a status-only answer or a response without one.
-	sends := func(name string, cmd uint32, fields spec.Encodable, statusTag int) func(th *goTH) error {
+	sends := func(name string, cmd datatype.CommandID, fields spec.Encodable, statusTag int) func(th *goTH) error {
 		return func(th *goTH) error {
 			r, err := commandSucceeds(th, n, doorlock.ClusterID, cmd, fields, statusTag)
 			if err != nil {

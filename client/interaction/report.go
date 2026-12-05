@@ -13,6 +13,7 @@ import (
 
 	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -24,7 +25,7 @@ type AttributeData struct {
 	Path im.ConcreteAttributePath
 	// DataVersion is the cluster's data version, 0 when the report carried
 	// none (InputChunk.ts:309-310).
-	DataVersion uint32
+	DataVersion datatype.DataVersion
 	// Value is the value as a node tree; a list reassembled from its chunks.
 	Value spec.Node
 }
@@ -40,7 +41,7 @@ type AttributeStatus struct {
 // InputChunk.ts:356-413 builds it.
 type EventData struct {
 	Path     im.ConcreteEventPath
-	Number   uint64
+	Number   datatype.EventNumber
 	Priority im.EventPriority
 	// Timestamp is the lossy convenience of InputChunk.ts:388-389: the
 	// epoch timestamp, else the system one, else the delta epoch one, else
@@ -101,7 +102,7 @@ type Report struct {
 // endpoint, by attribute id — the input of a generated
 // <cluster>def.StateFrom. A later value of an attribute replaces an
 // earlier one; a report without the cluster gives empty values.
-func (r *Report) Values(endpoint uint16, cluster uint32) spec.AttributeValues {
+func (r *Report) Values(endpoint datatype.EndpointNumber, cluster datatype.ClusterID) spec.AttributeValues {
 	v := spec.AttributeValues{}
 	if r == nil {
 		return v
@@ -115,7 +116,7 @@ func (r *Report) Values(endpoint uint16, cluster uint32) spec.AttributeValues {
 }
 
 // Value returns the value the report carries for the attribute.
-func (r *Report) Value(endpoint uint16, cluster, attribute uint32) (spec.Node, bool) {
+func (r *Report) Value(endpoint datatype.EndpointNumber, cluster datatype.ClusterID, attribute datatype.AttributeID) (spec.Node, bool) {
 	for i := range r.Attributes {
 		if a := &r.Attributes[i]; a.Path.Endpoint == endpoint && a.Path.Cluster == cluster && a.Path.Attribute == attribute {
 			return a.Value, true
@@ -136,7 +137,7 @@ var errMalformedEntry = errors.New("interaction: malformed report entry")
 // resolvedPath is InputChunk's ResolvedAttributePath (InputChunk.ts:144-150).
 type resolvedPath struct {
 	path       im.ConcreteAttributePath
-	version    uint32
+	version    datatype.DataVersion
 	hasVersion bool
 }
 
@@ -170,7 +171,7 @@ func (a *assembler) add(rd *im.ReportData) {
 type group struct {
 	path       resolvedPath
 	hasVersion bool
-	version    uint32
+	version    datatype.DataVersion
 	entries    []*im.AttributeReport
 }
 

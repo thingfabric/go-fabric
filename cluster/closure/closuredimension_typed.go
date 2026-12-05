@@ -10,6 +10,7 @@ import (
 
 	cd "thingfabric.dev/go-fabric/cluster/spec/closuredimension"
 	"thingfabric.dev/go-fabric/cluster/specserver"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/changetx"
 )
 
@@ -31,7 +32,7 @@ var (
 // ([DimensionServer.SetUnitRange]) and LimitRange
 // ([DimensionServer.SetLimitRange]). The other attributes are the
 // configuration's ([specserver.ErrNotHeld]).
-func (s *DimensionServer) SetAttributes(values map[uint32]any) error {
+func (s *DimensionServer) SetAttributes(values map[datatype.AttributeID]any) error {
 	var apply []func(*changetx.Tx) error
 	for _, id := range slices.Sorted(maps.Keys(values)) {
 		v, err := s.CheckSet(id, values[id], nil)

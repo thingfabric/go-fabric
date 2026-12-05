@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // TestBoundExpressionParity: a bound the generator keeps as an expression
@@ -29,7 +30,7 @@ func TestBoundExpressionParity(t *testing.T) {
 	}}
 	inst := &Elements{def: def}
 	type limits struct{ Max int16 }
-	peers := func(id uint32) (any, bool) {
+	peers := func(id datatype.AttributeID) (any, bool) {
 		switch id {
 		case 1:
 			return uint8(3), true

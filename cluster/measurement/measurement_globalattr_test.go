@@ -15,13 +15,14 @@ import (
 	epmdef "thingfabric.dev/go-fabric/cluster/spec/electricalpowermeasurement"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
 // Global attribute IDs from cluster/globals.go.
 const (
-	attrGlobalFeatureMap      uint32 = 0xFFFC
-	attrGlobalClusterRevision uint32 = 0xFFFD
+	attrGlobalFeatureMap      datatype.AttributeID = 0xFFFC
+	attrGlobalClusterRevision datatype.AttributeID = 0xFFFD
 )
 
 // ── TemperatureServer global attributes ────────────────────────────────────────

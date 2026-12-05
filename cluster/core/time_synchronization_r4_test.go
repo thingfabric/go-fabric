@@ -12,10 +12,11 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	tsdef "thingfabric.dev/go-fabric/cluster/spec/timesynchronization"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
-func setTrustedOn(t *testing.T, srv *core.TimeSynchronization, fabric uint8) error {
+func setTrustedOn(t *testing.T, srv *core.TimeSynchronization, fabric datatype.FabricIndex) error {
 	t.Helper()
 	ctx := im.WithFabricFilter(context.Background(), false, fabric)
 	req := tsdef.SetTrustedTimeSourceRequest{TrustedTimeSource: spec.ValueOf(tsdef.FabricScopedTrustedTimeSourceStruct{NodeId: 0x55, Endpoint: 0})}
@@ -38,7 +39,7 @@ func TestTimeSyncDropRefusedStoreStaysOwed(t *testing.T) {
 	if err := setTrustedOn(t, srv, 2); err != nil {
 		t.Fatal(err)
 	}
-	var reported [][]uint32
+	var reported [][]datatype.AttributeID
 	srv.OnAttributeChange(func(c contract.Change) { reported = append(reported, c.Attributes) })
 	st.mu.Lock()
 	st.fail = true
@@ -61,7 +62,7 @@ func TestTimeSyncDropRefusedStoreStaysOwed(t *testing.T) {
 	if held := srv.MatterHeldFabrics(); len(held) != 0 {
 		t.Errorf("MatterHeldFabrics = %v after the owed clear landed, want none", held)
 	}
-	if !slices.ContainsFunc(reported, func(a []uint32) bool { return slices.Contains(a, tsdef.AttrTrustedTimeSource) }) {
+	if !slices.ContainsFunc(reported, func(a []datatype.AttributeID) bool { return slices.Contains(a, tsdef.AttrTrustedTimeSource) }) {
 		t.Errorf("reported %v after the owed clear landed, want TrustedTimeSource", reported)
 	}
 	re, err := core.NewTimeSynchronizationWith(cfg)
@@ -96,7 +97,7 @@ func TestTimeSyncOwedDropSettledByALaterStore(t *testing.T) {
 	if err := setTrustedOn(t, srv, 1); err != nil {
 		t.Fatal(err)
 	}
-	if held := srv.MatterHeldFabrics(); !slices.Equal(held, []uint8{1}) {
+	if held := srv.MatterHeldFabrics(); !slices.Equal(held, []datatype.FabricIndex{1}) {
 		t.Errorf("MatterHeldFabrics = %v, want [1]", held)
 	}
 	_ = srv.MatterDropFabric(context.Background(), 2)
@@ -116,7 +117,7 @@ func TestSetTrustedTimeSourceRefusedStoreReportsNothing(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var reported [][]uint32
+	var reported [][]datatype.AttributeID
 	srv.OnAttributeChange(func(c contract.Change) { reported = append(reported, c.Attributes) })
 	if err := setTrustedOn(t, srv, 1); err != nil {
 		t.Errorf("answer %v, want SUCCESS", err)

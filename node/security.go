@@ -24,6 +24,7 @@ import (
 
 	"thingfabric.dev/go-fabric/bridge"
 	"thingfabric.dev/go-fabric/clock"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/groups"
 	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/internal/bridgeseam"
@@ -115,7 +116,7 @@ type caseIdentities struct {
 	refreshMu sync.Mutex
 	// mu guards byIdx and latest.
 	mu     sync.RWMutex
-	byIdx  map[uint8]*caseFabric
+	byIdx  map[datatype.FabricIndex]*caseFabric
 	latest *caseFabric
 	logger *slog.Logger
 	// clock is the certificate verifiers' time; nil is clock.System.
@@ -132,7 +133,7 @@ type caseIdentities struct {
 }
 
 func newCaseIdentities(logger *slog.Logger, g *groups.Manager) *caseIdentities {
-	return &caseIdentities{byIdx: make(map[uint8]*caseFabric), logger: logger, groups: g}
+	return &caseIdentities{byIdx: make(map[datatype.FabricIndex]*caseFabric), logger: logger, groups: g}
 }
 
 // ResolveSigma1Destination implements [sigma.IdentityResolver]: it recomputes
@@ -180,7 +181,7 @@ func (c *caseIdentities) resolveSigma1Destination(destinationID [32]byte, initia
 // answered whatever the group state. The current key is matter.js
 // Fabric.currentDestinationIdFor's (Fabric.ts:391-393: the second-newest
 // of three, else the only one), the AddNOC key without key set 0.
-func (c *caseIdentities) ipkCandidates(ctx context.Context, fabricIndex uint8, addNOCIPK [16]byte) (current [16]byte, ipks [][16]byte) {
+func (c *caseIdentities) ipkCandidates(ctx context.Context, fabricIndex datatype.FabricIndex, addNOCIPK [16]byte) (current [16]byte, ipks [][16]byte) {
 	current = addNOCIPK
 	if c.groups == nil {
 		return current, [][16]byte{addNOCIPK}
@@ -216,7 +217,7 @@ func (c *caseIdentities) ipkCandidates(ctx context.Context, fabricIndex uint8, a
 // outside its locks, so two KeySetWrites on two sessions can refresh at
 // once, and the one that read the older set must not install over — or
 // in place of — the newer one.
-func (c *caseIdentities) refreshIPK(ctx context.Context, fabricIndex uint8) {
+func (c *caseIdentities) refreshIPK(ctx context.Context, fabricIndex datatype.FabricIndex) {
 	c.refreshMu.Lock()
 	defer c.refreshMu.Unlock()
 	c.mu.RLock()
@@ -254,14 +255,14 @@ func (c *caseIdentities) refreshIPK(ctx context.Context, fabricIndex uint8) {
 // most recently installed one. Without it a controller resuming on fabric
 // 1 after fabric 2 was installed got a session on fabric 2, and every
 // access check failed (TC-ACL-2.10 after the reboot).
-func (c *caseIdentities) ResolveFabricIndex(fabricIndex uint8) (*sigma.Identity, sigma.PeerVerifier, bool) { //nolint:unparam // sigma.FabricIndexResolver's signature
+func (c *caseIdentities) ResolveFabricIndex(fabricIndex datatype.FabricIndex) (*sigma.Identity, sigma.PeerVerifier, bool) { //nolint:unparam // sigma.FabricIndexResolver's signature
 	id, ver, _, ok := c.resolveFabricIndex(fabricIndex)
 	return id, ver, ok
 }
 
 // resolveFabricIndex is ResolveFabricIndex, with the load the identity
 // comes from ([caseFabric.gen]).
-func (c *caseIdentities) resolveFabricIndex(fabricIndex uint8) (*sigma.Identity, sigma.PeerVerifier, uint64, bool) {
+func (c *caseIdentities) resolveFabricIndex(fabricIndex datatype.FabricIndex) (*sigma.Identity, sigma.PeerVerifier, uint64, bool) {
 	c.mu.RLock()
 	defer c.mu.RUnlock()
 	f, ok := c.byIdx[fabricIndex]
@@ -300,7 +301,7 @@ func (r handshakeResolver) ResolveSigma1Destination(destinationID [32]byte, init
 	return id, ver, ok
 }
 
-func (r handshakeResolver) ResolveFabricIndex(fabricIndex uint8) (*sigma.Identity, sigma.PeerVerifier, bool) {
+func (r handshakeResolver) ResolveFabricIndex(fabricIndex datatype.FabricIndex) (*sigma.Identity, sigma.PeerVerifier, bool) {
 	id, ver, gen, ok := r.ids.resolveFabricIndex(fabricIndex)
 	if ok {
 		r.held.resolved(fabricIndex, gen)
@@ -314,7 +315,7 @@ func (r handshakeResolver) ResolveFabricIndex(fabricIndex uint8) (*sigma.Identit
 // commissioning of the same fabric ID would otherwise land its sessions
 // on the stale index (TC-CGEN-2.4). Returns the identity's DNS-SD names
 // so the caller can withdraw the record.
-func (c *caseIdentities) forget(fabricIndex uint8) (compressedID [8]byte, nodeID uint64, ok bool) {
+func (c *caseIdentities) forget(fabricIndex datatype.FabricIndex) (compressedID [8]byte, nodeID datatype.NodeID, ok bool) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	entry, ok := c.byIdx[fabricIndex]
@@ -362,7 +363,7 @@ var errCASEFabricUpdated = errors.New("node: the CASE session's fabric was updat
 // open and closes it, or leaves the second check without the identity, and
 // the session is closed here — the session open returned, only while it
 // still holds its id.
-func (c *caseIdentities) admitSession(sessions *operational.Manager, fabricIndex uint8, open func() (*operational.Entry, error)) (*operational.Entry, error) {
+func (c *caseIdentities) admitSession(sessions *operational.Manager, fabricIndex datatype.FabricIndex, open func() (*operational.Entry, error)) (*operational.Entry, error) {
 	return c.admitSessionAt(sessions, fabricIndex, 0, open)
 }
 
@@ -375,7 +376,7 @@ func (c *caseIdentities) admitSession(sessions *operational.Manager, fabricIndex
 // (src/protocols/secure_channel/CASESession.h:149-153 OnFabricUpdated →
 // InvalidateIfPendingEstablishmentOnFabric, CASESession.cpp:423-434 at
 // 6170af84; review II, R2-P6-sec-2412).
-func (c *caseIdentities) admitSessionAt(sessions *operational.Manager, fabricIndex uint8, gen uint64, open func() (*operational.Entry, error)) (*operational.Entry, error) {
+func (c *caseIdentities) admitSessionAt(sessions *operational.Manager, fabricIndex datatype.FabricIndex, gen uint64, open func() (*operational.Entry, error)) (*operational.Entry, error) {
 	if err := c.admissible(fabricIndex, gen); err != nil {
 		return nil, err
 	}
@@ -429,7 +430,7 @@ func (c *caseIdentities) dropIfReplaced(ctx context.Context, gen uint64, rec sto
 // admissible reports why a handshake that began under load gen (0: any)
 // of fabricIndex's identity may not admit its session: the fabric's
 // identity is gone, or another load replaced it.
-func (c *caseIdentities) admissible(fabricIndex uint8, gen uint64) error {
+func (c *caseIdentities) admissible(fabricIndex datatype.FabricIndex, gen uint64) error {
 	f, ok := c.forFabric(fabricIndex)
 	switch {
 	case !ok:
@@ -454,7 +455,7 @@ func (c *caseIdentities) current() *caseFabric {
 // entry the CASE responder answers with is the point — announcing an
 // identity the responder does not hold advertises a bridge that cannot
 // complete the Sigma1 it just invited.
-func (c *caseIdentities) announceIdentity(fabricIndex uint8) (compressedID [8]byte, nodeID uint64, ok bool) {
+func (c *caseIdentities) announceIdentity(fabricIndex datatype.FabricIndex) (compressedID [8]byte, nodeID datatype.NodeID, ok bool) {
 	c.mu.RLock()
 	defer c.mu.RUnlock()
 	entry, ok := c.byIdx[fabricIndex]
@@ -465,7 +466,7 @@ func (c *caseIdentities) announceIdentity(fabricIndex uint8) (compressedID [8]by
 }
 
 // forFabric returns the loaded identity of one fabric.
-func (c *caseIdentities) forFabric(fabricIndex uint8) (*caseFabric, bool) {
+func (c *caseIdentities) forFabric(fabricIndex datatype.FabricIndex) (*caseFabric, bool) {
 	c.mu.RLock()
 	defer c.mu.RUnlock()
 	entry, ok := c.byIdx[fabricIndex]
@@ -474,14 +475,14 @@ func (c *caseIdentities) forFabric(fabricIndex uint8) (*caseFabric, bool) {
 
 // fabricIdentities is what loading a fabric's CASE identity reads.
 type fabricIdentities interface {
-	GetFabric(ctx context.Context, fabricIndex uint8) (store.FabricRecord, error)
-	GetIdentity(ctx context.Context, fabricIndex uint8) (store.IdentityRecord, error)
+	GetFabric(ctx context.Context, fabricIndex datatype.FabricIndex) (store.FabricRecord, error)
+	GetIdentity(ctx context.Context, fabricIndex datatype.FabricIndex) (store.IdentityRecord, error)
 }
 
 // load rebuilds the identity for one fabric from its persisted rows. Called
 // at boot for every already-installed fabric and again from
 // OperationalCredentials' OnFabricInstalled hook after each AddNOC.
-func (c *caseIdentities) load(ctx context.Context, st fabricIdentities, fabricIndex uint8) error {
+func (c *caseIdentities) load(ctx context.Context, st fabricIdentities, fabricIndex datatype.FabricIndex) error {
 	fabric, err := st.GetFabric(ctx, fabricIndex)
 	if err != nil {
 		return fmt.Errorf("get fabric %d: %w", fabricIndex, err)
@@ -532,8 +533,8 @@ func (c *caseIdentities) load(ctx context.Context, st fabricIdentities, fabricIn
 	c.mu.Unlock()
 	c.logger.Info("case.identity.loaded",
 		slog.Int("fabric_index", int(fabricIndex)),
-		slog.Uint64("fabric_id", fabric.FabricID),
-		slog.Uint64("node_id", fabric.NodeID))
+		slog.Uint64("fabric_id", uint64(fabric.FabricID)),
+		slog.Uint64("node_id", uint64(fabric.NodeID)))
 	return nil
 }
 
@@ -635,13 +636,13 @@ func wireSecurity(
 		tr, mx := e.PeerTransportParameters()
 		return tr, mx, tr != 0 || mx != 0
 	}).WithPeerScheduleResolver(peerScheduleOf(sessions)).
-		WithRetransmitIntervalResolver(retransmitIntervalOf(sessions)).WithFabricResolver(func(id uint16) (uint8, bool) {
+		WithRetransmitIntervalResolver(retransmitIntervalOf(sessions)).WithFabricResolver(func(id uint16) (datatype.FabricIndex, bool) {
 		entry, err := sessions.Get(id)
 		if err != nil || entry == nil {
 			return 0, false
 		}
 		return entry.FabricIndex(), true
-	}).WithSubjectResolver(func(id uint16) (uint64, []uint32, bool) {
+	}).WithSubjectResolver(func(id uint16) (datatype.NodeID, []uint32, bool) {
 		entry, err := sessions.Get(id)
 		if err != nil || entry == nil || entry.Session == nil {
 			return 0, nil, false
@@ -760,7 +761,7 @@ func (s *security) caseReaperTTL() time.Duration {
 // onOpened, when set, learns the session id of every session a handshake
 // opened (the node's OnSessionOpened).
 func caseInitiatorProvider(st store.Resumption, sessions *operational.Manager, ids *caseIdentities, logger *slog.Logger, onOpened func(sessionID uint16)) bridge.CaseInitiatorProvider {
-	return func(ctx context.Context, fabricIndex uint8, peerNodeID uint64) (*bridge.CaseInitiation, error) {
+	return func(ctx context.Context, fabricIndex datatype.FabricIndex, peerNodeID datatype.NodeID) (*bridge.CaseInitiation, error) {
 		fabric, ok := ids.forFabric(fabricIndex)
 		if !ok {
 			return nil, fmt.Errorf("node: no CASE identity loaded for fabric %d", fabricIndex)
@@ -1075,19 +1076,19 @@ type handshakeStake struct {
 	ids    *caseIdentities
 	mu     sync.Mutex
 	stake  operational.Stake
-	fabric uint8
+	fabric datatype.FabricIndex
 	gen    uint64
 	// pending is the resolution of the Sigma1 being judged, committed to
 	// fabric and gen only once the responder accepts it
 	// ([handshakeResolver.CommitResolution]).
 	pending       bool
-	pendingFabric uint8
+	pendingFabric datatype.FabricIndex
 	pendingGen    uint64
 }
 
 // answers records that the handshake answers under load gen of fabric's
 // identity.
-func (h *handshakeStake) answers(fabric uint8, gen uint64) {
+func (h *handshakeStake) answers(fabric datatype.FabricIndex, gen uint64) {
 	h.mu.Lock()
 	h.fabric, h.gen, h.pending = fabric, gen, false
 	h.mu.Unlock()
@@ -1095,7 +1096,7 @@ func (h *handshakeStake) answers(fabric uint8, gen uint64) {
 
 // resolved records the resolution of the Sigma1 being judged: load gen of
 // fabric's identity. It stands for the handshake only once committed.
-func (h *handshakeStake) resolved(fabric uint8, gen uint64) {
+func (h *handshakeStake) resolved(fabric datatype.FabricIndex, gen uint64) {
 	h.mu.Lock()
 	h.pending, h.pendingFabric, h.pendingGen = true, fabric, gen
 	h.mu.Unlock()
@@ -1149,7 +1150,7 @@ func (h *handshakeStake) of(id uint16) operational.Stake {
 // when the handshake resolved another fabric or none: generations are one
 // counter over every fabric, so another fabric's would refuse a good
 // session (review II, R2-P6-sec-2412).
-func (h *handshakeStake) genOf(fabric uint8) uint64 {
+func (h *handshakeStake) genOf(fabric datatype.FabricIndex) uint64 {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	if h.fabric != fabric {
@@ -1325,7 +1326,7 @@ func buildCaseAdapter(sessions *operational.Manager, ids *caseIdentities, respon
 		logger.Debug("case.session_establishing",
 			slog.Int("session_id", int(entry.SessionID)),
 			slog.Int("fabric_index", int(fabricIndex)),
-			slog.Uint64("node_id", peerNodeID))
+			slog.Uint64("node_id", uint64(peerNodeID)))
 		return nil
 	})
 	return adapter, nil
@@ -1336,7 +1337,7 @@ func buildCaseAdapter(sessions *operational.Manager, ids *caseIdentities, respon
 // pickers, the session listing and the per-peer cap leave it out until
 // [caseEstablishment.complete] (matter.js CaseServer.ts:314-327 at
 // db91886c, `establishing: true`).
-func openEstablishing(sessions *operational.Manager, stake operational.Stake, fabricIndex uint8, localNodeID, peerNodeID uint64, peerSessionID uint16, peerCATs []uint32, keys sigma.SessionKeys) (*operational.Entry, error) {
+func openEstablishing(sessions *operational.Manager, stake operational.Stake, fabricIndex datatype.FabricIndex, localNodeID, peerNodeID datatype.NodeID, peerSessionID uint16, peerCATs []uint32, keys sigma.SessionKeys) (*operational.Entry, error) {
 	opened, err := sessionseam.OpenEstablishing(sessions, stake, fabricIndex, localNodeID, peerNodeID, peerSessionID, peerCATs, keys)
 	if err != nil {
 		return nil, err
@@ -1458,14 +1459,14 @@ func (s *caseEstablishment) complete(sessionID uint16, completed bool) bool {
 	// per-peer cap and OnSessionOpened see — not as it was installed:
 	// one meaning of "established" for state and log (owner decision 353).
 	if s.logger != nil {
-		var peer uint64
+		var peer datatype.NodeID
 		if entry.Session != nil {
 			peer = entry.Session.PeerNodeID()
 		}
 		s.logger.Info("case.session_established",
 			slog.Int("session_id", int(entry.SessionID)),
 			slog.Int("fabric_index", int(entry.FabricIndex())),
-			slog.Uint64("node_id", peer))
+			slog.Uint64("node_id", uint64(peer)))
 	}
 	if s.onOpened != nil {
 		s.onOpened(entry.SessionID)

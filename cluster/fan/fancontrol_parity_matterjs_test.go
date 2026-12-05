@@ -12,6 +12,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/fan"
 	clusterwire "thingfabric.dev/go-fabric/cluster/wire"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/paritytest"
 	"thingfabric.dev/go-fabric/schema"
@@ -43,12 +44,12 @@ func TestParityMatterJS_FanControlRevisionIDsAndFeatures(t *testing.T) {
 		t.Errorf("Revision = %d, want %d", fan.Revision(), js.Revision)
 	}
 	attrs := map[string]uint32{
-		"FanMode": fan.AttrFanMode, "FanModeSequence": fan.AttrFanModeSequence, "PercentSetting": fan.AttrPercentSetting,
-		"PercentCurrent": fan.AttrPercentCurrent, "SpeedMax": fan.AttrSpeedMax, "SpeedSetting": fan.AttrSpeedSetting,
-		"SpeedCurrent": fan.AttrSpeedCurrent, "RockSupport": fan.AttrRockSupport, "RockSetting": fan.AttrRockSetting,
-		"WindSupport": fan.AttrWindSupport, "WindSetting": fan.AttrWindSetting, "AirflowDirection": fan.AttrAirflowDirection,
+		"FanMode": uint32(fan.AttrFanMode), "FanModeSequence": uint32(fan.AttrFanModeSequence), "PercentSetting": uint32(fan.AttrPercentSetting),
+		"PercentCurrent": uint32(fan.AttrPercentCurrent), "SpeedMax": uint32(fan.AttrSpeedMax), "SpeedSetting": uint32(fan.AttrSpeedSetting),
+		"SpeedCurrent": uint32(fan.AttrSpeedCurrent), "RockSupport": uint32(fan.AttrRockSupport), "RockSetting": uint32(fan.AttrRockSetting),
+		"WindSupport": uint32(fan.AttrWindSupport), "WindSetting": uint32(fan.AttrWindSetting), "AirflowDirection": uint32(fan.AttrAirflowDirection),
 	}
-	writable := []uint32{fan.AttrFanMode, fan.AttrPercentSetting, fan.AttrSpeedSetting, fan.AttrRockSetting, fan.AttrWindSetting, fan.AttrAirflowDirection}
+	writable := []datatype.AttributeID{fan.AttrFanMode, fan.AttrPercentSetting, fan.AttrSpeedSetting, fan.AttrRockSetting, fan.AttrWindSetting, fan.AttrAirflowDirection}
 	for _, a := range js.Attributes {
 		if a.ID >= 0xFFF0 {
 			continue
@@ -57,14 +58,14 @@ func TestParityMatterJS_FanControlRevisionIDsAndFeatures(t *testing.T) {
 		if !ok || id != a.ID {
 			t.Errorf("attribute %s (0x%04X) has constant 0x%04X (known %v)", a.Name, a.ID, id, ok)
 		}
-		if strings.HasPrefix(a.Access, "RW") != slices.Contains(writable, a.ID) {
+		if strings.HasPrefix(a.Access, "RW") != slices.Contains(writable, datatype.AttributeID(a.ID)) {
 			t.Errorf("%s access %q disagrees with the server's writable set", a.Name, a.Access)
 		}
 		if strings.HasPrefix(a.Access, "RW") && !strings.HasSuffix(a.Access, "VO") {
 			t.Errorf("%s access %q: the server writes everything at the Operate default", a.Name, a.Access)
 		}
 	}
-	if len(js.Commands) != 1 || js.Commands[0].Name != "Step" || js.Commands[0].ID != fan.CmdStep ||
+	if len(js.Commands) != 1 || js.Commands[0].Name != "Step" || datatype.CommandID(js.Commands[0].ID) != fan.CmdStep ||
 		js.Commands[0].Conformance != "STEP" || js.Commands[0].Response != "status" {
 		t.Errorf("matter.js commands %+v; the server serves Step (0, STEP, status)", js.Commands)
 	}
@@ -120,8 +121,8 @@ func TestParityMatterJS_FanControlConformance(t *testing.T) {
 				}
 			}
 		}
-		check("attribute", js.Attributes, srv.MatterAttributes())
-		check("command", js.Commands, srv.MatterAcceptedCommands())
+		check("attribute", js.Attributes, paritytest.Uint32s(srv.MatterAttributes()))
+		check("command", js.Commands, paritytest.Uint32s(srv.MatterAcceptedCommands()))
 		if fm, _ := srv.MatterRead(cluster.AttrGlobalFeatureMap); fm != uint32(f) {
 			t.Errorf("FeatureMap = %v, want 0x%02X", fm, f)
 		}
@@ -152,7 +153,7 @@ func TestParityMatterJS_FanControlConstraints(t *testing.T) {
 	ctx := context.Background()
 	srv := newFull(t, &device{})
 	for _, w := range []struct {
-		attr uint32
+		attr datatype.AttributeID
 		ok   uint64
 		bad  uint64
 	}{
@@ -180,12 +181,12 @@ func TestParityMatterJS_FanControlConstraints(t *testing.T) {
 func TestParityMatterJS_FanControlDeviceTypes(t *testing.T) {
 	t.Parallel()
 	for id, name := range map[uint16]string{
-		fan.DeviceTypeFan: "Fan", fan.DeviceTypeAirPurifier: "AirPurifier", fan.DeviceTypeExtractorHood: "ExtractorHood",
+		uint16(fan.DeviceTypeFan): "Fan", uint16(fan.DeviceTypeAirPurifier): "AirPurifier", uint16(fan.DeviceTypeExtractorHood): "ExtractorHood",
 	} {
-		if got, _ := schema.DeviceTypeName(schema.DeviceTypeID(id)); got != name {
+		if got, _ := schema.DeviceTypeName(datatype.DeviceTypeID(id)); got != name {
 			t.Errorf("device type 0x%04X is %q, want %q", id, got, name)
 		}
-		if !schema.DeviceTypeRequiresServerCluster(schema.DeviceTypeID(id), fan.ClusterID) {
+		if !schema.DeviceTypeRequiresServerCluster(datatype.DeviceTypeID(id), fan.ClusterID) {
 			t.Errorf("%s does not mandate FanControl in the snapshot", name)
 		}
 	}

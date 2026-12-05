@@ -7,6 +7,8 @@ import (
 	"encoding/binary"
 	"errors"
 	"fmt"
+
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // Error is a BDX failure carrying the status code a StatusReport reports it
@@ -117,7 +119,7 @@ const (
 type StatusReport struct {
 	GeneralStatus  uint16
 	ProtocolID     uint16
-	VendorID       uint16
+	VendorID       datatype.VendorID
 	ProtocolStatus StatusCode
 }
 
@@ -140,8 +142,8 @@ func DecodeStatusReport(b []byte) (StatusReport, error) {
 	}
 	return StatusReport{
 		GeneralStatus:  general,
-		ProtocolID:     uint16(vp & 0xFFFF), //nolint:gosec // masked
-		VendorID:       uint16(vp >> 16),    //nolint:gosec // shifted out of 32 bits
+		ProtocolID:     uint16(vp & 0xFFFF),         //nolint:gosec // masked
+		VendorID:       datatype.VendorID(vp >> 16), //nolint:gosec // shifted out of 32 bits
 		ProtocolStatus: StatusCode(code),
 	}, nil
 }

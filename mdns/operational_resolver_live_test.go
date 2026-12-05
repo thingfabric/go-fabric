@@ -12,6 +12,8 @@ import (
 	"time"
 
 	"github.com/miekg/dns"
+
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // TestOperationalResolver_LiveMulticastRoundTrip runs the production
@@ -21,7 +23,7 @@ import (
 // sandbox has no multicast.
 func TestOperationalResolver_LiveMulticastRoundTrip(t *testing.T) {
 	skipUnlessMulticastV4(t)
-	instance := OperationalInstanceQName(testCFID, testNodeID)
+	instance := OperationalInstanceQName(testCFID, datatype.NodeID(testNodeID))
 	responder, err := joinMcast4()
 	if err != nil {
 		t.Skipf("no IPv4 multicast join on this host (a UDP 5353 socket joined to the mDNS group 224.0.0.251): %v", err)
@@ -49,7 +51,7 @@ func TestOperationalResolver_LiveMulticastRoundTrip(t *testing.T) {
 
 	ctx, cancel := context.WithTimeout(t.Context(), 3*time.Second)
 	defer cancel()
-	addrs, err := NewOperationalResolver(nil).ResolveOperational(ctx, testCFID, testNodeID)
+	addrs, err := NewOperationalResolver(nil).ResolveOperational(ctx, testCFID, datatype.NodeID(testNodeID))
 	if err != nil {
 		t.Skipf("the record published on this host did not resolve within 3 s: the host does not loop IPv4 multicast back to its own sockets (%v)", err)
 	}
@@ -79,7 +81,7 @@ func TestResolution_ZonesLinkLocalByInterface(t *testing.T) {
 		t.Skipf("the host reports no network interface (net.Interfaces: %d, %v)", len(ifaces), err)
 	}
 	ifi := ifaces[0]
-	instance := OperationalInstanceQName(testCFID, testNodeID)
+	instance := OperationalInstanceQName(testCFID, datatype.NodeID(testNodeID))
 	r := newResolution(instance)
 	stale := aaaaRR("ctrl.local.", "fd00::99")
 	stale.Header().Ttl = 0

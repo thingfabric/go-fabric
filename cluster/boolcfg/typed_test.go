@@ -12,6 +12,7 @@ import (
 	def "thingfabric.dev/go-fabric/cluster/spec/booleanstateconfiguration"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 func pv[T any](v T) *T { return &v }
@@ -43,7 +44,7 @@ func TestTypedBooleanStateConfiguration(t *testing.T) {
 	if st := s.Get(); st.AlarmsActive != 0 || st.AlarmsEnabled != boolcfg.AlarmAudible {
 		t.Errorf("state after disabling %+v", st)
 	}
-	if evs := em.take(); len(evs) != 1 || evs[0].id != def.EventAlarmsStateChanged {
+	if evs := em.take(); len(evs) != 1 || datatype.EventID(evs[0].id) != def.EventAlarmsStateChanged {
 		t.Errorf("disabling an active alarm emitted %+v", evs)
 	}
 	// All or nothing: an active alarm that is not enabled is refused.
@@ -68,12 +69,12 @@ func TestTypedBooleanStateConfiguration(t *testing.T) {
 	if err := s.RecordSensorFault(def.SensorFaultEvent{SensorFault: 1}); err != nil {
 		t.Fatal(err)
 	}
-	if evs := em.take(); len(evs) != 1 || evs[0].id != def.EventSensorFault {
+	if evs := em.take(); len(evs) != 1 || datatype.EventID(evs[0].id) != def.EventSensorFault {
 		t.Errorf("events %+v", evs)
 	}
 
 	refusal := errors.New("not now")
-	if err := s.OnWrite(func(context.Context, def.State, uint32) error { return refusal }); err != nil {
+	if err := s.OnWrite(func(context.Context, def.State, datatype.AttributeID) error { return refusal }); err != nil {
 		t.Fatal(err)
 	}
 	if err := srv.MatterWrite(context.Background(), def.AttrCurrentSensitivityLevel, uint64(1)); !errors.Is(err, refusal) || s.Get().CurrentSensitivityLevel != 2 {

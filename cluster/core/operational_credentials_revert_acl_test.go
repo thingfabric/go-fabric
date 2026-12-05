@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/core"
+	"thingfabric.dev/go-fabric/datatype"
 	mstore "thingfabric.dev/go-fabric/store"
 )
 
@@ -25,9 +26,9 @@ type aclRevertStore struct {
 	allocatedIndex    uint8
 }
 
-func (s *aclRevertStore) AddFabric(ctx context.Context, rec mstore.FabricRecord) (uint8, error) {
+func (s *aclRevertStore) AddFabric(ctx context.Context, rec mstore.FabricRecord) (datatype.FabricIndex, error) {
 	idx, err := s.fakeStore.AddFabric(ctx, rec)
-	s.allocatedIndex = idx
+	s.allocatedIndex = uint8(idx)
 	return idx, err
 }
 
@@ -66,8 +67,8 @@ func TestPin_RevertAddNOC_ACLCleanup(t *testing.T) {
 	// table, so only an explicit cleanup can remove these.
 	const seededIndices = 3
 	for fi := uint8(1); fi <= seededIndices; fi++ {
-		if err := inner.ReplaceACL(ctx, fi, []mstore.ACLEntry{{
-			FabricIndex: fi,
+		if err := inner.ReplaceACL(ctx, datatype.FabricIndex(fi), []mstore.ACLEntry{{
+			FabricIndex: datatype.FabricIndex(fi),
 			Privilege:   mstore.PrivilegeAdminister,
 			AuthMode:    mstore.AuthModeCASE,
 			Subjects:    []uint64{0x0001_0203_0405_0607},
@@ -80,7 +81,7 @@ func TestPin_RevertAddNOC_ACLCleanup(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewOperationalCredentials: %v", err)
 	}
-	oc.SetFailSafe(func() (uint8, bool) { return 0, true })
+	oc.SetFailSafe(func() (datatype.FabricIndex, bool) { return 0, true })
 
 	rootPriv, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	if err != nil {
@@ -125,7 +126,7 @@ func TestPin_RevertAddNOC_ACLCleanup(t *testing.T) {
 			reverted, seededIndices)
 	}
 
-	entries, err := inner.ListACL(ctx, reverted)
+	entries, err := inner.ListACL(ctx, datatype.FabricIndex(reverted))
 	if err != nil {
 		t.Fatalf("ListACL(fi=%d): %v", reverted, err)
 	}
@@ -138,7 +139,7 @@ func TestPin_RevertAddNOC_ACLCleanup(t *testing.T) {
 		if fi == reverted {
 			continue
 		}
-		other, lerr := inner.ListACL(ctx, fi)
+		other, lerr := inner.ListACL(ctx, datatype.FabricIndex(fi))
 		if lerr != nil {
 			t.Fatalf("ListACL(fi=%d): %v", fi, lerr)
 		}

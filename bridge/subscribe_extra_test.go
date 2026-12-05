@@ -11,6 +11,7 @@ import (
 	"context"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	endpointpkg "thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
@@ -23,9 +24,9 @@ type fabricResolvingLookup struct {
 }
 
 func (f fabricResolvingLookup) Lookup(_ uint16) (*channel.Session, bool) { return nil, false }
-func (f fabricResolvingLookup) FabricFor(sessionID uint16) (uint8, bool) {
+func (f fabricResolvingLookup) FabricFor(sessionID uint16) (datatype.FabricIndex, bool) {
 	idx, ok := f.fabricMap[sessionID]
-	return idx, ok
+	return datatype.FabricIndex(idx), ok
 }
 
 // ─── resolveSessionFabric ────────────────────────────────────────────────────

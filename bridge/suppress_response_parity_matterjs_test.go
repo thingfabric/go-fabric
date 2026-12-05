@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/memnet"
 	"thingfabric.dev/go-fabric/tlv"
@@ -115,7 +116,7 @@ func TestParityMatterJS_SuppressResponseSuppressesErrorStatuses(t *testing.T) {
 				payload: func(s bool) []byte {
 					paths := make([]im.ConcreteCommandPath, im.DefaultMaxPathsPerInvoke+1)
 					for i := range paths {
-						paths[i] = im.ConcreteCommandPath{Endpoint: uint16(i), Cluster: 0x0006, Command: 0x01, HasEndpoint: true, HasCluster: true, HasCommand: true}
+						paths[i] = im.ConcreteCommandPath{Endpoint: datatype.EndpointNumber(i), Cluster: 0x0006, Command: 0x01, HasEndpoint: true, HasCluster: true, HasCommand: true}
 					}
 					return encodeInvokeWith(t, s, false, paths...)
 				},

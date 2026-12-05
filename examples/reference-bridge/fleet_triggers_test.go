@@ -10,6 +10,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/boolcfg"
 	"thingfabric.dev/go-fabric/cluster/energy"
 	mtrid "thingfabric.dev/go-fabric/cluster/spec/meteridentification"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // TestBoolCfgTestEventTriggers replays CHIP's all-clusters handler
@@ -41,10 +42,10 @@ func TestMeterTestEventTriggers(t *testing.T) {
 	ctx := context.Background()
 	read := func(id uint32) any {
 		t.Helper()
-		v, _ := f.meter.srv.Underlying().MatterRead(id)
+		v, _ := f.meter.srv.Underlying().MatterRead(datatype.AttributeID(id))
 		return v
 	}
-	beforeType, beforeSerial := read(mtrid.AttrMeterType), read(mtrid.AttrMeterSerialNumber)
+	beforeType, beforeSerial := read(uint32(mtrid.AttrMeterType)), read(uint32(mtrid.AttrMeterSerialNumber))
 	if beforeType != nil {
 		t.Fatalf("MeterType before the test event = %v, want null", beforeType)
 	}
@@ -52,29 +53,29 @@ func TestMeterTestEventTriggers(t *testing.T) {
 	if err := f.testEventTrigger(ctx, triggerMeterAttributesValueUpdate); err != nil {
 		t.Fatalf("AttributesValueUpdate: %v", err)
 	}
-	if got := read(mtrid.AttrMeterSerialNumber); got != "TST-123456789" {
+	if got := read(uint32(mtrid.AttrMeterSerialNumber)); got != "TST-123456789" {
 		t.Fatalf("MeterSerialNumber after the first update = %v", got)
 	}
-	if got := read(mtrid.AttrMeterType); got != uint8(energy.MeterTypeUtility) {
+	if got := read(uint32(mtrid.AttrMeterType)); got != uint8(energy.MeterTypeUtility) {
 		t.Fatalf("MeterType after the first update = %v (%T)", got, got)
 	}
 	if err := f.testEventTrigger(ctx, triggerMeterAttributesValueUpdate); err != nil {
 		t.Fatalf("AttributesValueUpdate: %v", err)
 	}
-	if got := read(mtrid.AttrPointOfDelivery); got != "New delivery point" {
+	if got := read(uint32(mtrid.AttrPointOfDelivery)); got != "New delivery point" {
 		t.Fatalf("PointOfDelivery after the second update = %v", got)
 	}
 
 	if err := f.testEventTrigger(ctx, triggerMeterAttributesValueUpdateClear); err != nil {
 		t.Fatalf("AttributesValueUpdateClear: %v", err)
 	}
-	if got := read(mtrid.AttrMeterType); got != nil {
+	if got := read(uint32(mtrid.AttrMeterType)); got != nil {
 		t.Fatalf("MeterType after the clear = %v, want null", got)
 	}
-	if got := read(mtrid.AttrMeterSerialNumber); got != beforeSerial {
+	if got := read(uint32(mtrid.AttrMeterSerialNumber)); got != beforeSerial {
 		t.Fatalf("MeterSerialNumber after the clear = %v, want %v", got, beforeSerial)
 	}
-	if got := read(mtrid.AttrPointOfDelivery); got != nil {
+	if got := read(uint32(mtrid.AttrPointOfDelivery)); got != nil {
 		t.Fatalf("PointOfDelivery after the clear = %v, want null", got)
 	}
 }

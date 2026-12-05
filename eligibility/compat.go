@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"sort"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
 
@@ -41,7 +42,7 @@ const (
 // fabric falls through to unknown and is never warned about, and a
 // fabric belonging to whoever owns the id is labelled as an ecosystem it
 // has nothing to do with.
-var vendorEcosystems = map[uint16]Ecosystem{
+var vendorEcosystems = map[datatype.VendorID]Ecosystem{
 	0x1349: EcosystemApple, // Apple Home
 	0x1384: EcosystemApple, // Apple Keychain — Apple adds a second, management fabric
 	0x6006: EcosystemGoogle,
@@ -52,7 +53,7 @@ var vendorEcosystems = map[uint16]Ecosystem{
 }
 
 // EcosystemForVendor classifies a fabric's vendor id.
-func EcosystemForVendor(vendorID uint16) Ecosystem {
+func EcosystemForVendor(vendorID datatype.VendorID) Ecosystem {
 	if eco, ok := vendorEcosystems[vendorID]; ok {
 		return eco
 	}
@@ -67,7 +68,7 @@ type CompatFinding struct {
 	Message   string
 	// DeviceType is the Matter device type the finding concerns, zero
 	// when it applies to the bridge as a whole.
-	DeviceType uint16
+	DeviceType datatype.DeviceTypeID
 }
 
 // Device types whose ecosystem support is reported to be uneven, their
@@ -84,10 +85,10 @@ var (
 // deviceTypeNamed is the id the schema snapshot gives the device type
 // name; it panics at init for a name the snapshot does not list, a
 // mistake of this file.
-func deviceTypeNamed(name string) uint16 {
+func deviceTypeNamed(name string) datatype.DeviceTypeID {
 	for id, n := range schema.DeviceTypeNames {
 		if n == name {
-			return uint16(id)
+			return id
 		}
 	}
 	panic("eligibility: the schema names no device type " + name)
@@ -112,7 +113,7 @@ const amazonEndpointCeiling = 90
 // concept v11 §C.6): what an ecosystem tolerates of a node's served
 // surface, generated from the evidence register
 // notes/parity/controller_profiles.md.
-func Compat(fabricVendorIDs []uint16, deviceTypes map[uint16]int, endpointCount int) []CompatFinding {
+func Compat(fabricVendorIDs []datatype.VendorID, deviceTypes map[datatype.DeviceTypeID]int, endpointCount int) []CompatFinding {
 	var out []CompatFinding
 
 	ecosystems := make(map[Ecosystem]struct{}, len(fabricVendorIDs))

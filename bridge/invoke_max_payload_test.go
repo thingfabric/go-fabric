@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/transport"
 	"thingfabric.dev/go-fabric/transport/tcp"
@@ -21,7 +22,7 @@ type payloadBoundServer struct {
 	bound atomic.Int64 // -1 when the context carried none
 }
 
-func (s *payloadBoundServer) MatterInvoke(ctx context.Context, cmd uint32, fields any) (any, error) {
+func (s *payloadBoundServer) MatterInvoke(ctx context.Context, cmd datatype.CommandID, fields any) (any, error) {
 	if n, ok := im.MaxPayloadSizeFromContext(ctx); ok {
 		s.bound.Store(int64(n))
 	} else {

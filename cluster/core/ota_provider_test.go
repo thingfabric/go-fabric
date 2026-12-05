@@ -17,6 +17,7 @@ import (
 	"thingfabric.dev/go-fabric/bdx"
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	provdef "thingfabric.dev/go-fabric/cluster/spec/otasoftwareupdateprovider"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -82,8 +83,10 @@ func newOTAFixture(t *testing.T, mutate func(*OTAProviderConfig)) *otaFixture {
 	}
 	cfg := OTAProviderConfig{
 		ImageSource: f.src, BDX: f.bdx,
-		NodeID: func(fabric uint8) (uint64, bool) { return otaTestOwnNode, fabric == otaTestFabric },
-		Clock:  f.clock, OnAttemptStatus: f.status.add,
+		NodeID: func(fabric datatype.FabricIndex) (datatype.NodeID, bool) {
+			return datatype.NodeID(otaTestOwnNode), fabric == datatype.FabricIndex(otaTestFabric)
+		},
+		Clock: f.clock, OnAttemptStatus: f.status.add,
 	}
 	if mutate != nil {
 		mutate(&cfg)
@@ -108,12 +111,12 @@ func (f *otaFixture) attempts() int {
 
 // otaCtx is an invoke from the test requestor on sessionID.
 func otaCtx(sessionID uint16) context.Context {
-	ctx := im.WithFabricFilter(context.Background(), false, otaTestFabric)
-	ctx = im.WithSubject(ctx, otaTestPeerNode, nil)
+	ctx := im.WithFabricFilter(context.Background(), false, datatype.FabricIndex(otaTestFabric))
+	ctx = im.WithSubject(ctx, datatype.NodeID(otaTestPeerNode), nil)
 	return WithInvokeSessionID(ctx, sessionID)
 }
 
-var otaTestPeer = OTAPeer{FabricIndex: otaTestFabric, NodeID: otaTestPeerNode}
+var otaTestPeer = OTAPeer{FabricIndex: datatype.FabricIndex(otaTestFabric), NodeID: datatype.NodeID(otaTestPeerNode)}
 
 func bdxQuery() provdef.QueryImageRequest {
 	return provdef.QueryImageRequest{
@@ -185,7 +188,7 @@ func TestOTAProvider_UpdateAvailable(t *testing.T) {
 	if *r.SoftwareVersion != 2 || *r.SoftwareVersionString != "2.0" || r.UserConsentNeeded != nil || r.MetadataForRequestor != nil || r.DelayedActionTime != nil {
 		t.Fatalf("response %+v", r)
 	}
-	if fd, node, err := bdx.ParseBdxURI(*r.ImageUri); err != nil || node != otaTestOwnNode || string(fd) != "ota/fff1-8001-v2.ota" {
+	if fd, node, err := bdx.ParseBdxURI(*r.ImageUri); err != nil || node != datatype.NodeID(otaTestOwnNode) || string(fd) != "ota/fff1-8001-v2.ota" {
 		t.Fatalf("the requestor's parse: %q %x %v", fd, node, err)
 	}
 	if got := f.status.states(); !statusesEqual(got, []OTAUpdateStatus{OTAUpdateQuerying}) {
@@ -237,7 +240,7 @@ func (f *otaFixture) startDownload(t *testing.T, sessionID uint16, uri string) (
 	done = make(chan struct{})
 	go func() {
 		defer close(done)
-		f.bdx.HandleExchange(context.Background(), bdx.Peer{FabricIndex: otaTestFabric, NodeID: otaTestPeerNode, SessionID: sessionID},
+		f.bdx.HandleExchange(context.Background(), bdx.Peer{FabricIndex: datatype.FabricIndex(otaTestFabric), NodeID: datatype.NodeID(otaTestPeerNode), SessionID: sessionID},
 			bdx.Message{ProtocolID: bdx.ProtocolID, Opcode: uint8(bdx.MessageReceiveInit), Payload: init}, resp)
 	}()
 	m = bdx.NewMessenger(req, 5*time.Second)
@@ -249,7 +252,7 @@ func (f *otaFixture) startDownload(t *testing.T, sessionID uint16, uri string) (
 	// (serveSender in bdx/serve.go); a test that moves the clock next
 	// would otherwise race the stamp and find the transfer active at the
 	// new time (review II, F-db021da0-37).
-	peer := bdx.Peer{FabricIndex: otaTestFabric, NodeID: otaTestPeerNode}
+	peer := bdx.Peer{FabricIndex: datatype.FabricIndex(otaTestFabric), NodeID: datatype.NodeID(otaTestPeerNode)}
 	deadline := time.Now().Add(5 * time.Second)
 	for {
 		if s := f.bdx.SessionFor(peer, otaScope); s != nil {
@@ -285,7 +288,7 @@ func TestOTAProvider_BusyWhileDownloading(t *testing.T) {
 	if r := f.query(t, 7, bdxQuery()); r.Status != provdef.StatusUpdateAvailable {
 		t.Fatalf("after 16 minutes: %+v", r)
 	}
-	_ = f.bdx.DisablePeerForScope(bdx.Peer{FabricIndex: otaTestFabric, NodeID: otaTestPeerNode}, "ota", true)
+	_ = f.bdx.DisablePeerForScope(bdx.Peer{FabricIndex: datatype.FabricIndex(otaTestFabric), NodeID: datatype.NodeID(otaTestPeerNode)}, "ota", true)
 	<-done
 }
 
@@ -486,7 +489,7 @@ func TestOTAProvider_BDXNotEnabled(t *testing.T) {
 	if busy.Status != provdef.StatusBusy || *busy.DelayedActionTime != 300 {
 		t.Fatalf("response %+v", busy)
 	}
-	_ = f.bdx.DisablePeerForScope(bdx.Peer{FabricIndex: otaTestFabric, NodeID: otaTestPeerNode}, "ota", true)
+	_ = f.bdx.DisablePeerForScope(bdx.Peer{FabricIndex: datatype.FabricIndex(otaTestFabric), NodeID: datatype.NodeID(otaTestPeerNode)}, "ota", true)
 	<-done
 }
 

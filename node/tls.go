@@ -10,6 +10,7 @@ import (
 
 	padef "thingfabric.dev/go-fabric/cluster/spec/pushavstreamtransport"
 	"thingfabric.dev/go-fabric/cluster/tls"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/surface"
@@ -129,7 +130,7 @@ func (c *Config) tlsLevelErrors() []error {
 		return nil
 	}
 	level := c.Surface.EffectiveLevel()
-	ids := []uint32{tls.CertificateManagementClusterID, tls.ClientManagementClusterID}
+	ids := []datatype.ClusterID{tls.CertificateManagementClusterID, tls.ClientManagementClusterID}
 	cands := make([]surface.Element, 0, len(ids))
 	for _, id := range ids {
 		el := rootClusterElement(id, true)

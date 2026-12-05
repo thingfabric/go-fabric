@@ -16,6 +16,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/light"
 	ccdef "thingfabric.dev/go-fabric/cluster/spec/colorcontrol"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // hookWriter is a ColorWriter and ColorTemperatureWriter that hands every
@@ -110,7 +111,7 @@ func TestSetSwitchesTheModeAsACommandDoes(t *testing.T) {
 	cases := []struct {
 		name  string
 		setup []any // commands run on both servers first: {cmd, fields}
-		cmd   uint32
+		cmd   datatype.CommandID
 		req   any
 		color light.Color
 	}{
@@ -150,8 +151,8 @@ func TestSetSwitchesTheModeAsACommandDoes(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			bySet, byCmd := colorLight(t, allColorFeatures, false), colorLight(t, allColorFeatures, false)
 			for i := 0; i < len(tc.setup); i += 2 {
-				invoke(t, bySet, tc.setup[i].(uint32), tc.setup[i+1])
-				invoke(t, byCmd, tc.setup[i].(uint32), tc.setup[i+1])
+				invoke(t, bySet, tc.setup[i].(datatype.CommandID), tc.setup[i+1])
+				invoke(t, byCmd, tc.setup[i].(datatype.CommandID), tc.setup[i+1])
 			}
 			r := watch(bySet, ccdef.AttrColorMode, ccdef.AttrEnhancedColorMode)
 			oldMode, oldEnhanced := read(t, bySet, ccdef.AttrColorMode), read(t, bySet, ccdef.AttrEnhancedColorMode)
@@ -160,7 +161,7 @@ func TestSetSwitchesTheModeAsACommandDoes(t *testing.T) {
 			if got, want := bySet.Color(), byCmd.Color(); got != want {
 				t.Errorf("after Set %+v\n  want %+v (the command's)", got, want)
 			}
-			for _, attr := range []uint32{ccdef.AttrColorMode, ccdef.AttrEnhancedColorMode} {
+			for _, attr := range []datatype.AttributeID{ccdef.AttrColorMode, ccdef.AttrEnhancedColorMode} {
 				if a, b := read(t, bySet, attr), read(t, byCmd, attr); a != b {
 					t.Errorf("0x%04X reads %d after Set, %d after the command", attr, a, b)
 				}
@@ -298,7 +299,7 @@ func TestSetFromInsideTheWriter(t *testing.T) {
 		if got, want := srv.Color(), ref.Color(); got != want || got.X != 30000 || got.Y != 20000 {
 			t.Errorf("Color() = %+v, want %+v", got, want)
 		}
-		for _, attr := range []uint32{ccdef.AttrCurrentX, ccdef.AttrColorMode} {
+		for _, attr := range []datatype.AttributeID{ccdef.AttrCurrentX, ccdef.AttrColorMode} {
 			if got, want := r.values(attr), rr.values(attr); !slices.Equal(got, want) {
 				t.Errorf("0x%04X reports %v, a writer that does not confirm %v", attr, got, want)
 			}

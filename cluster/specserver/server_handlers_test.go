@@ -11,6 +11,7 @@ import (
 
 	provdef "thingfabric.dev/go-fabric/cluster/spec/otasoftwareupdateprovider"
 	"thingfabric.dev/go-fabric/cluster/specserver"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 func noop(context.Context, any) (any, error) { return nil, nil }
@@ -22,12 +23,12 @@ func noop(context.Context, any) (any, error) { return nil, nil }
 func TestNewServer_MandatoryCommandWithoutHandler(t *testing.T) {
 	t.Parallel()
 	_, err := specserver.New(provdef.Definition, specserver.Selection{}, specserver.Config{
-		Handlers: map[uint32]specserver.CommandHandler{provdef.CmdQueryImage: noop, provdef.CmdApplyUpdateRequest: noop},
+		Handlers: map[datatype.CommandID]specserver.CommandHandler{provdef.CmdQueryImage: noop, provdef.CmdApplyUpdateRequest: noop},
 	})
 	if !errors.Is(err, specserver.ErrMissingHandler) {
 		t.Fatalf("NewServer without NotifyUpdateApplied: %v, want ErrMissingHandler", err)
 	}
-	srv, err := specserver.New(provdef.Definition, specserver.Selection{}, specserver.Config{Handlers: map[uint32]specserver.CommandHandler{
+	srv, err := specserver.New(provdef.Definition, specserver.Selection{}, specserver.Config{Handlers: map[datatype.CommandID]specserver.CommandHandler{
 		provdef.CmdQueryImage: noop, provdef.CmdApplyUpdateRequest: noop, provdef.CmdNotifyUpdateApplied: noop,
 	}})
 	if err != nil {
@@ -60,20 +61,20 @@ func TestNewServer_UnimplementedStub(t *testing.T) {
 		t.Fatal("an unimplemented command is accepted")
 	}
 	srv.Handle(provdef.CmdQueryImage, noop)
-	if got := srv.MatterAcceptedCommands(); !slices.Equal(got, []uint32{provdef.CmdQueryImage}) {
+	if got := srv.MatterAcceptedCommands(); !slices.Equal(got, []datatype.CommandID{provdef.CmdQueryImage}) {
 		t.Fatalf("AcceptedCommandList %v after Handle", got)
 	}
-	if got := srv.MatterGeneratedCommands(); !slices.Equal(got, []uint32{provdef.CmdQueryImageResponse}) {
+	if got := srv.MatterGeneratedCommands(); !slices.Equal(got, []datatype.CommandID{provdef.CmdQueryImageResponse}) {
 		t.Fatalf("GeneratedCommandList %v after Handle", got)
 	}
-	for _, id := range []uint32{provdef.CmdApplyUpdateRequest, provdef.CmdNotifyUpdateApplied} {
+	for _, id := range []datatype.CommandID{provdef.CmdApplyUpdateRequest, provdef.CmdNotifyUpdateApplied} {
 		srv.Handle(id, noop)
 	}
 	if got := srv.MatterAcceptedCommands(); len(got) != 3 || !srv.Handles(provdef.CmdNotifyUpdateApplied) {
 		t.Fatalf("AcceptedCommandList %v with every handler", got)
 	}
 	// A server without stubs answers the instance's lists.
-	full, err := specserver.New(provdef.Definition, specserver.Selection{}, specserver.Config{Handlers: map[uint32]specserver.CommandHandler{
+	full, err := specserver.New(provdef.Definition, specserver.Selection{}, specserver.Config{Handlers: map[datatype.CommandID]specserver.CommandHandler{
 		provdef.CmdQueryImage: noop, provdef.CmdApplyUpdateRequest: noop, provdef.CmdNotifyUpdateApplied: noop,
 	}})
 	if err != nil {

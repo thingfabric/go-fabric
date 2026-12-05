@@ -12,6 +12,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	bdbidef "thingfabric.dev/go-fabric/cluster/spec/bridgeddevicebasicinformation"
 	userlabeldef "thingfabric.dev/go-fabric/cluster/spec/userlabel"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/store"
 )
@@ -55,7 +56,7 @@ func TestUnchangedWriteKeepsTheDataVersionParity(t *testing.T) {
 	onTime := concreteAttrPath(2, onoff.ClusterID, onoff.AttrOnTime)
 	labelList := concreteAttrPath(2, userlabeldef.ClusterID, userlabeldef.AttrLabelList)
 	nodeLabel := concreteAttrPath(2, bdbidef.ClusterID, bdbidef.AttrNodeLabel)
-	hostOnTime := concreteAttrPath(2, host.id, gateOnTime)
+	hostOnTime := concreteAttrPath(2, datatype.ClusterID(host.id), datatype.AttributeID(gateOnTime))
 	one := func(p im.ConcreteAttributePath, v any) []im.AttributeWrite { return []im.AttributeWrite{writeOf(p, v)} }
 	steps := []struct {
 		name    string

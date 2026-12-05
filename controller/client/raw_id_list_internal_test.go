@@ -16,10 +16,10 @@ func TestRawIDListKeepsThePeersOrderWithoutDuplicates(t *testing.T) {
 	t.Parallel()
 	n := listNode(6, 0x1d, 6, 3, 0x1d, 1<<33, 3, 0)
 	n.Children = append(n.Children, boolNode(true))
-	if got, want := rawIDList(n), []uint32{6, 0x1d, 3, 0}; !slices.Equal(got, want) {
+	if got, want := rawIDList[uint32](n), []uint32{6, 0x1d, 3, 0}; !slices.Equal(got, want) {
 		t.Fatalf("rawIDList = %v, want %v", got, want)
 	}
-	if got := rawIDList(uintNode(6)); got != nil {
+	if got := rawIDList[uint32](uintNode(6)); got != nil {
 		t.Fatalf("rawIDList of a scalar = %v, want nil", got)
 	}
 }
@@ -35,6 +35,6 @@ func BenchmarkRawIDList(b *testing.B) {
 	n := listNode(ids...)
 	b.ReportAllocs()
 	for b.Loop() {
-		_ = rawIDList(n)
+		_ = rawIDList[uint32](n)
 	}
 }

@@ -3,6 +3,8 @@
 
 package schema
 
+import "thingfabric.dev/go-fabric/datatype"
+
 // Invoke privileges, as matter.js's AccessLevel numbers them (View=1,
 // ProxyView=2, Operate=3, Manage=4, Administer=5).
 const (
@@ -21,7 +23,7 @@ const (
 // elevatedInvokePrivileges (invoke_access_gen.go) is generated from each
 // request command's effective writePriv in parity/schema.json, every
 // cluster of the snapshot.
-func InvokePrivilege(clusterID, commandID uint32) uint8 {
+func InvokePrivilege(clusterID datatype.ClusterID, commandID datatype.CommandID) uint8 {
 	if p, ok := elevatedInvokePrivileges[clusterID][commandID]; ok {
 		return p
 	}

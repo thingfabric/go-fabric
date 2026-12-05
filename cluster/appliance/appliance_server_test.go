@@ -17,6 +17,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -418,7 +419,7 @@ func TestChangeReporting(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	type server interface {
-		MatterDataVersion() uint32
+		MatterDataVersion() datatype.DataVersion
 		OnAttributeChange(func(contract.Change)) func()
 	}
 	mw := newMicrowave(t, &oven{}, appliance.MicrowaveFeaturePowerAsNumber)
@@ -433,13 +434,13 @@ func TestChangeReporting(t *testing.T) {
 	for _, c := range []struct {
 		srv    server
 		change func() error
-		attr   uint32
+		attr   datatype.AttributeID
 	}{
 		{mw, func() error { return mw.SetCookTime(60) }, mwo.AttrCookTime},
 		{washer, func() error { return washer.SetSpinSpeedCurrent(ptr(uint8(1))) }, lwc.AttrSpinSpeedCurrent},
 		{dryer, func() error { return dryer.SetSelectedDrynessLevel(ptr(appliance.DrynessLevel(1))) }, ldc.AttrSelectedDrynessLevel},
 	} {
-		var seen []uint32
+		var seen []datatype.AttributeID
 		stop := c.srv.OnAttributeChange(func(change contract.Change) { ids := change.Attributes; seen = append(seen, ids...) })
 		before := c.srv.MatterDataVersion()
 		if err := c.change(); err != nil {

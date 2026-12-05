@@ -10,6 +10,7 @@ import (
 
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/clock/clocktest"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/secure/sigma"
 	"thingfabric.dev/go-fabric/transport/mrp"
@@ -68,7 +69,7 @@ func TestHandshakeErrorEndsItsRecord(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		c := beginCASE(t, newUnsecuredRig(t), clocktest.New(time.Unix(1_700_000_000, 0)))
-		a, ok := c.provider.Resolve(HandshakeKey{InitiatorNodeID: completedCaseInitiator, ExchangeID: completedCaseExchange}).(*CaseAdapter)
+		a, ok := c.provider.Resolve(HandshakeKey{InitiatorNodeID: datatype.NodeID(completedCaseInitiator), ExchangeID: completedCaseExchange}).(*CaseAdapter)
 		if !ok {
 			t.Fatal("no CASE adapter for the handshake")
 		}

@@ -25,6 +25,7 @@ import (
 
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -161,10 +162,9 @@ func TestWriteRequestBuildTimed(t *testing.T) {
 
 func TestWriteRequestBuildDataVersions(t *testing.T) {
 	t.Parallel()
-	version := func(v uint32) *uint32 { return &v }
 	t.Run("includes data version when provided", func(t *testing.T) {
 		t.Parallel()
-		req, _, _ := writeCaptured(t, []interaction.WriteRequest{{Path: attrPath(1, 6, 0), Value: writeUint8(1), DataVersion: version(12345)}}, interaction.WriteOptions{})
+		req, _, _ := writeCaptured(t, []interaction.WriteRequest{{Path: attrPath(1, 6, 0), Value: writeUint8(1), DataVersion: new(datatype.DataVersion(12345))}}, interaction.WriteOptions{})
 		if len(req.Writes) != 1 || !req.Writes[0].HasDataVersion || req.Writes[0].DataVersion != 12345 {
 			t.Fatalf("writes %+v", req.Writes) // WriteTest.ts:173
 		}
@@ -172,8 +172,8 @@ func TestWriteRequestBuildDataVersions(t *testing.T) {
 	t.Run("handles writes with different data versions", func(t *testing.T) {
 		t.Parallel()
 		req, _, _ := writeCaptured(t, []interaction.WriteRequest{
-			{Path: attrPath(1, 6, 0), Value: writeUint8(1), DataVersion: version(100)},
-			{Path: attrPath(1, 8, 0), Value: writeUint8(2), DataVersion: version(200)},
+			{Path: attrPath(1, 6, 0), Value: writeUint8(1), DataVersion: new(datatype.DataVersion(100))},
+			{Path: attrPath(1, 8, 0), Value: writeUint8(2), DataVersion: new(datatype.DataVersion(200))},
 		}, interaction.WriteOptions{})
 		if len(req.Writes) != 2 || req.Writes[0].DataVersion != 100 || req.Writes[1].DataVersion != 200 {
 			t.Fatalf("writes %+v", req.Writes) // WriteTest.ts:200-201
@@ -183,7 +183,7 @@ func TestWriteRequestBuildDataVersions(t *testing.T) {
 		t.Parallel()
 		// Write.Attribute({endpoint 1, OnOff, "onOff", true, version 7}).
 		on := interaction.Raw(spec.Node{El: tlv.Element{Type: tlv.TypeBoolTrue, Bool: true}})
-		req, _, _ := writeCaptured(t, []interaction.WriteRequest{{Path: attrPath(1, 6, 0), Value: on, DataVersion: version(7)}}, interaction.WriteOptions{})
+		req, _, _ := writeCaptured(t, []interaction.WriteRequest{{Path: attrPath(1, 6, 0), Value: on, DataVersion: new(datatype.DataVersion(7))}}, interaction.WriteOptions{})
 		if len(req.Writes) != 1 || req.Writes[0].Path.Endpoint != 1 || req.Writes[0].DataVersion != 7 {
 			t.Fatalf("writes %+v", req.Writes) // WriteTest.ts:215-216
 		}
@@ -197,7 +197,7 @@ func TestWriteRequestBuildDataVersions(t *testing.T) {
 			t.Parallel()
 			s := newScripted(t)
 			c := interaction.New(s.mgr, s.session, nil)
-			_, err := c.Write(context.Background(), []interaction.WriteRequest{{Path: wildcard, Value: writeUint8(1), DataVersion: version(7)}}, interaction.WriteOptions{})
+			_, err := c.Write(context.Background(), []interaction.WriteRequest{{Path: wildcard, Value: writeUint8(1), DataVersion: new(datatype.DataVersion(7))}}, interaction.WriteOptions{})
 			if !errors.Is(err, interaction.ErrMalformedRequest) || !strings.Contains(err.Error(), "must target a concrete endpoint") {
 				t.Fatalf("%v, want a malformed request", err) // WriteTest.ts:219-230
 			}

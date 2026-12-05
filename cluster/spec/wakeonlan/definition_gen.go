@@ -13,19 +13,22 @@
 // bridge decodes the cluster's request payloads.
 package wakeonlan
 
-import "thingfabric.dev/go-fabric/cluster/spec"
+import (
+	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/datatype"
+)
 
 // Cluster identity.
 const (
-	ClusterID uint32 = 0x0503
-	Name             = "WakeOnLan"
-	Revision  uint16 = 1
+	ClusterID datatype.ClusterID = 0x0503
+	Name                         = "WakeOnLan"
+	Revision  uint16             = 1
 )
 
 // Attribute ids.
 const (
-	AttrMacAddress       uint32 = 0x0000 // string, O, R V, F
-	AttrLinkLocalAddress uint32 = 0x0001 // ipv6adr, O, R V, F
+	AttrMacAddress       datatype.AttributeID = 0x0000 // string, O, R V, F
+	AttrLinkLocalAddress datatype.AttributeID = 0x0001 // ipv6adr, O, R V, F
 )
 
 // Definition is the WakeOnLan cluster definition.

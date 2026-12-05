@@ -10,6 +10,7 @@ import (
 	"sync"
 	"time"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/changetx"
 	"thingfabric.dev/go-fabric/internal/deepcopy"
 	"thingfabric.dev/go-fabric/internal/specseam"
@@ -194,7 +195,7 @@ type EvseServer struct {
 	// does. pending holds the changes to report once it is released.
 	mu       sync.Mutex
 	pending  []EvseChange
-	endpoint uint16
+	endpoint datatype.EndpointNumber
 
 	// The delegate's members (EnergyEvseDelegateImpl.h:306-322).
 	maxHwCharge        int64
@@ -255,7 +256,7 @@ func NewEnergyEvse(cfg EvseConfig) (*EvseServer, error) {
 	}
 	s := &EvseServer{host: cfg.Host, clock: clock.Or(cfg.Clock), nominalVoltage: evseDefaultMainsVoltage}
 	s.now = s.clock.Now
-	handlers := map[uint32]specserver.CommandHandler{
+	handlers := map[datatype.CommandID]specserver.CommandHandler{
 		evse.CmdDisable:           s.disable,
 		evse.CmdEnableCharging:    s.enableCharging,
 		evse.CmdEnableDischarging: s.enableDischarging,
@@ -269,7 +270,7 @@ func NewEnergyEvse(cfg EvseConfig) (*EvseServer, error) {
 		return nil, fmt.Errorf("energy: %w", err)
 	}
 	s.srv, s.Elements, s.SelfHeld = srv, srv.Elements, specserver.NewSelfHeld(srv)
-	values := map[uint32]any{
+	values := map[datatype.AttributeID]any{
 		evse.AttrState:                EvseNotPluggedIn,
 		evse.AttrSupplyState:          SupplyDisabled,
 		evse.AttrFaultState:           EvseFaultNone,
@@ -281,7 +282,7 @@ func NewEnergyEvse(cfg EvseConfig) (*EvseServer, error) {
 		evse.AttrSessionDuration:      nil,
 		evse.AttrSessionEnergyCharged: nil,
 	}
-	for _, id := range []uint32{
+	for _, id := range []datatype.AttributeID{
 		evse.AttrDischargingEnabledUntil, evse.AttrNextChargeStartTime, evse.AttrNextChargeTargetTime,
 		evse.AttrNextChargeRequiredEnergy, evse.AttrNextChargeTargetSoC, evse.AttrApproximateEvEfficiency,
 		evse.AttrStateOfCharge, evse.AttrBatteryCapacity, evse.AttrVehicleId, evse.AttrSessionEnergyDischarged,
@@ -327,20 +328,20 @@ func (s *EvseServer) nowEpoch() (uint32, bool) { return s.epochS(s.clock) }
 
 // --- attribute access -----------------------------------------------------
 
-func (s *EvseServer) u8(attrID uint32) uint8 {
+func (s *EvseServer) u8(attrID datatype.AttributeID) uint8 {
 	v, _ := s.srv.Value(attrID)
 	n, _ := v.(uint8)
 	return n
 }
 
-func (s *EvseServer) i64(attrID uint32) int64 {
+func (s *EvseServer) i64(attrID datatype.AttributeID) int64 {
 	v, _ := s.srv.Value(attrID)
 	n, _ := v.(int64)
 	return n
 }
 
 // nullU32 reads a nullable uint32 attribute; nil is null.
-func (s *EvseServer) nullU32(attrID uint32) *uint32 {
+func (s *EvseServer) nullU32(attrID datatype.AttributeID) *uint32 {
 	v, _ := s.srv.Value(attrID)
 	if n, ok := v.(uint32); ok {
 		return &n
@@ -348,7 +349,7 @@ func (s *EvseServer) nullU32(attrID uint32) *uint32 {
 	return nil
 }
 
-func (s *EvseServer) nullI64(attrID uint32) *int64 {
+func (s *EvseServer) nullI64(attrID datatype.AttributeID) *int64 {
 	v, _ := s.srv.Value(attrID)
 	if n, ok := v.(int64); ok {
 		return &n
@@ -356,7 +357,7 @@ func (s *EvseServer) nullI64(attrID uint32) *int64 {
 	return nil
 }
 
-func (s *EvseServer) nullU8(attrID uint32) *uint8 {
+func (s *EvseServer) nullU8(attrID datatype.AttributeID) *uint8 {
 	v, _ := s.srv.Value(attrID)
 	if n, ok := v.(uint8); ok {
 		return &n
@@ -367,17 +368,17 @@ func (s *EvseServer) nullU8(attrID uint32) *uint8 {
 // setLocked stores a served attribute; an unserved one — a V2X attribute
 // on an EVSE without it — is skipped, as chip keeps the member but never
 // serves it.
-func (s *EvseServer) setLocked(attrID uint32, v any) error {
+func (s *EvseServer) setLocked(attrID datatype.AttributeID, v any) error {
 	return s.setLockedFrom(nil, contract.OriginHostSet, attrID, v)
 }
 
 // setLockedFrom is setLocked with the change's origin, as a part of the
 // host set tx collects (internal/changetx; nil outside one).
-func (s *EvseServer) setLockedFrom(tx *changetx.Tx, origin contract.Origin, attrID uint32, v any) error {
+func (s *EvseServer) setLockedFrom(tx *changetx.Tx, origin contract.Origin, attrID datatype.AttributeID, v any) error {
 	if !s.Serves(attrID) {
 		return nil
 	}
-	if err := specseam.SetAttributesIn(s.srv, tx, origin, map[uint32]any{attrID: v}); err != nil {
+	if err := specseam.SetAttributesIn(s.srv, tx, origin, map[datatype.AttributeID]any{attrID: v}); err != nil {
 		return fmt.Errorf("energy: EnergyEvse: %w", err)
 	}
 	return nil
@@ -386,7 +387,7 @@ func (s *EvseServer) setLockedFrom(tx *changetx.Tx, origin contract.Origin, attr
 // forceLocked stores v and reports the attribute even when it did not
 // change: chip's session setters do not compare, "because the tests
 // expect reports at session boundaries" (EvseCluster.cpp:261-289).
-func (s *EvseServer) forceLocked(attrID uint32, v any) {
+func (s *EvseServer) forceLocked(attrID datatype.AttributeID, v any) {
 	if !s.Serves(attrID) {
 		return
 	}
@@ -402,7 +403,7 @@ func (s *EvseServer) forceLocked(attrID uint32, v any) {
 // attribute through its throttle ([specserver.Server.MarkQuietChanged]), any
 // other at once ([specserver.Server.MarkChanged]); each advances the data
 // version.
-func (s *EvseServer) markUnchanged(attrID uint32) {
+func (s *EvseServer) markUnchanged(attrID datatype.AttributeID) {
 	if err := s.srv.MarkQuietChanged(attrID); errors.Is(err, specserver.ErrNotReportable) {
 		_ = s.srv.MarkChanged(attrID)
 	}
@@ -650,7 +651,7 @@ func (s *EvseServer) SetChargeSchedule(c ChargeSchedule) error {
 	s.lock()
 	defer s.unlock()
 	for _, v := range []struct {
-		id  uint32
+		id  datatype.AttributeID
 		val any
 	}{
 		{evse.AttrNextChargeStartTime, ptrValue(c.StartTime)},
@@ -1012,7 +1013,7 @@ func (s *EvseServer) emitFaultLocked(fault EvseFault) {
 	_ = s.emitLocked(evse.EventFault, ev)
 }
 
-func (s *EvseServer) emitLocked(eventID uint32, data any) error {
+func (s *EvseServer) emitLocked(eventID datatype.EventID, data any) error {
 	// A server not in the topology (specserver.ErrNotMounted) has no event log
 	// to record in: the state change stands, the event is dropped.
 	if err := s.srv.EmitEvent(eventID, data); err != nil && !errors.Is(err, specserver.ErrNotMounted) {
@@ -1380,7 +1381,7 @@ func (s *EvseServer) clearTargets(_ context.Context, _ any) (any, error) {
 // nothing (:359, :365, :371); UserMaximumChargeCurrent must not be
 // negative (:138) and recomputes the charge limit (EvseDelegate.cpp:
 // 1565-1571).
-func (s *EvseServer) MatterWriteAttribute(_ context.Context, attrID uint32, value any) error {
+func (s *EvseServer) MatterWriteAttribute(_ context.Context, attrID datatype.AttributeID, value any) error {
 	if attrID != evse.AttrUserMaximumChargeCurrent {
 		return nil
 	}
@@ -1412,7 +1413,7 @@ func (s *EvseServer) MatterWriteAttribute(_ context.Context, attrID uint32, valu
 // the state: a deadline still ahead re-arms the timer, one that passed
 // while the server was out disables at once (review II,
 // R2-P1-dr-rest-03).
-func (s *EvseServer) SetEndpoint(endpoint uint16) {
+func (s *EvseServer) SetEndpoint(endpoint datatype.EndpointNumber) {
 	s.lock()
 	defer s.unlock()
 	s.endpoint = endpoint
@@ -1453,7 +1454,7 @@ func (s *EvseServer) SetMatterEventEmitter(emitter contract.EventEmitter) {
 }
 
 // MatterDataVersion implements [contract.ClusterDataVersion].
-func (s *EvseServer) MatterDataVersion() uint32 { return s.srv.MatterDataVersion() }
+func (s *EvseServer) MatterDataVersion() datatype.DataVersion { return s.srv.MatterDataVersion() }
 
 // OnAttributeChange implements [contract.AttributeChangeNotifier].
 func (s *EvseServer) OnAttributeChange(cb func(change contract.Change)) (unsubscribe func()) {
@@ -1468,23 +1469,25 @@ func (s *EvseServer) OnAttributeReport(cb func(change contract.Change)) (unsubsc
 }
 
 // MatterRead resolves an attribute.
-func (s *EvseServer) MatterRead(attrID uint32) (any, bool) { return s.srv.MatterRead(attrID) }
+func (s *EvseServer) MatterRead(attrID datatype.AttributeID) (any, bool) {
+	return s.srv.MatterRead(attrID)
+}
 
 // MatterWrite checks a write against the definition, then the cluster's
 // rules ([EvseServer.MatterWriteAttribute]).
-func (s *EvseServer) MatterWrite(ctx context.Context, attrID uint32, value any) error {
+func (s *EvseServer) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) error {
 	return s.srv.MatterWrite(ctx, attrID, value)
 }
 
 // MatterWriteChanged implements [contract.ChangeReportingWriter]: the
 // generated server's write and its verdict.
-func (s *EvseServer) MatterWriteChanged(ctx context.Context, attrID uint32, value any) (bool, error) {
+func (s *EvseServer) MatterWriteChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
 	return s.srv.MatterWriteChanged(ctx, attrID, value)
 }
 
 // MatterInvoke dispatches the commands — to the host's handler when one
 // is registered ([specserver.SelfHeld.Handle]).
-func (s *EvseServer) MatterInvoke(ctx context.Context, cmdID uint32, fields any) (any, error) {
+func (s *EvseServer) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, fields any) (any, error) {
 	return specserver.InvokeHeld(ctx, &s.SelfHeld, cmdID, fields)
 }
 

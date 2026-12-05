@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/transport/message"
@@ -40,8 +41,8 @@ func TestSendUnsolicitedIM_EncryptedRoundTrip(t *testing.T) {
 		bridgeKey := bytes.Repeat([]byte{0xAA}, 16)
 		peerKey := bytes.Repeat([]byte{0xBB}, 16)
 		const (
-			bridgeNodeID uint64 = 0xBBBBAAAA
-			peerNodeID   uint64 = 0xCCCCDDDD
+			bridgeNodeID datatype.NodeID = 0xBBBBAAAA
+			peerNodeID   datatype.NodeID = 0xCCCCDDDD
 		)
 		bridgeSess, err := channel.New(channel.Config{
 			EncryptKey:     bridgeKey,
@@ -127,7 +128,7 @@ func TestSendUnsolicitedIM_EncryptedRoundTrip(t *testing.T) {
 		if hdr.MessageCounter != counter {
 			t.Errorf("hdr.MessageCounter = %d, want %d", hdr.MessageCounter, counter)
 		}
-		if hdr.DestSize != message.DestNodeID || hdr.DestNodeID != target.peerSourceNodeID {
+		if hdr.DestSize != message.DestNodeID || datatype.NodeID(hdr.DestNodeID) != target.peerSourceNodeID {
 			t.Errorf("dest echo: size=%d node=%x, want size=%d node=%x",
 				hdr.DestSize, hdr.DestNodeID, message.DestNodeID, target.peerSourceNodeID)
 		}

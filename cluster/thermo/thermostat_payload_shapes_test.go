@@ -11,6 +11,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster"
 	tdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
 	"thingfabric.dev/go-fabric/cluster/thermo"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -18,10 +19,10 @@ import (
 // thermoAttrOccupiedHeatingSetpoint / Cooling are 0x0012 / 0x0011 per
 // matter.js packages/model/src/standard/elements/thermostat-cluster.element.ts.
 const (
-	attrLocalTemperature       uint32 = 0x0000
-	attrOccupiedCoolingSetpint uint32 = 0x0011
-	attrOccupiedHeatingSetpint uint32 = 0x0012
-	attrSystemMode             uint32 = 0x001C
+	attrLocalTemperature       datatype.AttributeID = 0x0000
+	attrOccupiedCoolingSetpint datatype.AttributeID = 0x0011
+	attrOccupiedHeatingSetpint datatype.AttributeID = 0x0012
+	attrSystemMode             datatype.AttributeID = 0x001C
 )
 
 // setpointPayload encodes a SetpointRaiseLower payload the way the
@@ -43,7 +44,7 @@ func setpointPayload(t *testing.T, mode tdef.SetpointRaiseLowerModeEnum, amount 
 	return b
 }
 
-func readInt16(t *testing.T, srv *thermo.ThermostatServer, attrID uint32) int16 {
+func readInt16(t *testing.T, srv *thermo.ThermostatServer, attrID datatype.AttributeID) int16 {
 	t.Helper()
 	raw, ok := srv.MatterRead(attrID)
 	if !ok {

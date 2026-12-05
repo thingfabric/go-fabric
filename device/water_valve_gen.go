@@ -9,13 +9,14 @@ import (
 	flowmeasurementdef "thingfabric.dev/go-fabric/cluster/spec/flowmeasurement"
 	identifydef "thingfabric.dev/go-fabric/cluster/spec/identify"
 	valveconfigurationandcontroldef "thingfabric.dev/go-fabric/cluster/spec/valveconfigurationandcontrol"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
 
 // WaterValve device type identity: 0x0042, revision 1.
 const (
-	WaterValveID       schema.DeviceTypeID = 0x0042
-	WaterValveRevision uint16              = 1
+	WaterValveID       datatype.DeviceTypeID = 0x0042
+	WaterValveRevision uint16                = 1
 )
 
 // WaterValveType returns the WaterValve device type, matter.js's packages/node/src/devices/water-valve.ts;

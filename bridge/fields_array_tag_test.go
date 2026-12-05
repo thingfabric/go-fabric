@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -34,7 +35,7 @@ func TestCommandFieldsWithATaggedArrayElementAreInvalidCommand(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		_, err = commandFieldsReader(im.ConcreteCommandPath{Cluster: mattercore.GroupcastClusterID, Command: cmd}, dec, open)
+		_, err = commandFieldsReader(im.ConcreteCommandPath{Cluster: mattercore.GroupcastClusterID, Command: datatype.CommandID(cmd)}, dec, open)
 		if err == nil {
 			t.Fatalf("command %d: the fields were accepted", cmd)
 		}

@@ -3,7 +3,11 @@
 
 package eligibility
 
-import "testing"
+import (
+	"testing"
+
+	"thingfabric.dev/go-fabric/datatype"
+)
 
 // TestCompatWarnsOnlyForCommissionedEcosystems pins the property that
 // decides whether these findings get read at all: a warning about an
@@ -12,15 +16,15 @@ import "testing"
 func TestCompatWarnsOnlyForCommissionedEcosystems(t *testing.T) {
 	t.Parallel()
 
-	valves := map[uint16]int{deviceTypeWaterValve: 2}
+	valves := map[datatype.DeviceTypeID]int{deviceTypeWaterValve: 2}
 
-	appleOnly := Compat([]uint16{0x1349}, valves, 10)
+	appleOnly := Compat([]datatype.VendorID{0x1349}, valves, 10)
 	if len(appleOnly) != 0 {
 		t.Errorf("an Apple-only fabric produced %d finding(s); Apple supports valves, so there is "+
 			"nothing to warn about", len(appleOnly))
 	}
 
-	withGoogle := Compat([]uint16{0x1349, 0x6006}, valves, 10)
+	withGoogle := Compat([]datatype.VendorID{0x1349, 0x6006}, valves, 10)
 	if len(withGoogle) == 0 {
 		t.Error("a Google fabric with valve endpoints must warn — Google Home omits them silently, which " +
 			"is indistinguishable from a bridge fault from the operator's side")
@@ -33,7 +37,7 @@ func TestCompatWarnsOnlyForCommissionedEcosystems(t *testing.T) {
 func TestCompatFlagsTheAlexaBridgeKiller(t *testing.T) {
 	t.Parallel()
 
-	findings := Compat([]uint16{0x1217}, map[uint16]int{deviceTypeWaterLeakDetector: 1}, 5)
+	findings := Compat([]datatype.VendorID{0x1217}, map[datatype.DeviceTypeID]int{deviceTypeWaterLeakDetector: 1}, 5)
 	var found *CompatFinding
 	for i := range findings {
 		if findings[i].Code == "device_type_breaks_bridge" {
@@ -58,10 +62,10 @@ func TestCompatFlagsTheAlexaBridgeKiller(t *testing.T) {
 func TestCompatWarnsNearTheAlexaEndpointCeiling(t *testing.T) {
 	t.Parallel()
 
-	if got := Compat([]uint16{0x1217}, nil, amazonEndpointCeiling); len(got) != 0 {
+	if got := Compat([]datatype.VendorID{0x1217}, nil, amazonEndpointCeiling); len(got) != 0 {
 		t.Errorf("at the ceiling itself the bridge still works; got %+v", got)
 	}
-	over := Compat([]uint16{0x1217}, nil, amazonEndpointCeiling+1)
+	over := Compat([]datatype.VendorID{0x1217}, nil, amazonEndpointCeiling+1)
 	if len(over) == 0 {
 		t.Error("one endpoint past the ceiling must warn — Alexa drops devices without reporting an error, " +
 			"so the symptom appears long after the exposure that caused it")

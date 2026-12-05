@@ -14,6 +14,7 @@ import (
 
 	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/clock"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/exchangeseam"
 	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/secure/sigma"
@@ -33,7 +34,7 @@ type FabricResolver interface {
 	// FabricByIndex returns the fabric of a resumption record — matter.js
 	// keeps the fabric in the record (SessionManager.ts:837-839,
 	// CaseServer.ts:155 at db91886c).
-	FabricByIndex(fabricIndex uint8) (Fabric, bool)
+	FabricByIndex(fabricIndex datatype.FabricIndex) (Fabric, bool)
 }
 
 // FabricList is a [FabricResolver] over a fixed list of fabrics, in the
@@ -58,7 +59,7 @@ func (l FabricList) FabricForDestination(destinationID [32]byte, initiatorRandom
 }
 
 // FabricByIndex implements [FabricResolver].
-func (l FabricList) FabricByIndex(fabricIndex uint8) (Fabric, bool) {
+func (l FabricList) FabricByIndex(fabricIndex datatype.FabricIndex) (Fabric, bool) {
 	for _, f := range l {
 		if f.Identity != nil && f.Identity.FabricIndex == fabricIndex {
 			return f, true
@@ -89,7 +90,7 @@ type CASEServerConfig struct {
 	// session is handed over (F-b25ed960-44); it must not block on the
 	// session's own handshake. It runs before the record is saved, as
 	// matter.js saves it after (:216-217, :356-357). Nil ignores it.
-	OnSession func(s *exchange.Session, fabricIndex uint8)
+	OnSession func(s *exchange.Session, fabricIndex datatype.FabricIndex)
 	// Logger receives the diagnostics; nil is slog.Default().
 	Logger *slog.Logger
 }
@@ -344,7 +345,7 @@ func (r *responderFabrics) ResolveSigma1Destination(destinationID [32]byte, init
 
 // ResolveFabricIndex implements sigma.FabricIndexResolver for the resume
 // path: the record's fabric (CaseServer.ts:155 at db91886c).
-func (r *responderFabrics) ResolveFabricIndex(fabricIndex uint8) (*sigma.Identity, sigma.PeerVerifier, bool) {
+func (r *responderFabrics) ResolveFabricIndex(fabricIndex datatype.FabricIndex) (*sigma.Identity, sigma.PeerVerifier, bool) {
 	f, ok := r.fabrics.FabricByIndex(fabricIndex)
 	if !ok || f.Identity == nil || f.Verifier == nil {
 		return nil, nil, false
@@ -640,7 +641,7 @@ func (c *CASEServer) handOver(s *exchange.Session, fabric Fabric) {
 func (c *CASEServer) established(s *exchange.Session, fabric Fabric, rec ResumptionRecord) {
 	c.log.Info("matter.controller.case_server.session",
 		slog.Int("session_id", int(s.ID())), slog.Bool("resumed", s.Resumed()),
-		slog.Int("fabric_index", int(fabric.Identity.FabricIndex)), slog.Uint64("node_id", s.PeerNodeID()))
+		slog.Int("fabric_index", int(fabric.Identity.FabricIndex)), slog.Uint64("node_id", uint64(s.PeerNodeID())))
 	if c.cfg.Resumption != nil {
 		// Saved in the responder's role, also when resumed from a record
 		// the client saved (R2-P7-sec-01).

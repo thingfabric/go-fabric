@@ -12,6 +12,7 @@ import (
 
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/cluster/core"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // TestGencomm_ReArmKeepsOneExpiryWatcher pins the fail-safe's expiry
@@ -38,7 +39,7 @@ func TestGencomm_ReArmKeepsOneExpiryWatcher(t *testing.T) {
 			Clock:              clk,
 		})
 		var fired atomic.Int32
-		gc.SetOnFailSafeExpiredForTest(func(context.Context, uint8) { fired.Add(1) })
+		gc.SetOnFailSafeExpiredForTest(func(context.Context, datatype.FabricIndex) { fired.Add(1) })
 
 		arm := func(seconds uint16) {
 			t.Helper()

@@ -4,6 +4,7 @@
 package reportchunk
 
 import (
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/valueenc"
 	"thingfabric.dev/go-fabric/tlv"
@@ -86,7 +87,7 @@ func ResolveInvoke(req im.InvokeRequest, resp im.InvokeResponse, write im.Comman
 
 // requestCommand is the command id of the invocation ent answers
 // ([ResolveInvoke]).
-func requestCommand(req im.InvokeRequest, ent im.InvokeResponseEntry) (uint32, bool) {
+func requestCommand(req im.InvokeRequest, ent im.InvokeResponseEntry) (datatype.CommandID, bool) {
 	if ent.HasCommandRef {
 		for _, inv := range req.Invokes {
 			if inv.HasCommandRef && inv.CommandRef == ent.CommandRef {
@@ -97,7 +98,7 @@ func requestCommand(req im.InvokeRequest, ent im.InvokeResponseEntry) (uint32, b
 	if len(req.Invokes) == 1 {
 		return req.Invokes[0].Path.Command, true
 	}
-	cmd, found := uint32(0), 0
+	cmd, found := datatype.CommandID(0), 0
 	for _, inv := range req.Invokes {
 		if inv.Path.Cluster == ent.Path.Cluster && (!inv.Path.HasEndpoint || inv.Path.Endpoint == ent.Path.Endpoint) {
 			cmd = inv.Path.Command

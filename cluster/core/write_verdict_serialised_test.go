@@ -14,6 +14,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	otadef "thingfabric.dev/go-fabric/cluster/spec/otasoftwareupdaterequestor"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	mstore "thingfabric.dev/go-fabric/store"
 )
@@ -51,7 +52,7 @@ type gatedACLStore struct {
 	gate *storeGate
 }
 
-func (s gatedACLStore) ListACL(ctx context.Context, fabric uint8) ([]mstore.ACLEntry, error) {
+func (s gatedACLStore) ListACL(ctx context.Context, fabric datatype.FabricIndex) ([]mstore.ACLEntry, error) {
 	out, err := s.fakeStore.ListACL(ctx, fabric)
 	s.gate.hold(ctx)
 	return out, err
@@ -64,7 +65,7 @@ type gatedGroupStore struct {
 	gate *storeGate
 }
 
-func (s gatedGroupStore) ListGroupKeyMappings(ctx context.Context, fabric uint8) ([]mstore.GroupKeyMapping, error) {
+func (s gatedGroupStore) ListGroupKeyMappings(ctx context.Context, fabric datatype.FabricIndex) ([]mstore.GroupKeyMapping, error) {
 	out, err := s.fakeStore.ListGroupKeyMappings(ctx, fabric)
 	s.gate.hold(ctx)
 	return out, err
@@ -204,7 +205,7 @@ func TestGroupKeyMapWritesAreSerialised(t *testing.T) {
 			got, _ := fs.ListGroupKeyMappings(context.Background(), 1)
 			groups := make([]uint16, 0, len(got))
 			for _, m := range got {
-				groups = append(groups, m.GroupID)
+				groups = append(groups, uint16(m.GroupID))
 			}
 			slices.Sort(groups)
 			if !slices.Equal(groups, []uint16{0x0300}) {
@@ -214,7 +215,7 @@ func TestGroupKeyMapWritesAreSerialised(t *testing.T) {
 			if tc.heldChanged {
 				advances = 2
 			}
-			if v := gkm.MatterDataVersion(); v != v0+advances {
+			if v := gkm.MatterDataVersion(); v != v0+datatype.DataVersion(advances) {
 				t.Errorf("DataVersion %d → %d; want %d advances", v0, v, advances)
 			}
 		})
@@ -240,9 +241,9 @@ func (s *gatedOtaStore) ListDefaultOTAProviders(context.Context) ([]mstore.OTAPr
 	return out, nil
 }
 
-func (s *gatedOtaStore) ReplaceDefaultOTAProviders(ctx context.Context, f uint8, e []mstore.OTAProviderLocation) error {
+func (s *gatedOtaStore) ReplaceDefaultOTAProviders(ctx context.Context, f datatype.FabricIndex, e []mstore.OTAProviderLocation) error {
 	s.mu.Lock()
-	s.rows[f] = slices.Clone(e)
+	s.rows[uint8(f)] = slices.Clone(e)
 	s.replaces++
 	s.mu.Unlock()
 	s.gate.hold(ctx)
@@ -278,7 +279,7 @@ func newGatedOtaRequestor(t *testing.T) (*core.OTASoftwareUpdateRequestor, *gate
 }
 
 // providers is a DefaultOTAProviders list of one provider.
-func providers(node uint64) spec.List[otadef.ProviderLocation] {
+func providers(node datatype.NodeID) spec.List[otadef.ProviderLocation] {
 	return spec.List[otadef.ProviderLocation]{{ProviderNodeId: node}}
 }
 
@@ -293,13 +294,13 @@ func TestOTADefaultProvidersWriteOfTheHeldEntriesStoresNothing(t *testing.T) {
 	r, st := newGatedOtaRequestor(t)
 	attr := otadef.AttrDefaultOtaProviders
 	for f, node := range map[uint8]uint64{1: 0xAA, 2: 0xBB} {
-		if changed, err := r.MatterWriteChanged(im.WithFabricFilter(context.Background(), true, f), attr, providers(node)); err != nil || !changed {
+		if changed, err := r.MatterWriteChanged(im.WithFabricFilter(context.Background(), true, datatype.FabricIndex(f)), attr, providers(datatype.NodeID(node))); err != nil || !changed {
 			t.Fatalf("fabric %d's first write: changed %v, %v", f, changed, err)
 		}
 	}
 	v0, calls := r.MatterDataVersion(), st.replaced()
 	for f, node := range map[uint8]uint64{1: 0xAA, 2: 0xBB} {
-		changed, err := r.MatterWriteChanged(im.WithFabricFilter(context.Background(), true, f), attr, providers(node))
+		changed, err := r.MatterWriteChanged(im.WithFabricFilter(context.Background(), true, datatype.FabricIndex(f)), attr, providers(datatype.NodeID(node)))
 		if err != nil || changed {
 			t.Errorf("fabric %d's held entries again: changed %v, %v; want unchanged", f, changed, err)
 		}
@@ -332,7 +333,7 @@ func TestOTADefaultProvidersWritesAreSerialised(t *testing.T) {
 	got, _ := v.(spec.List[otadef.ProviderLocation])
 	nodes := make([]uint64, 0, len(got))
 	for _, p := range got {
-		nodes = append(nodes, p.ProviderNodeId)
+		nodes = append(nodes, uint64(p.ProviderNodeId))
 	}
 	slices.Sort(nodes)
 	if !slices.Equal(nodes, []uint64{0xAA, 0xBB}) {

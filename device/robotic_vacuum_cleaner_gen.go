@@ -11,13 +11,14 @@ import (
 	rvcoperationalstatedef "thingfabric.dev/go-fabric/cluster/spec/rvcoperationalstate"
 	rvcrunmodedef "thingfabric.dev/go-fabric/cluster/spec/rvcrunmode"
 	serviceareadef "thingfabric.dev/go-fabric/cluster/spec/servicearea"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
 
 // RoboticVacuumCleaner device type identity: 0x0074, revision 4.
 const (
-	RoboticVacuumCleanerID       schema.DeviceTypeID = 0x0074
-	RoboticVacuumCleanerRevision uint16              = 4
+	RoboticVacuumCleanerID       datatype.DeviceTypeID = 0x0074
+	RoboticVacuumCleanerRevision uint16                = 4
 )
 
 // RoboticVacuumCleanerType returns the RoboticVacuumCleaner device type, matter.js's packages/node/src/devices/robotic-vacuum-cleaner.ts;

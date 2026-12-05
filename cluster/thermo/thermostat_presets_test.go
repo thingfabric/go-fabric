@@ -14,6 +14,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	tdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
 	"thingfabric.dev/go-fabric/cluster/thermo"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -28,10 +29,10 @@ import (
 
 // remoteCtx is a controller's request: node on fabric, granted every
 // privilege, on endpoint 1.
-func remoteCtx(fabric uint8, node uint64) context.Context {
+func remoteCtx(fabric datatype.FabricIndex, node datatype.NodeID) context.Context {
 	ctx := im.WithFabricFilter(context.Background(), true, fabric)
 	ctx = im.WithSubject(ctx, node, nil)
-	ctx = im.WithAuthority(ctx, func(uint16, uint32, uint8) im.StatusCode { return im.StatusSuccess })
+	ctx = im.WithAuthority(ctx, func(datatype.EndpointNumber, datatype.ClusterID, uint8) im.StatusCode { return im.StatusSuccess })
 	return im.WithCommandPath(ctx, im.ConcreteCommandPath{Endpoint: 1, Cluster: tdef.ClusterID, Command: tdef.CmdAtomicRequest, HasEndpoint: true})
 }
 
@@ -191,14 +192,14 @@ func TestAtomicRequestRefusals(t *testing.T) {
 	cfg := thermostatConfig(5, []thermo.Preset{})
 	cfg.PresetStore = ps
 	srv := mustNew(t, cfg)
-	atomic := func(ctx context.Context, rt uint8, attrs []uint32, timeout *uint16) (tdef.AtomicResponse, error) {
+	atomic := func(ctx context.Context, rt uint8, attrs []datatype.AttributeID, timeout *uint16) (tdef.AtomicResponse, error) {
 		r, err := srv.MatterInvoke(ctx, tdef.CmdAtomicRequest, tdef.AtomicRequestRequest{RequestType: rt, AttributeRequests: attrs, Timeout: timeout})
 		if err != nil {
 			return tdef.AtomicResponse{}, err
 		}
 		return r.(tdef.AtomicResponse), nil
 	}
-	presets := []uint32{presetsAttribute}
+	presets := []datatype.AttributeID{presetsAttribute}
 	peer, other := remoteCtx(1, 5), remoteCtx(2, 5)
 
 	_, err := atomic(context.Background(), beginWrite, presets, timeoutMs(5000))
@@ -207,7 +208,7 @@ func TestAtomicRequestRefusals(t *testing.T) {
 	wantStatusCode(t, err, im.StatusConstraintError, "")
 	_, err = atomic(peer, beginWrite, nil, timeoutMs(5000))
 	wantStatusCode(t, err, im.StatusInvalidCommand, "no attribute requests")
-	_, err = atomic(peer, beginWrite, []uint32{presetsAttribute, presetsAttribute}, timeoutMs(5000))
+	_, err = atomic(peer, beginWrite, []datatype.AttributeID{presetsAttribute, presetsAttribute}, timeoutMs(5000))
 	wantStatusCode(t, err, im.StatusInvalidCommand, "duplicate")
 	_, err = atomic(peer, commitWrite, presets, nil)
 	wantStatusCode(t, err, im.StatusInvalidInState, "")
@@ -226,7 +227,7 @@ func TestAtomicRequestRefusals(t *testing.T) {
 	}
 	_, err = atomic(other, rollbackWrite, presets, nil)
 	wantStatusCode(t, err, im.StatusInvalidInState, "")
-	_, err = atomic(peer, commitWrite, []uint32{tdef.AttrOccupiedHeatingSetpoint}, nil)
+	_, err = atomic(peer, commitWrite, []datatype.AttributeID{tdef.AttrOccupiedHeatingSetpoint}, nil)
 	wantStatusCode(t, err, im.StatusInvalidInState, "do not match")
 
 	// The holding peer reads what it staged, another the stored value.
@@ -360,7 +361,7 @@ func TestLimitWriteThatMovesTheSetpointInEffectKeepsThePreset(t *testing.T) {
 		t.Errorf("active handle %x after a limit write that moved the setpoint in effect, want 01", h)
 	}
 	// The application's limit change moves it again and keeps the preset.
-	if err := srv.SetAttributes(map[uint32]any{tdef.AttrMaxHeatSetpointLimit: int16(2050)}); err != nil {
+	if err := srv.SetAttributes(map[datatype.AttributeID]any{tdef.AttrMaxHeatSetpointLimit: int16(2050)}); err != nil {
 		t.Fatal(err)
 	}
 	if got := readInt16(t, srv, tdef.AttrOccupiedHeatingSetpoint); got != 2050 {
@@ -370,7 +371,7 @@ func TestLimitWriteThatMovesTheSetpointInEffectKeepsThePreset(t *testing.T) {
 		t.Errorf("active handle %x after the application's limit change moved the setpoint, want 01", h)
 	}
 	// Its direct write of the setpoint ends the preset.
-	if err := srv.SetAttributes(map[uint32]any{tdef.AttrOccupiedHeatingSetpoint: int16(2000)}); err != nil {
+	if err := srv.SetAttributes(map[datatype.AttributeID]any{tdef.AttrOccupiedHeatingSetpoint: int16(2000)}); err != nil {
 		t.Fatal(err)
 	}
 	if h := srv.ActivePresetHandle(); h != nil {

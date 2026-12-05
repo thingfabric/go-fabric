@@ -11,6 +11,7 @@ import (
 	"thingfabric.dev/go-fabric/clock"
 	jfadef "thingfabric.dev/go-fabric/cluster/spec/jointfabricadministrator"
 	opcreds "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/node"
@@ -46,7 +47,7 @@ func TestCommissionerReachReadsConcretePaths(t *testing.T) {
 	}
 	if err := commissioner.Node().Store().ReplaceACL(ctx, 1, []store.ACLEntry{{
 		FabricIndex: 1, Privilege: store.PrivilegeAdminister, AuthMode: store.AuthModeCASE,
-		Subjects: []uint64{c.Fabric().RootNodeID, pairR.Address.NodeID},
+		Subjects: []uint64{uint64(c.Fabric().RootNodeID), uint64(pairR.Address.NodeID)},
 	}}); err != nil {
 		t.Fatal(err)
 	}
@@ -62,8 +63,9 @@ func TestCommissionerReachReadsConcretePaths(t *testing.T) {
 		}
 	}
 	want := []struct {
-		cluster, attr uint32
-		status        bool
+		cluster datatype.ClusterID
+		attr    datatype.AttributeID
+		status  bool
 	}{
 		{jfadef.ClusterID, jfadef.AttrAdministratorFabricIndex, true},
 		{opcreds.ClusterID, opcreds.AttrFabrics, false},

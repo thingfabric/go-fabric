@@ -9,13 +9,14 @@ import (
 	booleanstateconfigurationdef "thingfabric.dev/go-fabric/cluster/spec/booleanstateconfiguration"
 	identifydef "thingfabric.dev/go-fabric/cluster/spec/identify"
 	occupancysensingdef "thingfabric.dev/go-fabric/cluster/spec/occupancysensing"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
 
 // OccupancySensor device type identity: 0x0107, revision 4.
 const (
-	OccupancySensorID       schema.DeviceTypeID = 0x0107
-	OccupancySensorRevision uint16              = 4
+	OccupancySensorID       datatype.DeviceTypeID = 0x0107
+	OccupancySensorRevision uint16                = 4
 )
 
 // OccupancySensorType returns the OccupancySensor device type, matter.js's packages/node/src/devices/occupancy-sensor.ts;

@@ -11,6 +11,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // flowSrc is a FloatMeasurementSource for the flow tests.
@@ -69,7 +70,7 @@ func TestFlowServerUnobservedAndNilSourceReadNull(t *testing.T) {
 func TestFlowServerStaticAttributesAndGlobals(t *testing.T) {
 	t.Parallel()
 	srv := NewFlowServer(flowSrc{value: 1, observed: true})
-	want := map[uint32]any{
+	want := map[datatype.AttributeID]any{
 		attrMinMeasuredValue:              uint16(0),
 		attrMaxMeasuredValue:              uint16(65534),
 		attrTolerance:                     uint16(0),
@@ -88,7 +89,7 @@ func TestFlowServerStaticAttributesAndGlobals(t *testing.T) {
 	if srv.MatterClusterID() != ClusterFlowMeasurement {
 		t.Errorf("MatterClusterID = 0x%04X", srv.MatterClusterID())
 	}
-	if !slices.Equal(srv.MatterReportable(), []uint32{attrMeasuredValue}) {
+	if !slices.Equal(srv.MatterReportable(), []datatype.AttributeID{attrMeasuredValue}) {
 		t.Errorf("MatterReportable = %v", srv.MatterReportable())
 	}
 	if srv.MatterDataVersion() == 0 {

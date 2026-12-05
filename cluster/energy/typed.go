@@ -12,6 +12,7 @@ import (
 	cp "thingfabric.dev/go-fabric/cluster/spec/commodityprice"
 	egc "thingfabric.dev/go-fabric/cluster/spec/electricalgridconditions"
 	"thingfabric.dev/go-fabric/cluster/specserver"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/changetx"
 	"thingfabric.dev/go-fabric/internal/specseam"
@@ -34,9 +35,9 @@ var (
 // checkedSet checks every value against its attribute's type and
 // constraint ([specserver.Elements.CheckSet]) and returns them in their stored
 // form, in id order.
-func checkedSet(inst *specserver.Elements, values map[uint32]any) (ids []uint32, checked map[uint32]any, err error) {
+func checkedSet(inst *specserver.Elements, values map[datatype.AttributeID]any) (ids []datatype.AttributeID, checked map[datatype.AttributeID]any, err error) {
 	ids = slices.Sorted(maps.Keys(values))
-	checked = make(map[uint32]any, len(ids))
+	checked = make(map[datatype.AttributeID]any, len(ids))
 	for _, id := range ids {
 		v, cerr := inst.CheckSet(id, values[id], nil)
 		if cerr != nil {
@@ -82,7 +83,7 @@ func listOf[T spec.Encodable](v any) ([]T, bool) {
 // [CommodityPriceServer.SetTariffUnit], [CommodityPriceServer.SetCurrency],
 // [CommodityPriceServer.SetCurrentPrice] (which emits PriceChange) and
 // [CommodityPriceServer.SetForecast].
-func (s *CommodityPriceServer) SetAttributes(values map[uint32]any) error {
+func (s *CommodityPriceServer) SetAttributes(values map[datatype.AttributeID]any) error {
 	ids, checked, err := checkedSet(s.Elements, values)
 	if err != nil {
 		return err
@@ -153,7 +154,7 @@ func (s *CommodityPriceServer) SetAttributes(values map[uint32]any) error {
 // [GridConditionsServer.SetLocalGenerationAvailable],
 // [GridConditionsServer.SetCurrentConditions] (which emits
 // CurrentConditionsChanged) and [GridConditionsServer.SetForecastConditions].
-func (s *GridConditionsServer) SetAttributes(values map[uint32]any) error {
+func (s *GridConditionsServer) SetAttributes(values map[datatype.AttributeID]any) error {
 	ids, checked, err := checkedSet(s.Elements, values)
 	if err != nil {
 		return err

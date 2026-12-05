@@ -19,6 +19,7 @@ import (
 	csdef "thingfabric.dev/go-fabric/cluster/spec/cameraavstreammanagement"
 	wpdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportprovider"
 	wrdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportrequestor"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/fabrictest"
@@ -220,7 +221,7 @@ func (l *peerLostLogsC5) WithAttrs([]slog.Attr) slog.Handler { return l }
 
 func (l *peerLostLogsC5) WithGroup(string) slog.Handler { return l }
 
-func (l *peerLostLogsC5) has(msg string, nodeID uint64) bool {
+func (l *peerLostLogsC5) has(msg string, nodeID datatype.NodeID) bool {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	return slices.Contains(l.got, fmt.Sprintf("%s %d", msg, nodeID))

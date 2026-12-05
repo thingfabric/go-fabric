@@ -12,6 +12,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/cover"
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
 	wcdef "thingfabric.dev/go-fabric/cluster/spec/windowcovering"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -90,7 +91,7 @@ func TestLiftWithoutPositionAwareness(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, a := range []uint32{wcdef.AttrCurrentPositionLiftPercent100ths, wcdef.AttrTargetPositionLiftPercent100ths, wcdef.AttrCurrentPositionLiftPercentage} {
+	for _, a := range []datatype.AttributeID{wcdef.AttrCurrentPositionLiftPercent100ths, wcdef.AttrTargetPositionLiftPercent100ths, wcdef.AttrCurrentPositionLiftPercentage} {
 		if _, ok := srv.MatterRead(a); ok || slices.Contains(srv.MatterAttributes(), a) {
 			t.Errorf("attribute 0x%04X served", a)
 		}
@@ -107,7 +108,7 @@ func TestLiftWithoutPositionAwareness(t *testing.T) {
 	status := func() uint8 { v, _ := srv.MatterRead(wcdef.AttrOperationalStatus); return v.(uint8) }
 	ctx := context.Background()
 	for _, c := range []struct {
-		cmd  uint32
+		cmd  datatype.CommandID
 		want uint8
 	}{
 		{wcdef.CmdUpOrOpen, 1 | 1<<2},
@@ -159,10 +160,10 @@ func TestGoToLiftPercentageTakesTheGeneratedRequest(t *testing.T) {
 		t.Error("GoToLiftPercentage(nil) accepted")
 	}
 	for attr, want := range map[uint32]im.StatusCode{
-		wcdef.AttrType:                          im.StatusUnsupportedWrite,
-		wcdef.AttrCurrentPositionTiltPercentage: im.StatusUnsupportedAttribute,
+		uint32(wcdef.AttrType):                          im.StatusUnsupportedWrite,
+		uint32(wcdef.AttrCurrentPositionTiltPercentage): im.StatusUnsupportedAttribute,
 	} {
-		err := srv.MatterWrite(context.Background(), attr, uint8(0))
+		err := srv.MatterWrite(context.Background(), datatype.AttributeID(attr), uint8(0))
 		if sce, ok := errors.AsType[im.StatusCodeError](err); !ok || sce.MatterStatusCode() != want {
 			t.Errorf("write 0x%04X: %v, want status 0x%02X", attr, err, want)
 		}

@@ -11,6 +11,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/onoff"
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // funcSink is a Sink that runs fn.
@@ -39,7 +40,7 @@ func within(t *testing.T, what string, fn func()) {
 }
 
 // countOnOff counts the OnOff entries among the reported attribute ids.
-func countOnOff(ids []uint32) int {
+func countOnOff(ids []datatype.AttributeID) int {
 	n := 0
 	for _, id := range ids {
 		if id == onoff.AttrOnOff {
@@ -63,7 +64,7 @@ func TestSinkSynchronousEcho(t *testing.T) {
 	if err != nil {
 		t.Fatalf("New: %v", err)
 	}
-	var changed []uint32
+	var changed []datatype.AttributeID
 	srv.OnAttributeChange(func(change contract.Change) { ids := change.Attributes; changed = append(changed, ids...) })
 	within(t, "On", func() {
 		if _, err := srv.MatterInvoke(context.Background(), onoff.CmdOn, nil); err != nil {
@@ -186,7 +187,7 @@ func TestSinkEchoInvalidatesScenes(t *testing.T) {
 	for _, c := range []struct {
 		name  string
 		start bool
-		cmd   uint32
+		cmd   datatype.CommandID
 		want  int
 	}{
 		{"On from off", false, onoff.CmdOn, 1},

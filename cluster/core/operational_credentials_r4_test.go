@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/core"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // TestFabricRemovalSurfacesNotifyChange holds every surface that removes a
@@ -21,12 +22,12 @@ func TestFabricRemovalSurfacesNotifyChange(t *testing.T) {
 	surfaces := map[string]func(ctx context.Context, t *testing.T, oc *core.OperationalCredentials, idx uint8){
 		"RemoveFabric": func(ctx context.Context, t *testing.T, oc *core.OperationalCredentials, idx uint8) {
 			t.Helper()
-			if err := oc.RemoveFabric(ctx, idx); err != nil {
+			if err := oc.RemoveFabric(ctx, datatype.FabricIndex(idx)); err != nil {
 				t.Fatal(err)
 			}
 		},
 		"NotifyFabricRemoved": func(_ context.Context, _ *testing.T, oc *core.OperationalCredentials, idx uint8) {
-			oc.NotifyFabricRemoved(idx)
+			oc.NotifyFabricRemoved(datatype.FabricIndex(idx))
 		},
 	}
 	for sname, remove := range surfaces {
@@ -41,7 +42,7 @@ func TestFabricRemovalSurfacesNotifyChange(t *testing.T) {
 				fired := 0
 				oc.OnMatterValueChanged(func() { fired++ })
 				v0 := oc.MatterDataVersion()
-				remove(ctx, t, oc, idx)
+				remove(ctx, t, oc, uint8(idx))
 				if fired != 1 {
 					t.Fatalf("change notifications after the removal = %d, want 1", fired)
 				}

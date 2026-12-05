@@ -12,6 +12,7 @@ import (
 
 	tdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -62,7 +63,7 @@ func (p *refusingPorts) CommitSchedules(_ context.Context, schedules []Schedule)
 // raised by this module's host ports (W3-clua1-02).
 func TestParityMatterJS_AtomicCommitIsOneUnit(t *testing.T) {
 	presetsAttr, schedulesAttr := tdef.AttrPresets, tdef.AttrSchedules
-	status := func(attr uint32, code tdef.Status) tdef.AtomicResponseAttributeStatusEntry {
+	status := func(attr datatype.AttributeID, code tdef.Status) tdef.AtomicResponseAttributeStatusEntry {
 		return tdef.AtomicResponseAttributeStatusEntry{AttributeId: attr, StatusCode: code}
 	}
 
@@ -73,7 +74,7 @@ func TestParityMatterJS_AtomicCommitIsOneUnit(t *testing.T) {
 		ports.mu.Lock()
 		base := len(ports.savedPresets) // the presets New saved
 		ports.mu.Unlock()
-		both := []uint32{presetsAttr, schedulesAttr}
+		both := []datatype.AttributeID{presetsAttr, schedulesAttr}
 		atomicAs(t, s, atomicBeginWrite, both)
 		stage(t, s, presetsAttr, append(s.Presets(), newUnoccupiedPreset()))
 		stage(t, s, schedulesAttr, []Schedule{scheduleAt(360)})
@@ -98,7 +99,7 @@ func TestParityMatterJS_AtomicCommitIsOneUnit(t *testing.T) {
 		ports.mu.Lock()
 		ports.refusePresets = true
 		ports.mu.Unlock()
-		order := []uint32{schedulesAttr, presetsAttr}
+		order := []datatype.AttributeID{schedulesAttr, presetsAttr}
 		atomicAs(t, s, atomicBeginWrite, order)
 		stage(t, s, schedulesAttr, []Schedule{scheduleAt(360)})
 		stage(t, s, presetsAttr, append(s.Presets(), newUnoccupiedPreset()))

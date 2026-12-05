@@ -15,22 +15,23 @@ package commoditymetering
 
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
 // Cluster identity.
 const (
-	ClusterID uint32 = 0x0B07
-	Name             = "CommodityMetering"
-	Revision  uint16 = 1
+	ClusterID datatype.ClusterID = 0x0B07
+	Name                         = "CommodityMetering"
+	Revision  uint16             = 1
 )
 
 // Attribute ids.
 const (
-	AttrMeteredQuantity          uint32 = 0x0000 // list[MeteredQuantityStruct], M, R V, X
-	AttrMeteredQuantityTimestamp uint32 = 0x0001 // epoch-s, M, R V, X
-	AttrTariffUnit               uint32 = 0x0002 // TariffUnitEnum, M, R V, X
-	AttrMaximumMeteredQuantities uint32 = 0x0003 // uint16, M, R V, X
+	AttrMeteredQuantity          datatype.AttributeID = 0x0000 // list[MeteredQuantityStruct], M, R V, X
+	AttrMeteredQuantityTimestamp datatype.AttributeID = 0x0001 // epoch-s, M, R V, X
+	AttrTariffUnit               datatype.AttributeID = 0x0002 // TariffUnitEnum, M, R V, X
+	AttrMaximumMeteredQuantities datatype.AttributeID = 0x0003 // uint16, M, R V, X
 )
 
 // MeteredQuantityStruct is the MeteredQuantityStruct struct.

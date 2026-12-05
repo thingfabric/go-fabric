@@ -7,6 +7,7 @@ import (
 	"context"
 
 	"thingfabric.dev/go-fabric/client/interaction"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // The seams of the cache's fabric filter ports (ClientSubscribeTest.ts
@@ -47,7 +48,7 @@ func AdoptFabricFilter(n *Node, filtered bool) error {
 
 // InvalidateVersion forgets one cluster's version in memory only, the
 // stored one kept — DatasourceCache.invalidateVersion.
-func InvalidateVersion(n *Node, ep uint16, cluster uint32) {
+func InvalidateVersion(n *Node, ep datatype.EndpointNumber, cluster datatype.ClusterID) {
 	n.mu.Lock()
 	defer n.mu.Unlock()
 	if e := n.s.endpoints[ep]; e != nil {

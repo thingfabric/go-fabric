@@ -34,6 +34,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec/thermostatuserinterfaceconfiguration"
 	"thingfabric.dev/go-fabric/cluster/spec/userlabel"
 	"thingfabric.dev/go-fabric/controller/client"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -52,13 +53,13 @@ func init() {
 
 // faultInjectionCluster is chip's test-only FaultInjection cluster, served
 // by an nlfaultinject build only (TC-IDM-1.3.test.ts:57-63).
-const faultInjectionCluster uint32 = 0xFFF1FC03
+const faultInjectionCluster datatype.ClusterID = 0xFFF1FC03
 
 // caseIDM11 mirrors TC-IDM-1.1: the TH invokes OnOff on and off; the DUT
 // answers each with Success and acts on the path it was sent.
 func caseIDM11() goCertCase {
 	var n *client.Node
-	invokeAndRead := func(th *goTH, cmd uint32, want bool) error {
+	invokeAndRead := func(th *goTH, cmd datatype.CommandID, want bool) error {
 		if _, err := th.invoke(n, cmdPath(th.ep, onoff.ClusterID, cmd), nil, false, client.InvokeOptions{}); err != nil {
 			return err
 		}
@@ -162,7 +163,7 @@ func caseIDM13() goCertCase {
 }
 
 // wildcard is a read path with the named parts set.
-func wildcard(ep *uint16, cluster, attr *uint32) im.ConcreteAttributePath {
+func wildcard(ep *datatype.EndpointNumber, cluster *datatype.ClusterID, attr *datatype.AttributeID) im.ConcreteAttributePath {
 	var p im.ConcreteAttributePath
 	if ep != nil {
 		p.Endpoint, p.HasEndpoint = *ep, true
@@ -223,7 +224,7 @@ func caseIDM21() goCertCase {
 	endpointsOf := func(as []interaction.AttributeData) int {
 		seen := map[uint16]bool{}
 		for i := range as {
-			seen[as[i].Path.Endpoint] = true
+			seen[uint16(as[i].Path.Endpoint)] = true
 		}
 		return len(seen)
 	}
@@ -240,7 +241,7 @@ func caseIDM21() goCertCase {
 			return nil
 		}
 	}
-	typed := func(cluster, attr uint32, is isType, kind string) func(th *goTH) error {
+	typed := func(cluster datatype.ClusterID, attr datatype.AttributeID, is isType, kind string) func(th *goTH) error {
 		return func(th *goTH) error {
 			v, err := th.readValue(n, attrPath(th.ep, cluster, attr))
 			if err != nil {
@@ -266,13 +267,13 @@ func caseIDM21() goCertCase {
 				return paths(attrPath(0, basicinfo.ClusterID, basicinfo.AttrVendorId), 1, 1)(th)
 			}},
 			{n: "2", line: 201, title: "read all attributes on a given cluster and endpoint", run: func(th *goTH) error {
-				return paths(wildcard(ptr(uint16(0)), ptr(basicinfo.ClusterID), nil), 10, 1)(th)
+				return paths(wildcard(new(datatype.EndpointNumber(0)), ptr(basicinfo.ClusterID), nil), 10, 1)(th)
 			}},
 			{n: "3", line: 231, title: "read all attributes in all clusters and all endpoints", run: func(th *goTH) error {
 				return paths(wildcard(nil, nil, nil), 100, nEP)(th)
 			}},
 			{n: "4", line: 263, title: "read a specific attribute from all clusters on all endpoints", run: func(th *goTH) error {
-				return paths(wildcard(nil, nil, ptr(uint32(0xFFFD))), nEP, nEP)(th)
+				return paths(wildcard(nil, nil, new(datatype.AttributeID(0xFFFD))), nEP, nEP)(th)
 			}},
 			{n: "5", line: 290, title: "read all attributes from a specific cluster on all endpoints", run: func(th *goTH) error {
 				return paths(wildcard(nil, ptr(descriptor.ClusterID), nil), nEP, nEP)(th)
@@ -281,10 +282,10 @@ func caseIDM21() goCertCase {
 				return paths(wildcard(nil, ptr(descriptor.ClusterID), ptr(descriptor.AttrServerList)), nEP, nEP)(th)
 			}},
 			{n: "7", line: 349, title: "read all attributes from all clusters on a given endpoint", run: func(th *goTH) error {
-				return paths(wildcard(ptr(uint16(1)), nil, nil), 10, 1)(th)
+				return paths(wildcard(new(datatype.EndpointNumber(1)), nil, nil), 10, 1)(th)
 			}},
 			{n: "8", line: 377, title: "read a specific attribute from all clusters on a given endpoint", run: func(th *goTH) error {
-				return paths(wildcard(ptr(uint16(1)), nil, ptr(uint32(0xFFFD))), 2, 1)(th)
+				return paths(wildcard(new(datatype.EndpointNumber(1)), nil, new(datatype.AttributeID(0xFFFD))), 2, 1)(th)
 			}},
 			{
 				n: "9", line: 405, title: "read an attribute of data type bool", pics: "MCORE.IDM.C.ReadRequest.Attribute.DataType_Bool",
@@ -366,7 +367,7 @@ func caseIDM21() goCertCase {
 				if len(as) <= 100 {
 					return fmt.Errorf("the wildcard read returned %d attributes, want more than 100", len(as))
 				}
-				var ms []uint32
+				var ms []datatype.ClusterID
 				for i := range as {
 					if c := as[i].Path.Cluster; c >= manufacturerSpecificClusterThreshold && !slices.Contains(ms, c) {
 						ms = append(ms, c)
@@ -386,7 +387,7 @@ func caseIDM21() goCertCase {
 // type; the DUT answers Success and the value reads back.
 func caseIDM31() goCertCase {
 	var n *client.Node
-	writeBack := func(cluster, attr uint32, v spec.Encodable, want string) func(th *goTH) error {
+	writeBack := func(cluster datatype.ClusterID, attr datatype.AttributeID, v spec.Encodable, want string) func(th *goTH) error {
 		return func(th *goTH) error {
 			p := attrPath(th.ep, cluster, attr)
 			if err := th.write(n, p, v, client.WriteOptions{}); err != nil {
@@ -423,14 +424,14 @@ func caseIDM31() goCertCase {
 				var written []uint16
 				for _, s := range st {
 					if s.Status == im.StatusSuccess {
-						written = append(written, s.Path.Endpoint)
+						written = append(written, uint16(s.Path.Endpoint))
 					}
 				}
 				if len(written) <= 1 {
 					return fmt.Errorf("a wildcard write of IdentifyTime succeeded on %d endpoints (%+v): it must reach more than one", len(written), st)
 				}
 				for _, ep := range written {
-					v, err := th.readValue(n, attrPath(ep, identify.ClusterID, identify.AttrIdentifyTime))
+					v, err := th.readValue(n, attrPath(datatype.EndpointNumber(ep), identify.ClusterID, identify.AttrIdentifyTime))
 					if err != nil {
 						return err
 					}
@@ -513,7 +514,7 @@ func caseIDM31() goCertCase {
 				if err != nil {
 					return err
 				}
-				versions := map[uint32]uint32{}
+				versions := map[datatype.ClusterID]datatype.DataVersion{}
 				for i := range r.Attributes {
 					versions[r.Attributes[i].Path.Cluster] = r.Attributes[i].DataVersion
 				}
@@ -651,7 +652,7 @@ func (th *goTH) subscribeAndModify(n *client.Node, p im.ConcreteAttributePath, v
 // every change of the subscribed attribute.
 func caseIDM41() goCertCase {
 	var n *client.Node
-	modify := func(cluster, attr uint32, values []spec.Encodable, want []string) func(th *goTH) error {
+	modify := func(cluster datatype.ClusterID, attr datatype.AttributeID, values []spec.Encodable, want []string) func(th *goTH) error {
 		return func(th *goTH) error { return th.subscribeAndModify(n, attrPath(th.ep, cluster, attr), values, want) }
 	}
 	return goCertCase{
@@ -885,7 +886,7 @@ func caseIDM64() goCertCase {
 const manufacturerSpecificClusterThreshold = 0x10000
 
 // hexIDs renders cluster ids for a step's evidence.
-func hexIDs(ids []uint32) string {
+func hexIDs[T ~uint32](ids []T) string {
 	parts := make([]string, 0, len(ids))
 	for _, id := range ids {
 		parts = append(parts, fmt.Sprintf("0x%08X", id))
@@ -900,18 +901,18 @@ func hexIDs(ids []uint32) string {
 // the daemon's Aggregator), the attributes the data-type steps write
 // (:91-106) and LONG_OCTET_STRING_ENTRY (:70).
 const (
-	unitTestingClusterID               uint32 = 0xFFF1FC05
-	unitTestingEndpoint                uint16 = 1
-	unitTestingAttrFloatSingle         uint32 = 0x17
-	unitTestingAttrOctetString         uint32 = 0x19
-	unitTestingAttrStructAttr          uint32 = 0x25
-	unitTestingAttrListLongOctetString uint32 = 0x2A
+	unitTestingClusterID               datatype.ClusterID      = 0xFFF1FC05
+	unitTestingEndpoint                datatype.EndpointNumber = 1
+	unitTestingAttrFloatSingle         datatype.AttributeID    = 0x17
+	unitTestingAttrOctetString         datatype.AttributeID    = 0x19
+	unitTestingAttrStructAttr          datatype.AttributeID    = 0x25
+	unitTestingAttrListLongOctetString datatype.AttributeID    = 0x2A
 )
 
 var unitTestingLongOctetStringEntry = bytes.Repeat([]byte("0123456789abcdef"), 32)
 
 // unitTestingPath is TC-IDM-3.1's unitTestingPath (TC-IDM-3.1.test.ts:72-78).
-func unitTestingPath(attr uint32) im.ConcreteAttributePath {
+func unitTestingPath(attr datatype.AttributeID) im.ConcreteAttributePath {
 	return attrPath(unitTestingEndpoint, unitTestingClusterID, attr)
 }
 

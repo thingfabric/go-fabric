@@ -10,6 +10,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/fan"
 	fandef "thingfabric.dev/go-fabric/cluster/spec/fancontrol"
 	clusterwire "thingfabric.dev/go-fabric/cluster/wire"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // genPort is a fan host port in the generated types: its state, and every
@@ -54,7 +55,7 @@ func TestPortInTheGeneratedTypes(t *testing.T) {
 		t.Errorf("PercentCurrent %v, want the port's 33", v)
 	}
 	writes := []struct {
-		attr  uint32
+		attr  datatype.AttributeID
 		value any
 	}{
 		{fan.AttrFanMode, uint64(fan.FanModeAuto)},

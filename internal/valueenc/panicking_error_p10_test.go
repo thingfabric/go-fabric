@@ -7,6 +7,7 @@ import (
 	"errors"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/reportchunk"
 	"thingfabric.dev/go-fabric/internal/valueenc"
@@ -51,7 +52,7 @@ func TestPanickingRuntimeErrorIsContainedP10(t *testing.T) {
 		enc.PutUTF8(tag, v.Value.(string))
 	}
 	path := func(id uint32) im.ConcreteAttributePath {
-		return im.ConcreteAttributePath{Endpoint: 1, Cluster: 6, Attribute: id, HasEndpoint: true, HasCluster: true, HasAttribute: true}
+		return im.ConcreteAttributePath{Endpoint: 1, Cluster: 6, Attribute: datatype.AttributeID(id), HasEndpoint: true, HasCluster: true, HasAttribute: true}
 	}
 	reps := []im.AttributeReport{
 		{Path: path(1), Value: im.AttributeValue{Value: "ok"}},

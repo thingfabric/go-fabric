@@ -12,6 +12,8 @@ import (
 	"reflect"
 	"sync"
 
+	"thingfabric.dev/go-fabric/internal/idvalue"
+
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	matterlock "thingfabric.dev/go-fabric/cluster/lock"
 	mattermeasure "thingfabric.dev/go-fabric/cluster/measurement"
@@ -738,7 +740,7 @@ func defaultAttributeValueWriter(enc *tlv.Encoder, tag tlv.Tag, v im.AttributeVa
 	// were emitted as 1-byte uints by the magnitude-driven `PutUint(uint64)`
 	// path; Apple
 	// silently rejects the topology and sends RemoveFabric.
-	switch x := v.Value.(type) {
+	switch x := idvalue.Plain(v.Value).(type) {
 	case rawListValue:
 		enc.StartArray(tag)
 		for _, m := range x {
@@ -883,9 +885,9 @@ func defaultAttributeValueWriter(enc *tlv.Encoder, tag tlv.Tag, v im.AttributeVa
 		for _, f := range x {
 			enc.StartStruct(tlv.AnonymousTag())
 			enc.PutOctets(tlv.ContextTag(1), f.RootPublicKey)
-			enc.PutUint16(tlv.ContextTag(2), f.VendorID)
-			enc.PutUint64(tlv.ContextTag(3), f.FabricID)
-			enc.PutUint64(tlv.ContextTag(4), f.NodeID)
+			enc.PutUint16(tlv.ContextTag(2), uint16(f.VendorID))
+			enc.PutUint64(tlv.ContextTag(3), uint64(f.FabricID))
+			enc.PutUint64(tlv.ContextTag(4), uint64(f.NodeID))
 			enc.PutUTF8(tlv.ContextTag(5), f.Label)
 			if len(f.VidVerificationStatement) > 0 {
 				enc.PutOctets(tlv.ContextTag(6), f.VidVerificationStatement)
@@ -1050,16 +1052,16 @@ func defaultAttributeValueWriter(enc *tlv.Encoder, tag tlv.Tag, v im.AttributeVa
 		for _, t := range x {
 			enc.StartStruct(tlv.AnonymousTag())
 			if t.Node != 0 {
-				enc.PutUint64(tlv.ContextTag(1), t.Node)
+				enc.PutUint64(tlv.ContextTag(1), uint64(t.Node))
 			}
 			if t.Group != 0 {
-				enc.PutUint16(tlv.ContextTag(2), t.Group)
+				enc.PutUint16(tlv.ContextTag(2), uint16(t.Group))
 			}
 			if t.HasEndpoint() {
-				enc.PutUint16(tlv.ContextTag(3), t.Endpoint)
+				enc.PutUint16(tlv.ContextTag(3), uint16(t.Endpoint))
 			}
 			if t.HasCluster() {
-				enc.PutUint32(tlv.ContextTag(4), t.Cluster)
+				enc.PutUint32(tlv.ContextTag(4), uint32(t.Cluster))
 			}
 			enc.PutUint(tlv.ContextTag(254), uint64(t.FabricIndex))
 			_ = enc.EndContainer()
@@ -1077,7 +1079,7 @@ func defaultAttributeValueWriter(enc *tlv.Encoder, tag tlv.Tag, v im.AttributeVa
 		enc.StartArray(tag)
 		for _, dt := range x {
 			enc.StartStruct(tlv.AnonymousTag())
-			enc.PutUint32(tlv.ContextTag(0), dt.DeviceType)
+			enc.PutUint32(tlv.ContextTag(0), uint32(dt.DeviceType))
 			enc.PutUint16(tlv.ContextTag(1), dt.Revision)
 			_ = enc.EndContainer()
 		}
@@ -1112,7 +1114,7 @@ func defaultAttributeValueWriter(enc *tlv.Encoder, tag tlv.Tag, v im.AttributeVa
 			enc.PutNull(tlv.ContextTag(3))
 		}
 		if x.SourceNode != nil {
-			enc.PutUint64(tlv.ContextTag(4), *x.SourceNode)
+			enc.PutUint64(tlv.ContextTag(4), uint64(*x.SourceNode))
 		} else {
 			enc.PutNull(tlv.ContextTag(4))
 		}
@@ -1127,7 +1129,7 @@ func defaultAttributeValueWriter(enc *tlv.Encoder, tag tlv.Tag, v im.AttributeVa
 		//   [0xFE] FabricIndex     uint8 (auto-added fabric-scoped tag)
 		enc.StartStruct(tag)
 		if x.AdminNodeID != nil {
-			enc.PutUint64(tlv.ContextTag(1), *x.AdminNodeID)
+			enc.PutUint64(tlv.ContextTag(1), uint64(*x.AdminNodeID))
 		} else {
 			enc.PutNull(tlv.ContextTag(1))
 		}
@@ -1188,7 +1190,7 @@ func defaultAttributeValueWriter(enc *tlv.Encoder, tag tlv.Tag, v im.AttributeVa
 		// node-id nullable, [0xFE] FabricIndex.
 		enc.StartStruct(tag)
 		if x.AdminNodeID != nil {
-			enc.PutUint(tlv.ContextTag(0), *x.AdminNodeID)
+			enc.PutUint(tlv.ContextTag(0), uint64(*x.AdminNodeID))
 		} else {
 			enc.PutNull(tlv.ContextTag(0))
 		}
@@ -1209,7 +1211,7 @@ func defaultAttributeValueWriter(enc *tlv.Encoder, tag tlv.Tag, v im.AttributeVa
 		//   [0xFE] FabricIndex     uint8 (auto-added fabric-scoped tag)
 		enc.StartStruct(tag)
 		if x.AdminNodeID != nil {
-			enc.PutUint64(tlv.ContextTag(1), *x.AdminNodeID)
+			enc.PutUint64(tlv.ContextTag(1), uint64(*x.AdminNodeID))
 		} else {
 			enc.PutNull(tlv.ContextTag(1))
 		}

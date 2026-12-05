@@ -12,6 +12,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	gencomm "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -58,12 +59,12 @@ func (d *termsDevice) handle(req imRequest) (opcode uint8, payload []byte, ok bo
 		d.readPath = append(d.readPath, r.AttributeRequests...)
 		d.mu.Unlock()
 	}
-	values := map[uint32]spec.Encodable{spec.AttrFeatureMap: uintValue(0)}
+	values := map[uint32]spec.Encodable{uint32(spec.AttrFeatureMap): uintValue(0)}
 	if d.tc {
-		values[spec.AttrFeatureMap] = uintValue(gencomm.FeatureTermsAndConditions)
-		values[gencomm.AttrTcMinRequiredVersion] = uintValue(d.min)
-		values[gencomm.AttrTcAcknowledgementsRequired] = termsValue(func(e *tlv.Encoder, tag tlv.Tag) { e.PutBool(tag, d.required) })
-		values[gencomm.AttrTcUpdateDeadline] = termsValue(func(e *tlv.Encoder, tag tlv.Tag) {
+		values[uint32(spec.AttrFeatureMap)] = uintValue(gencomm.FeatureTermsAndConditions)
+		values[uint32(gencomm.AttrTcMinRequiredVersion)] = uintValue(d.min)
+		values[uint32(gencomm.AttrTcAcknowledgementsRequired)] = termsValue(func(e *tlv.Encoder, tag tlv.Tag) { e.PutBool(tag, d.required) })
+		values[uint32(gencomm.AttrTcUpdateDeadline)] = termsValue(func(e *tlv.Encoder, tag tlv.Tag) {
 			if d.deadline == nil {
 				e.PutNull(tag)
 				return
@@ -74,8 +75,8 @@ func (d *termsDevice) handle(req imRequest) (opcode uint8, payload []byte, ok bo
 	return im.OpcodeReportData, encodeTLV(func(e *tlv.Encoder) {
 		e.StartStruct(tlv.AnonymousTag())
 		e.StartArray(tlv.ContextTag(1))
-		for _, a := range []uint32{spec.AttrFeatureMap, gencomm.AttrTcMinRequiredVersion, gencomm.AttrTcAcknowledgementsRequired, gencomm.AttrTcUpdateDeadline} {
-			v, ok := values[a]
+		for _, a := range []datatype.AttributeID{spec.AttrFeatureMap, gencomm.AttrTcMinRequiredVersion, gencomm.AttrTcAcknowledgementsRequired, gencomm.AttrTcUpdateDeadline} {
+			v, ok := values[uint32(a)]
 			if !ok {
 				continue
 			}
@@ -172,7 +173,7 @@ func TestTermsRequirementReadPaths(t *testing.T) {
 	if len(dev.readPath) != 8+7 {
 		t.Fatalf("%d paths over both reads, want 8 + 7", len(dev.readPath))
 	}
-	for _, a := range []uint32{spec.AttrFeatureMap, gencomm.AttrTcMinRequiredVersion, gencomm.AttrTcAcknowledgementsRequired, gencomm.AttrTcUpdateDeadline} {
+	for _, a := range []datatype.AttributeID{spec.AttrFeatureMap, gencomm.AttrTcMinRequiredVersion, gencomm.AttrTcAcknowledgementsRequired, gencomm.AttrTcUpdateDeadline} {
 		found := false
 		for _, p := range dev.readPath[8:] {
 			found = found || (p.Cluster == gencomm.ClusterID && p.Attribute == a && p.HasEndpoint && p.Endpoint == 0)

@@ -15,6 +15,7 @@ import (
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/cluster/specserver"
+	"thingfabric.dev/go-fabric/datatype"
 
 	// Linked so the LevelControl Step case runs against the registry the
 	// reference daemon has.
@@ -410,7 +411,7 @@ func TestRewriteInvokeResponseCommand_UnknownResponseNoChange(t *testing.T) {
 
 // ─── commandFieldsReader ─────────────────────────────────────────────────────
 
-func cmdPath(cluster, cmd uint32) im.ConcreteCommandPath {
+func cmdPath(cluster datatype.ClusterID, cmd datatype.CommandID) im.ConcreteCommandPath {
 	return im.ConcreteCommandPath{Cluster: cluster, Command: cmd}
 }
 
@@ -522,7 +523,7 @@ func TestCommandFieldsReader_MoveToLevelVariants_AbsentTransitionTime(t *testing
 	t.Parallel()
 	cases := []struct {
 		name    string
-		command uint32
+		command datatype.CommandID
 	}{
 		{name: "MoveToLevel", command: 0x00},
 		{name: "MoveToLevelWithOnOff", command: 0x04},
@@ -1385,7 +1386,7 @@ func TestCommandFieldsReader_LevelControlStepAbsentTransitionTime(t *testing.T) 
 		dec := tlv.NewDecoder(raw)
 		opener, _ := dec.Next()
 
-		v, err := commandFieldsReader(cmdPath(0x0008, command), dec, opener)
+		v, err := commandFieldsReader(cmdPath(0x0008, datatype.CommandID(command)), dec, opener)
 		_, v = specserver.SplitHandForm(v) // the server's form
 		if err != nil {
 			t.Fatalf("command 0x%02X: %v", command, err)

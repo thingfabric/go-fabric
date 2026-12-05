@@ -13,6 +13,7 @@ import (
 
 	"thingfabric.dev/go-fabric/controller"
 	"thingfabric.dev/go-fabric/controller/ca"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/store"
 )
 
@@ -31,7 +32,7 @@ func TestNewCAKey(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var fabricID uint64
+	var fabricID datatype.FabricID
 	for run := range 2 {
 		cfg := config(db)
 		cfg.CAKey = key

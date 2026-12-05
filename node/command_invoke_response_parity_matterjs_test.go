@@ -38,6 +38,7 @@ import (
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
 	otareq "thingfabric.dev/go-fabric/cluster/spec/otasoftwareupdaterequestor"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/fabrictest"
@@ -49,8 +50,9 @@ import (
 
 // invokeEntry is one expected InvokeResponse entry, a status.
 type invokeEntry struct {
-	ep            uint16
-	cluster, cmd  uint32
+	ep            datatype.EndpointNumber
+	cluster       datatype.ClusterID
+	cmd           datatype.CommandID
 	status        im.StatusCode
 	clusterStatus *uint8
 	ref           *uint16
@@ -59,7 +61,7 @@ type invokeEntry struct {
 func TestCommandInvokeResponseParity(t *testing.T) {
 	t.Parallel()
 
-	on := func(ep uint16) im.CommandInvocation {
+	on := func(ep datatype.EndpointNumber) im.CommandInvocation {
 		return im.CommandInvocation{Path: cmdPath(ep, onoff.ClusterID, onoff.CmdOn)}
 	}
 
@@ -215,7 +217,7 @@ func TestCommandInvokeResponseParity(t *testing.T) {
 			invokeEntry{ep: ep, cluster: onoff.ClusterID, cmd: onoff.CmdOnWithTimedOff, status: im.StatusInvalidCommand})
 	})
 
-	announce := func(ep uint16, wildcard bool) im.CommandInvocation {
+	announce := func(ep datatype.EndpointNumber, wildcard bool) im.CommandInvocation {
 		p := cmdPath(ep, otareq.ClusterID, otareq.CmdAnnounceOtaProvider)
 		if wildcard {
 			p = wildcardCmd(otareq.ClusterID, otareq.CmdAnnounceOtaProvider)
@@ -287,7 +289,7 @@ type failingOnOff struct {
 	fail func() error
 }
 
-func (f *failingOnOff) MatterInvoke(ctx context.Context, cmdID uint32, fields any) (any, error) {
+func (f *failingOnOff) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, fields any) (any, error) {
 	if cmdID == onoff.CmdOn {
 		if err := f.fail(); err != nil {
 			return nil, err
@@ -330,7 +332,7 @@ func chimeSpec(key string) endpointSpec {
 	return endpointSpec{key: key, build: func(*fabrictest.Site) (node.Endpoint, error) {
 		return &customEndpoint{key: key, deviceType: chimeDeviceType, servers: []contract.ClusterServer{&fakeServer{
 			cluster: chime.ClusterID,
-			attrs: map[uint32]any{
+			attrs: map[datatype.AttributeID]any{
 				chime.AttrInstalledChimeSounds: []chime.ChimeSoundStruct{{ChimeId: 0, Name: "Ding"}},
 				chime.AttrSelectedChime:        uint8(0),
 				chime.AttrEnabled:              true,
@@ -340,7 +342,7 @@ func chimeSpec(key string) endpointSpec {
 }
 
 // chimeDeviceType is the Chime device type (0x0146).
-const chimeDeviceType uint16 = 0x0146
+const chimeDeviceType datatype.DeviceTypeID = 0x0146
 
 // requestorSpec is matter.js's OtaRequestorEndpoint; guarded makes its
 // AnnounceOTAProvider handler refuse a session without fabric itself, as
@@ -352,12 +354,12 @@ func requestorSpec(key string, ran *atomic.Bool, guarded bool) endpointSpec {
 	return endpointSpec{key: key, build: func(*fabrictest.Site) (node.Endpoint, error) {
 		return &customEndpoint{key: key, deviceType: otaRequestorDeviceType, servers: []contract.ClusterServer{&fakeServer{
 			cluster:  otareq.ClusterID,
-			accepted: []uint32{otareq.CmdAnnounceOtaProvider},
-			attrs: map[uint32]any{
+			accepted: []datatype.CommandID{otareq.CmdAnnounceOtaProvider},
+			attrs: map[datatype.AttributeID]any{
 				otareq.AttrDefaultOtaProviders: []any{}, otareq.AttrUpdatePossible: true,
 				otareq.AttrUpdateState: uint8(1), otareq.AttrUpdateStateProgress: nil,
 			},
-			invoke: func(ctx context.Context, _ uint32) error {
+			invoke: func(ctx context.Context, _ datatype.CommandID) error {
 				ran.Store(true)
 				if _, fabric := im.FabricFilterFromContext(ctx); guarded && fabric == 0 {
 					return spec.Errorf(im.StatusUnsupportedAccess, "no fabric")
@@ -369,51 +371,53 @@ func requestorSpec(key string, ran *atomic.Bool, guarded bool) endpointSpec {
 }
 
 // otaRequestorDeviceType is the OTA Requestor device type (0x0012).
-const otaRequestorDeviceType uint16 = 0x0012
+const otaRequestorDeviceType datatype.DeviceTypeID = 0x0012
 
 // fakeServer is a hand-written cluster server: fixed attributes, the
 // commands it accepts, and an invoke hook.
 type fakeServer struct {
-	cluster  uint32
-	attrs    map[uint32]any
-	accepted []uint32
-	invoke   func(ctx context.Context, cmd uint32) error
+	cluster  datatype.ClusterID
+	attrs    map[datatype.AttributeID]any
+	accepted []datatype.CommandID
+	invoke   func(ctx context.Context, cmd datatype.CommandID) error
 }
 
-func (f *fakeServer) MatterClusterID() uint32 { return f.cluster }
+func (f *fakeServer) MatterClusterID() datatype.ClusterID { return f.cluster }
 
-func (f *fakeServer) MatterRead(attrID uint32) (any, bool) {
+func (f *fakeServer) MatterRead(attrID datatype.AttributeID) (any, bool) {
 	v, ok := f.attrs[attrID]
 	return v, ok
 }
 
-func (f *fakeServer) MatterWrite(context.Context, uint32, any) error {
+func (f *fakeServer) MatterWrite(context.Context, datatype.AttributeID, any) error {
 	return spec.Errorf(im.StatusUnsupportedWrite, "read-only")
 }
 
-func (f *fakeServer) MatterInvoke(ctx context.Context, cmdID uint32, _ any) (any, error) {
+func (f *fakeServer) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, _ any) (any, error) {
 	if f.invoke == nil {
 		return nil, im.UnsupportedCommandf("no command 0x%02x", cmdID)
 	}
 	return nil, f.invoke(ctx, cmdID)
 }
 
-func (f *fakeServer) MatterReportable() []uint32 {
-	ids := make([]uint32, 0, len(f.attrs))
+func (f *fakeServer) MatterReportable() []datatype.AttributeID {
+	ids := make([]datatype.AttributeID, 0, len(f.attrs))
 	for id := range f.attrs {
 		ids = append(ids, id)
 	}
 	return ids
 }
 
-func (f *fakeServer) MatterAcceptedCommands() []uint32 { return append([]uint32{}, f.accepted...) }
+func (f *fakeServer) MatterAcceptedCommands() []datatype.CommandID {
+	return append([]datatype.CommandID{}, f.accepted...)
+}
 
-func (f *fakeServer) MatterGeneratedCommands() []uint32 { return []uint32{} }
+func (f *fakeServer) MatterGeneratedCommands() []datatype.CommandID { return []datatype.CommandID{} }
 
 // customEndpoint is a bridged endpoint of the given servers.
 type customEndpoint struct {
 	key        string
-	deviceType uint16
+	deviceType datatype.DeviceTypeID
 	servers    []contract.ClusterServer
 }
 
@@ -423,7 +427,7 @@ func (c *customEndpoint) Spec() endpoint.Spec {
 		DeviceType: c.deviceType, FriendlyName: c.key, Source: c,
 	}
 }
-func (c *customEndpoint) MatterDeviceType() uint16                       { return c.deviceType }
+func (c *customEndpoint) MatterDeviceType() datatype.DeviceTypeID        { return c.deviceType }
 func (c *customEndpoint) MatterClusterServers() []contract.ClusterServer { return c.servers }
 
 // invokeHost is a pair whose device serves some bridged endpoints.
@@ -486,7 +490,7 @@ func newPASEHost(t *testing.T, specs ...endpointSpec) *invokeHost {
 	return &invokeHost{site: site, pair: p, lights: lights}
 }
 
-func (h *invokeHost) ep(key string) uint16 {
+func (h *invokeHost) ep(key string) datatype.EndpointNumber {
 	ep, ok := h.pair.Device.EndpointOf(key)
 	if !ok {
 		panic("no endpoint " + key)

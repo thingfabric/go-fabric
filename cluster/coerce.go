@@ -3,7 +3,11 @@
 
 package cluster
 
-import "math"
+import (
+	"math"
+
+	"thingfabric.dev/go-fabric/internal/idvalue"
+)
 
 // The bridge's attribute decoder surfaces a TLV-decoded write value as a
 // width-independent Go numeric — unsigned integers as uint64, signed as
@@ -18,7 +22,7 @@ import "math"
 // beyond int64 and for a float that is not a whole number within int64:
 // none of them has an int64 it could be narrowed from without wrapping.
 func writeInt(v any) (int64, bool) {
-	switch x := v.(type) {
+	switch x := idvalue.Plain(v).(type) {
 	case int:
 		return int64(x), true
 	case int8:
@@ -93,7 +97,7 @@ func AsInt16(v any) (int16, bool) {
 // silently would accept 256 as 0.
 func AsUintMax(v any, maxValue uint64) (uint64, bool) {
 	var n uint64
-	switch x := v.(type) {
+	switch x := idvalue.Plain(v).(type) {
 	case uint8:
 		n = uint64(x)
 	case uint16:

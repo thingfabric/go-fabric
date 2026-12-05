@@ -10,6 +10,7 @@ import (
 
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/controller/client"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // TestLifecycle: New needs an interaction; a disabled node does not start
@@ -90,7 +91,7 @@ func TestSettingsPersisted(t *testing.T) {
 		t.Fatalf("Erase left %+v", eps)
 	}
 	bad := &client.MemoryStore{}
-	_ = bad.Save("peer1", 0, 0xFFFF_FFFF, map[uint32][]byte{0: {0x04, 0x01}}, nil)
+	_ = bad.Save("peer1", 0, 0xFFFF_FFFF, map[datatype.AttributeID][]byte{0: {0x04, 0x01}}, nil)
 	s := newScripted(t)
 	if _, err := client.New(client.Config{ID: "peer1", Store: bad, Interaction: interaction.New(s.mgr, s.session, nil)}); err == nil {
 		t.Fatal("New loaded malformed settings")

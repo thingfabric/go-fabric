@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/clock"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/secure/sessionparams"
 	"thingfabric.dev/go-fabric/transport/mrp"
@@ -37,7 +38,7 @@ type Session struct {
 	suppressPeerLoss     bool
 	resumed              bool
 	responder            bool
-	fabricIndex          uint8
+	fabricIndex          datatype.FabricIndex
 	createdAt            time.Time
 	closing              chan struct{}
 	closingOnce          sync.Once
@@ -63,7 +64,7 @@ type Session struct {
 	// or the peer's on an inbound session — and the reception window of
 	// the peer's counters (matter.js
 	// MessageReceptionStateUnencryptedWithRollover, UnsecuredSession.ts:31).
-	nodeID uint64
+	nodeID datatype.NodeID
 	window *mrp.Window
 	// inbound marks the unsecured session a peer's initiating message
 	// created (ExchangeManager.ts:325-328 at db021da0): nodeID is the peer's, and our
@@ -202,7 +203,7 @@ func (s *Session) UsesMRP() bool {
 // on an unsecured session we opened, the operational node id on a CASE
 // session and 0 on a PASE session and on an unsecured session the peer
 // opened.
-func (s *Session) NodeID() uint64 {
+func (s *Session) NodeID() datatype.NodeID {
 	if s.secure != nil {
 		return s.secure.LocalNodeID()
 	}
@@ -219,7 +220,7 @@ func (s *Session) IsInbound() bool { return s.inbound }
 
 // PeerNodeID is the peer's operational node id: 0 on the unsecured and on
 // a PASE session.
-func (s *Session) PeerNodeID() uint64 {
+func (s *Session) PeerNodeID() datatype.NodeID {
 	if s.secure != nil {
 		return s.secure.PeerNodeID()
 	}
@@ -283,7 +284,7 @@ func (s *Session) AttestationChallenge() []byte {
 // FabricIndex is our fabric index of a CASE session, 0 on the unsecured
 // and on a PASE session — the fabric half of matter.js
 // NodeSession.peerAddress (NodeSession.ts:408-413).
-func (s *Session) FabricIndex() uint8 { return s.fabricIndex }
+func (s *Session) FabricIndex() datatype.FabricIndex { return s.fabricIndex }
 
 // Resumed reports that a CASE session came from Sigma2_Resume.
 func (s *Session) Resumed() bool { return s.resumed }

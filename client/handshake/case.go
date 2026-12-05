@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/client/exchange"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/exchangeseam"
 	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/secure/mattercert"
@@ -107,7 +108,7 @@ type CASEOptions struct {
 // On an error InvalidParam is sent unless ctx was cancelled, our last
 // message is unacknowledged, or the error is a network, transient or
 // retransmission-limit one (:85-101).
-func CASE(ctx context.Context, mgr *exchange.Manager, addr *net.UDPAddr, fabric Fabric, peerNodeID uint64, opts CASEOptions) (*exchange.Session, bool, error) {
+func CASE(ctx context.Context, mgr *exchange.Manager, addr *net.UDPAddr, fabric Fabric, peerNodeID datatype.NodeID, opts CASEOptions) (*exchange.Session, bool, error) {
 	log := opts.Logger
 	if log == nil {
 		log = slog.Default()
@@ -127,7 +128,7 @@ func CASE(ctx context.Context, mgr *exchange.Manager, addr *net.UDPAddr, fabric 
 	if opts.OnExchange != nil {
 		opts.OnExchange(x)
 	}
-	c := &caseClient{mgr: mgr, us: us, x: x, fabric: fabric, peer: peerNodeID, opts: opts, log: log}
+	c := &caseClient{mgr: mgr, us: us, x: x, fabric: fabric, peer: uint64(peerNodeID), opts: opts, log: log}
 	s, rec, resumed, err := c.pair(ctx)
 	if err != nil {
 		if ctx.Err() == nil && reportsFailureToPeer(x, err) {
@@ -174,7 +175,7 @@ func (c *caseClient) pair(ctx context.Context) (*exchange.Session, ResumptionRec
 	if err != nil {
 		return nil, ResumptionRecord{}, false, err
 	}
-	address := PeerAddress{FabricIndex: c.fabric.Identity.FabricIndex, NodeID: c.peer}
+	address := PeerAddress{FabricIndex: c.fabric.Identity.FabricIndex, NodeID: datatype.NodeID(c.peer)}
 	var record *ResumptionRecord
 	if c.opts.Resumption != nil {
 		if rec, ok := c.opts.Resumption.FindResumptionRecord(address); ok {
@@ -186,7 +187,7 @@ func (c *caseClient) pair(ctx context.Context) (*exchange.Session, ResumptionRec
 		Identity:      c.fabric.Identity,
 		Verifier:      c.fabric.Verifier,
 		SessionID:     sessionID,
-		PeerNodeID:    c.peer,
+		PeerNodeID:    datatype.NodeID(c.peer),
 		RootPublicKey: c.fabric.RootPublicKey,
 		SessionParams: &local,
 	}
@@ -258,7 +259,7 @@ func (c *caseClient) resume(ctx context.Context, init *sigma.Initiator, record *
 			EncryptKey:    res.Keys.I2RKey[:],
 			DecryptKey:    res.Keys.R2IKey[:],
 			LocalNodeID:   c.fabric.Identity.NodeID,
-			PeerNodeID:    c.peer,
+			PeerNodeID:    datatype.NodeID(c.peer),
 			PeerCATs:      res.PeerCATs,
 			PeerSessionID: res.PeerSessionID,
 		},
@@ -327,7 +328,7 @@ func (c *caseClient) full(ctx context.Context, init *sigma.Initiator, sessionID 
 			EncryptKey:    res.Keys.I2RKey[:],
 			DecryptKey:    res.Keys.R2IKey[:],
 			LocalNodeID:   c.fabric.Identity.NodeID,
-			PeerNodeID:    c.peer,
+			PeerNodeID:    datatype.NodeID(c.peer),
 			PeerCATs:      res.PeerCATs,
 			PeerSessionID: res.PeerSessionID,
 		},
@@ -354,7 +355,7 @@ func (c *caseClient) full(ctx context.Context, init *sigma.Initiator, sessionID 
 	}
 	exchangeseam.ActivateSecureSession(s)
 	return s, ResumptionRecord{
-		Peer:                  PeerAddress{FabricIndex: c.fabric.Identity.FabricIndex, NodeID: c.peer},
+		Peer:                  PeerAddress{FabricIndex: c.fabric.Identity.FabricIndex, NodeID: datatype.NodeID(c.peer)},
 		SharedSecret:          res.SharedSecret,
 		ResumptionID:          res.ResumptionID,
 		SessionParameters:     s.Parameters(),
@@ -385,7 +386,7 @@ func (c *caseClient) warnNonCanonicalSerial(ctx context.Context, noc []byte) {
 	}
 	serial := hex.EncodeToString(cert.SerialNumber)
 	level := slog.LevelDebug
-	if peerSerialWarnings.first(c.peer, serial) {
+	if peerSerialWarnings.first(datatype.NodeID(c.peer), serial) {
 		level = slog.LevelWarn
 	}
 	c.log.Log(ctx, level, "matter.controller.case.peer_noc_serial_not_canonical",
@@ -402,7 +403,7 @@ func (c *caseClient) warnNonCanonicalSerial(ctx context.Context, noc []byte) {
 var peerSerialWarnings = &serialWarnings{seen: map[serialWarningKey]struct{}{}}
 
 type serialWarningKey struct {
-	node   uint64
+	node   datatype.NodeID
 	serial string
 }
 
@@ -413,7 +414,7 @@ type serialWarnings struct {
 
 // first reports whether (node, serial) is seen for the first time, and
 // records it.
-func (w *serialWarnings) first(node uint64, serial string) bool {
+func (w *serialWarnings) first(node datatype.NodeID, serial string) bool {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	k := serialWarningKey{node, serial}

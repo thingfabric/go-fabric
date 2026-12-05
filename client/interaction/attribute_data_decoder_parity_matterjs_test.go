@@ -22,6 +22,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -29,12 +30,12 @@ import (
 type adPath struct {
 	compressed          bool
 	hasEP, hasCL, hasAT bool
-	ep                  uint16
+	ep                  datatype.EndpointNumber
 	cl, at              uint32
 	index               int // -1: no ListIndex, -2: ListIndex null
 }
 
-func adFull(ep uint16, cl, at uint32) adPath {
+func adFull(ep datatype.EndpointNumber, cl, at uint32) adPath {
 	return adPath{hasEP: true, hasCL: true, hasAT: true, ep: ep, cl: cl, at: at, index: -1}
 }
 
@@ -192,7 +193,7 @@ func adRender(n spec.Node) string {
 
 // adWant is one expected attribute of a report.
 type adWant struct {
-	ep    uint16
+	ep    datatype.EndpointNumber
 	cl    uint32
 	at    uint32
 	value string
@@ -209,7 +210,7 @@ func adExpect(t *testing.T, r *Report, want ...adWant) {
 	}
 	for i, w := range want {
 		a := r.Attributes[i]
-		if a.Path.Endpoint != w.ep || a.Path.Cluster != w.cl || a.Path.Attribute != w.at || a.Path.HasNode {
+		if a.Path.Endpoint != w.ep || a.Path.Cluster != datatype.ClusterID(w.cl) || a.Path.Attribute != datatype.AttributeID(w.at) || a.Path.HasNode {
 			t.Fatalf("[%d] path = %+v, want %d/%#x/%#x", i, a.Path, w.ep, w.cl, w.at)
 		}
 		if got := adRender(a.Value); got != w.value {

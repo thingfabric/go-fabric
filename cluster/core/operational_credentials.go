@@ -25,6 +25,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/secure/mattercert"
 	"thingfabric.dev/go-fabric/store"
@@ -60,30 +61,30 @@ type OperationalCredentials struct {
 	// mu guards the fields below: the pending trust root, CSR nonce and
 	// key of the running commissioning and the request's fabric.
 	mu                  sync.RWMutex
-	supportedFabrics    uint8             // from OpcredsConfig; default 254 (matter.js HEAD) when unset
-	pendingTrustRoot    []byte            // last AddTrustedRootCertificate decoded as the 65-byte EC-P256 pubkey; consumed by AddNOC for CASE lookups + CompressedFabricID HKDF
-	pendingTrustRootDER []byte            // last AddTrustedRootCertificate full Matter RCAC TLV bytes (verbatim); served by TrustedRootCertificates read — Apple validates per-entry, see Bug-I memory
-	pendingCSRNonce     []byte            // for binding AttestationRequest → CSRResponse
-	pendingPrivKey      *ecdsa.PrivateKey // the fail-safe context's operational key pair, drawn by its first CSRRequest
-	currentFabric       uint8             // FabricIndex of the fabric the current request runs against
-	devAttestKey        *ecdsa.PrivateKey // DAC private key (loaded from config)
-	dacBytes            []byte            // Device Attestation Certificate (X.509 DER)
-	paiBytes            []byte            // Product Attestation Intermediate (X.509 DER)
-	cdBytes             []byte            // Certification Declaration (CMS-signed)
+	supportedFabrics    uint8                // from OpcredsConfig; default 254 (matter.js HEAD) when unset
+	pendingTrustRoot    []byte               // last AddTrustedRootCertificate decoded as the 65-byte EC-P256 pubkey; consumed by AddNOC for CASE lookups + CompressedFabricID HKDF
+	pendingTrustRootDER []byte               // last AddTrustedRootCertificate full Matter RCAC TLV bytes (verbatim); served by TrustedRootCertificates read — Apple validates per-entry, see Bug-I memory
+	pendingCSRNonce     []byte               // for binding AttestationRequest → CSRResponse
+	pendingPrivKey      *ecdsa.PrivateKey    // the fail-safe context's operational key pair, drawn by its first CSRRequest
+	currentFabric       datatype.FabricIndex // FabricIndex of the fabric the current request runs against
+	devAttestKey        *ecdsa.PrivateKey    // DAC private key (loaded from config)
+	dacBytes            []byte               // Device Attestation Certificate (X.509 DER)
+	paiBytes            []byte               // Product Attestation Intermediate (X.509 DER)
+	cdBytes             []byte               // Certification Declaration (CMS-signed)
 	// attestationMu serialises the first-use resolution of the
 	// attestation material; attestationProvider is nil once resolved.
 	attestationMu       sync.Mutex
 	attestationProvider func(ctx context.Context) (OpcredsAttestation, error)
-	onFabricInstalled   func(ctx context.Context, fabricIndex uint8, fabricID, nodeID uint64, rootPublicKey []byte)
+	onFabricInstalled   func(ctx context.Context, fabricIndex datatype.FabricIndex, fabricID datatype.FabricID, nodeID datatype.NodeID, rootPublicKey []byte)
 	// rearmFailSafeForFabric re-stamps the armed fail-safe with the fabric
 	// AddNOC installed; see [OpcredsConfig.RearmFailSafeForFabric].
-	rearmFailSafeForFabric func(fabricIndex uint8)
-	onFabricLeaving        func(ctx context.Context, fabricIndex uint8)
-	onFabricRemoved        func(ctx context.Context, fabricIndex uint8)
+	rearmFailSafeForFabric func(fabricIndex datatype.FabricIndex)
+	onFabricLeaving        func(ctx context.Context, fabricIndex datatype.FabricIndex)
+	onFabricRemoved        func(ctx context.Context, fabricIndex datatype.FabricIndex)
 	// facadeOnFabricRemoved and facadeOnFabricUpdated are the node
 	// facade's slots of the fabric-removed and fabric-updated hooks
 	// (internal/facadeseam), run before the host's.
-	facadeOnFabricRemoved, facadeOnFabricUpdated func(ctx context.Context, fabricIndex uint8)
+	facadeOnFabricRemoved, facadeOnFabricUpdated func(ctx context.Context, fabricIndex datatype.FabricIndex)
 	// facadeOwedFabricEvent is the node facade's delivery of an owed
 	// fabric event a run-time rollback landed (deliverOwedFabricEvent,
 	// internal/facadeseam).
@@ -120,7 +121,7 @@ type OperationalCredentials struct {
 	// (store.FabricRecord.Pending): the commit, a fail-safe's end and a
 	// start read and move the row, never this field alone (review II,
 	// owner decision 36). Cleared by clearPendingState.
-	pendingFabric uint8
+	pendingFabric datatype.FabricIndex
 
 	// nocMu serialises AddNOC, UpdateNOC, CSRRequest's draw and record of
 	// the fail-safe's key pair, AddTrustedRootCertificate from its
@@ -167,7 +168,7 @@ type OperationalCredentials struct {
 	// [OpcredsConfig.FailSafe]. When nil, no fail-safe can be armed: the
 	// commands that need one answer FailsafeRequired (fail closed, review
 	// II W2-sec-06).
-	failSafe func() (fabricIndex uint8, armed bool)
+	failSafe func() (datatype.FabricIndex, bool)
 
 	// onFabricUpdated fires after a successful UpdateNOC. The daemon
 	// wires this hook to close all CASE sessions for the updated fabric
@@ -178,7 +179,7 @@ type OperationalCredentials struct {
 	// FabricTable::AbortAllOtherCommunicationOnFabric. May be nil —
 	// the cluster works without session teardown; callers that need strict
 	// re-CASE enforcement must wire the hook.
-	onFabricUpdated func(ctx context.Context, fabricIndex uint8)
+	onFabricUpdated func(ctx context.Context, fabricIndex datatype.FabricIndex)
 
 	// onFabricChanged fires after UpdateFabricLabel or
 	// SetVIDVerificationStatement changed a fabric the node keeps under
@@ -190,7 +191,7 @@ type OperationalCredentials struct {
 	// hands to CommissioningServer as an "updated" fabric change
 	// (OperationalCredentialsServer.ts:580-583, :597;
 	// CommissioningServer.ts:118-142).
-	onFabricChanged func(ctx context.Context, fabricIndex uint8)
+	onFabricChanged func(ctx context.Context, fabricIndex datatype.FabricIndex)
 
 	// onFabricWithdraw, when non-nil, receives the operational identity
 	// (compressedID, nodeID) of an mDNS instance that must be withdrawn:
@@ -202,7 +203,7 @@ type OperationalCredentials struct {
 	// db021da0 (fabrics.events.deleting → Advertisement.cancelAll of the
 	// fabric's operational advertisements); matter.js republishes nothing
 	// else on a removal. May be nil.
-	onFabricWithdraw func(ctx context.Context, compressedID [8]byte, nodeID uint64)
+	onFabricWithdraw func(ctx context.Context, compressedID [8]byte, nodeID datatype.NodeID)
 
 	// dataVersion tracks the per-cluster monotonic counter per Matter
 	// §10.6.5. Bumped after every successful fabric mutation (AddNOC,
@@ -221,7 +222,7 @@ type OperationalCredentials struct {
 // The node facade wires a handler of its own in a separate slot, which
 // runs first; this one is the host's and replacing it leaves the
 // facade's in place.
-func (o *OperationalCredentials) SetOnFabricRemoved(hook func(ctx context.Context, fabricIndex uint8)) {
+func (o *OperationalCredentials) SetOnFabricRemoved(hook func(ctx context.Context, fabricIndex datatype.FabricIndex)) {
 	o.mu.Lock()
 	o.onFabricRemoved = hook
 	o.mu.Unlock()
@@ -230,7 +231,7 @@ func (o *OperationalCredentials) SetOnFabricRemoved(hook func(ctx context.Contex
 // SetOnFabricLeaving wires the fabric-leaving hook after construction
 // ([OpcredsConfig.OnFabricLeaving]); as [OperationalCredentials.SetOnFabricRemoved],
 // nil detaches it.
-func (o *OperationalCredentials) SetOnFabricLeaving(hook func(ctx context.Context, fabricIndex uint8)) {
+func (o *OperationalCredentials) SetOnFabricLeaving(hook func(ctx context.Context, fabricIndex datatype.FabricIndex)) {
 	o.mu.Lock()
 	o.onFabricLeaving = hook
 	o.mu.Unlock()
@@ -333,21 +334,21 @@ func invokeSessionBinding(ctx context.Context) any {
 // Defined as an interface so tests substitute an in-memory fake.
 type StoreFacade interface {
 	ListFabrics(ctx context.Context) ([]store.FabricRecord, error)
-	GetFabric(ctx context.Context, fabricIndex uint8) (store.FabricRecord, error)
-	AddFabric(ctx context.Context, rec store.FabricRecord) (uint8, error)
-	UpdateFabricLabel(ctx context.Context, fabricIndex uint8, label string) error
+	GetFabric(ctx context.Context, fabricIndex datatype.FabricIndex) (store.FabricRecord, error)
+	AddFabric(ctx context.Context, rec store.FabricRecord) (datatype.FabricIndex, error)
+	UpdateFabricLabel(ctx context.Context, fabricIndex datatype.FabricIndex, label string) error
 	// UpdateFabricNodeID follows an UpdateNOC whose new NOC carries a
 	// different operational NodeID; the fabric row must track it so
 	// destinationID resolution and the mDNS instance name stay in sync
 	// with the installed certificate (matter.js Fabric.ts:548).
-	UpdateFabricNodeID(ctx context.Context, fabricIndex uint8, nodeID uint64) error
-	RemoveFabric(ctx context.Context, fabricIndex uint8) error
+	UpdateFabricNodeID(ctx context.Context, fabricIndex datatype.FabricIndex, nodeID datatype.NodeID) error
+	RemoveFabric(ctx context.Context, fabricIndex datatype.FabricIndex) error
 	UpsertIdentity(ctx context.Context, rec store.IdentityRecord) error
-	GetIdentity(ctx context.Context, fabricIndex uint8) (store.IdentityRecord, error)
+	GetIdentity(ctx context.Context, fabricIndex datatype.FabricIndex) (store.IdentityRecord, error)
 	// ReplaceACL is the AddNOC default-entry insertion path; required
 	// by Matter §11.18.6.8.1 so the freshly-paired controller can
 	// read AccessControl.acl without ACCESS_DENIED.
-	ReplaceACL(ctx context.Context, fabricIndex uint8, entries []store.ACLEntry) error
+	ReplaceACL(ctx context.Context, fabricIndex datatype.FabricIndex, entries []store.ACLEntry) error
 	// UpsertGroupKeySet installs an epoch key slot for the given fabric.
 	// AddNOC calls this to populate KeySetID=0 (the IPK slot) per
 	// Matter §11.18.6.8.6 and chip
@@ -355,7 +356,7 @@ type StoreFacade interface {
 	UpsertGroupKeySet(ctx context.Context, rec store.GroupKeySet) error
 	// RemoveGroupKeysByFabric erases all group-key-set rows for the
 	// given fabric.
-	RemoveGroupKeysByFabric(ctx context.Context, fabricIndex uint8) error
+	RemoveGroupKeysByFabric(ctx context.Context, fabricIndex datatype.FabricIndex) error
 	// UpdateFabricVendorVerification is SetVIDVerificationStatement's one
 	// write of the vendor id and the VID verification data; the data is
 	// part of the fabric row ([store.FabricRecord].VIDVerificationStatement,
@@ -363,17 +364,17 @@ type StoreFacade interface {
 	// drops what its window wrote. UpdateFabricVendorID and
 	// UpdateFabricVIDVerification restore what an UpdateNOC of a release
 	// before v8 replaced (operational_credentials_pending.go).
-	UpdateFabricVendorVerification(ctx context.Context, fabricIndex uint8, u store.FabricVendorUpdate) error
-	UpdateFabricVendorID(ctx context.Context, fabricIndex uint8, vendorID uint16) error
-	UpdateFabricVIDVerification(ctx context.Context, fabricIndex uint8, statement, vvsc []byte) error
+	UpdateFabricVendorVerification(ctx context.Context, fabricIndex datatype.FabricIndex, u store.FabricVendorUpdate) error
+	UpdateFabricVendorID(ctx context.Context, fabricIndex datatype.FabricIndex, vendorID datatype.VendorID) error
+	UpdateFabricVIDVerification(ctx context.Context, fabricIndex datatype.FabricIndex, statement, vvsc []byte) error
 	// UpdateFabricCredentials, CommitFabric and RollbackFabric move a
 	// fabric row's commit state ([store.Fabrics]): UpdateNOC's one write,
 	// CommissioningComplete's commit and the rollback of a fail-safe's
 	// end or of a start. AddFabric inserts an AddNOC's row as
 	// [store.FabricPendingAdd].
-	UpdateFabricCredentials(ctx context.Context, fabricIndex uint8, c store.FabricCredentials) error
-	CommitFabric(ctx context.Context, fabricIndex uint8) error
-	RollbackFabric(ctx context.Context, fabricIndex uint8) (store.FabricPending, error)
+	UpdateFabricCredentials(ctx context.Context, fabricIndex datatype.FabricIndex, c store.FabricCredentials) error
+	CommitFabric(ctx context.Context, fabricIndex datatype.FabricIndex) error
+	RollbackFabric(ctx context.Context, fabricIndex datatype.FabricIndex) (store.FabricPending, error)
 	// OwedFabricEvents and AckOwedFabricEvent acknowledge the hook a
 	// RollbackFabric owes once it ran ([store.OwedFabricEvent]): a rollback
 	// at run time reports its consequences itself and acknowledges them
@@ -390,31 +391,31 @@ type StoreFacade interface {
 
 // Cluster ID + revision per Matter §11.18.
 const (
-	opcredsClusterID       uint32 = 0x003E
-	opcredsClusterRevision uint16 = 2 // 1.5.1 baseline
+	opcredsClusterID       datatype.ClusterID = 0x003E
+	opcredsClusterRevision uint16             = 2 // 1.5.1 baseline
 
-	opcredsAttrNOCs                    uint32 = 0x0000
-	opcredsAttrFabrics                 uint32 = 0x0001
-	opcredsAttrSupportedFabrics        uint32 = 0x0002
-	opcredsAttrCommissionedFabrics     uint32 = 0x0003
-	opcredsAttrTrustedRootCertificates uint32 = 0x0004
-	opcredsAttrCurrentFabricIndex      uint32 = 0x0005
+	opcredsAttrNOCs                    datatype.AttributeID = 0x0000
+	opcredsAttrFabrics                 datatype.AttributeID = 0x0001
+	opcredsAttrSupportedFabrics        datatype.AttributeID = 0x0002
+	opcredsAttrCommissionedFabrics     datatype.AttributeID = 0x0003
+	opcredsAttrTrustedRootCertificates datatype.AttributeID = 0x0004
+	opcredsAttrCurrentFabricIndex      datatype.AttributeID = 0x0005
 
-	opcredsCmdAttestationRequest          uint32 = 0x00
-	opcredsCmdAttestationResponse         uint32 = 0x01
-	opcredsCmdCertificateChainRequest     uint32 = 0x02
-	opcredsCmdCertificateChainResponse    uint32 = 0x03
-	opcredsCmdCSRRequest                  uint32 = 0x04
-	opcredsCmdCSRResponse                 uint32 = 0x05
-	opcredsCmdAddNOC                      uint32 = 0x06
-	opcredsCmdUpdateNOC                   uint32 = 0x07
-	opcredsCmdNOCResponse                 uint32 = 0x08
-	opcredsCmdUpdateFabricLabel           uint32 = 0x09
-	opcredsCmdRemoveFabric                uint32 = 0x0A
-	opcredsCmdAddTrustedRootCertificate   uint32 = 0x0B
-	opcredsCmdSetVidVerificationStatement uint32 = 0x0C
-	opcredsCmdSignVidVerificationRequest  uint32 = 0x0D
-	opcredsCmdSignVidVerificationResponse uint32 = 0x0E
+	opcredsCmdAttestationRequest          datatype.CommandID = 0x00
+	opcredsCmdAttestationResponse         datatype.CommandID = 0x01
+	opcredsCmdCertificateChainRequest     datatype.CommandID = 0x02
+	opcredsCmdCertificateChainResponse    datatype.CommandID = 0x03
+	opcredsCmdCSRRequest                  datatype.CommandID = 0x04
+	opcredsCmdCSRResponse                 datatype.CommandID = 0x05
+	opcredsCmdAddNOC                      datatype.CommandID = 0x06
+	opcredsCmdUpdateNOC                   datatype.CommandID = 0x07
+	opcredsCmdNOCResponse                 datatype.CommandID = 0x08
+	opcredsCmdUpdateFabricLabel           datatype.CommandID = 0x09
+	opcredsCmdRemoveFabric                datatype.CommandID = 0x0A
+	opcredsCmdAddTrustedRootCertificate   datatype.CommandID = 0x0B
+	opcredsCmdSetVidVerificationStatement datatype.CommandID = 0x0C
+	opcredsCmdSignVidVerificationRequest  datatype.CommandID = 0x0D
+	opcredsCmdSignVidVerificationResponse datatype.CommandID = 0x0E
 )
 
 // CertificateChainTypeEnum (Matter §11.18.5.4).
@@ -560,7 +561,7 @@ type OpcredsConfig struct {
 	// [OperationalCredentials.CommitFailSafe] or
 	// [OperationalCredentials.OnFailSafeExpiry], which take that lock and
 	// would wait for it forever.
-	OnFabricInstalled func(ctx context.Context, fabricIndex uint8, fabricID, nodeID uint64, rootPublicKey []byte)
+	OnFabricInstalled func(ctx context.Context, fabricIndex datatype.FabricIndex, fabricID datatype.FabricID, nodeID datatype.NodeID, rootPublicKey []byte)
 	// OnFabricRemoved fires after a successful RemoveFabric has dropped
 	// a fabric from persistent storage, and after an expired fail-safe
 	// reverted a fabric AddNOC installed (core§11.9.7.2 step 6: "the
@@ -572,7 +573,7 @@ type OpcredsConfig struct {
 	// retry collides on session-id 1 with `aesccm: authentication
 	// failed`, the chip-tool / Apple Home pair retry chain abort.
 	// May be nil — the cluster works regardless.
-	OnFabricRemoved func(ctx context.Context, fabricIndex uint8)
+	OnFabricRemoved func(ctx context.Context, fabricIndex datatype.FabricIndex)
 	// OnFabricLeaving fires inside RemoveFabric before the fabric's rows go,
 	// while the store still holds the fabric and its ACL entries — the node
 	// emits the Leave event and flushes the fabric's subscriptions here, so
@@ -582,7 +583,7 @@ type OpcredsConfig struct {
 	// at db021da0; BasicInformationServer.ts:175, :186-188 emits Leave on
 	// it). A fail-safe's revert of an AddNOC deletes without leaving
 	// (FailsafeContext.ts:271-274, :310) and does not fire it. May be nil.
-	OnFabricLeaving func(ctx context.Context, fabricIndex uint8)
+	OnFabricLeaving func(ctx context.Context, fabricIndex datatype.FabricIndex)
 	// FailSafe reports whether a fail-safe window is active and the fabric
 	// it is armed for. Bound to [GeneralCommissioning.FailSafeFabric].
 	// CSRRequest, AddNOC and AddTrustedRootCertificate answer
@@ -597,7 +598,7 @@ type OpcredsConfig struct {
 	// commissioned (fail closed — chip's guard is unconditional, :341,
 	// :472, :640, :760). A test rig passes a port that is armed for the
 	// fabric it invokes as.
-	FailSafe func() (fabricIndex uint8, armed bool)
+	FailSafe func() (datatype.FabricIndex, bool)
 	// RearmFailSafeForFabric re-stamps the armed fail-safe with the fabric
 	// AddNOC just installed. Bound to
 	// [GeneralCommissioning.SetCurrentFabric].
@@ -616,7 +617,7 @@ type OpcredsConfig struct {
 	// When nil the re-stamp does not happen and a PASE-armed window stays
 	// owned by fabric 0, which CommissioningComplete refuses. A host that
 	// commissions must wire this.
-	RearmFailSafeForFabric func(fabricIndex uint8)
+	RearmFailSafeForFabric func(fabricIndex datatype.FabricIndex)
 	// OnFabricUpdated fires after a successful UpdateNOC has persisted
 	// the new operational certificate. The daemon wires this hook to
 	// abort all CASE sessions for the updated fabric (except the
@@ -632,7 +633,7 @@ type OpcredsConfig struct {
 	// [OperationalCredentials.CommitFailSafe] or
 	// [OperationalCredentials.OnFailSafeExpiry]. Its run for a rolled-back
 	// UpdateNOC comes after the lock is released.
-	OnFabricUpdated func(ctx context.Context, fabricIndex uint8)
+	OnFabricUpdated func(ctx context.Context, fabricIndex datatype.FabricIndex)
 	// OnFabricWithdraw, when non-nil, receives the (compressedID,
 	// nodeID) of an operational mDNS instance that must be withdrawn —
 	// see the field doc on [OperationalCredentials]. May be nil.
@@ -644,7 +645,7 @@ type OpcredsConfig struct {
 	// [OperationalCredentials.CommitFailSafe] or
 	// [OperationalCredentials.OnFailSafeExpiry]. Its run for a rolled-back
 	// UpdateNOC comes after the lock is released.
-	OnFabricWithdraw func(ctx context.Context, compressedID [8]byte, nodeID uint64)
+	OnFabricWithdraw func(ctx context.Context, compressedID [8]byte, nodeID datatype.NodeID)
 	// Logger receives the server's diagnostics; nil is slog.Default().
 	Logger *slog.Logger
 }
@@ -776,7 +777,7 @@ func (o *OperationalCredentials) RolledBackUpdates() []store.FabricRecord {
 // once both are constructed. Idempotent. Pass nil to detach: without a
 // port no fail-safe is armed and the commands that need one answer
 // FailsafeRequired.
-func (o *OperationalCredentials) SetFailSafe(fn func() (fabricIndex uint8, armed bool)) {
+func (o *OperationalCredentials) SetFailSafe(fn func() (datatype.FabricIndex, bool)) {
 	o.mu.Lock()
 	o.failSafe = fn
 	o.mu.Unlock()
@@ -807,7 +808,7 @@ func (o *OperationalCredentials) failSafeRequired(ctx context.Context) bool {
 // are constructed. Idempotent. Pass nil to detach. The node facade
 // wires a handler of its own in a separate slot, which runs first; this
 // one is the host's and replacing it leaves the facade's in place.
-func (o *OperationalCredentials) SetOnFabricUpdated(hook func(ctx context.Context, fabricIndex uint8)) {
+func (o *OperationalCredentials) SetOnFabricUpdated(hook func(ctx context.Context, fabricIndex datatype.FabricIndex)) {
 	o.mu.Lock()
 	o.onFabricUpdated = hook
 	o.mu.Unlock()
@@ -816,14 +817,14 @@ func (o *OperationalCredentials) SetOnFabricUpdated(hook func(ctx context.Contex
 // SetOnFabricChanged wires the hook UpdateFabricLabel and
 // SetVIDVerificationStatement fire after they changed a fabric. Pass nil
 // to detach.
-func (o *OperationalCredentials) SetOnFabricChanged(hook func(ctx context.Context, fabricIndex uint8)) {
+func (o *OperationalCredentials) SetOnFabricChanged(hook func(ctx context.Context, fabricIndex datatype.FabricIndex)) {
 	o.mu.Lock()
 	o.onFabricChanged = hook
 	o.mu.Unlock()
 }
 
 // fabricChanged runs the onFabricChanged hook.
-func (o *OperationalCredentials) fabricChanged(ctx context.Context, fabricIndex uint8) {
+func (o *OperationalCredentials) fabricChanged(ctx context.Context, fabricIndex datatype.FabricIndex) {
 	o.mu.RLock()
 	hook := o.onFabricChanged
 	o.mu.RUnlock()
@@ -889,7 +890,7 @@ func (o *OperationalCredentials) ClearPendingState() {
 // NOC command of it wrote, which its CommissioningComplete could not
 // truthfully complete (review II, R2-P2-rr-dev-01). The arm of such a
 // fabric's administrator arms nothing.
-func (o *OperationalCredentials) PrepareFreshFailSafe(ctx context.Context) (removedFabrics []uint8) {
+func (o *OperationalCredentials) PrepareFreshFailSafe(ctx context.Context) (removedFabrics []datatype.FabricIndex) {
 	o.nocMu.Lock()
 	o.mu.Lock()
 	o.clearPendingState()
@@ -943,7 +944,7 @@ func (o *OperationalCredentials) commitLocked(ctx context.Context) (added, updat
 	o.mu.RLock()
 	idx := o.pendingFabric
 	o.mu.RUnlock()
-	commit := make([]uint8, 0, 2)
+	commit := make([]datatype.FabricIndex, 0, 2)
 	if idx != 0 {
 		commit = append(commit, idx)
 	}
@@ -985,7 +986,7 @@ func (o *OperationalCredentials) commitLocked(ctx context.Context) (added, updat
 //
 // It is also safe to call from any other expiry path — it is idempotent
 // and acquires its own lock.
-func (o *OperationalCredentials) OnFailSafeExpiry(ctx context.Context, _ uint8) {
+func (o *OperationalCredentials) OnFailSafeExpiry(ctx context.Context, _ datatype.FabricIndex) {
 	o.lockNOCForRollback()
 	o.mu.Lock()
 	o.clearPendingState()
@@ -1041,7 +1042,7 @@ func (o *OperationalCredentials) reportRolledBack(ctx context.Context, added, up
 // stays owed until its own delivery's hooks ran (review II,
 // R5-err-5201). A failed read is logged and lists none, which leaves the
 // events owed.
-func (o *OperationalCredentials) owedFabricEventIDs(ctx context.Context, kind store.FabricPending, fabricIndex uint8) []uint64 {
+func (o *OperationalCredentials) owedFabricEventIDs(ctx context.Context, kind store.FabricPending, fabricIndex datatype.FabricIndex) []uint64 {
 	owed, err := o.store.OwedFabricEvents(context.WithoutCancel(ctx))
 	if err != nil {
 		o.logger().Warn("matter.opcreds.owed_fabric_event.list_failed", slog.Int("fabric_index", int(fabricIndex)), slog.Any("err", err))
@@ -1060,7 +1061,7 @@ func (o *OperationalCredentials) owedFabricEventIDs(ctx context.Context, kind st
 // ackOwedFabricEventIDs acknowledges the owed events ids of fabricIndex
 // ([store.Fabrics.AckOwedFabricEvent]). A failed acknowledgement is logged
 // and leaves that event owed.
-func (o *OperationalCredentials) ackOwedFabricEventIDs(ctx context.Context, fabricIndex uint8, ids []uint64) {
+func (o *OperationalCredentials) ackOwedFabricEventIDs(ctx context.Context, fabricIndex datatype.FabricIndex, ids []uint64) {
 	ctx = context.WithoutCancel(ctx)
 	for _, id := range ids {
 		if err := o.store.AckOwedFabricEvent(ctx, id); err != nil {
@@ -1076,7 +1077,7 @@ func (o *OperationalCredentials) ackOwedFabricEventIDs(ctx context.Context, fabr
 // before it, by the state each was in, and the fabrics whose rollback did
 // not land (unsettled). A failed list or rollback is logged and leaves the
 // row pending. nocMu is held.
-func (o *OperationalCredentials) rollbackPendingLocked(ctx context.Context) (added, updated []store.FabricRecord, unsettled []uint8) {
+func (o *OperationalCredentials) rollbackPendingLocked(ctx context.Context) (added, updated []store.FabricRecord, unsettled []datatype.FabricIndex) {
 	ctx = context.WithoutCancel(ctx)
 	fabrics, err := o.store.ListFabrics(ctx)
 	if err != nil {
@@ -1223,7 +1224,7 @@ var (
 )
 
 // MatterClusterID implements [contract.ClusterServer].
-func (o *OperationalCredentials) MatterClusterID() uint32 { return opcredsClusterID }
+func (o *OperationalCredentials) MatterClusterID() datatype.ClusterID { return opcredsClusterID }
 
 // MinReadPrivilege implements [contract.ClusterAttributeReadPrivilege].
 // NOCs (0x0000) requires Administer (5) per Matter §11.18.5.7 (access
@@ -1231,7 +1232,7 @@ func (o *OperationalCredentials) MatterClusterID() uint32 { return opcredsCluste
 // merely-View subject (nor streamed to one via a wildcard subscribe). Every
 // other OperationalCredentials attribute is View. Mirrors matter.js
 // packages/model/src/standard/elements/operational-credentials.element.ts:24.
-func (*OperationalCredentials) MinReadPrivilege(attrID uint32) uint8 {
+func (*OperationalCredentials) MinReadPrivilege(attrID datatype.AttributeID) uint8 {
 	if attrID == opcredsAttrNOCs {
 		return 5 // Administer
 	}
@@ -1242,7 +1243,7 @@ func (*OperationalCredentials) MinReadPrivilege(attrID uint32) uint8 {
 // Every OperationalCredentials command requires Administer (5) per
 // Matter §11.18 (access "A" / "F A"). Mirrors matter.js
 // packages/model/src/standard/elements/operational-credentials.element.ts.
-func (o *OperationalCredentials) MinInvokePrivilege(cmdID uint32) uint8 {
+func (o *OperationalCredentials) MinInvokePrivilege(cmdID datatype.CommandID) uint8 {
 	switch cmdID {
 	case opcredsCmdAttestationRequest,
 		opcredsCmdCertificateChainRequest,
@@ -1265,17 +1266,19 @@ func (o *OperationalCredentials) MinInvokePrivilege(cmdID uint32) uint8 {
 // successful fabric mutation (AddNOC, UpdateNOC, UpdateFabricLabel,
 // RemoveFabric). Mirrors matter.js OperationalCredentialsServer.ts
 // DataVersion tracking on fabric-list attribute mutations.
-func (o *OperationalCredentials) MatterDataVersion() uint32 { return o.dataVersion.Current() }
+func (o *OperationalCredentials) MatterDataVersion() datatype.DataVersion {
+	return o.dataVersion.Current()
+}
 
 // FabricDescriptorStruct mirrors Matter §11.18.5.6.
 type FabricDescriptorStruct struct {
 	RootPublicKey            []byte
-	VendorID                 uint16
-	FabricID                 uint64
-	NodeID                   uint64
+	VendorID                 datatype.VendorID
+	FabricID                 datatype.FabricID
+	NodeID                   datatype.NodeID
 	Label                    string
 	VidVerificationStatement []byte // optional (field 0x06, max 85 bytes); nil when not set
-	FabricIndex              uint8
+	FabricIndex              datatype.FabricIndex
 }
 
 // NOCStruct mirrors Matter §11.18.5.7.
@@ -1286,11 +1289,11 @@ type NOCStruct struct {
 	NOC         []byte
 	ICAC        []byte
 	Vvsc        []byte // optional; nil when not set
-	FabricIndex uint8
+	FabricIndex datatype.FabricIndex
 }
 
 // MatterRead implements [contract.ClusterServer].
-func (o *OperationalCredentials) MatterRead(attrID uint32) (any, bool) { //nolint:funlen // wire/dispatch table over many attribute/opcode cases
+func (o *OperationalCredentials) MatterRead(attrID datatype.AttributeID) (any, bool) { //nolint:funlen // wire/dispatch table over many attribute/opcode cases
 	ctx := context.Background()
 	switch attrID {
 	case opcredsAttrNOCs:
@@ -1424,7 +1427,7 @@ func (o *OperationalCredentials) MatterRead(attrID uint32) (any, bool) { //nolin
 		// OpCreds generated commands: AttestationResponse (0x01),
 		// CertificateChainResponse (0x03), CSRResponse (0x05),
 		// NOCResponse (0x08), SignVidVerificationResponse (0x0E).
-		return []uint32{
+		return []datatype.CommandID{
 			opcredsCmdAttestationResponse,         // 0x01
 			opcredsCmdCertificateChainResponse,    // 0x03
 			opcredsCmdCSRResponse,                 // 0x05
@@ -1435,7 +1438,7 @@ func (o *OperationalCredentials) MatterRead(attrID uint32) (any, bool) { //nolin
 		// OpCreds accepted commands per Matter §11.18.
 		// SetVidVerificationStatement (0x0C) and SignVidVerificationRequest
 		// (0x0D) are mandatory in the current cluster revision.
-		return []uint32{
+		return []datatype.CommandID{
 			opcredsCmdAttestationRequest,          // 0x00
 			opcredsCmdCertificateChainRequest,     // 0x02
 			opcredsCmdCSRRequest,                  // 0x04
@@ -1449,7 +1452,7 @@ func (o *OperationalCredentials) MatterRead(attrID uint32) (any, bool) { //nolin
 		}, true
 	case cluster.AttrGlobalAttributeList:
 		// Full attribute list per Matter §11.18.4 + global attrs.
-		return []uint32{
+		return []datatype.AttributeID{
 			opcredsAttrNOCs,                        // 0x0000
 			opcredsAttrFabrics,                     // 0x0001
 			opcredsAttrSupportedFabrics,            // 0x0002
@@ -1489,7 +1492,7 @@ func (o *OperationalCredentials) MatterRead(attrID uint32) (any, bool) { //nolin
 // `session.fabric` for a fabric-filtered session. A read with no request
 // behind it ([im.LookupFabricFilter] reports no filter) is a local one
 // and keeps [OperationalCredentials.MatterRead].
-func (o *OperationalCredentials) MatterReadFiltered(ctx context.Context, attrID uint32) (any, bool) {
+func (o *OperationalCredentials) MatterReadFiltered(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	filtered, fabricIndex, request := im.LookupFabricFilter(ctx)
 	if !request {
 		return o.MatterRead(attrID) //nolint:contextcheck // MatterRead is the unfiltered cluster-interface read; it takes no ctx by the Matter cluster-server contract
@@ -1583,7 +1586,7 @@ func (o *OperationalCredentials) MatterReadFiltered(ctx context.Context, attrID 
 }
 
 // MatterWrite always rejects — every state change goes through commands.
-func (o *OperationalCredentials) MatterWrite(_ context.Context, attrID uint32, _ any) error {
+func (o *OperationalCredentials) MatterWrite(_ context.Context, attrID datatype.AttributeID, _ any) error {
 	return spec.Errorf(im.StatusUnsupportedWrite, "core: OperationalCredentials is read-only via attributes (got 0x%04X)", attrID)
 }
 
@@ -1628,7 +1631,7 @@ type AddNOCRequest struct {
 	ICACValue        []byte
 	IPKValue         []byte // 16 bytes
 	CaseAdminSubject uint64
-	AdminVendorID    uint16
+	AdminVendorID    datatype.VendorID
 }
 
 // UpdateNOCRequest (Matter §11.18.7.8).
@@ -1640,7 +1643,7 @@ type UpdateNOCRequest struct {
 // NOCResponse (Matter §11.18.7.9).
 type NOCResponse struct {
 	StatusCode  uint8
-	FabricIndex uint8
+	FabricIndex datatype.FabricIndex
 	DebugText   string
 }
 
@@ -1651,7 +1654,7 @@ type UpdateFabricLabelRequest struct {
 
 // RemoveFabricRequest (Matter §11.18.7.11).
 type RemoveFabricRequest struct {
-	FabricIndex uint8
+	FabricIndex datatype.FabricIndex
 }
 
 // AddTrustedRootCertificateRequest (Matter §11.18.7.12).
@@ -1664,7 +1667,7 @@ type AddTrustedRootCertificateRequest struct {
 // bytes), or a Vvsc (VID Verification Signed Credential, max 400 bytes).
 // All three fields are optional per the "O.a+" conformance rule.
 type SetVidVerificationStatementRequest struct {
-	VendorID                 uint16
+	VendorID                 datatype.VendorID
 	VidVerificationStatement []byte // max 85 bytes
 	Vvsc                     []byte // max 400 bytes
 	// HasVendorID, HasVidVerificationStatement and HasVvsc report which
@@ -1677,19 +1680,19 @@ type SetVidVerificationStatementRequest struct {
 
 // SignVidVerificationRequest (Matter §11.18.7.14, command 0x0D).
 type SignVidVerificationRequest struct {
-	FabricIndex     uint8
+	FabricIndex     datatype.FabricIndex
 	ClientChallenge []byte // 32 bytes
 }
 
 // SignVidVerificationResponse (Matter §11.18.7.15, command 0x0E).
 type SignVidVerificationResponse struct {
-	FabricIndex          uint8
+	FabricIndex          datatype.FabricIndex
 	FabricBindingVersion uint8
 	Signature            []byte
 }
 
 // MatterInvoke implements [contract.ClusterServer].
-func (o *OperationalCredentials) MatterInvoke(ctx context.Context, cmdID uint32, fields any) (any, error) {
+func (o *OperationalCredentials) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, fields any) (any, error) {
 	cmdName := opcredsCmdName(cmdID)
 	o.logger().Info("matter.opcreds.cmd",
 		slog.String("command_name", cmdName),
@@ -1707,7 +1710,7 @@ func (o *OperationalCredentials) MatterInvoke(ctx context.Context, cmdID uint32,
 	return resp, err
 }
 
-func (o *OperationalCredentials) dispatchCmd(ctx context.Context, cmdID uint32, fields any) (any, error) {
+func (o *OperationalCredentials) dispatchCmd(ctx context.Context, cmdID datatype.CommandID, fields any) (any, error) {
 	switch cmdID {
 	case opcredsCmdAttestationRequest:
 		return o.handleAttestationRequest(ctx, fields)
@@ -1733,7 +1736,7 @@ func (o *OperationalCredentials) dispatchCmd(ctx context.Context, cmdID uint32, 
 	return nil, im.UnsupportedCommandf("core: OperationalCredentials command 0x%02X not supported", cmdID)
 }
 
-func opcredsCmdName(cmdID uint32) string {
+func opcredsCmdName(cmdID datatype.CommandID) string {
 	switch cmdID {
 	case opcredsCmdAttestationRequest:
 		return "AttestationRequest"
@@ -1761,8 +1764,8 @@ func opcredsCmdName(cmdID uint32) string {
 }
 
 // MatterReportable lists subscribe-able attributes.
-func (o *OperationalCredentials) MatterReportable() []uint32 {
-	return []uint32{opcredsAttrFabrics, opcredsAttrCommissionedFabrics, opcredsAttrCurrentFabricIndex}
+func (o *OperationalCredentials) MatterReportable() []datatype.AttributeID {
+	return []datatype.AttributeID{opcredsAttrFabrics, opcredsAttrCommissionedFabrics, opcredsAttrCurrentFabricIndex}
 }
 
 // MatterAttributes implements [contract.ClusterAttributeLister]
@@ -1775,8 +1778,8 @@ func (o *OperationalCredentials) MatterReportable() []uint32 {
 // GeneratedCommandList, AcceptedCommandList and AttributeList for cluster
 // 0x3E. EventList (0xFFFA) is not, for the reason
 // [GroupKeyManagement.MatterAttributes] gives.
-func (o *OperationalCredentials) MatterAttributes() []uint32 {
-	return []uint32{
+func (o *OperationalCredentials) MatterAttributes() []datatype.AttributeID {
+	return []datatype.AttributeID{
 		opcredsAttrNOCs,
 		opcredsAttrFabrics,
 		opcredsAttrSupportedFabrics,
@@ -1799,8 +1802,8 @@ func (o *OperationalCredentials) MatterAttributes() []uint32 {
 // SetVidVerificationStatement (0x0C) and SignVidVerificationRequest (0x0D)
 // are mandatory per the cluster schema and return InvalidCommand when
 // VID-Verification mode is not supported.
-func (o *OperationalCredentials) MatterAcceptedCommands() []uint32 {
-	return []uint32{
+func (o *OperationalCredentials) MatterAcceptedCommands() []datatype.CommandID {
+	return []datatype.CommandID{
 		opcredsCmdAttestationRequest,          // 0x00
 		opcredsCmdCertificateChainRequest,     // 0x02
 		opcredsCmdCSRRequest,                  // 0x04
@@ -1816,8 +1819,8 @@ func (o *OperationalCredentials) MatterAcceptedCommands() []uint32 {
 
 // MatterGeneratedCommands implements [contract.ClusterCommandLister].
 // Lists the response command IDs this server may emit.
-func (o *OperationalCredentials) MatterGeneratedCommands() []uint32 {
-	return []uint32{
+func (o *OperationalCredentials) MatterGeneratedCommands() []datatype.CommandID {
+	return []datatype.CommandID{
 		opcredsCmdAttestationResponse,         // 0x01
 		opcredsCmdCertificateChainResponse,    // 0x03
 		opcredsCmdCSRResponse,                 // 0x05
@@ -2174,7 +2177,7 @@ var _ = asn1.NullBytes
 // the cluster package taking a dependency on the fabric package
 // — the fabric package historically pulled in the broader Matter
 // runtime stack.
-func computeCompressedFabricID(rootPubKey []byte, fabricID uint64) ([]byte, error) {
+func computeCompressedFabricID(rootPubKey []byte, fabricID datatype.FabricID) ([]byte, error) {
 	if len(rootPubKey) != 65 || rootPubKey[0] != 0x04 {
 		return nil, fmt.Errorf("core: compressed fabric id: invalid root pub key (len=%d)", len(rootPubKey))
 	}
@@ -2592,7 +2595,7 @@ func nocKeyIsPendingKey(noc *mattercert.Certificate, priv *ecdsa.PrivateKey) boo
 // FailsafeContext.ts:243-249 — the builder's globalId (hash over fabricId +
 // root public key) checked against the installed set →
 // MatterFabricConflictError.
-func fabricInstalled(fabrics []store.FabricRecord, fabricID uint64, rootPub []byte) bool {
+func fabricInstalled(fabrics []store.FabricRecord, fabricID datatype.FabricID, rootPub []byte) bool {
 	for i := range fabrics {
 		if fabrics[i].FabricID == fabricID && bytes.Equal(fabrics[i].RootPublicKey, rootPub) {
 			return true
@@ -2896,7 +2899,7 @@ func (o *OperationalCredentials) handleUpdateFabricLabel(ctx context.Context, fi
 // II, R4-conc-4053). matter.js does the find and setLabel in one handler
 // (OperationalCredentialsServer.ts:396-405 at db91886c). relabelled
 // reports a label that changed.
-func (o *OperationalCredentials) relabel(ctx context.Context, idx uint8, label string) (resp any, relabelled bool, err error) {
+func (o *OperationalCredentials) relabel(ctx context.Context, idx datatype.FabricIndex, label string) (resp any, relabelled bool, err error) {
 	o.nocMu.Lock()
 	defer o.nocMu.Unlock()
 	// A label another fabric on this node already carries — the empty
@@ -2940,7 +2943,7 @@ func (o *OperationalCredentials) relabel(ctx context.Context, idx uint8, label s
 // was asked for (notFound), any other error — the fabric exists, the
 // store failed — the command's FAILURE, as handleRemoveFabric answers it
 // (review II, R2-P6-err-1027, R2-C2-err-1003).
-func opcredsFabricReadFailure(cmd string, idx uint8, err, notFound error) (any, error) {
+func opcredsFabricReadFailure(cmd string, idx datatype.FabricIndex, err, notFound error) (any, error) {
 	if !errors.Is(err, notFound) {
 		return nil, spec.Errorf(im.StatusFailure, "core: %s on fabric %d: %v", cmd, idx, err)
 	}
@@ -2980,7 +2983,7 @@ func (o *OperationalCredentials) handleRemoveFabric(ctx context.Context, fields 
 // FabricManager's deleting / deleted events fan out to every
 // fabric-scoped holder. A fabric the store does not hold is
 // store.ErrFabricNotFound.
-func (o *OperationalCredentials) RemoveFabric(ctx context.Context, fabricIndex uint8) error {
+func (o *OperationalCredentials) RemoveFabric(ctx context.Context, fabricIndex datatype.FabricIndex) error {
 	// Snapshot the doomed fabric's operational identity BEFORE the row
 	// is gone — the mDNS withdraw below needs (compressedID, nodeID) to
 	// name the stale <compressedID>-<nodeID> instance, and after
@@ -3161,13 +3164,13 @@ func (o *OperationalCredentials) handleAddTrustedRootCertificate(ctx context.Con
 //     belonged to the removed fabric, mirroring the wire path's own
 //     cleanup so a subsequent CSR/AddNOC does not reuse stale state tied
 //     to a fabric that no longer exists.
-func (o *OperationalCredentials) NotifyFabricRemoved(fabricIndex uint8) {
+func (o *OperationalCredentials) NotifyFabricRemoved(fabricIndex datatype.FabricIndex) {
 	o.notifyFabricRemoved(fabricIndex)
 	o.notifyChanged()
 }
 
 // notifyFabricRemoved is [OperationalCredentials.NotifyFabricRemoved].
-func (o *OperationalCredentials) notifyFabricRemoved(fabricIndex uint8) {
+func (o *OperationalCredentials) notifyFabricRemoved(fabricIndex datatype.FabricIndex) {
 	// The fabric's vendor verification data is part of its row and left
 	// with it. The fail-safe context is the removal's to clear when it is
 	// the context's own fabric (removeFabricRow), never by currentFabric:
@@ -3188,7 +3191,7 @@ func (o *OperationalCredentials) notifyFabricRemoved(fabricIndex uint8) {
 // fail-safe context goes with it only when its fabric is the removed one —
 // another fabric's removal leaves an armed fail-safe and its pending row
 // alone (review II, R2-P2-comm-01 = R2-P2-fabric-01).
-func (o *OperationalCredentials) removeFabricRow(ctx context.Context, fabricIndex uint8) error {
+func (o *OperationalCredentials) removeFabricRow(ctx context.Context, fabricIndex datatype.FabricIndex) error {
 	o.nocMu.Lock()
 	defer o.nocMu.Unlock()
 	if err := o.store.RemoveFabric(ctx, fabricIndex); err != nil {
@@ -3236,7 +3239,7 @@ func EncodeECDHFromPrivate(priv *ecdsa.PrivateKey) (*ecdh.PrivateKey, error) {
 // of a reused index, whose delivery may still wait in the node's queue
 // (review II, P10-store-6803). A failed read of the owed events, or a
 // failed acknowledgement, is logged and leaves the removal owed.
-func (o *OperationalCredentials) rollbackFailedAddNOC(ctx context.Context, fabricIndex uint8) {
+func (o *OperationalCredentials) rollbackFailedAddNOC(ctx context.Context, fabricIndex datatype.FabricIndex) {
 	before, listErr := o.store.OwedFabricEvents(context.WithoutCancel(ctx))
 	was, err := o.store.RollbackFabric(context.WithoutCancel(ctx), fabricIndex)
 	if err != nil && !errors.Is(err, store.ErrFabricNotFound) {
@@ -3300,7 +3303,7 @@ func (e opcredsInvalidCommandErr) MatterStatusCode() im.StatusCode { return im.S
 // Returns false for the two universal placeholders and the reserved
 // 0xFFF5..0xFFFE range; returns true for everything else including
 // the Test-VID range 0xFFF1..0xFFF4.
-func isOperationalAdminVendorID(v uint16) bool {
+func isOperationalAdminVendorID(v datatype.VendorID) bool {
 	if v == 0x0000 || v == 0xFFFF {
 		return false
 	}

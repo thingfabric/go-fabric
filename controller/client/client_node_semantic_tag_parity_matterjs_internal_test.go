@@ -15,6 +15,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/cluster/spec/descriptor"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -44,8 +45,8 @@ func TestClientNodeSemanticTagParity(t *testing.T) {
 		t.Parallel()
 		n, rec, _ := peerImage(t, &MemoryStore{})
 		label := spec.ValueOf("initial")
-		initial := descriptor.Semtag{MfgCode: spec.NullOf[uint16](), NamespaceId: 7, Tag: 1, Label: &label}
-		unlabeled := descriptor.Semtag{MfgCode: spec.NullOf[uint16](), NamespaceId: 8, Tag: 2}
+		initial := descriptor.Semtag{MfgCode: spec.NullOf[datatype.VendorID](), NamespaceId: 7, Tag: 1, Label: &label}
+		unlabeled := descriptor.Semtag{MfgCode: spec.NullOf[datatype.VendorID](), NamespaceId: 8, Tag: 2}
 		report := func(version uint32, tags ...descriptor.Semtag) {
 			b := &report{}
 			b.attr(1, descriptor.ClusterID, spec.AttrFeatureMap, uintNode(uint64(descriptor.FeatureTagList)), version)

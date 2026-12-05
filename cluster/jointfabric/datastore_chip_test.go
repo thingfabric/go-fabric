@@ -23,6 +23,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	dsdef "thingfabric.dev/go-fabric/cluster/spec/jointfabricdatastore"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // trackingSync is TrackingDelegate (:45-198).
@@ -77,14 +78,14 @@ func (s *trackingSync) reset() {
 	s.lastEndpointGroup, s.lastNodeKeySet, s.lastBindingWrite, s.lastACL = nil, nil, nil, nil
 }
 
-func (s *trackingSync) SyncEndpointGroupID(_ context.Context, _ uint64, e EndpointGroupIDEntry) error {
+func (s *trackingSync) SyncEndpointGroupID(_ context.Context, _ datatype.NodeID, e EndpointGroupIDEntry) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.lastEndpointGroup = &e
 	return nil
 }
 
-func (s *trackingSync) SyncNodeKeySet(_ context.Context, _ uint64, e NodeKeySetEntry) error {
+func (s *trackingSync) SyncNodeKeySet(_ context.Context, _ datatype.NodeID, e NodeKeySetEntry) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.lastNodeKeySet = &e
@@ -93,12 +94,12 @@ func (s *trackingSync) SyncNodeKeySet(_ context.Context, _ uint64, e NodeKeySetE
 
 // bindingWrite is one SyncEndpointBindings call.
 type bindingWrite struct {
-	nodeID   uint64
-	endpoint uint16
+	nodeID   datatype.NodeID
+	endpoint datatype.EndpointNumber
 	entries  []EndpointBindingEntry
 }
 
-func (s *trackingSync) SyncEndpointBindings(_ context.Context, nodeID uint64, ep uint16, entries []EndpointBindingEntry) error {
+func (s *trackingSync) SyncEndpointBindings(_ context.Context, nodeID datatype.NodeID, ep datatype.EndpointNumber, entries []EndpointBindingEntry) error {
 	s.wait(&s.deferBinding)
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -106,9 +107,11 @@ func (s *trackingSync) SyncEndpointBindings(_ context.Context, nodeID uint64, ep
 	return nil
 }
 
-func (*trackingSync) SyncBindings(context.Context, uint64, []EndpointBindingEntry) error { return nil }
+func (*trackingSync) SyncBindings(context.Context, datatype.NodeID, []EndpointBindingEntry) error {
+	return nil
+}
 
-func (s *trackingSync) SyncACL(_ context.Context, _ uint64, e ACLEntry) error {
+func (s *trackingSync) SyncACL(_ context.Context, _ datatype.NodeID, e ACLEntry) error {
 	s.wait(&s.deferACL)
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -116,31 +119,33 @@ func (s *trackingSync) SyncACL(_ context.Context, _ uint64, e ACLEntry) error {
 	return nil
 }
 
-func (*trackingSync) SyncACLs(context.Context, uint64, []ACLEntry) error         { return nil }
-func (*trackingSync) SyncGroupKeySet(context.Context, uint64, GroupKeySet) error { return nil }
-func (*trackingSync) FetchEndpointBindingList(context.Context, uint64, uint16) ([]EndpointBindingEntry, error) {
+func (*trackingSync) SyncACLs(context.Context, datatype.NodeID, []ACLEntry) error { return nil }
+
+func (*trackingSync) SyncGroupKeySet(context.Context, datatype.NodeID, GroupKeySet) error { return nil }
+
+func (*trackingSync) FetchEndpointBindingList(context.Context, datatype.NodeID, datatype.EndpointNumber) ([]EndpointBindingEntry, error) {
 	return nil, nil
 }
 
-func (s *trackingSync) FetchEndpointList(context.Context, uint64) ([]EndpointEntry, error) {
+func (s *trackingSync) FetchEndpointList(context.Context, datatype.NodeID) ([]EndpointEntry, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.fetchEndpointListCalls++
 	return s.endpointsToFetch, nil
 }
 
-func (*trackingSync) FetchEndpointGroupList(context.Context, uint64, uint16) ([]GroupEntry, error) {
+func (*trackingSync) FetchEndpointGroupList(context.Context, datatype.NodeID, datatype.EndpointNumber) ([]GroupEntry, error) {
 	return nil, nil
 }
 
-func (s *trackingSync) FetchGroupKeySetList(context.Context, uint64) ([]uint16, error) {
+func (s *trackingSync) FetchGroupKeySetList(context.Context, datatype.NodeID) ([]uint16, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.fetchGroupKeySetListCalls++
 	return s.fetchedGroupKeySetIDs, nil
 }
 
-func (s *trackingSync) FetchGroupKeySet(_ context.Context, _ uint64, id uint16) (GroupKeySet, error) {
+func (s *trackingSync) FetchGroupKeySet(_ context.Context, _ datatype.NodeID, id uint16) (GroupKeySet, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.fetchGroupKeySetCalls++
@@ -152,7 +157,7 @@ func (s *trackingSync) FetchGroupKeySet(_ context.Context, _ uint64, id uint16) 
 	}, nil
 }
 
-func (s *trackingSync) FetchACLList(context.Context, uint64) ([]ACLEntry, error) {
+func (s *trackingSync) FetchACLList(context.Context, datatype.NodeID) ([]ACLEntry, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.fetchACLListCalls++
@@ -416,7 +421,7 @@ func nodeWithEndpoint(t *testing.T, s *trackingSync) *Datastore {
 func TestAddBindingAssignsListIdAndStoresCommittedEntry(t *testing.T) {
 	s := newTrackingSync()
 	d := nodeWithEndpoint(t, s)
-	mustOK(t, d.AddBindingToEndpointForNode(t.Context(), 123, 1, BindingTarget{Node: ptr[uint64](0x1111), Endpoint: ptr[uint16](2)}))
+	mustOK(t, d.AddBindingToEndpointForNode(t.Context(), 123, 1, BindingTarget{Node: ptr[datatype.NodeID](0x1111), Endpoint: ptr[datatype.EndpointNumber](2)}))
 	if w := s.lastBindingWrite; w == nil || w.nodeID != 123 || w.endpoint != 1 || len(w.entries) != 1 || w.entries[0].StatusEntry.State != statePending {
 		t.Fatalf("binding not pushed as the endpoint's list: %+v", w)
 	}
@@ -430,7 +435,7 @@ func TestAddBindingAssignsListIdAndStoresCommittedEntry(t *testing.T) {
 func TestRemoveBindingSyncsDeletePendingPayload(t *testing.T) {
 	s := newTrackingSync()
 	d := nodeWithEndpoint(t, s)
-	mustOK(t, d.AddBindingToEndpointForNode(t.Context(), 123, 1, BindingTarget{Group: ptr[uint16](10)}))
+	mustOK(t, d.AddBindingToEndpointForNode(t.Context(), 123, 1, BindingTarget{Group: ptr[datatype.GroupID](10)}))
 	listID := d.EndpointBindingList()[0].ListId
 	s.reset()
 	mustOK(t, d.RemoveBindingFromEndpointForNode(t.Context(), listID, 123, 1))
@@ -515,12 +520,12 @@ func TestRemoveBindingIteratorUseAfterFree(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		s := newTrackingSync()
 		d := nodeWithEndpoint(t, s)
-		mustOK(t, d.AddBindingToEndpointForNode(t.Context(), 123, 1, BindingTarget{Node: ptr[uint64](0x1000), Endpoint: ptr[uint16](2)}))
+		mustOK(t, d.AddBindingToEndpointForNode(t.Context(), 123, 1, BindingTarget{Node: ptr[datatype.NodeID](0x1000), Endpoint: ptr[datatype.EndpointNumber](2)}))
 		listID0 := d.EndpointBindingList()[0].ListId
 		release := deferred(t, s, true, func() error { return d.RemoveBindingFromEndpointForNode(context.Background(), listID0, 123, 1) })
 		var targets []BindingTarget
 		for i := uint64(1); i <= 12; i++ {
-			targets = append(targets, BindingTarget{Node: ptr(0x2000 + i), Endpoint: ptr[uint16](2)})
+			targets = append(targets, BindingTarget{Node: new(datatype.NodeID(0x2000 + i)), Endpoint: ptr[datatype.EndpointNumber](2)})
 		}
 		wait := addBindingsBeside(t, d, targets)
 		if n := len(d.EndpointBindingList()); n != 13 {
@@ -545,8 +550,8 @@ func TestRemoveAclIteratorUseAfterFree(t *testing.T) {
 	listID0 := d.NodeACLList()[0].ListId
 	release := deferred(t, s, false, func() error { return d.RemoveACLFromNode(context.Background(), listID0, 123) })
 	for i := uint64(1); i <= 12; i++ {
-		mustOK(t, d.AddPendingNode(t.Context(), 200+i, "controller-b"))
-		mustOK(t, d.AddACLToNode(t.Context(), 200+i, viewCASE))
+		mustOK(t, d.AddPendingNode(t.Context(), datatype.NodeID(200+i), "controller-b"))
+		mustOK(t, d.AddACLToNode(t.Context(), datatype.NodeID(200+i), viewCASE))
 	}
 	release()
 	for _, e := range d.NodeACLList() {
@@ -563,12 +568,12 @@ func TestAddBindingBackReferenceMarksWrongEntry(t *testing.T) {
 		s := newTrackingSync()
 		d := nodeWithEndpoint(t, s)
 		release := deferred(t, s, true, func() error {
-			return d.AddBindingToEndpointForNode(context.Background(), 123, 1, BindingTarget{Node: ptr[uint64](0x1000), Endpoint: ptr[uint16](2)})
+			return d.AddBindingToEndpointForNode(context.Background(), 123, 1, BindingTarget{Node: ptr[datatype.NodeID](0x1000), Endpoint: ptr[datatype.EndpointNumber](2)})
 		})
 		listID1 := d.EndpointBindingList()[0].ListId
 		var targets []BindingTarget
 		for i := uint64(2); i <= 13; i++ {
-			targets = append(targets, BindingTarget{Node: ptr(0x2000 + i), Endpoint: ptr[uint16](2)})
+			targets = append(targets, BindingTarget{Node: new(datatype.NodeID(0x2000 + i)), Endpoint: ptr[datatype.EndpointNumber](2)})
 		}
 		wait := addBindingsBeside(t, d, targets)
 		release()
@@ -598,7 +603,7 @@ func TestOnFabricRemovedWipesDatastoreOnlyForAnchorFabric(t *testing.T) {
 	mustOK(t, d.AddAdmin(ctx, AdminEntry{NodeId: 100, VendorId: 7, FriendlyName: "admin", Icac: []byte{0x0A, 0x0B}}))
 	mustOK(t, d.AddPendingNode(ctx, 123, "controller"))
 	d.addEndpointEntry(ctx, 1, 123, "endpoint")
-	mustOK(t, d.AddBindingToEndpointForNode(ctx, 123, 1, BindingTarget{Group: ptr[uint16](10)}))
+	mustOK(t, d.AddBindingToEndpointForNode(ctx, 123, 1, BindingTarget{Group: ptr[datatype.GroupID](10)}))
 	mustOK(t, d.AddACLToNode(ctx, 123, viewCASE))
 	counts := func() [6]int {
 		return [6]int{len(d.GroupKeySetList()), len(d.AdminList()), len(d.NodeList()), len(d.NodeACLList()), len(d.EndpointBindingList()), len(d.NodeEndpointList())}

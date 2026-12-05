@@ -17,6 +17,7 @@ import (
 	"strings"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/store/storetest"
 )
@@ -56,7 +57,7 @@ func openFileDB(t *testing.T, dir string) *sql.DB {
 // sealedSecrets is what writeSecrets stored: the fabric and every clear
 // secret, by name.
 type sealedSecrets struct {
-	fabric  uint8
+	fabric  datatype.FabricIndex
 	secrets map[string][]byte
 }
 
@@ -318,7 +319,7 @@ func TestSealedValueMovedDoesNotOpen(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var idx [2]uint8
+	var idx [2]datatype.FabricIndex
 	for i := range idx {
 		if idx[i], err = s.AddFabric(ctx, newFabricRecord(0, byte(10+i))); err != nil {
 			t.Fatal(err)

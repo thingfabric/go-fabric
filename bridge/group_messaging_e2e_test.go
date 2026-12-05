@@ -26,6 +26,7 @@ import (
 
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/groups"
 	"thingfabric.dev/go-fabric/im"
@@ -93,12 +94,12 @@ func newGroupSender(t *testing.T, epochKey []byte) *groupSender {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return &groupSender{t: t, opKey: op, sessionID: sid, source: harnessControllerNodeID, counter: 0x0100_0000, exchange: 0x4000}
+	return &groupSender{t: t, opKey: op, sessionID: sid, source: uint64(harnessControllerNodeID), counter: 0x0100_0000, exchange: 0x4000}
 }
 
 // seal builds one privacy-protected group message to groupID carrying an
 // IM message with opcode and payload.
-func (g *groupSender) seal(groupID uint16, opcode uint8, payload []byte) []byte {
+func (g *groupSender) seal(groupID datatype.GroupID, opcode uint8, payload []byte) []byte {
 	g.t.Helper()
 	g.counter++
 	g.exchange++
@@ -107,7 +108,7 @@ func (g *groupSender) seal(groupID uint16, opcode uint8, payload []byte) []byte 
 	hdr := message.Header{
 		SessionID: g.sessionID, MessageCounter: g.counter,
 		HasSourceNodeID: true, SourceNodeID: g.source,
-		DestSize: message.DestGroup, DestGroupID: groupID,
+		DestSize: message.DestGroup, DestGroupID: uint16(groupID),
 		SessionType: message.SessionGroup, Privacy: true,
 	}
 	raw := hdr.Marshal()
@@ -140,7 +141,7 @@ func (g *groupSender) seal(groupID uint16, opcode uint8, payload []byte) []byte 
 }
 
 // groupInvoke encodes an InvokeRequest for a wildcard-endpoint command.
-func groupInvoke(t *testing.T, cluster, command uint32, concreteEndpoint *uint16) []byte {
+func groupInvoke(t *testing.T, cluster datatype.ClusterID, command datatype.CommandID, concreteEndpoint *datatype.EndpointNumber) []byte {
 	t.Helper()
 	enc := tlv.NewEncoder()
 	enc.StartStruct(tlv.AnonymousTag())
@@ -219,9 +220,9 @@ func (gh *groupsHarness) counts() map[uint16]int {
 	return out
 }
 
-func (gh *groupsHarness) identifyTime(t *testing.T, ep uint16) uint16 {
+func (gh *groupsHarness) identifyTime(t *testing.T, ep datatype.EndpointNumber) uint16 {
 	t.Helper()
-	for _, srv := range endpointClusterServers(gh.bridge, ep) {
+	for _, srv := range endpointClusterServers(gh.bridge, uint16(ep)) {
 		if srv.MatterClusterID() == 0x0003 {
 			v, _ := srv.MatterRead(0x0000)
 			n, _ := v.(uint16)
@@ -253,7 +254,7 @@ func TestGroupMessagingEndToEnd(t *testing.T) {
 		// Access control: the controller keeps Administer over CASE; group
 		// 0x0101 may Operate.
 		if err := gh.store.ReplaceACL(context.Background(), gh.fabric, []store.ACLEntry{
-			{FabricIndex: gh.fabric, Privilege: store.PrivilegeAdminister, AuthMode: store.AuthModeCASE, Subjects: []uint64{harnessControllerNodeID}},
+			{FabricIndex: gh.fabric, Privilege: store.PrivilegeAdminister, AuthMode: store.AuthModeCASE, Subjects: []uint64{uint64(harnessControllerNodeID)}},
 			{FabricIndex: gh.fabric, Privilege: store.PrivilegeOperate, AuthMode: store.AuthModeGroup, Subjects: []uint64{0x0101}},
 		}); err != nil {
 			t.Fatal(err)
@@ -267,20 +268,20 @@ func TestGroupMessagingEndToEnd(t *testing.T) {
 		first := sender.seal(0x0101, im.OpcodeInvokeRequest, toggle)
 		gh.deliver(first)
 		gh.expectSilence(t)
-		if got := gh.counts(); got[lamps[0]] != 1 || got[lamps[1]] != 1 || got[lamps[2]] != 0 {
+		if got := gh.counts(); got[uint16(lamps[0])] != 1 || got[uint16(lamps[1])] != 1 || got[uint16(lamps[2])] != 0 {
 			t.Fatalf("after one group Toggle, commands per lamp = %v, want one each on %d and %d only", got, lamps[0], lamps[1])
 		}
 
 		// The same datagram again is a replay: dropped.
 		gh.deliver(first)
 		gh.expectSilence(t)
-		if got := gh.counts(); got[lamps[0]] != 1 || got[lamps[1]] != 1 {
+		if got := gh.counts(); got[uint16(lamps[0])] != 1 || got[uint16(lamps[1])] != 1 {
 			t.Fatalf("a replayed group message was executed: %v", got)
 		}
 
 		// A fresh counter goes through again.
 		gh.deliver(sender.seal(0x0101, im.OpcodeInvokeRequest, toggle))
-		if got := gh.counts(); got[lamps[0]] != 2 || got[lamps[1]] != 2 || got[lamps[2]] != 0 {
+		if got := gh.counts(); got[uint16(lamps[0])] != 2 || got[uint16(lamps[1])] != 2 || got[uint16(lamps[2])] != 0 {
 			t.Fatalf("after a second Toggle: %v", got)
 		}
 
@@ -321,11 +322,11 @@ func TestGroupMessagingEndToEnd(t *testing.T) {
 
 		// ACL denial: group 0x0202 holds lamp 3, but no Group entry covers it.
 		hallKey := bytes.Repeat([]byte{0xB2}, 16)
-		gh.provisionGroupOnly(t, 0x02B2, hallKey, 0x0202, lamps[2])
+		gh.provisionGroupOnly(t, 0x02B2, hallKey, 0x0202, uint16(lamps[2]))
 		hall := newGroupSender(t, hallKey)
 		gh.deliver(hall.seal(0x0202, im.OpcodeInvokeRequest, toggle))
 		gh.expectSilence(t)
-		if got := gh.counts(); got[lamps[2]] != 0 {
+		if got := gh.counts(); got[uint16(lamps[2])] != 0 {
 			t.Fatalf("a group the ACL does not grant toggled lamp %d", lamps[2])
 		}
 		if got := member.addresses(); len(got) != 2 {
@@ -334,13 +335,13 @@ func TestGroupMessagingEndToEnd(t *testing.T) {
 		// Positive control: once a Group entry covers 0x0202 (an empty
 		// Subjects list matches any group), the same message shape reaches it.
 		if err := gh.store.ReplaceACL(context.Background(), gh.fabric, []store.ACLEntry{
-			{FabricIndex: gh.fabric, Privilege: store.PrivilegeAdminister, AuthMode: store.AuthModeCASE, Subjects: []uint64{harnessControllerNodeID}},
+			{FabricIndex: gh.fabric, Privilege: store.PrivilegeAdminister, AuthMode: store.AuthModeCASE, Subjects: []uint64{uint64(harnessControllerNodeID)}},
 			{FabricIndex: gh.fabric, Privilege: store.PrivilegeOperate, AuthMode: store.AuthModeGroup},
 		}); err != nil {
 			t.Fatal(err)
 		}
 		gh.deliver(hall.seal(0x0202, im.OpcodeInvokeRequest, toggle))
-		if got := gh.counts(); got[lamps[2]] != 1 || got[lamps[0]] != 2 {
+		if got := gh.counts(); got[uint16(lamps[2])] != 1 || got[uint16(lamps[0])] != 2 {
 			t.Fatalf("with a wildcard Group entry the hall Toggle reached %v, want lamp %d only", got, lamps[2])
 		}
 
@@ -349,7 +350,7 @@ func TestGroupMessagingEndToEnd(t *testing.T) {
 			t.Fatal("RemoveGroup failed")
 		}
 		gh.deliver(sender.seal(0x0101, im.OpcodeInvokeRequest, toggle))
-		if got := gh.counts(); got[lamps[0]] != 2 || got[lamps[1]] != 3 {
+		if got := gh.counts(); got[uint16(lamps[0])] != 2 || got[uint16(lamps[1])] != 3 {
 			t.Fatalf("after RemoveGroup on lamp %d: %v", lamps[0], got)
 		}
 
@@ -362,7 +363,7 @@ func TestGroupMessagingEndToEnd(t *testing.T) {
 			t.Fatalf("still joined after fabric removal: %v", got)
 		}
 		gh.deliver(sender.seal(0x0101, im.OpcodeInvokeRequest, toggle))
-		if got := gh.counts(); got[lamps[1]] != 3 {
+		if got := gh.counts(); got[uint16(lamps[1])] != 3 {
 			t.Fatal("a removed fabric's group key still delivered")
 		}
 	})
@@ -370,14 +371,14 @@ func TestGroupMessagingEndToEnd(t *testing.T) {
 
 // provisionGroupOnly provisions a group but writes the GroupKeyMap with
 // both the existing kitchen binding and the new one, so neither is lost.
-func (gh *groupsHarness) provisionGroupOnly(t *testing.T, keySetID uint16, epochKey []byte, groupID, lamp uint16) {
+func (gh *groupsHarness) provisionGroupOnly(t *testing.T, keySetID uint16, epochKey []byte, groupID datatype.GroupID, lamp uint16) {
 	t.Helper()
 	if _, _, status, _ := invokeResult(t, gh.invoke(0, gkmCluster, gkmCmdKeySetWrite, putKeySet(keySetID, epochKey, 1, 0))); status != 0 {
 		t.Fatalf("KeySetWrite: %v", status)
 	}
 	if status := gh.writeAttribute(0, gkmCluster, 0x0000, func(enc *tlv.Encoder, tag tlv.Tag) {
 		enc.StartArray(tag)
-		for _, m := range [][2]uint16{{0x0101, 0x01A1}, {groupID, keySetID}} {
+		for _, m := range [][2]uint16{{0x0101, 0x01A1}, {uint16(groupID), keySetID}} {
 			enc.StartStruct(tlv.AnonymousTag())
 			enc.PutUint(tlv.ContextTag(1), uint64(m[0]))
 			enc.PutUint(tlv.ContextTag(2), uint64(m[1]))
@@ -387,7 +388,7 @@ func (gh *groupsHarness) provisionGroupOnly(t *testing.T, keySetID uint16, epoch
 	}); status != 0 {
 		t.Fatalf("GroupKeyMap write: 0x%02X", status)
 	}
-	if _, fields, _, _ := invokeResult(t, gh.invoke(lamp, mattercore.GroupsClusterID, 0x00, func(enc *tlv.Encoder) {
+	if _, fields, _, _ := invokeResult(t, gh.invoke(datatype.EndpointNumber(lamp), mattercore.GroupsClusterID, 0x00, func(enc *tlv.Encoder) {
 		enc.PutUint(tlv.ContextTag(0), uint64(groupID))
 		enc.PutUTF8(tlv.ContextTag(1), "")
 	})); fields.mustChild(t, 0).El.Uint != 0 {
@@ -401,7 +402,7 @@ func endpointClusterServers(b *Bridge, id uint16) []contract.ClusterServer {
 	if topo == nil {
 		return nil
 	}
-	ep := topo.FindByID(id)
+	ep := topo.FindByID(datatype.EndpointNumber(id))
 	if ep == nil {
 		return nil
 	}
@@ -438,7 +439,7 @@ func TestGroupMessagesAreDroppedWithoutGroupMessaging(t *testing.T) {
 		gh.provisionGroup(t, 0x01A1, key, 0x0101, "", gh.lampIDs()...)
 		gh.deliver(newGroupSender(t, key).seal(0x0101, im.OpcodeInvokeRequest, groupInvoke(t, 0x0006, 0x02, nil)))
 		gh.expectSilence(t)
-		if got := gh.counts(); got[gh.lampIDs()[0]] != 0 {
+		if got := gh.counts(); got[uint16(gh.lampIDs()[0])] != 0 {
 			t.Fatal("a group message was executed with no group messaging attached")
 		}
 		if got := member.addresses(); len(got) != 0 {
@@ -515,7 +516,7 @@ func TestGroupMessageArrivesOverRealMulticast(t *testing.T) {
 	}
 	datagram := newGroupSender(t, key).seal(0x0101, im.OpcodeInvokeRequest, groupInvoke(t, 0x0006, 0x02, nil))
 	group := groups.MulticastAddress(harnessFabricID, 0x0101)
-	lamp := gh.lamps[gh.lampIDs()[0]]
+	lamp := gh.lamps[uint16(gh.lampIDs()[0])]
 	invoked := make(chan uint32, 1)
 	lamp.mu.Lock() // MatterInvoke reads it under the lock
 	lamp.invoked = invoked
@@ -624,12 +625,12 @@ func TestGroupWriteReachesASubscriber(t *testing.T) {
 		key := bytes.Repeat([]byte{0xA2}, 16)
 		gh.provisionGroup(t, 0x01A2, key, 0x0102, "Hall", lamps[0])
 		if err := gh.store.ReplaceACL(context.Background(), gh.fabric, []store.ACLEntry{
-			{FabricIndex: gh.fabric, Privilege: store.PrivilegeAdminister, AuthMode: store.AuthModeCASE, Subjects: []uint64{harnessControllerNodeID}},
+			{FabricIndex: gh.fabric, Privilege: store.PrivilegeAdminister, AuthMode: store.AuthModeCASE, Subjects: []uint64{uint64(harnessControllerNodeID)}},
 			{FabricIndex: gh.fabric, Privilege: store.PrivilegeOperate, AuthMode: store.AuthModeGroup, Subjects: []uint64{0x0102}},
 		}); err != nil {
 			t.Fatal(err)
 		}
-		identifyTime := func(ep uint16) im.ConcreteAttributePath {
+		identifyTime := func(ep datatype.EndpointNumber) im.ConcreteAttributePath {
 			return im.ConcreteAttributePath{Endpoint: ep, Cluster: 0x0003, Attribute: 0x0000, HasEndpoint: true, HasCluster: true, HasAttribute: true}
 		}
 		spy := &reachAttrReporterSpy{}

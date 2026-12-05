@@ -25,6 +25,7 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/transport/mrp"
 )
@@ -43,7 +44,7 @@ func TestServerSubscriptionShutdownFlushRefused(t *testing.T) {
 		if !ok {
 			t.Fatal("no in-memory subscription store")
 		}
-		if err := st.SaveServerSubscription(context.Background(), r.sub.ID, resumeFabricIndex, resumeCtrlNode, []byte{1}); err != nil {
+		if err := st.SaveServerSubscription(context.Background(), r.sub.ID, resumeFabricIndex, datatype.NodeID(resumeCtrlNode), []byte{1}); err != nil {
 			t.Fatal(err)
 		}
 		// The shutdown flush runs after the engine stopped, so no ongoing

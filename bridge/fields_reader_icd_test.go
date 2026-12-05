@@ -9,10 +9,11 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	icddef "thingfabric.dev/go-fabric/cluster/spec/icdmanagement"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
-func decodeICDTLV(t *testing.T, cmd uint32, v spec.Encodable) (any, error) {
+func decodeICDTLV(t *testing.T, cmd datatype.CommandID, v spec.Encodable) (any, error) {
 	t.Helper()
 	enc := tlv.NewEncoder()
 	v.EncodeTLV(enc, tlv.AnonymousTag())

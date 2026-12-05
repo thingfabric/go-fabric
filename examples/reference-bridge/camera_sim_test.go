@@ -25,6 +25,7 @@ import (
 	zmdef "thingfabric.dev/go-fabric/cluster/spec/zonemanagement"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/surface"
 )
@@ -36,14 +37,15 @@ import (
 
 // simEvent is an event a camera server emitted.
 type simEvent struct {
-	cluster, event uint32
-	data           any
+	cluster datatype.ClusterID
+	event   datatype.EventID
+	data    any
 }
 
 // simEvents records the events of the servers it is the emitter of.
 type simEvents struct{ ch chan simEvent }
 
-func (r *simEvents) MatterEmitEvent(_ uint16, cluster, event uint32, data any, _ contract.EventPriority) {
+func (r *simEvents) MatterEmitEvent(_ datatype.EndpointNumber, cluster datatype.ClusterID, event datatype.EventID, data any, _ contract.EventPriority) {
 	r.ch <- simEvent{cluster, event, data}
 }
 
@@ -104,7 +106,7 @@ func simPeer() context.Context {
 
 // simInvoke invokes a command on a camera server and returns its response
 // and status.
-func simInvoke(srv contract.ClusterServer, cmdID uint32, req any) (any, im.StatusCode) {
+func simInvoke(srv contract.ClusterServer, cmdID datatype.CommandID, req any) (any, im.StatusCode) {
 	resp, err := srv.MatterInvoke(simPeer(), cmdID, req)
 	return resp, specserver.StatusOf(err)
 }
@@ -337,11 +339,11 @@ type simEnds struct {
 	ends []wrdef.EndRequest
 }
 
-func (e *simEnds) ConnectPeer(context.Context, uint8, uint64) (camera.PeerSession, error) {
+func (e *simEnds) ConnectPeer(context.Context, datatype.FabricIndex, datatype.NodeID) (camera.PeerSession, error) {
 	return e, nil
 }
 
-func (e *simEnds) Invoke(_ context.Context, _ uint16, _, command uint32, fields spec.Encodable) (*spec.Node, error) {
+func (e *simEnds) Invoke(_ context.Context, _ datatype.EndpointNumber, _ datatype.ClusterID, command datatype.CommandID, fields spec.Encodable) (*spec.Node, error) {
 	if req, ok := fields.(wrdef.EndRequest); ok && command == wrdef.CmdEnd {
 		e.mu.Lock()
 		e.ends = append(e.ends, req)
@@ -377,7 +379,7 @@ func TestCameraSimWebRTCSessionBound(t *testing.T) {
 		t.Fatalf("VideoStreamAllocate: %v", status)
 	}
 	video := resp.(csdef.VideoStreamAllocateResponse).VideoStreamId
-	usage, origin := wpdef.StreamUsageLiveView, uint16(2)
+	usage, origin := wpdef.StreamUsageLiveView, datatype.EndpointNumber(2)
 	offer := wpdef.ProvideOfferRequest{
 		WebRtcSessionId: spec.NullOf[uint16](), Sdp: "v=0", StreamUsage: &usage, OriginatingEndpointId: &origin, VideoStreams: &[]uint16{video},
 	}
@@ -435,7 +437,7 @@ func TestCameraSimWebRTCReOffer(t *testing.T) {
 	audio := resp.(csdef.AudioStreamAllocateResponse).AudioStreamId
 
 	usage := wpdef.StreamUsageLiveView
-	origin := uint16(2)
+	origin := datatype.EndpointNumber(2)
 	offer := func(id spec.Nullable[uint16]) wpdef.ProvideOfferRequest {
 		return wpdef.ProvideOfferRequest{
 			WebRtcSessionId: id, Sdp: "v=0", StreamUsage: &usage, OriginatingEndpointId: &origin,
@@ -525,7 +527,7 @@ func simConnectionsWith(tc padef.TransportMotionTriggerTimeControlStruct) json.R
 
 // wantPush asserts the next event is the push transport's begin (with its
 // CMAF session) or end of connection id.
-func wantPush(t *testing.T, rec *simEvents, event uint32, id uint16, session uint64) simEvent {
+func wantPush(t *testing.T, rec *simEvents, event datatype.EventID, id uint16, session uint64) simEvent {
 	t.Helper()
 	e := rec.next(t)
 	if e.cluster != padef.ClusterID || e.event != event {
@@ -905,7 +907,7 @@ func simZone(t *testing.T, c *demoCamera, offset uint16) uint16 {
 
 // wantZone asserts the next event is the zone management's event for
 // zone with reason.
-func wantZone(t *testing.T, rec *simEvents, event uint32, zone uint16, reason uint8) {
+func wantZone(t *testing.T, rec *simEvents, event datatype.EventID, zone uint16, reason uint8) {
 	t.Helper()
 	e := rec.next(t)
 	if e.cluster != zmdef.ClusterID || e.event != event {

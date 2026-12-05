@@ -13,6 +13,7 @@ import (
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/cluster/core"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	mstore "thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/store/memstore"
@@ -25,7 +26,7 @@ type clearFailingStore struct {
 	fail atomic.Bool
 }
 
-func (s *clearFailingStore) CommitFabric(ctx context.Context, fabricIndex uint8) error {
+func (s *clearFailingStore) CommitFabric(ctx context.Context, fabricIndex datatype.FabricIndex) error {
 	if s.fail.Load() {
 		return errCrashed
 	}
@@ -43,7 +44,7 @@ type failSafeRig struct {
 }
 
 func newFailSafeRig(t *testing.T, st core.StoreFacade, settings mstore.Settings, clk clock.Clock,
-	expired func(oc *core.OperationalCredentials) func(context.Context, uint8),
+	expired func(oc *core.OperationalCredentials) func(context.Context, datatype.FabricIndex),
 ) failSafeRig {
 	t.Helper()
 	gc := newGencomm(t, core.GeneralCommissioningConfig{
@@ -69,7 +70,7 @@ func newFailSafeRig(t *testing.T, st core.StoreFacade, settings mstore.Settings,
 
 // armAndAddNOC arms the fail-safe over PASE and runs the commissioner's
 // AddNOC sequence; it returns the new fabric's index.
-func (r failSafeRig) armAndAddNOC(ctx context.Context, t *testing.T) uint8 {
+func (r failSafeRig) armAndAddNOC(ctx context.Context, t *testing.T) datatype.FabricIndex {
 	t.Helper()
 	resp, err := r.gc.MatterInvoke(ctx, 0x00, core.ArmFailSafeRequest{ExpiryLengthSeconds: 60})
 	if err != nil {
@@ -84,7 +85,7 @@ func (r failSafeRig) armAndAddNOC(ctx context.Context, t *testing.T) uint8 {
 
 // commissioningComplete sends CommissioningComplete over a CASE session
 // of fabric idx and reports whether it answered success.
-func (r failSafeRig) commissioningComplete(ctx context.Context, t *testing.T, idx uint8) bool {
+func (r failSafeRig) commissioningComplete(ctx context.Context, t *testing.T, idx datatype.FabricIndex) bool {
 	t.Helper()
 	resp, err := r.gc.MatterInvoke(im.WithFabricFilter(ctx, true, idx), 0x04, nil)
 	if err != nil {
@@ -158,8 +159,8 @@ func TestGencomm_ArmInTheExpiryGapWaitsForTheRollback(t *testing.T) {
 		clk := clocktest.New(time.Date(2026, 11, 13, 12, 0, 0, 0, time.UTC))
 		st := memstore.New()
 		atGap, release := make(chan struct{}), make(chan struct{})
-		r := newFailSafeRig(t, st, st, clk, func(oc *core.OperationalCredentials) func(context.Context, uint8) {
-			return func(ctx context.Context, fi uint8) {
+		r := newFailSafeRig(t, st, st, clk, func(oc *core.OperationalCredentials) func(context.Context, datatype.FabricIndex) {
+			return func(ctx context.Context, fi datatype.FabricIndex) {
 				close(atGap)
 				<-release
 				oc.OnFailSafeExpiry(ctx, fi)

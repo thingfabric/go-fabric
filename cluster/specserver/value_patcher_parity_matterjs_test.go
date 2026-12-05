@@ -27,6 +27,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	tstatdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
 	"thingfabric.dev/go-fabric/cluster/specserver"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // widgetFlags is WidgetStruct's map8 Flags (ValuePatcherTest.ts:51-58).
@@ -125,7 +126,7 @@ func TestValuePatcherParityMatterJS(t *testing.T) {
 		// Where the value enters a server: Initial is patched before it is
 		// checked and stored.
 		srv, err := specserver.New(widgetsCluster, specserver.Selection{Features: featureEXT}, specserver.Config{
-			Initial: map[uint32]any{0: []widget{{Id: one}}},
+			Initial: map[datatype.AttributeID]any{0: []widget{{Id: one}}},
 		})
 		if err != nil {
 			t.Fatal(err)

@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/fan"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // TestVetoHearsAChangeOnly (R2-P5-apispec-02): a write of every writable
@@ -20,8 +21,8 @@ func TestVetoHearsAChangeOnly(t *testing.T) {
 	srv := newFull(t, &device{})
 	refusal := errors.New("the host says no")
 	calls := 0
-	srv.SetBeforeWrite(func(context.Context, uint32, any) error { calls++; return refusal })
-	for _, id := range []uint32{fan.AttrFanMode, fan.AttrPercentSetting, fan.AttrSpeedSetting, fan.AttrRockSetting, fan.AttrWindSetting, fan.AttrAirflowDirection} {
+	srv.SetBeforeWrite(func(context.Context, datatype.AttributeID, any) error { calls++; return refusal })
+	for _, id := range []datatype.AttributeID{fan.AttrFanMode, fan.AttrPercentSetting, fan.AttrSpeedSetting, fan.AttrRockSetting, fan.AttrWindSetting, fan.AttrAirflowDirection} {
 		v, ok := srv.MatterRead(id)
 		if !ok {
 			t.Fatalf("0x%04X not served", id)
@@ -46,14 +47,14 @@ func TestVetoHearsAChangeOnly(t *testing.T) {
 		id uint32
 		v  uint64
 	}{
-		{fan.AttrFanMode, uint64(fan.FanModeHigh)},
-		{fan.AttrPercentSetting, 55},
-		{fan.AttrSpeedSetting, 7},
-		{fan.AttrRockSetting, uint64(fan.RockUpDown)},
-		{fan.AttrWindSetting, uint64(fan.WindNatural)},
-		{fan.AttrAirflowDirection, 1},
+		{uint32(fan.AttrFanMode), uint64(fan.FanModeHigh)},
+		{uint32(fan.AttrPercentSetting), 55},
+		{uint32(fan.AttrSpeedSetting), 7},
+		{uint32(fan.AttrRockSetting), uint64(fan.RockUpDown)},
+		{uint32(fan.AttrWindSetting), uint64(fan.WindNatural)},
+		{uint32(fan.AttrAirflowDirection), 1},
 	} {
-		if err := srv.MatterWrite(ctx, c.id, c.v); !errors.Is(err, refusal) {
+		if err := srv.MatterWrite(ctx, datatype.AttributeID(c.id), c.v); !errors.Is(err, refusal) {
 			t.Errorf("change of 0x%04X: %v, want the veto", c.id, err)
 		}
 	}

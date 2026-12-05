@@ -12,6 +12,7 @@ import (
 	admdef "thingfabric.dev/go-fabric/cluster/spec/administratorcommissioning"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -139,9 +140,9 @@ type AnyWindowReporter interface {
 // (commissioning-mode) caller.
 type WindowStatusSnapshot struct {
 	Status            CommissioningWindowStatus
-	AdminFabricIndex  uint8
+	AdminFabricIndex  datatype.FabricIndex
 	AdminFabricIsNull bool
-	AdminVendorID     uint16
+	AdminVendorID     datatype.VendorID
 	AdminVendorIsNull bool
 }
 
@@ -164,10 +165,10 @@ type OpenWindowParams struct {
 	// AdminFabricIndex is the FabricIndex of the admin that opened the
 	// window, derived from im.FabricFilterFromContext in MatterInvoke.
 	// Zero means "not set" (e.g. opened before commissioning).
-	AdminFabricIndex uint8
+	AdminFabricIndex datatype.FabricIndex
 	// AdminVendorID is the vendor ID of the admin fabric, derived from
 	// the fabric's rootVendorId. Zero when not set.
-	AdminVendorID uint16
+	AdminVendorID datatype.VendorID
 	// IsBasicWindow indicates the window was opened via
 	// OpenBasicCommissioningWindow (BC feature). When false (default)
 	// the window is Enhanced (verifier-based).
@@ -231,7 +232,7 @@ type AdministratorCommissioningConfig struct {
 // over CASE reflects the calling admin's VendorID in AdminVendorId per
 // matter.js AdministratorCommissioningServer.ts:201 at db021da0
 // (`adminFabric.rootVendorId`). Return 0 if the fabric is unknown.
-type VendorIDResolver func(ctx context.Context, fabricIndex uint8) uint16
+type VendorIDResolver func(ctx context.Context, fabricIndex datatype.FabricIndex) datatype.VendorID
 
 // FabricCounter is an optional hook the daemon wires to the fabric store
 // so AdministratorCommissioning can determine whether the bridge has any
@@ -247,7 +248,7 @@ type FabricCounter func(ctx context.Context) (int, error)
 // observed window snapshot differs from the last one. Without a version the
 // cluster answered every read with the sentinel, which a controller's
 // DataVersionFilter can never match.
-func (a *AdministratorCommissioning) MatterDataVersion() uint32 {
+func (a *AdministratorCommissioning) MatterDataVersion() datatype.DataVersion {
 	a.mu.RLock()
 	c := a.controller
 	a.mu.RUnlock()
@@ -330,19 +331,19 @@ func (a *AdministratorCommissioning) SetIsFailSafeArmed(fn func() bool) {
 }
 
 // MatterClusterID identifies the cluster.
-func (a *AdministratorCommissioning) MatterClusterID() uint32 {
+func (a *AdministratorCommissioning) MatterClusterID() datatype.ClusterID {
 	return matterClusterAdminCommissioning
 }
 
 // MinInvokePrivilege implements [contract.ClusterCommandInvokePrivilege]:
 // every command carries access "A T" (Administer) in the definition;
 // any other id answers Operate.
-func (a *AdministratorCommissioning) MinInvokePrivilege(cmdID uint32) uint8 {
+func (a *AdministratorCommissioning) MinInvokePrivilege(cmdID datatype.CommandID) uint8 {
 	return a.instance().MinInvokePrivilege(cmdID)
 }
 
 // MatterRead resolves attribute reads.
-func (a *AdministratorCommissioning) MatterRead(attrID uint32) (any, bool) {
+func (a *AdministratorCommissioning) MatterRead(attrID datatype.AttributeID) (any, bool) {
 	a.mu.RLock()
 	c := a.controller
 	a.mu.RUnlock()
@@ -386,14 +387,14 @@ func (a *AdministratorCommissioning) MatterRead(attrID uint32) (any, bool) {
 // "R V", so a served one answers UNSUPPORTED_WRITE and any other
 // UNSUPPORTED_ATTRIBUTE, as the definition judges them (matter.js
 // AttributeWriteResponse).
-func (a *AdministratorCommissioning) MatterWrite(_ context.Context, attrID uint32, value any) error {
+func (a *AdministratorCommissioning) MatterWrite(_ context.Context, attrID datatype.AttributeID, value any) error {
 	_, err := a.instance().ValidateWrite(attrID, value, nil)
 	return err
 }
 
 // MatterWriteChanged implements [contract.ChangeReportingWriter]: the
 // server stores no written value, so no write changes it.
-func (a *AdministratorCommissioning) MatterWriteChanged(ctx context.Context, attrID uint32, value any) (bool, error) {
+func (a *AdministratorCommissioning) MatterWriteChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
 	return false, a.MatterWrite(ctx, attrID, value)
 }
 
@@ -418,7 +419,7 @@ func assertNoCommissioningInProgress(c WindowController, failSafeCheck func() bo
 
 // MatterInvoke routes the OpenCommissioningWindow / RevokeCommissioning
 // commands.
-func (a *AdministratorCommissioning) MatterInvoke(ctx context.Context, cmdID uint32, fields any) (any, error) {
+func (a *AdministratorCommissioning) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, fields any) (any, error) {
 	a.mu.RLock()
 	c := a.controller
 	vr := a.vendorResolver
@@ -531,8 +532,8 @@ func (a *AdministratorCommissioning) MatterInvoke(ctx context.Context, cmdID uin
 // MatterReportable lists the attributes that emit Matter reports.
 // WindowStatus changes whenever a commissioning window opens / closes;
 // AdminFabricIndex + AdminVendorId track the active commissioner.
-func (a *AdministratorCommissioning) MatterReportable() []uint32 {
-	return []uint32{
+func (a *AdministratorCommissioning) MatterReportable() []datatype.AttributeID {
+	return []datatype.AttributeID{
 		matterAttrAdmCommWindowStatus,
 		matterAttrAdmCommAdminFabric,
 		matterAttrAdmCommAdminVendorID,
@@ -542,7 +543,7 @@ func (a *AdministratorCommissioning) MatterReportable() []uint32 {
 // MatterAttributes lists the AdministratorCommissioning (0x003C)
 // attributes, all mandatory: WindowStatus, AdminFabricIndex,
 // AdminVendorId. The globals are the dispatcher's.
-func (a *AdministratorCommissioning) MatterAttributes() []uint32 {
+func (a *AdministratorCommissioning) MatterAttributes() []datatype.AttributeID {
 	return a.instance().MatterAttributes()
 }
 
@@ -770,13 +771,13 @@ const (
 // OpenCommissioningWindow and RevokeCommissioning, and
 // OpenBasicCommissioningWindow (0x01, conformance BC) when the Basic
 // feature is selected; without it the command answers UnsupportedCommand.
-func (a *AdministratorCommissioning) MatterAcceptedCommands() []uint32 {
+func (a *AdministratorCommissioning) MatterAcceptedCommands() []datatype.CommandID {
 	return a.instance().MatterAcceptedCommands()
 }
 
 // MatterGeneratedCommands implements [contract.ClusterCommandLister]:
 // none — every command answers with a status.
-func (a *AdministratorCommissioning) MatterGeneratedCommands() []uint32 {
+func (a *AdministratorCommissioning) MatterGeneratedCommands() []datatype.CommandID {
 	return a.instance().MatterGeneratedCommands()
 }
 

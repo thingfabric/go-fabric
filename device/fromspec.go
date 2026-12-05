@@ -8,7 +8,7 @@ import (
 	"slices"
 	"strings"
 
-	"thingfabric.dev/go-fabric/schema"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // Spec is a device as data: its device type by id, its [Options], its
@@ -20,7 +20,7 @@ import (
 type Spec struct {
 	// Type is the device type id (DimmableLightID, …): a generated type
 	// ([Lookup]).
-	Type schema.DeviceTypeID
+	Type datatype.DeviceTypeID
 	// Options are the host's statements about the device.
 	Options Options
 	// Declarations are the device's cluster declarations and the kit's
@@ -43,7 +43,7 @@ type Spec struct {
 // constructor's [ErrComposition]. A part that is refused refuses the
 // device.
 func FromSpec(s Spec) (*Device, error) {
-	t, ok := typesByID[uint32(s.Type)]
+	t, ok := typesByID[s.Type]
 	if !ok {
 		return nil, fmt.Errorf("%w: no generated device type 0x%04X", ErrConfiguration, s.Type)
 	}
@@ -72,7 +72,7 @@ func FromSpec(s Spec) (*Device, error) {
 // and no component check: what a generated constructor builds before it
 // adds the components it took as arguments.
 func newOfSpec(s Spec) (*Device, error) {
-	t, ok := typesByID[uint32(s.Type)]
+	t, ok := typesByID[s.Type]
 	if !ok {
 		return nil, fmt.Errorf("%w: no generated device type 0x%04X", ErrConfiguration, s.Type)
 	}
@@ -86,7 +86,7 @@ func missingComponents(t *Type, parts []Spec) []string {
 	for _, c := range t.components {
 		if !slices.ContainsFunc(parts, func(p Spec) bool { return p.Type == c }) {
 			name := fmt.Sprintf("0x%04X", uint32(c))
-			if ct, ok := typesByID[uint32(c)]; ok {
+			if ct, ok := typesByID[c]; ok {
 				name = ct.Name
 			}
 			missing = append(missing, name)

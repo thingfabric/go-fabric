@@ -10,6 +10,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // featureMapOverride is a server whose FeatureMap read answers what the
@@ -20,7 +21,7 @@ type featureMapOverride struct {
 	features any
 }
 
-func (s *featureMapOverride) MatterRead(id uint32) (any, bool) {
+func (s *featureMapOverride) MatterRead(id datatype.AttributeID) (any, bool) {
 	if id == spec.AttrFeatureMap {
 		return s.features, true
 	}

@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/core"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -159,15 +160,15 @@ func TestGencomm_ArmFailSafe_ReArmSameFabric_OK(t *testing.T) {
 // disarm afterwards, which both succeeds and fires the hook.
 func TestGencomm_ArmFailSafe_DisarmDifferentFabric_Busy_And_StaysArmed(t *testing.T) {
 	t.Parallel()
-	const ownerFabric = uint8(1)
-	const intruderFabric = uint8(2)
+	const ownerFabric = datatype.FabricIndex(1)
+	const intruderFabric = datatype.FabricIndex(2)
 	fired := make(chan uint8, 2)
 
 	gc := newGencomm(t, core.GeneralCommissioningConfig{
 		LocationCapability: core.RegulatoryIndoor,
 		FailSafeMaxSeconds: 600,
-		OnFailSafeExpired: func(_ context.Context, idx uint8) {
-			fired <- idx
+		OnFailSafeExpired: func(_ context.Context, idx datatype.FabricIndex) {
+			fired <- uint8(idx)
 		},
 	})
 
@@ -216,7 +217,7 @@ func TestGencomm_ArmFailSafe_DisarmDifferentFabric_Busy_And_StaysArmed(t *testin
 	}
 	select {
 	case idx := <-fired:
-		if idx != ownerFabric {
+		if datatype.FabricIndex(idx) != ownerFabric {
 			t.Fatalf("OnFailSafeExpired fired with fabric %d, want %d", idx, ownerFabric)
 		}
 	default:

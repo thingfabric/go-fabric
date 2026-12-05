@@ -9,6 +9,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/closure"
 	clusterwire "thingfabric.dev/go-fabric/cluster/wire"
+	"thingfabric.dev/go-fabric/datatype"
 	matterparity "thingfabric.dev/go-fabric/parity"
 )
 
@@ -48,7 +49,7 @@ func closureSchema(t *testing.T) matterClusterEntry {
 		t.Fatalf("unmarshal matter-schema-snapshot.json: %v", err)
 	}
 	for i := range s.Clusters {
-		if s.Clusters[i].ID == clusterwire.ClosureControlClusterID {
+		if datatype.ClusterID(s.Clusters[i].ID) == clusterwire.ClosureControlClusterID {
 			return s.Clusters[i]
 		}
 	}
@@ -90,12 +91,12 @@ func TestParityMatterJS_ClosureControlAttributeIDs(t *testing.T) {
 		name string
 		got  uint32
 	}{
-		{"CountdownTime", clusterwire.ClosureControlAttrCountdownTime},
-		{"MainState", clusterwire.ClosureControlAttrMainState},
-		{"CurrentErrorList", clusterwire.ClosureControlAttrCurrentErrorList},
-		{"OverallCurrentState", clusterwire.ClosureControlAttrOverallCurrentState},
-		{"OverallTargetState", clusterwire.ClosureControlAttrOverallTargetState},
-		{"LatchControlModes", clusterwire.ClosureControlAttrLatchControlModes},
+		{"CountdownTime", uint32(clusterwire.ClosureControlAttrCountdownTime)},
+		{"MainState", uint32(clusterwire.ClosureControlAttrMainState)},
+		{"CurrentErrorList", uint32(clusterwire.ClosureControlAttrCurrentErrorList)},
+		{"OverallCurrentState", uint32(clusterwire.ClosureControlAttrOverallCurrentState)},
+		{"OverallTargetState", uint32(clusterwire.ClosureControlAttrOverallTargetState)},
+		{"LatchControlModes", uint32(clusterwire.ClosureControlAttrLatchControlModes)},
 	}
 	for _, tc := range cases {
 		if want := idOf(t, "attribute", js.Attributes, tc.name); tc.got != want {
@@ -113,9 +114,9 @@ func TestParityMatterJS_ClosureControlCommandIDs(t *testing.T) {
 		name string
 		got  uint32
 	}{
-		{"Stop", clusterwire.ClosureControlCmdStop},
-		{"MoveTo", clusterwire.ClosureControlCmdMoveTo},
-		{"Calibrate", clusterwire.ClosureControlCmdCalibrate},
+		{"Stop", uint32(clusterwire.ClosureControlCmdStop)},
+		{"MoveTo", uint32(clusterwire.ClosureControlCmdMoveTo)},
+		{"Calibrate", uint32(clusterwire.ClosureControlCmdCalibrate)},
 	}
 	for _, tc := range cases {
 		if want := idOf(t, "command", js.Commands, tc.name); tc.got != want {
@@ -133,10 +134,10 @@ func TestParityMatterJS_ClosureControlEventIDs(t *testing.T) {
 		name string
 		got  uint32
 	}{
-		{"OperationalError", clusterwire.ClosureControlEventOperationalError},
-		{"MovementCompleted", clusterwire.ClosureControlEventMovementCompleted},
-		{"EngageStateChanged", clusterwire.ClosureControlEventEngageStateChanged},
-		{"SecureStateChanged", clusterwire.ClosureControlEventSecureStateChanged},
+		{"OperationalError", uint32(clusterwire.ClosureControlEventOperationalError)},
+		{"MovementCompleted", uint32(clusterwire.ClosureControlEventMovementCompleted)},
+		{"EngageStateChanged", uint32(clusterwire.ClosureControlEventEngageStateChanged)},
+		{"SecureStateChanged", uint32(clusterwire.ClosureControlEventSecureStateChanged)},
 	}
 	for _, tc := range cases {
 		if want := idOf(t, "event", js.Events, tc.name); tc.got != want {
@@ -233,7 +234,7 @@ func TestParityMatterJS_ClosureControlServesEveryMandatoryAttribute(t *testing.T
 
 	served := make(map[uint32]bool)
 	for _, id := range srv.MatterAttributes() {
-		served[id] = true
+		served[uint32(id)] = true
 	}
 
 	for _, attr := range js.Attributes {
@@ -245,7 +246,7 @@ func TestParityMatterJS_ClosureControlServesEveryMandatoryAttribute(t *testing.T
 				attr.Name, attr.ID)
 			continue
 		}
-		if _, ok := srv.MatterRead(attr.ID); !ok {
+		if _, ok := srv.MatterRead(datatype.AttributeID(attr.ID)); !ok {
 			t.Errorf("attribute %s (0x%04X) is listed in MatterAttributes but MatterRead declines it",
 				attr.Name, attr.ID)
 		}

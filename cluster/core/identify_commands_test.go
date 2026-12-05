@@ -14,6 +14,7 @@ import (
 	identifydef "thingfabric.dev/go-fabric/cluster/spec/identify"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -40,7 +41,7 @@ func TestIdentify_MatterAcceptedCommands_IncludesTriggerEffect(t *testing.T) {
 	)
 	has := make(map[uint32]bool, len(cmds))
 	for _, c := range cmds {
-		has[c] = true
+		has[uint32(c)] = true
 	}
 	if !has[cmdIdentify] {
 		t.Errorf("MatterAcceptedCommands() missing Identify (0x00)")
@@ -87,7 +88,7 @@ func TestIdentify_ReadAllAttributes(t *testing.T) {
 	t.Parallel()
 	id := core.NewIdentify()
 	cases := []struct {
-		attrID uint32
+		attrID datatype.AttributeID
 		name   string
 	}{
 		{0x0000, "IdentifyTime"},
@@ -284,7 +285,7 @@ func TestIdentify_InvokeUnknownCmdReturnsError(t *testing.T) {
 	t.Parallel()
 	id := core.NewIdentify()
 	for _, cmdID := range []uint32{0x01, 0x02, 0xFF} {
-		_, err := id.MatterInvoke(context.Background(), cmdID, nil)
+		_, err := id.MatterInvoke(context.Background(), datatype.CommandID(cmdID), nil)
 		if err == nil {
 			t.Errorf("MatterInvoke(0x%02X) expected error, got nil", cmdID)
 		}
@@ -307,7 +308,7 @@ func TestIdentify_MatterAttributesContainsBothAttrs(t *testing.T) {
 	list := id.MatterAttributes()
 	have := make(map[uint32]bool, len(list))
 	for _, attrID := range list {
-		have[attrID] = true
+		have[uint32(attrID)] = true
 	}
 	for _, want := range []uint32{0x0000, 0x0001} {
 		if !have[want] {

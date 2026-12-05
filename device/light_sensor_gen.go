@@ -8,13 +8,14 @@ package device
 import (
 	identifydef "thingfabric.dev/go-fabric/cluster/spec/identify"
 	illuminancemeasurementdef "thingfabric.dev/go-fabric/cluster/spec/illuminancemeasurement"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
 
 // LightSensor device type identity: 0x0106, revision 4.
 const (
-	LightSensorID       schema.DeviceTypeID = 0x0106
-	LightSensorRevision uint16              = 4
+	LightSensorID       datatype.DeviceTypeID = 0x0106
+	LightSensorRevision uint16                = 4
 )
 
 // LightSensorType returns the LightSensor device type, matter.js's packages/node/src/devices/light-sensor.ts;

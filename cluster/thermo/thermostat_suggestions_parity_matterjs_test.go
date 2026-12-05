@@ -43,6 +43,7 @@ import (
 	tdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
 	"thingfabric.dev/go-fabric/cluster/thermo"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/fabrictestseam"
@@ -152,15 +153,15 @@ func readReason(t *testing.T, srv *thermo.ThermostatServer) *uint16 {
 }
 
 // recordChanges collects the attribute ids srv reports.
-func recordChanges(srv *thermo.ThermostatServer) func() []uint32 {
+func recordChanges(srv *thermo.ThermostatServer) func() []datatype.AttributeID {
 	var mu sync.Mutex
-	var ids []uint32
+	var ids []datatype.AttributeID
 	srv.OnAttributeChange(func(c contract.Change) {
 		mu.Lock()
 		ids = append(ids, c.Attributes...)
 		mu.Unlock()
 	})
-	return func() []uint32 {
+	return func() []datatype.AttributeID {
 		mu.Lock()
 		defer mu.Unlock()
 		out := slices.Clone(ids)
@@ -274,7 +275,7 @@ func (c *suggestCase) activate(handle []byte) {
 }
 
 // set is ctx.set: the application's change, its re-evaluation settled.
-func (c *suggestCase) set(values map[uint32]any) {
+func (c *suggestCase) set(values map[datatype.AttributeID]any) {
 	c.t.Helper()
 	if err := c.srv.SetAttributes(values); err != nil {
 		c.t.Fatalf("SetAttributes %v: %v", values, err)
@@ -289,7 +290,7 @@ func (c *suggestCase) hold(on bool) {
 	if on {
 		v = uint8(tdef.TemperatureSetpointHoldSetpointHoldOn)
 	}
-	c.set(map[uint32]any{tdef.AttrTemperatureSetpointHold: v})
+	c.set(map[datatype.AttributeID]any{tdef.AttrTemperatureSetpointHold: v})
 }
 
 // reevaluate is ctx.reevaluate (reevaluateThermostatSuggestions): the Go
@@ -572,7 +573,7 @@ func TestParityMatterJS_ThermostatSuggestionsTest(t *testing.T) { //nolint:funle
 			// The application's suggestionNotFollowingReason is the host's
 			// reason through SetAttributes.
 			c := onlineSuggestions(t)
-			c.set(map[uint32]any{tdef.AttrThermostatSuggestionNotFollowingReason: tdef.ThermostatSuggestionNotFollowingReasonDemandResponseEvent})
+			c.set(map[datatype.AttributeID]any{tdef.AttrThermostatSuggestionNotFollowingReason: tdef.ThermostatSuggestionNotFollowingReasonDemandResponseEvent})
 			id := c.mustAdd(presetB, nil, 0)
 			c.wantCurrent(id)
 			c.wantReason(reasonOf(demandResponseEvent))
@@ -637,7 +638,7 @@ func TestParityMatterJS_ThermostatSuggestionsTest(t *testing.T) { //nolint:funle
 
 		t.Run("does not retry a current entry it does not follow after a re-evaluation that commits", func(t *testing.T) {
 			c := onlineSuggestions(t)
-			c.set(map[uint32]any{tdef.AttrThermostatSuggestionNotFollowingReason: tdef.ThermostatSuggestionNotFollowingReasonDemandResponseEvent})
+			c.set(map[datatype.AttributeID]any{tdef.AttrThermostatSuggestionNotFollowingReason: tdef.ThermostatSuggestionNotFollowingReasonDemandResponseEvent})
 			c.mustAdd(presetB, nil, 30)
 			c.wantReason(reasonOf(demandResponseEvent))
 			wantTimerAt(t, c, 30*time.Minute)
@@ -693,7 +694,7 @@ func TestParityMatterJS_ThermostatSuggestionsTest(t *testing.T) { //nolint:funle
 			c := onlineSuggestions(t)
 			now := c.clk.epoch()
 			entry := thermo.Suggestion{UniqueId: 7, PresetHandle: presetB, EffectiveTime: now, ExpirationTime: now + 1800}
-			c.set(map[uint32]any{tdef.AttrThermostatSuggestions: spec.List[thermo.Suggestion]{entry}})
+			c.set(map[datatype.AttributeID]any{tdef.AttrThermostatSuggestions: spec.List[thermo.Suggestion]{entry}})
 			if sg, ok := readCurrent(t, c.srv); !ok || !equalSuggestion(sg, entry) {
 				t.Errorf("CurrentThermostatSuggestion %+v (%v), want %+v", sg, ok, entry)
 			}
@@ -755,7 +756,7 @@ func TestParityMatterJS_ThermostatSuggestionsTest(t *testing.T) { //nolint:funle
 		t.Run("stops following when a setpoint write leaves the preset", func(t *testing.T) {
 			c := onlineSuggestions(t)
 			c.mustAdd(presetB, nil, 0)
-			c.set(map[uint32]any{tdef.AttrOccupiedHeatingSetpoint: int16(2050)})
+			c.set(map[datatype.AttributeID]any{tdef.AttrOccupiedHeatingSetpoint: int16(2050)})
 			c.wantReason(reasonOf(0))
 			c.wantActive(nil)
 			c.wantHeating(2050)
@@ -827,7 +828,7 @@ func TestParityMatterJS_ThermostatSuggestionsTest(t *testing.T) { //nolint:funle
 			c := onlineSuggestions(t)
 			c.mustAdd(presetB, nil, 0)
 			c.hold(true)
-			c.set(map[uint32]any{tdef.AttrOccupiedHeatingSetpoint: int16(2050)})
+			c.set(map[datatype.AttributeID]any{tdef.AttrOccupiedHeatingSetpoint: int16(2050)})
 			c.wantActive(nil)
 
 			c.hold(false)
@@ -840,7 +841,7 @@ func TestParityMatterJS_ThermostatSuggestionsTest(t *testing.T) { //nolint:funle
 			c := onlineSuggestions(t)
 			overridden(c)
 			c.hold(true)
-			c.set(map[uint32]any{tdef.AttrOccupiedHeatingSetpoint: int16(2050)})
+			c.set(map[datatype.AttributeID]any{tdef.AttrOccupiedHeatingSetpoint: int16(2050)})
 
 			c.hold(false)
 			c.wantReason(reasonOf(0))
@@ -853,13 +854,13 @@ func TestParityMatterJS_ThermostatSuggestionsTest(t *testing.T) { //nolint:funle
 			// SetAttributes.
 			c := onlineSuggestions(t)
 			c.mustAdd(presetB, nil, 0)
-			c.set(map[uint32]any{tdef.AttrThermostatSuggestionNotFollowingReason: tdef.ThermostatSuggestionNotFollowingReasonOngoingHold})
+			c.set(map[datatype.AttributeID]any{tdef.AttrThermostatSuggestionNotFollowingReason: tdef.ThermostatSuggestionNotFollowingReasonOngoingHold})
 			c.wantReason(reasonOf(ongoingHold))
 
-			c.set(map[uint32]any{tdef.AttrOccupiedHeatingSetpoint: int16(2050)})
+			c.set(map[datatype.AttributeID]any{tdef.AttrOccupiedHeatingSetpoint: int16(2050)})
 			c.wantActive(nil)
 
-			c.set(map[uint32]any{tdef.AttrThermostatSuggestionNotFollowingReason: nil})
+			c.set(map[datatype.AttributeID]any{tdef.AttrThermostatSuggestionNotFollowingReason: nil})
 			c.wantReason(nil)
 			c.wantActive(presetB)
 		})
@@ -886,7 +887,7 @@ func TestParityMatterJS_ThermostatSuggestionsTest(t *testing.T) { //nolint:funle
 
 		// A Go map carries no order, so both orders are one SetAttributes.
 		for _, order := range []string{"hold first", "setpoint first"} {
-			holdOffAndSetpoint := map[uint32]any{
+			holdOffAndSetpoint := map[datatype.AttributeID]any{
 				tdef.AttrTemperatureSetpointHold: uint8(tdef.TemperatureSetpointHoldSetpointHoldOff),
 				tdef.AttrOccupiedHeatingSetpoint: int16(2050),
 			}
@@ -1217,7 +1218,7 @@ func TestParityMatterJS_ThermostatSuggestionsTest(t *testing.T) { //nolint:funle
 			// application's, a change of its own.
 			c := onlineSuggestions(t)
 			c.activate(presetB)
-			c.set(map[uint32]any{tdef.AttrOccupiedHeatingSetpoint: int16(2050)})
+			c.set(map[datatype.AttributeID]any{tdef.AttrOccupiedHeatingSetpoint: int16(2050)})
 			c.wantActive(nil)
 		})
 
@@ -1225,7 +1226,7 @@ func TestParityMatterJS_ThermostatSuggestionsTest(t *testing.T) { //nolint:funle
 			c := onlineSuggestions(t)
 			c.activate(presetB)
 			c.wantHeating(2100)
-			c.set(map[uint32]any{tdef.AttrOccupiedHeatingSetpoint: int16(2050)})
+			c.set(map[datatype.AttributeID]any{tdef.AttrOccupiedHeatingSetpoint: int16(2050)})
 			c.wantActive(nil)
 		})
 
@@ -1233,7 +1234,7 @@ func TestParityMatterJS_ThermostatSuggestionsTest(t *testing.T) { //nolint:funle
 			c := onlineSuggestions(t)
 			c.mustAdd(presetB, nil, 0)
 			c.wantHeating(2100)
-			c.set(map[uint32]any{tdef.AttrMaxHeatSetpointLimit: int16(2050)})
+			c.set(map[datatype.AttributeID]any{tdef.AttrMaxHeatSetpointLimit: int16(2050)})
 			c.wantHeating(2050)
 			c.wantActive(presetB)
 			c.wantReason(nil)
@@ -1243,7 +1244,7 @@ func TestParityMatterJS_ThermostatSuggestionsTest(t *testing.T) { //nolint:funle
 			c := onlineSuggestions(t, func(cfg *thermo.ThermostatConfig) { cfg.InitialHeatingSetpoint = 2100 })
 			now := c.clk.epoch()
 			entry := thermo.Suggestion{UniqueId: 7, PresetHandle: presetB, EffectiveTime: now, ExpirationTime: now + 1800}
-			c.set(map[uint32]any{
+			c.set(map[datatype.AttributeID]any{
 				tdef.AttrMaxHeatSetpointLimit:  int16(2050),
 				tdef.AttrThermostatSuggestions: spec.List[thermo.Suggestion]{entry},
 			})
@@ -1292,13 +1293,13 @@ func TestParityMatterJS_ThermostatSuggestionsTest(t *testing.T) { //nolint:funle
 				}
 				t.Run("keeps the preset on a write of "+inactiveName+" and leaves it on a write of "+activeName, func(t *testing.T) {
 					srv := occupancyOnline(t, occupied)
-					if err := srv.SetAttributes(map[uint32]any{inactive: int16(1900)}); err != nil {
+					if err := srv.SetAttributes(map[datatype.AttributeID]any{inactive: int16(1900)}); err != nil {
 						t.Fatal(err)
 					}
 					if h := srv.ActivePresetHandle(); !bytes.Equal(h, presetA) {
 						t.Errorf("ActivePresetHandle %x after a write of %s, want %x", h, inactiveName, presetA)
 					}
-					if err := srv.SetAttributes(map[uint32]any{active: int16(1900)}); err != nil {
+					if err := srv.SetAttributes(map[datatype.AttributeID]any{active: int16(1900)}); err != nil {
 						t.Fatal(err)
 					}
 					if h := srv.ActivePresetHandle(); h != nil {
@@ -1339,13 +1340,13 @@ func TestParityMatterJS_ThermostatSuggestionsTest(t *testing.T) { //nolint:funle
 				t.Fatalf("%d entries, want 2", n)
 			}
 
-			if _, err := p.atomicRequest(ctx, p.pair, beginWrite, []uint32{presetsAttribute}, timeoutMs(5000)); err != nil {
+			if _, err := p.atomicRequest(ctx, p.pair, beginWrite, []datatype.AttributeID{presetsAttribute}, timeoutMs(5000)); err != nil {
 				t.Fatal(err)
 			}
 			if statuses, err := p.writePresets(ctx, p.pair, suggestionPresets()[1:]); err != nil || statuses.Err() != nil {
 				t.Fatalf("write: %+v, %v", statuses, err)
 			}
-			r, err := p.atomicRequest(ctx, p.pair, commitWrite, []uint32{presetsAttribute}, nil)
+			r, err := p.atomicRequest(ctx, p.pair, commitWrite, []datatype.AttributeID{presetsAttribute}, nil)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -1454,7 +1455,7 @@ type activePresetEvents struct {
 	events []tdef.ActivePresetChangeEvent
 }
 
-func (r *activePresetEvents) MatterEmitEvent(_ uint16, _, event uint32, data any, _ contract.EventPriority) {
+func (r *activePresetEvents) MatterEmitEvent(_ datatype.EndpointNumber, _ datatype.ClusterID, event datatype.EventID, data any, _ contract.EventPriority) {
 	if event != tdef.EventActivePresetChange {
 		return
 	}
@@ -1510,7 +1511,7 @@ func (p *thermostatPair) writeHold(ctx context.Context, t *testing.T, on bool) {
 }
 
 // write writes one attribute from the pair's controller.
-func (p *thermostatPair) write(ctx context.Context, t *testing.T, attr uint32, v spec.Encodable) {
+func (p *thermostatPair) write(ctx context.Context, t *testing.T, attr datatype.AttributeID, v spec.Encodable) {
 	t.Helper()
 	p.writeAll(ctx, t, []interaction.WriteRequest{{Path: p.attrPath(attr), Value: v}})
 }

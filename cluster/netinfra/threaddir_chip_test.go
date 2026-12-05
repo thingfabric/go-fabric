@@ -12,6 +12,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/netinfra"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	tdir "thingfabric.dev/go-fabric/cluster/spec/threadnetworkdirectory"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -73,7 +74,7 @@ func storeDirectly(t *testing.T, s *netinfra.ThreadDirectoryServer, store *netin
 	mustT(t, s.ReloadNetworks(context.Background()))
 }
 
-func invoke(s *netinfra.ThreadDirectoryServer, cmd uint32, req any) (any, im.StatusCode) {
+func invoke(s *netinfra.ThreadDirectoryServer, cmd datatype.CommandID, req any) (any, im.StatusCode) {
 	resp, err := s.MatterInvoke(caseCtx(), cmd, req)
 	return resp, statusOf(err)
 }
@@ -94,13 +95,13 @@ func contains(t *testing.T, store *netinfra.MemoryThreadNetworkStore, extPanID [
 func TestThreadNetworkDirectoryCluster_TestMetadata(t *testing.T) {
 	t.Parallel()
 	s, _ := newDirectory(t, 0)
-	if got, want := clusterAttributes(s), []uint32{tdir.AttrPreferredExtendedPanId, tdir.AttrThreadNetworks, tdir.AttrThreadNetworkTableSize}; !slices.Equal(got, want) {
+	if got, want := clusterAttributes(s), []datatype.AttributeID{tdir.AttrPreferredExtendedPanId, tdir.AttrThreadNetworks, tdir.AttrThreadNetworkTableSize}; !slices.Equal(got, want) {
 		t.Errorf("attributes %v, want %v", got, want)
 	}
-	if got, want := s.MatterAcceptedCommands(), []uint32{tdir.CmdAddNetwork, tdir.CmdRemoveNetwork, tdir.CmdGetOperationalDataset}; !slices.Equal(got, want) {
+	if got, want := s.MatterAcceptedCommands(), []datatype.CommandID{tdir.CmdAddNetwork, tdir.CmdRemoveNetwork, tdir.CmdGetOperationalDataset}; !slices.Equal(got, want) {
 		t.Errorf("AcceptedCommandList %v, want %v", got, want)
 	}
-	if got := s.MatterGeneratedCommands(); !slices.Equal(got, []uint32{tdir.CmdOperationalDatasetResponse}) {
+	if got := s.MatterGeneratedCommands(); !slices.Equal(got, []datatype.CommandID{tdir.CmdOperationalDatasetResponse}) {
 		t.Errorf("GeneratedCommandList %v", got)
 	}
 	if fm, _ := s.MatterRead(0xFFFC); fm != uint32(0) {
@@ -210,7 +211,7 @@ func TestThreadNetworkDirectoryCluster_TestAddNetworkCommand(t *testing.T) {
 	if st := add(dataset1); st != im.StatusSuccess {
 		t.Errorf("valid dataset: %v, want SUCCESS", st)
 	}
-	if !contains(t, store, exPanID1) || !dirty.has(tdir.AttrThreadNetworks) {
+	if !contains(t, store, exPanID1) || !dirty.has(uint32(tdir.AttrThreadNetworks)) {
 		t.Error("the network is not stored or ThreadNetworks not reported")
 	}
 	if st := add(dataset1); st != im.StatusInvalidInState {

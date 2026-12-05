@@ -10,6 +10,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/core"
 	bdbidef "thingfabric.dev/go-fabric/cluster/spec/bridgeddevicebasicinformation"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -26,7 +27,7 @@ func TestBridgedBasicInfoServesNodeLabelAndSerialNumberOnlyWhenStated(t *testing
 		t.Fatal(err)
 	}
 	attrs := b.MatterAttributes()
-	for _, a := range []uint32{bdbidef.AttrSerialNumber, bdbidef.AttrNodeLabel} {
+	for _, a := range []datatype.AttributeID{bdbidef.AttrSerialNumber, bdbidef.AttrNodeLabel} {
 		if slices.Contains(attrs, a) {
 			t.Errorf("attribute 0x%04X listed although the host stated none", a)
 		}

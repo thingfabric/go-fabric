@@ -18,6 +18,7 @@ import (
 
 	"thingfabric.dev/go-fabric/client/handshake"
 	"thingfabric.dev/go-fabric/controller/ca"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/secure/mattercert"
 	"thingfabric.dev/go-fabric/secure/sigma"
 )
@@ -25,13 +26,13 @@ import (
 // FabricConfig configures [NewFabric].
 type FabricConfig struct {
 	// FabricID is the fabric id; required, not 0.
-	FabricID uint64
+	FabricID datatype.FabricID
 	// RootNodeID is our node id on the fabric, the CaseAdminSubject AddNOC
 	// grants Administer to; required, an operational node id.
-	RootNodeID uint64
+	RootNodeID datatype.NodeID
 	// VendorID is the AdminVendorId of AddNOC (the fabric's root vendor);
 	// 0 is the test vendor 0xFFF1, and one above 0xFFF4 is refused.
-	VendorID uint16
+	VendorID datatype.VendorID
 	// IPK is the 16-byte identity protection key (the epoch key AddNOC
 	// carries); nil draws one from Rand.
 	IPK []byte
@@ -39,7 +40,7 @@ type FabricConfig struct {
 	// [MaxLabelLength] bytes, else [ErrLabel].
 	Label string
 	// FabricIndex is our index of the fabric; 0 is 1.
-	FabricIndex uint8
+	FabricIndex datatype.FabricIndex
 	// CATs are the CASE Authenticated Tags of our own NOC.
 	CATs []uint32
 	// Rand is the randomness of our key and the IPK; nil is crypto/rand.
@@ -89,15 +90,15 @@ var ErrFabricMismatch = errors.New("commissioner: stored fabric does not match")
 // [Fabric.CurrentLabel] (review II, R2-P6-conc-1858).
 type Fabric struct {
 	handshake.Fabric
-	FabricID     uint64
-	RootNodeID   uint64
-	RootVendorID uint16
+	FabricID     datatype.FabricID
+	RootNodeID   datatype.NodeID
+	RootVendorID datatype.VendorID
 	IPK          []byte
 	// Label is the fabric label the fabric was built with; read the
 	// current one with [Fabric.CurrentLabel] once [Fabric.SetLabel] may
 	// run.
 	Label       string
-	FabricIndex uint8
+	FabricIndex datatype.FabricIndex
 	// CA is the authority that issues the fabric's NOCs.
 	CA *ca.CA
 
@@ -551,7 +552,7 @@ func buildFabric(c *ca.CA, cfg FabricConfig, ipk []byte, key *ecdsa.PrivateKey, 
 
 // AddressOf is the peer address of nodeID on the fabric — matter.js
 // Fabric.addressOf (Fabric.ts:505-507).
-func (f *Fabric) AddressOf(nodeID uint64) handshake.PeerAddress {
+func (f *Fabric) AddressOf(nodeID datatype.NodeID) handshake.PeerAddress {
 	return handshake.PeerAddress{FabricIndex: f.FabricIndex, NodeID: nodeID}
 }
 
@@ -568,18 +569,20 @@ func (f *Fabric) Lookup(a handshake.PeerAddress) (handshake.Fabric, bool) {
 const (
 	// defaultAdminVendorID is matter.js DEFAULT_ADMIN_VENDOR_ID
 	// (FabricAuthority.ts:47), the test vendor.
-	defaultAdminVendorID uint16 = 0xFFF1
+	defaultAdminVendorID datatype.VendorID = 0xFFF1
 	// maxOperationalVendorID is the upper bound of matter.js's VendorId
 	// constructor (packages/types/src/datatype/VendorId.ts:22). Its
 	// isOperational applies the bound (VendorId.ts:44).
-	maxOperationalVendorID uint16 = 0xFFF4
+	maxOperationalVendorID datatype.VendorID = 0xFFF4
 )
 
 // Operational node id range — matter.js packages/types/src/datatype/
 // NodeId.ts:27-28 (OPERATIONAL_NODE_MIN, OPERATIONAL_NODE_MAX) at db91886c.
 const (
-	operationalNodeMin uint64 = 0x0000_0000_0000_0001
-	operationalNodeMax uint64 = 0xFFFF_FFEF_FFFF_FFFF
+	operationalNodeMin datatype.NodeID = 0x0000_0000_0000_0001
+	operationalNodeMax datatype.NodeID = 0xFFFF_FFEF_FFFF_FFFF
 )
 
-func isOperationalNodeID(id uint64) bool { return id >= operationalNodeMin && id <= operationalNodeMax }
+func isOperationalNodeID(id datatype.NodeID) bool {
+	return id >= operationalNodeMin && id <= operationalNodeMax
+}

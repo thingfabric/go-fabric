@@ -15,6 +15,7 @@ import (
 	wpdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportprovider"
 	"thingfabric.dev/go-fabric/controller"
 	"thingfabric.dev/go-fabric/controller/client"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // matterEpoch is the Matter epoch, 2000-01-01T00:00:00Z (Matter §7.19.2).
@@ -162,8 +163,8 @@ const (
 // owner and its key ("" for a session without an owner, which every
 // owner hears of).
 type SessionEnd struct {
-	NodeID      uint64
-	Endpoint    uint16
+	NodeID      datatype.NodeID
+	Endpoint    datatype.EndpointNumber
 	SessionID   uint16
 	Cause       EndCause
 	Reason      *uint8
@@ -198,8 +199,8 @@ type Service struct {
 	// PeerNodeID a camera stores for this controller; reported applies one
 	// report of an endpoint to the registry.
 	image       imageReader
-	localNodeID func() uint64
-	reported    func(nodeID uint64, endpointID uint16, present map[uint16]bool, restarted bool)
+	localNodeID func() datatype.NodeID
+	reported    func(nodeID datatype.NodeID, endpointID datatype.EndpointNumber, present map[uint16]bool, restarted bool)
 
 	mu       sync.Mutex
 	closed   bool
@@ -250,7 +251,7 @@ func New(ctx context.Context, ctrl *controller.Controller, cfg Config) (*Service
 	s.io = &clientIO{ctrl: ctrl, svc: s, syncTime: cfg.SyncTime, clk: ctrl.Clock(), log: log}
 	s.m = newManager(s.io, ctrl.Clock(), log)
 	s.image = s.io
-	s.localNodeID = func() uint64 { return ctrl.Fabric().RootNodeID }
+	s.localNodeID = func() datatype.NodeID { return ctrl.Fabric().RootNodeID }
 	s.reported = s.reconcile
 	s.w = newSessionWatch(life, serviceWatch{s}, ctrl.Clock(), log)
 	s.ps = &providerSessions{nodes: clientProviderNodes{s.io}, requestor: requestor{ctrl.CameraRequestor()}, fabricIndex: ctrl.Fabric().FabricIndex, watch: s.w, log: log, cleanup: s.m.cleanupContext, offers: map[providerKey]*sentOffer{}}
@@ -389,7 +390,7 @@ func (s *Service) isClosed() bool {
 }
 
 // targetOf is the camera endpoint a node and endpoint name.
-func targetOf(node *client.Node, endpoint uint16) (target, error) {
+func targetOf(node *client.Node, endpoint datatype.EndpointNumber) (target, error) {
 	if node == nil {
 		return target{}, invalidArguments("no node")
 	}
@@ -407,7 +408,7 @@ func targetOf(node *client.Node, endpoint uint16) (target, error) {
 // Close it is [ErrClosed] (review II, R2-P6-api-2207). Mirrors
 // matterjs-server packages/ws-controller/src/camera/CameraStreamManager.ts:969-1034
 // at 0bd06f2.
-func (s *Service) Capabilities(ctx context.Context, node *client.Node, endpoint uint16) (*Capabilities, error) {
+func (s *Service) Capabilities(ctx context.Context, node *client.Node, endpoint datatype.EndpointNumber) (*Capabilities, error) {
 	if s.isClosed() {
 		return nil, ErrClosed
 	}
@@ -424,7 +425,7 @@ func (s *Service) Capabilities(ctx context.Context, node *client.Node, endpoint 
 // II, R2-P6-api-2207). Mirrors matterjs-server
 // packages/ws-controller/src/camera/CameraStreamManager.ts:2702-2736 at
 // 0bd06f2.
-func (s *Service) ReleaseStream(ctx context.Context, node *client.Node, endpoint uint16, kind StreamKind, id uint16) error {
+func (s *Service) ReleaseStream(ctx context.Context, node *client.Node, endpoint datatype.EndpointNumber, kind StreamKind, id uint16) error {
 	if s.isClosed() {
 		return ErrClosed
 	}
@@ -448,7 +449,7 @@ func (s *Service) ReleaseStream(ctx context.Context, node *client.Node, endpoint
 // nothing (review II, R2-P1-cam-b-04). Mirrors matterjs-server
 // packages/ws-controller/src/camera/CameraStreamManager.ts:2243-2269 at
 // 0bd06f2.
-func (s *Service) StopSession(ctx context.Context, node *client.Node, endpoint, id uint16, requestedBy string) (bool, error) {
+func (s *Service) StopSession(ctx context.Context, node *client.Node, endpoint datatype.EndpointNumber, id uint16, requestedBy string) (bool, error) {
 	if s.isClosed() {
 		return false, ErrClosed
 	}
@@ -467,7 +468,7 @@ func (s *Service) StopSession(ctx context.Context, node *client.Node, endpoint, 
 // R2-P6-api-2207). Mirrors matterjs-server
 // packages/ws-controller/src/camera/CameraStreamManager.ts:2213-2230 at
 // 0bd06f2.
-func (s *Service) StopByKey(ctx context.Context, node *client.Node, endpoint uint16, owner, key string) (bool, error) {
+func (s *Service) StopByKey(ctx context.Context, node *client.Node, endpoint datatype.EndpointNumber, owner, key string) (bool, error) {
 	if s.isClosed() {
 		return false, ErrClosed
 	}
@@ -577,7 +578,7 @@ func (s *Service) signalsOverflowed(sess *Session, t target, id uint16) {
 	life := sess.life
 	s.ending.Add(1)
 	s.mu.Unlock()
-	s.log.Warn("camera.session.signals_overflow", slog.Uint64("node_id", t.nodeID), slog.Int("endpoint", int(t.endpointID)), slog.Int("webrtc_session_id", int(id)), slog.Int("max", signalMailboxLimit), slog.Int("max_bytes", signalMailboxBytes))
+	s.log.Warn("camera.session.signals_overflow", slog.Uint64("node_id", uint64(t.nodeID)), slog.Int("endpoint", int(t.endpointID)), slog.Int("webrtc_session_id", int(id)), slog.Int("max", signalMailboxLimit), slog.Int("max_bytes", signalMailboxBytes))
 	go func() {
 		defer s.ending.Done()
 		end := sessionEnd{cause: endSignalOverflow}
@@ -587,7 +588,7 @@ func (s *Service) signalsOverflowed(sess *Session, t target, id uint16) {
 		if !named || err == nil {
 			return
 		}
-		s.log.Warn("camera.session.overflow_end_failed", slog.Uint64("node_id", t.nodeID), slog.Int("webrtc_session_id", int(id)), slog.Any("err", err))
+		s.log.Warn("camera.session.overflow_end_failed", slog.Uint64("node_id", uint64(t.nodeID)), slog.Int("webrtc_session_id", int(id)), slog.Any("err", err))
 		// The sweep is pointed at the id while it still names the
 		// session; a newer session under the id keeps its entry.
 		still := s.m.sessions.names(life, t.nodeID, t.endpointID, id)
@@ -603,7 +604,7 @@ func (s *Service) signalsOverflowed(sess *Session, t target, id uint16) {
 
 // nodeRemoved forgets a node that left the fabric: its sessions, provider
 // records, leases and last reports.
-func (s *Service) nodeRemoved(nodeID uint64) {
+func (s *Service) nodeRemoved(nodeID datatype.NodeID) {
 	s.ps.nodeRemoved(nodeID)
 	s.m.sessions.forgetNode(nodeID)
 	s.m.forgetNode(nodeID)
@@ -619,8 +620,8 @@ func (s *Service) nodeRemoved(nodeID uint64) {
 // imageReader reads the cameras' WebRtcTransportProvider state from the
 // controller's image.
 type imageReader interface {
-	providerEndpoints(nodeID uint64) []uint16
-	currentSessions(nodeID uint64, endpointID uint16) ([]sessionPeer, bool)
+	providerEndpoints(nodeID datatype.NodeID) []datatype.EndpointNumber
+	currentSessions(nodeID datatype.NodeID, endpointID datatype.EndpointNumber) ([]sessionPeer, bool)
 }
 
 // serviceWatch is the watch's view of the service. Mirrors
@@ -628,20 +629,20 @@ type imageReader interface {
 // at 0bd06f2.
 type serviceWatch struct{ s *Service }
 
-func (w serviceWatch) localNodeID() uint64 { return w.s.localNodeID() }
+func (w serviceWatch) localNodeID() datatype.NodeID { return w.s.localNodeID() }
 
-func (w serviceWatch) providerEndpoints(nodeID uint64) []uint16 {
+func (w serviceWatch) providerEndpoints(nodeID datatype.NodeID) []datatype.EndpointNumber {
 	return w.s.image.providerEndpoints(nodeID)
 }
 
-func (w serviceWatch) currentSessions(nodeID uint64, endpointID uint16) ([]sessionPeer, bool) {
+func (w serviceWatch) currentSessions(nodeID datatype.NodeID, endpointID datatype.EndpointNumber) ([]sessionPeer, bool) {
 	return w.s.image.currentSessions(nodeID, endpointID)
 }
 
 // requestorSessionIDs are the ids the requestor holds for the endpoint on
 // this fabric: a session it holds for another endpoint or fabric is a
 // leftover here.
-func (w serviceWatch) requestorSessionIDs(nodeID uint64, endpointID uint16) map[uint16]bool {
+func (w serviceWatch) requestorSessionIDs(nodeID datatype.NodeID, endpointID datatype.EndpointNumber) map[uint16]bool {
 	return w.s.ps.requestorSessionIDs(nodeID, endpointID)
 }
 
@@ -649,12 +650,12 @@ func (w serviceWatch) requestorSessionIDs(nodeID uint64, endpointID uint16) map[
 // controller lost its record". Mirrors matterjs-server
 // packages/ws-controller/src/controller/WebRtcProviderSessions.ts:107-113
 // at 0bd06f2.
-func (w serviceWatch) endSession(ctx context.Context, nodeID uint64, endpointID, id uint16) error {
+func (w serviceWatch) endSession(ctx context.Context, nodeID datatype.NodeID, endpointID datatype.EndpointNumber, id uint16) error {
 	_, err := w.s.ps.nodes.invokeProvider(ctx, target{nodeID, endpointID}, callEndSession, wpdef.EndSessionRequest{WebRtcSessionId: id, Reason: endReasonUnknown})
 	return err
 }
 
-func (w serviceWatch) reported(nodeID uint64, endpointID uint16, present map[uint16]bool, restarted bool) {
+func (w serviceWatch) reported(nodeID datatype.NodeID, endpointID datatype.EndpointNumber, present map[uint16]bool, restarted bool) {
 	w.s.reported(nodeID, endpointID, present, restarted)
 }
 
@@ -665,7 +666,7 @@ func (w serviceWatch) reported(nodeID uint64, endpointID uint16, present map[uin
 // 0bd06f2. The same report then applies to the raw route's requestor
 // entries (providerSessions.reconcileUntracked; review II,
 // R2-P6-store-2203).
-func (s *Service) reconcile(nodeID uint64, endpointID uint16, present map[uint16]bool, restarted bool) {
+func (s *Service) reconcile(nodeID datatype.NodeID, endpointID datatype.EndpointNumber, present map[uint16]bool, restarted bool) {
 	cause := endCameraDropped
 	if restarted {
 		cause = endCameraRestarted
@@ -678,7 +679,7 @@ func (s *Service) reconcile(nodeID uint64, endpointID uint16, present map[uint16
 // endpoint whose CurrentSessions differs from the last batch's is a
 // change (the first seen is the baseline, as matter.js's first value is
 // no change event), then the watch reports and sweeps.
-func (s *Service) reportCompleted(nodeID uint64) {
+func (s *Service) reportCompleted(nodeID datatype.NodeID) {
 	for _, ep := range s.image.providerEndpoints(nodeID) {
 		now, ok := s.image.currentSessions(nodeID, ep)
 		if !ok {

@@ -12,6 +12,7 @@ import (
 	matteralarm "thingfabric.dev/go-fabric/cluster/alarm"
 	fandef "thingfabric.dev/go-fabric/cluster/spec/fancontrol"
 	clusterwire "thingfabric.dev/go-fabric/cluster/wire"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // application-wire-fixtures.json holds matter.js's own encodings of the
@@ -26,7 +27,7 @@ var applicationWireFixturesJSON []byte
 type applicationWireFixture struct {
 	Label    string                   `json:"label"`
 	Kind     string                   `json:"kind"`
-	Cluster  uint32                   `json:"cluster"`
+	Cluster  datatype.ClusterID       `json:"cluster"`
 	Element  string                   `json:"element"`
 	Fixture  applicationFixtureFields `json:"fixture"`
 	BytesHex string                   `json:"bytesHex"`
@@ -99,7 +100,7 @@ func TestApplicationPayloadsMatchMatterJS(t *testing.T) {
 }
 
 // switchClusterID is Switch (switch.element.ts).
-const switchClusterID uint32 = 0x003B
+const switchClusterID datatype.ClusterID = 0x003B
 
 // switchEventPayload is the payload GenericSwitch's Fire* method for the
 // named event emits.

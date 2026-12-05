@@ -33,6 +33,7 @@ import (
 	"thingfabric.dev/go-fabric/client/interaction"
 	basicinfo "thingfabric.dev/go-fabric/cluster/spec/basicinformation"
 	gencomm "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/im"
@@ -140,8 +141,8 @@ func TestAttributeReadResponseParity(t *testing.T) {
 			t.Fatal(err)
 		}
 		got := countAttrs(r)
-		if len(got) != 1 || len(got[0]) != 1 || got[0][basicinfo.ClusterID] != rootFullClusterList[basicinfo.ClusterID]+goRootExtra {
-			t.Fatalf("counts %v, want {0: {40: %d}}", got, rootFullClusterList[basicinfo.ClusterID]+goRootExtra)
+		if len(got) != 1 || len(got[0]) != 1 || got[0][uint32(basicinfo.ClusterID)] != rootFullClusterList[uint32(basicinfo.ClusterID)]+goRootExtra {
+			t.Fatalf("counts %v, want {0: {40: %d}}", got, rootFullClusterList[uint32(basicinfo.ClusterID)]+goRootExtra)
 		}
 		if _, ok := r.Value(0, basicinfo.ClusterID, basicinfo.AttrSerialNumber); !ok {
 			t.Fatal("no SerialNumber — the one attribute the Go root adds")
@@ -178,8 +179,8 @@ func TestAttributeReadResponseParity(t *testing.T) {
 		assertRootCounts(t, with)
 		got := countAttrs(with)
 		for c, want := range lightClusterCounts {
-			if got[ep][c] != want {
-				t.Errorf("light endpoint %d cluster %d: %d attributes, want %d", ep, c, got[ep][c], want)
+			if got[uint16(ep)][c] != want {
+				t.Errorf("light endpoint %d cluster %d: %d attributes, want %d", ep, c, got[uint16(ep)][c], want)
 			}
 		}
 		if len(got) != len(before)+1 {
@@ -190,7 +191,7 @@ func TestAttributeReadResponseParity(t *testing.T) {
 		}
 		after := readAll(t, m)
 		assertRootCounts(t, after)
-		if got := countAttrs(after); len(got) != len(before) || got[ep] != nil {
+		if got := countAttrs(after); len(got) != len(before) || got[uint16(ep)] != nil {
 			t.Fatalf("endpoints after the remove %v", got)
 		}
 	})
@@ -273,7 +274,7 @@ func assertRootCounts(t *testing.T, r *interaction.Report) {
 	t.Helper()
 	got := countAttrs(r)[0]
 	for c, want := range rootFullClusterList {
-		if c == basicinfo.ClusterID {
+		if datatype.ClusterID(c) == basicinfo.ClusterID {
 			want += goRootExtra
 		}
 		if got[c] != want {
@@ -281,7 +282,7 @@ func assertRootCounts(t *testing.T, r *interaction.Report) {
 		}
 	}
 	for c, n := range got {
-		if l, ok := listLen(r, 0, c, 0xFFFB); !ok || l != n {
+		if l, ok := listLen(r, 0, datatype.ClusterID(c), 0xFFFB); !ok || l != n {
 			t.Errorf("root cluster %d: %d attributes, AttributeList %d", c, n, l)
 		}
 	}

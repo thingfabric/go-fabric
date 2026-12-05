@@ -19,6 +19,7 @@ import (
 	"strconv"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/store"
 )
 
@@ -26,22 +27,22 @@ import (
 var cryptoFixturesJSON []byte
 
 type cryptoFixture struct {
-	Label              string `json:"label"`
-	FabricID           string `json:"fabricId"`
-	CompressedFabricID string `json:"compressedFabricId"`
-	SourceNodeID       string `json:"sourceNodeId"`
-	KeySetID           uint16 `json:"keySetId"`
-	EpochKey           string `json:"epochKey"`
-	GroupID            uint16 `json:"groupId"`
-	Counter            uint32 `json:"counter"`
-	ExchangeID         uint16 `json:"exchangeId"`
-	Privacy            bool   `json:"privacy"`
-	OperationalKey     string `json:"operationalKey"`
-	GroupSessionID     uint16 `json:"groupSessionId"`
-	PrivacyKey         string `json:"privacyKey"`
-	MulticastAddress   string `json:"multicastAddress"`
-	Plaintext          string `json:"plaintext"`
-	Datagram           string `json:"datagram"`
+	Label              string           `json:"label"`
+	FabricID           string           `json:"fabricId"`
+	CompressedFabricID string           `json:"compressedFabricId"`
+	SourceNodeID       string           `json:"sourceNodeId"`
+	KeySetID           uint16           `json:"keySetId"`
+	EpochKey           string           `json:"epochKey"`
+	GroupID            datatype.GroupID `json:"groupId"`
+	Counter            uint32           `json:"counter"`
+	ExchangeID         uint16           `json:"exchangeId"`
+	Privacy            bool             `json:"privacy"`
+	OperationalKey     string           `json:"operationalKey"`
+	GroupSessionID     uint16           `json:"groupSessionId"`
+	PrivacyKey         string           `json:"privacyKey"`
+	MulticastAddress   string           `json:"multicastAddress"`
+	Plaintext          string           `json:"plaintext"`
+	Datagram           string           `json:"datagram"`
 }
 
 func mustHex(t *testing.T, s string) []byte {
@@ -92,15 +93,15 @@ func TestGroupCryptoMatchesMatterJS(t *testing.T) {
 				t.Fatalf("privacy key %x (%v), matter.js %s", pk, err, f.PrivacyKey)
 			}
 			fabricID := mustUint(t, f.FabricID)
-			if got := MulticastAddress(fabricID, f.GroupID).String(); got != f.MulticastAddress {
+			if got := MulticastAddress(datatype.FabricID(fabricID), f.GroupID).String(); got != f.MulticastAddress {
 				t.Fatalf("multicast address %s, matter.js %s", got, f.MulticastAddress)
 			}
 
 			st := newMemStore()
-			st.addFabric(3, fabricID, compressed)
+			st.addFabric(3, datatype.FabricID(fabricID), compressed)
 			st.putKeySet(3, store.GroupKeySet{GroupKeySetID: f.KeySetID, EpochKey0: mustHex(t, f.EpochKey), EpochStart0: 1})
-			st.mapGroup(3, f.GroupID, f.KeySetID)
-			_ = st.UpsertGroupTableEntry(context.Background(), store.GroupTableEntry{FabricIndex: 3, GroupID: f.GroupID, Endpoints: []uint16{2, 7}})
+			st.mapGroup(3, uint16(f.GroupID), f.KeySetID)
+			_ = st.UpsertGroupTableEntry(context.Background(), store.GroupTableEntry{FabricIndex: 3, GroupID: f.GroupID, Endpoints: []datatype.EndpointNumber{2, 7}})
 			m, err := NewManager(st, nil)
 			if err != nil {
 				t.Fatal(err)
@@ -113,7 +114,7 @@ func TestGroupCryptoMatchesMatterJS(t *testing.T) {
 			if got := hex.EncodeToString(msg.Payload); got != f.Plaintext {
 				t.Fatalf("plaintext %s, matter.js %s", got, f.Plaintext)
 			}
-			if msg.GroupID != f.GroupID || msg.SourceNodeID != mustUint(t, f.SourceNodeID) || msg.Header.MessageCounter != f.Counter ||
+			if msg.GroupID != f.GroupID || msg.SourceNodeID != datatype.NodeID(mustUint(t, f.SourceNodeID)) || msg.Header.MessageCounter != f.Counter ||
 				msg.FabricIndex != 3 || msg.KeySetID != f.KeySetID || !msg.HasValidMapping || msg.Duplicate {
 				t.Fatalf("decoded %+v", msg)
 			}

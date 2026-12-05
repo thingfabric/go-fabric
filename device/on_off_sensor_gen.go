@@ -8,13 +8,14 @@ package device
 import (
 	bindingdef "thingfabric.dev/go-fabric/cluster/spec/binding"
 	identifydef "thingfabric.dev/go-fabric/cluster/spec/identify"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
 
 // OnOffSensor device type identity: 0x0850, revision 4.
 const (
-	OnOffSensorID       schema.DeviceTypeID = 0x0850
-	OnOffSensorRevision uint16              = 4
+	OnOffSensorID       datatype.DeviceTypeID = 0x0850
+	OnOffSensorRevision uint16                = 4
 )
 
 // OnOffSensorType returns the OnOffSensor device type, matter.js's packages/node/src/devices/on-off-sensor.ts;

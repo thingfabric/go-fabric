@@ -9,6 +9,7 @@ import (
 	"sync"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/datatype"
 
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/valueenc"
@@ -57,7 +58,7 @@ func SplitHandForm(fields any) (judged, served any) {
 // at b25ed960 (completeResponse in invokeCommand, the same function that
 // holds the request, :671-705; the response validated as `data ?? {}`,
 // :624-625; a failure a FailureError).
-func CheckResponse(ctx context.Context, def *spec.Cluster, features, cmdID uint32, request, response any, peers Siblings) error {
+func CheckResponse(ctx context.Context, def *spec.Cluster, features uint32, cmdID datatype.CommandID, request, response any, peers Siblings) error {
 	return CheckResponseAsWritten(ctx, def, features, cmdID, request, response, peers, nil)
 }
 
@@ -73,7 +74,7 @@ func CheckResponse(ctx context.Context, def *spec.Cluster, features, cmdID uint3
 // A nil write is [CheckResponse]: a hand-written form is not judged.
 // The endpoint dispatcher passes the bridge's response writer
 // (TopologyDispatcher.SetResponseWriter).
-func CheckResponseAsWritten(_ context.Context, def *spec.Cluster, features, cmdID uint32, request, response any, peers Siblings, write im.CommandFieldsWriter) error {
+func CheckResponseAsWritten(_ context.Context, def *spec.Cluster, features uint32, cmdID datatype.CommandID, request, response any, peers Siblings, write im.CommandFieldsWriter) error {
 	if def == nil {
 		return nil
 	}

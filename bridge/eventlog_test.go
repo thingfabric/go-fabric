@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -46,9 +47,9 @@ func TestBridge_EmitEvent_AppendsToLog(t *testing.T) {
 	}
 	// Verify each record's content.
 	want := []struct {
-		endpoint uint16
-		cluster  uint32
-		event    uint32
+		endpoint datatype.EndpointNumber
+		cluster  datatype.ClusterID
+		event    datatype.EventID
 		payload  any
 	}{
 		{0, 0x0028, 0x00, "startup-payload"},
@@ -92,7 +93,7 @@ func TestBridge_EmitEvent_EventLogNumberConsistency(t *testing.T) {
 	}
 
 	for i := range 5 {
-		b.EmitEvent(0, 0x0028, uint32(i), nil, contract.EventPriorityCritical) //nolint:gosec // G115: i is range 0..4, fits uint32
+		b.EmitEvent(0, 0x0028, datatype.EventID(i), nil, contract.EventPriorityCritical) //nolint:gosec // G115: i is range 0..4, fits uint32
 	}
 
 	records := b.EventLog().Query(0xFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0)
@@ -102,7 +103,7 @@ func TestBridge_EmitEvent_EventLogNumberConsistency(t *testing.T) {
 	// Numbers must be 1..5.
 	for i, r := range records {
 		want := uint64(i + 1)
-		if r.Number != want {
+		if r.Number != datatype.EventNumber(want) {
 			t.Errorf("records[%d].Number=%d, want %d", i, r.Number, want)
 		}
 	}

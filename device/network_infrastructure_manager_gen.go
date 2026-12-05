@@ -10,13 +10,14 @@ import (
 	threadnetworkdiagnosticsdef "thingfabric.dev/go-fabric/cluster/spec/threadnetworkdiagnostics"
 	threadnetworkdirectorydef "thingfabric.dev/go-fabric/cluster/spec/threadnetworkdirectory"
 	wifinetworkmanagementdef "thingfabric.dev/go-fabric/cluster/spec/wifinetworkmanagement"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
 
 // NetworkInfrastructureManager device type identity: 0x0090, revision 2.
 const (
-	NetworkInfrastructureManagerID       schema.DeviceTypeID = 0x0090
-	NetworkInfrastructureManagerRevision uint16              = 2
+	NetworkInfrastructureManagerID       datatype.DeviceTypeID = 0x0090
+	NetworkInfrastructureManagerRevision uint16                = 2
 )
 
 // NetworkInfrastructureManagerType returns the NetworkInfrastructureManager device type, matter.js's packages/node/src/devices/network-infrastructure-manager.ts;

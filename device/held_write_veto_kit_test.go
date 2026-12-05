@@ -13,6 +13,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
 )
 
@@ -73,7 +74,7 @@ func TestHeldValueWriteReachesNoVetoInTheKit(t *testing.T) {
 					continue
 				}
 				calls := 0
-				setter.SetBeforeWrite(func(context.Context, uint32, any) error { calls++; return errors.New("veto") })
+				setter.SetBeforeWrite(func(context.Context, datatype.AttributeID, any) error { calls++; return errors.New("veto") })
 				_ = srv.MatterWrite(context.Background(), id, w)
 				setter.SetBeforeWrite(nil)
 				checked++

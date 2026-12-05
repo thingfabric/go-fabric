@@ -18,6 +18,7 @@ import (
 	diaglogsdef "thingfabric.dev/go-fabric/cluster/spec/diagnosticlogs"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -210,7 +211,7 @@ func (r RetrieveLogsResponse) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 
 // ResponseCommand implements spec.ResponsePayload: RetrieveLogsResponse
 // (0x01).
-func (RetrieveLogsResponse) ResponseCommand() (clusterID, commandID uint32) {
+func (RetrieveLogsResponse) ResponseCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
 	return diaglogsClusterID, diaglogsCmdRetrieveLogsResponse
 }
 
@@ -385,11 +386,11 @@ var (
 )
 
 // MatterClusterID implements [contract.ClusterServer].
-func (d *DiagnosticLogs) MatterClusterID() uint32 { return diaglogsClusterID }
+func (d *DiagnosticLogs) MatterClusterID() datatype.ClusterID { return diaglogsClusterID }
 
 // MatterRead implements [contract.ClusterServer]. The cluster
 // has no readable attributes other than the global ones (DLC:166-179).
-func (d *DiagnosticLogs) MatterRead(attrID uint32) (any, bool) {
+func (d *DiagnosticLogs) MatterRead(attrID datatype.AttributeID) (any, bool) {
 	switch attrID {
 	case cluster.AttrGlobalFeatureMap, cluster.AttrGlobalClusterRevision:
 		return diaglogsInst.ReadGlobal(attrID)
@@ -398,14 +399,14 @@ func (d *DiagnosticLogs) MatterRead(attrID uint32) (any, bool) {
 }
 
 // MatterWrite always rejects — DiagnosticLogs has no writable attributes.
-func (d *DiagnosticLogs) MatterWrite(_ context.Context, attrID uint32, value any) error {
+func (d *DiagnosticLogs) MatterWrite(_ context.Context, attrID datatype.AttributeID, value any) error {
 	_, err := diaglogsInst.ValidateWrite(attrID, value, nil)
 	return refusedWrite{sentinel: fmt.Errorf("core: DiagnosticLogs is read-only (got attr 0x%04X)", attrID), status: err}
 }
 
 // MatterWriteChanged implements [contract.ChangeReportingWriter]: the
 // server stores no written value, so no write changes it.
-func (d *DiagnosticLogs) MatterWriteChanged(ctx context.Context, attrID uint32, value any) (bool, error) {
+func (d *DiagnosticLogs) MatterWriteChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
 	return false, d.MatterWrite(ctx, attrID, value)
 }
 
@@ -426,7 +427,7 @@ func (e diagLogsError) MatterStatusCode() im.StatusCode { return e.code }
 // protocol outside its enum is InvalidCommand (:194-197), the response
 // payload protocol answers in the response (:199-203), BDX starts a
 // transfer (:205).
-func (d *DiagnosticLogs) MatterInvoke(ctx context.Context, cmdID uint32, fields any) (any, error) {
+func (d *DiagnosticLogs) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, fields any) (any, error) {
 	if cmdID != diaglogsCmdRetrieveLogsRequest {
 		return nil, im.UnsupportedCommandf("core: DiagnosticLogs command 0x%02X not supported", cmdID)
 	}
@@ -698,23 +699,23 @@ func decodeRetrieveLogsRequest(fields any) diaglogsdef.RetrieveLogsRequestReques
 // Lists the command IDs the server handles via MatterInvoke.
 // Mirrors matter.js packages/model/src/standard/elements/
 // diagnostic-logs.element.ts accepted commands.
-func (d *DiagnosticLogs) MatterAcceptedCommands() []uint32 {
+func (d *DiagnosticLogs) MatterAcceptedCommands() []datatype.CommandID {
 	return diaglogsInst.MatterAcceptedCommands()
 }
 
 // MatterGeneratedCommands implements [contract.ClusterCommandLister]:
 // RetrieveLogsResponse.
-func (d *DiagnosticLogs) MatterGeneratedCommands() []uint32 {
+func (d *DiagnosticLogs) MatterGeneratedCommands() []datatype.CommandID {
 	return diaglogsInst.MatterGeneratedCommands()
 }
 
 // MatterReportable returns no attributes — nothing on this cluster
 // changes outside command flow.
-func (d *DiagnosticLogs) MatterReportable() []uint32 { return nil }
+func (d *DiagnosticLogs) MatterReportable() []datatype.AttributeID { return nil }
 
 // MatterAttributes lists every DiagnosticLogs (0x0032) attribute the
 // server implements via MatterRead. The cluster exposes no attributes
 // beyond the globals (FeatureMap + ClusterRevision); Apple Home's HAP
 // service rebuild is satisfied by an empty list here since globals are
 // always injected by the dispatcher.
-func (d *DiagnosticLogs) MatterAttributes() []uint32 { return nil }
+func (d *DiagnosticLogs) MatterAttributes() []datatype.AttributeID { return nil }

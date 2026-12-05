@@ -23,6 +23,7 @@ import (
 	"thingfabric.dev/go-fabric/controller/ca"
 	"thingfabric.dev/go-fabric/controller/client"
 	"thingfabric.dev/go-fabric/controller/commissioner"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/tlv"
@@ -34,12 +35,12 @@ import (
 // a node restored with that peer address talks over it.
 
 const (
-	opCreds        uint32 = 0x003E
-	opCredsFabrics uint32 = 0x0001
-	opCredsCurrent uint32 = 0x0005
-	cmdNOCResponse uint32 = 0x08
-	cmdUpdateLabel uint32 = 0x09
-	cmdRemove      uint32 = 0x0A
+	opCreds        datatype.ClusterID   = 0x003E
+	opCredsFabrics datatype.AttributeID = 0x0001
+	opCredsCurrent datatype.AttributeID = 0x0005
+	cmdNOCResponse datatype.CommandID   = 0x08
+	cmdUpdateLabel uint32               = 0x09
+	cmdRemove      uint32               = 0x0A
 )
 
 var scriptedAddr = handshake.PeerAddress{FabricIndex: 1, NodeID: 0x2222}
@@ -72,9 +73,9 @@ func (h *regHooks) hooksFor(id string) client.Hooks {
 			h.decommissioned = append(h.decommissioned, id)
 			h.mu.Unlock()
 		},
-		Event: func(_ uint16, _, event uint32, e interaction.EventData, _ any) {
+		Event: func(_ datatype.EndpointNumber, _ datatype.ClusterID, event datatype.EventID, e interaction.EventData, _ any) {
 			h.mu.Lock()
-			h.events = append(h.events, event)
+			h.events = append(h.events, uint32(event))
 			h.data = append(h.data, e)
 			h.mu.Unlock()
 		},
@@ -145,7 +146,7 @@ func seedCommissioned(fabricIndexOnPeer uint8) func(st *client.MemoryStore) {
 	return func(st *client.MemoryStore) {
 		a := scriptedAddr
 		_ = client.SaveRecord(st, "peer1", client.Record{
-			PeerAddress: &a, FabricIndexOnPeer: fabricIndexOnPeer,
+			PeerAddress: &a, FabricIndexOnPeer: datatype.FabricIndex(fabricIndexOnPeer),
 			Addresses:    []client.NetworkAddress{{IP: netip.MustParseAddr("fd00::1"), Port: 5540}},
 			DiscoveredAt: time.UnixMilli(1_800_000_000_000),
 		})
@@ -157,13 +158,13 @@ func uintNode(v uint64) func(e *tlv.Encoder, tag tlv.Tag) {
 }
 
 // fabricsNode is an OperationalCredentials Fabrics list of one entry.
-func fabricsNode(root []byte, fabricID uint64, label string, index uint8) func(e *tlv.Encoder, tag tlv.Tag) {
+func fabricsNode(root []byte, fabricID datatype.FabricID, label string, index uint8) func(e *tlv.Encoder, tag tlv.Tag) {
 	return func(e *tlv.Encoder, tag tlv.Tag) {
 		e.StartArray(tag)
 		e.StartStruct(tlv.AnonymousTag())
 		e.PutOctets(tlv.ContextTag(1), root)
 		e.PutUint(tlv.ContextTag(2), 0xFFF1)
-		e.PutUint(tlv.ContextTag(3), fabricID)
+		e.PutUint(tlv.ContextTag(3), uint64(fabricID))
 		e.PutUint(tlv.ContextTag(4), 0x2222)
 		e.PutUTF8(tlv.ContextTag(5), label)
 		e.PutUint(tlv.ContextTag(0xFE), uint64(index))
@@ -243,7 +244,7 @@ func invokeOf(t *testing.T, m msg) (uint32, spec.Node) {
 		t.Fatalf("invoke %+v", req)
 	}
 	fields, _ := req.Invokes[0].Fields.(spec.Node)
-	return req.Invokes[0].Path.Command, fields
+	return uint32(req.Invokes[0].Path.Command), fields
 }
 
 // answerCurrentFabricIndex answers the decommission's read of
@@ -272,10 +273,10 @@ func hasUintField(fields spec.Node, tag uint8, want uint64) bool {
 	return ok && el.Uint == want
 }
 
-func leaveEvent(number uint64, fabricIndex uint8) im.EventReport {
+func leaveEvent(number uint64, fabricIndex datatype.FabricIndex) im.EventReport {
 	return im.EventReport{
 		Path:   im.ConcreteEventPath{Endpoint: 0, Cluster: basicinfo.ClusterID, Event: basicinfo.EventLeave, HasEndpoint: true, HasCluster: true, HasEvent: true},
-		Number: number, Priority: im.EventPriorityInfo, Timestamp: 1,
+		Number: datatype.EventNumber(number), Priority: im.EventPriorityInfo, Timestamp: 1,
 		Data: im.AttributeValue{Value: tlvNode(func(e *tlv.Encoder, tag tlv.Tag) { basicinfo.LeaveEvent{FabricIndex: fabricIndex}.EncodeTLV(e, tag) })},
 	}
 }

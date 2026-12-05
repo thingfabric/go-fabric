@@ -12,6 +12,7 @@ import (
 	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/client/peer"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // Config configures a [Node].
@@ -142,7 +143,7 @@ type Hooks struct {
 	// (matter.js ClientStructure.ts:412, NetworkClient.ts:171-173). The
 	// event is in [Node.EventHistory] when the hook runs, so the hook is
 	// the history's change notification.
-	Event func(endpoint uint16, cluster, event uint32, e EventData, value any)
+	Event func(endpoint datatype.EndpointNumber, cluster datatype.ClusterID, event datatype.EventID, e EventData, value any)
 	// Seeded: the structure is known, once — BasicInformation is present
 	// and every endpoint the root's PartsList names is installed, more than
 	// the root when no PartsList was reported (Peers.ts:760-797,

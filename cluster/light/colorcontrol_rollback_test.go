@@ -13,14 +13,15 @@ import (
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	ccdef "thingfabric.dev/go-fabric/cluster/spec/colorcontrol"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // rbScenes counts the scene invalidations a server asks for.
 type rbScenes struct{ invalidated atomic.Int32 }
 
-func (p *rbScenes) MakeAllFabricSceneInfoEntriesInvalid()    { p.invalidated.Add(1) }
-func (p *rbScenes) StoreGlobalScene(context.Context, uint8)  {}
-func (p *rbScenes) RecallGlobalScene(context.Context, uint8) {}
+func (p *rbScenes) MakeAllFabricSceneInfoEntriesInvalid()                   { p.invalidated.Add(1) }
+func (p *rbScenes) StoreGlobalScene(context.Context, datatype.FabricIndex)  {}
+func (p *rbScenes) RecallGlobalScene(context.Context, datatype.FabricIndex) {}
 
 // errDeviceRefused is the refusal of rbWriter.
 var errDeviceRefused = errors.New("device refused")
@@ -43,7 +44,7 @@ func (w *rbWriter) SetColor(context.Context, Color) error {
 func TestFailedColorCommandKeepsTheScene(t *testing.T) {
 	cases := []struct {
 		name   string
-		cmd    uint32
+		cmd    datatype.CommandID
 		fields any
 	}{
 		{"MoveToSaturation", ccdef.CmdMoveToSaturation, ccdef.MoveToSaturationRequest{Saturation: 200}},

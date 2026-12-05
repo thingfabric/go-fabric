@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/parity"
 	"thingfabric.dev/go-fabric/schema"
 )
@@ -15,11 +16,12 @@ import (
 // the effective access the invoke gates read: the fabric quality and the
 // invoke (write) privilege.
 type snapshotRequestAccess struct {
-	cluster, command uint32
-	clusterName      string
-	name             string
-	fabric           string
-	writePriv        string
+	cluster     datatype.ClusterID
+	command     datatype.CommandID
+	clusterName string
+	name        string
+	fabric      string
+	writePriv   string
 }
 
 // snapshotRequestCommands reads every command of the snapshot whose
@@ -64,7 +66,7 @@ func snapshotRequestCommands(t *testing.T) []snapshotRequestAccess {
 				t.Fatalf("%s.%s: request command without an effective block", c.Name, m.Name)
 			}
 			out = append(out, snapshotRequestAccess{
-				cluster: c.ID, command: m.ID, clusterName: c.Name, name: m.Name,
+				cluster: datatype.ClusterID(c.ID), command: datatype.CommandID(m.ID), clusterName: c.Name, name: m.Name,
 				fabric: m.Effective.Access.Fabric, writePriv: m.Effective.Access.WritePriv,
 			})
 		}
@@ -88,24 +90,24 @@ func TestFabricScopedInvokeMatchesSnapshot(t *testing.T) {
 	want := map[uint32]map[uint32]string{}
 	clusters := map[uint32]string{}
 	for _, r := range snapshotRequestCommands(t) {
-		clusters[r.cluster] = r.clusterName
+		clusters[uint32(r.cluster)] = r.clusterName
 		if r.fabric == "" {
 			continue
 		}
 		if r.fabric != "F" {
 			t.Fatalf("%s.%s: command fabric quality %q, want \"F\" or none", r.clusterName, r.name, r.fabric)
 		}
-		if want[r.cluster] == nil {
-			want[r.cluster] = map[uint32]string{}
+		if want[uint32(r.cluster)] == nil {
+			want[uint32(r.cluster)] = map[uint32]string{}
 		}
-		want[r.cluster][r.command] = r.name
+		want[uint32(r.cluster)][uint32(r.command)] = r.name
 	}
 	total := 0
 	for cluster, name := range clusters {
 		total += len(want[cluster])
 		for id := range uint32(0x100) {
 			cmd, scoped := want[cluster][id]
-			if got := schema.IsFabricScopedInvoke(cluster, id); got != scoped {
+			if got := schema.IsFabricScopedInvoke(datatype.ClusterID(cluster), datatype.CommandID(id)); got != scoped {
 				t.Errorf("%s (0x%04X) command 0x%02X %s: IsFabricScopedInvoke = %v, snapshot fabric-scoped = %v", name, cluster, id, cmd, got, scoped)
 			}
 		}

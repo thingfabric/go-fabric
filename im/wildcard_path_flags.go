@@ -7,6 +7,7 @@ import (
 	"context"
 	"math"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
 
@@ -27,19 +28,19 @@ const (
 
 // The global attribute ids a WildcardPathFlags filter names.
 const (
-	globalGeneratedCommandList uint32 = 0xFFF8
-	globalAcceptedCommandList  uint32 = 0xFFF9
-	globalAttributeList        uint32 = 0xFFFB
-	globalFeatureMap           uint32 = 0xFFFC
-	globalClusterRevision      uint32 = 0xFFFD
+	globalGeneratedCommandList datatype.AttributeID = 0xFFF8
+	globalAcceptedCommandList  datatype.AttributeID = 0xFFF9
+	globalAttributeList        datatype.AttributeID = 0xFFFB
+	globalFeatureMap           datatype.AttributeID = 0xFFFC
+	globalClusterRevision      datatype.AttributeID = 0xFFFD
 )
 
 // BasicInformation ConfigurationVersion (endpoint 0, cluster 0x28,
 // attribute 0x18), the version a WildcardFilterConfigurationVersion is
 // judged against.
 const (
-	basicInformationCluster           uint32 = 0x0028
-	basicInfoConfigurationVersionAttr uint32 = 0x0018
+	basicInformationCluster           datatype.ClusterID   = 0x0028
+	basicInfoConfigurationVersionAttr datatype.AttributeID = 0x0018
 )
 
 // ElementQualities answers the model qualities a WildcardPathFlags filter
@@ -49,8 +50,8 @@ const (
 // supplies one through [WithElementQualities]. The Changes Omitted (C)
 // quality comes from [schema.AttributeChangesOmitted].
 type ElementQualities interface {
-	DiagnosticsCluster(cluster uint32) bool
-	AttributeFixed(cluster, attribute uint32) bool
+	DiagnosticsCluster(cluster datatype.ClusterID) bool
+	AttributeFixed(cluster datatype.ClusterID, attribute datatype.AttributeID) bool
 }
 
 type elementQualitiesCtxKey struct{}
@@ -171,7 +172,7 @@ func wildcardPathSkipped(p ConcreteAttributePath, flags uint32, q ElementQualiti
 // matter.js's model (packages/model/src/standard/elements/
 // {cluster-revision,feature-map,attribute-list,accepted-command-list,
 // generated-command-list}.element.ts, quality "F").
-func attributeWildcardFlags(cluster, attribute uint32, q ElementQualities) uint32 {
+func attributeWildcardFlags(cluster datatype.ClusterID, attribute datatype.AttributeID, q ElementQualities) uint32 {
 	var flags uint32
 	switch attribute {
 	case globalGeneratedCommandList, globalAcceptedCommandList:

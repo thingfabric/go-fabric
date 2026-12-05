@@ -19,6 +19,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/lock"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	lockdef "thingfabric.dev/go-fabric/cluster/spec/doorlock"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/store"
 )
@@ -71,7 +72,7 @@ func equalActuations(a []lock.Actuation, b ...lock.Actuation) bool {
 }
 
 // async runs an invocation in its own goroutine.
-func (f *lockFixture) async(cmd uint32, req spec.Encodable) <-chan error {
+func (f *lockFixture) async(cmd datatype.CommandID, req spec.Encodable) <-chan error {
 	done := make(chan error, 1)
 	go func() {
 		_, err := f.invoke(cmd, req)

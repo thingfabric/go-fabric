@@ -24,6 +24,7 @@ import (
 	targetdef "thingfabric.dev/go-fabric/cluster/spec/targetnavigator"
 	woldef "thingfabric.dev/go-fabric/cluster/spec/wakeonlan"
 	"thingfabric.dev/go-fabric/cluster/specserver"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // The rest of the media ports on mediaPort (media_test.go): each command
@@ -70,7 +71,7 @@ func (mediaPort) Logout(context.Context, logindef.LogoutRequest) error { return 
 // TestSelfHeldDefaults: each declared with its port (ApplicationBasic and
 // WakeOnLan with none) on a device type that lists the cluster.
 func mediaCases() []struct {
-	cluster uint32
+	cluster datatype.ClusterID
 	build   func() (*Device, error)
 	want    any
 } {
@@ -82,9 +83,9 @@ func mediaCases() []struct {
 	outputs := []outputdef.OutputInfoStruct{{Index: 1, OutputType: outputdef.OutputTypeHdmi, Name: "HDMI"}}
 	targets := []targetdef.TargetInfoStruct{{Identifier: 1, Name: "home"}}
 	catalogs := []uint16{123}
-	vendors := []uint16{0xFFF1}
+	vendors := []datatype.VendorID{0xFFF1}
 	return []struct {
-		cluster uint32
+		cluster datatype.ClusterID
 		build   func() (*Device, error)
 		want    any
 	}{

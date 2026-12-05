@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/spec/rvcrunmode"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -31,9 +32,9 @@ func TestStoreReadsTheServersValues(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, id := range []uint32{AttrSupportedModes, AttrCurrentMode} {
-		want, _ := s.MatterRead(id)
-		got, ok := s.srv.MatterRead(id)
+	for _, id := range []uint32{uint32(AttrSupportedModes), uint32(AttrCurrentMode)} {
+		want, _ := s.MatterRead(datatype.AttributeID(id))
+		got, ok := s.srv.MatterRead(datatype.AttributeID(id))
 		if !ok || !reflect.DeepEqual(got, want) {
 			t.Errorf("attribute 0x%04X: the store reads %v (%v), the server %v", id, got, ok, want)
 		}
@@ -73,7 +74,7 @@ func TestHostHandlerAndEvents(t *testing.T) {
 		t.Errorf("ChangeToMode after Handle(nil): %v, handler calls %d, CurrentMode %d; want the server's own change to 1", err, calls, currentOf(s))
 	}
 	veto := errors.New("vetoed")
-	s.SetBeforeWrite(func(context.Context, uint32, any) error { return veto })
+	s.SetBeforeWrite(func(context.Context, datatype.AttributeID, any) error { return veto })
 	var sce im.StatusCodeError
 	if err := s.MatterWrite(context.Background(), AttrCurrentMode, uint8(0)); !errors.As(err, &sce) || sce.MatterStatusCode() != im.StatusUnsupportedWrite {
 		t.Errorf("a write of the read-only CurrentMode: %v, want UNSUPPORTED_WRITE before the veto", err)

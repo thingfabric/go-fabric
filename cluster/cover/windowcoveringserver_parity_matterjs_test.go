@@ -32,6 +32,7 @@ import (
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/cluster/cover"
 	wcdef "thingfabric.dev/go-fabric/cluster/spec/windowcovering"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // operationalStatus is the OperationalStatus bitmap of a { global, lift,
@@ -72,7 +73,7 @@ func TestParityMatterJS_WindowCoveringServerTest(t *testing.T) {
 			// (WindowCoveringServerTest.ts:64-68, :79-83, :94-98).
 			for _, step := range []struct {
 				name     string
-				cmd      uint32
+				cmd      datatype.CommandID
 				old, new uint8
 			}{
 				{"downOrClose", wcdef.CmdDownOrClose, operationalStatus(0, 0, 0), operationalStatus(2, 2, 2)},

@@ -682,7 +682,7 @@ func (p *Proxy) advertise() {
 			if v, ok := rssi[per.Address]; ok {
 				r = v
 			}
-			ad := btp.EncodeAdvertisementData(per.Discriminator, per.VendorID, per.ProductID, false, false)
+			ad := btp.EncodeAdvertisementData(per.Discriminator, uint16(per.VendorID), per.ProductID, false, false)
 			if !raw {
 				_ = s.f.WriteMessage(&wire.BluetoothLEAdvertisementResponse{Address: addr, RSSI: r, AddressType: 1, ServiceData: []wire.ServiceData{{UUID: btp.ServiceUUID, Data: ad[7:]}}})
 				continue

@@ -30,6 +30,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	tdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
 	"thingfabric.dev/go-fabric/cluster/thermo"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -264,7 +265,7 @@ func TestParityMatterJS_SchedulesAtomicWriteTest(t *testing.T) {
 
 	t.Run("with Presets in the same atomic write", func(t *testing.T) {
 		presetHandle, scheduleHandle := []byte{0xaa}, []byte{0x01}
-		both := []uint32{presetsAttribute, schedulesAttribute}
+		both := []datatype.AttributeID{presetsAttribute, schedulesAttribute}
 		usingPreset := func() thermo.Schedule {
 			return newSchedule(scHandle(scheduleHandle), scTransitions(newScheduleTransition(trPreset(presetHandle))))
 		}
@@ -278,7 +279,7 @@ func TestParityMatterJS_SchedulesAtomicWriteTest(t *testing.T) {
 			cfg.Presets = []thermo.Preset{newPreset(withHandle(presetHandle))}
 			return schedulesThermostatPair(t, cfg)
 		}
-		entry := func(attr uint32, status tdef.Status) tdef.AtomicResponseAttributeStatusEntry {
+		entry := func(attr datatype.AttributeID, status tdef.Status) tdef.AtomicResponseAttributeStatusEntry {
 			return tdef.AtomicResponseAttributeStatusEntry{AttributeId: attr, StatusCode: status}
 		}
 		writePresets := func(t *testing.T, p *thermostatPair, ps []thermo.Preset) []im.StatusCode {

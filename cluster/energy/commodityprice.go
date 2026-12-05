@@ -27,6 +27,7 @@ import (
 	cp "thingfabric.dev/go-fabric/cluster/spec/commodityprice"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/changetx"
 	"thingfabric.dev/go-fabric/internal/specseam"
@@ -95,7 +96,7 @@ type CommodityPriceServer struct {
 	// their descriptions and components, the detailed requests with them
 	// (CommodityPriceCluster.cpp:296, :301, :344, :367).
 	mu       sync.Mutex
-	endpoint uint16
+	endpoint datatype.EndpointNumber
 	current  *CommodityPrice
 	forecast []CommodityPrice
 }
@@ -118,14 +119,14 @@ var (
 // emitted: chip generates it on every CurrentPrice change
 // (CommodityPriceCluster.cpp:434).
 func NewCommodityPrice(cfg CommodityPriceConfig) (*CommodityPriceServer, error) {
-	opts := specserver.Selection{Features: uint32(cfg.Features), Events: []uint32{cp.EventPriceChange}}
+	opts := specserver.Selection{Features: uint32(cfg.Features), Events: []datatype.EventID{cp.EventPriceChange}}
 	if cfg.DetailedPrice {
 		opts.Commands = append(opts.Commands, cp.CmdGetDetailedPriceRequest)
 	}
 	if cfg.DetailedForecast && cfg.Features&cp.FeatureForecasting != 0 {
 		opts.Commands = append(opts.Commands, cp.CmdGetDetailedForecastRequest)
 	}
-	initial := map[uint32]any{
+	initial := map[datatype.AttributeID]any{
 		cp.AttrTariffUnit:   cp.TariffUnitKWh,
 		cp.AttrCurrency:     nil,
 		cp.AttrCurrentPrice: nil,
@@ -134,7 +135,7 @@ func NewCommodityPrice(cfg CommodityPriceConfig) (*CommodityPriceServer, error) 
 		initial[cp.AttrPriceForecast] = []CommodityPrice{}
 	}
 	s := &CommodityPriceServer{}
-	handlers := map[uint32]specserver.CommandHandler{
+	handlers := map[datatype.CommandID]specserver.CommandHandler{
 		cp.CmdGetDetailedPriceRequest:    s.getDetailedPrice,
 		cp.CmdGetDetailedForecastRequest: s.getDetailedForecast,
 	}
@@ -380,7 +381,7 @@ func (s *CommodityPriceServer) getDetailedForecast(_ context.Context, fields any
 
 // SetEndpoint stamps the endpoint the events are addressed to; the bridge
 // calls it at reassembly.
-func (s *CommodityPriceServer) SetEndpoint(endpoint uint16) {
+func (s *CommodityPriceServer) SetEndpoint(endpoint datatype.EndpointNumber) {
 	s.mu.Lock()
 	s.endpoint = endpoint
 	s.mu.Unlock()
@@ -393,7 +394,9 @@ func (s *CommodityPriceServer) SetMatterEventEmitter(emitter contract.EventEmitt
 }
 
 // MatterDataVersion implements [contract.ClusterDataVersion].
-func (s *CommodityPriceServer) MatterDataVersion() uint32 { return s.srv.MatterDataVersion() }
+func (s *CommodityPriceServer) MatterDataVersion() datatype.DataVersion {
+	return s.srv.MatterDataVersion()
+}
 
 // OnAttributeChange implements [contract.AttributeChangeNotifier].
 func (s *CommodityPriceServer) OnAttributeChange(cb func(change contract.Change)) (unsubscribe func()) {
@@ -402,28 +405,28 @@ func (s *CommodityPriceServer) OnAttributeChange(cb func(change contract.Change)
 
 // MatterRead resolves an attribute; a list as its generated list
 // (commodityWireValue).
-func (s *CommodityPriceServer) MatterRead(attrID uint32) (any, bool) {
+func (s *CommodityPriceServer) MatterRead(attrID datatype.AttributeID) (any, bool) {
 	return commodityRead(s.srv.MatterRead(attrID))
 }
 
 // MatterWrite answers every write: the cluster has no writable attribute.
-func (s *CommodityPriceServer) MatterWrite(ctx context.Context, attrID uint32, value any) error {
+func (s *CommodityPriceServer) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) error {
 	return s.srv.MatterWrite(ctx, attrID, value)
 }
 
 // MatterWriteChanged implements [contract.ChangeReportingWriter]: the
 // generated server's write and its verdict.
-func (s *CommodityPriceServer) MatterWriteChanged(ctx context.Context, attrID uint32, value any) (bool, error) {
+func (s *CommodityPriceServer) MatterWriteChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
 	return s.srv.MatterWriteChanged(ctx, attrID, value)
 }
 
 // MatterInvoke dispatches the two detailed requests.
-func (s *CommodityPriceServer) MatterInvoke(ctx context.Context, cmdID uint32, fields any) (any, error) {
+func (s *CommodityPriceServer) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, fields any) (any, error) {
 	return specserver.InvokeHeld(ctx, &s.SelfHeld, cmdID, fields) // a host's handler first ([specserver.SelfHeld.Handle])
 }
 
 // set stores v for attrID as the host's, as a part of the host set tx
 // collects (internal/changetx); nil outside one.
-func (s *CommodityPriceServer) set(tx *changetx.Tx, attrID uint32, v any) error {
-	return specseam.SetAttributesIn(s.srv, tx, contract.OriginHostSet, map[uint32]any{attrID: v})
+func (s *CommodityPriceServer) set(tx *changetx.Tx, attrID datatype.AttributeID, v any) error {
+	return specseam.SetAttributesIn(s.srv, tx, contract.OriginHostSet, map[datatype.AttributeID]any{attrID: v})
 }

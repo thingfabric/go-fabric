@@ -9,6 +9,7 @@ import (
 
 	sa "thingfabric.dev/go-fabric/cluster/spec/servicearea"
 	"thingfabric.dev/go-fabric/cluster/specserver"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // TestHeldServerReadsTheServersState: the specserver.Server a self-held server
@@ -18,8 +19,8 @@ import (
 func TestHeldServerReadsTheServersState(t *testing.T) {
 	t.Parallel()
 	sentinel := struct{ held bool }{true}
-	srv, err := newHeld(sa.Definition, specserver.Selection{}, func(uint32) (any, bool) { return sentinel, true },
-		func(context.Context, uint32, any) (any, error) { return nil, nil })
+	srv, err := newHeld(sa.Definition, specserver.Selection{}, func(datatype.AttributeID) (any, bool) { return sentinel, true },
+		func(context.Context, datatype.CommandID, any) (any, error) { return nil, nil })
 	if err != nil {
 		t.Fatal(err)
 	}

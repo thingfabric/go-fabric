@@ -13,6 +13,7 @@ import (
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/mdns"
@@ -69,7 +70,7 @@ func newHostRig(t *testing.T) *hostRig {
 			return nil, false
 		}
 		return e.Session, true
-	}).WithFabricResolver(func(id uint16) (uint8, bool) {
+	}).WithFabricResolver(func(id uint16) (datatype.FabricIndex, bool) {
 		e, err := sessions.Get(id)
 		if err != nil || e == nil {
 			return 0, false
@@ -135,7 +136,7 @@ func newHostRig(t *testing.T) *hostRig {
 	return r
 }
 
-func (r *hostRig) commissioner(t *testing.T, fabricID uint64) *bridgetest.Commissioner {
+func (r *hostRig) commissioner(t *testing.T, fabricID datatype.FabricID) *bridgetest.Commissioner {
 	t.Helper()
 	return bridgetest.Dial(t, r.b.LocalAddr(), bridgetest.Options{
 		Passcode: hostPasscode, FabricID: fabricID, NodeID: 0x1234,

@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -38,7 +39,7 @@ func FuzzGroupcastFieldsReader(f *testing.F) {
 		if err != nil || !open.IsContainer || open.Type != tlv.TypeStructure {
 			return
 		}
-		fields, err := commandFieldsReader(im.ConcreteCommandPath{Cluster: mattercore.GroupcastClusterID, Command: uint32(cmd % 6)}, dec, open)
+		fields, err := commandFieldsReader(im.ConcreteCommandPath{Cluster: mattercore.GroupcastClusterID, Command: datatype.CommandID(cmd % 6)}, dec, open)
 		if err != nil {
 			return
 		}

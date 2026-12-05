@@ -10,6 +10,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // AssertClusterServerContract holds srv to [contract.ClusterServer]'s read
@@ -28,7 +29,7 @@ import (
 // tolerated attribute that answers fails tb too, so the list cannot outlive
 // its reason. It returns the listed attributes that answer no read,
 // tolerated ones included.
-func AssertClusterServerContract(tb testing.TB, srv contract.ClusterServer, tolerate ...uint32) []uint32 {
+func AssertClusterServerContract(tb testing.TB, srv contract.ClusterServer, tolerate ...datatype.AttributeID) []datatype.AttributeID {
 	tb.Helper()
 	id := srv.MatterClusterID()
 	reportable := srv.MatterReportable()
@@ -51,7 +52,7 @@ func AssertClusterServerContract(tb testing.TB, srv contract.ClusterServer, tole
 			tb.Errorf("cluster 0x%04X answers ClusterRevision as %T, want uint16", id, v)
 		}
 	}
-	var unanswered []uint32
+	var unanswered []datatype.AttributeID
 	for _, attr := range listed {
 		if dispatcherAnswered(attr) {
 			continue
@@ -72,7 +73,7 @@ func AssertClusterServerContract(tb testing.TB, srv contract.ClusterServer, tole
 
 // answersRead reports whether srv answers a read of attr ok, as the
 // dispatcher reads it: the fabric-scoped read first, MatterRead otherwise.
-func answersRead(srv contract.ClusterServer, attr uint32) bool {
+func answersRead(srv contract.ClusterServer, attr datatype.AttributeID) bool {
 	if fsr, ok := srv.(contract.FabricScopedReader); ok {
 		if _, ok := fsr.MatterReadFiltered(context.Background(), attr); ok {
 			return true
@@ -85,7 +86,7 @@ func answersRead(srv contract.ClusterServer, attr uint32) bool {
 // dispatcherAnswered reports whether the dispatcher answers a read of the
 // global attribute attr itself when the server lists it: the attribute
 // list and the two command lists, built from the server's listers.
-func dispatcherAnswered(attr uint32) bool {
+func dispatcherAnswered(attr datatype.AttributeID) bool {
 	switch attr {
 	case cluster.AttrGlobalAttributeList, cluster.AttrGlobalAcceptedCommandList, cluster.AttrGlobalGeneratedCommandList:
 		return true

@@ -7,13 +7,14 @@ package device
 
 import (
 	identifydef "thingfabric.dev/go-fabric/cluster/spec/identify"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
 
 // MeterReferencePoint device type identity: 0x0512, revision 1.
 const (
-	MeterReferencePointID       schema.DeviceTypeID = 0x0512
-	MeterReferencePointRevision uint16              = 1
+	MeterReferencePointID       datatype.DeviceTypeID = 0x0512
+	MeterReferencePointRevision uint16                = 1
 )
 
 // MeterReferencePointType returns the MeterReferencePoint device type, matter.js's packages/node/src/devices/meter-reference-point.ts;

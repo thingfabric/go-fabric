@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // TestBuiltinMeasurementKindsAnswerUnchanged pins the answer every
@@ -30,8 +31,8 @@ func TestBuiltinMeasurementKindsAnswerUnchanged(t *testing.T) {
 	cases := []struct {
 		name         string
 		class        contract.MeasurementClass
-		deviceType   uint16
-		clusterID    uint32
+		deviceType   datatype.DeviceTypeID
+		clusterID    datatype.ClusterID
 		materializes bool
 	}{
 		{"None", contract.MeasurementNone, 0, 0, false},
@@ -168,7 +169,7 @@ func TestRegisterMeasurementKindConcurrent(t *testing.T) {
 		wg.Go(func() {
 			kind := contract.MeasurementKind{
 				Name:        "Concurrent",
-				ClusterID:   uint32(0x1000 + i),
+				ClusterID:   datatype.ClusterID(0x1000 + i),
 				Materialize: func(any, contract.MeasurementContext) []contract.ClusterServer { return nil },
 			}
 			class := contract.RegisterMeasurementKind(kind)

@@ -9,6 +9,8 @@ import (
 	"time"
 
 	"github.com/miekg/dns"
+
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // eventually polls cond until it holds or five seconds pass.
@@ -35,7 +37,7 @@ func eventually(t *testing.T, what string, cond func() bool) {
 func TestStatus_ConnectingResolvesUntilAnAddressAppears(t *testing.T) {
 	t.Parallel()
 	n, conn, clk := testNames(t)
-	svc := n.Service(opCFID, opNode)
+	svc := n.Service(opCFID, datatype.NodeID(opNode))
 	st := svc.Status()
 	st.SetReachable(false) // already false: nothing happens
 	if st.IsResolving() || st.IsConnecting() || !st.ConnectionInitiatedAt().IsZero() {
@@ -72,7 +74,7 @@ func TestStatus_ConnectingResolvesUntilAnAddressAppears(t *testing.T) {
 func TestStatus_FailedAttemptAndReachabilityStopResolving(t *testing.T) {
 	t.Parallel()
 	n, _, _ := testNames(t)
-	svc := n.Service(opCFID, opNode)
+	svc := n.Service(opCFID, datatype.NodeID(opNode))
 	st := svc.Status()
 	st.SetReachable(true)
 	failed := make(chan bool, 1)
@@ -109,7 +111,7 @@ func TestStatus_FailedAttemptAndReachabilityStopResolving(t *testing.T) {
 func TestService_Changes(t *testing.T) {
 	t.Parallel()
 	n, _, _ := testNames(t)
-	svc := n.Service(opCFID, opNode)
+	svc := n.Service(opCFID, datatype.NodeID(opNode))
 	ctx, cancel := context.WithCancel(context.Background())
 	changes := svc.Changes(ctx)
 	deliver(t, n, 0, []dns.RR{srvRR(opQ, "ctrl.local", 5540, 120, true), aaaaRR("ctrl.local", "fd00::7", 120, true)})

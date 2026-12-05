@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/clock"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/diag"
 	"thingfabric.dev/go-fabric/secure/operational"
 )
@@ -23,7 +24,8 @@ type SetupPayload struct {
 	// window is open, so a host serves it to an administrator only.
 	Passcode uint32
 	// VendorID and ProductID are the node's ([Config].ProductDescription).
-	VendorID, ProductID uint16
+	VendorID  datatype.VendorID
+	ProductID uint16
 	// Flow is the commissioning flow both codes state
 	// ([Commissioning].Flow).
 	Flow CommissioningFlow

@@ -17,6 +17,7 @@ import (
 	"time"
 
 	smokedef "thingfabric.dev/go-fabric/cluster/spec/smokecoalarm"
+	"thingfabric.dev/go-fabric/datatype"
 
 	"thingfabric.dev/go-fabric/cluster/alarm"
 	opdef "thingfabric.dev/go-fabric/cluster/spec/operationalstate"
@@ -233,7 +234,7 @@ type eventCapture struct {
 	data []any
 }
 
-func (c *eventCapture) MatterEmitEvent(_ uint16, _, _ uint32, data any, _ contract.EventPriority) {
+func (c *eventCapture) MatterEmitEvent(_ datatype.EndpointNumber, _ datatype.ClusterID, _ datatype.EventID, data any, _ contract.EventPriority) {
 	c.mu.Lock()
 	c.data = append(c.data, data)
 	c.mu.Unlock()

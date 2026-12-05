@@ -13,6 +13,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 var _ = spec.Register
@@ -36,13 +37,13 @@ func TestConstantsMatchTheDefinition(t *testing.T) {
 // struct and payload and decodes it back.
 func TestCodecsRoundTrip(t *testing.T) {
 	t.Parallel()
-	spectest.RoundTrip(t, TLSEndpointStruct{EndpointId: uint16(1), Hostname: []byte{1, 1, 1, 1}, Port: uint16(1), Caid: uint16(1), Ccdid: spec.ValueOf(uint16(1)), ReferenceCount: uint8(1), FabricIndex: uint8(1)}, spec.DecodeStruct[TLSEndpointStruct])
+	spectest.RoundTrip(t, TLSEndpointStruct{EndpointId: uint16(1), Hostname: []byte{1, 1, 1, 1}, Port: uint16(1), Caid: uint16(1), Ccdid: spec.ValueOf(uint16(1)), ReferenceCount: uint8(1), FabricIndex: datatype.FabricIndex(1)}, spec.DecodeStruct[TLSEndpointStruct])
 	spectest.RoundTripCommand(t, Definition, CmdProvisionEndpoint, spec.Request, ProvisionEndpointRequest{Hostname: []byte{1, 1, 1, 1}, Port: uint16(1), Caid: uint16(1), Ccdid: spec.ValueOf(uint16(1)), EndpointId: spec.ValueOf(uint16(1))})
 	spectest.RoundTripCommand(t, Definition, CmdProvisionEndpointResponse, spec.Response, ProvisionEndpointResponse{EndpointId: uint16(1)})
 	spectest.RoundTripCommand(t, Definition, CmdFindEndpoint, spec.Request, FindEndpointRequest{EndpointId: uint16(1)})
-	spectest.RoundTripCommand(t, Definition, CmdFindEndpointResponse, spec.Response, FindEndpointResponse{Endpoint: TLSEndpointStruct{EndpointId: uint16(1), Hostname: []byte{1, 1, 1, 1}, Port: uint16(1), Caid: uint16(1), Ccdid: spec.ValueOf(uint16(1)), ReferenceCount: uint8(1), FabricIndex: uint8(1)}})
+	spectest.RoundTripCommand(t, Definition, CmdFindEndpointResponse, spec.Response, FindEndpointResponse{Endpoint: TLSEndpointStruct{EndpointId: uint16(1), Hostname: []byte{1, 1, 1, 1}, Port: uint16(1), Caid: uint16(1), Ccdid: spec.ValueOf(uint16(1)), ReferenceCount: uint8(1), FabricIndex: datatype.FabricIndex(1)}})
 	spectest.RoundTripCommand(t, Definition, CmdRemoveEndpoint, spec.Request, RemoveEndpointRequest{EndpointId: uint16(1)})
-	spectest.RoundTripAttribute(t, Definition, AttrProvisionedEndpoints, spec.List[TLSEndpointStruct]([]TLSEndpointStruct{TLSEndpointStruct{EndpointId: uint16(1), Hostname: []byte{1, 1, 1, 1}, Port: uint16(1), Caid: uint16(1), Ccdid: spec.ValueOf(uint16(1)), ReferenceCount: uint8(1), FabricIndex: uint8(1)}}))
+	spectest.RoundTripAttribute(t, Definition, AttrProvisionedEndpoints, spec.List[TLSEndpointStruct]([]TLSEndpointStruct{TLSEndpointStruct{EndpointId: uint16(1), Hostname: []byte{1, 1, 1, 1}, Port: uint16(1), Caid: uint16(1), Ccdid: spec.ValueOf(uint16(1)), ReferenceCount: uint8(1), FabricIndex: datatype.FabricIndex(1)}}))
 }
 
 // TestCloneIsDeep holds every generated Clone to a deep copy
@@ -88,17 +89,17 @@ func TestTypedServer(t *testing.T) {
 	values := full.AttributeValues()
 	// The stored values read back into a State, field by field.
 	var back State
-	back.FromAttributeValues(func(id uint32) (any, bool) { v, ok := values[id]; return v, ok })
+	back.FromAttributeValues(func(id datatype.AttributeID) (any, bool) { v, ok := values[id]; return v, ok })
 	// A populated value of every attribute over the wire, decoded by the
 	// definition: the controller's typed read equals the State the
 	// device reads from the same stored values.
 	sample := Patch{
 		MaxProvisioned:       spectest.Ptr(uint8(5)),
-		ProvisionedEndpoints: spectest.Ptr([]TLSEndpointStruct{TLSEndpointStruct{EndpointId: uint16(1), Hostname: []byte{1, 1, 1, 1}, Port: uint16(1), Caid: uint16(1), Ccdid: spec.ValueOf(uint16(1)), ReferenceCount: uint8(1), FabricIndex: uint8(1)}}),
+		ProvisionedEndpoints: spectest.Ptr([]TLSEndpointStruct{TLSEndpointStruct{EndpointId: uint16(1), Hostname: []byte{1, 1, 1, 1}, Port: uint16(1), Caid: uint16(1), Ccdid: spec.ValueOf(uint16(1)), ReferenceCount: uint8(1), FabricIndex: datatype.FabricIndex(1)}}),
 	}
 	stored := sample.AttributeValues()
 	var device State
-	device.FromAttributeValues(func(id uint32) (any, bool) { v, ok := stored[id]; return v, ok })
+	device.FromAttributeValues(func(id datatype.AttributeID) (any, bool) { v, ok := stored[id]; return v, ok })
 	peer, absent := StateFrom(spectest.WireValues(t, stored))
 	spectest.EqualState(t, peer, device)
 	// Each State holds the patch it was read from, so a value
@@ -122,7 +123,7 @@ func TestTypedServer(t *testing.T) {
 		t.Error("MarkChanged without an attribute reported")
 	}
 	s.OnChangedAsync(func(State, contract.Change) { t.Error("OnChangedAsync without a queue delivered") })()
-	if err := s.OnWrite(func(context.Context, State, uint32) error { return nil }); err != nil {
+	if err := s.OnWrite(func(context.Context, State, datatype.AttributeID) error { return nil }); err != nil {
 		t.Error(err)
 	}
 	if err := s.HandleProvisionEndpoint(func(context.Context, ProvisionEndpointRequest) (ProvisionEndpointResponse, error) {
@@ -139,7 +140,7 @@ func TestTypedServer(t *testing.T) {
 		t.Error("HandleRemoveEndpoint: a command the server does not accept was registered")
 	}
 	// The declaration: its cluster, its kit form, its veto installed.
-	d := Declare{OnWrite: func(context.Context, State, uint32) error { return nil }}
+	d := Declare{OnWrite: func(context.Context, State, datatype.AttributeID) error { return nil }}
 	decl := d.ClusterDeclaration()
 	if d.ClusterID() != ClusterID || decl.Cluster != ClusterID || decl.Attach == nil {
 		t.Errorf("Declare: cluster %v / %v, attach %v", d.ClusterID(), decl.Cluster, decl.Attach != nil)
@@ -161,7 +162,7 @@ func TestTypedServer(t *testing.T) {
 	if decl := all.ClusterDeclaration(); len(decl.Elements.Commands) != 3 || decl.Attach(srv) == nil {
 		t.Error("Declare: every handler accepted by the empty definition")
 	}
-	if decl := (Declare{Commands: []uint32{CmdProvisionEndpoint}}).ClusterDeclaration(); len(decl.Elements.Commands) != 1 {
+	if decl := (Declare{Commands: []datatype.CommandID{CmdProvisionEndpoint}}).ClusterDeclaration(); len(decl.Elements.Commands) != 1 {
 		t.Error("Declare: an optional command not among the elements")
 	}
 }

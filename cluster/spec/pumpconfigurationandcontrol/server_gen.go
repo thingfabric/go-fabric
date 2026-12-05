@@ -12,6 +12,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // State is the typed state of the PumpConfigurationAndControl cluster: one field per attribute
@@ -183,38 +184,38 @@ func (st State) Clone() State {
 // others are left as they are.
 // Null lists the nullable attributes the patch sets to null.
 type Patch struct {
-	MaxPressure            *int16             // attribute 0x0000
-	MaxSpeed               *uint16            // attribute 0x0001
-	MaxFlow                *uint16            // attribute 0x0002
-	MinConstPressure       *int16             // attribute 0x0003
-	MaxConstPressure       *int16             // attribute 0x0004
-	MinCompPressure        *int16             // attribute 0x0005
-	MaxCompPressure        *int16             // attribute 0x0006
-	MinConstSpeed          *uint16            // attribute 0x0007
-	MaxConstSpeed          *uint16            // attribute 0x0008
-	MinConstFlow           *uint16            // attribute 0x0009
-	MaxConstFlow           *uint16            // attribute 0x000A
-	MinConstTemp           *int16             // attribute 0x000B
-	MaxConstTemp           *int16             // attribute 0x000C
-	PumpStatus             *PumpStatusBitmap  // attribute 0x0010
-	EffectiveOperationMode *OperationModeEnum // attribute 0x0011
-	EffectiveControlMode   *ControlModeEnum   // attribute 0x0012
-	Capacity               *int16             // attribute 0x0013
-	Speed                  *uint16            // attribute 0x0014
-	LifetimeRunningHours   *uint32            // attribute 0x0015
-	Power                  *uint32            // attribute 0x0016
-	LifetimeEnergyConsumed *uint32            // attribute 0x0017
-	OperationMode          *OperationModeEnum // attribute 0x0020
-	ControlMode            *ControlModeEnum   // attribute 0x0021
-	AlarmMask              *uint16            // attribute 0x0022
-	Null                   []uint32           // attribute ids set to null
+	MaxPressure            *int16                 // attribute 0x0000
+	MaxSpeed               *uint16                // attribute 0x0001
+	MaxFlow                *uint16                // attribute 0x0002
+	MinConstPressure       *int16                 // attribute 0x0003
+	MaxConstPressure       *int16                 // attribute 0x0004
+	MinCompPressure        *int16                 // attribute 0x0005
+	MaxCompPressure        *int16                 // attribute 0x0006
+	MinConstSpeed          *uint16                // attribute 0x0007
+	MaxConstSpeed          *uint16                // attribute 0x0008
+	MinConstFlow           *uint16                // attribute 0x0009
+	MaxConstFlow           *uint16                // attribute 0x000A
+	MinConstTemp           *int16                 // attribute 0x000B
+	MaxConstTemp           *int16                 // attribute 0x000C
+	PumpStatus             *PumpStatusBitmap      // attribute 0x0010
+	EffectiveOperationMode *OperationModeEnum     // attribute 0x0011
+	EffectiveControlMode   *ControlModeEnum       // attribute 0x0012
+	Capacity               *int16                 // attribute 0x0013
+	Speed                  *uint16                // attribute 0x0014
+	LifetimeRunningHours   *uint32                // attribute 0x0015
+	Power                  *uint32                // attribute 0x0016
+	LifetimeEnergyConsumed *uint32                // attribute 0x0017
+	OperationMode          *OperationModeEnum     // attribute 0x0020
+	ControlMode            *ControlModeEnum       // attribute 0x0021
+	AlarmMask              *uint16                // attribute 0x0022
+	Null                   []datatype.AttributeID // attribute ids set to null
 }
 
 // FromAttributeValues implements spec.StateReader: each field the value
 // read answers for its attribute, converted to the field's type; an
 // attribute read does not answer, or answers with a value the field
 // cannot hold, leaves the field as it is.
-func (st *State) FromAttributeValues(read func(attrID uint32) (any, bool)) {
+func (st *State) FromAttributeValues(read func(attrID datatype.AttributeID) (any, bool)) {
 	if v, ok := read(AttrMaxPressure); ok {
 		spec.Assign(&st.MaxPressure, v)
 	}
@@ -295,15 +296,15 @@ func (st *State) FromAttributeValues(read func(attrID uint32) (any, bool)) {
 // [Definition] and converted to its field's type as [Server.Get]
 // converts a stored one (spec.StateFrom). absent lists the attributes
 // of State the values do not hold; their fields stay at the zero value.
-func StateFrom(values spec.Values) (state State, absent []uint32) {
+func StateFrom(values spec.Values) (state State, absent []datatype.AttributeID) {
 	return spec.StateFrom[State](Definition, values)
 }
 
 // AttributeValues implements specserver.Patch: the attributes p sets,
 // by id, in their stored form — a list of a structure as its
 // spec.List — and nil for each id in Null.
-func (p Patch) AttributeValues() map[uint32]any {
-	v := map[uint32]any{}
+func (p Patch) AttributeValues() map[datatype.AttributeID]any {
+	v := map[datatype.AttributeID]any{}
 	if p.MaxPressure != nil {
 		v[AttrMaxPressure] = *p.MaxPressure
 	}
@@ -427,7 +428,7 @@ func (s *Server) OnChanged(fn func(state State, change contract.Change)) (unsubs
 // and the change is reported (specserver.Server.MarkChanged, which refuses an
 // empty list, an attribute not served and a changes-omitted or quieter
 // one); specserver.ErrNoMarkChanged for a server that is no specserver.ChangeMarker.
-func (s *Server) MarkChanged(attrIDs ...uint32) error {
+func (s *Server) MarkChanged(attrIDs ...datatype.AttributeID) error {
 	return specserver.MarkChanged(s.Underlying(), attrIDs...)
 }
 
@@ -450,7 +451,7 @@ func (s *Server) OnChangedAsync(fn func(state State, change contract.Change)) (u
 // is stored. nil removes the veto, never the server's own rule;
 // specserver.ErrNoWriteVeto for a server that takes none. Declare.OnWrite is
 // the veto at construction; this setter changes it at run time.
-func (s *Server) OnWrite(fn func(ctx context.Context, next State, attrID uint32) error) error {
+func (s *Server) OnWrite(fn func(ctx context.Context, next State, attrID datatype.AttributeID) error) error {
 	return specserver.OnWrite(s.Underlying(), fn)
 }
 
@@ -707,10 +708,10 @@ type Declare struct {
 	NoFeatures bool
 	// Events are optional events the server emits beyond the ones the
 	// selection mandates (Server.Record<Event>).
-	Events []uint32
+	Events []datatype.EventID
 	// OnWrite vetoes a controller's write before it is stored
 	// (Server.OnWrite); it runs inline.
-	OnWrite func(ctx context.Context, next State, attrID uint32) error
+	OnWrite func(ctx context.Context, next State, attrID datatype.AttributeID) error
 	// StateSource is the host port the kit's server runs on ([StateSource]).
 	StateSource StateSource
 	// HostServer is the host's own server for the cluster, mounted in
@@ -721,7 +722,7 @@ type Declare struct {
 }
 
 // ClusterID implements device.Declaration: the cluster declared.
-func (Declare) ClusterID() uint32 { return ClusterID }
+func (Declare) ClusterID() datatype.ClusterID { return ClusterID }
 
 // ClusterDeclaration implements device.Declaration: the declaration in
 // the form the device kit applies it.

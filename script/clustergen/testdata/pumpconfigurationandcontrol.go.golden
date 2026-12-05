@@ -15,63 +15,64 @@ package pumpconfigurationandcontrol
 
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
 // Cluster identity.
 const (
-	ClusterID uint32 = 0x0200
-	Name             = "PumpConfigurationAndControl"
-	Revision  uint16 = 5
+	ClusterID datatype.ClusterID = 0x0200
+	Name                         = "PumpConfigurationAndControl"
+	Revision  uint16             = 5
 )
 
 // Attribute ids.
 const (
-	AttrMaxPressure            uint32 = 0x0000 // int16, M, R V, X F
-	AttrMaxSpeed               uint32 = 0x0001 // uint16, M, R V, X F
-	AttrMaxFlow                uint32 = 0x0002 // uint16, M, R V, X F
-	AttrMinConstPressure       uint32 = 0x0003 // int16, PRSCONST, [AUTO], R V, X F
-	AttrMaxConstPressure       uint32 = 0x0004 // int16, PRSCONST, [AUTO], R V, X F
-	AttrMinCompPressure        uint32 = 0x0005 // int16, PRSCOMP, [AUTO], R V, X F
-	AttrMaxCompPressure        uint32 = 0x0006 // int16, PRSCOMP, [AUTO], R V, X F
-	AttrMinConstSpeed          uint32 = 0x0007 // uint16, SPD, [AUTO], R V, X F
-	AttrMaxConstSpeed          uint32 = 0x0008 // uint16, SPD, [AUTO], R V, X F
-	AttrMinConstFlow           uint32 = 0x0009 // uint16, FLW, [AUTO], R V, X F
-	AttrMaxConstFlow           uint32 = 0x000A // uint16, FLW, [AUTO], R V, X F
-	AttrMinConstTemp           uint32 = 0x000B // int16, TEMP, [AUTO], R V, X F
-	AttrMaxConstTemp           uint32 = 0x000C // int16, TEMP, [AUTO], R V, X F
-	AttrPumpStatus             uint32 = 0x0010 // PumpStatusBitmap, O, R V
-	AttrEffectiveOperationMode uint32 = 0x0011 // OperationModeEnum, M, R V, N
-	AttrEffectiveControlMode   uint32 = 0x0012 // ControlModeEnum, M, R V, N
-	AttrCapacity               uint32 = 0x0013 // int16, M, R V, X
-	AttrSpeed                  uint32 = 0x0014 // uint16, O, R V, X
-	AttrLifetimeRunningHours   uint32 = 0x0015 // uint24, O, RW VM, X N
-	AttrPower                  uint32 = 0x0016 // uint24, O, R V, X
-	AttrLifetimeEnergyConsumed uint32 = 0x0017 // uint32, O, RW VM, X N
-	AttrOperationMode          uint32 = 0x0020 // OperationModeEnum, M, RW VM, N
-	AttrControlMode            uint32 = 0x0021 // ControlModeEnum, O, RW VM, N
-	AttrAlarmMask              uint32 = 0x0022 // uint16, D, RW VO
+	AttrMaxPressure            datatype.AttributeID = 0x0000 // int16, M, R V, X F
+	AttrMaxSpeed               datatype.AttributeID = 0x0001 // uint16, M, R V, X F
+	AttrMaxFlow                datatype.AttributeID = 0x0002 // uint16, M, R V, X F
+	AttrMinConstPressure       datatype.AttributeID = 0x0003 // int16, PRSCONST, [AUTO], R V, X F
+	AttrMaxConstPressure       datatype.AttributeID = 0x0004 // int16, PRSCONST, [AUTO], R V, X F
+	AttrMinCompPressure        datatype.AttributeID = 0x0005 // int16, PRSCOMP, [AUTO], R V, X F
+	AttrMaxCompPressure        datatype.AttributeID = 0x0006 // int16, PRSCOMP, [AUTO], R V, X F
+	AttrMinConstSpeed          datatype.AttributeID = 0x0007 // uint16, SPD, [AUTO], R V, X F
+	AttrMaxConstSpeed          datatype.AttributeID = 0x0008 // uint16, SPD, [AUTO], R V, X F
+	AttrMinConstFlow           datatype.AttributeID = 0x0009 // uint16, FLW, [AUTO], R V, X F
+	AttrMaxConstFlow           datatype.AttributeID = 0x000A // uint16, FLW, [AUTO], R V, X F
+	AttrMinConstTemp           datatype.AttributeID = 0x000B // int16, TEMP, [AUTO], R V, X F
+	AttrMaxConstTemp           datatype.AttributeID = 0x000C // int16, TEMP, [AUTO], R V, X F
+	AttrPumpStatus             datatype.AttributeID = 0x0010 // PumpStatusBitmap, O, R V
+	AttrEffectiveOperationMode datatype.AttributeID = 0x0011 // OperationModeEnum, M, R V, N
+	AttrEffectiveControlMode   datatype.AttributeID = 0x0012 // ControlModeEnum, M, R V, N
+	AttrCapacity               datatype.AttributeID = 0x0013 // int16, M, R V, X
+	AttrSpeed                  datatype.AttributeID = 0x0014 // uint16, O, R V, X
+	AttrLifetimeRunningHours   datatype.AttributeID = 0x0015 // uint24, O, RW VM, X N
+	AttrPower                  datatype.AttributeID = 0x0016 // uint24, O, R V, X
+	AttrLifetimeEnergyConsumed datatype.AttributeID = 0x0017 // uint32, O, RW VM, X N
+	AttrOperationMode          datatype.AttributeID = 0x0020 // OperationModeEnum, M, RW VM, N
+	AttrControlMode            datatype.AttributeID = 0x0021 // ControlModeEnum, O, RW VM, N
+	AttrAlarmMask              datatype.AttributeID = 0x0022 // uint16, D, RW VO
 )
 
 // Event ids.
 const (
-	EventSupplyVoltageLow          uint32 = 0x00 // info, O
-	EventSupplyVoltageHigh         uint32 = 0x01 // info, O
-	EventPowerMissingPhase         uint32 = 0x02 // info, O
-	EventSystemPressureLow         uint32 = 0x03 // info, O
-	EventSystemPressureHigh        uint32 = 0x04 // info, O
-	EventDryRunning                uint32 = 0x05 // critical, O
-	EventMotorTemperatureHigh      uint32 = 0x06 // info, O
-	EventPumpMotorFatalFailure     uint32 = 0x07 // critical, O
-	EventElectronicTemperatureHigh uint32 = 0x08 // info, O
-	EventPumpBlocked               uint32 = 0x09 // critical, O
-	EventSensorFailure             uint32 = 0x0A // info, O
-	EventElectronicNonFatalFailure uint32 = 0x0B // info, O
-	EventElectronicFatalFailure    uint32 = 0x0C // critical, O
-	EventGeneralFault              uint32 = 0x0D // info, O
-	EventLeakage                   uint32 = 0x0E // info, O
-	EventAirDetection              uint32 = 0x0F // info, O
-	EventTurbineOperation          uint32 = 0x10 // info, O
+	EventSupplyVoltageLow          datatype.EventID = 0x00 // info, O
+	EventSupplyVoltageHigh         datatype.EventID = 0x01 // info, O
+	EventPowerMissingPhase         datatype.EventID = 0x02 // info, O
+	EventSystemPressureLow         datatype.EventID = 0x03 // info, O
+	EventSystemPressureHigh        datatype.EventID = 0x04 // info, O
+	EventDryRunning                datatype.EventID = 0x05 // critical, O
+	EventMotorTemperatureHigh      datatype.EventID = 0x06 // info, O
+	EventPumpMotorFatalFailure     datatype.EventID = 0x07 // critical, O
+	EventElectronicTemperatureHigh datatype.EventID = 0x08 // info, O
+	EventPumpBlocked               datatype.EventID = 0x09 // critical, O
+	EventSensorFailure             datatype.EventID = 0x0A // info, O
+	EventElectronicNonFatalFailure datatype.EventID = 0x0B // info, O
+	EventElectronicFatalFailure    datatype.EventID = 0x0C // critical, O
+	EventGeneralFault              datatype.EventID = 0x0D // info, O
+	EventLeakage                   datatype.EventID = 0x0E // info, O
+	EventAirDetection              datatype.EventID = 0x0F // info, O
+	EventTurbineOperation          datatype.EventID = 0x10 // info, O
 )
 
 // Feature is a PumpConfigurationAndControl FeatureMap bit.

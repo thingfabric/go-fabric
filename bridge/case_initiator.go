@@ -12,6 +12,7 @@ import (
 	"log/slog"
 	"net"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/secure/sigma"
 	"thingfabric.dev/go-fabric/transport/message"
 	"thingfabric.dev/go-fabric/transport/mrp"
@@ -59,13 +60,13 @@ type CaseInitiation struct {
 // CaseInitiatorProvider prepares a CASE handshake towards peerNodeID on the
 // fabric at fabricIndex. It is consulted to re-establish former
 // subscriptions; ctx bounds the attempt.
-type CaseInitiatorProvider func(ctx context.Context, fabricIndex uint8, peerNodeID uint64) (*CaseInitiation, error)
+type CaseInitiatorProvider func(ctx context.Context, fabricIndex datatype.FabricIndex, peerNodeID datatype.NodeID) (*CaseInitiation, error)
 
 // OperationalResolver finds the addresses of a peer's operational instance
 // (`<CompressedFabricID>-<NodeID>._matter._tcp.local`), most desirable
 // first. *mdns.OperationalResolver implements it.
 type OperationalResolver interface {
-	ResolveOperational(ctx context.Context, compressedFabricID [8]byte, nodeID uint64) ([]*net.UDPAddr, error)
+	ResolveOperational(ctx context.Context, compressedFabricID [8]byte, nodeID datatype.NodeID) ([]*net.UDPAddr, error)
 }
 
 // AttachCaseInitiatorProvider wires the CASE initiator the re-establishment
@@ -98,14 +99,14 @@ type peerLink struct {
 // peerSessionLister is the optional [SessionRegistry] capability that
 // names the live sessions of a peer (secure/operational.Manager has it).
 type peerSessionLister interface {
-	SessionIDsForPeer(fabricIndex uint8, peerNodeID uint64) []uint16
+	SessionIDsForPeer(fabricIndex datatype.FabricIndex, peerNodeID datatype.NodeID) []uint16
 }
 
 // connectPeer obtains a secure session with the peer, establishing one as
 // necessary — matter.js Peer.connect: reuse the newest session, otherwise
 // discover the peer and run CASE (PeerConnection → CaseClient.pair). ctx
 // bounds the whole attempt (matter.js `connectionTimeout`).
-func (b *Bridge) connectPeer(ctx context.Context, fabricIndex uint8, peerNodeID uint64) (peerLink, error) {
+func (b *Bridge) connectPeer(ctx context.Context, fabricIndex datatype.FabricIndex, peerNodeID datatype.NodeID) (peerLink, error) {
 	if link, ok := b.existingPeerSession(fabricIndex, peerNodeID); ok {
 		return link, nil
 	}
@@ -130,7 +131,7 @@ func (b *Bridge) connectPeer(ctx context.Context, fabricIndex uint8, peerNodeID 
 
 // initiateCASE is [Bridge.connectPeer]'s handshake: prepare, resolve, and
 // run CASE to each address until one completes.
-func (b *Bridge) initiateCASE(ctx context.Context, provider CaseInitiatorProvider, resolver OperationalResolver, fabricIndex uint8, peerNodeID uint64) (peerLink, error) {
+func (b *Bridge) initiateCASE(ctx context.Context, provider CaseInitiatorProvider, resolver OperationalResolver, fabricIndex datatype.FabricIndex, peerNodeID datatype.NodeID) (peerLink, error) {
 	init, err := provider(ctx, fabricIndex, peerNodeID)
 	if err != nil {
 		return peerLink{}, fmt.Errorf("bridge: prepare CASE: %w", err)
@@ -143,14 +144,14 @@ func (b *Bridge) initiateCASE(ctx context.Context, provider CaseInitiatorProvide
 	// (TC-SU-2.4 in CI, 2026-10-31: Querying reported, no Sigma1 sent in
 	// 60 s), so its start and outcome are logged here.
 	started := b.clk().Now()
-	b.logger.Debug("matter.case.initiator.resolving", slog.Int("fabric_index", int(fabricIndex)), slog.Uint64("node_id", peerNodeID))
+	b.logger.Debug("matter.case.initiator.resolving", slog.Int("fabric_index", int(fabricIndex)), slog.Uint64("node_id", uint64(peerNodeID)))
 	addrs, err := resolver.ResolveOperational(ctx, init.CompressedFabricID, peerNodeID)
 	if err != nil {
-		b.logger.Debug("matter.case.initiator.resolve_failed", slog.Uint64("node_id", peerNodeID), slog.Duration("took", b.clk().Now().Sub(started)), slog.Any("err", err))
+		b.logger.Debug("matter.case.initiator.resolve_failed", slog.Uint64("node_id", uint64(peerNodeID)), slog.Duration("took", b.clk().Now().Sub(started)), slog.Any("err", err))
 		abandon(init)
 		return peerLink{}, err
 	}
-	b.logger.Debug("matter.case.initiator.resolved", slog.Uint64("node_id", peerNodeID), slog.Int("addresses", len(addrs)), slog.Duration("took", b.clk().Now().Sub(started)))
+	b.logger.Debug("matter.case.initiator.resolved", slog.Uint64("node_id", uint64(peerNodeID)), slog.Int("addresses", len(addrs)), slog.Duration("took", b.clk().Now().Sub(started)))
 	var lastErr error
 	for i, addr := range addrs {
 		if i > 0 {
@@ -183,7 +184,7 @@ var errFabricUpdated = errors.New("bridge: the fabric of the CASE initiation was
 // beginInitiation registers a CASE initiation on fabricIndex: the returned
 // context ends with errFabricUpdated when the fabric is updated before the
 // initiation is done; done deregisters it.
-func (b *Bridge) beginInitiation(ctx context.Context, fabricIndex uint8) (initCtx context.Context, done func()) {
+func (b *Bridge) beginInitiation(ctx context.Context, fabricIndex datatype.FabricIndex) (initCtx context.Context, done func()) {
 	ctx, cancel := context.WithCancelCause(ctx)
 	in := &caseInitiating{fabricIndex: fabricIndex, cancel: cancel}
 	b.resumption.mu.Lock()
@@ -213,7 +214,7 @@ func (b *Bridge) beginInitiation(ctx context.Context, fabricIndex uint8) (initCt
 // session admission's identity compare stays the backstop for a handshake
 // that completes before its abort is seen. Returns how many it ended.
 // Review II, R2-P6-sec-2412, owner decision 233.
-func (b *Bridge) abortFabricInitiations(fabricIndex uint8) int {
+func (b *Bridge) abortFabricInitiations(fabricIndex datatype.FabricIndex) int {
 	b.resumption.mu.Lock()
 	defer b.resumption.mu.Unlock()
 	ended := 0
@@ -238,13 +239,13 @@ func abandon(init *CaseInitiation) {
 // which livePeerLink relies on: usable is asked newest first and not
 // again after its first true, whose id is the one returned.
 type newestPeerSessionFinder interface {
-	NewestSessionForPeer(fabricIndex uint8, peerNodeID uint64, usable func(id uint16) bool) (uint16, bool)
+	NewestSessionForPeer(fabricIndex datatype.FabricIndex, peerNodeID datatype.NodeID, usable func(id uint16) bool) (uint16, bool)
 }
 
 // existingPeerSession returns the newest live session with the peer whose
 // address is known, of any transport — matter.js Peer.connect returns
 // `newestSession()` before it considers a new handshake.
-func (b *Bridge) existingPeerSession(fabricIndex uint8, peerNodeID uint64) (peerLink, bool) {
+func (b *Bridge) existingPeerSession(fabricIndex datatype.FabricIndex, peerNodeID datatype.NodeID) (peerLink, bool) {
 	return b.livePeerLink(fabricIndex, peerNodeID, PeerSessionRequirement{})
 }
 
@@ -256,7 +257,7 @@ func (b *Bridge) existingPeerSession(fabricIndex uint8, peerNodeID uint64) (peer
 // requirement being that channel type: a required transport is the only
 // one considered (:369-376, :440-448). A registry without the activity
 // order falls back to the highest live id.
-func (b *Bridge) livePeerLink(fabricIndex uint8, peerNodeID uint64, req PeerSessionRequirement) (peerLink, bool) {
+func (b *Bridge) livePeerLink(fabricIndex datatype.FabricIndex, peerNodeID datatype.NodeID, req PeerSessionRequirement) (peerLink, bool) {
 	b.mu.RLock()
 	reg := b.sessionRegistry
 	lookup := b.sessions
@@ -496,7 +497,7 @@ func statusReportSuccessOr(payload []byte, failure error) error {
 // [Bridge.endHandshakeUnreported] on the responder side, which also says
 // where the guard is still reached since decision 277: a reply that does
 // not acknowledge the Sigma1 is refused on receive).
-func (b *Bridge) sendCASEError(addr *net.UDPAddr, exchangeID uint16, ephemeral uint64, ackCounter uint32, sigma1Unacked bool) {
+func (b *Bridge) sendCASEError(addr *net.UDPAddr, exchangeID uint16, ephemeral datatype.NodeID, ackCounter uint32, sigma1Unacked bool) {
 	if sigma1Unacked {
 		b.logger.Debug("matter.sc.handshake.failure_report_skipped",
 			slog.String("stage", "case_initiator"),
@@ -517,7 +518,7 @@ func (b *Bridge) sendCASEError(addr *net.UDPAddr, exchangeID uint16, ephemeral u
 // entry and never leaves a new message untracked ([unsecuredEntryLimit]).
 // ackCounter, when non-nil, piggybacks the acknowledgement of the peer's
 // last message and discharges the pump's standalone-ack obligation for it.
-func (b *Bridge) sendInitiatedUnsecured(addr *net.UDPAddr, exchangeID uint16, ephemeral uint64, opcode uint8, payload []byte, ackCounter *uint32) error {
+func (b *Bridge) sendInitiatedUnsecured(addr *net.UDPAddr, exchangeID uint16, ephemeral datatype.NodeID, opcode uint8, payload []byte, ackCounter *uint32) error {
 	b.mu.RLock()
 	listener := b.listener
 	tracker := b.outboundReliable
@@ -540,7 +541,7 @@ func (b *Bridge) sendInitiatedUnsecured(addr *net.UDPAddr, exchangeID uint16, ep
 		SessionID:       0,
 		MessageCounter:  b.nextUnsecuredCounter(),
 		HasSourceNodeID: true,
-		SourceNodeID:    ephemeral,
+		SourceNodeID:    uint64(ephemeral),
 	}
 	datagram := append(hdr.Marshal(), proto.Marshal()...) //nolint:gocritic // single-allocation join
 	datagram = append(datagram, payload...)
@@ -564,7 +565,7 @@ func (b *Bridge) sendInitiatedUnsecured(addr *net.UDPAddr, exchangeID uint16, ep
 // sendInitiatedAck sends the standalone acknowledgement of counter on an
 // unsecured exchange this node initiated. Best effort: a lost ack makes the
 // peer retransmit, which the unsecured handler answers by nothing worse.
-func (b *Bridge) sendInitiatedAck(addr *net.UDPAddr, exchangeID uint16, ephemeral uint64, counter uint32) {
+func (b *Bridge) sendInitiatedAck(addr *net.UDPAddr, exchangeID uint16, ephemeral datatype.NodeID, counter uint32) {
 	b.mu.RLock()
 	listener := b.listener
 	b.mu.RUnlock()
@@ -583,7 +584,7 @@ func (b *Bridge) sendInitiatedAck(addr *net.UDPAddr, exchangeID uint16, ephemera
 		SessionID:       0,
 		MessageCounter:  b.nextUnsecuredCounter(),
 		HasSourceNodeID: true,
-		SourceNodeID:    ephemeral,
+		SourceNodeID:    uint64(ephemeral),
 	}
 	datagram := append(hdr.Marshal(), proto.Marshal()...) //nolint:gocritic // single-allocation join
 	if err := listener.Send(addr, datagram); err != nil {
@@ -594,14 +595,14 @@ func (b *Bridge) sendInitiatedAck(addr *net.UDPAddr, exchangeID uint16, ephemera
 
 // randomEphemeralNodeID draws the initiator's ephemeral node id for the
 // unsecured session: random, non-zero.
-func randomEphemeralNodeID() (uint64, error) {
+func randomEphemeralNodeID() (datatype.NodeID, error) {
 	var b [8]byte
 	for {
 		if _, err := rand.Read(b[:]); err != nil {
 			return 0, fmt.Errorf("bridge: ephemeral node id: %w", err)
 		}
 		if id := binary.LittleEndian.Uint64(b[:]); id != 0 {
-			return id, nil
+			return datatype.NodeID(id), nil
 		}
 	}
 }

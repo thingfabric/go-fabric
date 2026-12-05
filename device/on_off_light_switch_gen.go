@@ -8,13 +8,14 @@ package device
 import (
 	bindingdef "thingfabric.dev/go-fabric/cluster/spec/binding"
 	identifydef "thingfabric.dev/go-fabric/cluster/spec/identify"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
 
 // OnOffLightSwitch device type identity: 0x0103, revision 4.
 const (
-	OnOffLightSwitchID       schema.DeviceTypeID = 0x0103
-	OnOffLightSwitchRevision uint16              = 4
+	OnOffLightSwitchID       datatype.DeviceTypeID = 0x0103
+	OnOffLightSwitchRevision uint16                = 4
 )
 
 // OnOffLightSwitchType returns the OnOffLightSwitch device type, matter.js's packages/node/src/devices/on-off-light-switch.ts;

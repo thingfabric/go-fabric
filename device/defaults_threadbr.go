@@ -11,6 +11,7 @@ import (
 	tnddef "thingfabric.dev/go-fabric/cluster/spec/threadnetworkdiagnostics"
 	"thingfabric.dev/go-fabric/cluster/threadbr"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // The Thread Border Router servers (cluster/threadbr, ADR 0027). matter.js
@@ -31,7 +32,7 @@ func newThreadBorderRouterManagementServer(b defaultBuild) (contract.ClusterServ
 	if d.BorderRouter == nil {
 		return nil, notServed(fmt.Errorf("threadborderroutermanagement: %w", errNoPort))
 	}
-	for _, id := range []uint32{
+	for _, id := range []datatype.AttributeID{
 		tbrmdef.AttrBorderRouterName, tbrmdef.AttrBorderAgentId, tbrmdef.AttrThreadVersion,
 		tbrmdef.AttrInterfaceEnabled, tbrmdef.AttrActiveDatasetTimestamp, tbrmdef.AttrPendingDatasetTimestamp,
 	} {

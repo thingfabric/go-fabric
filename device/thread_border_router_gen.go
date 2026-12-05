@@ -9,13 +9,14 @@ import (
 	threadborderroutermanagementdef "thingfabric.dev/go-fabric/cluster/spec/threadborderroutermanagement"
 	threadnetworkdiagnosticsdef "thingfabric.dev/go-fabric/cluster/spec/threadnetworkdiagnostics"
 	threadnetworkdirectorydef "thingfabric.dev/go-fabric/cluster/spec/threadnetworkdirectory"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
 
 // ThreadBorderRouter device type identity: 0x0091, revision 2.
 const (
-	ThreadBorderRouterID       schema.DeviceTypeID = 0x0091
-	ThreadBorderRouterRevision uint16              = 2
+	ThreadBorderRouterID       datatype.DeviceTypeID = 0x0091
+	ThreadBorderRouterRevision uint16                = 2
 )
 
 // ThreadBorderRouterType returns the ThreadBorderRouter device type, matter.js's packages/node/src/devices/thread-border-router.ts;

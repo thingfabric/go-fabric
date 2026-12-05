@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/datatype"
 
 	levelcontroldef "thingfabric.dev/go-fabric/cluster/spec/levelcontrol"
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
@@ -112,7 +113,7 @@ var (
 	_ levelcontroldef.NativePersister = persistRamp{}
 )
 
-func levelCmd(ep uint16, cmd uint32) im.ConcreteCommandPath {
+func levelCmd(ep datatype.EndpointNumber, cmd datatype.CommandID) im.ConcreteCommandPath {
 	return im.ConcreteCommandPath{Endpoint: ep, Cluster: levelcontroldef.ClusterID, Command: cmd}
 }
 

@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	wcdef "thingfabric.dev/go-fabric/cluster/spec/windowcovering"
+	"thingfabric.dev/go-fabric/datatype"
 
 	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/cover"
@@ -59,7 +60,7 @@ func TestParityMatterJS_WindowCoveringClusterRevision(t *testing.T) {
 
 	schema := loadSchema(t)
 
-	js, ok := clusterEntry(schema, wcdef.ClusterID)
+	js, ok := clusterEntry(schema, uint32(wcdef.ClusterID))
 	if !ok {
 		t.Fatalf("matter.js schema has no cluster 0x%04X (WindowCovering)", wcdef.ClusterID)
 	}
@@ -80,15 +81,15 @@ func TestParityMatterJS_WindowCoveringAttrConstants(t *testing.T) {
 		got      uint32
 		expected uint32
 	}{
-		{"Type", wcdef.AttrType, 0x0000},
-		{"ConfigStatus", wcdef.AttrConfigStatus, 0x0007},
-		{"CurrentPositionLiftPercentage", wcdef.AttrCurrentPositionLiftPercentage, 0x0008},
-		{"OperationalStatus", wcdef.AttrOperationalStatus, 0x000A},
-		{"TargetPositionLiftPercent100ths", wcdef.AttrTargetPositionLiftPercent100ths, 0x000B},
-		{"EndProductType", wcdef.AttrEndProductType, 0x000D},
-		{"CurrentPositionLiftPercent100ths", wcdef.AttrCurrentPositionLiftPercent100ths, 0x000E},
-		{"Mode", wcdef.AttrMode, 0x0017},
-		{"SafetyStatus", wcdef.AttrSafetyStatus, 0x001A},
+		{"Type", uint32(wcdef.AttrType), 0x0000},
+		{"ConfigStatus", uint32(wcdef.AttrConfigStatus), 0x0007},
+		{"CurrentPositionLiftPercentage", uint32(wcdef.AttrCurrentPositionLiftPercentage), 0x0008},
+		{"OperationalStatus", uint32(wcdef.AttrOperationalStatus), 0x000A},
+		{"TargetPositionLiftPercent100ths", uint32(wcdef.AttrTargetPositionLiftPercent100ths), 0x000B},
+		{"EndProductType", uint32(wcdef.AttrEndProductType), 0x000D},
+		{"CurrentPositionLiftPercent100ths", uint32(wcdef.AttrCurrentPositionLiftPercent100ths), 0x000E},
+		{"Mode", uint32(wcdef.AttrMode), 0x0017},
+		{"SafetyStatus", uint32(wcdef.AttrSafetyStatus), 0x001A},
 	}
 
 	for _, c := range cases {
@@ -112,10 +113,10 @@ func TestParityMatterJS_WindowCoveringCmdConstants(t *testing.T) {
 		got      uint32
 		expected uint32
 	}{
-		{"UpOrOpen", wcdef.CmdUpOrOpen, 0x00},
-		{"DownOrClose", wcdef.CmdDownOrClose, 0x01},
-		{"StopMotion", wcdef.CmdStopMotion, 0x02},
-		{"GoToLiftPercentage", wcdef.CmdGoToLiftPercentage, 0x05},
+		{"UpOrOpen", uint32(wcdef.CmdUpOrOpen), 0x00},
+		{"DownOrClose", uint32(wcdef.CmdDownOrClose), 0x01},
+		{"StopMotion", uint32(wcdef.CmdStopMotion), 0x02},
+		{"GoToLiftPercentage", uint32(wcdef.CmdGoToLiftPercentage), 0x05},
 	}
 
 	for _, c := range cases {
@@ -151,7 +152,7 @@ func TestWindowCoveringServer_MandatoryAttributeRead(t *testing.T) {
 		InitialPositionPercent100ths: 5000,
 	})
 
-	mandatory := []uint32{
+	mandatory := []datatype.AttributeID{
 		wcdef.AttrType,
 		wcdef.AttrConfigStatus,
 		wcdef.AttrOperationalStatus,
@@ -393,7 +394,7 @@ func TestWindowCoveringServer_MatterAttributes(t *testing.T) {
 
 	seen := make(map[uint32]int, len(attrs))
 	for _, id := range attrs {
-		seen[id]++
+		seen[uint32(id)]++
 	}
 
 	for id, count := range seen {
@@ -412,14 +413,14 @@ func TestWindowCoveringServer_MatterReportable(t *testing.T) {
 	reportable := srv.MatterReportable()
 
 	has := func(id uint32) bool {
-		return slices.Contains(reportable, id)
+		return slices.Contains(reportable, datatype.AttributeID(id))
 	}
 
-	if !has(wcdef.AttrCurrentPositionLiftPercent100ths) {
+	if !has(uint32(wcdef.AttrCurrentPositionLiftPercent100ths)) {
 		t.Error("MatterReportable missing CurrentPositionLiftPercent100ths (0x000E)")
 	}
 
-	if !has(wcdef.AttrOperationalStatus) {
+	if !has(uint32(wcdef.AttrOperationalStatus)) {
 		t.Error("MatterReportable missing OperationalStatus (0x000A)")
 	}
 }
@@ -436,7 +437,7 @@ func TestParityMatterJS_WindowCoveringServesGlobalAttributes(t *testing.T) {
 	t.Parallel()
 
 	schema := loadSchema(t)
-	js, ok := clusterEntry(schema, wcdef.ClusterID)
+	js, ok := clusterEntry(schema, uint32(wcdef.ClusterID))
 	if !ok {
 		t.Fatalf("matter.js schema has no cluster 0x%04X (WindowCovering)", wcdef.ClusterID)
 	}
@@ -512,7 +513,7 @@ func TestParityMatterJS_WindowCoveringGoToLiftPercentageAcceptsTheBridgeTagMap(t
 func TestParityMatterJS_WindowCoveringAcceptedCommands(t *testing.T) {
 	t.Parallel()
 	lift := cover.NewWindowCoveringServer(cover.Config{FeatureMap: 1 | 1<<2})
-	if got, want := lift.MatterAcceptedCommands(), []uint32{0x00, 0x01, 0x02, 0x05}; !slices.Equal(got, want) {
+	if got, want := lift.MatterAcceptedCommands(), []datatype.CommandID{0x00, 0x01, 0x02, 0x05}; !slices.Equal(got, want) {
 		t.Errorf("LF|PA_LF AcceptedCommandList = %v, want %v", got, want)
 	}
 	// Lift without position awareness accepts GoToLiftPercentage too: it is
@@ -520,7 +521,7 @@ func TestParityMatterJS_WindowCoveringAcceptedCommands(t *testing.T) {
 	// it for every axis (WindowCoveringServer.ts:576-596 at db91886c;
 	// W3-club1-04).
 	plain := cover.NewWindowCoveringServer(cover.Config{FeatureMap: 1})
-	if got, want := plain.MatterAcceptedCommands(), []uint32{0x00, 0x01, 0x02, 0x05}; !slices.Equal(got, want) {
+	if got, want := plain.MatterAcceptedCommands(), []datatype.CommandID{0x00, 0x01, 0x02, 0x05}; !slices.Equal(got, want) {
 		t.Errorf("LF AcceptedCommandList = %v, want %v", got, want)
 	}
 	if got := lift.MatterGeneratedCommands(); len(got) != 0 {
@@ -548,7 +549,7 @@ func TestWindowCoveringMaintenanceMode(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	srv := cover.NewWindowCoveringServer(cover.Config{FeatureMap: 0x05})
-	var notes [][]uint32
+	var notes [][]datatype.AttributeID
 	srv.OnAttributeChange(func(change contract.Change) { ids := change.Attributes; notes = append(notes, ids) })
 	status := func() uint8 {
 		v, _ := srv.MatterRead(wcdef.AttrConfigStatus)
@@ -571,7 +572,7 @@ func TestWindowCoveringMaintenanceMode(t *testing.T) {
 	if got := status(); got != 0x08 {
 		t.Errorf("maintenance: ConfigStatus = 0x%02X, want 0x08", got)
 	}
-	for _, cmd := range []uint32{wcdef.CmdDownOrClose, wcdef.CmdStopMotion} {
+	for _, cmd := range []datatype.CommandID{wcdef.CmdDownOrClose, wcdef.CmdStopMotion} {
 		_, err := srv.MatterInvoke(ctx, cmd, nil)
 		var sc im.StatusCodeError
 		if !errors.As(err, &sc) || sc.MatterStatusCode() != im.StatusBusy {

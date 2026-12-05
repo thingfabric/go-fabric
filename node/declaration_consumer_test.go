@@ -13,6 +13,7 @@ import (
 	levelcontroldef "thingfabric.dev/go-fabric/cluster/spec/levelcontrol"
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/fabrictest"
@@ -29,7 +30,7 @@ import (
 
 // consumerEvent is one change a controller made to the light.
 type consumerEvent struct {
-	Attribute uint32
+	Attribute datatype.AttributeID
 	On        bool
 	Level     uint8
 }
@@ -121,7 +122,7 @@ func TestDeclarationConsumer(t *testing.T) {
 	}
 	sensorEP, _ := devs.Sensor.EndpointNumber()
 
-	read := func(ep uint16, cluster, attr uint32) (uint64, bool) {
+	read := func(ep datatype.EndpointNumber, cluster datatype.ClusterID, attr datatype.AttributeID) (uint64, bool) {
 		t.Helper()
 		got, err := fabrictest.Read(ctx, pair, lifecycleAttr(ep, cluster, attr))
 		if err != nil {

@@ -28,6 +28,7 @@ import (
 	msdef "thingfabric.dev/go-fabric/cluster/spec/modeselect"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -166,7 +167,7 @@ func NewServer(cfg Config) *Server {
 	// The selection is the fixed one [instance] was built from.
 	srv := must(specserver.New(msdef.Definition, specserver.Selection{Features: featureMap}, specserver.Config{
 		Source:   modeSource{s},
-		Handlers: map[uint32]specserver.CommandHandler{CmdChangeToMode: s.changeToMode},
+		Handlers: map[datatype.CommandID]specserver.CommandHandler{CmdChangeToMode: s.changeToMode},
 	}))
 	s.held = specserver.NewSelfHeld(srv)
 	return s
@@ -177,7 +178,7 @@ func NewServer(cfg Config) *Server {
 type modeSource struct{ s *Server }
 
 // MatterAttribute implements [specserver.Source].
-func (m modeSource) MatterAttribute(attrID uint32) (any, bool) {
+func (m modeSource) MatterAttribute(attrID datatype.AttributeID) (any, bool) {
 	switch attrID {
 	case AttrDescription, AttrStandardNamespace, AttrSupportedModes, AttrCurrentMode:
 		return m.s.MatterRead(attrID)
@@ -188,7 +189,7 @@ func (m modeSource) MatterAttribute(attrID uint32) (any, bool) {
 // SetAttributes implements [specserver.AttributeSetter]: every attribute is the
 // ModeSource's — the host changes the mode there and tells the bridge
 // through the source's contract.ChangeNotifier ([specserver.ErrNotHeld]).
-func (*Server) SetAttributes(values map[uint32]any) error {
+func (*Server) SetAttributes(values map[datatype.AttributeID]any) error {
 	for id := range values {
 		return fmt.Errorf("%w: modeselect: attribute 0x%04X is the ModeSource's", specserver.ErrNotHeld, id)
 	}
@@ -196,19 +197,19 @@ func (*Server) SetAttributes(values map[uint32]any) error {
 }
 
 // Handle implements [specserver.CommandRegistrar] ([specserver.SelfHeld]).
-func (s *Server) Handle(cmdID uint32, fn specserver.CommandHandler) error {
+func (s *Server) Handle(cmdID datatype.CommandID, fn specserver.CommandHandler) error {
 	return s.held.Handle(cmdID, fn)
 }
 
 // EmitEvent implements [specserver.EventEmitting]. ModeSelect defines no event, so
 // every event is refused with [specserver.ErrNotEmitted].
-func (s *Server) EmitEvent(eventID uint32, data any) error {
+func (s *Server) EmitEvent(eventID datatype.EventID, data any) error {
 	return s.held.EmitEvent(eventID, data)
 }
 
 // SetBeforeWrite implements [specserver.BeforeWriteSetter] ([specserver.SelfHeld]);
 // the served attributes are read-only, so no write reaches it.
-func (s *Server) SetBeforeWrite(fn func(ctx context.Context, attrID uint32, value any) error) {
+func (s *Server) SetBeforeWrite(fn func(ctx context.Context, attrID datatype.AttributeID, value any) error) {
 	s.held.SetBeforeWrite(fn)
 }
 
@@ -246,7 +247,7 @@ func (s *Server) OnMatterValueChanged(cb func()) (unsubscribe func()) {
 func Revision() uint16 { return msdef.Revision }
 
 // MatterClusterID returns 0x0050 (ModeSelect).
-func (*Server) MatterClusterID() uint32 { return ClusterID }
+func (*Server) MatterClusterID() datatype.ClusterID { return ClusterID }
 
 // MatterRead resolves the four conformance-M attributes plus the two
 // universal globals every cluster server answers itself.
@@ -257,7 +258,7 @@ func (*Server) MatterClusterID() uint32 { return ClusterID }
 // fabricated Description or a CurrentMode the device never reported,
 // and a value invented here is indistinguishable on the wire from one
 // the device confirmed.
-func (s *Server) MatterRead(attrID uint32) (value any, ok bool) {
+func (s *Server) MatterRead(attrID datatype.AttributeID) (value any, ok bool) {
 	switch attrID {
 	case AttrDescription, AttrStandardNamespace, AttrSupportedModes, AttrCurrentMode:
 		if s.src == nil {
@@ -271,7 +272,7 @@ func (s *Server) MatterRead(attrID uint32) (value any, ok bool) {
 
 // readFromSource projects one host-reported value onto the wire types
 // the encoder expects. Only reached with a non-nil port.
-func (s *Server) readFromSource(attrID uint32) (any, bool) {
+func (s *Server) readFromSource(attrID datatype.AttributeID) (any, bool) {
 	switch attrID {
 	case AttrDescription:
 		// BoundedString so the encoder applies the spec's "max 64" at
@@ -325,14 +326,14 @@ var _ im.StatusCodeError = invalidCommandErr{}
 // ("RW VO"), belong to surfaces this server does not implement, so a write
 // to them is UNSUPPORTED_ATTRIBUTE — the attribute is absent, not
 // read-only. The definition answers both.
-func (*Server) MatterWrite(_ context.Context, attrID uint32, value any) error {
+func (*Server) MatterWrite(_ context.Context, attrID datatype.AttributeID, value any) error {
 	_, err := instance.ValidateWrite(attrID, value, nil)
 	return err
 }
 
 // MatterWriteChanged implements [contract.ChangeReportingWriter]: the
 // server stores no written value, so no write changes it.
-func (s *Server) MatterWriteChanged(ctx context.Context, attrID uint32, value any) (bool, error) {
+func (s *Server) MatterWriteChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
 	return false, s.MatterWrite(ctx, attrID, value)
 }
 
@@ -349,7 +350,7 @@ func (s *Server) MatterWriteChanged(ctx context.Context, attrID uint32, value an
 // The request is held to the definition first, then a host's handler
 // ([Server.Handle]) or the server's own runs, its response checked
 // ([specserver.InvokeHeld], decision 154).
-func (s *Server) MatterInvoke(ctx context.Context, cmdID uint32, fields any) (response any, err error) {
+func (s *Server) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, fields any) (response any, err error) {
 	return specserver.InvokeHeld(ctx, &s.held, cmdID, fields)
 }
 
@@ -433,16 +434,20 @@ func changeToModeRequest(fields any) (ChangeToModeRequest, error) {
 // Description, StandardNamespace and SupportedModes all carry quality F
 // (fixed, element :25-40) and never report; CurrentMode carries quality
 // N (:42) and does.
-func (*Server) MatterReportable() []uint32 { return []uint32{AttrCurrentMode} }
+func (*Server) MatterReportable() []datatype.AttributeID {
+	return []datatype.AttributeID{AttrCurrentMode}
+}
 
 // MatterAttributes implements [contract.ClusterAttributeLister], in
 // attribute-ID order.
-func (*Server) MatterAttributes() []uint32 { return instance.MatterAttributes() }
+func (*Server) MatterAttributes() []datatype.AttributeID { return instance.MatterAttributes() }
 
 // MatterAcceptedCommands implements [contract.ClusterCommandLister].
-func (*Server) MatterAcceptedCommands() []uint32 { return instance.MatterAcceptedCommands() }
+func (*Server) MatterAcceptedCommands() []datatype.CommandID {
+	return instance.MatterAcceptedCommands()
+}
 
 // MatterGeneratedCommands implements [contract.ClusterCommandLister].
 // ChangeToMode has response "status", so the server emits no command of
 // its own.
-func (*Server) MatterGeneratedCommands() []uint32 { return nil }
+func (*Server) MatterGeneratedCommands() []datatype.CommandID { return nil }

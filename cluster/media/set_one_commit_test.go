@@ -17,6 +17,7 @@ import (
 	mpdef "thingfabric.dev/go-fabric/cluster/spec/mediaplayback"
 	targetdef "thingfabric.dev/go-fabric/cluster/spec/targetnavigator"
 	woldef "thingfabric.dev/go-fabric/cluster/spec/wakeonlan"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/paritytest"
 )
 
@@ -27,7 +28,7 @@ func TestSetAttributesIsOneCommit(t *testing.T) {
 	t.Run("*media.AppBasicServer", func(t *testing.T) {
 		t.Parallel()
 		srv := func(t *testing.T) paritytest.OneCommitSetter { t.Helper(); return newApp(t) }(t)
-		paritytest.SetIsOneCommit(t, "*media.AppBasicServer", srv, map[uint32]any{
+		paritytest.SetIsOneCommit(t, "*media.AppBasicServer", srv, map[datatype.AttributeID]any{
 			basicdef.AttrVendorName: "Other", basicdef.AttrApplicationName: "Other App",
 		})
 	})
@@ -37,10 +38,10 @@ func TestSetAttributesIsOneCommit(t *testing.T) {
 			t.Helper()
 			return mustSetter(t)(media.NewAppLauncher(media.AppLauncherConfig{
 				Port: &platform{app: newApp(t)}, Features: launcherdef.FeatureApplicationPlatform,
-				Attributes: []uint32{launcherdef.AttrCurrentApp}, Initial: media.AppLauncherState{CatalogList: []uint16{123, 456}},
+				Attributes: []datatype.AttributeID{launcherdef.AttrCurrentApp}, Initial: media.AppLauncherState{CatalogList: []uint16{123, 456}},
 			}))
 		}(t)
-		paritytest.SetIsOneCommit(t, "*media.AppLauncherServer", srv, map[uint32]any{
+		paritytest.SetIsOneCommit(t, "*media.AppLauncherServer", srv, map[datatype.AttributeID]any{
 			launcherdef.AttrCatalogList: []uint16{123},
 			launcherdef.AttrCurrentApp:  launcherdef.ApplicationEPStruct{Application: launcherdef.ApplicationStruct{CatalogVendorId: 123, ApplicationId: "exampleid"}},
 		})
@@ -49,9 +50,9 @@ func TestSetAttributesIsOneCommit(t *testing.T) {
 		t.Parallel()
 		srv := func(t *testing.T) paritytest.OneCommitSetter {
 			t.Helper()
-			return mustSetter(t)(media.NewChannels(media.ChannelsConfig{Port: &tuner{}, Features: 0xF, Attributes: []uint32{channeldef.AttrCurrentChannel}}))
+			return mustSetter(t)(media.NewChannels(media.ChannelsConfig{Port: &tuner{}, Features: 0xF, Attributes: []datatype.AttributeID{channeldef.AttrCurrentChannel}}))
 		}(t)
-		paritytest.SetIsOneCommit(t, "*media.ChannelsServer", srv, map[uint32]any{
+		paritytest.SetIsOneCommit(t, "*media.ChannelsServer", srv, map[datatype.AttributeID]any{
 			channeldef.AttrChannelList:    []channeldef.ChannelInfoStruct{{MajorNumber: 1}},
 			channeldef.AttrCurrentChannel: channeldef.ChannelInfoStruct{MajorNumber: 1},
 		})
@@ -68,7 +69,7 @@ func TestSetAttributesIsOneCommit(t *testing.T) {
 				},
 			}))
 		}(t)
-		paritytest.SetIsOneCommit(t, "*media.ContentControlServer", srv, map[uint32]any{ccdef.AttrEnabled: true, ccdef.AttrBlockUnrated: true})
+		paritytest.SetIsOneCommit(t, "*media.ContentControlServer", srv, map[datatype.AttributeID]any{ccdef.AttrEnabled: true, ccdef.AttrBlockUnrated: true})
 	})
 	t.Run("*media.ContentLauncherServer", func(t *testing.T) {
 		t.Parallel()
@@ -76,7 +77,7 @@ func TestSetAttributesIsOneCommit(t *testing.T) {
 			t.Helper()
 			return mustSetter(t)(media.NewContentLauncher(media.ContentLauncherConfig{Port: &launcher{}, Features: 0x1F}))
 		}(t)
-		paritytest.SetIsOneCommit(t, "*media.ContentLauncherServer", srv, map[uint32]any{
+		paritytest.SetIsOneCommit(t, "*media.ContentLauncherServer", srv, map[datatype.AttributeID]any{
 			launchdef.AttrAcceptHeader: []string{"text/html"}, launchdef.AttrSupportedStreamingProtocols: launchdef.SupportedProtocolsDash,
 		})
 	})
@@ -86,7 +87,7 @@ func TestSetAttributesIsOneCommit(t *testing.T) {
 			t.Helper()
 			return mustSetter(t)(media.NewInputs(media.InputsConfig{Port: &inputs{}, Features: 1, Initial: media.InputState{InputList: []inputdef.InputInfoStruct{}}}))
 		}(t)
-		paritytest.SetIsOneCommit(t, "*media.InputsServer", srv, map[uint32]any{
+		paritytest.SetIsOneCommit(t, "*media.InputsServer", srv, map[datatype.AttributeID]any{
 			inputdef.AttrInputList:    []inputdef.InputInfoStruct{{Index: 1, InputType: inputdef.InputTypeHdmi, Name: "HDMI"}},
 			inputdef.AttrCurrentInput: uint8(1),
 		})
@@ -97,7 +98,7 @@ func TestSetAttributesIsOneCommit(t *testing.T) {
 			t.Helper()
 			return mustSetter(t)(media.NewOutputs(media.OutputsConfig{Port: &outputs{}, Features: 1, Initial: media.OutputState{OutputList: hdmiOutputs()}}))
 		}(t)
-		paritytest.SetIsOneCommit(t, "*media.OutputsServer", srv, map[uint32]any{
+		paritytest.SetIsOneCommit(t, "*media.OutputsServer", srv, map[datatype.AttributeID]any{
 			outputdef.AttrOutputList:    []outputdef.OutputInfoStruct{{Index: 1, OutputType: outputdef.OutputTypeHdmi, Name: "TV"}},
 			outputdef.AttrCurrentOutput: uint8(1),
 		})
@@ -105,14 +106,14 @@ func TestSetAttributesIsOneCommit(t *testing.T) {
 	t.Run("*media.PlaybackServer", func(t *testing.T) {
 		t.Parallel()
 		srv := func(t *testing.T) paritytest.OneCommitSetter { t.Helper(); p, _ := newPlayer(t); return p }(t)
-		paritytest.SetIsOneCommit(t, "*media.PlaybackServer", srv, map[uint32]any{
+		paritytest.SetIsOneCommit(t, "*media.PlaybackServer", srv, map[datatype.AttributeID]any{
 			mpdef.AttrCurrentState: mpdef.PlaybackStatePlaying, mpdef.AttrPlaybackSpeed: float32(1),
 		})
 	})
 	t.Run("*media.TargetsServer", func(t *testing.T) {
 		t.Parallel()
 		srv := func(t *testing.T) paritytest.OneCommitSetter { t.Helper(); return newTargets(t) }(t)
-		paritytest.SetIsOneCommit(t, "*media.TargetsServer", srv, map[uint32]any{
+		paritytest.SetIsOneCommit(t, "*media.TargetsServer", srv, map[datatype.AttributeID]any{
 			targetdef.AttrTargetList:    []targetdef.TargetInfoStruct{{Identifier: 1, Name: "home"}},
 			targetdef.AttrCurrentTarget: uint8(1),
 		})
@@ -122,11 +123,11 @@ func TestSetAttributesIsOneCommit(t *testing.T) {
 		srv := func(t *testing.T) paritytest.OneCommitSetter {
 			t.Helper()
 			return mustSetter(t)(media.NewWakeOnLan(media.WakeOnLanConfig{
-				Attributes: []uint32{woldef.AttrMacAddress, woldef.AttrLinkLocalAddress},
+				Attributes: []datatype.AttributeID{woldef.AttrMacAddress, woldef.AttrLinkLocalAddress},
 				Initial:    media.WakeOnLanState{MacAddress: "02005E102001", LinkLocalAddress: []byte{0xfe, 0x80, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1}},
 			}))
 		}(t)
-		paritytest.SetIsOneCommit(t, "*media.WakeOnLanServer", srv, map[uint32]any{
+		paritytest.SetIsOneCommit(t, "*media.WakeOnLanServer", srv, map[datatype.AttributeID]any{
 			woldef.AttrMacAddress: "02005E102002", woldef.AttrLinkLocalAddress: []byte{0xfe, 0x80, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2},
 		})
 	})

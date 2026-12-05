@@ -10,6 +10,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/light"
 	ccdef "thingfabric.dev/go-fabric/cluster/spec/colorcontrol"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -26,7 +27,7 @@ func TestColorControlFieldShapes(t *testing.T) {
 	t.Parallel()
 	u := func(v uint64) uint64 { return v }
 	cases := []struct {
-		cmd    uint32
+		cmd    datatype.CommandID
 		typed  any
 		ptr    any
 		tagMap map[uint8]any
@@ -167,7 +168,7 @@ func TestColorControlFieldShapes(t *testing.T) {
 	before := srv.Color()
 	for _, tc := range []struct {
 		name   string
-		cmd    uint32
+		cmd    datatype.CommandID
 		fields map[uint8]any
 		want   im.StatusCode
 	}{
@@ -205,7 +206,7 @@ func TestColorControlRefusedModeSwitch(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
 		start    light.ColorMode
-		cmd      uint32
+		cmd      datatype.CommandID
 		req      any
 		switches bool
 	}{

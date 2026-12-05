@@ -10,6 +10,7 @@ import (
 	ccdef "thingfabric.dev/go-fabric/cluster/spec/colorcontrol"
 	"thingfabric.dev/go-fabric/cluster/transition"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -20,7 +21,7 @@ import (
 // the rate or step size the command forbids to be 0, then the ExecuteIfOff
 // gate (#optionsAllowExecution), then the colour mode switch, then the
 // transition.
-func (s *ColorControlServer) MatterInvoke(ctx context.Context, cmdID uint32, fields any) (any, error) {
+func (s *ColorControlServer) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, fields any) (any, error) {
 	if !s.inst.Accepts(cmdID) {
 		return nil, im.UnsupportedCommandf("light: command 0x%02X is not supported", cmdID)
 	}
@@ -70,7 +71,7 @@ func (s *ColorControlServer) rollback(prev colorState, gen uint64) {
 	s.report(nil, contract.OriginCommand, cur, prev)
 }
 
-func (s *ColorControlServer) invoke(ctx context.Context, cmdID uint32, fields any) error { //nolint:gocyclo // a dispatch table: one case per command
+func (s *ColorControlServer) invoke(ctx context.Context, cmdID datatype.CommandID, fields any) error { //nolint:gocyclo // a dispatch table: one case per command
 	switch cmdID {
 	case ccdef.CmdMoveToHue:
 		return s.moveToHue(ctx, fields)

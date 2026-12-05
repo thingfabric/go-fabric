@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/core"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/groups"
 	"thingfabric.dev/go-fabric/im"
 )
@@ -38,8 +39,8 @@ func TestFailSafeExpiryRevertRunsTheFabricRemovalFanOut(t *testing.T) {
 		t.Fatal(err)
 	}
 	var removed []uint8
-	oc.SetOnFabricRemoved(func(_ context.Context, idx uint8) {
-		removed = append(removed, idx)
+	oc.SetOnFabricRemoved(func(_ context.Context, idx datatype.FabricIndex) {
+		removed = append(removed, uint8(idx))
 		mgr.ForgetFabric(idx) // what Bridge.EmitFabricRemoved does with it
 	})
 
@@ -83,7 +84,7 @@ func TestFailSafeExpiryRevertRunsTheFabricRemovalFanOut(t *testing.T) {
 	}
 
 	oc.OnFailSafeExpiry(ctx, idx)
-	if len(removed) != 1 || removed[0] != idx {
+	if len(removed) != 1 || datatype.FabricIndex(removed[0]) != idx {
 		t.Fatalf("OnFabricRemoved ran for %v, want once for the reverted fabric %d", removed, idx)
 	}
 	if _, err := mgr.GroupTable(ctx, idx); !errors.Is(err, groups.ErrNoFabric) {

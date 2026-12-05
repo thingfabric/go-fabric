@@ -9,6 +9,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	cddef "thingfabric.dev/go-fabric/cluster/spec/closuredimension"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -34,7 +35,7 @@ func constraintCluster(t spec.Type, c spec.Constraint, siblings ...spec.Attribut
 func withSiblings(def *spec.Cluster, siblings ...spec.Attribute) *spec.Cluster {
 	for n := range siblings {
 		s := siblings[n]
-		s.ID = uint32(n + 1)
+		s.ID = datatype.AttributeID(n + 1)
 		if s.Type.Kind == 0 {
 			s.Type = spec.Type{Kind: spec.KindUint, Bits: 16}
 		}
@@ -46,9 +47,9 @@ func withSiblings(def *spec.Cluster, siblings ...spec.Attribute) *spec.Cluster {
 
 // record is the sibling values a case's record holds, by attribute id; a
 // missing id is a missing reference.
-type record map[uint32]any
+type record map[datatype.AttributeID]any
 
-func (r record) peers(id uint32) (any, bool) { v, ok := r[id]; return v, ok }
+func (r record) peers(id datatype.AttributeID) (any, bool) { v, ok := r[id]; return v, ok }
 
 var uint16Type = spec.Type{Kind: spec.KindUint, Bits: 16}
 

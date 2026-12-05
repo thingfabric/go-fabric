@@ -9,6 +9,8 @@ import (
 	"slices"
 	"sync"
 	"testing"
+
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // endpointsDispatcher is a node of endpoints listed in eps (in its own,
@@ -16,16 +18,16 @@ import (
 // the results it hands out.
 type endpointsDispatcher struct {
 	fakeDispatcher
-	eps      []uint16
+	eps      []datatype.EndpointNumber
 	attrs    int
 	produced int
 }
 
-func (d *endpointsDispatcher) at(ep uint16) []ReadResult {
+func (d *endpointsDispatcher) at(ep datatype.EndpointNumber) []ReadResult {
 	out := make([]ReadResult, 0, d.attrs)
 	for a := d.attrs - 1; a >= 0; a-- { // descending: Ascending must sort
 		out = append(out, ReadResult{
-			Path:  ConcreteAttributePath{Endpoint: ep, Cluster: 6, Attribute: uint32(a), HasEndpoint: true, HasCluster: true, HasAttribute: true},
+			Path:  ConcreteAttributePath{Endpoint: ep, Cluster: 6, Attribute: datatype.AttributeID(a), HasEndpoint: true, HasCluster: true, HasAttribute: true},
 			Value: AttributeValue{Value: uint32(a)}, Status: StatusSuccess,
 		})
 	}
@@ -44,9 +46,11 @@ func (d *endpointsDispatcher) Read(_ context.Context, p ConcreteAttributePath) [
 	return out
 }
 
-func (d *endpointsDispatcher) ExpansionEndpoints(ConcreteAttributePath) []uint16 { return d.eps }
+func (d *endpointsDispatcher) ExpansionEndpoints(ConcreteAttributePath) []datatype.EndpointNumber {
+	return d.eps
+}
 
-func (d *endpointsDispatcher) ReadAtEndpoint(_ context.Context, _ ConcreteAttributePath, ep uint16) []ReadResult {
+func (d *endpointsDispatcher) ReadAtEndpoint(_ context.Context, _ ConcreteAttributePath, ep datatype.EndpointNumber) []ReadResult {
 	return d.at(ep)
 }
 
@@ -73,7 +77,7 @@ func (p nonExpandingDispatcher) Invoke(ctx context.Context, path ConcreteCommand
 func TestAttributeExpansionHoldsOneEndpoint(t *testing.T) {
 	t.Parallel()
 	paths := []ConcreteAttributePath{{}, {Endpoint: 1, HasEndpoint: true}, {Cluster: 6, HasCluster: true}}
-	d := &endpointsDispatcher{eps: []uint16{5, 1, 3}, attrs: 4}
+	d := &endpointsDispatcher{eps: []datatype.EndpointNumber{5, 1, 3}, attrs: 4}
 	e := NewAttributeExpansion(context.Background(), d, paths)
 	taken := 0
 	for {
@@ -104,7 +108,7 @@ func TestAttributeExpansionHoldsOneEndpoint(t *testing.T) {
 // model of the cluster; 1 and 2 are not and come before it.
 func TestAttributeExpansionAscendingSortsEachPath(t *testing.T) {
 	t.Parallel()
-	d := &endpointsDispatcher{eps: []uint16{5, 1, 3}, attrs: 3}
+	d := &endpointsDispatcher{eps: []datatype.EndpointNumber{5, 1, 3}, attrs: 3}
 	paths := []ConcreteAttributePath{{Endpoint: 3, HasEndpoint: true}, {}}
 	var got []ConcreteAttributePath
 	e := NewAttributeExpansion(context.Background(), d, paths).Ascending()
@@ -114,7 +118,7 @@ func TestAttributeExpansionAscendingSortsEachPath(t *testing.T) {
 	want := make([]ConcreteAttributePath, 0, 12)
 	for _, ep := range []uint16{3, 1, 3, 5} {
 		for _, a := range []uint32{1, 2, 0} {
-			want = append(want, ConcreteAttributePath{Endpoint: ep, Attribute: a})
+			want = append(want, ConcreteAttributePath{Endpoint: datatype.EndpointNumber(ep), Attribute: datatype.AttributeID(a)})
 		}
 	}
 	if !reflect.DeepEqual(got, want) {
@@ -142,7 +146,7 @@ func (d *retainedDispatcher) Read(context.Context, ConcreteAttributePath) []Read
 func TestAttributeExpansionLeavesTheDispatchersSlice(t *testing.T) {
 	t.Parallel()
 	for _, ascending := range []bool{false, true} {
-		path := func(attr uint32) ConcreteAttributePath {
+		path := func(attr datatype.AttributeID) ConcreteAttributePath {
 			return ConcreteAttributePath{Endpoint: 3, Cluster: 6, Attribute: attr, HasEndpoint: true, HasCluster: true, HasAttribute: true}
 		}
 		d := &retainedDispatcher{results: []ReadResult{
@@ -188,7 +192,7 @@ func TestAttributeExpansionLeavesTheDispatchersSlice(t *testing.T) {
 // :386-387).
 func TestAttributeExpansionStatusOnlyForConcretePath(t *testing.T) {
 	t.Parallel()
-	at := func(attr uint32) ConcreteAttributePath {
+	at := func(attr datatype.AttributeID) ConcreteAttributePath {
 		return ConcreteAttributePath{Endpoint: 3, Cluster: 6, Attribute: attr, HasEndpoint: true, HasCluster: true, HasAttribute: true}
 	}
 	d := &retainedDispatcher{results: []ReadResult{
@@ -222,7 +226,7 @@ func TestAttributeExpansionStatusOnlyForConcretePath(t *testing.T) {
 type statusOrderDispatcher struct{ fakeDispatcher }
 
 func (statusOrderDispatcher) Read(_ context.Context, p ConcreteAttributePath) []ReadResult {
-	value := func(attr uint32) ReadResult {
+	value := func(attr datatype.AttributeID) ReadResult {
 		return ReadResult{
 			Path:  ConcreteAttributePath{Endpoint: 2, Cluster: p.Cluster, Attribute: attr, HasEndpoint: true, HasCluster: true, HasAttribute: true},
 			Value: AttributeValue{Value: attr}, Status: StatusSuccess,
@@ -238,7 +242,7 @@ func (statusOrderDispatcher) Read(_ context.Context, p ConcreteAttributePath) []
 	}
 }
 
-func (statusOrderDispatcher) CheckACL(_ context.Context, _ uint8, _ uint64, _ []uint32, _ uint16, clusterID uint32, _ uint8) StatusCode {
+func (statusOrderDispatcher) CheckACL(_ context.Context, _ datatype.FabricIndex, _ datatype.NodeID, _ []uint32, _ datatype.EndpointNumber, clusterID datatype.ClusterID, _ uint8) StatusCode {
 	if clusterID == 0x0300 {
 		return StatusUnsupportedAccess
 	}
@@ -256,7 +260,7 @@ func (statusOrderDispatcher) CheckACL(_ context.Context, _ uint8, _ uint64, _ []
 // afterwards (:96-100).
 func TestReadReportsStatusesFirst(t *testing.T) {
 	t.Parallel()
-	at := func(cluster, attr uint32) ConcreteAttributePath {
+	at := func(cluster datatype.ClusterID, attr datatype.AttributeID) ConcreteAttributePath {
 		return ConcreteAttributePath{Endpoint: 2, Cluster: cluster, Attribute: attr, HasEndpoint: true, HasCluster: true, HasAttribute: true}
 	}
 	req := ReadRequest{AttributeRequests: []ConcreteAttributePath{
@@ -327,7 +331,7 @@ func (*checkingStatusOrderDispatcher) AttributePathStatus(_ context.Context, p C
 // db021da0) and reads its value once, in the producer (:283-308).
 func TestReadReportsStatusesFirstReadsEachPathOnce(t *testing.T) {
 	t.Parallel()
-	at := func(cluster, attr uint32) ConcreteAttributePath {
+	at := func(cluster datatype.ClusterID, attr datatype.AttributeID) ConcreteAttributePath {
 		return ConcreteAttributePath{Endpoint: 2, Cluster: cluster, Attribute: attr, HasEndpoint: true, HasCluster: true, HasAttribute: true}
 	}
 	req := ReadRequest{AttributeRequests: []ConcreteAttributePath{

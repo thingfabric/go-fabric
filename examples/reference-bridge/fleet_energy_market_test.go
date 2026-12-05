@@ -19,6 +19,7 @@ import (
 	ct "thingfabric.dev/go-fabric/cluster/spec/commoditytariff"
 	egc "thingfabric.dev/go-fabric/cluster/spec/electricalgridconditions"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/schema"
 )
@@ -69,8 +70,9 @@ func TestEnergyMarketWireShapes(t *testing.T) {
 		}
 	}
 	for _, c := range []struct {
-		ep            *endpoint.Endpoint
-		cluster, attr uint32
+		ep      *endpoint.Endpoint
+		cluster datatype.ClusterID
+		attr    datatype.AttributeID
 	}{
 		{tariff, ct.ClusterID, ct.AttrTariffComponents},
 		{tariff, ct.ClusterID, ct.AttrIndividualDays},
@@ -98,17 +100,17 @@ func TestEnergyMarketWireShapes(t *testing.T) {
 // (notes/briefs/reports/K.md); anything else fails.
 func TestEnergyMarketDevices(t *testing.T) {
 	for id, want := range map[uint16]string{deviceTypeElectricalEnergyTariff: "ElectricalEnergyTariff", deviceTypeElectricalMeter: "ElectricalMeter"} {
-		if name, _ := schema.DeviceTypeName(schema.DeviceTypeID(id)); name != want {
+		if name, _ := schema.DeviceTypeName(datatype.DeviceTypeID(id)); name != want {
 			t.Errorf("device type 0x%04X is %q in the snapshot, want %q", id, name, want)
 		}
 	}
 	_, br := startFleetBridge(t)
 	tariff := mountedEndpoint(t, br, "demo-tariff-1")
-	if tariff.DeviceType != deviceTypeElectricalEnergyTariff {
+	if tariff.DeviceType != datatype.DeviceTypeID(deviceTypeElectricalEnergyTariff) {
 		t.Fatalf("tariff endpoint %+v", tariff)
 	}
-	for cl, want := range map[uint32]uint32{cp.ClusterID: 1, egc.ClusterID: 1, ct.ClusterID: 63} {
-		if fm := readMounted(t, tariff, cl, cluster.AttrGlobalFeatureMap); fm != want {
+	for cl, want := range map[uint32]uint32{uint32(cp.ClusterID): 1, uint32(egc.ClusterID): 1, uint32(ct.ClusterID): 63} {
+		if fm := readMounted(t, tariff, datatype.ClusterID(cl), cluster.AttrGlobalFeatureMap); fm != want {
 			t.Errorf("cluster 0x%04X FeatureMap = %v, want %d", cl, fm, want)
 		}
 	}
@@ -119,14 +121,14 @@ func TestEnergyMarketDevices(t *testing.T) {
 		t.Errorf("LocalGenerationAvailable %v", v)
 	}
 	meter := mountedEndpoint(t, br, "demo-electricalmeter-1")
-	if meter.DeviceType != deviceTypeElectricalMeter {
+	if meter.DeviceType != datatype.DeviceTypeID(deviceTypeElectricalMeter) {
 		t.Fatalf("meter endpoint %+v", meter)
 	}
 	readMounted(t, meter, commtr.ClusterID, commtr.AttrMeteredQuantity)
 	for _, cl := range []uint32{0x0090, 0x0091} {
-		readMounted(t, meter, cl, cluster.AttrGlobalFeatureMap)
+		readMounted(t, meter, datatype.ClusterID(cl), cluster.AttrGlobalFeatureMap)
 	}
-	if len(meter.PartIDs) != 1 || br.Topology().FindByID(meter.PartIDs[0]).DeviceType != deviceTypeElectricalSensor {
+	if len(meter.PartIDs) != 1 || br.Topology().FindByID(meter.PartIDs[0]).DeviceType != datatype.DeviceTypeID(deviceTypeElectricalSensor) {
 		t.Errorf("meter parts %v", meter.PartIDs)
 	}
 	for _, v := range endpoint.ValidateDeviceTypes(br.Topology()) {
@@ -178,7 +180,7 @@ func marketFleet(t *testing.T) *fleet {
 func TestTariffTriggers(t *testing.T) { //nolint:funlen // two runs of one sequence
 	f := marketFleet(t)
 	srv := f.energyTariff.tariff.Underlying()
-	read := func(attr uint32) any {
+	read := func(attr datatype.AttributeID) any {
 		v, _ := srv.MatterRead(attr)
 		return v
 	}

@@ -23,6 +23,7 @@ import (
 	"thingfabric.dev/go-fabric/controller/ble"
 	"thingfabric.dev/go-fabric/controller/client"
 	"thingfabric.dev/go-fabric/controller/commissioner"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/secure/setup"
 )
@@ -237,7 +238,7 @@ func cmdPair(e *env, args []string) error { //nolint:funlen // one flag per line
 			return errBLENeedsNetwork
 		}
 	}
-	var nodeID uint64
+	var nodeID datatype.NodeID
 	if nodeIDArg != "" {
 		if nodeID, err = parseNodeID(nodeIDArg); err != nil {
 			return err

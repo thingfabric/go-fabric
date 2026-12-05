@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/store"
 )
@@ -16,8 +17,8 @@ import (
 // countingServer counts its reads.
 type countingServer struct{ reads atomic.Int32 }
 
-func (*countingServer) MatterClusterID() uint32 { return 0xFFF1FC06 }
-func (s *countingServer) MatterRead(attr uint32) (any, bool) {
+func (*countingServer) MatterClusterID() datatype.ClusterID { return 0xFFF1FC06 }
+func (s *countingServer) MatterRead(attr datatype.AttributeID) (any, bool) {
 	s.reads.Add(1)
 	if attr <= 1 {
 		return uint8(attr), true
@@ -25,10 +26,15 @@ func (s *countingServer) MatterRead(attr uint32) (any, bool) {
 	return nil, false
 }
 
-func (*countingServer) MatterAttributes() []uint32                             { return []uint32{0, 1} }
-func (*countingServer) MatterWrite(context.Context, uint32, any) error         { return nil }
-func (*countingServer) MatterInvoke(context.Context, uint32, any) (any, error) { return nil, nil }
-func (*countingServer) MatterReportable() []uint32                             { return nil }
+func (*countingServer) MatterAttributes() []datatype.AttributeID { return []datatype.AttributeID{0, 1} }
+
+func (*countingServer) MatterWrite(context.Context, datatype.AttributeID, any) error { return nil }
+
+func (*countingServer) MatterInvoke(context.Context, datatype.CommandID, any) (any, error) {
+	return nil, nil
+}
+
+func (*countingServer) MatterReportable() []datatype.AttributeID { return nil }
 
 // TestDeniedReadDoesNotReadTheServer (owner decision 162,
 // R2-P6-bound-0405): a subject without a grant drives no read of a server —

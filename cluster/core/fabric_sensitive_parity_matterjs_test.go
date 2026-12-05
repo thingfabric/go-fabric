@@ -13,6 +13,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	icddef "thingfabric.dev/go-fabric/cluster/spec/icdmanagement"
 	messagesdef "thingfabric.dev/go-fabric/cluster/spec/messages"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/inflight"
 	"thingfabric.dev/go-fabric/tlv"
@@ -132,8 +133,8 @@ func TestParityMatterJS_RegisteredClientOfAnotherFabricWithoutSensitiveFields(t 
 		ClientsSupportedPerFabric: 2, Store: icdStore(t), Clock: inflight.WithGroup(clocktest.New(icdEpoch), inflight.New("icd-fs-test")),
 	})
 	for _, f := range []uint8{2, 1} {
-		if _, err := s.MatterInvoke(icdInvokeCtx(f, privAdminister), icddef.CmdRegisterClient, icddef.RegisterClientRequest{
-			CheckInNodeId: 0x10 * uint64(f), MonitoredSubject: 0x10 * uint64(f), Key: icdKey(f), ClientType: icddef.ClientTypeEphemeral,
+		if _, err := s.MatterInvoke(icdInvokeCtx(datatype.FabricIndex(f), privAdminister), icddef.CmdRegisterClient, icddef.RegisterClientRequest{
+			CheckInNodeId: datatype.NodeID(0x10 * uint64(f)), MonitoredSubject: 0x10 * uint64(f), Key: icdKey(f), ClientType: icddef.ClientTypeEphemeral,
 		}); err != nil {
 			t.Fatal(err)
 		}

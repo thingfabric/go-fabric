@@ -15,6 +15,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	bindingdef "thingfabric.dev/go-fabric/cluster/spec/binding"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
 
@@ -194,12 +195,12 @@ func TestJSONRoundTripEveryDefinition(t *testing.T) {
 	t.Parallel()
 	ids := make([]uint32, 0, len(schema.ClusterNames))
 	for id := range schema.ClusterNames {
-		ids = append(ids, id)
+		ids = append(ids, uint32(id))
 	}
 	sort.Slice(ids, func(i, j int) bool { return ids[i] < ids[j] })
 	clusters, values := 0, 0
 	for _, id := range ids {
-		def := spec.Lookup(id)
+		def := spec.Lookup(datatype.ClusterID(id))
 		if def == nil {
 			continue
 		}

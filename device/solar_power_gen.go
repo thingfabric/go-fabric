@@ -7,13 +7,14 @@ package device
 
 import (
 	identifydef "thingfabric.dev/go-fabric/cluster/spec/identify"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
 
 // SolarPower device type identity: 0x0017, revision 1.
 const (
-	SolarPowerID       schema.DeviceTypeID = 0x0017
-	SolarPowerRevision uint16              = 1
+	SolarPowerID       datatype.DeviceTypeID = 0x0017
+	SolarPowerRevision uint16                = 1
 )
 
 // SolarPowerType returns the SolarPower device type, matter.js's packages/node/src/devices/solar-power.ts;

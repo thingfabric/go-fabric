@@ -9,6 +9,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/light"
 	ccdef "thingfabric.dev/go-fabric/cluster/spec/colorcontrol"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // TestIssue84_OneWritePerCommand: a command that moves two attributes
@@ -24,7 +25,7 @@ func TestIssue84_OneWritePerCommand(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
 		name   string
-		cmd    uint32
+		cmd    datatype.CommandID
 		fields map[uint8]any
 		want   light.Color
 	}{

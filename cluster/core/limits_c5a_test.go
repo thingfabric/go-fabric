@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/core"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // TestNewAccessControlWithJudgesTheLimitsA1 (R4-api-4157, decision 669):
@@ -50,7 +51,7 @@ func TestNewAccessControlWithJudgesTheLimitsA1(t *testing.T) {
 			continue
 		}
 		for i, attr := range []uint32{0x0002, 0x0003, 0x0004} {
-			if v, ok := ac.MatterRead(attr); !ok || v.(uint16) != tc.want[i] {
+			if v, ok := ac.MatterRead(datatype.AttributeID(attr)); !ok || v.(uint16) != tc.want[i] {
 				t.Errorf("%s: attribute %#x = %v (%v), want %d", name, attr, v, ok, tc.want[i])
 			}
 		}

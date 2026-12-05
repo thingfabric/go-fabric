@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/bdx"
+	"thingfabric.dev/go-fabric/datatype"
 
 	provdef "thingfabric.dev/go-fabric/cluster/spec/otasoftwareupdateprovider"
 )
@@ -24,18 +25,18 @@ func TestOTAProviderDropFabricForgetsItsUpdates(t *testing.T) {
 	if r := f.query(t, 7, bdxQuery()); r.Status != provdef.StatusUpdateAvailable {
 		t.Fatalf("query %+v", r)
 	}
-	other := OTAPeer{FabricIndex: otaTestFabric + 1, NodeID: 5}
+	other := OTAPeer{FabricIndex: datatype.FabricIndex(otaTestFabric + 1), NodeID: 5}
 	f.p.mgr.ApplyUpdate(context.Background(), other, []byte{9}, 9, 0)
-	if got := f.p.MatterHeldFabrics(); !slices.Equal(got, []uint8{otaTestFabric, otaTestFabric + 1}) {
+	if got := f.p.MatterHeldFabrics(); !slices.Equal(got, []datatype.FabricIndex{datatype.FabricIndex(otaTestFabric), datatype.FabricIndex(otaTestFabric + 1)}) {
 		t.Fatalf("held %v", got)
 	}
-	if err := f.p.MatterDropFabric(context.Background(), otaTestFabric); err != nil {
+	if err := f.p.MatterDropFabric(context.Background(), datatype.FabricIndex(otaTestFabric)); err != nil {
 		t.Fatal(err)
 	}
 	if a := f.p.mgr.AttemptFor(other, []byte{9}); a == nil || f.attempts() != 1 {
 		t.Errorf("after the drop: %d attempts, the other fabric's kept %v", f.attempts(), a != nil)
 	}
-	if got := f.p.MatterHeldFabrics(); !slices.Equal(got, []uint8{otaTestFabric + 1}) {
+	if got := f.p.MatterHeldFabrics(); !slices.Equal(got, []datatype.FabricIndex{datatype.FabricIndex(otaTestFabric + 1)}) {
 		t.Errorf("held after the drop %v", got)
 	}
 }
@@ -48,7 +49,7 @@ func TestOTAProviderDropFabricWithdrawsTheTransferScope(t *testing.T) {
 	f := newOTAFixture(t, nil)
 	r := f.query(t, 7, bdxQuery())
 	_, done := f.startDownload(t, 7, *r.ImageUri)
-	if err := f.p.MatterDropFabric(context.Background(), otaTestFabric); err != nil {
+	if err := f.p.MatterDropFabric(context.Background(), datatype.FabricIndex(otaTestFabric)); err != nil {
 		t.Fatal(err)
 	}
 	limit, stop := context.WithTimeout(context.Background(), 5*time.Second)
@@ -57,10 +58,10 @@ func TestOTAProviderDropFabricWithdrawsTheTransferScope(t *testing.T) {
 	case <-done:
 	case <-limit.Done():
 		t.Error("the removed fabric's transfer still runs")
-		_ = f.bdx.DisablePeerForScope(bdx.Peer{FabricIndex: otaTestFabric, NodeID: otaTestPeerNode}, otaScope, true)
+		_ = f.bdx.DisablePeerForScope(bdx.Peer{FabricIndex: datatype.FabricIndex(otaTestFabric), NodeID: datatype.NodeID(otaTestPeerNode)}, otaScope, true)
 		<-done
 	}
-	if s := f.bdx.SessionFor(bdx.Peer{FabricIndex: otaTestFabric, NodeID: otaTestPeerNode}, otaScope); s != nil {
+	if s := f.bdx.SessionFor(bdx.Peer{FabricIndex: datatype.FabricIndex(otaTestFabric), NodeID: datatype.NodeID(otaTestPeerNode)}, otaScope); s != nil {
 		t.Error("a session of the removed fabric's peer is still listed")
 	}
 }

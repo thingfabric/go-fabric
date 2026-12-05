@@ -11,6 +11,7 @@ import (
 
 	tdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -32,11 +33,11 @@ func TestThermostatMatterQuiesceStopsItsTimers(t *testing.T) {
 	}
 	ctx := im.WithFabricFilter(context.Background(), true, 1)
 	ctx = im.WithSubject(ctx, 1, nil)
-	ctx = im.WithAuthority(ctx, func(uint16, uint32, uint8) im.StatusCode { return im.StatusSuccess })
+	ctx = im.WithAuthority(ctx, func(datatype.EndpointNumber, datatype.ClusterID, uint8) im.StatusCode { return im.StatusSuccess })
 	ctx = im.WithCommandPath(ctx, im.ConcreteCommandPath{Endpoint: 1, Cluster: tdef.ClusterID, Command: tdef.CmdAtomicRequest, HasEndpoint: true})
 	timeout := uint16(5000)
 	resp, err := srv.MatterInvoke(ctx, tdef.CmdAtomicRequest, tdef.AtomicRequestRequest{
-		RequestType: 0, AttributeRequests: []uint32{tdef.AttrPresets}, Timeout: &timeout, // BeginWrite
+		RequestType: 0, AttributeRequests: []datatype.AttributeID{tdef.AttrPresets}, Timeout: &timeout, // BeginWrite
 	})
 	if err != nil || resp.(tdef.AtomicResponse).StatusCode != tdef.StatusSuccess {
 		t.Fatalf("BeginWrite: %+v, %v", resp, err)

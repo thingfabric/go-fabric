@@ -21,6 +21,7 @@ import (
 	"thingfabric.dev/go-fabric/controller"
 	"thingfabric.dev/go-fabric/controller/attestation"
 	"thingfabric.dev/go-fabric/controller/client"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/node"
@@ -31,7 +32,7 @@ import (
 // unitTestingPath is the UnitTesting attribute attr on the Aggregator,
 // endpoint 1 — matter.js's UNIT_TESTING_ENDPOINT
 // (unit-testing-cluster.ts:64 at db91886c).
-func unitTestingPath(attr uint32) im.ConcreteAttributePath {
+func unitTestingPath(attr datatype.AttributeID) im.ConcreteAttributePath {
 	return im.ConcreteAttributePath{
 		Endpoint: 1, Cluster: unitTestingClusterID, Attribute: attr,
 		HasEndpoint: true, HasCluster: true, HasAttribute: true,
@@ -67,7 +68,7 @@ func startUnitTestingNode(t *testing.T) *bridgetest.Session {
 }
 
 // readBack reads one UnitTesting attribute and returns its value.
-func readBack(t *testing.T, s *bridgetest.Session, attr uint32) bridgetest.TLV {
+func readBack(t *testing.T, s *bridgetest.Session, attr datatype.AttributeID) bridgetest.TLV {
 	t.Helper()
 	r, err := s.Read(context.Background(), unitTestingPath(attr))
 	if err != nil {
@@ -179,8 +180,8 @@ func TestUnitTestingServesEveryAttributeFromTheStart(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, attr := range []uint32{unitTestingAttrFloatSingle, unitTestingAttrOctetString, unitTestingAttrStructAttr, unitTestingAttrListLongOctetString} {
-		if _, ok := r.Value(1, unitTestingClusterID, attr); !ok {
+	for _, attr := range []uint32{uint32(unitTestingAttrFloatSingle), uint32(unitTestingAttrOctetString), uint32(unitTestingAttrStructAttr), uint32(unitTestingAttrListLongOctetString)} {
+		if _, ok := r.Value(1, unitTestingClusterID, datatype.AttributeID(attr)); !ok {
 			t.Errorf("the wildcard read of 1/UnitTesting returns no attribute 0x%02X", attr)
 		}
 	}

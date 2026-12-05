@@ -18,6 +18,8 @@ import (
 	"strings"
 	"sync"
 	"testing"
+
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // dclRevTransport is MockFetch: a response per URL fragment, the most
@@ -73,7 +75,7 @@ func dclRevClient(baseURL string, tr *dclRevTransport) *Client {
 }
 
 // dclRevPoint is one raw DCL revocation point (DclClientRevocationTest.ts:14-28).
-func dclRevPoint(vid, pid uint16, label, delegator, cert, akid, dataURL, size, digest string, digestType, schema int) map[string]any {
+func dclRevPoint(vid datatype.VendorID, pid uint16, label, delegator, cert, akid, dataURL, size, digest string, digestType, schema int) map[string]any {
 	return map[string]any{
 		"vid": vid, "pid": pid, "isPAA": false, "label": label, "crlSignerDelegator": delegator,
 		"crlSignerCertificate": cert, "issuerSubjectKeyID": akid, "dataURL": dataURL, "dataFileSize": size,

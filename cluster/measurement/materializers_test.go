@@ -9,6 +9,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/measurement"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
 
@@ -106,17 +107,17 @@ type recordingServer struct {
 	src any
 }
 
-func (s *recordingServer) MatterClusterID() uint32 { return 0x0404 }
+func (s *recordingServer) MatterClusterID() datatype.ClusterID { return 0x0404 }
 
-func (s *recordingServer) MatterRead(uint32) (any, bool) { return nil, false }
+func (s *recordingServer) MatterRead(datatype.AttributeID) (any, bool) { return nil, false }
 
-func (s *recordingServer) MatterWrite(context.Context, uint32, any) error { return nil }
+func (s *recordingServer) MatterWrite(context.Context, datatype.AttributeID, any) error { return nil }
 
-func (s *recordingServer) MatterInvoke(context.Context, uint32, any) (any, error) {
+func (s *recordingServer) MatterInvoke(context.Context, datatype.CommandID, any) (any, error) {
 	return nil, nil //nolint:nilnil // command-less cluster
 }
 
-func (s *recordingServer) MatterReportable() []uint32 { return nil }
+func (s *recordingServer) MatterReportable() []datatype.AttributeID { return nil }
 
 // TestEveryMeasurementDeviceTypeHasASchemaName: every device type a
 // built-in measurement class advertises is named by schema.DeviceTypeName,
@@ -129,7 +130,7 @@ func TestEveryMeasurementDeviceTypeHasASchemaName(t *testing.T) {
 		if dt == 0 {
 			continue
 		}
-		if name, ok := schema.DeviceTypeName(schema.DeviceTypeID(dt)); !ok || name == "" {
+		if name, ok := schema.DeviceTypeName(dt); !ok || name == "" {
 			t.Errorf("measurement class %d advertises 0x%04X, which schema does not name", class, dt)
 		}
 	}
@@ -147,7 +148,7 @@ func TestAirQualityServersOrder(t *testing.T) {
 	if len(srvs) != 2 || srvs[0].MatterClusterID() != measurement.ClusterAirQuality || srvs[1].MatterClusterID() != measurement.ClusterCO2Concentration {
 		ids := make([]uint32, len(srvs))
 		for i, s := range srvs {
-			ids[i] = s.MatterClusterID()
+			ids[i] = uint32(s.MatterClusterID())
 		}
 		t.Errorf("CO2 materialises clusters %#x, want AirQuality then CO2Concentration", ids)
 	}

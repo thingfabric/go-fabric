@@ -30,6 +30,7 @@ import (
 	"thingfabric.dev/go-fabric/controller/attestation"
 	"thingfabric.dev/go-fabric/controller/client"
 	"thingfabric.dev/go-fabric/controller/softwareupdate"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -61,7 +62,7 @@ const (
 	otaQueryTimeout    = 30 * time.Second
 	otaTestPayloadSize = 64 * 1024
 	// otaRequestorEndpoint is the daemon's requestor: the root's.
-	otaRequestorEndpoint uint16 = 0
+	otaRequestorEndpoint datatype.EndpointNumber = 0
 )
 
 // otaTestPayload is the staged payload, a pure function of the offset
@@ -83,15 +84,15 @@ type otaTH struct {
 	th       *goTH
 	ctrl     *gocontroller.Controller
 	images   *softwareupdate.Images
-	nodeID   uint64
-	endpoint uint16
+	nodeID   datatype.NodeID
+	endpoint datatype.EndpointNumber
 
 	mu        sync.Mutex
 	queries   map[softwareupdate.Peer][]softwareupdate.QueryImageScript
 	applies   map[softwareupdate.Peer][]softwareupdate.ApplyUpdateScript
 	exchanges []softwareupdate.ProviderExchange
 	transfers []*bdxTransfer
-	observers []func(cluster, event uint32, number uint64, value any)
+	observers []func(cluster datatype.ClusterID, event datatype.EventID, number uint64, value any)
 }
 
 // observeEvents has fn told of every event the default subscription of a
@@ -99,18 +100,18 @@ type otaTH struct {
 // its controller sustains rather than opening one of its own
 // (InProcessControllerAdapter.ts:2377-2388): a second subscription is
 // cleared when the default one is set up again on a new session.
-func (o *otaTH) observeEvents(fn func(cluster, event uint32, number uint64, value any)) {
+func (o *otaTH) observeEvents(fn func(cluster datatype.ClusterID, event datatype.EventID, number uint64, value any)) {
 	o.mu.Lock()
 	o.observers = append(o.observers, fn)
 	o.mu.Unlock()
 }
 
-func (o *otaTH) event(_ uint16, cluster, event uint32, e client.EventData, value any) {
+func (o *otaTH) event(_ datatype.EndpointNumber, cluster datatype.ClusterID, event datatype.EventID, e client.EventData, value any) {
 	o.mu.Lock()
 	obs := slices.Clone(o.observers)
 	o.mu.Unlock()
 	for _, fn := range obs {
-		fn(cluster, event, e.Number, value)
+		fn(cluster, event, uint64(e.Number), value)
 	}
 }
 
@@ -359,18 +360,19 @@ type serveOpts struct {
 // from its BasicInformation (#otaIdentity, InProcessControllerAdapter.ts:
 // 2157-2169).
 type otaIdentity struct {
-	vendor, product uint16
-	version         uint32
+	vendor  datatype.VendorID
+	product uint16
+	version uint32
 }
 
 func (o *otaTH) identity(n *client.Node) (otaIdentity, error) {
 	var id otaIdentity
 	for _, a := range []struct {
-		attr uint32
+		attr datatype.AttributeID
 		set  func(uint64)
 	}{
-		{basicinfo.AttrVendorId, func(v uint64) { id.vendor = uint16(v) }},   //nolint:gosec // a vendor id
-		{basicinfo.AttrProductId, func(v uint64) { id.product = uint16(v) }}, //nolint:gosec // a product id
+		{basicinfo.AttrVendorId, func(v uint64) { id.vendor = datatype.VendorID(v) }}, //nolint:gosec // a vendor id
+		{basicinfo.AttrProductId, func(v uint64) { id.product = uint16(v) }},          //nolint:gosec // a product id
 		{basicinfo.AttrSoftwareVersion, func(v uint64) { id.version = uint32(v) }},
 	} {
 		v, err := o.th.readValue(n, attrPath(0, basicinfo.ClusterID, a.attr))
@@ -497,8 +499,8 @@ type announceOpts struct {
 	noQuery  bool
 	timeout  time.Duration
 	observe  time.Duration
-	provider uint64
-	endpoint uint16
+	provider datatype.NodeID
+	endpoint datatype.EndpointNumber
 }
 
 // announced is what announceOtaProvider resolves with.
@@ -589,11 +591,11 @@ func (th *goTH) stateChanges(n *client.Node, after uint64) ([]stateChange, error
 	var out []stateChange
 	for i := range r.Events {
 		e := &r.Events[i]
-		if e.Number <= after && after != 0 {
+		if e.Number <= datatype.EventNumber(after) && after != 0 {
 			continue
 		}
 		ns, _ := structField(e.Value, 1)
-		out = append(out, stateChange{number: e.Number, newState: ns.El.Uint})
+		out = append(out, stateChange{number: uint64(e.Number), newState: ns.El.Uint})
 	}
 	slices.SortFunc(out, func(a, b stateChange) int { return int(a.number) - int(b.number) }) //nolint:gosec // event numbers of one run
 	return out, nil
@@ -728,7 +730,7 @@ func caseSU11() goCertCase {
 					return err
 				}
 				offset := len(th.dut.snapshotStderr())
-				a, err := o.announce(requestor, requestorPeer, announceOpts{reason: otar.AnnouncementReasonSimpleAnnouncement, provider: pp.NodeID, endpoint: ep})
+				a, err := o.announce(requestor, requestorPeer, announceOpts{reason: otar.AnnouncementReasonSimpleAnnouncement, provider: pp.NodeID, endpoint: datatype.EndpointNumber(ep)})
 				if err != nil {
 					return err
 				}
@@ -736,7 +738,7 @@ func caseSU11() goCertCase {
 					return fmt.Errorf("the announcement %+v does not name the OTA-P/TH2 (node %d) as a SimpleAnnouncement", a.req, pp.NodeID)
 				}
 				// The endpoint against what the OTA-P/TH2 publishes (:125-147).
-				servers, err := th.readValue(pn, attrPath(ep, descriptor.ClusterID, descriptor.AttrServerList))
+				servers, err := th.readValue(pn, attrPath(datatype.EndpointNumber(ep), descriptor.ClusterID, descriptor.AttrServerList))
 				if err != nil {
 					return err
 				}
@@ -760,14 +762,14 @@ func caseSU11() goCertCase {
 // ownFabricIndex is the fabric index the node's CASE session runs on — the
 // accessing fabric's CurrentFabricIndex (readOwnFabricIndex,
 // tc-support.ts:778).
-func (th *goTH) ownFabricIndex(n *client.Node) (uint8, error) {
+func (th *goTH) ownFabricIndex(n *client.Node) (datatype.FabricIndex, error) {
 	v, err := th.readValue(n, attrPath(0, operationalcredentials.ClusterID, operationalcredentials.AttrCurrentFabricIndex))
-	return uint8(v.El.Uint), err //nolint:gosec // a fabric index
+	return datatype.FabricIndex(v.El.Uint), err //nolint:gosec // a fabric index
 }
 
 // endpointServing is the first endpoint of n whose ServerList holds the
 // cluster.
-func (th *goTH) endpointServing(n *client.Node, cluster uint32) (uint16, error) {
+func (th *goTH) endpointServing(n *client.Node, cluster datatype.ClusterID) (uint16, error) {
 	sl := descriptor.AttrServerList
 	dc := descriptor.ClusterID
 	// A wildcard read is a chunked exchange; one whose message is lost
@@ -786,7 +788,7 @@ func (th *goTH) endpointServing(n *client.Node, cluster uint32) (uint16, error) 
 	for i := range r.Attributes {
 		a := &r.Attributes[i]
 		if slices.ContainsFunc(a.Value.Children, func(c spec.Node) bool { return c.El.Uint == uint64(cluster) }) {
-			return a.Path.Endpoint, nil
+			return uint16(a.Path.Endpoint), nil
 		}
 	}
 	return 0, fmt.Errorf("no endpoint serves cluster 0x%04X", cluster)
@@ -1341,7 +1343,7 @@ func caseSU25() goCertCase {
 				}
 				// The StartUp events the default subscription delivers
 				// (observeEvents, TC-SU-2.5.test.ts:512-516).
-				r.o.observeEvents(func(cluster, event uint32, _ uint64, value any) {
+				r.o.observeEvents(func(cluster datatype.ClusterID, event datatype.EventID, _ uint64, value any) {
 					if cluster != basicinfo.ClusterID || event != basicinfo.EventStartUp {
 						return
 					}
@@ -1538,7 +1540,7 @@ func caseSU27() goCertCase {
 		}
 		// The requestor's events the default subscription delivers
 		// (observeEvents, TC-SU-2.7.test.ts:74-96).
-		r.o.observeEvents(func(cluster, event uint32, number uint64, value any) {
+		r.o.observeEvents(func(cluster datatype.ClusterID, event datatype.EventID, number uint64, value any) {
 			if cluster != otar.ClusterID || event != otar.EventStateTransition {
 				return
 			}
@@ -1815,7 +1817,7 @@ func caseSU32() goCertCase {
 				if q.Response.ImageUri == nil {
 					return errors.New("the UpdateAvailable answer carries no ImageURI")
 				}
-				if f := bdxImageURIFindings(*q.Response.ImageUri, r.o.nodeID); len(f) > 0 {
+				if f := bdxImageURIFindings(*q.Response.ImageUri, uint64(r.o.nodeID)); len(f) > 0 {
 					return fmt.Errorf("ImageURI %q: %s", *q.Response.ImageUri, strings.Join(f, "; "))
 				}
 				th.note("ImageURI %q: scheme, authority and path conform", *q.Response.ImageUri)
@@ -2073,7 +2075,7 @@ func caseSU34() goCertCase {
 func caseSU41() goCertCase {
 	var (
 		n1, n3   *client.Node
-		fab      = map[string]uint8{}
+		fab      = map[string]datatype.FabricIndex{}
 		requestE uint16
 	)
 	const (
@@ -2082,11 +2084,13 @@ func caseSU41() goCertCase {
 	providers := func(role string, ids ...uint64) spec.Encodable {
 		out := make([]otar.ProviderLocation, 0, len(ids))
 		for _, id := range ids {
-			out = append(out, otar.ProviderLocation{ProviderNodeId: id, Endpoint: 0, FabricIndex: fab[role]})
+			out = append(out, otar.ProviderLocation{ProviderNodeId: datatype.NodeID(id), Endpoint: 0, FabricIndex: fab[role]})
 		}
 		return listOf(out...)
 	}
-	path := func(attr uint32) im.ConcreteAttributePath { return attrPath(requestE, otar.ClusterID, attr) }
+	path := func(attr datatype.AttributeID) im.ConcreteAttributePath {
+		return attrPath(datatype.EndpointNumber(requestE), otar.ClusterID, attr)
+	}
 	holds := func(th *goTH, role string, n *client.Node, want ...uint64) error {
 		v, err := th.readValue(n, path(otar.AttrDefaultOtaProviders))
 		if err != nil {

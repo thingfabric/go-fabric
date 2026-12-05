@@ -5,6 +5,7 @@ package bridge
 
 import (
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -75,7 +76,7 @@ func scenesFieldsReader(path im.ConcreteCommandPath, dec *tlv.Decoder) (fields a
 		return nil, true, err
 	}
 	//nolint:gosec // the definition held every width
-	ref := mattercore.SceneRef{GroupID: uint16(sceneUint(nodes, 0)), SceneID: uint8(sceneUint(nodes, 1))}
+	ref := mattercore.SceneRef{GroupID: datatype.GroupID(sceneUint(nodes, 0)), SceneID: uint8(sceneUint(nodes, 1))}
 	switch path.Command {
 	case 0x00: // AddScene
 		nameNode, _ := field(nodes, 3)
@@ -99,8 +100,8 @@ func scenesFieldsReader(path im.ConcreteCommandPath, dec *tlv.Decoder) (fields a
 		//nolint:gosec // the definition held every width
 		return mattercore.CopySceneRequest{
 			CopyAllScenes: sceneUint(nodes, 0)&1 != 0,
-			GroupFrom:     uint16(sceneUint(nodes, 1)), SceneFrom: uint8(sceneUint(nodes, 2)),
-			GroupTo: uint16(sceneUint(nodes, 3)), SceneTo: uint8(sceneUint(nodes, 4)),
+			GroupFrom:     datatype.GroupID(sceneUint(nodes, 1)), SceneFrom: uint8(sceneUint(nodes, 2)),
+			GroupTo: datatype.GroupID(sceneUint(nodes, 3)), SceneTo: uint8(sceneUint(nodes, 4)),
 		}, true, nil
 	}
 	return nil, false, nil
@@ -113,11 +114,11 @@ func decodeExtensionFieldSets(n scenesNode) []mattercore.ExtensionFieldSet {
 	for _, s := range n.children {
 		cid, _ := field(s.children, 0)
 		list, _ := field(s.children, 1)
-		set := mattercore.ExtensionFieldSet{ClusterID: uint32(cid.el.Uint)} //nolint:gosec // cluster ids are 32-bit
+		set := mattercore.ExtensionFieldSet{ClusterID: datatype.ClusterID(cid.el.Uint)} //nolint:gosec // cluster ids are 32-bit
 		for _, p := range list.children {
 			pair := mattercore.AttributeValuePair{}
 			a, _ := field(p.children, 0)
-			pair.AttributeID = uint32(a.el.Uint) //nolint:gosec // attribute ids are 32-bit
+			pair.AttributeID = datatype.AttributeID(a.el.Uint) //nolint:gosec // attribute ids are 32-bit
 			for _, v := range p.children {
 				if v.el.Tag.Kind != tlv.TagKindContext || v.el.Tag.Number < 1 || v.el.Tag.Number > 8 {
 					continue

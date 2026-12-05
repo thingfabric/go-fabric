@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"sync"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/secure/aesccm"
 )
 
@@ -44,7 +45,7 @@ var ErrFabricIDMismatch = errors.New("sigma: peer NOC fabric-id does not match r
 // rejects the handshake — matter.js has no "unavailable" path here.
 // Mirrors matter.js packages/protocol/src/session/case/CaseServer.ts:299-306.
 type PeerFabricIDExtractor interface {
-	PeerFabricIDFromNOC(noc []byte) (uint64, error)
+	PeerFabricIDFromNOC(noc []byte) (datatype.FabricID, error)
 }
 
 // sigma2Salt builds the per-spec HKDF salt for the S2K key:
@@ -123,12 +124,12 @@ type ResumptionRecord struct {
 	// under this fabric — matter.js CaseServer.ts:155 destructures
 	// `fabric` straight from the record; there is no Sigma3 on the
 	// resume path, so the fabric can come from nowhere else.
-	FabricIndex uint8
+	FabricIndex datatype.FabricIndex
 	// PeerNodeID is the peer's operational NodeID from the original
 	// session. It feeds the AES-CCM nonce of the resumed session
 	// (Matter §4.5.1.4 builds the nonce from the source NodeID);
 	// leaving it zero makes every inbound decrypt fail.
-	PeerNodeID uint64
+	PeerNodeID datatype.NodeID
 	// PeerCATs carries the CASE Authenticated Tags from the peer's NOC
 	// captured at the original Sigma3. The resume path re-grants them
 	// without re-validating the NOC — matter.js CaseServer.ts:155
@@ -231,13 +232,13 @@ type Established struct {
 	// PeerNodeID and PeerCATs are the peer's operational node id and CASE
 	// Authenticated Tags: from its NOC for a full handshake, from the
 	// resumption record for a resume.
-	PeerNodeID uint64
+	PeerNodeID datatype.NodeID
 	PeerCATs   []uint32
 	// FabricIndex and LocalNodeID are the identity the handshake ran
 	// under ([Responder.SessionIdentity]); IdentityOK is false when the
 	// responder held none.
-	FabricIndex uint8
-	LocalNodeID uint64
+	FabricIndex datatype.FabricIndex
+	LocalNodeID datatype.NodeID
 	IdentityOK  bool
 	// PeerSessionParams are the initiator's Sigma1 SessionParameters;
 	// PeerSessionParamsOK is false when it stated none.
@@ -324,10 +325,10 @@ type Responder struct {
 	resume ResumeInfo
 
 	sigma1Bytes   []byte
-	initEphPub    []byte   // initiator ephemeral pub key parsed from Sigma1
-	peerSessionID uint16   // initiatorSessionID from Sigma1; the value we stamp into outbound Header.SessionID
-	peerNodeID    uint64   // NodeID extracted from the peer's NOC at Sigma3 verification; feeds the AES-CCM nonce
-	peerCATs      []uint32 // CASE Authenticated Tags from the peer's NOC subject; feeds the ACL gate's per-subject match
+	initEphPub    []byte          // initiator ephemeral pub key parsed from Sigma1
+	peerSessionID uint16          // initiatorSessionID from Sigma1; the value we stamp into outbound Header.SessionID
+	peerNodeID    datatype.NodeID // NodeID extracted from the peer's NOC at Sigma3 verification; feeds the AES-CCM nonce
+	peerCATs      []uint32        // CASE Authenticated Tags from the peer's NOC subject; feeds the ACL gate's per-subject match
 	// peerSessionParams retains the initiator's MRP tuning hints from
 	// Sigma1 tag 5 so the operational session can size its
 	// retransmission backoff to the peer (matter.js MRP.ts:129).
@@ -426,7 +427,7 @@ func (r *Responder) PeerSessionParameters() (SessionParameters, bool) {
 // Defaulting it to 0 (the previous behaviour) made every operational
 // inbound from Apple Home fail AES-CCM tag verification with
 // `aesccm: authentication failed`.
-func (r *Responder) PeerNodeID() uint64 {
+func (r *Responder) PeerNodeID() datatype.NodeID {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	return r.peerNodeID
@@ -468,7 +469,7 @@ func (r *Responder) PeerCATs() []uint32 {
 // a record whose FabricIndex is set resumes only under a baseline
 // identity of the same FabricIndex — under an unstamped one (0) or none
 // (nil) it is a miss and the peer runs a full handshake (R2-C2-sec-0101).
-func (r *Responder) SessionIdentity() (fabricIndex uint8, nodeID uint64, ok bool) {
+func (r *Responder) SessionIdentity() (fabricIndex datatype.FabricIndex, nodeID datatype.NodeID, ok bool) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if r.identity == nil || r.state == responderStateInit {

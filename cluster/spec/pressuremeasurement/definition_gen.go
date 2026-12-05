@@ -13,26 +13,29 @@
 // bridge decodes the cluster's request payloads.
 package pressuremeasurement
 
-import "thingfabric.dev/go-fabric/cluster/spec"
+import (
+	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/datatype"
+)
 
 // Cluster identity.
 const (
-	ClusterID uint32 = 0x0403
-	Name             = "PressureMeasurement"
-	Revision  uint16 = 5
+	ClusterID datatype.ClusterID = 0x0403
+	Name                         = "PressureMeasurement"
+	Revision  uint16             = 5
 )
 
 // Attribute ids.
 const (
-	AttrMeasuredValue    uint32 = 0x0000 // int16, M, R V, X
-	AttrMinMeasuredValue uint32 = 0x0001 // int16, M, R V, X F
-	AttrMaxMeasuredValue uint32 = 0x0002 // int16, M, R V, X F
-	AttrTolerance        uint32 = 0x0003 // uint16, O, R V, F
-	AttrScaledValue      uint32 = 0x0010 // int16, EXT, R V, X
-	AttrMinScaledValue   uint32 = 0x0011 // int16, EXT, R V, X F
-	AttrMaxScaledValue   uint32 = 0x0012 // int16, EXT, R V, X F
-	AttrScaledTolerance  uint32 = 0x0013 // uint16, [EXT], R V, F
-	AttrScale            uint32 = 0x0014 // int8, EXT, R V, F
+	AttrMeasuredValue    datatype.AttributeID = 0x0000 // int16, M, R V, X
+	AttrMinMeasuredValue datatype.AttributeID = 0x0001 // int16, M, R V, X F
+	AttrMaxMeasuredValue datatype.AttributeID = 0x0002 // int16, M, R V, X F
+	AttrTolerance        datatype.AttributeID = 0x0003 // uint16, O, R V, F
+	AttrScaledValue      datatype.AttributeID = 0x0010 // int16, EXT, R V, X
+	AttrMinScaledValue   datatype.AttributeID = 0x0011 // int16, EXT, R V, X F
+	AttrMaxScaledValue   datatype.AttributeID = 0x0012 // int16, EXT, R V, X F
+	AttrScaledTolerance  datatype.AttributeID = 0x0013 // uint16, [EXT], R V, F
+	AttrScale            datatype.AttributeID = 0x0014 // int8, EXT, R V, F
 )
 
 // Feature is a PressureMeasurement FeatureMap bit.

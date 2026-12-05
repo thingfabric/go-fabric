@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
 )
@@ -69,12 +70,12 @@ func TestLoadSubscriptionFanout(t *testing.T) {
 				HasCluster:   true,
 				HasAttribute: true,
 				//nolint:gosec // ep + ch are bounded by the test constants
-				Endpoint:  uint16(ep + 1),
+				Endpoint:  datatype.EndpointNumber(ep + 1),
 				Cluster:   0x0006,
-				Attribute: uint32(ch),
+				Attribute: datatype.AttributeID(ch),
 			}
 			if _, err := mgr.Subscribe(subscription.SubscribeArgs{
-				FabricIndex:        fabricIndex,
+				FabricIndex:        datatype.FabricIndex(fabricIndex),
 				PeerNodeID:         1,
 				SessionID:          uint16(ep + 1), //nolint:gosec // bounded by endpoints constant
 				MinIntervalFloor:   minFloor,
@@ -101,9 +102,9 @@ func TestLoadSubscriptionFanout(t *testing.T) {
 				HasCluster:   true,
 				HasAttribute: true,
 				//nolint:gosec // ep + ch are bounded by the test constants
-				Endpoint:  uint16(ep + 1),
+				Endpoint:  datatype.EndpointNumber(ep + 1),
 				Cluster:   0x0006,
-				Attribute: uint32(ch),
+				Attribute: datatype.AttributeID(ch),
 			}
 			mgr.OnAttributeChanged(path)
 		}

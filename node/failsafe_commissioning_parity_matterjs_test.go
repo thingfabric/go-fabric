@@ -45,6 +45,7 @@ import (
 	"thingfabric.dev/go-fabric/client/discovery"
 	"thingfabric.dev/go-fabric/client/handshake"
 	"thingfabric.dev/go-fabric/controller/commissioner"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/node"
@@ -244,7 +245,7 @@ type failingACL struct {
 	calls int
 }
 
-func (f *failingACL) ReplaceACL(ctx context.Context, fabricIndex uint8, entries []store.ACLEntry) error {
+func (f *failingACL) ReplaceACL(ctx context.Context, fabricIndex datatype.FabricIndex, entries []store.ACLEntry) error {
 	f.mu.Lock()
 	f.calls++
 	first := f.calls == 1

@@ -11,6 +11,7 @@ import (
 	co2def "thingfabric.dev/go-fabric/cluster/spec/carbondioxideconcentrationmeasurement"
 	ccdef "thingfabric.dev/go-fabric/cluster/spec/colorcontrol"
 	descdef "thingfabric.dev/go-fabric/cluster/spec/descriptor"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 )
 
@@ -40,7 +41,7 @@ func TestAirQualitySensorServesEveryConcentrationFeature(t *testing.T) {
 	if fm := readMounted(t, ep, co2def.ClusterID, cluster.AttrGlobalFeatureMap); fm != uint32(0x3F) {
 		t.Errorf("CO2 FeatureMap = %v, want MEA|LEV|MED|CRI|PEA|AVG", fm)
 	}
-	for id, want := range map[uint32]any{
+	for id, want := range map[datatype.AttributeID]any{
 		co2def.AttrPeakMeasuredValueWindow: co2PeakWindowS, co2def.AttrAverageMeasuredValueWindow: co2AverageWindowS,
 		co2def.AttrLevelValue: uint8(co2def.LevelValueLow),
 	} {
@@ -59,7 +60,7 @@ func TestAirQualitySensorServesEveryConcentrationFeature(t *testing.T) {
 func TestColorLightServesTwoPrimaries(t *testing.T) {
 	_, br := startFleetBridge(t)
 	ep := mountedEndpoint(t, br, "demo-colorlight-1")
-	for id, want := range map[uint32]any{
+	for id, want := range map[datatype.AttributeID]any{
 		ccdef.AttrNumberOfPrimaries: uint8(2), ccdef.AttrPrimary1X: primaryRedX, ccdef.AttrPrimary1Intensity: primaryRedIntensity,
 		ccdef.AttrPrimary2Y: primaryGreenY, ccdef.AttrPrimary2Intensity: nil,
 	} {

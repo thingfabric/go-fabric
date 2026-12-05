@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"sync"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/secure/aesccm"
 )
 
@@ -54,7 +55,7 @@ type Initiator struct {
 	// Peer mode (NewPeerInitiator). peerMode false keeps the
 	// fixture-compatible behaviour of NewInitiator.
 	peerMode      bool
-	peerNodeID    uint64
+	peerNodeID    datatype.NodeID
 	rootPublicKey []byte
 	resumption    *ResumptionRecord
 	sessionParams *SessionParameters
@@ -109,7 +110,7 @@ type InitiatorConfig struct {
 	// SessionID is the local session id announced in Sigma1.
 	SessionID uint16
 	// PeerNodeID is the operational node id of the responder.
-	PeerNodeID uint64
+	PeerNodeID datatype.NodeID
 	// RootPublicKey is the 65-byte uncompressed fabric root key; it is an
 	// input of the destination id (Matter §4.13.2.4.2).
 	RootPublicKey []byte
@@ -173,7 +174,7 @@ func (i *Initiator) SessionID() uint16 { return i.sessionID }
 
 // PeerNodeID returns the node the initiator was built to reach (zero for
 // a [NewInitiator] fixture).
-func (i *Initiator) PeerNodeID() uint64 { return i.peerNodeID }
+func (i *Initiator) PeerNodeID() datatype.NodeID { return i.peerNodeID }
 
 // GenerateSigma1 produces the Sigma1 message bytes for transmission.
 //
@@ -504,7 +505,7 @@ type InitiatorResult struct {
 	// Sigma2_Resume tag 3).
 	PeerSessionID uint16
 	// PeerNodeID is the responder's operational node id.
-	PeerNodeID uint64
+	PeerNodeID datatype.NodeID
 	// PeerCATs are the responder's CASE Authenticated Tags: lifted from
 	// its NOC on a full handshake, taken from the record on resumption.
 	PeerCATs []uint32

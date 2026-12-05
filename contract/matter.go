@@ -6,6 +6,8 @@ package contract
 import (
 	"context"
 	"sync"
+
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // EndpointSource is implemented by a host data source that materialises
@@ -20,7 +22,7 @@ type EndpointSource interface {
 	// MatterDeviceType reports the Matter Device Type ID
 	// (e.g., 0x010A OnOffPlugInUnit, 0x0301 Thermostat) the bridged
 	// endpoint advertises.
-	MatterDeviceType() uint16
+	MatterDeviceType() datatype.DeviceTypeID
 
 	// MatterClusterServers returns the cluster-server contributions
 	// the DP exposes on its endpoint. Order does not matter; the
@@ -42,7 +44,7 @@ type EndpointSource interface {
 type ClusterServer interface {
 	// MatterClusterID identifies the cluster
 	// (e.g., 0x0006 OnOff, 0x0008 LevelControl, 0x0102 WindowCovering).
-	MatterClusterID() uint32
+	MatterClusterID() datatype.ClusterID
 
 	// MatterRead resolves an attribute value at read time:
 	//
@@ -87,7 +89,7 @@ type ClusterServer interface {
 	// attribute of every endpoint, on the request's goroutine. A read
 	// that depends on who asks implements [FabricScopedReader], whose
 	// MatterReadFiltered carries the request's context.
-	MatterRead(attrID uint32) (value any, ok bool)
+	MatterRead(attrID datatype.AttributeID) (value any, ok bool)
 
 	// MatterWrite applies an attribute write. The bridge has already
 	// decoded the TLV; `value` carries the cluster-native type.
@@ -110,7 +112,7 @@ type ClusterServer interface {
 	// a cluster server comes from a controller acting on a user's
 	// behalf, so implementations queue it at one fixed priority rather
 	// than negotiating one per call.
-	MatterWrite(ctx context.Context, attrID uint32, value any) error
+	MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) error
 
 	// MatterInvoke dispatches a cluster command. `fields` is the
 	// cluster-native struct (or nil for parameterless commands) for
@@ -128,13 +130,13 @@ type ClusterServer interface {
 	// command, logged at ERROR, the other commands of the
 	// invoke unaffected. The command has run by then, and nothing undoes
 	// what it did: a controller that retries runs it again.
-	MatterInvoke(ctx context.Context, cmdID uint32, fields any) (response any, err error)
+	MatterInvoke(ctx context.Context, cmdID datatype.CommandID, fields any) (response any, err error)
 
 	// MatterReportable lists the attributes whose change the server
 	// reports to subscribers itself (through the bridge's change
 	// notification) when the host's value changes. Every attribute in
 	// it is one [ClusterAttributeLister] lists. Empty slice = none.
-	MatterReportable() []uint32
+	MatterReportable() []datatype.AttributeID
 }
 
 // StatefulServer is implemented by a cluster server that an endpoint
@@ -206,7 +208,7 @@ type FabricScopedReader interface {
 	// one. There (nil, false) means the scoped read failed, and the
 	// request answers FAILURE, or UNSUPPORTED_ATTRIBUTE for an attribute
 	// the server's [ClusterAttributeLister] does not list.
-	MatterReadFiltered(ctx context.Context, attrID uint32) (value any, ok bool)
+	MatterReadFiltered(ctx context.Context, attrID datatype.AttributeID) (value any, ok bool)
 }
 
 // ClusterAttributeLister is the optional capability a
@@ -221,7 +223,7 @@ type FabricScopedReader interface {
 // globals — the dispatcher always merges those in. Order matters
 // for AttributeList (§10.4.1.4) responses; sort by attribute ID.
 type ClusterAttributeLister interface {
-	MatterAttributes() []uint32
+	MatterAttributes() []datatype.AttributeID
 }
 
 // ClusterCommandLister is the optional capability a
@@ -237,12 +239,12 @@ type ClusterCommandLister interface {
 	// MatterAcceptedCommands returns the cluster command IDs the
 	// server handles via MatterInvoke. Order is irrelevant for the
 	// wire protocol but stable ordering helps deterministic snapshots.
-	MatterAcceptedCommands() []uint32
+	MatterAcceptedCommands() []datatype.CommandID
 	// MatterGeneratedCommands returns the cluster command IDs the
 	// server may emit as InvokeResponse payloads (typically the
 	// "Response" suffix variant of an Accepted command — e.g.
 	// `ArmFailSafeResponse` for `ArmFailSafe`).
-	MatterGeneratedCommands() []uint32
+	MatterGeneratedCommands() []datatype.CommandID
 }
 
 // ClusterDataVersion is the optional capability a
@@ -263,7 +265,7 @@ type ClusterDataVersion interface {
 	// Every value is a version, 0 included: a DataVersionFilter and a
 	// write's DataVersion are compared with it whatever it is (review II,
 	// decision 46). [DataVersionTracker] wraps past 0xFFFFFFFF to 0.
-	MatterDataVersion() uint32
+	MatterDataVersion() datatype.DataVersion
 }
 
 // ChangeReportingWriter is the optional capability a [ClusterServer]
@@ -309,7 +311,7 @@ type ChangeReportingWriter interface {
 	// PercentSetting). A list written as the list the server holds is no
 	// change; an appended element always is. changed is ignored with a
 	// non-nil err: a refused write has changed nothing.
-	MatterWriteChanged(ctx context.Context, attrID uint32, value any) (changed bool, err error)
+	MatterWriteChanged(ctx context.Context, attrID datatype.AttributeID, value any) (changed bool, err error)
 }
 
 // ClusterEventLister is the optional capability a
@@ -334,7 +336,7 @@ type ChangeReportingWriter interface {
 type ClusterEventLister interface {
 	// MatterEvents returns the cluster event IDs the server may
 	// surface via subscribed event reports.
-	MatterEvents() []uint32
+	MatterEvents() []datatype.EventID
 }
 
 // The Matter privileges (Matter §9.10.4.4) the privilege capabilities
@@ -375,7 +377,7 @@ type ClusterAttributeReadPrivilege interface {
 	// and matches the default read behaviour). The privilege constants
 	// mirror Matter §9.10.4.4: [PrivilegeView] (1), [PrivilegeOperate]
 	// (3), [PrivilegeManage] (4), [PrivilegeAdminister] (5).
-	MinReadPrivilege(attrID uint32) uint8
+	MinReadPrivilege(attrID datatype.AttributeID) uint8
 }
 
 // ClusterAttributeWritePrivilege is the optional capability a
@@ -400,7 +402,7 @@ type ClusterAttributeWritePrivilege interface {
 	// the default write behaviour). Constants mirror Matter §9.10.4.4:
 	// [PrivilegeView] (1), [PrivilegeOperate] (3), [PrivilegeManage] (4),
 	// [PrivilegeAdminister] (5).
-	MinWritePrivilege(attrID uint32) uint8
+	MinWritePrivilege(attrID datatype.AttributeID) uint8
 }
 
 // ClusterCommandInvokePrivilege is the optional capability a
@@ -425,7 +427,7 @@ type ClusterCommandInvokePrivilege interface {
 	// default invoke behaviour). Constants mirror Matter §9.10.4.4:
 	// [PrivilegeView] (1), [PrivilegeOperate] (3), [PrivilegeManage] (4),
 	// [PrivilegeAdminister] (5).
-	MinInvokePrivilege(cmdID uint32) uint8
+	MinInvokePrivilege(cmdID datatype.CommandID) uint8
 }
 
 // TimedCommander is the optional capability a [ClusterServer] implements
@@ -440,7 +442,7 @@ type ClusterCommandInvokePrivilege interface {
 type TimedCommander interface {
 	// IsTimedCommand reports whether the request command cmdID may only be
 	// invoked inside a timed interaction.
-	IsTimedCommand(cmdID uint32) bool
+	IsTimedCommand(cmdID datatype.CommandID) bool
 }
 
 // MeasurementClass classifies a host sensor — a scalar or a boolean
@@ -532,7 +534,7 @@ type MeasurementContext struct {
 	// are mounted on. It is the same value the assembler stamps onto
 	// the endpoint-aware library clusters, so a server built here
 	// addresses events to the endpoint it actually lives on.
-	EndpointID uint16
+	EndpointID datatype.EndpointNumber
 }
 
 // MeasurementKind describes what one measurement class materialises as.
@@ -552,11 +554,11 @@ type MeasurementKind struct {
 	// DeviceType is the standalone Matter Device Type ID that wraps the
 	// kind when it is materialised as its own sensor endpoint, or 0
 	// when it has no standalone counterpart.
-	DeviceType uint16
+	DeviceType datatype.DeviceTypeID
 	// ClusterID is the Matter cluster the kind projects to, or 0 when
 	// it projects to none. A kind that mounts several clusters names
 	// the headline one here, so a verdict has a single id to report.
-	ClusterID uint32
+	ClusterID datatype.ClusterID
 	// Materialize builds the cluster surface this kind advertises.
 	// [RegisterMeasurementKind] refuses a kind without one: a class the
 	// registry can name but not build is reported as exposable by the
@@ -1098,7 +1100,7 @@ type AttributeReportNotifier interface {
 // lifetime only where its configuration says so; the bridge asks per
 // command.
 type SelfReportedAttributeLister interface {
-	MatterSelfReportedAttributes() []uint32
+	MatterSelfReportedAttributes() []datatype.AttributeID
 }
 
 // ClusterQuiescer is the optional capability of a [ClusterServer] that
@@ -1168,7 +1170,7 @@ const (
 // MinIntervalFloor after the last report, as an attribute change. An
 // emitter cannot make an event jump that floor.
 type EventEmitter interface {
-	MatterEmitEvent(endpoint uint16, cluster, event uint32, data any, priority EventPriority)
+	MatterEmitEvent(endpoint datatype.EndpointNumber, cluster datatype.ClusterID, event datatype.EventID, data any, priority EventPriority)
 }
 
 // EventReceiver is implemented by cluster servers that emit
@@ -1223,8 +1225,8 @@ func (s EligibilityState) String() string {
 // (UI-renderable explanation).
 type EligibilityVerdict struct {
 	State      EligibilityState
-	DeviceType uint16
-	Clusters   []uint32
+	DeviceType datatype.DeviceTypeID
+	Clusters   []datatype.ClusterID
 	Reason     string
 }
 
@@ -1259,7 +1261,7 @@ type EligibilitySource interface {
 // eligibility classifier's verdict-derivation read through here. The
 // answers live in the registry [RegisterMeasurementKind] writes to, so
 // a host-registered kind is answered for exactly like a built-in.
-func MeasurementClassDeviceType(class MeasurementClass) uint16 {
+func MeasurementClassDeviceType(class MeasurementClass) datatype.DeviceTypeID {
 	kind, ok := MeasurementKindFor(class)
 	if !ok {
 		return 0
@@ -1272,7 +1274,7 @@ func MeasurementClassDeviceType(class MeasurementClass) uint16 {
 // [MeasurementClassDeviceType] for the cluster slot, reading the same
 // registry, and zero for a class that projects to no cluster or was
 // never registered.
-func MeasurementClassClusterID(class MeasurementClass) uint32 {
+func MeasurementClassClusterID(class MeasurementClass) datatype.ClusterID {
 	kind, ok := MeasurementKindFor(class)
 	if !ok {
 		return 0

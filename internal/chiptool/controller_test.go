@@ -21,6 +21,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 const (
@@ -50,7 +52,7 @@ const pairTargetHost = "::1"
 // controllerNodeID is the operational node ID chip-tool assigns the daemon
 // during commissioning; every later read, invoke and unpair addresses the
 // daemon by it.
-const controllerNodeID uint64 = 0x1234
+const controllerNodeID datatype.NodeID = 0x1234
 
 // chipToolTimeout bounds a single chip-tool invocation. A full
 // commissioning — PASE, AddNOC, CASE Sigma1-3, operational discovery — can
@@ -65,7 +67,7 @@ const chipToolTimeout = 120 * time.Second
 type controller struct {
 	bin        string
 	storageDir string
-	nodeID     uint64
+	nodeID     datatype.NodeID
 	// commissionerName is chip-tool's --commissioner-name, the alpha/beta/
 	// gamma identity inside one storage directory. Empty means chip-tool's
 	// default (alpha). A second controller on another fabric uses its own
@@ -254,7 +256,7 @@ func snapKVSBase() (string, error) {
 // Where it lives: $GOFABRIC_CHIPTOOL_KVS_BASE when set; under the snap's
 // common directory for a snap chip-tool (created here, removed when the test
 // ends); a t.TempDir() otherwise.
-func newController(t *testing.T, bin string, nodeID uint64) *controller {
+func newController(t *testing.T, bin string, nodeID datatype.NodeID) *controller {
 	t.Helper()
 
 	base := os.Getenv(kvsBaseEnv)
@@ -371,7 +373,7 @@ func (c *controller) unpair(ctx context.Context, t *testing.T) (string, error) {
 
 // readAttr reads one attribute over the operational session. cluster and
 // attr are chip-tool's own slugs ("basicinformation", "vendor-id").
-func (c *controller) readAttr(ctx context.Context, t *testing.T, cluster, attr string, endpointID uint16) (string, error) {
+func (c *controller) readAttr(ctx context.Context, t *testing.T, cluster, attr string, endpointID datatype.EndpointNumber) (string, error) {
 	t.Helper()
 	return c.run(
 		ctx, t,
@@ -382,7 +384,7 @@ func (c *controller) readAttr(ctx context.Context, t *testing.T, cluster, attr s
 }
 
 // invoke issues a cluster command over the operational session.
-func (c *controller) invoke(ctx context.Context, t *testing.T, cluster, cmd string, endpointID uint16) (string, error) {
+func (c *controller) invoke(ctx context.Context, t *testing.T, cluster, cmd string, endpointID datatype.EndpointNumber) (string, error) {
 	t.Helper()
 	return c.run(
 		ctx, t,

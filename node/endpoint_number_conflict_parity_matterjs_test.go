@@ -25,6 +25,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/onoff"
 	"thingfabric.dev/go-fabric/controller/client"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/endpoint/endpointtest"
 	"thingfabric.dev/go-fabric/endpoint/memstore"
@@ -56,7 +57,7 @@ func failingEndpoint(t *testing.T, key string) node.Endpoint {
 }
 
 // refusedNumber adds ep and returns the number the refusal names.
-func refusedNumber(t *testing.T, d *fabrictest.Device, ep node.Endpoint) uint16 {
+func refusedNumber(t *testing.T, d *fabrictest.Device, ep node.Endpoint) datatype.EndpointNumber {
 	t.Helper()
 	err := d.Act(func(n *node.Node) error { return n.Aggregator().Add(context.Background(), ep) })
 	var refusal *endpoint.DeviceTypeConformanceError
@@ -86,7 +87,7 @@ func kitSpec(t *testing.T, key string) endpoint.Spec {
 }
 
 // numberOf is the number of the endpoint keyed key in topo, 0 for none.
-func numberOf(topo *endpoint.Topology, key string) uint16 {
+func numberOf(topo *endpoint.Topology, key string) datatype.EndpointNumber {
 	for _, ep := range topo.Endpoints {
 		if ep.SourceKey != nil && ep.SourceKey.String() == key {
 			return ep.ID
@@ -99,7 +100,7 @@ func numberOf(topo *endpoint.Topology, key string) uint16 {
 // holds for the key, the Go form of a preset number.
 func preset(t *testing.T, store endpoint.Store, key string, number uint16) {
 	t.Helper()
-	if _, err := store.UpsertEndpointAssigning(context.Background(), endpoint.Record{Key: endpoint.StringKey(key), Scope: "host", EndpointID: number, DeviceType: onoff.DeviceTypeOnOffLight}); err != nil {
+	if _, err := store.UpsertEndpointAssigning(context.Background(), endpoint.Record{Key: endpoint.StringKey(key), Scope: "host", EndpointID: datatype.EndpointNumber(number), DeviceType: onoff.DeviceTypeOnOffLight}); err != nil {
 		t.Fatal(err)
 	}
 }

@@ -11,6 +11,7 @@ import (
 	dem "thingfabric.dev/go-fabric/cluster/spec/deviceenergymanagement"
 	evse "thingfabric.dev/go-fabric/cluster/spec/energyevse"
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/paritytest"
 	"thingfabric.dev/go-fabric/schema"
 )
@@ -130,12 +131,15 @@ func TestParityMatterJS_EvseDemSnapshot(t *testing.T) {
 			t.Errorf("OptOutStateEnum %s is not %d", name, v)
 		}
 	}
-	for _, c := range []struct{ deviceType, cluster uint32 }{
+	for _, c := range []struct {
+		deviceType datatype.DeviceTypeID
+		cluster    datatype.ClusterID
+	}{
 		{0x050C, energy.ClusterIDEnergyEvse},
 		{0x050C, 0x009D}, // EnergyEvseMode
 		{0x050D, energy.ClusterIDDeviceEnergyManagement},
 	} {
-		if !schema.DeviceTypeRequiresServerCluster(schema.DeviceTypeID(c.deviceType), c.cluster) {
+		if !schema.DeviceTypeRequiresServerCluster(c.deviceType, c.cluster) {
 			t.Errorf("device type 0x%04X does not require 0x%04X", c.deviceType, c.cluster)
 		}
 	}

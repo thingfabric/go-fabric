@@ -10,6 +10,7 @@ import (
 
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	netcommdef "thingfabric.dev/go-fabric/cluster/spec/networkcommissioning"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -37,14 +38,14 @@ func TestWiFiNetworkCommissioningBreadcrumbOutsideTheLock(t *testing.T) {
 	}
 	var err error
 	w, err = NewWiFiNetworkCommissioning(WiFiNetworkCommissioningConfig{
-		Driver: &simDriver{}, FailSafe: func() (uint8, bool) { return 0, true }, SetBreadcrumb: readsBack,
+		Driver: &simDriver{}, FailSafe: func() (datatype.FabricIndex, bool) { return 0, true }, SetBreadcrumb: readsBack,
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
 	for _, c := range []struct {
 		name string
-		cmd  uint32
+		cmd  datatype.CommandID
 		req  any
 	}{
 		{"AddOrUpdateWiFiNetwork", netcommdef.CmdAddOrUpdateWiFiNetwork, netcommdef.AddOrUpdateWiFiNetworkRequest{Ssid: []byte("lab"), Credentials: []byte("secret12"), Breadcrumb: bc(1)}},
@@ -92,7 +93,7 @@ func TestWiFiNetworkCommissioningConnectAfterExpiryIsDropped(t *testing.T) {
 	var crumbs []uint64
 	d := &stallingWiFiDriver{entered: make(chan struct{}), release: make(chan struct{})}
 	w, err := NewWiFiNetworkCommissioning(WiFiNetworkCommissioningConfig{
-		Driver: d, FailSafe: func() (uint8, bool) { return 0, armed },
+		Driver: d, FailSafe: func() (datatype.FabricIndex, bool) { return 0, armed },
 		SetBreadcrumb: func(v uint64) { crumbs = append(crumbs, v) },
 		// A held clock: the rejoin the expiry arms stays armed.
 		Clock: clocktest.New(time.Unix(0, 0)),

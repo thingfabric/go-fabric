@@ -7,11 +7,13 @@ import (
 	"context"
 	"sync/atomic"
 	"testing"
+
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // fillChunkWaitClaims takes n claims for fabric on sessions numbered from
 // base, maxChunkWaitsPerSession per session.
-func fillChunkWaitClaims(t *testing.T, c *chunkWaitClaims, base uint16, fabric uint8, n int) {
+func fillChunkWaitClaims(t *testing.T, c *chunkWaitClaims, base uint16, fabric datatype.FabricIndex, n int) {
 	t.Helper()
 	for i := range n {
 		if !c.claim(base+uint16(i/maxChunkWaitsPerSession), fabric, 0) {

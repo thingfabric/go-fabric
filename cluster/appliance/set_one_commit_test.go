@@ -10,6 +10,7 @@ import (
 	ldc "thingfabric.dev/go-fabric/cluster/spec/laundrydryercontrols"
 	lwc "thingfabric.dev/go-fabric/cluster/spec/laundrywashercontrols"
 	mwo "thingfabric.dev/go-fabric/cluster/spec/microwaveovencontrol"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/paritytest"
 )
 
@@ -26,7 +27,7 @@ func TestSetAttributesIsOneCommit(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	paritytest.SetIsOneCommit(t, "*appliance.WasherServer", washer, map[uint32]any{
+	paritytest.SetIsOneCommit(t, "*appliance.WasherServer", washer, map[datatype.AttributeID]any{
 		lwc.AttrSpinSpeedCurrent: uint8(1), lwc.AttrNumberOfRinses: uint8(lwc.NumberOfRinsesExtra),
 	})
 	microwave, err := appliance.NewMicrowaveOvenControl(appliance.MicrowaveConfig{
@@ -36,14 +37,14 @@ func TestSetAttributesIsOneCommit(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	paritytest.SetIsOneCommit(t, "*appliance.MicrowaveServer", microwave, map[uint32]any{
+	paritytest.SetIsOneCommit(t, "*appliance.MicrowaveServer", microwave, map[datatype.AttributeID]any{
 		mwo.AttrCookTime: uint32(120), mwo.AttrPowerSetting: uint8(40),
 	})
 	dryer, err := appliance.NewLaundryDryerControls(appliance.DryerConfig{SupportedDrynessLevels: []appliance.DrynessLevel{ldc.DrynessLevelLow, ldc.DrynessLevelExtra}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	paritytest.SetIsOneCommit(t, "*appliance.DryerServer", dryer, map[uint32]any{
+	paritytest.SetIsOneCommit(t, "*appliance.DryerServer", dryer, map[datatype.AttributeID]any{
 		ldc.AttrSelectedDrynessLevel: uint8(ldc.DrynessLevelLow),
 	})
 }

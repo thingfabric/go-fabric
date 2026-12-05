@@ -7,6 +7,7 @@ import (
 	"bytes"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/secure/sigma"
 	"thingfabric.dev/go-fabric/transport/message"
@@ -23,7 +24,7 @@ func TestOpenFromSigmaAsInitiatorWithStake_TalksToResponderSession(t *testing.T)
 		keys.I2RKey[i] = byte(i + 1)
 		keys.R2IKey[i] = byte(0xA0 + i)
 	}
-	const deviceNode, controllerNode = uint64(0xD0D0), uint64(0xC0C0)
+	const deviceNode, controllerNode = datatype.NodeID(0xD0D0), uint64(0xC0C0)
 
 	device, _ := newTestManager()
 	controller, _ := newTestManager()
@@ -35,11 +36,11 @@ func TestOpenFromSigmaAsInitiatorWithStake_TalksToResponderSession(t *testing.T)
 	if err != nil {
 		t.Fatal(err)
 	}
-	initEntry, err := device.OpenFromSigmaAsInitiatorWithStake(initStake, 1, deviceNode, controllerNode, respStake.ID, nil, keys)
+	initEntry, err := device.OpenFromSigmaAsInitiatorWithStake(initStake, 1, deviceNode, datatype.NodeID(controllerNode), respStake.ID, nil, keys)
 	if err != nil {
 		t.Fatal(err)
 	}
-	respEntry, err := controller.OpenFromSigmaWithStake(respStake, 1, controllerNode, deviceNode, initStake.ID, nil, keys)
+	respEntry, err := controller.OpenFromSigmaWithStake(respStake, 1, datatype.NodeID(controllerNode), deviceNode, initStake.ID, nil, keys)
 	if err != nil {
 		t.Fatal(err)
 	}

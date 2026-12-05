@@ -7,6 +7,7 @@ import (
 	"context"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // The FabricFiltered flag + the operational FabricIndex travel through
@@ -34,7 +35,7 @@ import (
 // refuses a fabric-sensitive field to a session without
 // `session.fabric`). [LookupFabricFilter] tells such a request apart
 // from a read with no request behind it.
-func WithFabricFilter(ctx context.Context, filtered bool, fabricIndex uint8) context.Context {
+func WithFabricFilter(ctx context.Context, filtered bool, fabricIndex datatype.FabricIndex) context.Context {
 	return contract.WithAccessingFabric(ctx, fabricIndex, filtered)
 }
 
@@ -42,7 +43,7 @@ func WithFabricFilter(ctx context.Context, filtered bool, fabricIndex uint8) con
 // stamped by [WithFabricFilter]. Returns (false, 0) when no filter
 // context is present — the safe default that yields the unfiltered
 // list (Matter §7.5.2).
-func FabricFilterFromContext(ctx context.Context) (filtered bool, fabricIndex uint8) {
+func FabricFilterFromContext(ctx context.Context) (filtered bool, fabricIndex datatype.FabricIndex) {
 	fabricIndex, filtered, _ = contract.AccessingFabric(ctx)
 	return filtered, fabricIndex
 }
@@ -54,7 +55,7 @@ func FabricFilterFromContext(ctx context.Context) (filtered bool, fabricIndex ui
 // hasLocalActor). ok=true with fabricIndex 0 is a remote session that
 // has no fabric yet; the two must not stand for one another, because the
 // first may see what the second may not.
-func LookupFabricFilter(ctx context.Context) (filtered bool, fabricIndex uint8, ok bool) {
+func LookupFabricFilter(ctx context.Context) (filtered bool, fabricIndex datatype.FabricIndex, ok bool) {
 	fabricIndex, filtered, ok = contract.AccessingFabric(ctx)
 	return filtered, fabricIndex, ok
 }
@@ -67,7 +68,7 @@ func LookupFabricFilter(ctx context.Context) (filtered bool, fabricIndex uint8, 
 // matches only ACL entries whose Subjects list is empty (the
 // fabric-wide wildcard).
 type subjectContext struct {
-	nodeID uint64
+	nodeID datatype.NodeID
 	cats   []uint32
 }
 
@@ -87,7 +88,7 @@ type subjectCtxKey struct{}
 // access check uses carries (fabricIndex, authMode, subject,
 // cats). go-fabric carries the same four members via ctx so the
 // IM dispatcher's signature stays minimal.
-func WithSubject(ctx context.Context, nodeID uint64, cats []uint32) context.Context {
+func WithSubject(ctx context.Context, nodeID datatype.NodeID, cats []uint32) context.Context {
 	var copyCATs []uint32
 	if len(cats) > 0 {
 		copyCATs = append(copyCATs, cats...)
@@ -99,7 +100,7 @@ func WithSubject(ctx context.Context, nodeID uint64, cats []uint32) context.Cont
 // stamped by [WithSubject]. Returns (0, nil) when no subject is
 // present — the safe default that limits the request to entries
 // whose Subjects list is empty (i.e. "any subject on this fabric").
-func SubjectFromContext(ctx context.Context) (nodeID uint64, cats []uint32) {
+func SubjectFromContext(ctx context.Context) (nodeID datatype.NodeID, cats []uint32) {
 	v, ok := ctx.Value(subjectCtxKey{}).(subjectContext)
 	if !ok {
 		return 0, nil
@@ -155,14 +156,14 @@ type localNodeIDCtxKey struct{}
 // ([AttributeExpansion]): matter.js filters a path's nodeId against that
 // id (packages/protocol/src/action/server/DataResponse.ts:57-62 at
 // db91886c, UNSPECIFIED_NODE_ID without a fabric).
-func WithLocalNodeID(ctx context.Context, nodeID uint64) context.Context {
+func WithLocalNodeID(ctx context.Context, nodeID datatype.NodeID) context.Context {
 	return context.WithValue(ctx, localNodeIDCtxKey{}, nodeID)
 }
 
 // LocalNodeIDFromContext returns the id [WithLocalNodeID] stamped; ok is
 // false when none was, and a path's node is then not looked at.
-func LocalNodeIDFromContext(ctx context.Context) (nodeID uint64, ok bool) {
-	nodeID, ok = ctx.Value(localNodeIDCtxKey{}).(uint64)
+func LocalNodeIDFromContext(ctx context.Context) (nodeID datatype.NodeID, ok bool) {
+	nodeID, ok = ctx.Value(localNodeIDCtxKey{}).(datatype.NodeID)
 	return nodeID, ok
 }
 
@@ -181,7 +182,7 @@ func LocalNodeIDFromContext(ctx context.Context) (nodeID uint64, ok bool) {
 // is no accessing fabric either and is refused here, before the
 // access-control source is asked: the gate does not rest on every
 // [ACLChecker] knowing that index ([HasAccessingFabric]).
-func checkSubjectACL(ctx context.Context, c ACLChecker, fabricIndex uint8, subjectNodeID uint64, subjectCATs []uint32, endpoint uint16, clusterID uint32, privilege uint8) StatusCode {
+func checkSubjectACL(ctx context.Context, c ACLChecker, fabricIndex datatype.FabricIndex, subjectNodeID datatype.NodeID, subjectCATs []uint32, endpoint datatype.EndpointNumber, clusterID datatype.ClusterID, privilege uint8) StatusCode {
 	if !HasAccessingFabric(fabricIndex) {
 		return StatusUnsupportedAccess
 	}
@@ -201,7 +202,7 @@ func aclCheckerOf(d Dispatcher) ACLChecker {
 // [ACLChecker]: nothing is granted.
 type denyingACL struct{}
 
-func (denyingACL) CheckACL(context.Context, uint8, uint64, []uint32, uint16, uint32, uint8) StatusCode {
+func (denyingACL) CheckACL(context.Context, datatype.FabricIndex, datatype.NodeID, []uint32, datatype.EndpointNumber, datatype.ClusterID, uint8) StatusCode {
 	return StatusUnsupportedAccess
 }
 
@@ -232,7 +233,7 @@ func (deniedReads) Read(_ context.Context, path ConcreteAttributePath) []ReadRes
 // Exported for the gate that runs outside this package on the same
 // question: the bridge's filter of a subscription's attribute reports
 // (bridge.readAuthorizedResults).
-func HasAccessingFabric(fabricIndex uint8) bool {
+func HasAccessingFabric(fabricIndex datatype.FabricIndex) bool {
 	return fabricIndex >= 1 && fabricIndex <= 254
 }
 

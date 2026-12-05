@@ -19,6 +19,7 @@ import (
 	wpdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportprovider"
 	wrdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportrequestor"
 	zmdef "thingfabric.dev/go-fabric/cluster/spec/zonemanagement"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -128,7 +129,7 @@ func (fakeProvider) EndSession(context.Context, uint16, uint8) error { return ni
 
 type fakePush struct{}
 
-func (fakePush) AllocatePushTransport(context.Context, uint16, uint8, padef.TransportOptionsStruct, padef.TLSCredentials) error {
+func (fakePush) AllocatePushTransport(context.Context, uint16, datatype.FabricIndex, padef.TransportOptionsStruct, padef.TLSCredentials) error {
 	return nil
 }
 func (fakePush) DeallocatePushTransport(context.Context, uint16) error { return nil }
@@ -150,12 +151,12 @@ func (fakePush) ValidateBandwidthLimit(context.Context, padef.StreamUsageEnum, *
 func (fakePush) CMAFSessionNumber(uint16) (uint64, bool) { return 0, false }
 
 func cameraCases() []struct {
-	cluster uint32
+	cluster datatype.ClusterID
 	build   func() (*Device, error)
 	want    any
 } {
 	return []struct {
-		cluster uint32
+		cluster datatype.ClusterID
 		build   func() (*Device, error)
 		want    any
 	}{
@@ -238,7 +239,7 @@ func TestProviderSessionBoundsThroughTheFacade(t *testing.T) {
 	}
 	ctx := im.WithSubject(im.WithFabricFilter(context.Background(), false, 1), 0x77, nil)
 	offer := func(p *camera.Provider) error {
-		u, ep, null := wpdef.StreamUsageLiveView, uint16(1), spec.NullOf[uint16]()
+		u, ep, null := wpdef.StreamUsageLiveView, datatype.EndpointNumber(1), spec.NullOf[uint16]()
 		_, err := p.MatterInvoke(ctx, wpdef.CmdProvideOffer, wpdef.ProvideOfferRequest{
 			WebRtcSessionId: spec.NullOf[uint16](), Sdp: "v=0", StreamUsage: &u, OriginatingEndpointId: &ep, VideoStreamId: &null,
 		})

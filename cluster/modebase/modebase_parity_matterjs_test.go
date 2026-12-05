@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/modebase"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/paritytest"
 	"thingfabric.dev/go-fabric/schema"
 )
@@ -104,7 +105,7 @@ func TestParityMatterJS_ModeBaseDerivations(t *testing.T) {
 				conformance = base.conformance
 			}
 			required, allowed := paritytest.Conformance(t, conformance, features)
-			has := slices.Contains(d.srv.MatterAttributes(), a.ID)
+			has := slices.Contains(d.srv.MatterAttributes(), datatype.AttributeID(a.ID))
 			if required && !has || has && !allowed {
 				t.Errorf("%s %s (%q) served=%v", d.name, a.Name, conformance, has)
 			}
@@ -136,7 +137,7 @@ func TestParityMatterJS_ModeBaseDerivations(t *testing.T) {
 			accepted = []uint32{modeBase.commands["ChangeToMode"].id}
 			generated = []uint32{modeBase.commands["ChangeToModeResponse"].id}
 		}
-		if !slices.Equal(d.srv.MatterAcceptedCommands(), accepted) || !slices.Equal(d.srv.MatterGeneratedCommands(), generated) {
+		if !slices.Equal(paritytest.Uint32s(d.srv.MatterAcceptedCommands()), accepted) || !slices.Equal(paritytest.Uint32s(d.srv.MatterGeneratedCommands()), generated) {
 			t.Errorf("%s command lists %v / %v, matter.js %v / %v", d.name,
 				d.srv.MatterAcceptedCommands(), d.srv.MatterGeneratedCommands(), accepted, generated)
 		}
@@ -191,13 +192,16 @@ func TestParityMatterJS_ModeBaseDeviceTypes(t *testing.T) {
 	if !schema.DeviceTypeRequiresServerCluster(rvc, modebase.ClusterIDRvcRunMode) {
 		t.Error("RoboticVacuumCleaner does not mandate RvcRunMode")
 	}
-	for _, c := range []struct{ dt, cluster uint32 }{
+	for _, c := range []struct {
+		dt      datatype.DeviceTypeID
+		cluster datatype.ClusterID
+	}{
 		{rvc, modebase.ClusterIDRvcCleanMode},
 		{washer, modebase.ClusterIDLaundryWasherMode},
 		{dryer, modebase.ClusterIDLaundryWasherMode},
 		{dishwasher, modebase.ClusterIDDishwasherMode},
 	} {
-		if ok, _ := schema.DeviceTypeAllowsServerCluster(schema.DeviceTypeID(c.dt), c.cluster); !ok {
+		if ok, _ := schema.DeviceTypeAllowsServerCluster(c.dt, c.cluster); !ok {
 			t.Errorf("device type 0x%04X does not allow 0x%04X", c.dt, c.cluster)
 		}
 	}

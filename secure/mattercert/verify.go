@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/clock"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // Verifier validates a NOC chain against a fabric root.
@@ -43,7 +44,7 @@ type Verifier struct {
 	// certificate is known and carries one (optional on a root, §6.5.6.1):
 	// a NOC's fabric id must then equal it, as it must equal the ICAC's
 	// (matter.js Noc.ts:119-135 at db91886c).
-	rootFabricID    uint64
+	rootFabricID    datatype.FabricID
 	hasRootFabricID bool
 	now             TimeSource
 }
@@ -308,7 +309,7 @@ func NewVerifierFromCertificate(root *Certificate, ts TimeSource) (*Verifier, er
 // this into [channel.Config.PeerNodeID] so the AES-CCM nonce on
 // the inbound secure channel (which uses the peer's own NodeID)
 // matches.
-func (v *Verifier) PeerNodeIDFromNOC(noc []byte) (uint64, error) {
+func (v *Verifier) PeerNodeIDFromNOC(noc []byte) (datatype.NodeID, error) {
 	c, err := Decode(noc)
 	if err != nil {
 		return 0, fmt.Errorf("noc decode: %w", err)
@@ -333,7 +334,7 @@ func (v *Verifier) PeerNodeIDFromNOC(noc []byte) (uint64, error) {
 // so dropping it here turns the check back into dead code. Mirrors
 // matter.js packages/protocol/src/session/case/CaseServer.ts
 // (`if (fabric.fabricId !== peerFabricId) throw new UnexpectedDataError`).
-func (v *Verifier) PeerFabricIDFromNOC(noc []byte) (uint64, error) {
+func (v *Verifier) PeerFabricIDFromNOC(noc []byte) (datatype.FabricID, error) {
 	c, err := Decode(noc)
 	if err != nil {
 		return 0, fmt.Errorf("noc decode: %w", err)

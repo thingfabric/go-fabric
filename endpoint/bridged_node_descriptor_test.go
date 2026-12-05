@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/endpoint/endpointtest"
 	"thingfabric.dev/go-fabric/im"
@@ -39,7 +40,7 @@ func TestBridgedEndpointWithoutNameServesDescriptor(t *testing.T) {
 	}
 	ep := topo.Bridged()[0]
 	d := endpoint.NewTopologyDispatcher(topo)
-	read := func(cluster, attr uint32) im.ReadResult {
+	read := func(cluster datatype.ClusterID, attr datatype.AttributeID) im.ReadResult {
 		t.Helper()
 		res := d.Read(context.Background(), im.ConcreteAttributePath{
 			Endpoint: ep.ID, Cluster: cluster, Attribute: attr,
@@ -68,7 +69,7 @@ func TestBridgedEndpointWithoutNameServesDescriptor(t *testing.T) {
 
 func hasCluster(servers []contract.ClusterServer, id uint32) bool {
 	for _, s := range servers {
-		if s.MatterClusterID() == id {
+		if s.MatterClusterID() == datatype.ClusterID(id) {
 			return true
 		}
 	}

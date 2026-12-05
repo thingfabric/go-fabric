@@ -6,26 +6,27 @@ package wire
 import (
 	"errors"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
 // DoorLockClusterID is the Matter DoorLock cluster identifier (0x0101).
-const DoorLockClusterID uint32 = 0x0101
+const DoorLockClusterID datatype.ClusterID = 0x0101
 
 // DoorLock attribute IDs per Matter §5.2.6.
 const (
-	DoorLockAttrLockState               uint32 = 0x0000
-	DoorLockAttrLockType                uint32 = 0x0001
-	DoorLockAttrActuatorEnabled         uint32 = 0x0002
-	DoorLockAttrOperatingMode           uint32 = 0x0025
-	DoorLockAttrSupportedOperatingModes uint32 = 0x0026
+	DoorLockAttrLockState               datatype.AttributeID = 0x0000
+	DoorLockAttrLockType                datatype.AttributeID = 0x0001
+	DoorLockAttrActuatorEnabled         datatype.AttributeID = 0x0002
+	DoorLockAttrOperatingMode           datatype.AttributeID = 0x0025
+	DoorLockAttrSupportedOperatingModes datatype.AttributeID = 0x0026
 )
 
 // DoorLock command IDs per Matter §5.2.7.
 const (
-	DoorLockCmdLockDoor   uint32 = 0x00
-	DoorLockCmdUnlockDoor uint32 = 0x01
-	DoorLockCmdUnboltDoor uint32 = 0x27 // Matter 1.3+ "open latch"
+	DoorLockCmdLockDoor   datatype.CommandID = 0x00
+	DoorLockCmdUnlockDoor datatype.CommandID = 0x01
+	DoorLockCmdUnboltDoor datatype.CommandID = 0x27 // Matter 1.3+ "open latch"
 )
 
 // DoorLock event IDs per Matter §5.2.10. All three carry conformance M
@@ -33,9 +34,9 @@ const (
 // (0x04, USR) are feature-gated and absent from this projection.
 // Mirrors matter.js door-lock-cluster.element.ts:172-198.
 const (
-	DoorLockEventDoorLockAlarm      uint32 = 0x00
-	DoorLockEventLockOperation      uint32 = 0x02
-	DoorLockEventLockOperationError uint32 = 0x03
+	DoorLockEventDoorLockAlarm      datatype.EventID = 0x00
+	DoorLockEventLockOperation      datatype.EventID = 0x02
+	DoorLockEventLockOperationError datatype.EventID = 0x03
 )
 
 // ErrDoorLockMalformed is returned for malformed DoorLock command

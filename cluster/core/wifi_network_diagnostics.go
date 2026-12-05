@@ -11,6 +11,7 @@ import (
 
 	wifidiagdef "thingfabric.dev/go-fabric/cluster/spec/wifinetworkdiagnostics"
 	"thingfabric.dev/go-fabric/cluster/specserver"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // WiFiReporter is the host port for WiFiNetworkDiagnostics, read on every
@@ -73,7 +74,7 @@ type WiFiNetworkDiagnosticsConfig struct {
 	// Attributes lists the optional attributes served: AttrCurrentMaxRate.
 	// A feature-gated attribute is served with its feature and refused
 	// without it.
-	Attributes []uint32
+	Attributes []datatype.AttributeID
 }
 
 // WiFiNetworkDiagnostics is a WiFiNetworkDiagnostics (0x0036) server on the
@@ -106,12 +107,12 @@ type WiFiNetworkDiagnostics struct {
 
 	// mu guards endpoint.
 	mu       sync.Mutex
-	endpoint uint16
+	endpoint datatype.EndpointNumber
 }
 
 // wifiDiagEvents are the three events (element file :70-82, all optional),
 // every one of which connectedhomeip's cluster can generate (:84-112).
-var wifiDiagEvents = []uint32{
+var wifiDiagEvents = []datatype.EventID{
 	wifidiagdef.EventDisconnection,
 	wifidiagdef.EventAssociationFailure,
 	wifidiagdef.EventConnectionStatus,
@@ -132,7 +133,7 @@ func NewWiFiNetworkDiagnostics(cfg WiFiNetworkDiagnosticsConfig) (*WiFiNetworkDi
 		Events:     wifiDiagEvents,
 	}, specserver.Config{
 		Source: wifiSource{cfg.Reporter},
-		Handlers: map[uint32]specserver.CommandHandler{wifidiagdef.CmdResetCounts: func(context.Context, any) (any, error) {
+		Handlers: map[datatype.CommandID]specserver.CommandHandler{wifidiagdef.CmdResetCounts: func(context.Context, any) (any, error) {
 			reporter.ResetCounts()
 			return nil, nil
 		}},
@@ -145,7 +146,7 @@ func NewWiFiNetworkDiagnostics(cfg WiFiNetworkDiagnosticsConfig) (*WiFiNetworkDi
 
 // SetEndpoint stamps the endpoint the events are addressed to; the bridge
 // calls it when it mounts the server (0 until then, the root).
-func (w *WiFiNetworkDiagnostics) SetEndpoint(endpoint uint16) {
+func (w *WiFiNetworkDiagnostics) SetEndpoint(endpoint datatype.EndpointNumber) {
 	w.mu.Lock()
 	w.endpoint = endpoint
 	w.mu.Unlock()
@@ -175,7 +176,7 @@ func (w *WiFiNetworkDiagnostics) OnConnectionStatusChanged(status wifidiagdef.Co
 
 // emit records a detected link event; a server not in the topology
 // (specserver.ErrNotMounted) has no event log, and the detection is dropped.
-func (w *WiFiNetworkDiagnostics) emit(eventID uint32, data any) error {
+func (w *WiFiNetworkDiagnostics) emit(eventID datatype.EventID, data any) error {
 	if err := w.EmitEvent(eventID, data); !errors.Is(err, specserver.ErrNotMounted) {
 		return err
 	}
@@ -188,7 +189,7 @@ type wifiSource struct{ r WiFiReporter }
 
 // MatterAttribute implements [specserver.Source]; the server asks only for the
 // attributes it serves.
-func (s wifiSource) MatterAttribute(attrID uint32) (any, bool) {
+func (s wifiSource) MatterAttribute(attrID datatype.AttributeID) (any, bool) {
 	switch attrID {
 	case wifidiagdef.AttrBssid:
 		if v, ok := s.r.BSSID(); ok && len(v) > 0 {
@@ -222,7 +223,7 @@ func (s wifiSource) MatterAttribute(attrID uint32) (any, bool) {
 }
 
 // counter32 returns the reporter method of a uint32 counter.
-func (s wifiSource) counter32(attrID uint32) (func() (uint32, bool), bool) {
+func (s wifiSource) counter32(attrID datatype.AttributeID) (func() (uint32, bool), bool) {
 	switch attrID {
 	case wifidiagdef.AttrBeaconLostCount:
 		return s.r.BeaconLostCount, true

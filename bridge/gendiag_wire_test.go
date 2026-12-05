@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -42,7 +43,7 @@ func TestGeneralDiagnosticsResponsesCrossTheWire(t *testing.T) {
 	for _, tc := range cases {
 		ent := im.InvokeResponseEntry{Path: im.ConcreteCommandPath{Cluster: 0x0033, Command: 0x01}, Response: tc.resp, HasResponse: true}
 		rewriteInvokeResponseCommand(&ent)
-		if ent.Path.Command != tc.wantCmd {
+		if ent.Path.Command != datatype.CommandID(tc.wantCmd) {
 			t.Errorf("%T: response command 0x%02X, want 0x%02X", tc.resp, ent.Path.Command, tc.wantCmd)
 		}
 		enc := tlv.NewEncoder()

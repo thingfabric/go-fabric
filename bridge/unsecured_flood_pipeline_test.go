@@ -14,6 +14,7 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/memnet"
 	"thingfabric.dev/go-fabric/secure/sigma"
 	"thingfabric.dev/go-fabric/secure/spake2"
@@ -43,11 +44,11 @@ type pipelinePeer struct {
 	t       *testing.T
 	b       *Bridge
 	conn    deadlineConn
-	nodeID  uint64
+	nodeID  datatype.NodeID
 	counter uint32
 }
 
-func newPipelinePeer(t *testing.T, b *Bridge, n *memnet.Network, nodeID uint64) *pipelinePeer {
+func newPipelinePeer(t *testing.T, b *Bridge, n *memnet.Network, nodeID datatype.NodeID) *pipelinePeer {
 	t.Helper()
 	conn := memPeer(t, n)
 	return &pipelinePeer{t: t, b: b, conn: conn, nodeID: nodeID, counter: 1000}
@@ -57,7 +58,7 @@ func newPipelinePeer(t *testing.T, b *Bridge, n *memnet.Network, nodeID uint64) 
 // when set, piggybacks the acknowledgement of the bridge's last message.
 func (p *pipelinePeer) send(opcode uint8, exchangeID uint16, payload []byte, ack *uint32) error {
 	p.counter++
-	hdr := message.Header{MessageCounter: p.counter, HasSourceNodeID: true, SourceNodeID: p.nodeID}
+	hdr := message.Header{MessageCounter: p.counter, HasSourceNodeID: true, SourceNodeID: uint64(p.nodeID)}
 	proto := message.ProtocolHeader{
 		Initiator: true, NeedsAck: opcode != mrp.StandaloneAckOpcode, Opcode: opcode,
 		ExchangeID: exchangeID, ProtocolID: mrp.SecureChannelProtocolID,

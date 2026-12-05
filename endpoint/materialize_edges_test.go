@@ -9,6 +9,7 @@ import (
 
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/groups"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/store"
@@ -45,9 +46,11 @@ func descriptorOf(t *testing.T, ep *Endpoint) *mattercore.Descriptor {
 func TestBridgedBasicInformationVendorAndProductIDs(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
-		name               string
-		vendor, product    uint16
-		wantVendor, wantPr uint16
+		name       string
+		vendor     datatype.VendorID
+		product    uint16
+		wantVendor datatype.VendorID
+		wantPr     uint16
 	}{
 		{"none copied", 0, 0, 0xFFF1, 0x8001},
 		{"copied", 0x1234, 0x5678, 0x1234, 0x5678},
@@ -86,8 +89,8 @@ func TestServerListNamesEachClusterOnce(t *testing.T) {
 		fakeServer{id: 0x0003}, fakeServer{id: 0x0006},
 	}}}
 	v, _ := descriptorOf(t, ep).MatterRead(0x0001) // ServerList
-	ids, _ := v.([]uint32)
-	seen := map[uint32]bool{}
+	ids, _ := v.([]datatype.ClusterID)
+	seen := map[datatype.ClusterID]bool{}
 	for _, id := range ids {
 		if seen[id] {
 			t.Fatalf("ServerList %v names 0x%04X twice", ids, id)
@@ -119,7 +122,7 @@ func TestCommandOnANonSceneClusterKeepsTheScene(t *testing.T) {
 	ep := &Endpoint{
 		ID: 7, DeviceType: 0x0100, FriendlyName: "Lamp", SourceKey: StringKey("lamp"),
 		Source: deviceTypeSource{dt: 0x0100, servers: []contract.ClusterServer{
-			commandServer{fakeServer: fakeServer{id: 0x0102}, accepted: []uint32{0}, invoked: &invoked, ep: 7},
+			commandServer{fakeServer: fakeServer{id: 0x0102}, accepted: []datatype.CommandID{0}, invoked: &invoked, ep: 7},
 		}},
 		groups: mgr,
 	}
@@ -158,7 +161,7 @@ func TestCommandOnANonSceneClusterKeepsTheScene(t *testing.T) {
 // mapped to key set 1.
 type groupMappedStore struct{ oneFabricGroupStore }
 
-func (groupMappedStore) ListGroupKeyMappings(_ context.Context, fabric uint8) ([]store.GroupKeyMapping, error) {
+func (groupMappedStore) ListGroupKeyMappings(_ context.Context, fabric datatype.FabricIndex) ([]store.GroupKeyMapping, error) {
 	if fabric != 1 {
 		return nil, nil
 	}
@@ -190,7 +193,7 @@ func TestScenesOfAGroupNeedTheGroupKeyMapping(t *testing.T) {
 	}
 	ctx := im.WithFabricFilter(context.Background(), true, 1)
 	for _, tc := range []struct {
-		group uint16
+		group datatype.GroupID
 		want  im.StatusCode
 	}{{0x0005, im.StatusSuccess}, {0x0006, im.StatusInvalidCommand}} {
 		r, err := scenes.MatterInvoke(ctx, 0x00, mattercore.AddSceneRequest{GroupID: tc.group, SceneID: 1})

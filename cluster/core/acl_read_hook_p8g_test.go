@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/store"
 )
@@ -22,7 +23,7 @@ type aclReadingEmitterP8G struct {
 	reads atomic.Int32
 }
 
-func (e *aclReadingEmitterP8G) MatterEmitEvent(_ uint16, _, _ uint32, _ any, _ contract.EventPriority) {
+func (e *aclReadingEmitterP8G) MatterEmitEvent(_ datatype.EndpointNumber, _ datatype.ClusterID, _ datatype.EventID, _ any, _ contract.EventPriority) {
 	if _, ok := e.a.MatterReadFiltered(e.ctx, accessControlAttrACL); ok {
 		e.reads.Add(1)
 	}
@@ -36,8 +37,8 @@ func (e *aclReadingEmitterP8G) MatterEmitEvent(_ uint16, _, _ uint32, _ any, _ c
 // WaitParkedOnMutexA1 reads every goroutine's stack.
 func TestAccessControlEventHookReadsAclDuringAWriteP8G(t *testing.T) {
 	ctx := context.Background()
-	const f uint8 = 3
-	st := &dropACLStore{acl: map[uint8][]store.ACLEntry{f: {dropAdmin(f)}}, fabrics: []uint8{f}}
+	const f datatype.FabricIndex = 3
+	st := &dropACLStore{acl: map[uint8][]store.ACLEntry{uint8(f): {dropAdmin(uint8(f))}}, fabrics: []datatype.FabricIndex{f}}
 	a, err := NewAccessControlWith(ctx, AccessControlConfig{Store: st})
 	if err != nil {
 		t.Fatal(err)
@@ -76,16 +77,16 @@ func TestAccessControlEventHookReadsAclDuringAWriteP8G(t *testing.T) {
 func TestAccessControlDropForgetsTheOwedContextP8G(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	const f uint8 = 3
-	st := &dropACLStore{acl: map[uint8][]store.ACLEntry{f: {dropAdmin(f)}}, fabrics: []uint8{f}}
+	const f datatype.FabricIndex = 3
+	st := &dropACLStore{acl: map[uint8][]store.ACLEntry{uint8(f): {dropAdmin(uint8(f))}}, fabrics: []datatype.FabricIndex{f}}
 	a, err := NewAccessControlWith(ctx, AccessControlConfig{Store: st})
 	if err != nil {
 		t.Fatal(err)
 	}
 	a.mu.Lock()
-	a.auxOwedCtx = map[uint8]context.Context{f: im.WithFabricFilter(ctx, true, f), 1: ctx}
+	a.auxOwedCtx = map[datatype.FabricIndex]context.Context{f: im.WithFabricFilter(ctx, true, f), 1: ctx}
 	a.mu.Unlock()
-	st.removeFabric(f)
+	st.removeFabric(uint8(f))
 	if err := a.MatterDropFabric(ctx, f); err != nil {
 		t.Fatal(err)
 	}

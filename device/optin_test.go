@@ -8,6 +8,7 @@ import (
 	"slices"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 )
 
@@ -23,7 +24,7 @@ const (
 // device type.
 func TestOptionalGroupsAndScenes(t *testing.T) {
 	t.Parallel()
-	for name, ids := range map[string][]uint32{
+	for name, ids := range map[string][]datatype.ClusterID{
 		"AirPurifier":        {groupsID},
 		"Pump":               {groupsID, scenesID},
 		"RoomAirConditioner": {groupsID, scenesID},
@@ -56,7 +57,7 @@ func TestOptionalGroupsAndScenes(t *testing.T) {
 			topo := assemble(t, d)
 			var ep *endpoint.Endpoint
 			for _, e := range topo.Endpoints {
-				if e.DeviceType == uint16(ty.ID) && !e.Part {
+				if e.DeviceType == ty.ID && !e.Part {
 					ep = e
 				}
 			}
@@ -90,7 +91,7 @@ func TestOptInRefusals(t *testing.T) {
 		"Groups on a type that does not list it": {TemperatureSensorType(), []Declaration{withOptional(groupsID)}},
 		"Identify":                               {AirPurifierType(), []Declaration{withOptional(0x0003)}},
 		"a host Groups server":                   {AirPurifierType(), []Declaration{withOptional(groupsID), withServer(&hostServer{id: groupsID})}},
-		"initial values for Groups":              {AirPurifierType(), []Declaration{withOptional(groupsID), withInitial(groupsID, map[uint32]any{0: uint8(0)})}},
+		"initial values for Groups":              {AirPurifierType(), []Declaration{withOptional(groupsID), withInitial(groupsID, map[datatype.AttributeID]any{0: uint8(0)})}},
 	} {
 		if _, err := New(c.ty, testOptions("r"), c.with...); !errors.Is(err, ErrConfiguration) {
 			t.Errorf("%s: %v, want ErrConfiguration", name, err)

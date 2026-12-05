@@ -8,6 +8,7 @@ import (
 
 	dsdef "thingfabric.dev/go-fabric/cluster/spec/jointfabricdatastore"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // TestDatastoreDeclaresItsReadAccess (decision 152, R2-P6-sec-1103 read
@@ -37,7 +38,7 @@ func TestDatastoreDeclaresItsReadAccess(t *testing.T) {
 		}
 	}
 	for _, g := range []uint32{0xFFF8, 0xFFF9, 0xFFFB, 0xFFFC, 0xFFFD} {
-		if !decl.MatterReadAllowed(peerOf(2), g) {
+		if !decl.MatterReadAllowed(peerOf(2), datatype.AttributeID(g)) {
 			t.Errorf("global 0x%04X refused to fabric 2", g)
 		}
 	}

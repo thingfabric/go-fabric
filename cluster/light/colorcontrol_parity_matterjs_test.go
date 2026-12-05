@@ -11,6 +11,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/light"
 	ccdef "thingfabric.dev/go-fabric/cluster/spec/colorcontrol"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	matterparity "thingfabric.dev/go-fabric/parity"
 )
@@ -47,7 +48,7 @@ func findClusterCC(s *matterSchemaCC, id uint32) (revision uint16, found bool) {
 func TestParityMatterJS_ColorControlClusterRevision(t *testing.T) {
 	t.Parallel()
 	schema := loadSchemaCC(t)
-	rev, ok := findClusterCC(schema, ccdef.ClusterID)
+	rev, ok := findClusterCC(schema, uint32(ccdef.ClusterID))
 	if !ok {
 		t.Fatalf("matter.js schema has no ColorControl cluster (0x%04X)", ccdef.ClusterID)
 	}
@@ -67,29 +68,29 @@ func TestParityMatterJS_ColorControlMandatoryAttributes(t *testing.T) {
 	srv := light.NewColorControlServer(light.DefaultColorControlServerConfig())
 	present := make(map[uint32]bool, 16)
 	for _, id := range srv.MatterAttributes() {
-		present[id] = true
+		present[uint32(id)] = true
 	}
 	mandatory := []struct {
 		id   uint32
 		name string
 	}{
-		{ccdef.AttrColorTemperatureMireds, "ColorTemperatureMireds (0x0007)"},
-		{ccdef.AttrColorMode, "ColorMode (0x0008)"},
-		{ccdef.AttrOptions, "Options (0x000F)"},
-		{ccdef.AttrEnhancedColorMode, "EnhancedColorMode (0x4001)"},
-		{ccdef.AttrColorCapabilities, "ColorCapabilities (0x400A)"},
-		{ccdef.AttrColorTempPhysicalMinMireds, "ColorTempPhysicalMinMireds (0x400B)"},
-		{ccdef.AttrColorTempPhysicalMaxMireds, "ColorTempPhysicalMaxMireds (0x400C)"},
+		{uint32(ccdef.AttrColorTemperatureMireds), "ColorTemperatureMireds (0x0007)"},
+		{uint32(ccdef.AttrColorMode), "ColorMode (0x0008)"},
+		{uint32(ccdef.AttrOptions), "Options (0x000F)"},
+		{uint32(ccdef.AttrEnhancedColorMode), "EnhancedColorMode (0x4001)"},
+		{uint32(ccdef.AttrColorCapabilities), "ColorCapabilities (0x400A)"},
+		{uint32(ccdef.AttrColorTempPhysicalMinMireds), "ColorTempPhysicalMinMireds (0x400B)"},
+		{uint32(ccdef.AttrColorTempPhysicalMaxMireds), "ColorTempPhysicalMaxMireds (0x400C)"},
 		// Conformance "CT" (color-control.element.ts:183-189); found
 		// missing by the chip-tool data-model sweep.
-		{ccdef.AttrCoupleColorTempToLevelMinMireds, "CoupleColorTempToLevelMinMireds (0x400D)"},
-		{ccdef.AttrStartUpColorTemperatureMireds, "StartUpColorTemperatureMireds (0x4010)"},
+		{uint32(ccdef.AttrCoupleColorTempToLevelMinMireds), "CoupleColorTempToLevelMinMireds (0x400D)"},
+		{uint32(ccdef.AttrStartUpColorTemperatureMireds), "StartUpColorTemperatureMireds (0x4010)"},
 	}
 	for _, m := range mandatory {
 		if !present[m.id] {
 			t.Errorf("MatterAttributes() missing mandatory %s", m.name)
 		}
-		_, ok := srv.MatterRead(m.id)
+		_, ok := srv.MatterRead(datatype.AttributeID(m.id))
 		if !ok {
 			t.Errorf("MatterRead(0x%04X) returned ok=false for %s", m.id, m.name)
 		}
@@ -135,10 +136,10 @@ func TestParityMatterJS_ColorControlColorModeDefault(t *testing.T) {
 		id   uint32
 		name string
 	}{
-		{ccdef.AttrColorMode, "ColorMode (0x0008)"},
-		{ccdef.AttrEnhancedColorMode, "EnhancedColorMode (0x4001)"},
+		{uint32(ccdef.AttrColorMode), "ColorMode (0x0008)"},
+		{uint32(ccdef.AttrEnhancedColorMode), "EnhancedColorMode (0x4001)"},
 	} {
-		raw, ok := srv.MatterRead(tc.id)
+		raw, ok := srv.MatterRead(datatype.AttributeID(tc.id))
 		if !ok {
 			t.Errorf("MatterRead(0x%04X) returned ok=false for %s", tc.id, tc.name)
 			continue
@@ -161,22 +162,22 @@ func TestParityMatterJS_ColorControlColorModeDefault(t *testing.T) {
 func TestParityMatterJS_ColorControlAcceptedCommands(t *testing.T) {
 	t.Parallel()
 	srv := light.NewColorControlServer(light.DefaultColorControlServerConfig())
-	lister, ok := any(srv).(interface{ MatterAcceptedCommands() []uint32 })
+	lister, ok := any(srv).(interface{ MatterAcceptedCommands() []datatype.CommandID })
 	if !ok {
 		t.Fatal("ColorControlServer does not implement MatterClusterCommandLister")
 	}
 	got := make(map[uint32]bool)
 	for _, id := range lister.MatterAcceptedCommands() {
-		got[id] = true
+		got[uint32(id)] = true
 	}
 	want := []struct {
 		id   uint32
 		name string
 	}{
-		{ccdef.CmdMoveToColorTemperature, "MoveToColorTemperature (0x0A)"},
-		{ccdef.CmdStopMoveStep, "StopMoveStep (0x47)"},
-		{ccdef.CmdMoveColorTemperature, "MoveColorTemperature (0x4B)"},
-		{ccdef.CmdStepColorTemperature, "StepColorTemperature (0x4C)"},
+		{uint32(ccdef.CmdMoveToColorTemperature), "MoveToColorTemperature (0x0A)"},
+		{uint32(ccdef.CmdStopMoveStep), "StopMoveStep (0x47)"},
+		{uint32(ccdef.CmdMoveColorTemperature), "MoveColorTemperature (0x4B)"},
+		{uint32(ccdef.CmdStepColorTemperature), "StepColorTemperature (0x4C)"},
 	}
 	for _, w := range want {
 		if !got[w.id] {
@@ -289,22 +290,22 @@ func TestColorControl_NoHSXYAttributes(t *testing.T) {
 
 	haveAttrs := make(map[uint32]bool)
 	for _, id := range srv.MatterAttributes() {
-		haveAttrs[id] = true
+		haveAttrs[uint32(id)] = true
 	}
 	hsXY := []struct {
 		id   uint32
 		name string
 	}{
-		{ccdef.AttrCurrentHue, "CurrentHue (0x0000) — HS conformance"},
-		{ccdef.AttrCurrentSaturation, "CurrentSaturation (0x0001) — HS conformance"},
-		{ccdef.AttrCurrentX, "CurrentX (0x0003) — XY conformance"},
-		{ccdef.AttrCurrentY, "CurrentY (0x0004) — XY conformance"},
+		{uint32(ccdef.AttrCurrentHue), "CurrentHue (0x0000) — HS conformance"},
+		{uint32(ccdef.AttrCurrentSaturation), "CurrentSaturation (0x0001) — HS conformance"},
+		{uint32(ccdef.AttrCurrentX), "CurrentX (0x0003) — XY conformance"},
+		{uint32(ccdef.AttrCurrentY), "CurrentY (0x0004) — XY conformance"},
 	}
 	for _, a := range hsXY {
 		if haveAttrs[a.id] {
 			t.Errorf("MatterAttributes() contains %s but neither HS nor XY feature is set", a.name)
 		}
-		_, ok := srv.MatterRead(a.id)
+		_, ok := srv.MatterRead(datatype.AttributeID(a.id))
 		if ok {
 			t.Errorf("MatterRead(0x%04X) returned ok=true for %s but HS/XY feature absent", a.id, a.name)
 		}

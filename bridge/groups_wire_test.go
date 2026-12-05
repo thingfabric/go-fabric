@@ -13,6 +13,7 @@ import (
 	"testing"
 
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -132,7 +133,7 @@ func TestGroupsMalformedPayloadsOverTheWire(t *testing.T) {
 		ep := gh.lampIDs()[0]
 		cases := []struct {
 			name   string
-			cmd    uint32
+			cmd    datatype.CommandID
 			fields func(enc *tlv.Encoder)
 		}{
 			{"AddGroup without a name", 0x00, putUint16Field(1)},

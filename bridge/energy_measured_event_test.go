@@ -11,6 +11,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/measurement"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/endpoint/endpointtest"
 	"thingfabric.dev/go-fabric/im/subscription"
@@ -120,7 +121,7 @@ func TestCumulativeEnergyMeasuredEvent(t *testing.T) {
 		}
 		b := newStartedBridgeWithSnapshotter(t, snap)
 		b.AttachSubscriptionManager(subscription.NewManager(subscription.Config{}, nil))
-		var ep uint16
+		var ep datatype.EndpointNumber
 		for _, e := range b.Topology().Bridged() {
 			ep = e.ID
 		}

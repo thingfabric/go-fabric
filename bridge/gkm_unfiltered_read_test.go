@@ -8,6 +8,7 @@ import (
 	"slices"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/tlv"
@@ -15,7 +16,7 @@ import (
 
 // readAttributeData reads one concrete attribute over the CASE session with
 // the given FabricFiltered flag and returns the AttributeDataIB's Data node.
-func (h *secureHarness) readAttributeData(t *testing.T, endpoint uint16, cluster, attribute uint32, fabricFiltered bool) tlvNode {
+func (h *secureHarness) readAttributeData(t *testing.T, endpoint datatype.EndpointNumber, cluster datatype.ClusterID, attribute datatype.AttributeID, fabricFiltered bool) tlvNode {
 	t.Helper()
 	enc := tlv.NewEncoder()
 	enc.StartStruct(tlv.AnonymousTag())
@@ -82,11 +83,11 @@ func TestGroupKeyManagementUnfilteredReadsCoverEveryFabric(t *testing.T) {
 		}
 
 		for _, attr := range []uint32{0x0000, 0x0001} { // GroupKeyMap, GroupTable
-			filtered := fabricIndexesOf(t, gh.readAttributeData(t, 0, gkmCluster, attr, true))
+			filtered := fabricIndexesOf(t, gh.readAttributeData(t, 0, gkmCluster, datatype.AttributeID(attr), true))
 			if !slices.Equal(filtered, []uint64{uint64(gh.fabric)}) {
 				t.Errorf("attribute 0x%04X fabric-filtered: fabrics %v, want only %d", attr, filtered, gh.fabric)
 			}
-			all := fabricIndexesOf(t, gh.readAttributeData(t, 0, gkmCluster, attr, false))
+			all := fabricIndexesOf(t, gh.readAttributeData(t, 0, gkmCluster, datatype.AttributeID(attr), false))
 			if !slices.Equal(all, []uint64{uint64(gh.fabric), uint64(other)}) {
 				t.Errorf("attribute 0x%04X unfiltered: fabrics %v, want [%d %d]", attr, all, gh.fabric, other)
 			}

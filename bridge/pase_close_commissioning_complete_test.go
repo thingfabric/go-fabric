@@ -14,6 +14,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/mdns"
@@ -72,17 +73,17 @@ func (r *sessionListingRegistry) closedIDs() []uint16 {
 type caseOnFabricLookup struct {
 	SessionLookup
 	id     uint16
-	fabric uint8
+	fabric datatype.FabricIndex
 }
 
-func (l caseOnFabricLookup) FabricFor(id uint16) (uint8, bool) {
+func (l caseOnFabricLookup) FabricFor(id uint16) (datatype.FabricIndex, bool) {
 	if id != l.id {
 		return 0, false
 	}
 	return l.fabric, true
 }
 
-func (l caseOnFabricLookup) SubjectFor(id uint16) (nodeID uint64, cats []uint32, ok bool) {
+func (l caseOnFabricLookup) SubjectFor(id uint16) (nodeID datatype.NodeID, cats []uint32, ok bool) {
 	return 0x1234, nil, id == l.id
 }
 

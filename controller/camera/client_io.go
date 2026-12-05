@@ -9,6 +9,7 @@ import (
 	"slices"
 
 	"thingfabric.dev/go-fabric/clock"
+	"thingfabric.dev/go-fabric/datatype"
 
 	"thingfabric.dev/go-fabric/cluster/camera"
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -25,7 +26,7 @@ import (
 var _ = basicinformation.ClusterID
 
 // avsmCommands are the AVSM command ids of the manager's command names.
-var avsmCommands = map[string]uint32{
+var avsmCommands = map[string]datatype.CommandID{
 	cmdVideoStreamAllocate:      csdef.CmdVideoStreamAllocate,
 	cmdVideoStreamDeallocate:    csdef.CmdVideoStreamDeallocate,
 	cmdAudioStreamAllocate:      csdef.CmdAudioStreamAllocate,
@@ -36,7 +37,7 @@ var avsmCommands = map[string]uint32{
 }
 
 // providerCommands are the WebRtcTransportProvider command ids.
-var providerCommands = map[string]uint32{
+var providerCommands = map[string]datatype.CommandID{
 	callSolicitOffer:         wpdef.CmdSolicitOffer,
 	callProvideOffer:         wpdef.CmdProvideOffer,
 	callProvideAnswer:        wpdef.CmdProvideAnswer,
@@ -49,7 +50,7 @@ var providerCommands = map[string]uint32{
 // changed list. Mirrors matterjs-server
 // packages/ws-controller/src/camera/MatterCameraDeviceIo.ts:39-46 at
 // 0bd06f2.
-var streamListOf = map[string]uint32{
+var streamListOf = map[string]datatype.AttributeID{
 	cmdVideoStreamAllocate:      csdef.AttrAllocatedVideoStreams,
 	cmdVideoStreamDeallocate:    csdef.AttrAllocatedVideoStreams,
 	cmdAudioStreamAllocate:      csdef.AttrAllocatedAudioStreams,
@@ -70,12 +71,12 @@ type clientIO struct {
 	log      *slog.Logger
 	// send and reread reach the camera; nil is the client node's Invoke
 	// and Read. A test of the routing replaces them.
-	send   func(ctx context.Context, t target, cluster, command uint32, fields spec.Encodable) (any, error)
-	reread func(ctx context.Context, t target, attr uint32) error
+	send   func(ctx context.Context, t target, cluster datatype.ClusterID, command datatype.CommandID, fields spec.Encodable) (any, error)
+	reread func(ctx context.Context, t target, attr datatype.AttributeID) error
 }
 
 // call invokes one command on the camera and decodes the response.
-func (io *clientIO) call(ctx context.Context, t target, cluster, command uint32, fields spec.Encodable) (any, error) {
+func (io *clientIO) call(ctx context.Context, t target, cluster datatype.ClusterID, command datatype.CommandID, fields spec.Encodable) (any, error) {
 	if io.send != nil {
 		return io.send(ctx, t, cluster, command, fields)
 	}
@@ -88,7 +89,7 @@ func (io *clientIO) call(ctx context.Context, t target, cluster, command uint32,
 
 // node is the client node of a camera, nil when the registry holds none
 // or the controller's Close has begun (its registry is then nil).
-func (io *clientIO) node(nodeID uint64) *client.Node {
+func (io *clientIO) node(nodeID datatype.NodeID) *client.Node {
 	reg := io.ctrl.Registry()
 	if reg == nil {
 		return nil
@@ -97,7 +98,7 @@ func (io *clientIO) node(nodeID uint64) *client.Node {
 }
 
 // cluster is a cluster of the camera's image, nil when absent.
-func (io *clientIO) cluster(t target, id uint32) *client.Cluster {
+func (io *clientIO) cluster(t target, id datatype.ClusterID) *client.Cluster {
 	n := io.node(t.nodeID)
 	if n == nil {
 		return nil
@@ -118,8 +119,8 @@ func (io *clientIO) readCameraState(_ context.Context, t target) (*cameraState, 
 	return toCameraState(st, absent, csdef.Feature(c.FeatureMap())), nil
 }
 
-func (io *clientIO) missingCameraClusters(_ context.Context, t target) []uint32 {
-	var missing []uint32
+func (io *clientIO) missingCameraClusters(_ context.Context, t target) []datatype.ClusterID {
+	var missing []datatype.ClusterID
 	if io.cluster(t, csdef.ClusterID) == nil {
 		missing = append(missing, csdef.ClusterID)
 	}
@@ -195,10 +196,10 @@ func (io *clientIO) invoke(ctx context.Context, call deviceCall) (any, error) {
 // subscription; a failure is logged, the subscription catches up. Mirrors
 // matterjs-server packages/ws-controller/src/camera/MatterCameraDeviceIo.ts:196-214
 // at 0bd06f2.
-func (io *clientIO) refreshStreamList(ctx context.Context, t target, attr uint32) {
+func (io *clientIO) refreshStreamList(ctx context.Context, t target, attr datatype.AttributeID) {
 	read := io.reread
 	if read == nil {
-		read = func(ctx context.Context, t target, attr uint32) error {
+		read = func(ctx context.Context, t target, attr datatype.AttributeID) error {
 			n := io.node(t.nodeID)
 			if n == nil {
 				return stackError("node 0x%016X is not in the registry", t.nodeID)
@@ -210,7 +211,7 @@ func (io *clientIO) refreshStreamList(ctx context.Context, t target, attr uint32
 		}
 	}
 	if err := read(ctx, t, attr); err != nil {
-		io.log.Warn("camera.read.stream_list_failed", slog.Uint64("node_id", t.nodeID), slog.Int("endpoint", int(t.endpointID)), slog.Any("err", err))
+		io.log.Warn("camera.read.stream_list_failed", slog.Uint64("node_id", uint64(t.nodeID)), slog.Int("endpoint", int(t.endpointID)), slog.Any("err", err))
 	}
 }
 
@@ -260,7 +261,7 @@ func (io *clientIO) invokeEstablishing(ctx context.Context, t target, command st
 
 // syncTime pushes this controller's time to the node: the host's push
 // when Config.SyncTime is set, else SetUTCTime on the root endpoint.
-func (io *clientIO) syncTimeOf(ctx context.Context, nodeID uint64) error {
+func (io *clientIO) syncTimeOf(ctx context.Context, nodeID datatype.NodeID) error {
 	if io.syncTime != nil {
 		n := io.node(nodeID)
 		if n == nil {
@@ -276,11 +277,11 @@ func (io *clientIO) syncTimeOf(ctx context.Context, nodeID uint64) error {
 
 // invokeDecoded invokes one command and decodes its response by the
 // command's generated response type.
-func invokeDecoded(ctx context.Context, n *client.Node, endpoint uint16, cluster, command uint32, fields spec.Encodable) (any, error) {
+func invokeDecoded(ctx context.Context, n *client.Node, endpoint datatype.EndpointNumber, cluster datatype.ClusterID, command datatype.CommandID, fields spec.Encodable) (any, error) {
 	return invokeDecodedWith(ctx, n, endpoint, cluster, command, fields, client.InvokeOptions{})
 }
 
-func invokeDecodedWith(ctx context.Context, n *client.Node, endpoint uint16, cluster, command uint32, fields spec.Encodable, opts client.InvokeOptions) (any, error) {
+func invokeDecodedWith(ctx context.Context, n *client.Node, endpoint datatype.EndpointNumber, cluster datatype.ClusterID, command datatype.CommandID, fields spec.Encodable, opts client.InvokeOptions) (any, error) {
 	res, err := n.Invoke(ctx, client.CommandPath{Endpoint: endpoint, Cluster: cluster, Command: command}, fields, opts)
 	if err != nil {
 		return nil, err
@@ -293,7 +294,7 @@ func invokeDecodedWith(ctx context.Context, n *client.Node, endpoint uint16, clu
 
 // decodeResponse decodes a response command's fields by its generated
 // type; nil for a response this layer does not read.
-func decodeResponse(cluster, response uint32, fields spec.Node) (any, error) {
+func decodeResponse(cluster datatype.ClusterID, response datatype.CommandID, fields spec.Node) (any, error) {
 	switch {
 	case cluster == csdef.ClusterID && response == csdef.CmdVideoStreamAllocateResponse:
 		return decodeAs[csdef.VideoStreamAllocateResponse](fields)
@@ -328,7 +329,7 @@ type requestor struct {
 	r *camera.Requestor
 }
 
-func (r requestor) endpointID() uint16                    { return controller.CameraControllerEndpoint }
+func (r requestor) endpointID() datatype.EndpointNumber   { return controller.CameraControllerEndpoint }
 func (r requestor) sessions() []wrdef.WebRTCSessionStruct { return r.r.Sessions() }
 func (r requestor) upsert(s wrdef.WebRTCSessionStruct) error {
 	return r.r.UpsertSession(s)
@@ -337,12 +338,12 @@ func (r requestor) remove(k wrdef.SessionKey) { r.r.RemoveSession(k) }
 
 // The image reads of the watch.
 
-func (io *clientIO) providerEndpoints(nodeID uint64) []uint16 {
+func (io *clientIO) providerEndpoints(nodeID datatype.NodeID) []datatype.EndpointNumber {
 	n := io.node(nodeID)
 	if n == nil {
 		return nil
 	}
-	var out []uint16
+	var out []datatype.EndpointNumber
 	for _, ep := range n.Endpoints() {
 		if ep.Cluster(wpdef.ClusterID) != nil {
 			out = append(out, ep.Number())
@@ -352,7 +353,7 @@ func (io *clientIO) providerEndpoints(nodeID uint64) []uint16 {
 	return out
 }
 
-func (io *clientIO) currentSessions(nodeID uint64, endpointID uint16) ([]sessionPeer, bool) {
+func (io *clientIO) currentSessions(nodeID datatype.NodeID, endpointID datatype.EndpointNumber) ([]sessionPeer, bool) {
 	c := io.cluster(target{nodeID, endpointID}, wpdef.ClusterID)
 	if c == nil {
 		return nil, false
@@ -369,6 +370,6 @@ func (io *clientIO) currentSessions(nodeID uint64, endpointID uint16) ([]session
 // interface is met by this wrapper.
 type clientProviderNodes struct{ *clientIO }
 
-func (n clientProviderNodes) syncTime(ctx context.Context, nodeID uint64) error {
+func (n clientProviderNodes) syncTime(ctx context.Context, nodeID datatype.NodeID) error {
 	return n.syncTimeOf(ctx, nodeID)
 }

@@ -20,13 +20,14 @@ import (
 	wcdef "thingfabric.dev/go-fabric/cluster/spec/windowcovering"
 	"thingfabric.dev/go-fabric/cluster/valve"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // vetoedServer is a self-held server whose writes run the host's veto.
 type vetoedServer interface {
 	contract.ClusterServer
 	contract.ClusterAttributeLister
-	SetBeforeWrite(fn func(ctx context.Context, attrID uint32, value any) error)
+	SetBeforeWrite(fn func(ctx context.Context, attrID datatype.AttributeID, value any) error)
 }
 
 // valveHost is a ValveConfigurationAndControl host with Level that keeps
@@ -66,7 +67,7 @@ func (h *valveHost) SetDefaultOpenLevel(_ context.Context, p uint8) error {
 }
 
 func newValveServer() *valve.Server {
-	srv, err := valve.New(valve.Config{Source: &valveHost{level: 100}, Features: valve.FeatureLevel, Attributes: []uint32{valvedef.AttrDefaultOpenLevel}})
+	srv, err := valve.New(valve.Config{Source: &valveHost{level: 100}, Features: valve.FeatureLevel, Attributes: []datatype.AttributeID{valvedef.AttrDefaultOpenLevel}})
 	if err != nil {
 		panic(err)
 	}
@@ -80,30 +81,30 @@ func newValveServer() *valve.Server {
 var vetoServers = []struct {
 	name   string
 	build  func() vetoedServer
-	writes map[uint32]any
-	skip   map[uint32]string
+	writes map[datatype.AttributeID]any
+	skip   map[datatype.AttributeID]string
 }{
-	{"FanControl", func() vetoedServer { return newFanServer() }, map[uint32]any{
+	{"FanControl", func() vetoedServer { return newFanServer() }, map[datatype.AttributeID]any{
 		fandef.AttrFanMode: uint64(1), fandef.AttrPercentSetting: uint64(50),
 		fandef.AttrSpeedSetting: uint64(2), fandef.AttrRockSetting: uint64(1),
 	}, nil},
-	{"PumpConfigurationAndControl", func() vetoedServer { return newPumpServer() }, map[uint32]any{
+	{"PumpConfigurationAndControl", func() vetoedServer { return newPumpServer() }, map[datatype.AttributeID]any{
 		pumpdef.AttrControlMode: uint64(1), pumpdef.AttrLifetimeRunningHours: uint64(5),
-	}, map[uint32]string{pumpdef.AttrOperationMode: "Normal is the only mode without SPD or LOCAL"}},
-	{"SmokeCoAlarm", func() vetoedServer { return newSmokeAlarmServer() }, map[uint32]any{
+	}, map[datatype.AttributeID]string{pumpdef.AttrOperationMode: "Normal is the only mode without SPD or LOCAL"}},
+	{"SmokeCoAlarm", func() vetoedServer { return newSmokeAlarmServer() }, map[datatype.AttributeID]any{
 		smokedef.AttrSmokeSensitivityLevel: uint64(2),
 	}, nil},
-	{"WindowCovering", func() vetoedServer { return newWindowCoveringServer() }, map[uint32]any{
+	{"WindowCovering", func() vetoedServer { return newWindowCoveringServer() }, map[datatype.AttributeID]any{
 		wcdef.AttrMode: uint64(wcdef.ModeMaintenanceMode | wcdef.ModeCalibrationMode), // stored as MaintenanceMode alone
 	}, nil},
-	{"ValveConfigurationAndControl", func() vetoedServer { return newValveServer() }, map[uint32]any{
+	{"ValveConfigurationAndControl", func() vetoedServer { return newValveServer() }, map[datatype.AttributeID]any{
 		valvedef.AttrDefaultOpenDuration: uint64(30), valvedef.AttrDefaultOpenLevel: uint64(50),
 	}, nil},
-	{"Thermostat", func() vetoedServer { return newHeatOnlyServer() }, map[uint32]any{
+	{"Thermostat", func() vetoedServer { return newHeatOnlyServer() }, map[datatype.AttributeID]any{
 		tdef.AttrOccupiedHeatingSetpoint: int64(2100), tdef.AttrMinHeatSetpointLimit: int64(800),
 		tdef.AttrMaxHeatSetpointLimit: int64(2900), tdef.AttrSystemMode: uint64(tdef.SystemModeOff),
 		tdef.AttrLocalTemperatureCalibration: int64(10),
-	}, map[uint32]string{tdef.AttrControlSequenceOfOperation: "derived from the features; only its held value is admitted"}},
+	}, map[datatype.AttributeID]string{tdef.AttrControlSequenceOfOperation: "derived from the features; only its held value is admitted"}},
 }
 
 // TestEverySelfHeldVetoHearsTheStoredForm (R2-P6-api-1505): a self-held
@@ -133,7 +134,7 @@ func TestEverySelfHeldVetoHearsTheStoredForm(t *testing.T) {
 				srv := sc.build()
 				var heard any
 				calls := 0
-				srv.SetBeforeWrite(func(_ context.Context, attrID uint32, value any) error {
+				srv.SetBeforeWrite(func(_ context.Context, attrID datatype.AttributeID, value any) error {
 					if attrID == id {
 						heard, calls = value, calls+1
 					}

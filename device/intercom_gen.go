@@ -11,13 +11,14 @@ import (
 	identifydef "thingfabric.dev/go-fabric/cluster/spec/identify"
 	webrtctransportproviderdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportprovider"
 	webrtctransportrequestordef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportrequestor"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
 
 // Intercom device type identity: 0x0140, revision 2.
 const (
-	IntercomID       schema.DeviceTypeID = 0x0140
-	IntercomRevision uint16              = 2
+	IntercomID       datatype.DeviceTypeID = 0x0140
+	IntercomRevision uint16                = 2
 )
 
 // IntercomType returns the Intercom device type, matter.js's packages/node/src/devices/intercom.ts;

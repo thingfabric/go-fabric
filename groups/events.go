@@ -6,6 +6,8 @@ package groups
 import (
 	"net"
 	"slices"
+
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // GroupcastTestResultEnum values (groupcast.element.ts), the outcome a
@@ -31,28 +33,28 @@ type GroupMessageEvent struct {
 	// message no candidate key passed ([DecodeError.Event]), and its
 	// listener reports it on its own fabric with [GroupMessageEvent
 	// .ResultFor].
-	FabricIndex uint8
+	FabricIndex datatype.FabricIndex
 	// GroupID is the authenticated destination group (HasGroupID).
-	GroupID    uint16
+	GroupID    datatype.GroupID
 	HasGroupID bool
 	// HeaderGroupID is the group id a rejected message names
 	// (HasHeaderGroupID) — fit to derive the arrival address, never to
 	// report as the group: the destination a candidate key authenticated,
 	// else the id of an unobfuscated wire header.
-	HeaderGroupID    uint16
+	HeaderGroupID    datatype.GroupID
 	HasHeaderGroupID bool
 	// HeaderGroupFabricIndex is the fabric whose candidate key
 	// authenticated HeaderGroupID, so it owns the id; 0 for an id from a
 	// plain header. Mirrors matter.js GroupMessageRejection.Group
 	// .fabricIndex (packages/protocol/src/session/GroupSession.ts:58-65 at
 	// db021da0).
-	HeaderGroupFabricIndex uint8
+	HeaderGroupFabricIndex datatype.FabricIndex
 	// CandidateFabrics are, for a rejected message, the fabrics with at
 	// least one candidate key — a key with the message's session id whose
 	// key set GroupKeyMap maps to a group. Mirrors matter.js
 	// GroupMessageRejection.candidateFabrics (GroupSession.ts:43-47 at
 	// db021da0).
-	CandidateFabrics []uint8
+	CandidateFabrics []datatype.FabricIndex
 	// SourceIP is the sender's address, when known.
 	SourceIP net.IP
 	// HasPath reports that EndpointID, ClusterID and ElementID name the
@@ -60,9 +62,9 @@ type GroupMessageEvent struct {
 	// set (a wildcard command path carries none).
 	HasPath     bool
 	HasEndpoint bool
-	EndpointID  uint16
-	ClusterID   uint32
-	ElementID   uint32
+	EndpointID  datatype.EndpointNumber
+	ClusterID   datatype.ClusterID
+	ElementID   datatype.CommandID
 	// AccessAllowed is the access-control outcome of a Success, nil when
 	// no access evaluation took place.
 	AccessAllowed *bool
@@ -74,7 +76,7 @@ type GroupMessageEvent struct {
 // otherwise; for any other event it is Result. Mirrors matter.js
 // GroupMessageRejection.resultFor (packages/protocol/src/session/
 // GroupSession.ts:74-81 at db021da0).
-func (ev GroupMessageEvent) ResultFor(fabricIndex uint8) uint8 {
+func (ev GroupMessageEvent) ResultFor(fabricIndex datatype.FabricIndex) uint8 {
 	if ev.FabricIndex != 0 {
 		return ev.Result
 	}

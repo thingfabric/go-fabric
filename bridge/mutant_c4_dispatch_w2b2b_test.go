@@ -12,6 +12,7 @@ import (
 	"context"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/store"
@@ -50,8 +51,8 @@ func TestPrimingLeavesDeniedWildcardResultsOutW2B2b(t *testing.T) {
 		}})
 		ctx := fabricSubjectCtxW2B2b()
 		for _, path := range []im.ConcreteAttributePath{
-			{HasEndpoint: true, Endpoint: 0, HasCluster: true, Cluster: accessControlClusterW2B2b},        // wildcard attribute
-			{HasCluster: true, Cluster: accessControlClusterW2B2b, HasAttribute: true, Attribute: 0x0000}, // wildcard endpoint, ACL (Administer)
+			{HasEndpoint: true, Endpoint: 0, HasCluster: true, Cluster: datatype.ClusterID(accessControlClusterW2B2b)},        // wildcard attribute
+			{HasCluster: true, Cluster: datatype.ClusterID(accessControlClusterW2B2b), HasAttribute: true, Attribute: 0x0000}, // wildcard endpoint, ACL (Administer)
 		} {
 			for _, rep := range drainPrimingW2B2b(ctx, b, im.SubscribeRequest{AttributeRequests: []im.ConcreteAttributePath{path}}) {
 				if rep.IsStatus {
@@ -76,7 +77,7 @@ func TestPrimingDataVersionFilterSkipsOnlyAnUnchangedClusterW2B2b(t *testing.T) 
 	inBubble(t, func(t *testing.T) {
 		b := newACLTestBridge(t, &aclStoreFake{})
 		ctx := im.WithAuthModePASE(context.Background())
-		values := im.ConcreteAttributePath{HasEndpoint: true, Endpoint: 0, HasCluster: true, Cluster: accessControlClusterW2B2b, HasAttribute: true, Attribute: 0x0000}
+		values := im.ConcreteAttributePath{HasEndpoint: true, Endpoint: 0, HasCluster: true, Cluster: datatype.ClusterID(accessControlClusterW2B2b), HasAttribute: true, Attribute: 0x0000}
 		missing := values
 		missing.Attribute = 0x0FFE // no such attribute: a status
 		plain := drainPrimingW2B2b(ctx, b, im.SubscribeRequest{AttributeRequests: []im.ConcreteAttributePath{values}})
@@ -87,13 +88,13 @@ func TestPrimingDataVersionFilterSkipsOnlyAnUnchangedClusterW2B2b(t *testing.T) 
 		filtered := func(version uint32) []im.AttributeReport {
 			return drainPrimingW2B2b(ctx, b, im.SubscribeRequest{
 				AttributeRequests:  []im.ConcreteAttributePath{missing, values},
-				DataVersionFilters: []im.DataVersionFilter{{Endpoint: 0, Cluster: accessControlClusterW2B2b, DataVersion: version}},
+				DataVersionFilters: []im.DataVersionFilter{{Endpoint: 0, Cluster: datatype.ClusterID(accessControlClusterW2B2b), DataVersion: datatype.DataVersion(version)}},
 			})
 		}
-		if got := filtered(v); len(got) != 1 || !got[0].IsStatus {
+		if got := filtered(uint32(v)); len(got) != 1 || !got[0].IsStatus {
 			t.Errorf("filter at the cluster's version: reports %+v, want only the missing attribute's status", got)
 		}
-		if got := filtered(v + 1); len(got) != 2 {
+		if got := filtered(uint32(v + 1)); len(got) != 2 {
 			t.Errorf("filter at another version: %d reports, want the status and the value", len(got))
 		}
 	})
@@ -135,7 +136,7 @@ func TestPrimingMatchesOnEventPathsW2B2b(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		aclEvent := im.SubscribeRequest{EventRequests: []im.ConcreteEventPath{{
-			Endpoint: 0, HasEndpoint: true, Cluster: accessControlClusterW2B2b, HasCluster: true, Event: 0x00, HasEvent: true,
+			Endpoint: 0, HasEndpoint: true, Cluster: datatype.ClusterID(accessControlClusterW2B2b), HasCluster: true, Event: 0x00, HasEvent: true,
 		}}}
 		ctx := fabricSubjectCtxW2B2b()
 		view := newACLTestBridge(t, &aclStoreFake{entries: []store.ACLEntry{

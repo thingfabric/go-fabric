@@ -15,20 +15,21 @@ package soilmeasurement
 
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
 // Cluster identity.
 const (
-	ClusterID uint32 = 0x0430
-	Name             = "SoilMeasurement"
-	Revision  uint16 = 1
+	ClusterID datatype.ClusterID = 0x0430
+	Name                         = "SoilMeasurement"
+	Revision  uint16             = 1
 )
 
 // Attribute ids.
 const (
-	AttrSoilMoistureMeasurementLimits uint32 = 0x0000 // MeasurementAccuracyStruct, M, R V, F
-	AttrSoilMoistureMeasuredValue     uint32 = 0x0001 // percent, M, R V, X
+	AttrSoilMoistureMeasurementLimits datatype.AttributeID = 0x0000 // MeasurementAccuracyStruct, M, R V, F
+	AttrSoilMoistureMeasuredValue     datatype.AttributeID = 0x0001 // percent, M, R V, X
 )
 
 // MeasurementAccuracyStruct is the MeasurementAccuracyStruct struct.

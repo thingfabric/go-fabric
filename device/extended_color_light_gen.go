@@ -12,13 +12,14 @@ import (
 	levelcontroldef "thingfabric.dev/go-fabric/cluster/spec/levelcontrol"
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
 	scenesmanagementdef "thingfabric.dev/go-fabric/cluster/spec/scenesmanagement"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
 
 // ExtendedColorLight device type identity: 0x010D, revision 5.
 const (
-	ExtendedColorLightID       schema.DeviceTypeID = 0x010D
-	ExtendedColorLightRevision uint16              = 5
+	ExtendedColorLightID       datatype.DeviceTypeID = 0x010D
+	ExtendedColorLightRevision uint16                = 5
 )
 
 // ExtendedColorLightType returns the ExtendedColorLight device type, matter.js's packages/node/src/devices/extended-color-light.ts;

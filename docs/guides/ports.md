@@ -230,20 +230,20 @@ the bridge silently does without.
 | On | Method | Without it |
 | --- | --- | --- |
 | the `AttachSessionRegistry` registry | `SetGracefulCloseNotifier(fn func(sessionID uint16, sess *channel.Session))` | the registry is not handed the bridge's CloseSession sender; a session it closes gracefully ends without the report to its peer |
-| the registry | `SetReannounceTrigger(fn func(fabricIndex uint8))` | the registry cannot ask for the operational record to be announced again when a peer's last session is gone |
+| the registry | `SetReannounceTrigger(fn func(fabricIndex datatype.FabricIndex))` | the registry cannot ask for the operational record to be announced again when a peer's last session is gone |
 | the registry | `SetOnPaseSessionClose(fn func(sessionID uint16))` | the commissionable record is not announced again when a PASE session closes |
 | the registry | `Active() int` | the `sessions.open` gauge of `AttachMetrics` is not recorded |
-| the registry | `SessionIDsForPeer(fabricIndex uint8, peerNodeID uint64) []uint16` | the bridge finds no live session to a peer it wants to reach and establishes a new one each time |
+| the registry | `SessionIDsForPeer(fabricIndex datatype.FabricIndex, peerNodeID datatype.NodeID) []uint16` | the bridge finds no live session to a peer it wants to reach and establishes a new one each time |
 | the registry | `Sessions() []operational.SessionInfo` | the bridge cannot tell which sessions are PASE: none is cleared after CommissioningComplete, when the fail-safe expires or when the window is revoked |
-| the registry | `CloseFabric(fabricIndex uint8)` | a removed fabric's sessions are not closed by the bridge |
-| the registry | `CloseFabricExcept(fabricIndex uint8, exceptSessionID uint16)` | a fabric's other sessions are not closed while the session that carries the command stays open to answer it |
+| the registry | `CloseFabric(fabricIndex datatype.FabricIndex)` | a removed fabric's sessions are not closed by the bridge |
+| the registry | `CloseFabricExcept(fabricIndex datatype.FabricIndex, exceptSessionID uint16)` | a fabric's other sessions are not closed while the session that carries the command stays open to answer it |
 | the registry | `PASESessionIDs() []uint16` | the bridge sees no established PASE session, so a new PASE is accepted while one is established (fails open) |
 | the registry | `SetReapExemption(fn func(sessionID uint16) bool)` | a session that carries a live subscription can be reaped as idle (silent) |
-| the registry, or the `AttachSessionLookup` table | `AdoptFabricIndex(sessionID uint16, fabricIndex uint8) error` | the PASE session an AddNOC succeeded on stays without a fabric, so a CommissioningComplete sent over it is refused with UnsupportedAccess (fails closed) |
-| the registry | `RegistrationCount() uint64` and `ClosePeerLostBefore(fabricIndex uint8, peerNodeID uint64, registeredBefore uint64) int` | when the bridge gives up on a message of an exchange it opened, only that session is closed, not the lost peer's other sessions (silent) |
+| the registry, or the `AttachSessionLookup` table | `AdoptFabricIndex(sessionID uint16, fabricIndex datatype.FabricIndex) error` | the PASE session an AddNOC succeeded on stays without a fabric, so a CommissioningComplete sent over it is refused with UnsupportedAccess (fails closed) |
+| the registry | `RegistrationCount() uint64` and `ClosePeerLostBefore(fabricIndex datatype.FabricIndex, peerNodeID datatype.NodeID, registeredBefore uint64) int` | when the bridge gives up on a message of an exchange it opened, only that session is closed, not the lost peer's other sessions (silent) |
 | a host's own PASE or CASE handler | `PeerSessionParams() *sessionparams.Parameters` | the handshake's replies retransmit at the default MRP intervals, not at the ones the initiator stated |
 | a PASE or CASE handler | `establishedSession() (sessionID uint16, ok bool)` — unexported, so only the module's `PaseAdapter` and `CaseAdapter` have it | the session the handshake established is bound to the connection or address it came over only with its first message, and the `sessions.open` gauge is not updated when the handshake ends |
-| a cluster server that is a `contract.EventReceiver` | `SetEndpoint(uint16)` | the server is not told the endpoint it is mounted on, which its events carry |
+| a cluster server that is a `contract.EventReceiver` | `SetEndpoint(datatype.EndpointNumber)` | the server is not told the endpoint it is mounted on, which its events carry |
 | an endpoint's `Measurement` | `contract.SwitchGestureSource` (`WireMatterSwitchHandler(contract.SwitchEventEmitter) func()`) | the source's press gestures do not reach the Switch server |
 | an endpoint's `Measurement` | `contract.SwitchPositionSource` (`WireMatterSwitchPositions(contract.SwitchPositionSink) func()`) | the source's positions do not reach the Switch server |
 

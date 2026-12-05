@@ -9,6 +9,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/jointfabric"
 	"thingfabric.dev/go-fabric/cluster/wire"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 )
 
@@ -31,7 +32,7 @@ type nodeServicesParticipant interface {
 // told through that path alone, so it hears of a removal once
 // (R2-P6-err-1120).
 type fabricRemovedParticipant interface {
-	OnFabricRemoved(ctx context.Context, fabricIndex uint8)
+	OnFabricRemoved(ctx context.Context, fabricIndex datatype.FabricIndex)
 }
 
 // attachNodeServices hands the topology's participants the node's store
@@ -65,7 +66,7 @@ func (n *Node) attachNodeServices(t *endpoint.Topology) {
 
 // fabricRemovedParticipants tells the topology's participants of a
 // removed fabric.
-func (n *Node) fabricRemovedParticipants(ctx context.Context, fabricIndex uint8) {
+func (n *Node) fabricRemovedParticipants(ctx context.Context, fabricIndex datatype.FabricIndex) {
 	n.failSafe.mu.Lock()
 	ps := append([]fabricRemovedParticipant(nil), n.failSafe.removed...)
 	n.failSafe.mu.Unlock()

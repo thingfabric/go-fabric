@@ -9,6 +9,7 @@ import (
 
 	ccdef "thingfabric.dev/go-fabric/cluster/spec/contentcontrol"
 	"thingfabric.dev/go-fabric/cluster/specserver"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // ContentControlState is the ContentControl attribute state
@@ -18,8 +19,8 @@ import (
 // ([ErrMissingState]).
 type ContentControlState = ccdef.State
 
-func contentControlValues(st ContentControlState) map[uint32]any {
-	return map[uint32]any{
+func contentControlValues(st ContentControlState) map[datatype.AttributeID]any {
+	return map[datatype.AttributeID]any{
 		ccdef.AttrEnabled:                         st.Enabled,
 		ccdef.AttrOnDemandRatings:                 listOr(st.OnDemandRatings),
 		ccdef.AttrOnDemandRatingThreshold:         st.OnDemandRatingThreshold,
@@ -118,7 +119,7 @@ func NewContentControl(cfg ContentControlConfig) (*ContentControlServer, error) 
 	s := &ContentControlServer{}
 	h := handlers{}
 	type plain = func(ctx context.Context, st *ContentControlState) error
-	empty := func(cmdID uint32, fn plain) {
+	empty := func(cmdID datatype.CommandID, fn plain) {
 		handleState(h, &s.stateful, cmdID, func(ctx context.Context, st *ContentControlState, _ struct{}) (any, error) {
 			return nil, fn(ctx, st)
 		})
@@ -176,7 +177,7 @@ func NewContentControl(cfg ContentControlConfig) (*ContentControlServer, error) 
 }
 
 // SetAttributes implements [specserver.AttributeSetter] ([stateful.setAttributes]).
-func (s *ContentControlServer) SetAttributes(values map[uint32]any) error {
+func (s *ContentControlServer) SetAttributes(values map[datatype.AttributeID]any) error {
 	return s.setAttributes(values)
 }
 
@@ -194,4 +195,6 @@ func (s *ContentControlServer) EmitEnteringBlockContentTimeWindow() error {
 
 // SetEndpoint implements [contract.EndpointReceiver]: the endpoint the
 // server's events are addressed to, the store's ([specserver.Server.EmitEvent]).
-func (s *ContentControlServer) SetEndpoint(endpoint uint16) { s.Server.SetEndpoint(endpoint) }
+func (s *ContentControlServer) SetEndpoint(endpoint datatype.EndpointNumber) {
+	s.Server.SetEndpoint(endpoint)
+}

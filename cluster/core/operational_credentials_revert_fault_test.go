@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/core"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	mstore "thingfabric.dev/go-fabric/store"
 )
@@ -26,12 +27,12 @@ var errFault = errors.New("store fault")
 // fail-safe change, and the rollback must put back.
 type fabricCredentials struct {
 	noc, key        []byte
-	nodeID          uint64
-	vendorID        uint16
+	nodeID          datatype.NodeID
+	vendorID        datatype.VendorID
 	statement, vvsc []byte
 }
 
-func readCredentials(ctx context.Context, t *testing.T, st restartStore, idx uint8) fabricCredentials {
+func readCredentials(ctx context.Context, t *testing.T, st restartStore, idx datatype.FabricIndex) fabricCredentials {
 	t.Helper()
 	id, err := st.GetIdentity(ctx, idx)
 	if err != nil {
@@ -53,7 +54,7 @@ func (c fabricCredentials) equal(o fabricCredentials) bool {
 }
 
 // pendingOf is the commit state of fabric idx.
-func pendingOf(ctx context.Context, t *testing.T, st restartStore, idx uint8) mstore.FabricPending {
+func pendingOf(ctx context.Context, t *testing.T, st restartStore, idx datatype.FabricIndex) mstore.FabricPending {
 	t.Helper()
 	fab, err := st.GetFabric(ctx, idx)
 	if err != nil {
@@ -69,7 +70,7 @@ type rollbackFailingStore struct {
 	fail atomic.Bool
 }
 
-func (s *rollbackFailingStore) RollbackFabric(ctx context.Context, fabricIndex uint8) (mstore.FabricPending, error) {
+func (s *rollbackFailingStore) RollbackFabric(ctx context.Context, fabricIndex datatype.FabricIndex) (mstore.FabricPending, error) {
 	if s.fail.Load() {
 		return mstore.FabricCommitted, errFault
 	}
@@ -90,7 +91,7 @@ func (s *identityFailingStore) UpsertIdentity(ctx context.Context, rec mstore.Id
 
 type removeFailingStore struct{ rollbackFailingStore }
 
-func (s *removeFailingStore) RemoveFabric(ctx context.Context, fabricIndex uint8) error {
+func (s *removeFailingStore) RemoveFabric(ctx context.Context, fabricIndex datatype.FabricIndex) error {
 	if s.fail.Load() {
 		return errFault
 	}
@@ -100,7 +101,7 @@ func (s *removeFailingStore) RemoveFabric(ctx context.Context, fabricIndex uint8
 // updateInFailSafe commits a fabric, then updates its NOC and sets a VID
 // statement and a vendor id inside the update's fail-safe; it returns the
 // fabric and its credentials before the update.
-func updateInFailSafe(ctx context.Context, t *testing.T, oc *core.OperationalCredentials, st restartStore) (uint8, fabricCredentials) {
+func updateInFailSafe(ctx context.Context, t *testing.T, oc *core.OperationalCredentials, st restartStore) (datatype.FabricIndex, fabricCredentials) {
 	t.Helper()
 	_, rootPriv, idx := commissionTestFabric(ctx, t, oc)
 	commitForTest(t, oc) // CommissioningComplete

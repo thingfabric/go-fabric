@@ -14,6 +14,7 @@ import (
 	mpdef "thingfabric.dev/go-fabric/cluster/spec/mediaplayback"
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
 	"thingfabric.dev/go-fabric/cluster/specserver"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -139,7 +140,7 @@ func newPlayer(t *testing.T) (*media.PlaybackServer, *transport) {
 	srv, err := media.NewPlayback(media.PlaybackConfig{
 		Port:     port,
 		Features: allPlaybackFeatures,
-		Events:   []uint32{mpdef.EventStateChanged},
+		Events:   []datatype.EventID{mpdef.EventStateChanged},
 		Initial: media.PlaybackState{
 			CurrentState: mpdef.PlaybackStatePaused, Duration: &duration,
 			AvailableAudioTracks: &[]mpdef.TrackStruct{{Id: "a0", TrackAttributes: mpdef.TrackAttributesStruct{LanguageCode: "en"}}},
@@ -160,7 +161,7 @@ func TestPlaybackTransportCommands(t *testing.T) {
 	srv, port := newPlayer(t)
 	got := changes(t, srv)
 	for _, c := range []struct {
-		cmd   uint32
+		cmd   datatype.CommandID
 		req   spec.Encodable
 		state mpdef.PlaybackStateEnum
 		speed float32
@@ -179,7 +180,7 @@ func TestPlaybackTransportCommands(t *testing.T) {
 			t.Fatalf("0x%02X: %v", c.cmd, err)
 		}
 		r, _ := ok()
-		wantResponse(t, mpdef.Definition, mpdef.CmdPlaybackResponse, resp.(mpdef.PlaybackResponse), r)
+		wantResponse(t, mpdef.Definition, uint32(mpdef.CmdPlaybackResponse), resp.(mpdef.PlaybackResponse), r)
 		if v := read(t, srv, mpdef.AttrCurrentState); v != uint8(c.state) {
 			t.Errorf("0x%02X: CurrentState %v, want %d", c.cmd, v, c.state)
 		}
@@ -299,7 +300,7 @@ func TestPlaybackOptionalCommands(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := srv.MatterAcceptedCommands(); !slices.Equal(got, []uint32{mpdef.CmdPlay, mpdef.CmdPause, mpdef.CmdStop}) {
+	if got := srv.MatterAcceptedCommands(); !slices.Equal(got, []datatype.CommandID{mpdef.CmdPlay, mpdef.CmdPause, mpdef.CmdStop}) {
 		t.Errorf("AcceptedCommandList %v", got)
 	}
 	_, err = invoke(t, srv, mpdef.Definition, mpdef.CmdNext, mpdef.NextRequest{})
@@ -331,7 +332,7 @@ func TestPlaybackSetStateAndEvent(t *testing.T) {
 	if err := srv.SetState(st); err != nil {
 		t.Fatal(err)
 	}
-	if !slices.Equal(*got, []uint32{mpdef.AttrCurrentState}) {
+	if !slices.Equal(*got, []datatype.AttributeID{mpdef.AttrCurrentState}) {
 		t.Errorf("reported %v", *got)
 	}
 	st.CurrentState = 9 // no PlaybackStateEnum value

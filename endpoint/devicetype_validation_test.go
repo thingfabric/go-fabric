@@ -13,6 +13,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster"
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
 
@@ -70,8 +71,8 @@ func standardTree() (*fakeTree, *fakeEP) {
 }
 
 // light adds an OnOffLight that meets every requirement OnOffLight states.
-func light(f *fakeTree, parent *fakeEP, name string, extra ...uint32) *fakeEP {
-	ep := f.add(name, parent, append([]uint32{dtOnOffLight}, extra...)...).
+func light(f *fakeTree, parent *fakeEP, name string, extra ...datatype.DeviceTypeID) *fakeEP {
+	ep := f.add(name, parent, append([]datatype.DeviceTypeID{dtOnOffLight}, extra...)...).
 		server(clDescriptor).server(clIdentify).server(clGroups).server(clOnOff, featureOnOffLT).server(clScenes)
 	ep.implements(clIdentify, schema.RequirementCommand, cmdTriggerEffect)
 	ep.implements(clScenes, schema.RequirementCommand, cmdCopyScene)
@@ -170,7 +171,7 @@ func TestDeviceTypeConditionsRootAssertions(t *testing.T) {
 	// Groupcast.
 	f, root := standardTree()
 	light(f, root, "light")
-	if !newDTPass(f, l).collect(root.id).conditionsOf(root.id)["GroupcastListenerCond"] {
+	if !newDTPass(f, l).collect(datatype.EndpointNumber(root.id)).conditionsOf(datatype.EndpointNumber(root.id))["GroupcastListenerCond"] {
 		t.Fatal("an OnOffLight does not assert GroupcastListenerCond on the root")
 	}
 	got := f.check(l, root)
@@ -187,7 +188,7 @@ func TestDeviceTypeConditionsRootAssertions(t *testing.T) {
 	// decided, so nothing is asserted.
 	f2, root2 := standardTree()
 	f2.add("dimmable", root2, dtDimmableLight)
-	if newDTPass(f2, l).collect(root2.id).conditionsOf(root2.id)["GroupcastListenerCond"] {
+	if newDTPass(f2, l).collect(datatype.EndpointNumber(root2.id)).conditionsOf(datatype.EndpointNumber(root2.id))["GroupcastListenerCond"] {
 		t.Error("a DimmableLight asserts GroupcastListenerCond")
 	}
 	if slices.Contains(kindsOf(f2.check(l, root2)), "missing Groupcast") {
@@ -201,13 +202,13 @@ func TestDeviceTypeConditionsStructural(t *testing.T) {
 	f, root := standardTree()
 	a := light(f, root, "a")
 	pass := newDTPass(f, l)
-	rc := pass.collect(root.id).conditionsOf(root.id)
+	rc := pass.collect(datatype.EndpointNumber(root.id)).conditionsOf(datatype.EndpointNumber(root.id))
 	for _, c := range []string{condNode, condComposed, condCustomNetworkConfig} {
 		if !rc[c] {
 			t.Errorf("root conditions %v lack %s", rc, c)
 		}
 	}
-	ac := pass.collect(root.id).conditionsOf(a.id)
+	ac := pass.collect(datatype.EndpointNumber(root.id)).conditionsOf(datatype.EndpointNumber(a.id))
 	for _, c := range []string{condApp, condSimple, condServer} {
 		if !ac[c] {
 			t.Errorf("light conditions %v lack %s", ac, c)
@@ -260,7 +261,7 @@ func TestDeviceTypeConditionsNode(t *testing.T) {
 	f2, root2 := standardTree()
 	root2.server(clNetworkComm, "ET")
 	f2.add("secondary", root2, 0x0019).server(clNetworkComm, "WI")
-	c := newDTPass(f2, l).collect(root2.id).conditionsOf(root2.id)
+	c := newDTPass(f2, l).collect(datatype.EndpointNumber(root2.id)).conditionsOf(datatype.EndpointNumber(root2.id))
 	if !c[condEthernet] || !c[condWiFi] || c[condThread] {
 		t.Errorf("node conditions = %v, want Ethernet and WiFi", c)
 	}
@@ -333,7 +334,7 @@ func TestDeviceTypeConditionsDescendant(t *testing.T) {
 	}
 	cabinet := f.add("cabinet", fridge, dtCabinet).server(clDescriptor).server(0x0056, "TN")
 	wantKinds(t, f.check(l, fridge))
-	if !newDTPass(f, l).collect(root.id).conditionsOf(cabinet.id)["Cooler"] {
+	if !newDTPass(f, l).collect(datatype.EndpointNumber(root.id)).conditionsOf(datatype.EndpointNumber(cabinet.id))["Cooler"] {
 		t.Error("the cabinet of a Refrigerator does not hold Cooler")
 	}
 	wantKinds(t, f.check(l, cabinet))
@@ -382,7 +383,7 @@ func TestDeviceTypeViolationReportedOnce(t *testing.T) {
 			identify = append(identify, v)
 		}
 	}
-	if len(identify) != 1 || identify[0].DeviceType != "OnOffLight" || identify[0].Endpoint != both.id {
+	if len(identify) != 1 || identify[0].DeviceType != "OnOffLight" || identify[0].Endpoint != datatype.EndpointNumber(both.id) {
 		t.Errorf("Identify reported %+v", identify)
 	}
 }
@@ -410,16 +411,16 @@ func TestDeviceTypeStructuralConditionClasses(t *testing.T) {
 	app := f.add("app", root, 0xfff1_0020)
 	dyn := f.add("dyn", root, 0xfff1_0021)
 	pass := newDTPass(f, l)
-	if c := pass.ownStructuralConditions(app.id); !c[condApp] || c[condDynamic] {
+	if c := pass.ownStructuralConditions(datatype.EndpointNumber(app.id)); !c[condApp] || c[condDynamic] {
 		t.Errorf("application conditions = %v", c)
 	}
-	if c := pass.collect(root.id).conditionsOf(dyn.id); !c[condApp] || !c[condDynamic] || !c["Wanted"] {
+	if c := pass.collect(datatype.EndpointNumber(root.id)).conditionsOf(datatype.EndpointNumber(dyn.id)); !c[condApp] || !c[condDynamic] || !c["Wanted"] {
 		t.Errorf("dynamic conditions = %v", c)
 	}
 	wantKinds(t, f.check(l, dyn), "missing OnOff")
 	// Two application device types under one parent are duplicates.
 	f.add("app2", root, 0xfff1_0020)
-	if !newDTPass(f, l).isDuplicate(app.id) {
+	if !newDTPass(f, l).isDuplicate(datatype.EndpointNumber(app.id)) {
 		t.Error("two application endpoints of one type are no duplicates")
 	}
 }
@@ -428,40 +429,43 @@ func TestDeviceTypeStructuralConditionClasses(t *testing.T) {
 type dtServer struct {
 	id       uint32
 	features any
-	attrs    []uint32
-	cmds     []uint32
-	events   []uint32
+	attrs    []datatype.AttributeID
+	cmds     []datatype.CommandID
+	events   []datatype.EventID
 }
 
-func (s dtServer) MatterClusterID() uint32 { return s.id }
+func (s dtServer) MatterClusterID() datatype.ClusterID { return datatype.ClusterID(s.id) }
 
-func (s dtServer) MatterRead(attrID uint32) (any, bool) {
+func (s dtServer) MatterRead(attrID datatype.AttributeID) (any, bool) {
 	if attrID == cluster.AttrGlobalFeatureMap && s.features != nil {
 		return s.features, true
 	}
 	return nil, false
 }
 
-func (dtServer) MatterWrite(context.Context, uint32, any) error         { return nil }
-func (dtServer) MatterInvoke(context.Context, uint32, any) (any, error) { return nil, nil }
-func (s dtServer) MatterReportable() []uint32                           { return s.attrs }
-func (s dtServer) MatterAttributes() []uint32                           { return s.attrs }
-func (s dtServer) MatterAcceptedCommands() []uint32                     { return s.cmds }
-func (dtServer) MatterGeneratedCommands() []uint32                      { return nil }
-func (s dtServer) MatterEvents() []uint32                               { return s.events }
+func (dtServer) MatterWrite(context.Context, datatype.AttributeID, any) error       { return nil }
+func (dtServer) MatterInvoke(context.Context, datatype.CommandID, any) (any, error) { return nil, nil }
+
+func (s dtServer) MatterReportable() []datatype.AttributeID { return s.attrs }
+
+func (s dtServer) MatterAttributes() []datatype.AttributeID { return s.attrs }
+
+func (s dtServer) MatterAcceptedCommands() []datatype.CommandID { return s.cmds }
+func (dtServer) MatterGeneratedCommands() []datatype.CommandID  { return nil }
+func (s dtServer) MatterEvents() []datatype.EventID             { return s.events }
 
 // listedServer answers its AttributeList itself, in a shape the facts
 // cannot read.
 type listedServer struct{ dtServer }
 
-func (s listedServer) MatterRead(attrID uint32) (any, bool) {
+func (s listedServer) MatterRead(attrID datatype.AttributeID) (any, bool) {
 	if attrID == cluster.AttrGlobalAttributeList {
 		return "not a list", true
 	}
 	return s.dtServer.MatterRead(attrID)
 }
 
-func descriptorFor(t *testing.T, clients []uint32, deviceTypes ...uint32) *mattercore.Descriptor {
+func descriptorFor(t *testing.T, clients []datatype.ClusterID, deviceTypes ...datatype.DeviceTypeID) *mattercore.Descriptor {
 	t.Helper()
 	dts := make([]mattercore.DeviceTypeStruct, 0, len(deviceTypes))
 	for _, id := range deviceTypes {
@@ -478,8 +482,8 @@ func TestTopologyFacts(t *testing.T) {
 	t.Parallel()
 	root := &Endpoint{ID: 0, DeviceType: dtRootNode}
 	root.PublishClusterServers([]contract.ClusterServer{
-		descriptorFor(t, []uint32{0x0029}, dtRootNode),
-		dtServer{id: clOnOff, features: uint32(1), attrs: []uint32{0x4000}, cmds: []uint32{0x40}, events: []uint32{1}},
+		descriptorFor(t, []datatype.ClusterID{0x0029}, dtRootNode),
+		dtServer{id: clOnOff, features: uint32(1), attrs: []datatype.AttributeID{0x4000}, cmds: []datatype.CommandID{0x40}, events: []datatype.EventID{1}},
 		dtServer{id: clFanControl, features: uint16(1 << 3)},
 		dtServer{id: 0x0008, features: uint8(3)},
 		dtServer{id: 0x0300, features: uint64(1 << 4)},
@@ -506,19 +510,19 @@ func TestTopologyFacts(t *testing.T) {
 	if _, ok := f.parentOf(8); ok {
 		t.Error("an endpoint is its own parent")
 	}
-	if got := f.partsOf(0); !slices.Equal(got, []uint16{1}) {
+	if got := f.partsOf(0); !slices.Equal(got, []datatype.EndpointNumber{1}) {
 		t.Errorf("root parts = %v", got)
 	}
-	if got := f.deviceTypeIDs(0); !slices.Equal(got, []uint32{dtRootNode}) {
+	if got := f.deviceTypeIDs(0); !slices.Equal(got, []datatype.DeviceTypeID{dtRootNode}) {
 		t.Errorf("root device types = %v", got)
 	}
-	if got := f.deviceTypeIDs(1); !slices.Equal(got, []uint32{dtAggregator}) {
+	if got := f.deviceTypeIDs(1); !slices.Equal(got, []datatype.DeviceTypeID{dtAggregator}) {
 		t.Errorf("aggregator device types (no Descriptor) = %v", got)
 	}
 	if f.deviceTypeIDs(7) != nil || f.clientClusters(1) != nil {
 		t.Error("an endpoint without device type or Descriptor answers some")
 	}
-	if got := f.clientClusters(0); !slices.Equal(got, []uint32{0x0029}) {
+	if got := f.clientClusters(0); !slices.Equal(got, []datatype.ClusterID{0x0029}) {
 		t.Errorf("root clients = %v", got)
 	}
 	if got := f.serverClusters(0); len(got) != 9 || got[0] != clDescriptor {
@@ -528,11 +532,11 @@ func TestTopologyFacts(t *testing.T) {
 		clOnOff: {"LT"}, clFanControl: {"WND"}, 0x0008: {"OO", "LT"}, 0x0300: {"CT"},
 		clDoorLock: nil, clNetworkComm: {"ET"}, 0x0102: nil, clIdentify: nil, 0x9999: nil,
 	} {
-		if got := f.features(0, cl); !slices.Equal(got, want) {
+		if got := f.features(0, datatype.ClusterID(cl)); !slices.Equal(got, want) {
 			t.Errorf("features of 0x%04X = %v, want %v", cl, got, want)
 		}
 	}
-	if !f.supports(0, clOnOff, schema.RequirementAttribute, 0x4000) || !f.supports(0, clOnOff, schema.RequirementAttribute, cluster.AttrGlobalFeatureMap) ||
+	if !f.supports(0, clOnOff, schema.RequirementAttribute, 0x4000) || !f.supports(0, clOnOff, schema.RequirementAttribute, uint32(cluster.AttrGlobalFeatureMap)) ||
 		!f.supports(0, clOnOff, schema.RequirementCommand, 0x40) || !f.supports(0, clOnOff, schema.RequirementEvent, 1) ||
 		f.supports(0, clOnOff, schema.RequirementFeature, 0) || f.supports(0, 0x9999, schema.RequirementAttribute, 0) ||
 		f.supports(0, clIdentify, schema.RequirementAttribute, 0) {

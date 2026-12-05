@@ -22,6 +22,7 @@ import (
 	wifidiagdef "thingfabric.dev/go-fabric/cluster/spec/wifinetworkdiagnostics"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/groups"
 	"thingfabric.dev/go-fabric/mdns"
@@ -408,7 +409,7 @@ type WiFi struct {
 	Features wifidiagdef.Feature
 	// Attributes are the optional attributes served
 	// (wifidiagdef.AttrCurrentMaxRate).
-	Attributes []uint32
+	Attributes []datatype.AttributeID
 }
 
 // conditionWiFi is the RootNode device-type condition a Wi-Fi node states
@@ -652,9 +653,10 @@ type ProductDescription struct {
 	// device's type. The first type found stays for the node's lifetime;
 	// while no such endpoint is served the node advertises RootNode
 	// (0x0016).
-	DeviceType uint16
+	DeviceType datatype.DeviceTypeID
 	// VendorID and ProductID are the node's identity; both mandatory.
-	VendorID, ProductID uint16
+	VendorID  datatype.VendorID
+	ProductID uint16
 }
 
 // BasicInformation is the root BasicInformation the daemon configures
@@ -711,7 +713,7 @@ func (b BasicInformation) constraintErrors() []error {
 	}
 	var errs []error
 	for _, f := range []struct {
-		attr  uint32
+		attr  datatype.AttributeID
 		value string
 	}{
 		{basicdef.AttrVendorName, b.VendorName},
@@ -921,7 +923,7 @@ var errSetupPIN = errors.New("node: the setup passcode is invalid: zero, above 9
 
 // The checks [Config.Validate] and [Node.OpenBasicWindow] share, against
 // the bounds above.
-func checkDiscriminator(d uint16) error {
+func checkDiscriminator(d datatype.VendorID) error {
 	if d > MaxDiscriminator {
 		return fmt.Errorf("node: discriminator %d exceeds the 12-bit maximum %d", d, MaxDiscriminator)
 	}
@@ -954,7 +956,7 @@ func checkPBKDF(iterations int64, saltLen int) []error {
 func (c *Config) Validate() error {
 	var errs []error
 	cm := c.Commissioning
-	if err := checkDiscriminator(cm.Discriminator); err != nil {
+	if err := checkDiscriminator(datatype.VendorID(cm.Discriminator)); err != nil {
 		errs = append(errs, err)
 	}
 	if !validSetupPIN(cm.Passcode) {
@@ -1118,7 +1120,7 @@ func (c *Config) boundErrors() []error {
 		}
 	}
 	if dt := c.ProductDescription.DeviceType; dt != 0 {
-		if _, ok := schema.DeviceTypeRevision(schema.DeviceTypeID(dt)); !ok {
+		if _, ok := schema.DeviceTypeRevision(dt); !ok {
 			errs = append(errs, fmt.Errorf("node: ProductDescription.DeviceType 0x%04X is not a device type of the schema", dt))
 		}
 	}

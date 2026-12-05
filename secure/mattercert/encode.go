@@ -63,13 +63,13 @@ func encodeDN(e *tlv.Encoder, tag uint8, dn *DistinguishedName) error {
 	for _, t := range order {
 		switch t {
 		case dnTagMatterNodeID:
-			e.PutUint(tlv.ContextTag(t), dn.MatterNodeID)
+			e.PutUint(tlv.ContextTag(t), uint64(dn.MatterNodeID))
 		case dnTagMatterICACID:
 			e.PutUint(tlv.ContextTag(t), dn.MatterICACID)
 		case dnTagMatterRCACID:
 			e.PutUint(tlv.ContextTag(t), dn.MatterRCACID)
 		case dnTagMatterFabricID:
-			e.PutUint(tlv.ContextTag(t), dn.MatterFabricID)
+			e.PutUint(tlv.ContextTag(t), uint64(dn.MatterFabricID))
 		case dnTagMatterVVSID:
 			e.PutUint(tlv.ContextTag(t), dn.MatterVVSID)
 		case dnTagMatterFirmwareSignID:

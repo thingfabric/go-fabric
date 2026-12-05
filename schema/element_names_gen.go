@@ -7,9 +7,11 @@
 
 package schema
 
+import "thingfabric.dev/go-fabric/datatype"
+
 // attributeNames maps every cluster's attribute ids to their matter.js
 // names. Generated from parity/schema.json.
-var attributeNames = map[uint32]map[uint32]string{
+var attributeNames = map[datatype.ClusterID]map[datatype.AttributeID]string{
 	0x0003: { // Identify
 		0x0000: "IdentifyTime",
 		0x0001: "IdentifyType",
@@ -1631,7 +1633,7 @@ var attributeNames = map[uint32]map[uint32]string{
 
 // commandNames maps every cluster's request command ids to their
 // matter.js names. Generated from parity/schema.json.
-var commandNames = map[uint32]map[uint32]string{
+var commandNames = map[datatype.ClusterID]map[datatype.CommandID]string{
 	0x0003: { // Identify
 		0x0000: "Identify",
 		0x0040: "TriggerEffect",
@@ -2178,7 +2180,7 @@ var commandNames = map[uint32]map[uint32]string{
 
 // responseCommandNames maps every cluster's response command ids to
 // their matter.js names. Generated from parity/schema.json.
-var responseCommandNames = map[uint32]map[uint32]string{
+var responseCommandNames = map[datatype.ClusterID]map[datatype.CommandID]string{
 	0x0004: { // Groups
 		0x0000: "AddGroupResponse",
 		0x0001: "ViewGroupResponse",
@@ -2384,7 +2386,7 @@ var responseCommandNames = map[uint32]map[uint32]string{
 
 // eventNames maps every cluster's event ids to their matter.js names.
 // Generated from parity/schema.json.
-var eventNames = map[uint32]map[uint32]string{
+var eventNames = map[datatype.ClusterID]map[datatype.EventID]string{
 	0x001F: { // AccessControl
 		0x0000: "AccessControlEntryChanged",
 		0x0001: "AccessControlExtensionChanged",

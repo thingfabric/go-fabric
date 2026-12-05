@@ -12,6 +12,7 @@ import (
 	"context"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -23,7 +24,7 @@ import (
 type dataVersionDispatcher struct {
 	readVal     AttributeValue
 	readStat    StatusCode
-	dataVersion uint32
+	dataVersion datatype.DataVersion
 }
 
 func (d *dataVersionDispatcher) Read(_ context.Context, p ConcreteAttributePath) []ReadResult {
@@ -63,7 +64,7 @@ func TestRead_DataVersionStampedFromCluster(t *testing.T) {
 	d := &dataVersionDispatcher{
 		readVal:     AttributeValue{Value: true},
 		readStat:    StatusSuccess,
-		dataVersion: wantDV,
+		dataVersion: datatype.DataVersion(wantDV),
 	}
 	req := ReadRequest{
 		AttributeRequests: []ConcreteAttributePath{
@@ -76,7 +77,7 @@ func TestRead_DataVersionStampedFromCluster(t *testing.T) {
 		t.Fatalf("reports=%d, want 1", len(rd.Reports))
 	}
 	got := rd.Reports[0].DataVersion
-	if got != wantDV {
+	if got != datatype.DataVersion(wantDV) {
 		t.Errorf("AttributeReport.DataVersion = %d, want %d", got, wantDV)
 	}
 
@@ -104,14 +105,14 @@ func TestRead_DataVersionFilterMatching_SkipsCluster(t *testing.T) {
 	d := &dataVersionDispatcher{
 		readVal:     AttributeValue{Value: true},
 		readStat:    StatusSuccess,
-		dataVersion: dv,
+		dataVersion: datatype.DataVersion(dv),
 	}
 	req := ReadRequest{
 		AttributeRequests: []ConcreteAttributePath{
 			{Endpoint: 0, HasEndpoint: true, Cluster: 0x001F, HasCluster: true, Attribute: 0x0000, HasAttribute: true},
 		},
 		DataVersionFilters: []DataVersionFilter{
-			{Endpoint: 0, Cluster: 0x001F, DataVersion: dv},
+			{Endpoint: 0, Cluster: 0x001F, DataVersion: datatype.DataVersion(dv)},
 		},
 	}
 
@@ -134,14 +135,14 @@ func TestRead_DataVersionFilterMismatch_EmitsAttributes(t *testing.T) {
 	d := &dataVersionDispatcher{
 		readVal:     AttributeValue{Value: true},
 		readStat:    StatusSuccess,
-		dataVersion: clusterDV,
+		dataVersion: datatype.DataVersion(clusterDV),
 	}
 	req := ReadRequest{
 		AttributeRequests: []ConcreteAttributePath{
 			{Endpoint: 0, HasEndpoint: true, Cluster: 0x001F, HasCluster: true, Attribute: 0x0000, HasAttribute: true},
 		},
 		DataVersionFilters: []DataVersionFilter{
-			{Endpoint: 0, Cluster: 0x001F, DataVersion: controllerCachedDV},
+			{Endpoint: 0, Cluster: 0x001F, DataVersion: datatype.DataVersion(controllerCachedDV)},
 		},
 	}
 
@@ -149,7 +150,7 @@ func TestRead_DataVersionFilterMismatch_EmitsAttributes(t *testing.T) {
 	if len(rd.Reports) != 1 {
 		t.Fatalf("reports=%d, want 1 (version mismatch → emit data)", len(rd.Reports))
 	}
-	if rd.Reports[0].DataVersion != clusterDV {
+	if rd.Reports[0].DataVersion != datatype.DataVersion(clusterDV) {
 		t.Errorf("AttributeReport.DataVersion = %d, want %d", rd.Reports[0].DataVersion, clusterDV)
 	}
 }
@@ -164,8 +165,8 @@ func TestMatchDataVersionFilter(t *testing.T) {
 	}
 
 	cases := []struct {
-		ep      uint16
-		cluster uint32
+		ep      datatype.EndpointNumber
+		cluster datatype.ClusterID
 		wantV   uint32
 		wantOK  bool
 	}{
@@ -180,7 +181,7 @@ func TestMatchDataVersionFilter(t *testing.T) {
 		if ok != c.wantOK {
 			t.Errorf("MatchDataVersionFilter(ep=%d cl=0x%04X): ok=%v, want %v", c.ep, c.cluster, ok, c.wantOK)
 		}
-		if v != c.wantV {
+		if v != datatype.DataVersion(c.wantV) {
 			t.Errorf("MatchDataVersionFilter(ep=%d cl=0x%04X): v=%d, want %d", c.ep, c.cluster, v, c.wantV)
 		}
 	}

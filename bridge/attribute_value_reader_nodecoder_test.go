@@ -8,6 +8,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	opcredsdef "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -26,7 +27,7 @@ func TestAttributeValueReader_ContainerWithoutDecoder(t *testing.T) {
 		"array":  func(enc *tlv.Encoder) { enc.StartArray(tlv.AnonymousTag()); _ = enc.EndContainer() },
 		"struct": func(enc *tlv.Encoder) { enc.StartStruct(tlv.AnonymousTag()); _ = enc.EndContainer() },
 	}
-	read := func(t *testing.T, cluster, attr uint32, body func(*tlv.Encoder)) {
+	read := func(t *testing.T, cluster datatype.ClusterID, attr datatype.AttributeID, body func(*tlv.Encoder)) {
 		t.Helper()
 		defer func() {
 			if r := recover(); r != nil {
@@ -49,7 +50,7 @@ func TestAttributeValueReader_ContainerWithoutDecoder(t *testing.T) {
 	}
 	clusters, attrs := 0, 0
 	for id := range uint32(0x2000) {
-		def := spec.Lookup(id)
+		def := spec.Lookup(datatype.ClusterID(id))
 		if def == nil {
 			continue
 		}
@@ -57,7 +58,7 @@ func TestAttributeValueReader_ContainerWithoutDecoder(t *testing.T) {
 		for _, a := range def.Attributes {
 			attrs++
 			for _, body := range containers {
-				read(t, id, a.ID, body)
+				read(t, datatype.ClusterID(id), a.ID, body)
 			}
 		}
 	}

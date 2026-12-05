@@ -15,29 +15,30 @@ package temperaturecontrol
 
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
 // Cluster identity.
 const (
-	ClusterID uint32 = 0x0056
-	Name             = "TemperatureControl"
-	Revision  uint16 = 1
+	ClusterID datatype.ClusterID = 0x0056
+	Name                         = "TemperatureControl"
+	Revision  uint16             = 1
 )
 
 // Attribute ids.
 const (
-	AttrTemperatureSetpoint        uint32 = 0x0000 // temperature, TN, R V
-	AttrMinTemperature             uint32 = 0x0001 // temperature, TN, R V, F
-	AttrMaxTemperature             uint32 = 0x0002 // temperature, TN, R V, F
-	AttrStep                       uint32 = 0x0003 // temperature, STEP, R V, F
-	AttrSelectedTemperatureLevel   uint32 = 0x0004 // uint8, TL, R V
-	AttrSupportedTemperatureLevels uint32 = 0x0005 // list[string], TL, R V
+	AttrTemperatureSetpoint        datatype.AttributeID = 0x0000 // temperature, TN, R V
+	AttrMinTemperature             datatype.AttributeID = 0x0001 // temperature, TN, R V, F
+	AttrMaxTemperature             datatype.AttributeID = 0x0002 // temperature, TN, R V, F
+	AttrStep                       datatype.AttributeID = 0x0003 // temperature, STEP, R V, F
+	AttrSelectedTemperatureLevel   datatype.AttributeID = 0x0004 // uint8, TL, R V
+	AttrSupportedTemperatureLevels datatype.AttributeID = 0x0005 // list[string], TL, R V
 )
 
 // Command ids.
 const (
-	CmdSetTemperature uint32 = 0x00 // request → status, M
+	CmdSetTemperature datatype.CommandID = 0x00 // request → status, M
 )
 
 // Feature is a TemperatureControl FeatureMap bit.

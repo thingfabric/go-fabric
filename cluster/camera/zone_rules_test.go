@@ -15,6 +15,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	zmdef "thingfabric.dev/go-fabric/cluster/spec/zonemanagement"
 	"thingfabric.dev/go-fabric/cluster/specserver"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -161,7 +162,7 @@ func TestZoneCommandRules(t *testing.T) { //nolint:funlen // one rule per block
 		if err := z.SetSensitivity(4); err != nil || z.Sensitivity() != 4 {
 			t.Fatalf("host 4: %v, %d", err, z.Sensitivity())
 		}
-		if err := z.SetAttributes(map[uint32]any{zmdef.AttrMaxZones: uint8(2)}); !errors.Is(err, specserver.ErrNotHeld) {
+		if err := z.SetAttributes(map[datatype.AttributeID]any{zmdef.AttrMaxZones: uint8(2)}); !errors.Is(err, specserver.ErrNotHeld) {
 			t.Fatalf("MaxZones set: %v", err)
 		}
 		pz, _ := newChipZones(t, camera.FeatureTwoDimensionalCartesianZone|camera.FeaturePerZoneSensitivity)

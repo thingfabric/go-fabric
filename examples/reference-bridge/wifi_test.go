@@ -12,13 +12,14 @@ import (
 
 	wifidiagdef "thingfabric.dev/go-fabric/cluster/spec/wifinetworkdiagnostics"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/node"
 )
 
 // wifiEventLog records the WiFiNetworkDiagnostics events.
 type wifiEventLog struct{ events []any }
 
-func (l *wifiEventLog) MatterEmitEvent(_ uint16, clusterID, _ uint32, data any, _ contract.EventPriority) {
+func (l *wifiEventLog) MatterEmitEvent(_ datatype.EndpointNumber, clusterID datatype.ClusterID, _ datatype.EventID, data any, _ contract.EventPriority) {
 	if clusterID == wifidiagdef.ClusterID {
 		l.events = append(l.events, data)
 	}
@@ -74,7 +75,7 @@ func TestWiFiFlag(t *testing.T) {
 	if _, err := srv.MatterInvoke(ctx, wifidiagdef.CmdResetCounts, wifidiagdef.ResetCountsRequest{}); err != nil {
 		t.Fatal(err)
 	}
-	for _, id := range []uint32{
+	for _, id := range []datatype.AttributeID{
 		wifidiagdef.AttrBeaconLostCount, wifidiagdef.AttrBeaconRxCount, wifidiagdef.AttrPacketMulticastRxCount,
 		wifidiagdef.AttrPacketMulticastTxCount, wifidiagdef.AttrPacketUnicastRxCount, wifidiagdef.AttrPacketUnicastTxCount,
 	} {

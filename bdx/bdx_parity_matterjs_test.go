@@ -15,6 +15,7 @@ import (
 
 	"thingfabric.dev/go-fabric/bdx"
 	"thingfabric.dev/go-fabric/bdx/otaimage"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // bdx-wire-fixtures.json is matter.js's own encoding of every BDX message,
@@ -106,16 +107,16 @@ type fixtures struct {
 	Images []struct {
 		Label  string `json:"label"`
 		Header struct {
-			VendorID                     uint16    `json:"vendorId"`
-			ProductID                    uint16    `json:"productId"`
-			SoftwareVersion              uint32    `json:"softwareVersion"`
-			SoftwareVersionString        string    `json:"softwareVersionString"`
-			PayloadSize                  uint64    `json:"payloadSize"`
-			MinApplicableSoftwareVersion *uint32   `json:"minApplicableSoftwareVersion"`
-			MaxApplicableSoftwareVersion *uint32   `json:"maxApplicableSoftwareVersion"`
-			ReleaseNotesURL              *string   `json:"releaseNotesUrl"`
-			ImageDigestType              uint8     `json:"imageDigestType"`
-			ImageDigest                  *hexBytes `json:"imageDigest"`
+			VendorID                     datatype.VendorID `json:"vendorId"`
+			ProductID                    uint16            `json:"productId"`
+			SoftwareVersion              uint32            `json:"softwareVersion"`
+			SoftwareVersionString        string            `json:"softwareVersionString"`
+			PayloadSize                  uint64            `json:"payloadSize"`
+			MinApplicableSoftwareVersion *uint32           `json:"minApplicableSoftwareVersion"`
+			MaxApplicableSoftwareVersion *uint32           `json:"maxApplicableSoftwareVersion"`
+			ReleaseNotesURL              *string           `json:"releaseNotesUrl"`
+			ImageDigestType              uint8             `json:"imageDigestType"`
+			ImageDigest                  *hexBytes         `json:"imageDigest"`
 		} `json:"header"`
 		ImageHex string `json:"imageHex"`
 	} `json:"images"`

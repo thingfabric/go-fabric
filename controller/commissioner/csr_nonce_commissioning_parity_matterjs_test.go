@@ -30,6 +30,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	opcredsdef "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
 	"thingfabric.dev/go-fabric/controller/attestation"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	secattestation "thingfabric.dev/go-fabric/secure/attestation"
 	"thingfabric.dev/go-fabric/tlv"
@@ -174,7 +175,7 @@ func attestingFlow(t *testing.T, d *attestingDevice, policy attestation.Policy) 
 	t.Helper()
 	f, _ := newTestFlow(t, d.handler(t))
 	d.challenge = f.challenge
-	f.data.vendorID, f.data.productID = new(uint16(0xFFF1)), new(uint16(0x8000))
+	f.data.vendorID, f.data.productID = new(datatype.VendorID(0xFFF1)), new(uint16(0x8000))
 	f.opts.OnAttestationFailure = policy
 	return f
 }
@@ -249,7 +250,7 @@ func TestClientAttestationBasicInformationVendorIDParity(t *testing.T) {
 		t.Helper()
 		d := newAttestingDevice(t)
 		f := attestingFlow(t, d, policy)
-		f.data.vendorID = new(uint16(0xFFF2))
+		f.data.vendorID = new(datatype.VendorID(0xFFF2))
 		f.c.ctx.Attestation = store
 		_, err := f.deviceAttestation(context.Background())
 		return f, d, err

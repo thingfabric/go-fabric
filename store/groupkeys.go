@@ -8,6 +8,8 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // SecurityPolicy mirrors Matter §11.2.10 GroupKeySecurityPolicy.
@@ -26,7 +28,7 @@ const (
 // matter_group_keys. The three (EpochKey, EpochStart) pairs are
 // independent: EpochKey1/2 are nil when the slot is empty.
 type GroupKeySet struct {
-	FabricIndex    uint8
+	FabricIndex    datatype.FabricIndex
 	GroupKeySetID  uint16
 	SecurityPolicy SecurityPolicy
 	EpochKey0      []byte
@@ -86,7 +88,7 @@ ON CONFLICT(fabric_index, group_key_set_id) DO UPDATE SET
 
 // GetGroupKeySet returns one key-set. Returns [ErrGroupKeySetNotFound]
 // when no row exists.
-func (s *Store) GetGroupKeySet(ctx context.Context, fabricIndex uint8, groupKeySetID uint16) (GroupKeySet, error) {
+func (s *Store) GetGroupKeySet(ctx context.Context, fabricIndex datatype.FabricIndex, groupKeySetID uint16) (GroupKeySet, error) {
 	row := s.db.QueryRowContext(ctx, `
 SELECT fabric_index, group_key_set_id, security_policy,
        epoch_key_0, epoch_start_0,
@@ -110,7 +112,7 @@ WHERE fabric_index = ? AND group_key_set_id = ?`, fabricIndex, groupKeySetID)
 // left out, so one bad row does not take the fabric's other key sets (the
 // IPK's among them) down; [Store.GetGroupKeySet] of that row returns the
 // error. A sealed value that does not open still fails the list.
-func (s *Store) ListGroupKeySets(ctx context.Context, fabricIndex uint8) ([]GroupKeySet, error) {
+func (s *Store) ListGroupKeySets(ctx context.Context, fabricIndex datatype.FabricIndex) ([]GroupKeySet, error) {
 	rows, err := s.db.QueryContext(ctx, `
 SELECT fabric_index, group_key_set_id, security_policy,
        epoch_key_0, epoch_start_0,
@@ -146,7 +148,7 @@ ORDER BY group_key_set_id ASC`, fabricIndex)
 // entries out of groupKeyMap (core§11.2.7.4.1). The map carries no foreign
 // key to the key sets (an entry may name a set not written yet), so the
 // removal is explicit rather than a cascade.
-func (s *Store) RemoveGroupKeySet(ctx context.Context, fabricIndex uint8, groupKeySetID uint16) error {
+func (s *Store) RemoveGroupKeySet(ctx context.Context, fabricIndex datatype.FabricIndex, groupKeySetID uint16) error {
 	return s.inTx(ctx, "remove group key set", func(tx *sql.Tx) error {
 		if _, err := tx.ExecContext(ctx, `
 DELETE FROM matter_group_key_map WHERE fabric_index = ? AND group_key_set_id = ?`,
@@ -164,7 +166,7 @@ DELETE FROM matter_group_keys WHERE fabric_index = ? AND group_key_set_id = ?`,
 // for fabricIndex. Called in the AddNOC failure rollback path after the
 // fabric row exists but a subsequent step fails, so no orphaned key
 // material persists for a fabric that never completed commissioning.
-func (s *Store) RemoveGroupKeysByFabric(ctx context.Context, fabricIndex uint8) error {
+func (s *Store) RemoveGroupKeysByFabric(ctx context.Context, fabricIndex datatype.FabricIndex) error {
 	return s.inTx(ctx, "remove group keys by fabric", func(tx *sql.Tx) error {
 		if _, err := tx.ExecContext(ctx, `
 DELETE FROM matter_group_key_map WHERE fabric_index = ?`, fabricIndex); err != nil {
@@ -195,8 +197,8 @@ func (s *Store) inTx(ctx context.Context, op string, fn func(*sql.Tx) error) err
 // GroupKeyMapping binds a GroupID to a GroupKeySetID inside a fabric
 // (Matter §11.2.10.4 GroupKeyMap attribute).
 type GroupKeyMapping struct {
-	FabricIndex   uint8
-	GroupID       uint16
+	FabricIndex   datatype.FabricIndex
+	GroupID       datatype.GroupID
 	GroupKeySetID uint16
 }
 
@@ -221,7 +223,7 @@ ON CONFLICT(fabric_index, group_id) DO UPDATE SET
 // with its index as its position; a
 // duplicate GroupID fails the primary key, an unknown fabric the foreign
 // key, and either rolls the whole write back.
-func (s *Store) ReplaceGroupKeyMappings(ctx context.Context, fabricIndex uint8, mappings []GroupKeyMapping) error {
+func (s *Store) ReplaceGroupKeyMappings(ctx context.Context, fabricIndex datatype.FabricIndex, mappings []GroupKeyMapping) error {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return fmt.Errorf("store: replace group key mappings: begin tx: %w", err)
@@ -244,7 +246,7 @@ INSERT INTO matter_group_key_map (fabric_index, group_id, group_key_set_id, posi
 }
 
 // RemoveGroupKeyMapping deletes a (fabric, group_id) binding.
-func (s *Store) RemoveGroupKeyMapping(ctx context.Context, fabricIndex uint8, groupID uint16) error {
+func (s *Store) RemoveGroupKeyMapping(ctx context.Context, fabricIndex datatype.FabricIndex, groupID datatype.GroupID) error {
 	if _, err := s.db.ExecContext(ctx, `
 DELETE FROM matter_group_key_map WHERE fabric_index = ? AND group_id = ?`,
 		fabricIndex, groupID); err != nil {
@@ -256,7 +258,7 @@ DELETE FROM matter_group_key_map WHERE fabric_index = ? AND group_id = ?`,
 // ListGroupKeyMappings returns every (group_id → group_key_set_id) row
 // for fabricIndex in the order the map was written (position, then
 // group_id for the rows a release before v11 stored).
-func (s *Store) ListGroupKeyMappings(ctx context.Context, fabricIndex uint8) ([]GroupKeyMapping, error) {
+func (s *Store) ListGroupKeyMappings(ctx context.Context, fabricIndex datatype.FabricIndex) ([]GroupKeyMapping, error) {
 	rows, err := s.db.QueryContext(ctx, `
 SELECT fabric_index, group_id, group_key_set_id
 FROM matter_group_key_map WHERE fabric_index = ?

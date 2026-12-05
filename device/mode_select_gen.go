@@ -7,13 +7,14 @@ package device
 
 import (
 	modeselectdef "thingfabric.dev/go-fabric/cluster/spec/modeselect"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
 
 // ModeSelect device type identity: 0x0027, revision 1.
 const (
-	ModeSelectID       schema.DeviceTypeID = 0x0027
-	ModeSelectRevision uint16              = 1
+	ModeSelectID       datatype.DeviceTypeID = 0x0027
+	ModeSelectRevision uint16                = 1
 )
 
 // ModeSelectType returns the ModeSelect device type, matter.js's packages/node/src/devices/mode-select.ts;

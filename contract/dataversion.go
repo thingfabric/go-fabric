@@ -7,6 +7,8 @@ import (
 	"crypto/rand"
 	"encoding/binary"
 	"sync/atomic"
+
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // DataVersionTracker is a per-cluster monotonic counter satisfying the
@@ -36,7 +38,7 @@ import (
 //	    // ...
 //	}
 //
-//	func (c *MyCluster) MatterDataVersion() uint32 { return c.DataVersionTracker.Current() }
+//	func (c *MyCluster) MatterDataVersion() datatype.DataVersion { return c.DataVersionTracker.Current() }
 //
 //	func (c *MyCluster) MatterWrite(...) error {
 //	    // do mutation; when it changed a value:
@@ -63,7 +65,7 @@ const installedVersion = uint64(1) << 32
 // entropy.randomUint32 (Datasource.ts:763 at db91886c). Unexported (review 2026-11
 // W5-api-12): a host that replaced it changed every server's first
 // DataVersion process-wide.
-func initialDataVersion() uint32 {
+func initialDataVersion() datatype.DataVersion {
 	var b [4]byte
 	if _, err := rand.Read(b[:]); err != nil {
 		// crypto/rand failure on this platform is fatal — the daemon
@@ -73,20 +75,20 @@ func initialDataVersion() uint32 {
 		// silently degrading.
 		panic("contract: crypto/rand.Read failed: " + err.Error())
 	}
-	return binary.BigEndian.Uint32(b[:])
+	return datatype.DataVersion(binary.BigEndian.Uint32(b[:]))
 }
 
 // Current returns the current DataVersion. On first access on a fresh
 // tracker, a uniformly-random uint32 is installed via CAS so every
 // subsequent reader sees the same value until [Bump] advances it.
-func (d *DataVersionTracker) Current() uint32 {
+func (d *DataVersionTracker) Current() datatype.DataVersion {
 	if v := d.v.Load(); v&installedVersion != 0 {
-		return uint32(v) //nolint:gosec // G115: the low 32 bits are the version
+		return datatype.DataVersion(v) //nolint:gosec // G115: the low 32 bits are the version
 	}
 	// Race-tolerant init: only the first CAS wins, every other caller
 	// reloads and observes the installed value.
 	d.v.CompareAndSwap(0, installedVersion|uint64(initialDataVersion()))
-	return uint32(d.v.Load()) //nolint:gosec // G115: the low 32 bits are the version
+	return datatype.DataVersion(d.v.Load()) //nolint:gosec // G115: the low 32 bits are the version
 }
 
 // Bump increments the DataVersion and returns the new value. The first
@@ -97,14 +99,14 @@ func (d *DataVersionTracker) Current() uint32 {
 // filter comparison uses == so any increment signals "cluster changed",
 // and 0 is a version like any other (matter.js advanceVersion wraps to
 // 0, Datasource.ts:690-699 at db021da0; owner decision 146).
-func (d *DataVersionTracker) Bump() uint32 {
+func (d *DataVersionTracker) Bump() datatype.DataVersion {
 	// Ensure the random initial value is installed before incrementing.
 	_ = d.Current()
 	for {
 		old := d.v.Load()
 		next := installedVersion | uint64(uint32(old)+1) //nolint:gosec // G115: the low 32 bits are the version
 		if d.v.CompareAndSwap(old, next) {
-			return uint32(next) //nolint:gosec // G115: the low 32 bits are the version
+			return datatype.DataVersion(next) //nolint:gosec // G115: the low 32 bits are the version
 		}
 	}
 }

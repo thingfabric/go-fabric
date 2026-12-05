@@ -13,6 +13,7 @@ import (
 	cp "thingfabric.dev/go-fabric/cluster/spec/commodityprice"
 	egc "thingfabric.dev/go-fabric/cluster/spec/electricalgridconditions"
 	"thingfabric.dev/go-fabric/cluster/specserver"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -35,7 +36,7 @@ func TestTypedCommodityPriceSetRules(t *testing.T) {
 		t.Fatal(err)
 	}
 	s := cp.Wrap(srv)
-	if err := srv.SetAttributes(map[uint32]any{0x7F: uint8(1)}); !errors.Is(err, specserver.ErrNotServed) {
+	if err := srv.SetAttributes(map[datatype.AttributeID]any{0x7F: uint8(1)}); !errors.Is(err, specserver.ErrNotServed) {
 		t.Errorf("an unserved attribute: %v", err)
 	}
 	eur := cp.Currency{Currency: 978, DecimalPoints: 2}
@@ -45,10 +46,10 @@ func TestTypedCommodityPriceSetRules(t *testing.T) {
 	if got := s.Get().Currency; got == nil || got.Currency != 978 {
 		t.Errorf("Currency %+v", got)
 	}
-	if err := srv.SetAttributes(map[uint32]any{cp.AttrCurrency: &cp.Currency{Currency: 840, DecimalPoints: 2}}); err != nil || s.Get().Currency.Currency != 840 {
+	if err := srv.SetAttributes(map[datatype.AttributeID]any{cp.AttrCurrency: &cp.Currency{Currency: 840, DecimalPoints: 2}}); err != nil || s.Get().Currency.Currency != 840 {
 		t.Errorf("Currency by pointer: %v, %+v", err, s.Get().Currency)
 	}
-	if err := srv.SetAttributes(map[uint32]any{cp.AttrCurrency: nil}); err != nil || s.Get().Currency != nil {
+	if err := srv.SetAttributes(map[datatype.AttributeID]any{cp.AttrCurrency: nil}); err != nil || s.Get().Currency != nil {
 		t.Errorf("null Currency: %v, %+v", err, s.Get().Currency)
 	}
 	if err := s.Set(cp.Patch{Currency: &cp.Currency{Currency: 1000}}); err == nil {
@@ -69,7 +70,7 @@ func TestTypedCommodityPriceSetRules(t *testing.T) {
 	if err := s.Set(cp.Patch{PriceForecast: &bad}); err == nil || len(s.Get().PriceForecast) != 2 {
 		t.Errorf("a forecast entry without a price: %v, forecast %d", err, len(s.Get().PriceForecast))
 	}
-	if err := srv.SetAttributes(map[uint32]any{cp.AttrCurrentPrice: nil}); err != nil || srv.CurrentPrice() != nil {
+	if err := srv.SetAttributes(map[datatype.AttributeID]any{cp.AttrCurrentPrice: nil}); err != nil || srv.CurrentPrice() != nil {
 		t.Errorf("null CurrentPrice: %v, %+v", err, srv.CurrentPrice())
 	}
 }
@@ -84,7 +85,7 @@ func TestTypedGridConditionsForecast(t *testing.T) {
 		t.Fatal(err)
 	}
 	s := egc.Wrap(srv)
-	if err := srv.SetAttributes(map[uint32]any{0x7F: uint8(1)}); !errors.Is(err, specserver.ErrNotServed) {
+	if err := srv.SetAttributes(map[datatype.AttributeID]any{0x7F: uint8(1)}); !errors.Is(err, specserver.ErrNotServed) {
 		t.Errorf("an unserved attribute: %v", err)
 	}
 	f := []egc.ElectricalGridConditionsStruct{{PeriodStart: 1, PeriodEnd: spec.ValueOf(uint32(2)), GridCarbonLevel: egc.ThreeLevelLow}}
@@ -94,7 +95,7 @@ func TestTypedGridConditionsForecast(t *testing.T) {
 	if got := s.Get().ForecastConditions; len(got) != 1 {
 		t.Errorf("ForecastConditions %+v", got)
 	}
-	if err := srv.SetAttributes(map[uint32]any{egc.AttrCurrentConditions: nil}); err != nil || s.Get().CurrentConditions != nil {
+	if err := srv.SetAttributes(map[datatype.AttributeID]any{egc.AttrCurrentConditions: nil}); err != nil || s.Get().CurrentConditions != nil {
 		t.Errorf("null CurrentConditions: %v, %+v", err, s.Get().CurrentConditions)
 	}
 }
@@ -109,7 +110,7 @@ func TestTypedCommodityMeteringRules(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := srv.SetAttributes(map[uint32]any{0x7F: uint8(1)}); !errors.Is(err, specserver.ErrNotServed) {
+	if err := srv.SetAttributes(map[datatype.AttributeID]any{0x7F: uint8(1)}); !errors.Is(err, specserver.ErrNotServed) {
 		t.Errorf("an unserved attribute: %v", err)
 	}
 	if err := srv.Set(commtr.AttrMaximumMeteredQuantities, uint16(0)); !errors.Is(err, specserver.ErrInvalidValue) {

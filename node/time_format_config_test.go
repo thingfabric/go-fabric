@@ -13,6 +13,7 @@ import (
 
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	tfldef "thingfabric.dev/go-fabric/cluster/spec/timeformatlocalization"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 	epmem "thingfabric.dev/go-fabric/endpoint/memstore"
 	"thingfabric.dev/go-fabric/im"
@@ -22,7 +23,7 @@ import (
 
 // tflRead reads one attribute of the root's TimeFormatLocalization as a
 // controller does: its status and, on success, the value formatted.
-func tflRead(t *testing.T, n *node.Node, attr uint32) (status im.StatusCode, value string) {
+func tflRead(t *testing.T, n *node.Node, attr datatype.AttributeID) (status im.StatusCode, value string) {
 	t.Helper()
 	res := endpoint.NewTopologyDispatcher(n.Bridge().Topology()).Read(t.Context(), attrPath(0, tfldef.ClusterID, attr))
 	if len(res) != 1 {
@@ -106,8 +107,8 @@ func TestTimeFormatConfig(t *testing.T) {
 				t.Errorf("FeatureMap %s, want %d", got, tc.features)
 			}
 			if tc.noCalendarAttribute {
-				for _, attr := range []uint32{tfldef.AttrActiveCalendarType, tfldef.AttrSupportedCalendarTypes} {
-					if st, v := tflRead(t, n, attr); st != im.StatusUnsupportedAttribute {
+				for _, attr := range []uint32{uint32(tfldef.AttrActiveCalendarType), uint32(tfldef.AttrSupportedCalendarTypes)} {
+					if st, v := tflRead(t, n, datatype.AttributeID(attr)); st != im.StatusUnsupportedAttribute {
 						t.Errorf("attribute 0x%04x: status %v value %q, want UNSUPPORTED_ATTRIBUTE", attr, st, v)
 					}
 				}

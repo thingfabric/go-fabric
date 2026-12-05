@@ -6,6 +6,8 @@ package sigma
 import (
 	"errors"
 	"testing"
+
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // claimingStore is a [ResumptionStore] that also claims resumption ids
@@ -56,7 +58,7 @@ func (c committingResolver) ResolveSigma1Destination(dest [32]byte, _ [RandomSiz
 	return c.ours, testVerifier{}, true
 }
 
-func (c committingResolver) ResolveFabricIndex(uint8) (*Identity, PeerVerifier, bool) {
+func (c committingResolver) ResolveFabricIndex(datatype.FabricIndex) (*Identity, PeerVerifier, bool) {
 	return c.ours, testVerifier{}, true
 }
 
@@ -282,8 +284,8 @@ func TestFullSigma_CommitsTheResolutionOnlyOnAcceptance(t *testing.T) {
 	t.Parallel()
 	ipk := fabricIPK()
 	const fabricID = uint64(0x2A)
-	ours := newTestIdentity(t, 0xBBBB, fabricID, ipk)
-	initiator := NewInitiator(newTestIdentity(t, 0xAAAA, fabricID, ipk), testVerifier{}, 0x1001, [32]byte{0xAA})
+	ours := newTestIdentity(t, 0xBBBB, datatype.FabricID(fabricID), ipk)
+	initiator := NewInitiator(newTestIdentity(t, 0xAAAA, datatype.FabricID(fabricID), ipk), testVerifier{}, 0x1001, [32]byte{0xAA})
 	s1, err := initiator.GenerateSigma1()
 	if err != nil {
 		t.Fatal(err)

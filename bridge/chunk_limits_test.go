@@ -8,6 +8,7 @@ import (
 	"net"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/transport"
 	"thingfabric.dev/go-fabric/transport/tcp"
@@ -141,7 +142,7 @@ func TestReportChunksStayWithinThePeerLimit(t *testing.T) {
 		}
 		reports := make([]im.AttributeReport, 400)
 		for i := range reports {
-			reports[i] = makeAttributeReport(uint16(i + 1)) //nolint:gosec // bounded fixture
+			reports[i] = makeAttributeReport(datatype.EndpointNumber(i + 1)) //nolint:gosec // bounded fixture
 		}
 		chunks, err := chunkReportData(nil, im.ReportData{Reports: reports}, limits.budget, limits.hardCap)
 		if err != nil {

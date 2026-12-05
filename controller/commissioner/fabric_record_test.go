@@ -14,6 +14,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/controller/ca"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // TestStoredFabricIdentityIsChecked: a stored fabric record whose NOC is
@@ -76,7 +77,7 @@ func TestStoredFabricIdentityIsChecked(t *testing.T) {
 	}
 }
 
-func mustNOC(t *testing.T, c *ca.CA, pub []byte, fabricID, nodeID uint64) []byte {
+func mustNOC(t *testing.T, c *ca.CA, pub []byte, fabricID datatype.FabricID, nodeID datatype.NodeID) []byte {
 	t.Helper()
 	noc, err := c.GenerateNOC(pub, fabricID, nodeID, nil)
 	if err != nil {

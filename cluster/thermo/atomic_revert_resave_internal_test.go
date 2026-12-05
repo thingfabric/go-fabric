@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	tdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // revertRefusingPorts accepts the presets an atomic commit saves, refuses
@@ -60,7 +61,7 @@ func TestRevertedPresetsReachTheStoreAfterAFailedRestore(t *testing.T) {
 	ports.mu.Lock()
 	ports.armed = true
 	ports.mu.Unlock()
-	both := []uint32{tdef.AttrPresets, tdef.AttrSchedules}
+	both := []datatype.AttributeID{tdef.AttrPresets, tdef.AttrSchedules}
 	atomicAs(t, s, atomicBeginWrite, both)
 	stage(t, s, tdef.AttrPresets, append(s.Presets(), newUnoccupiedPreset()))
 	stage(t, s, tdef.AttrSchedules, []Schedule{scheduleAt(360)})

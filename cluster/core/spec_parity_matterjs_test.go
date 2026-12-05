@@ -27,6 +27,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
 	timesyncdef "thingfabric.dev/go-fabric/cluster/spec/timesynchronization"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // listedGlobals hides the globals a server lists in its AttributeList
@@ -36,8 +37,8 @@ type listedGlobals struct {
 	contract.ClusterServer
 }
 
-func (l listedGlobals) MatterAttributes() []uint32 {
-	return slices.DeleteFunc(l.ClusterServer.(contract.ClusterAttributeLister).MatterAttributes(), func(id uint32) bool {
+func (l listedGlobals) MatterAttributes() []datatype.AttributeID {
+	return slices.DeleteFunc(l.ClusterServer.(contract.ClusterAttributeLister).MatterAttributes(), func(id datatype.AttributeID) bool {
 		return id >= spec.AttrGeneratedCommandList
 	})
 }
@@ -47,7 +48,7 @@ func (l listedGlobals) MatterAttributes() []uint32 {
 // feature: TagList stays out).
 func TestDescriptorMatchesTheGeneratedDefinition(t *testing.T) {
 	t.Parallel()
-	d, err := NewDescriptor([]DeviceTypeStruct{{DeviceType: 0x0100, Revision: 3}}, []uint32{0x001D}, nil, nil)
+	d, err := NewDescriptor([]DeviceTypeStruct{{DeviceType: 0x0100, Revision: 3}}, []datatype.ClusterID{0x001D}, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -242,7 +243,7 @@ func TestOTARequestorMatchesTheGeneratedDefinition(t *testing.T) {
 
 func TestPowerSourceConfigurationMatchesTheGeneratedDefinition(t *testing.T) {
 	t.Parallel()
-	p, err := NewPowerSourceConfiguration([]uint16{3})
+	p, err := NewPowerSourceConfiguration([]datatype.EndpointNumber{3})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -254,7 +255,7 @@ func TestEcosystemInformationMatchesTheGeneratedDefinition(t *testing.T) {
 	e := NewEcosystemInformation(&ecoDir{})
 	spectest.CheckServer(t, e, ecodef.Definition, 0)
 	// Both lists need Manage to read ("R F M").
-	for _, id := range []uint32{ecodef.AttrDeviceDirectory, ecodef.AttrLocationDirectory} {
+	for _, id := range []datatype.AttributeID{ecodef.AttrDeviceDirectory, ecodef.AttrLocationDirectory} {
 		if got := e.MinReadPrivilege(id); got != 4 {
 			t.Errorf("MinReadPrivilege(0x%04X) = %d, want Manage (4)", id, got)
 		}

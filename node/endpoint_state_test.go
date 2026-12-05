@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/core"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 	epmem "thingfabric.dev/go-fabric/endpoint/memstore"
 	"thingfabric.dev/go-fabric/im"
@@ -26,7 +27,7 @@ const (
 )
 
 // sceneInvoke runs a ScenesManagement command on ep as fabric 1.
-func sceneInvoke(t *testing.T, n *node.Node, ep uint16, cmd uint32, fields any) im.InvokeResult {
+func sceneInvoke(t *testing.T, n *node.Node, ep datatype.EndpointNumber, cmd datatype.CommandID, fields any) im.InvokeResult {
 	t.Helper()
 	ctx := im.WithFabricFilter(t.Context(), true, 1)
 	return endpoint.NewTopologyDispatcher(n.Bridge().Topology()).Invoke(ctx,
@@ -50,7 +51,7 @@ func sceneStatus(r im.InvokeResult) im.StatusCode {
 
 // lightNode starts a node over st with one OnOffLight, whose device type
 // mandates ScenesManagement, and returns its endpoint.
-func lightNode(t *testing.T, st *refusingKeys) (n *node.Node, ep uint16) {
+func lightNode(t *testing.T, st *refusingKeys) (n *node.Node, ep datatype.EndpointNumber) {
 	t.Helper()
 	cfg := minimalConfig(nil)
 	cfg.Store = node.Store{Credentials: st, Endpoints: epmem.New()}

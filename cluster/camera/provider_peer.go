@@ -14,6 +14,7 @@ import (
 	wpdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportprovider"
 	wrdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportrequestor"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // The camera's side of the signalling: the provider invokes Offer, Answer,
@@ -40,7 +41,7 @@ type ProviderICECandidate = wpdef.ICECandidateStruct
 // The provider sets no deadline on a send; the connector's own response
 // timeouts are its bound (decision 620).
 type PeerConnector interface {
-	ConnectPeer(ctx context.Context, fabricIndex uint8, peerNodeID uint64) (PeerSession, error)
+	ConnectPeer(ctx context.Context, fabricIndex datatype.FabricIndex, peerNodeID datatype.NodeID) (PeerSession, error)
 }
 
 // PeerSession is a secure session with the requestor's node: Invoke sends
@@ -48,7 +49,7 @@ type PeerConnector interface {
 // status-only Success; another status is an error carrying it
 // (im.StatusCodeError).
 type PeerSession interface {
-	Invoke(ctx context.Context, endpoint uint16, clusterID, commandID uint32, fields spec.Encodable) (*spec.Node, error)
+	Invoke(ctx context.Context, endpoint datatype.EndpointNumber, clusterID datatype.ClusterID, commandID datatype.CommandID, fields spec.Encodable) (*spec.Node, error)
 }
 
 // Errors of the provider's signals.
@@ -187,7 +188,7 @@ func (p *Provider) End(ctx context.Context, sessionID uint16, reason uint8) erro
 
 // signal invokes one requestor command for the session of the id on the
 // session's peer node and fabric at its PeerEndpointId.
-func (p *Provider) signal(ctx context.Context, sessionID uint16, commandID uint32, fields spec.Encodable) error {
+func (p *Provider) signal(ctx context.Context, sessionID uint16, commandID datatype.CommandID, fields spec.Encodable) error {
 	peers, session, err := p.signalTarget(sessionID)
 	if err != nil {
 		return err
@@ -237,11 +238,11 @@ func (p *Provider) target(sessionID uint16) (PeerConnector, ProviderSession, boo
 // never returns is told apart from one that failed: the line before a
 // step says it began, the line after says how it ended (issue #596 B).
 // The lines go to [ProviderConfig.Logger], slog.Default when nil.
-func (p *Provider) send(ctx context.Context, peers PeerConnector, session ProviderSession, commandID uint32, fields spec.Encodable) error {
+func (p *Provider) send(ctx context.Context, peers PeerConnector, session ProviderSession, commandID datatype.CommandID, fields spec.Encodable) error {
 	log := p.logger()
 	attrs := []any{
 		slog.Int("webrtc_session_id", int(session.Id)), slog.Int("fabric_index", int(session.FabricIndex)),
-		slog.Uint64("node_id", session.PeerNodeId), slog.Uint64("command", uint64(commandID)),
+		slog.Uint64("node_id", uint64(session.PeerNodeId)), slog.Uint64("command", uint64(commandID)),
 	}
 	started := p.clock.Now()
 	log.Debug("camera.provider.signal.connecting", attrs...)

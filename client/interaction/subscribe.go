@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/client/exchange"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/icd"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
@@ -119,7 +120,7 @@ type SubscribeRequest struct {
 	// returned and before the report counts as delivered; an error is
 	// logged and the subscription continues. matter.js
 	// maxEventNumberChanged (SustainedSubscription.ts:354-364).
-	MaxEventNumberChanged func(number uint64) error
+	MaxEventNumberChanged func(number datatype.EventNumber) error
 	// Wakefulness, for a sustained subscription, returns the peer's ICD
 	// wakefulness, nil while the peer is no registered ICD — matter.js
 	// icdWakefulness (ClientSubscribe.ts:51-56). It is asked again on
@@ -134,7 +135,7 @@ type SubscribeRequest struct {
 	// matter.js peerFed (SustainedSubscription.ts:600-605, FabricIcd
 	// peerFed); it returns the unsubscribe. A subscription running without
 	// a wakefulness races it, to recreate itself for the peer's mode.
-	PeerFed func(fn func(peerNodeID uint64)) (unsubscribe func())
+	PeerFed func(fn func(peerNodeID datatype.NodeID)) (unsubscribe func())
 }
 
 // Interval returns d as a subscription interval bound.

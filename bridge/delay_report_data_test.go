@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/datatype"
 	endpointpkg "thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
@@ -29,7 +30,7 @@ func TestInvokeDelayReportDataDefersSubscriptions(t *testing.T) {
 			reported[sub.ID]++
 			mu.Unlock()
 		}, nil)
-		path := func(ep uint16) im.ConcreteAttributePath {
+		path := func(ep datatype.EndpointNumber) im.ConcreteAttributePath {
 			return im.ConcreteAttributePath{Endpoint: ep, Cluster: 0x0006, Attribute: 0, HasEndpoint: true, HasCluster: true, HasAttribute: true}
 		}
 		held, err := mgr.Subscribe(subscription.SubscribeArgs{FabricIndex: 1, PeerNodeID: 1, SessionID: 1, MaxIntervalCeiling: 60, AttributePaths: []im.ConcreteAttributePath{path(7)}})
@@ -43,7 +44,7 @@ func TestInvokeDelayReportDataDefersSubscriptions(t *testing.T) {
 		attachSpied(b, mgr)
 
 		start := time.Now()
-		toggle := func(ep uint16) im.InvokeRequest {
+		toggle := func(ep datatype.EndpointNumber) im.InvokeRequest {
 			return im.InvokeRequest{
 				Invokes:         []im.CommandInvocation{{Path: im.ConcreteCommandPath{Endpoint: ep, Cluster: 0x0006, Command: 2, HasEndpoint: true, HasCluster: true, HasCommand: true}}},
 				DelayReportData: &im.DelayReportData{DelayMinMs: 1000},

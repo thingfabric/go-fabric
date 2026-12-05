@@ -15,6 +15,7 @@ import (
 	"thingfabric.dev/go-fabric/clock"
 	csdef "thingfabric.dev/go-fabric/cluster/spec/cameraavstreammanagement"
 	wpdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportprovider"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -93,8 +94,8 @@ type streamLease struct {
 // matterjs-server packages/ws-controller/src/camera/cameraTypes.ts:158-164
 // at 0bd06f2.
 type StreamEvicted struct {
-	NodeID   uint64
-	Endpoint uint16
+	NodeID   datatype.NodeID
+	Endpoint datatype.EndpointNumber
 	Kind     StreamKind
 	StreamID uint16
 }
@@ -138,7 +139,7 @@ func newManager(io deviceIO, clk clock.Clock, log *slog.Logger) *manager {
 			}
 		},
 		func(s managedSession, cause sessionEndCause) {
-			m.log.Info("camera.session.vanished", slog.Uint64("node_id", s.nodeID), slog.Int("endpoint", int(s.endpointID)),
+			m.log.Info("camera.session.vanished", slog.Uint64("node_id", uint64(s.nodeID)), slog.Int("endpoint", int(s.endpointID)),
 				slog.Int("webrtc_session_id", int(s.webRTCSessionID)), slog.String("reason", string(cause)))
 			if m.onVanished != nil {
 				m.onVanished(s, cause)
@@ -522,7 +523,7 @@ func (m *manager) dropLeaseLocked(t target, kind StreamKind, id uint16) {
 // would inherit as this controller's allocations (review II,
 // R2-P1-cam-a-02). Whether matterjs-server drops them was not read; this
 // is the module's own rule.
-func (m *manager) forgetNode(nodeID uint64) {
+func (m *manager) forgetNode(nodeID datatype.NodeID) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	for t := range m.leases {

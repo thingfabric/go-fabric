@@ -25,6 +25,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/onoff"
 	groupcastdef "thingfabric.dev/go-fabric/cluster/spec/groupcast"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/groups"
@@ -37,9 +38,9 @@ import (
 )
 
 const (
-	harnessPasscode      uint32 = 20202021
-	harnessDiscriminator uint16 = 3840
-	harnessNodeID        uint64 = 0x4321
+	harnessPasscode      uint32          = 20202021
+	harnessDiscriminator uint16          = 3840
+	harnessNodeID        datatype.NodeID = 0x4321
 )
 
 // plug is a bridged OnOffPlugInUnit, as node/groupsend_live_test.go's.
@@ -54,7 +55,7 @@ func (p *plug) Spec() endpoint.Spec {
 		DeviceType: onoff.DeviceTypeOnOffPlugInUnit, FriendlyName: p.key, Source: p,
 	}
 }
-func (p *plug) MatterDeviceType() uint16 { return onoff.DeviceTypeOnOffPlugInUnit }
+func (p *plug) MatterDeviceType() datatype.DeviceTypeID { return onoff.DeviceTypeOnOffPlugInUnit }
 func (p *plug) MatterClusterServers() []contract.ClusterServer {
 	return []contract.ClusterServer{p.srv}
 }
@@ -128,9 +129,9 @@ func startHarness(t *testing.T, edit func(*node.Config)) *harness {
 		switch {
 		case ep.SourceKey == nil:
 		case ep.SourceKey.String() == "plug":
-			h.plugEP = ep.ID
+			h.plugEP = uint16(ep.ID)
 		case ep.SourceKey.String() == "switch":
-			h.swEP = ep.ID
+			h.swEP = uint16(ep.ID)
 		}
 	}
 	if h.plugEP == 0 || h.swEP == 0 {
@@ -263,10 +264,10 @@ type tool struct {
 
 // target points the responder's commissionable record and the group
 // datagrams at another harness, known under nodeID once paired.
-func (tl *tool) target(h *harness, nodeID uint64) {
+func (tl *tool) target(h *harness, nodeID datatype.NodeID) {
 	tl.r.mu.Lock()
 	tl.r.port = h.addr.Port
-	tl.r.operational[nodeID] = h.addr.Port
+	tl.r.operational[uint64(nodeID)] = h.addr.Port
 	tl.r.mu.Unlock()
 	tl.mu.Lock()
 	tl.groupDst = h.addr
@@ -275,7 +276,7 @@ func (tl *tool) target(h *harness, nodeID uint64) {
 
 func newTool(t *testing.T, h *harness) *tool {
 	t.Helper()
-	r := &responder{port: h.addr.Port, operational: map[uint64]int{harnessNodeID: h.addr.Port}}
+	r := &responder{port: h.addr.Port, operational: map[uint64]int{uint64(harnessNodeID): h.addr.Port}}
 	hooks.names = func(log *slog.Logger) (*discovery.Names, error) {
 		return discovery.NewNames(&fakeConn{r: r, out: make(chan mdns.QueryResponse, 256)}, log), nil
 	}
@@ -286,9 +287,9 @@ func newTool(t *testing.T, h *harness) *tool {
 	selfHooks.advertiser = func() mdns.Advertiser { return mdns.NewNoop() }
 	tl := &tool{t: t, db: filepath.Join(t.TempDir(), "controller.db"), r: r, groupDst: h.addr}
 	selfHooks.transport = func() groups.MulticastTransport { return &unicastRedirect{l: tx, tl: tl} }
-	selfHooks.started = func(id uint64, a *net.UDPAddr) {
+	selfHooks.started = func(id datatype.NodeID, a *net.UDPAddr) {
 		r.mu.Lock()
-		r.operational[id] = a.Port
+		r.operational[uint64(id)] = a.Port
 		r.mu.Unlock()
 	}
 	stderr = &bytes.Buffer{}
@@ -453,7 +454,7 @@ func TestReferenceController(t *testing.T) {
 		t.Fatalf("the bind left the legacy key copy: %s", rec)
 	}
 	entries := h.sw.Binding().Host().Entries()
-	if len(entries) != 2 || entries[0].Node == nil || *entries[0].Node != harnessNodeID || entries[0].Endpoint == nil || *entries[0].Endpoint != h.plugEP || entries[1].Group == nil || *entries[1].Group != 257 {
+	if len(entries) != 2 || entries[0].Node == nil || *entries[0].Node != harnessNodeID || entries[0].Endpoint == nil || *entries[0].Endpoint != datatype.EndpointNumber(h.plugEP) || entries[1].Group == nil || *entries[1].Group != 257 {
 		t.Fatalf("switch Binding %+v", entries)
 	}
 
@@ -493,11 +494,11 @@ func TestReferenceController(t *testing.T) {
 func hideGroupcast(t *testing.T, n *node.Node) {
 	t.Helper()
 	v, ok := n.Root().Descriptor.MatterRead(0x0001)
-	ids, _ := v.([]uint32)
+	ids, _ := v.([]datatype.ClusterID)
 	if !ok || len(ids) == 0 {
 		t.Fatalf("root ServerList %v", v)
 	}
-	var kept []uint32
+	var kept []datatype.ClusterID
 	for _, id := range ids {
 		if id != groupcastdef.ClusterID {
 			kept = append(kept, id)
@@ -506,14 +507,14 @@ func hideGroupcast(t *testing.T, n *node.Node) {
 	if len(kept) == len(ids) {
 		t.Fatal("the root listed no Groupcast")
 	}
-	n.Root().Descriptor.SetServerListProvider(func() []uint32 { return kept })
+	n.Root().Descriptor.SetServerListProvider(func() []datatype.ClusterID { return kept })
 }
 
 // staticOperational resolves every operational address to one socket —
 // node/ota_live_test.go's.
 type staticOperational struct{ addr *net.UDPAddr }
 
-func (s staticOperational) ResolveOperational(context.Context, [8]byte, uint64) ([]*net.UDPAddr, error) {
+func (s staticOperational) ResolveOperational(context.Context, [8]byte, datatype.NodeID) ([]*net.UDPAddr, error) {
 	return []*net.UDPAddr{s.addr}, nil
 }
 
@@ -528,7 +529,7 @@ func TestReferenceControllerOTA(t *testing.T) {
 	})
 	tl := newTool(t, h)
 	started := selfHooks.started
-	selfHooks.started = func(id uint64, a *net.UDPAddr) {
+	selfHooks.started = func(id datatype.NodeID, a *net.UDPAddr) {
 		started(id, a)
 		// The requestor finds the provider through its operational
 		// resolver; the loopback test has no DNS-SD.

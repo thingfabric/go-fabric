@@ -13,6 +13,7 @@ import (
 	"slices"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/secure/channel"
 )
 
@@ -24,7 +25,7 @@ func newFabricSessionOfPeer(t *testing.T, m *Manager, id uint16, peer uint64) *S
 		Addr: peerAddr,
 		Channel: channel.Config{
 			EncryptKey: keyI2R, DecryptKey: keyR2I,
-			LocalNodeID: 0x1111, PeerNodeID: peer, PeerSessionID: 0x7000 + id,
+			LocalNodeID: 0x1111, PeerNodeID: datatype.NodeID(peer), PeerSessionID: 0x7000 + id,
 		},
 		PeerParameters: PeerParameters(nil),
 		FabricIndex:    1,

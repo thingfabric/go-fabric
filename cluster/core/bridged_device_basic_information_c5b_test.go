@@ -9,6 +9,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // reachHoldA2 records the ReachableChanged values and holds the first
@@ -21,7 +22,7 @@ type reachHoldA2 struct {
 	release chan struct{}
 }
 
-func (e *reachHoldA2) MatterEmitEvent(_ uint16, _, _ uint32, data any, _ contract.EventPriority) {
+func (e *reachHoldA2) MatterEmitEvent(_ datatype.EndpointNumber, _ datatype.ClusterID, _ datatype.EventID, data any, _ contract.EventPriority) {
 	e.mu.Lock()
 	hold := !e.first
 	e.first = true

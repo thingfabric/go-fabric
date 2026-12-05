@@ -13,6 +13,7 @@ import (
 	ccldef "thingfabric.dev/go-fabric/cluster/spec/closurecontrol"
 	valvedef "thingfabric.dev/go-fabric/cluster/spec/valveconfigurationandcontrol"
 	"thingfabric.dev/go-fabric/cluster/valve"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/surface"
 )
 
@@ -82,7 +83,7 @@ func TestDeclaredClosureAndValveAheadFeatures(t *testing.T) {
 	if !ok {
 		t.Fatalf("Valve server %T", v.Server(valvedef.ClusterID))
 	}
-	for _, id := range []uint32{valvedef.AttrAutoCloseTime, valvedef.AttrCurrentLevel, valvedef.AttrDefaultOpenLevel, valvedef.AttrLevelStep} {
+	for _, id := range []datatype.AttributeID{valvedef.AttrAutoCloseTime, valvedef.AttrCurrentLevel, valvedef.AttrDefaultOpenLevel, valvedef.AttrLevelStep} {
 		if !slices.Contains(vs.MatterAttributes(), id) {
 			t.Errorf("Valve AttributeList %v lacks 0x%X", vs.MatterAttributes(), id)
 		}

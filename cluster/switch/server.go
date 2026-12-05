@@ -49,6 +49,7 @@ import (
 	swdef "thingfabric.dev/go-fabric/cluster/spec/switchcluster"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -100,7 +101,7 @@ type Config struct {
 	Features Feature
 	// Endpoint is the endpoint the events are addressed to; 0 leaves it to
 	// the bridge, which sets it at assembly ([Server.SetEndpoint]).
-	Endpoint uint16
+	Endpoint datatype.EndpointNumber
 	// NumberOfPositions is the attribute; 0 is 2 (:474).
 	NumberOfPositions uint8
 	// MultiPressMax is the attribute (MSM only); 0 is 2 (:475).
@@ -162,7 +163,7 @@ type Server struct {
 	// applyPending is a resultsQueued reaction that waits for the lock.
 	applyPending bool
 
-	endpoint uint16
+	endpoint datatype.EndpointNumber
 
 	// State (SwitchServer.ts:454-476).
 	numberOfPositions uint8
@@ -200,7 +201,7 @@ type Server struct {
 // result is one decided consequence of an input (SwitchBaseServer.Result,
 // :389-399): an event to emit, or a write of currentPosition.
 type result struct {
-	event    uint32
+	event    datatype.EventID
 	payload  any
 	position uint8
 	isWrite  bool
@@ -219,7 +220,7 @@ const (
 // currentPosition or rawPosition.
 type delivery struct {
 	kind     changeKind
-	event    uint32
+	event    datatype.EventID
 	payload  any
 	oldValue uint8
 	newValue uint8
@@ -272,7 +273,7 @@ func New(cfg Config) (*Server, error) {
 	if n == 0 {
 		n = DefaultNumberOfPositions
 	}
-	initial := map[uint32]any{
+	initial := map[datatype.AttributeID]any{
 		swdef.AttrNumberOfPositions: n,
 		swdef.AttrCurrentPosition:   cfg.CurrentPosition,
 	}
@@ -334,7 +335,7 @@ func cmpOr(d, def time.Duration) time.Duration {
 
 // SetEndpoint sets the endpoint the events are addressed to; the bridge
 // calls it at assembly.
-func (s *Server) SetEndpoint(ep uint16) {
+func (s *Server) SetEndpoint(ep datatype.EndpointNumber) {
 	s.mu.Lock()
 	s.endpoint = ep
 	s.mu.Unlock()
@@ -342,7 +343,7 @@ func (s *Server) SetEndpoint(ep uint16) {
 }
 
 // Endpoint returns the endpoint the events are addressed to.
-func (s *Server) Endpoint() uint16 {
+func (s *Server) Endpoint() datatype.EndpointNumber {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.endpoint
@@ -563,7 +564,7 @@ func (s *Server) applyResults() bool {
 // queueEvent mirrors matter.js SwitchServer.ts:219-227. An event the
 // feature selection does not emit is dropped when it is applied, as
 // matter.js's `event(server.events)?.emit` finds no such event.
-func (s *Server) queueEvent(event uint32, payload any) {
+func (s *Server) queueEvent(event datatype.EventID, payload any) {
 	s.results = append(s.results, result{event: event, payload: payload})
 }
 
@@ -885,7 +886,7 @@ func (s *Server) neutral() uint8 {
 // gesture emits one narrated event and, with move, writes position to
 // CurrentPosition; the decided position and rawPosition follow it, so a
 // later position input is decided from there.
-func (s *Server) gesture(event uint32, payload any, position uint8, move bool) {
+func (s *Server) gesture(event datatype.EventID, payload any, position uint8, move bool) {
 	s.mu.Lock()
 	s.push(delivery{kind: changeEvent, event: event, payload: payload})
 	if move && position < s.numberOfPositions && position != s.currentPosition {

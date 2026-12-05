@@ -88,6 +88,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	clusterwire "thingfabric.dev/go-fabric/cluster/wire"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -233,7 +234,7 @@ const (
 // ModeTag is one tag of a mode. MfgCode, when set, makes it a
 // manufacturer-specific tag in that vendor's namespace.
 type ModeTag struct {
-	MfgCode *uint16
+	MfgCode *datatype.VendorID
 	Value   uint16
 }
 
@@ -460,7 +461,7 @@ type Server struct {
 type modeSource struct{ s *Server }
 
 // MatterAttribute implements [specserver.Source].
-func (m modeSource) MatterAttribute(attrID uint32) (any, bool) {
+func (m modeSource) MatterAttribute(attrID datatype.AttributeID) (any, bool) {
 	switch attrID {
 	case AttrSupportedModes, AttrCurrentMode:
 		return m.s.MatterRead(attrID)
@@ -535,7 +536,7 @@ func newServer(k kind, cfg Config) (*Server, error) {
 	s := &Server{k: k, changer: cfg.Changer, modes: modes, current: cfg.CurrentMode}
 	sc := specserver.Config{Source: modeSource{s}}
 	if accepts {
-		sc.Handlers = map[uint32]specserver.CommandHandler{CmdChangeToMode: s.changeToMode}
+		sc.Handlers = map[datatype.CommandID]specserver.CommandHandler{CmdChangeToMode: s.changeToMode}
 	}
 	srv, err := specserver.New(k.def, specserver.Selection{Features: uint32(cfg.Features)}, sc)
 	if err != nil {
@@ -644,26 +645,30 @@ func (s *Server) supports(mode uint8) bool {
 func (s *Server) Revision() uint16 { return s.inst.Revision() }
 
 // MatterClusterID returns the derivation's cluster id.
-func (s *Server) MatterClusterID() uint32 { return s.inst.MatterClusterID() }
+func (s *Server) MatterClusterID() datatype.ClusterID { return s.inst.MatterClusterID() }
 
 // MatterAttributes implements [contract.ClusterAttributeLister].
-func (s *Server) MatterAttributes() []uint32 { return s.inst.MatterAttributes() }
+func (s *Server) MatterAttributes() []datatype.AttributeID { return s.inst.MatterAttributes() }
 
 // MatterReportable lists CurrentMode; SupportedModes is fixed.
-func (s *Server) MatterReportable() []uint32 { return s.inst.MatterReportable() }
+func (s *Server) MatterReportable() []datatype.AttributeID { return s.inst.MatterReportable() }
 
 // MatterAcceptedCommands implements [contract.ClusterCommandLister].
-func (s *Server) MatterAcceptedCommands() []uint32 { return s.inst.MatterAcceptedCommands() }
+func (s *Server) MatterAcceptedCommands() []datatype.CommandID {
+	return s.inst.MatterAcceptedCommands()
+}
 
 // MatterGeneratedCommands implements [contract.ClusterCommandLister].
-func (s *Server) MatterGeneratedCommands() []uint32 { return s.inst.MatterGeneratedCommands() }
+func (s *Server) MatterGeneratedCommands() []datatype.CommandID {
+	return s.inst.MatterGeneratedCommands()
+}
 
 // MatterEvents implements [contract.ClusterEventLister]: ModeBase defines
 // no event.
-func (s *Server) MatterEvents() []uint32 { return s.inst.MatterEvents() }
+func (s *Server) MatterEvents() []datatype.EventID { return s.inst.MatterEvents() }
 
 // MatterRead resolves an attribute.
-func (s *Server) MatterRead(attrID uint32) (any, bool) {
+func (s *Server) MatterRead(attrID datatype.AttributeID) (any, bool) {
 	if v, ok := s.inst.ReadGlobal(attrID); ok {
 		return v, true
 	}
@@ -689,14 +694,14 @@ func (s *Server) MatterRead(attrID uint32) (any, bool) {
 // MatterWrite refuses every write: SupportedModes and CurrentMode are
 // read-only, StartUpMode and OnMode are not served. The definition
 // answers each with its status.
-func (s *Server) MatterWrite(_ context.Context, attrID uint32, value any) error {
+func (s *Server) MatterWrite(_ context.Context, attrID datatype.AttributeID, value any) error {
 	_, err := s.inst.ValidateWrite(attrID, value, nil)
 	return err
 }
 
 // MatterWriteChanged implements [contract.ChangeReportingWriter]: the
 // server stores no written value, so no write changes it.
-func (s *Server) MatterWriteChanged(ctx context.Context, attrID uint32, value any) (bool, error) {
+func (s *Server) MatterWriteChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
 	return false, s.MatterWrite(ctx, attrID, value)
 }
 
@@ -704,7 +709,7 @@ func (s *Server) MatterWriteChanged(ctx context.Context, attrID uint32, value an
 // definition accepts it (MicrowaveOvenMode's does not): the request held
 // to the definition, then a host's handler ([specserver.SelfHeld.Handle]) or
 // the server's own logic, the response checked ([specserver.InvokeHeld]).
-func (s *Server) MatterInvoke(ctx context.Context, cmdID uint32, fields any) (any, error) {
+func (s *Server) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, fields any) (any, error) {
 	return specserver.InvokeHeld(ctx, &s.SelfHeld, cmdID, fields)
 }
 

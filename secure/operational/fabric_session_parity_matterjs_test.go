@@ -9,7 +9,11 @@ package operational
 // the session table's (hasSessionForPeer, behind the reannounce trigger;
 // Fabric.ts:422-429 skips a session still establishing).
 
-import "testing"
+import (
+	"testing"
+
+	"thingfabric.dev/go-fabric/datatype"
+)
 
 func TestFabricHasSessionForPeer(t *testing.T) {
 	t.Parallel()
@@ -18,17 +22,17 @@ func TestFabricHasSessionForPeer(t *testing.T) {
 		m, _ := newEstablishingManager(t)
 		established := sessionManagerOpen(t, m, 0x0100, establishingPeer, 0x0100, false)
 		establishing := openEstablishing(t, m, 0x0101, establishingPeer)
-		if !m.hasSessionForPeer(sessionManagerFabric, establishingPeer) {
+		if !m.hasSessionForPeer(sessionManagerFabric, datatype.NodeID(establishingPeer)) {
 			t.Fatal("no session for the peer while one is established")
 		}
 		if err := m.Close(established.SessionID); err != nil {
 			t.Fatal(err)
 		}
-		if m.hasSessionForPeer(sessionManagerFabric, establishingPeer) {
+		if m.hasSessionForPeer(sessionManagerFabric, datatype.NodeID(establishingPeer)) {
 			t.Fatal("a session for the peer while its only other session is establishing")
 		}
 		m.completeEstablishment(establishing)
-		if !m.hasSessionForPeer(sessionManagerFabric, establishingPeer) {
+		if !m.hasSessionForPeer(sessionManagerFabric, datatype.NodeID(establishingPeer)) {
 			t.Fatal("no session for the peer once the establishing one is established")
 		}
 	})
@@ -36,13 +40,13 @@ func TestFabricHasSessionForPeer(t *testing.T) {
 		t.Parallel()
 		m, _ := newEstablishingManager(t)
 		establishing := openEstablishing(t, m, 0x0101, establishingPeer)
-		if m.hasSessionForPeer(sessionManagerFabric, establishingPeer) {
+		if m.hasSessionForPeer(sessionManagerFabric, datatype.NodeID(establishingPeer)) {
 			t.Fatal("a session for the peer while its only session is establishing")
 		}
 		if err := m.Close(establishing.SessionID); err != nil {
 			t.Fatal(err)
 		}
-		if m.hasSessionForPeer(sessionManagerFabric, establishingPeer) {
+		if m.hasSessionForPeer(sessionManagerFabric, datatype.NodeID(establishingPeer)) {
 			t.Fatal("a session for the peer after its establishing session closed")
 		}
 	})

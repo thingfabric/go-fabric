@@ -17,6 +17,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/client/handshake"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/secure/sigma"
 )
 
@@ -28,7 +29,7 @@ func benchFabricList(tb testing.TB, n int) handshake.FabricList {
 	tb.Helper()
 	l := make(handshake.FabricList, n)
 	for i := range l {
-		id := &sigma.Identity{FabricID: uint64(i + 1), NodeID: 0x1000 + uint64(i), FabricIndex: uint8(i%254 + 1)}
+		id := &sigma.Identity{FabricID: datatype.FabricID(i + 1), NodeID: datatype.NodeID(0x1000 + uint64(i)), FabricIndex: datatype.FabricIndex(i%254 + 1)}
 		_, _ = rand.Read(id.IPK[:])
 		root := make([]byte, 65)
 		root[0] = 0x04

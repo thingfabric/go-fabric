@@ -33,6 +33,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/onoff"
 	basicinfo "thingfabric.dev/go-fabric/cluster/spec/basicinformation"
 	"thingfabric.dev/go-fabric/cluster/spec/identify"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/node"
@@ -300,7 +301,7 @@ func TestDelayReportDataParity(t *testing.T) {
 	})
 }
 
-func nodeLabelAt(ep uint16) im.ConcreteAttributePath {
+func nodeLabelAt(ep datatype.EndpointNumber) im.ConcreteAttributePath {
 	return attrPath(ep, basicinfo.ClusterID, basicinfo.AttrNodeLabel)
 }
 
@@ -314,7 +315,7 @@ func wildNodeLabel() im.ConcreteAttributePath {
 // createNode (DelayReportDataTest.ts:48-53).
 type deferHost struct {
 	*invokeHost
-	lightEP uint16
+	lightEP datatype.EndpointNumber
 	subs    []*reports // every subscription subscribeOn opened, for start
 }
 
@@ -406,7 +407,7 @@ func (d *deferHost) subscribeOn(t *testing.T, p *fabrictest.Pair, paths []im.Con
 
 // toggle invokes OnOff Toggle on ep with delay — matter.js toggle
 // (DelayReportDataTest.ts:69-89).
-func (d *deferHost) toggle(t *testing.T, ep uint16, delay *im.DelayReportData) {
+func (d *deferHost) toggle(t *testing.T, ep datatype.EndpointNumber, delay *im.DelayReportData) {
 	t.Helper()
 	d.invoke(t, cmdPath(ep, onoff.ClusterID, onoff.CmdToggle), delay)
 }

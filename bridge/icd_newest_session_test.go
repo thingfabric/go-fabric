@@ -7,6 +7,8 @@ import (
 	"net"
 	"testing"
 	"time"
+
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // activityRegistry orders a peer's sessions as the operational manager's
@@ -17,7 +19,7 @@ type activityRegistry struct {
 
 func (activityRegistry) Close(uint16) error             { return nil }
 func (activityRegistry) CloseAllGraceful(time.Time) int { return 0 }
-func (r activityRegistry) NewestSessionForPeer(_ uint8, _ uint64, usable func(uint16) bool) (uint16, bool) {
+func (r activityRegistry) NewestSessionForPeer(_ datatype.FabricIndex, _ datatype.NodeID, usable func(uint16) bool) (uint16, bool) {
 	for _, id := range r.newestFirst {
 		if usable(id) {
 			return id, true

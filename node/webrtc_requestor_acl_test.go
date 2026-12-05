@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	wrdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportrequestor"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/node"
@@ -35,11 +36,11 @@ func newRequestorACLSite(t *testing.T) *requestorACLSite {
 	}
 	s := &requestorACLSite{t: t, st: store.New(db), cfg: func() node.Config { return minimalConfig(db) }}
 	for i := range 2 {
-		idx, err := s.st.AddFabric(ctx, store.FabricRecord{FabricID: uint64(0x0A00 + i), NodeID: uint64(0x0B00 + i), VendorID: 0xFFF1, RootPublicKey: make([]byte, 65), CompressedID: [8]byte{byte(i + 1)}})
+		idx, err := s.st.AddFabric(ctx, store.FabricRecord{FabricID: datatype.FabricID(0x0A00 + i), NodeID: datatype.NodeID(0x0B00 + i), VendorID: 0xFFF1, RootPublicKey: make([]byte, 65), CompressedID: [8]byte{byte(i + 1)}})
 		if err != nil {
 			t.Fatal(err)
 		}
-		s.all = append(s.all, idx)
+		s.all = append(s.all, uint8(idx))
 	}
 	return s
 }
@@ -70,7 +71,7 @@ func (s *requestorACLSite) start(rc *node.WebRTCRequestorConfig) *node.Node {
 func (s *requestorACLSite) holding() (out []uint8) {
 	s.t.Helper()
 	for _, idx := range s.all {
-		acl, err := s.st.ListACL(context.Background(), idx)
+		acl, err := s.st.ListACL(context.Background(), datatype.FabricIndex(idx))
 		if err != nil {
 			s.t.Fatal(err)
 		}
@@ -108,7 +109,7 @@ func TestWebRTCRequestorACLOnGrantedFabrics(t *testing.T) {
 	s := newRequestorACLSite(t)
 	var asked []uint8
 	s.start(&node.WebRTCRequestorConfig{GrantFabric: func(f node.FabricInfo) bool {
-		asked = append(asked, f.FabricIndex)
+		asked = append(asked, uint8(f.FabricIndex))
 		return f.FabricID == 0x0A01
 	}})
 	if !slices.Equal(asked, s.all) {

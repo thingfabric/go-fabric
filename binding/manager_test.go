@@ -10,6 +10,7 @@ import (
 	"slices"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint/endpointtest"
 
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
@@ -85,7 +86,7 @@ func TestDropReasons(t *testing.T) {
 			if source == 0 {
 				source = 1
 			}
-			h.m.Register(source, c.entry)
+			h.m.Register(datatype.EndpointNumber(source), c.entry)
 			h.flush()
 			if got := h.log.reasons(slog.LevelWarn); !slices.Equal(got, []string{c.want}) {
 				t.Fatalf("warnings %q, want %q", got, c.want)
@@ -125,10 +126,10 @@ func TestDormantThenWoken(t *testing.T) {
 	if len(got) != 2 {
 		t.Fatalf("established %+v", got)
 	}
-	if r := got[0]; r.Kind != KindServer || r.Entry != self || r.SourceEndpoint != 1 || r.Endpoint != 2 || !slices.Equal(r.Clients, []uint32{0x0006}) || r.Peer != nil {
+	if r := got[0]; r.Kind != KindServer || r.Entry != self || r.SourceEndpoint != 1 || r.Endpoint != 2 || !slices.Equal(r.Clients, []datatype.ClusterID{0x0006}) || r.Peer != nil {
 		t.Fatalf("self-binding %+v", r)
 	}
-	if r := got[1]; r.Kind != KindGroup || r.Endpoint != 1 || r.Group != (fakeGroupTarget{1, 5}) || !slices.Equal(r.Clients, []uint32{0x0003, 0x0006}) {
+	if r := got[1]; r.Kind != KindGroup || r.Endpoint != 1 || r.Group != (fakeGroupTarget{1, 5}) || !slices.Equal(r.Clients, []datatype.ClusterID{0x0003, 0x0006}) {
 		t.Fatalf("group %+v", r)
 	}
 	if n := len(h.m.Established()); n != 2 {
@@ -188,7 +189,7 @@ func TestClientEstablishedOnSession(t *testing.T) {
 		t.Fatalf("established %+v", got)
 	}
 	r := got[0]
-	if r.Kind != KindClient || r.Peer != p || r.Interaction == nil || r.Endpoint != 1 || r.Entry != e || !slices.Equal(r.Clients, []uint32{0x0006}) {
+	if r.Kind != KindClient || r.Peer != p || r.Interaction == nil || r.Endpoint != 1 || r.Entry != e || !slices.Equal(r.Clients, []datatype.ClusterID{0x0006}) {
 		t.Fatalf("resolution %+v", r)
 	}
 	if h.link.observing(p) != 0 {
@@ -199,7 +200,7 @@ func TestClientEstablishedOnSession(t *testing.T) {
 	e2 := Entry{FabricIndex: 1, Node: 2, Endpoint: 3}
 	h.m.Register(1, e2)
 	h.flush()
-	if got := h.takeEstablished(); len(got) != 1 || got[0].Entry != e2 || !slices.Equal(got[0].Clients, []uint32{0x0003, 0x0006}) {
+	if got := h.takeEstablished(); len(got) != 1 || got[0].Entry != e2 || !slices.Equal(got[0].Clients, []datatype.ClusterID{0x0003, 0x0006}) {
 		t.Fatalf("immediate %+v", got)
 	}
 }
@@ -345,7 +346,7 @@ func TestAttachDetachClose(t *testing.T) {
 	if got := h.takeEstablished(); len(got) != 1 || got[0].SourceEndpoint != 3 {
 		t.Fatalf("second server %+v", got)
 	}
-	if !slices.Equal(h.m.Attached(), []uint16{1, 3}) {
+	if !slices.Equal(h.m.Attached(), []datatype.EndpointNumber{1, 3}) {
 		t.Fatalf("attached %v", h.m.Attached())
 	}
 	h.m.Detach(1)
@@ -405,7 +406,9 @@ func TestKindString(t *testing.T) {
 	if _, err := New(Config{}); !errors.Is(err, ErrNoTopology) {
 		t.Fatal(err)
 	}
-	var f GroupSenderFunc = func(context.Context, uint8, uint16) (GroupTarget, error) { return fakeGroupTarget{}, nil }
+	var f GroupSenderFunc = func(context.Context, datatype.FabricIndex, datatype.GroupID) (GroupTarget, error) {
+		return fakeGroupTarget{}, nil
+	}
 	if g, err := f.Sender(context.Background(), 1, 1); err != nil || g == nil {
 		t.Fatal(err)
 	}

@@ -10,6 +10,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/cover"
 	wcdef "thingfabric.dev/go-fabric/cluster/spec/windowcovering"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // TestWindowCoveringWriteCommitNamesConfigStatus (F-db021da0-57): a Mode
@@ -27,11 +28,11 @@ func TestWindowCoveringWriteCommitNamesConfigStatus(t *testing.T) {
 	for _, step := range []struct {
 		name string
 		mode wcdef.ModeBitmap
-		want []uint32
+		want []datatype.AttributeID
 	}{
-		{"MotorDirectionReversed moves ConfigStatus", wcdef.ModeMotorDirectionReversed, []uint32{wcdef.AttrConfigStatus, wcdef.AttrMode}},
+		{"MotorDirectionReversed moves ConfigStatus", wcdef.ModeMotorDirectionReversed, []datatype.AttributeID{wcdef.AttrConfigStatus, wcdef.AttrMode}},
 		{"the Mode in effect", wcdef.ModeMotorDirectionReversed, nil},
-		{"LedFeedback leaves ConfigStatus", wcdef.ModeMotorDirectionReversed | wcdef.ModeLedFeedback, []uint32{wcdef.AttrMode}},
+		{"LedFeedback leaves ConfigStatus", wcdef.ModeMotorDirectionReversed | wcdef.ModeLedFeedback, []datatype.AttributeID{wcdef.AttrMode}},
 	} {
 		got, err := srv.MatterWriteCommit(ctx, wcdef.AttrMode, uint64(step.mode))
 		if err != nil {

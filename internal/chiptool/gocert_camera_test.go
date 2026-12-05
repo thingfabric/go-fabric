@@ -25,6 +25,7 @@ import (
 	"thingfabric.dev/go-fabric/controller/attestation"
 	"thingfabric.dev/go-fabric/controller/camera"
 	"thingfabric.dev/go-fabric/controller/client"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/secure/setup"
 )
 
@@ -123,7 +124,7 @@ type cameraRun struct {
 	ctrl  *gocontroller.Controller
 	n     *client.Node
 	svc   *camera.Service
-	ep    uint16
+	ep    datatype.EndpointNumber
 	first *camera.Session
 	video camera.Lease
 }

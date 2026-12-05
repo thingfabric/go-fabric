@@ -16,6 +16,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	basicinfo "thingfabric.dev/go-fabric/cluster/spec/basicinformation"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/im"
@@ -43,17 +44,17 @@ func (p *plug) Spec() endpoint.Spec {
 	}
 }
 
-func (p *plug) MatterDeviceType() uint16 { return onoff.DeviceTypeOnOffPlugInUnit }
+func (p *plug) MatterDeviceType() datatype.DeviceTypeID { return onoff.DeviceTypeOnOffPlugInUnit }
 
 func (p *plug) MatterClusterServers() []contract.ClusterServer {
 	return []contract.ClusterServer{p.srv}
 }
 
-func rootAttr(cluster, attr uint32) im.ConcreteAttributePath {
+func rootAttr(cluster datatype.ClusterID, attr datatype.AttributeID) im.ConcreteAttributePath {
 	return im.ConcreteAttributePath{Endpoint: 0, Cluster: cluster, Attribute: attr, HasEndpoint: true, HasCluster: true, HasAttribute: true}
 }
 
-func onOffPath(ep uint16) im.ConcreteAttributePath {
+func onOffPath(ep datatype.EndpointNumber) im.ConcreteAttributePath {
 	return im.ConcreteAttributePath{Endpoint: ep, Cluster: onoff.ClusterID, Attribute: onoff.AttrOnOff, HasEndpoint: true, HasCluster: true, HasAttribute: true}
 }
 
@@ -69,7 +70,7 @@ func testContext(t *testing.T) context.Context {
 }
 
 // pairWithPlug is a commissioned pair whose device serves one plug.
-func pairWithPlug(t *testing.T, opts fabrictest.Options) (*fabrictest.Site, *fabrictest.Pair, *plug, uint16) {
+func pairWithPlug(t *testing.T, opts fabrictest.Options) (*fabrictest.Site, *fabrictest.Pair, *plug, datatype.EndpointNumber) {
 	t.Helper()
 	site := fabrictest.NewSite(t, opts)
 	pl := newPlug(t)

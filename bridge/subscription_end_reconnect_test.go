@@ -7,13 +7,14 @@ import (
 	"slices"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/mdns"
 )
 
 // subscribeOn opens a subscription of fabricIndex on sessionID in m.
-func subscribeOn(t *testing.T, m *subscription.Manager, fabricIndex uint8, peerNodeID uint64, sessionID uint16) *subscription.Subscription {
+func subscribeOn(t *testing.T, m *subscription.Manager, fabricIndex datatype.FabricIndex, peerNodeID datatype.NodeID, sessionID uint16) *subscription.Subscription {
 	t.Helper()
 	sub, err := m.Subscribe(subscription.SubscribeArgs{
 		FabricIndex: fabricIndex, PeerNodeID: peerNodeID, SessionID: sessionID,

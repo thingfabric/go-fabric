@@ -24,6 +24,7 @@ import (
 	msgdef "thingfabric.dev/go-fabric/cluster/spec/messages"
 	targetdef "thingfabric.dev/go-fabric/cluster/spec/targetnavigator"
 	woldef "thingfabric.dev/go-fabric/cluster/spec/wakeonlan"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/node"
 	"thingfabric.dev/go-fabric/surface"
@@ -76,11 +77,11 @@ import (
 // app carries another, "34567890" (AppTv.cpp:667), which chip's cases
 // never state — they send back what GetSetupPIN returned.
 const (
-	mediaCatalogVendorID uint16 = 123
-	mediaAppID                  = "exampleid"
-	mediaAppVendorID     uint16 = 1
-	mediaAppProductID    uint16 = 11
-	mediaAppSetupPIN            = "tempPin123"
+	mediaCatalogVendorID uint16            = 123
+	mediaAppID                             = "exampleid"
+	mediaAppVendorID     datatype.VendorID = 1
+	mediaAppProductID    uint16            = 11
+	mediaAppSetupPIN                       = "tempPin123"
 )
 
 // demoMedia is the --media pair: the player and the app, and the
@@ -171,7 +172,7 @@ func (m *demoMedia) newPlayer() (*device.CastingVideoPlayer, error) {
 				ActiveAudioTrack:     &audio[0],
 				AvailableAudioTracks: &audio,
 				AvailableTextTracks:  &text,
-				Null:                 []uint32{mpdef.AttrActiveTextTrack},
+				Null:                 []datatype.AttributeID{mpdef.AttrActiveTextTrack},
 			},
 		},
 		// tv-app.matter:4515 (KeypadInput featureMap 0x0007).
@@ -187,7 +188,7 @@ func (m *demoMedia) newPlayer() (*device.CastingVideoPlayer, error) {
 		launcherdef.Declare{
 			AppLauncher: &tvPlatform{media: m},
 			Features:    launcherdef.FeatureApplicationPlatform,
-			Initial:     launcherdef.Patch{CatalogList: &catalogs, Null: []uint32{launcherdef.AttrCurrentApp}},
+			Initial:     launcherdef.Patch{CatalogList: &catalogs, Null: []datatype.AttributeID{launcherdef.AttrCurrentApp}},
 		},
 		inputdef.Declare{
 			Inputs: tvInputs{}, Features: inputdef.FeatureNameUpdates,
@@ -224,7 +225,7 @@ func (m *demoMedia) newApp() (*device.ContentApp, error) {
 	vendor, name, version := "Vendor1", mediaAppID, "Version1"
 	vendorID, productID := mediaAppVendorID, mediaAppProductID
 	stopped := basicdef.ApplicationStatusStopped
-	allowed := []uint16{mediaAppVendorID}
+	allowed := []datatype.VendorID{mediaAppVendorID}
 	opts := bridged("contentapp", "Example App")
 	opts.Surface = m.surface
 	return device.NewContentApp(opts,

@@ -7,12 +7,13 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/client/interaction"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 func recorded(numbers ...uint64) []RecordedEvent {
 	out := make([]RecordedEvent, len(numbers))
 	for i, n := range numbers {
-		out[i] = RecordedEvent{EventData: interaction.EventData{Number: n}}
+		out[i] = RecordedEvent{EventData: interaction.EventData{Number: datatype.EventNumber(n)}}
 	}
 	return out
 }
@@ -20,7 +21,7 @@ func recorded(numbers ...uint64) []RecordedEvent {
 func numbersOf(events []RecordedEvent) []uint64 {
 	out := make([]uint64, len(events))
 	for i := range events {
-		out[i] = events[i].Number
+		out[i] = uint64(events[i].Number)
 	}
 	return out
 }

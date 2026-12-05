@@ -13,6 +13,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/alarm"
 	smokedef "thingfabric.dev/go-fabric/cluster/spec/smokecoalarm"
 	"thingfabric.dev/go-fabric/cluster/specserver"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -41,7 +42,7 @@ func TestOptionalForNamesTheOptionalBitsOfTheAttributes(t *testing.T) {
 	if got := alarm.OptionalFor(nil); got != 0 {
 		t.Errorf("OptionalFor(nil) = %v, want 0", got)
 	}
-	got := alarm.OptionalFor([]uint32{
+	got := alarm.OptionalFor([]datatype.AttributeID{
 		alarm.AttrExpressedState, // mandatory: ignored
 		alarm.AttrDeviceMuted, alarm.AttrInterconnectSmokeAlarm, alarm.AttrInterconnectCOAlarm,
 		alarm.AttrContaminationState, alarm.AttrSmokeSensitivityLevel, alarm.AttrExpiryDate, alarm.AttrUnmounted,
@@ -49,7 +50,7 @@ func TestOptionalForNamesTheOptionalBitsOfTheAttributes(t *testing.T) {
 	if got != everyOptional {
 		t.Errorf("OptionalFor(all) = %v, want %v", got, everyOptional)
 	}
-	if got := alarm.OptionalFor([]uint32{alarm.AttrExpiryDate, 0xFFFF}); got != alarm.OptionalExpiryDate {
+	if got := alarm.OptionalFor([]datatype.AttributeID{alarm.AttrExpiryDate, 0xFFFF}); got != alarm.OptionalExpiryDate {
 		t.Errorf("OptionalFor(ExpiryDate, unknown) = %v, want ExpiryDate", got)
 	}
 }
@@ -62,7 +63,7 @@ func TestHostSetRefusesEveryAttribute(t *testing.T) {
 	if err := srv.SetAttributes(nil); err != nil {
 		t.Errorf("SetAttributes(nil) = %v, want nil", err)
 	}
-	err := srv.SetAttributes(map[uint32]any{alarm.AttrDeviceMuted: uint8(1)})
+	err := srv.SetAttributes(map[datatype.AttributeID]any{alarm.AttrDeviceMuted: uint8(1)})
 	if !errors.Is(err, specserver.ErrNotHeld) {
 		t.Fatalf("SetAttributes = %v, want ErrNotHeld", err)
 	}
@@ -151,8 +152,8 @@ func TestSetBeforeWriteVetoesTheSensitivityWrite(t *testing.T) {
 	srv := newFull(t, d)
 	veto := errors.New("vetoed")
 	var seenAttr uint32
-	srv.SetBeforeWrite(func(_ context.Context, attrID uint32, _ any) error {
-		seenAttr = attrID
+	srv.SetBeforeWrite(func(_ context.Context, attrID datatype.AttributeID, _ any) error {
+		seenAttr = uint32(attrID)
 		return veto
 	})
 	before := srv.MatterDataVersion()
@@ -163,7 +164,7 @@ func TestSetBeforeWriteVetoesTheSensitivityWrite(t *testing.T) {
 	if err := srv.MatterWrite(ctx, alarm.AttrSmokeSensitivityLevel, uint64(alarm.SensitivityLow)); !errors.Is(err, veto) {
 		t.Fatalf("MatterWrite = %v, want the veto", err)
 	}
-	if seenAttr != alarm.AttrSmokeSensitivityLevel || len(d.written) != 0 || srv.MatterDataVersion() != before {
+	if datatype.AttributeID(seenAttr) != alarm.AttrSmokeSensitivityLevel || len(d.written) != 0 || srv.MatterDataVersion() != before {
 		t.Errorf("attr 0x%X, source saw %v, version moved %v; want a refusal with no effect",
 			seenAttr, d.written, srv.MatterDataVersion() != before)
 	}
@@ -192,7 +193,7 @@ func TestOnMatterValueChangedRefreshesThenNotifies(t *testing.T) {
 	rec := &recorder{}
 	srv.SetMatterEventEmitter(rec)
 
-	var atCallback []uint32
+	var atCallback []datatype.EventID
 	notified := 0
 	unsub := srv.OnMatterValueChanged(func() {
 		notified++

@@ -13,6 +13,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	jfadef "thingfabric.dev/go-fabric/cluster/spec/jointfabricadministrator"
 	opcreds "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -83,24 +84,24 @@ func (r commissionerReach) readReport(ctx context.Context, p jointfabric.Commiss
 // each attribute by its type on one endpoint (ReadAttribute<…>,
 // JCMCommissionee.cpp:46-69 at 6170af84). A path without them is a
 // wildcard on the wire — the whole node in the report (#429).
-func commissionerPath(endpointID uint16, clusterID, attrID uint32) im.ConcreteAttributePath {
+func commissionerPath(endpointID datatype.EndpointNumber, clusterID datatype.ClusterID, attrID datatype.AttributeID) im.ConcreteAttributePath {
 	return im.ConcreteAttributePath{
 		Endpoint: endpointID, Cluster: clusterID, Attribute: attrID,
 		HasEndpoint: true, HasCluster: true, HasAttribute: true,
 	}
 }
 
-func opCredsPath(attr uint32) im.ConcreteAttributePath {
+func opCredsPath(attr datatype.AttributeID) im.ConcreteAttributePath {
 	return commissionerPath(0, opcreds.ClusterID, attr)
 }
 
-func administratorFabricIndexPath(endpointID uint16) im.ConcreteAttributePath {
+func administratorFabricIndexPath(endpointID datatype.EndpointNumber) im.ConcreteAttributePath {
 	return commissionerPath(endpointID, jfadef.ClusterID, jfadef.AttrAdministratorFabricIndex)
 }
 
 // ReadAdministratorFabricIndex reads the commissioner's
 // AdministratorFabricIndex on endpointID (JCMCommissionee.cpp:183-224).
-func (r commissionerReach) ReadAdministratorFabricIndex(ctx context.Context, p jointfabric.CommissionerPeer, endpointID uint16) (fabricIndex uint8, null bool, err error) {
+func (r commissionerReach) ReadAdministratorFabricIndex(ctx context.Context, p jointfabric.CommissionerPeer, endpointID datatype.EndpointNumber) (fabricIndex datatype.FabricIndex, null bool, err error) {
 	v, err := r.read(ctx, p, administratorFabricIndexPath(endpointID))
 	if err != nil {
 		return 0, false, err
@@ -109,7 +110,7 @@ func (r commissionerReach) ReadAdministratorFabricIndex(ctx context.Context, p j
 	if err != nil {
 		return 0, false, err
 	}
-	return idx.Value, idx.Null, nil
+	return datatype.FabricIndex(idx.Value), idx.Null, nil
 }
 
 // ReadFabrics reads the commissioner's Fabrics (:226-261).
@@ -147,7 +148,7 @@ func (r commissionerReach) ReadNOCs(ctx context.Context, p jointfabric.Commissio
 // challenge is that session's: the peer's newest after the invoke may be
 // another one, whose challenge the commissioner did not sign (review II,
 // R2-P6-conc-2451).
-func (r commissionerReach) SignVIDVerification(ctx context.Context, p jointfabric.CommissionerPeer, fabricIndex uint8, clientChallenge []byte) (opcreds.SignVidVerificationResponse, []byte, error) {
+func (r commissionerReach) SignVIDVerification(ctx context.Context, p jointfabric.CommissionerPeer, fabricIndex datatype.FabricIndex, clientChallenge []byte) (opcreds.SignVidVerificationResponse, []byte, error) {
 	pr, err := r.n.connectedPeer(ctx, p.FabricIndex, p.NodeID)
 	if err != nil {
 		return opcreds.SignVidVerificationResponse{}, nil, err

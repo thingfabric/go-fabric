@@ -15,6 +15,7 @@ import (
 
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/clock/clocktest"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/secure/sigma"
 	"thingfabric.dev/go-fabric/transport/message"
 	"thingfabric.dev/go-fabric/transport/mrp"
@@ -70,7 +71,7 @@ func drain(p *pipelinePeer) {
 }
 
 // caseKey is the handshake key of [completeCASE]'s handshake.
-var caseKey = HandshakeKey{InitiatorNodeID: completedCaseInitiator, ExchangeID: completedCaseExchange}
+var caseKey = HandshakeKey{InitiatorNodeID: datatype.NodeID(completedCaseInitiator), ExchangeID: completedCaseExchange}
 
 // recordDeadline returns the deadline armed on key's record, nil for none
 // or no record.
@@ -705,7 +706,7 @@ func TestCASERecordEndsLeaveNoTimer(t *testing.T) {
 		{"the bound on records", func(_ *testing.T, c *completedCase, _ *clocktest.Fake) {
 			var last HandshakeKey
 			for i := range maxCaseHandshakes {
-				last = HandshakeKey{InitiatorNodeID: 0x9000 + uint64(i), ExchangeID: 0x0300}
+				last = HandshakeKey{InitiatorNodeID: datatype.NodeID(0x9000 + uint64(i)), ExchangeID: 0x0300}
 				h := sha256.Sum256([]byte{byte(i), byte(i >> 8)})
 				c.r.b.markSigma1Replied(last, h)
 				c.r.b.sigma1BeganHandshake(last, h, false, nil, false)
@@ -714,7 +715,7 @@ func TestCASERecordEndsLeaveNoTimer(t *testing.T) {
 		}},
 		{"the abort of the fabric's handshakes", func(t *testing.T, c *completedCase, _ *clocktest.Fake) {
 			t.Helper()
-			if n := c.r.b.abortFabricHandshakes(completedCaseFabricIndex); n != 1 {
+			if n := c.r.b.abortFabricHandshakes(datatype.FabricIndex(completedCaseFabricIndex)); n != 1 {
 				t.Fatalf("aborted %d handshakes, want 1", n)
 			}
 		}},

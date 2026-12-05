@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // blockingOnOffServer is an OnOff server on the root endpoint whose
@@ -20,12 +21,14 @@ type blockingOnOffServer struct {
 	finished atomic.Bool
 }
 
-func (*blockingOnOffServer) MatterClusterID() uint32                        { return 0x0006 }
-func (*blockingOnOffServer) MatterRead(uint32) (any, bool)                  { return nil, false }
-func (*blockingOnOffServer) MatterWrite(context.Context, uint32, any) error { return nil }
-func (*blockingOnOffServer) MatterReportable() []uint32                     { return nil }
+func (*blockingOnOffServer) MatterClusterID() datatype.ClusterID         { return 0x0006 }
+func (*blockingOnOffServer) MatterRead(datatype.AttributeID) (any, bool) { return nil, false }
 
-func (s *blockingOnOffServer) MatterInvoke(ctx context.Context, _ uint32, _ any) (any, error) {
+func (*blockingOnOffServer) MatterWrite(context.Context, datatype.AttributeID, any) error { return nil }
+
+func (*blockingOnOffServer) MatterReportable() []datatype.AttributeID { return nil }
+
+func (s *blockingOnOffServer) MatterInvoke(ctx context.Context, _ datatype.CommandID, _ any) (any, error) {
 	close(s.entered)
 	s.block(ctx)
 	s.finished.Store(true)

@@ -19,6 +19,7 @@ import (
 	epmdef "thingfabric.dev/go-fabric/cluster/spec/electricalpowermeasurement"
 	ptdef "thingfabric.dev/go-fabric/cluster/spec/powertopology"
 	"thingfabric.dev/go-fabric/cluster/specserver"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
 )
 
@@ -156,7 +157,7 @@ func (d *demoEnergyTariff) device(opts device.Options) (*device.ElectricalEnergy
 	dev, err := device.NewElectricalEnergyTariff(opts,
 		cp.Declare{
 			Features: cp.FeatureForecasting,
-			Commands: []uint32{cp.CmdGetDetailedPriceRequest, cp.CmdGetDetailedForecastRequest},
+			Commands: []datatype.CommandID{cp.CmdGetDetailedPriceRequest, cp.CmdGetDetailedForecastRequest},
 			Initial:  cp.Patch{Currency: &currency},
 		},
 		egc.Declare{Features: egc.FeatureForecasting, Initial: egc.Patch{LocalGenerationAvailable: &available}},
@@ -359,7 +360,7 @@ type tariffPreset struct {
 }
 
 // tariffAttributes are the eleven attributes a tariff sets.
-var tariffAttributes = []uint32{
+var tariffAttributes = []datatype.AttributeID{
 	ct.AttrTariffUnit, ct.AttrStartDate, ct.AttrDefaultRandomizationOffset, ct.AttrDefaultRandomizationType,
 	ct.AttrTariffInfo, ct.AttrDayEntries, ct.AttrDayPatterns, ct.AttrTariffComponents, ct.AttrTariffPeriods,
 	ct.AttrIndividualDays, ct.AttrCalendarPeriods,
@@ -533,7 +534,7 @@ var meteredQuantitySamples = [2][]commtr.MeteredQuantityStruct{
 }
 
 // meteringAttributes are the four CommodityMetering attributes.
-var meteringAttributes = []uint32{
+var meteringAttributes = []datatype.AttributeID{
 	commtr.AttrMeteredQuantity, commtr.AttrMeteredQuantityTimestamp, commtr.AttrTariffUnit, commtr.AttrMaximumMeteredQuantities,
 }
 
@@ -649,7 +650,7 @@ func (m *demoElectricalMeter) fakeReadingsTrigger(trigger uint64) bool {
 	if code != triggerFakeReadingsStop && code != triggerFakeReadingsLoadStart && code != triggerFakeReadingsGenStart {
 		return false
 	}
-	endpoint := uint16((trigger & fakeReadingsEndpointMask) >> 32) //nolint:gosec // the 16 endpoint bits
+	endpoint := datatype.EndpointNumber((trigger & fakeReadingsEndpointMask) >> 32) //nolint:gosec // the 16 endpoint bits
 	m.mu.Lock()
 	readings := m.readings
 	m.mu.Unlock()
@@ -736,7 +737,7 @@ type fakeLoad struct {
 // endpoint number (device.Device.EndpointNumber; false before the node
 // assembled it).
 type measurementTarget struct {
-	endpoint func() (uint16, bool)
+	endpoint func() (datatype.EndpointNumber, bool)
 	power    *epmdef.Server
 	energy   *eemdef.Server
 }
@@ -775,7 +776,7 @@ func afterFunc(d time.Duration, fn func()) func() {
 }
 
 // at reports whether the readings are endpoint n's.
-func (r *fakeReadings) at(n uint16) bool {
+func (r *fakeReadings) at(n datatype.EndpointNumber) bool {
 	got, ok := r.target.endpoint()
 	return ok && got == n
 }
@@ -936,12 +937,12 @@ func electricalDeclarations() []device.Declaration {
 			Features: epmdef.FeatureAlternatingCurrent,
 			Initial: epmdef.Patch{
 				PowerMode: &mode, NumberOfMeasurementTypes: &types, Accuracy: &power,
-				Null: []uint32{epmdef.AttrActivePower, epmdef.AttrVoltage, epmdef.AttrActiveCurrent, epmdef.AttrFrequency},
+				Null: []datatype.AttributeID{epmdef.AttrActivePower, epmdef.AttrVoltage, epmdef.AttrActiveCurrent, epmdef.AttrFrequency},
 			},
 		},
 		eemdef.Declare{
 			Features: eemdef.FeatureImportedEnergy | eemdef.FeatureCumulativeEnergy,
-			Initial:  eemdef.Patch{Accuracy: &energy, Null: []uint32{eemdef.AttrCumulativeEnergyImported}},
+			Initial:  eemdef.Patch{Accuracy: &energy, Null: []datatype.AttributeID{eemdef.AttrCumulativeEnergyImported}},
 		},
 	}
 }

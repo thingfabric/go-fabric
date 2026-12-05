@@ -20,6 +20,7 @@ import (
 	"thingfabric.dev/go-fabric/controller/camera"
 	"thingfabric.dev/go-fabric/controller/camera/cameratest"
 	"thingfabric.dev/go-fabric/controller/client"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/node"
 	"thingfabric.dev/go-fabric/secure/setup"
@@ -398,7 +399,7 @@ func requestorHolds(c *controller.Controller, id uint16) bool {
 	return false
 }
 
-func sessionListed(n *client.Node, ep, id uint16) bool {
+func sessionListed(n *client.Node, ep datatype.EndpointNumber, id uint16) bool {
 	e := n.Endpoint(ep)
 	if e == nil {
 		return false

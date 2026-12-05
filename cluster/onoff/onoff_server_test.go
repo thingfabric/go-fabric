@@ -15,6 +15,7 @@ import (
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -48,7 +49,7 @@ type fixture struct {
 	sink  *recSink
 }
 
-func newFixture(t *testing.T, features onoff.Feature, initial map[uint32]any) *fixture {
+func newFixture(t *testing.T, features onoff.Feature, initial map[datatype.AttributeID]any) *fixture {
 	t.Helper()
 	f := &fixture{t: t, clock: newFakeClock(), sink: &recSink{}}
 	srv, err := onoff.New(onoff.Config{Features: features, Sink: f.sink, Initial: initial, TimeSource: f.clock})
@@ -59,27 +60,27 @@ func newFixture(t *testing.T, features onoff.Feature, initial map[uint32]any) *f
 	return f
 }
 
-func (f *fixture) invoke(cmd uint32, fields any) error {
+func (f *fixture) invoke(cmd datatype.CommandID, fields any) error {
 	f.t.Helper()
 	_, err := f.srv.MatterInvoke(context.Background(), cmd, fields)
 	return err
 }
 
-func (f *fixture) mustInvoke(cmd uint32, fields any) {
+func (f *fixture) mustInvoke(cmd datatype.CommandID, fields any) {
 	f.t.Helper()
 	if err := f.invoke(cmd, fields); err != nil {
 		f.t.Fatalf("invoke 0x%02X: %v", cmd, err)
 	}
 }
 
-func (f *fixture) mustInvokeCtx(ctx context.Context, cmd uint32, fields any) {
+func (f *fixture) mustInvokeCtx(ctx context.Context, cmd datatype.CommandID, fields any) {
 	f.t.Helper()
 	if _, err := f.srv.MatterInvoke(ctx, cmd, fields); err != nil {
 		f.t.Fatalf("invoke 0x%02X: %v", cmd, err)
 	}
 }
 
-func (f *fixture) read(attr uint32) any {
+func (f *fixture) read(attr datatype.AttributeID) any {
 	f.t.Helper()
 	v, ok := f.srv.MatterRead(attr)
 	if !ok {
@@ -156,7 +157,7 @@ func TestStartUpOnOff(t *testing.T) {
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
-			initial := map[uint32]any{onoff.AttrOnOff: c.initial}
+			initial := map[datatype.AttributeID]any{onoff.AttrOnOff: c.initial}
 			if c.feat&onoff.FeatureLT != 0 {
 				initial[onoff.AttrStartUpOnOff] = c.startUp
 			}
@@ -182,7 +183,7 @@ func TestStartUpOnOff(t *testing.T) {
 func TestCommands(t *testing.T) {
 	t.Parallel()
 	type step struct {
-		cmd    uint32
+		cmd    datatype.CommandID
 		fields any
 	}
 	cases := []struct {
@@ -240,7 +241,7 @@ func TestCommands(t *testing.T) {
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
-			f := newFixture(t, onoff.FeatureLT, map[uint32]any{
+			f := newFixture(t, onoff.FeatureLT, map[datatype.AttributeID]any{
 				onoff.AttrOnOff: c.start.OnOff, onoff.AttrGlobalSceneControl: c.start.GSC,
 				onoff.AttrOnTime: c.start.OnTime, onoff.AttrOffWaitTime: c.start.OffWaitTime,
 			})
@@ -279,7 +280,7 @@ func TestTimedOnCountdown(t *testing.T) {
 // timer stops at 0 (OnOffServer.ts:310-322).
 func TestDelayedOffCountdown(t *testing.T) {
 	t.Parallel()
-	f := newFixture(t, onoff.FeatureLT, map[uint32]any{onoff.AttrOnOff: true, onoff.AttrOffWaitTime: uint16(2)})
+	f := newFixture(t, onoff.FeatureLT, map[datatype.AttributeID]any{onoff.AttrOnOff: true, onoff.AttrOffWaitTime: uint16(2)})
 	f.mustInvoke(onoff.CmdOff, nil)
 	f.clock.Advance(100 * time.Millisecond)
 	f.want(lt{OffWaitTime: 1})
@@ -306,7 +307,7 @@ func TestHeldTimers(t *testing.T) {
 			t.Errorf("OnTime %#x: timed-on timer still runs", v)
 		}
 
-		f = newFixture(t, onoff.FeatureLT, map[uint32]any{onoff.AttrOnOff: true, onoff.AttrOffWaitTime: uint16(30)})
+		f = newFixture(t, onoff.FeatureLT, map[datatype.AttributeID]any{onoff.AttrOnOff: true, onoff.AttrOffWaitTime: uint16(30)})
 		f.mustInvoke(onoff.CmdOff, nil)
 		if err := f.srv.MatterWrite(ctx, onoff.AttrOffWaitTime, v); err != nil {
 			t.Fatal(err)
@@ -326,7 +327,7 @@ func TestHeldTimers(t *testing.T) {
 		t.Errorf("OnTime %d after a write of 5 and one tick, want 4", got)
 	}
 
-	idle := newFixture(t, onoff.FeatureLT, map[uint32]any{onoff.AttrOnOff: true})
+	idle := newFixture(t, onoff.FeatureLT, map[datatype.AttributeID]any{onoff.AttrOnOff: true})
 	if err := idle.srv.MatterWrite(ctx, onoff.AttrOnTime, uint64(50)); err != nil {
 		t.Fatal(err)
 	}
@@ -341,7 +342,7 @@ func TestHeldTimers(t *testing.T) {
 // TestSinkRefusal: a refused change answers FAILURE and stores nothing.
 func TestSinkRefusal(t *testing.T) {
 	t.Parallel()
-	f := newFixture(t, onoff.FeatureLT, map[uint32]any{onoff.AttrOffWaitTime: uint16(30)})
+	f := newFixture(t, onoff.FeatureLT, map[datatype.AttributeID]any{onoff.AttrOffWaitTime: uint16(30)})
 	f.sink.refuse = true
 	err := f.invoke(onoff.CmdOnWithTimedOff, timedOff(0, 0, 0))
 	if err != nil {
@@ -384,8 +385,8 @@ func TestSinkRefusesTimedOff(t *testing.T) {
 // without LT the three LT commands (OnOffServer.ts:26, conformance).
 func TestFeatureGatedCommands(t *testing.T) {
 	t.Parallel()
-	off := newFixture(t, onoff.FeatureOFFONLY, map[uint32]any{onoff.AttrOnOff: true})
-	for _, cmd := range []uint32{onoff.CmdOn, onoff.CmdToggle, onoff.CmdOnWithTimedOff} {
+	off := newFixture(t, onoff.FeatureOFFONLY, map[datatype.AttributeID]any{onoff.AttrOnOff: true})
+	for _, cmd := range []datatype.CommandID{onoff.CmdOn, onoff.CmdToggle, onoff.CmdOnWithTimedOff} {
 		if err := off.invoke(cmd, nil); statusOf(err) != im.StatusUnsupportedCommand {
 			t.Errorf("OFFONLY command 0x%02X: %v", cmd, err)
 		}
@@ -396,7 +397,7 @@ func TestFeatureGatedCommands(t *testing.T) {
 	}
 
 	plain := newFixture(t, 0, nil)
-	for _, cmd := range []uint32{onoff.CmdOffWithEffect, onoff.CmdOnWithRecallGlobalScene, onoff.CmdOnWithTimedOff} {
+	for _, cmd := range []datatype.CommandID{onoff.CmdOffWithEffect, onoff.CmdOnWithRecallGlobalScene, onoff.CmdOnWithTimedOff} {
 		if err := plain.invoke(cmd, nil); statusOf(err) != im.StatusUnsupportedCommand {
 			t.Errorf("non-LT command 0x%02X: %v", cmd, err)
 		}
@@ -437,8 +438,8 @@ func TestQuiesce(t *testing.T) {
 // without timer logic.
 func TestHostSet(t *testing.T) {
 	t.Parallel()
-	f := newFixture(t, onoff.FeatureLT, map[uint32]any{onoff.AttrOffWaitTime: uint16(30)})
-	var changed []uint32
+	f := newFixture(t, onoff.FeatureLT, map[datatype.AttributeID]any{onoff.AttrOffWaitTime: uint16(30)})
+	var changed []datatype.AttributeID
 	f.srv.OnAttributeChange(func(change contract.Change) { ids := change.Attributes; changed = append(changed, ids...) })
 	f.srv.Set(true)
 	if !f.srv.OnOff() || len(f.sink.calls) != 0 {
@@ -453,10 +454,10 @@ func TestHostSet(t *testing.T) {
 // TestInitialRejected: an initial value outside the model is refused.
 func TestInitialRejected(t *testing.T) {
 	t.Parallel()
-	if _, err := onoff.New(onoff.Config{Features: onoff.FeatureLT, Initial: map[uint32]any{onoff.AttrStartUpOnOff: uint8(7)}}); !errors.Is(err, onoff.ErrInvalidConfig) {
+	if _, err := onoff.New(onoff.Config{Features: onoff.FeatureLT, Initial: map[datatype.AttributeID]any{onoff.AttrStartUpOnOff: uint8(7)}}); !errors.Is(err, onoff.ErrInvalidConfig) {
 		t.Errorf("StartUpOnOff 7 accepted: %v", err)
 	}
-	if _, err := onoff.New(onoff.Config{Initial: map[uint32]any{onoff.AttrOnTime: uint16(1)}}); !errors.Is(err, onoff.ErrInvalidConfig) {
+	if _, err := onoff.New(onoff.Config{Initial: map[datatype.AttributeID]any{onoff.AttrOnTime: uint16(1)}}); !errors.Is(err, onoff.ErrInvalidConfig) {
 		t.Errorf("OnTime without LT accepted: %v", err)
 	}
 }

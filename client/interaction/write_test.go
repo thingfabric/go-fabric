@@ -14,6 +14,7 @@ import (
 	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/tlv"
@@ -42,7 +43,7 @@ func nodeReader(_ im.ConcreteAttributePath, el tlv.Element, dec *tlv.Decoder) (i
 	return im.AttributeValue{Value: spec.Node{El: el}}, nil
 }
 
-func attrPath(endpoint uint16, cluster, attribute uint32) im.ConcreteAttributePath {
+func attrPath(endpoint datatype.EndpointNumber, cluster datatype.ClusterID, attribute datatype.AttributeID) im.ConcreteAttributePath {
 	return im.ConcreteAttributePath{Endpoint: endpoint, Cluster: cluster, Attribute: attribute, HasEndpoint: true, HasCluster: true, HasAttribute: true}
 }
 
@@ -68,7 +69,7 @@ func TestWrite(t *testing.T) {
 	t.Parallel()
 	s := newScripted(t)
 	c := interaction.New(s.mgr, s.session, nil)
-	version := uint32(9)
+	version := datatype.DataVersion(9)
 	label := attrPath(0, 0x0028, 0x0005)
 	done := writeAsync(c, []interaction.WriteRequest{
 		{Path: label, Value: interaction.Raw(spec.Node{El: tlv.Element{Type: tlv.TypeUTF8Str1, String: "x"}}), DataVersion: &version},
@@ -205,7 +206,7 @@ func TestWriteMalformed(t *testing.T) {
 	t.Parallel()
 	s := newScripted(t)
 	c := interaction.New(s.mgr, s.session, nil)
-	v := uint32(1)
+	v := datatype.DataVersion(1)
 	value := interaction.Raw(spec.Node{El: tlv.Element{Type: tlv.TypeBoolTrue, Bool: true}})
 	for name, writes := range map[string][]interaction.WriteRequest{
 		"none":                  nil,
@@ -293,7 +294,7 @@ func TestWriteChunksForTheExchangeSession(t *testing.T) {
 	writes := make([]interaction.WriteRequest, 0, 40)
 	for i := range 40 {
 		writes = append(writes, interaction.WriteRequest{
-			Path:  attrPath(1, 0xFFF1FC00, uint32(i)),
+			Path:  attrPath(1, 0xFFF1FC00, datatype.AttributeID(i)),
 			Value: interaction.Raw(spec.Node{El: tlv.Element{Type: tlv.TypeOctetStr1, Octets: bytes.Repeat([]byte{0xAB}, 64)}}),
 		})
 	}

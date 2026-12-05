@@ -17,6 +17,7 @@ import (
 	gocontroller "thingfabric.dev/go-fabric/controller"
 	"thingfabric.dev/go-fabric/controller/attestation"
 	"thingfabric.dev/go-fabric/controller/client"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/secure/setup"
 )
 
@@ -828,7 +829,7 @@ func caseDD315() goCertCase {
 			return "", parts, err
 		}
 		// twentyOneDigitCode (:32-39): the codec's own 21-digit form.
-		code, err := setup.ManualCodeLong(th.dut.info.discriminator, th.dut.info.passcode, uint16(*parts.vendorID), uint16(*parts.productID)) //nolint:gosec // 16-bit ids read off the QR code
+		code, err := setup.ManualCodeLong(th.dut.info.discriminator, th.dut.info.passcode, datatype.VendorID(*parts.vendorID), uint16(*parts.productID)) //nolint:gosec // 16-bit ids read off the QR code
 		return code, parts, err
 	}
 	return goCertCase{

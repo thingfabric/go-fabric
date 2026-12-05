@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/core"
+	"thingfabric.dev/go-fabric/datatype"
 	mstore "thingfabric.dev/go-fabric/store"
 )
 
@@ -33,7 +34,7 @@ func TestFailedAddNOCAcksOnlyItsOwnOwedEvent(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	oc.SetFailSafe(func() (uint8, bool) { return 0, true })
+	oc.SetFailSafe(func() (datatype.FabricIndex, bool) { return 0, true })
 	rootPriv, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	if err != nil {
 		t.Fatal(err)

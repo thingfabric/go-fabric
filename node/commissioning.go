@@ -15,6 +15,7 @@ import (
 	"thingfabric.dev/go-fabric/bridge"
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/cluster/wire"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/bridgeseam"
 	"thingfabric.dev/go-fabric/internal/facadeseam"
 	"thingfabric.dev/go-fabric/secure/operational"
@@ -114,7 +115,7 @@ func wireCommissioningWindow(ctx context.Context, h *commissioningHost, st store
 	admin := h.root.AdministratorCommissioning
 	admin.SetController(window)
 	admin.SetIsFailSafeArmed(h.root.GeneralCommissioning.FailSafeArmed)
-	admin.SetVendorIDResolver(func(ctx context.Context, fabricIndex uint8) uint16 {
+	admin.SetVendorIDResolver(func(ctx context.Context, fabricIndex datatype.FabricIndex) datatype.VendorID {
 		rec, err := st.GetFabric(ctx, fabricIndex)
 		if err != nil {
 			return 0
@@ -657,7 +658,7 @@ var ErrInvalidWindowCredentials = errors.New("node: invalid window credentials")
 // configured commissioning secret.
 func (c *WindowCredentials) validate() error {
 	var errs []error
-	if err := checkDiscriminator(c.Discriminator); err != nil {
+	if err := checkDiscriminator(datatype.VendorID(c.Discriminator)); err != nil {
 		errs = append(errs, err)
 	}
 	if !validSetupPIN(c.Passcode) {

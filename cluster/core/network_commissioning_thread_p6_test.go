@@ -11,6 +11,7 @@ import (
 	"time"
 
 	netcommdef "thingfabric.dev/go-fabric/cluster/spec/networkcommissioning"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -53,7 +54,7 @@ func TestThreadConnectOutlivesFailSafe(t *testing.T) {
 	armed := true
 	var crumbs []uint64
 	n, err := NewThreadNetworkCommissioning(context.Background(), ThreadNetworkCommissioningConfig{
-		BorderRouter: br, FailSafe: func() (uint8, bool) { return 0, armed },
+		BorderRouter: br, FailSafe: func() (datatype.FabricIndex, bool) { return 0, armed },
 		SetBreadcrumb: func(v uint64) { crumbs = append(crumbs, v) },
 	})
 	if err != nil {
@@ -113,7 +114,7 @@ func TestThreadBreadcrumbListenerMayReadTheServer(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		sim := &simBorderRouter{}
 		n, err := NewThreadNetworkCommissioning(context.Background(), ThreadNetworkCommissioningConfig{
-			BorderRouter: sim, FailSafe: func() (uint8, bool) { return 0, true },
+			BorderRouter: sim, FailSafe: func() (datatype.FabricIndex, bool) { return 0, true },
 		})
 		if err != nil {
 			t.Fatal(err)
@@ -139,7 +140,7 @@ func TestThreadSecondConnectIsBusy(t *testing.T) {
 	sim := &simBorderRouter{}
 	br := &gatedBorderRouter{simBorderRouter: sim, hold: threadDataset, entered: make(chan struct{}), release: make(chan struct{})}
 	n, err := NewThreadNetworkCommissioning(context.Background(), ThreadNetworkCommissioningConfig{
-		BorderRouter: br, FailSafe: func() (uint8, bool) { return 0, true },
+		BorderRouter: br, FailSafe: func() (datatype.FabricIndex, bool) { return 0, true },
 	})
 	if err != nil {
 		t.Fatal(err)

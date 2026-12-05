@@ -58,6 +58,7 @@ import (
 	"thingfabric.dev/go-fabric/controller/ca"
 	"thingfabric.dev/go-fabric/controller/client"
 	"thingfabric.dev/go-fabric/controller/commissioner"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/fabrictestseam"
@@ -232,7 +233,7 @@ func (p *ocuPair) peer() *peer.Peer {
 }
 
 // fabricIndex is the device's index of the fabric (deviceFabric).
-func (p *ocuPair) fabricIndex() uint8 {
+func (p *ocuPair) fabricIndex() datatype.FabricIndex {
 	p.t.Helper()
 	fs, err := p.dev().FabricInfos(ocuCtx(p.t))
 	if err != nil || len(fs) != 1 {
@@ -312,7 +313,7 @@ type fault struct {
 
 // intercept is interceptCommand (:315-355): the number of attempts to
 // send the command.
-func (p *ocuPair) intercept(cluster, command uint32, f fault) *atomic.Int32 {
+func (p *ocuPair) intercept(cluster datatype.ClusterID, command datatype.CommandID, f fault) *atomic.Int32 {
 	sent := new(atomic.Int32)
 	p.patch(func(s commissioner.NOCUpdateSeam) commissioner.NOCUpdateSeam {
 		next := s.Invoke
@@ -340,7 +341,7 @@ func (p *ocuPair) intercept(cluster, command uint32, f fault) *atomic.Int32 {
 
 // answer replaces the device's handling of a command: fn returns the
 // answer the controller sees; next delivers the command to the device.
-func (p *ocuPair) answer(cluster, command uint32, fn func(fields spec.Encodable, next func(spec.Encodable) (interaction.Result, error)) (interaction.Result, error)) {
+func (p *ocuPair) answer(cluster datatype.ClusterID, command datatype.CommandID, fn func(fields spec.Encodable, next func(spec.Encodable) (interaction.Result, error)) (interaction.Result, error)) {
 	p.patch(func(s commissioner.NOCUpdateSeam) commissioner.NOCUpdateSeam {
 		inner := s.Invoke
 		s.Invoke = func(ctx context.Context, ia *interaction.Interaction, path im.ConcreteCommandPath, fields spec.Encodable, opts interaction.InvokeOptions) (interaction.Result, error) {
@@ -378,7 +379,7 @@ func (p *ocuPair) refuseDisarm() {
 // missingResponse is reportMissingResponse (:375-412): the first matching
 // command's answer lacks its entry; delivered says whether the device
 // executed it.
-func (p *ocuPair) missingResponse(cluster, command uint32, delivered bool) {
+func (p *ocuPair) missingResponse(cluster datatype.ClusterID, command datatype.CommandID, delivered bool) {
 	var faulted atomic.Bool
 	p.answer(cluster, command, func(f spec.Encodable, next func(spec.Encodable) (interaction.Result, error)) (interaction.Result, error) {
 		if faulted.Swap(true) {
@@ -861,7 +862,7 @@ func TestOperationalCertificateUpdate(t *testing.T) {
 
 	// § 11.18.6.9: UpdateNOC answers OK with the index of the updated
 	// fabric, which the update never changes.
-	answerUpdateNOCFor := func(p *ocuPair, index uint8, sent func(noc []byte)) {
+	answerUpdateNOCFor := func(p *ocuPair, index datatype.FabricIndex, sent func(noc []byte)) {
 		p.answer(opcreds.ClusterID, opcreds.CmdUpdateNoc, func(f spec.Encodable, next func(spec.Encodable) (interaction.Result, error)) (interaction.Result, error) {
 			if req, ok := f.(opcreds.UpdateNocRequest); ok && sent != nil {
 				sent(req.NocValue)
@@ -1053,7 +1054,7 @@ func TestOperationalCertificateUpdate(t *testing.T) {
 		p.expectForgedRefused(forged(noc))
 	})
 
-	ownNOC := func(p *ocuPair, fabricID, nodeID uint64, cats []uint32) []byte {
+	ownNOC := func(p *ocuPair, fabricID datatype.FabricID, nodeID datatype.NodeID, cats []uint32) []byte {
 		noc, err := p.pair.Controller.CA().GenerateNOC(p.devicePublicKey(), fabricID, nodeID, cats)
 		if err != nil {
 			t.Fatal(err)

@@ -15,6 +15,7 @@ import (
 	hepa "thingfabric.dev/go-fabric/cluster/spec/hepafiltermonitoring"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // gateSink holds every write until its gate opens, after telling entered.
@@ -23,7 +24,7 @@ type gateSink struct {
 	gate    map[uint64]chan struct{}
 }
 
-func (k *gateSink) MatterWriteAttribute(_ context.Context, _ uint32, v any) error {
+func (k *gateSink) MatterWriteAttribute(_ context.Context, _ datatype.AttributeID, v any) error {
 	n, _ := v.(uint32)
 	k.entered <- uint64(n)
 	<-k.gate[uint64(n)]
@@ -82,7 +83,7 @@ type nestingSink struct {
 	nested bool
 }
 
-func (k *nestingSink) MatterWriteAttribute(ctx context.Context, _ uint32, _ any) error {
+func (k *nestingSink) MatterWriteAttribute(ctx context.Context, _ datatype.AttributeID, _ any) error {
 	if k.nested {
 		return nil
 	}
@@ -104,7 +105,7 @@ func TestNestedWriteJoinsTheOpenCommit(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !slices.Equal(got, []uint32{hepa.AttrLastChangedTime}) {
+	if !slices.Equal(got, []datatype.AttributeID{hepa.AttrLastChangedTime}) {
 		t.Errorf("the write named %v, want LastChangedTime", got)
 	}
 	if d := srv.MatterDataVersion() - v0; d != 1 {
@@ -150,10 +151,10 @@ func TestConcurrentWritesAndSets(t *testing.T) {
 
 // funcSink runs fn for every write that reaches the Sink.
 type funcSink struct {
-	fn func(ctx context.Context, attrID uint32, v any) error
+	fn func(ctx context.Context, attrID datatype.AttributeID, v any) error
 }
 
-func (k *funcSink) MatterWriteAttribute(ctx context.Context, attrID uint32, v any) error {
+func (k *funcSink) MatterWriteAttribute(ctx context.Context, attrID datatype.AttributeID, v any) error {
 	return k.fn(ctx, attrID, v)
 }
 
@@ -209,7 +210,7 @@ func TestCrossServerWritesJoin(t *testing.T) {
 	ka, kb := &funcSink{}, &funcSink{}
 	a, b := hepaServer(t, specserver.Config{Sink: ka}), hepaServer(t, specserver.Config{Sink: kb})
 	var aNested, bNested bool
-	ka.fn = func(ctx context.Context, _ uint32, _ any) error {
+	ka.fn = func(ctx context.Context, _ datatype.AttributeID, _ any) error {
 		if aNested {
 			return nil
 		}
@@ -217,7 +218,7 @@ func TestCrossServerWritesJoin(t *testing.T) {
 		_, err := b.MatterWriteCommit(ctx, hepa.AttrLastChangedTime, uint64(500))
 		return err
 	}
-	kb.fn = func(ctx context.Context, _ uint32, _ any) error {
+	kb.fn = func(ctx context.Context, _ datatype.AttributeID, _ any) error {
 		if bNested {
 			return nil
 		}
@@ -246,8 +247,8 @@ func TestCrossServerWritesDoNotDeadlock(t *testing.T) {
 	a, b := hepaServer(t, specserver.Config{Sink: ka}), hepaServer(t, specserver.Config{Sink: kb})
 	var started sync.WaitGroup
 	started.Add(2)
-	cross := func(other *specserver.Server, first *sync.Once) func(context.Context, uint32, any) error {
-		return func(ctx context.Context, _ uint32, v any) error {
+	cross := func(other *specserver.Server, first *sync.Once) func(context.Context, datatype.AttributeID, any) error {
+		return func(ctx context.Context, _ datatype.AttributeID, v any) error {
 			if n, _ := v.(uint32); n != 1000 {
 				return nil
 			}
@@ -290,7 +291,7 @@ func TestWindowWaitRules(t *testing.T) {
 		var mu sync.Mutex
 		var kept context.Context
 		heard := map[uint32]int{}
-		k := &funcSink{fn: func(ctx context.Context, _ uint32, v any) error {
+		k := &funcSink{fn: func(ctx context.Context, _ datatype.AttributeID, v any) error {
 			n, _ := v.(uint32)
 			mu.Lock()
 			heard[n]++
@@ -360,7 +361,7 @@ func TestSecondWriteOfTheSameValueAnnouncesNothing(t *testing.T) {
 		gate := make(chan struct{})
 		var mu sync.Mutex
 		calls := 0
-		k := &funcSink{fn: func(context.Context, uint32, any) error {
+		k := &funcSink{fn: func(context.Context, datatype.AttributeID, any) error {
 			mu.Lock()
 			calls++
 			n := calls
@@ -378,7 +379,7 @@ func TestSecondWriteOfTheSameValueAnnouncesNothing(t *testing.T) {
 			first <- err
 		}()
 		synctest.Wait()
-		var second []uint32
+		var second []datatype.AttributeID
 		secondDone := make(chan error, 1)
 		go func() {
 			var err error

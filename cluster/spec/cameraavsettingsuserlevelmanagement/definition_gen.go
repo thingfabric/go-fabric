@@ -15,39 +15,40 @@ package cameraavsettingsuserlevelmanagement
 
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
 // Cluster identity.
 const (
-	ClusterID uint32 = 0x0552
-	Name             = "CameraAvSettingsUserLevelManagement"
-	Revision  uint16 = 1
+	ClusterID datatype.ClusterID = 0x0552
+	Name                         = "CameraAvSettingsUserLevelManagement"
+	Revision  uint16             = 1
 )
 
 // Attribute ids.
 const (
-	AttrMptzPosition  uint32 = 0x0000 // MPTZStruct, MPAN | MTILT | MZOOM, R V, N
-	AttrMaxPresets    uint32 = 0x0001 // uint8, MPRESETS, R V, F
-	AttrMptzPresets   uint32 = 0x0002 // list[MPTZPresetStruct], MPRESETS, R V, N
-	AttrDptzStreams   uint32 = 0x0003 // list[DPTZStruct], DPTZ, R V, N
-	AttrZoomMax       uint32 = 0x0004 // uint8, MZOOM, R V
-	AttrTiltMin       uint32 = 0x0005 // int16, MTILT, R V
-	AttrTiltMax       uint32 = 0x0006 // int16, MTILT, R V
-	AttrPanMin        uint32 = 0x0007 // int16, MPAN, R V
-	AttrPanMax        uint32 = 0x0008 // int16, MPAN, R V
-	AttrMovementState uint32 = 0x0009 // PhysicalMovementEnum, MPAN | MTILT | MZOOM, R V
+	AttrMptzPosition  datatype.AttributeID = 0x0000 // MPTZStruct, MPAN | MTILT | MZOOM, R V, N
+	AttrMaxPresets    datatype.AttributeID = 0x0001 // uint8, MPRESETS, R V, F
+	AttrMptzPresets   datatype.AttributeID = 0x0002 // list[MPTZPresetStruct], MPRESETS, R V, N
+	AttrDptzStreams   datatype.AttributeID = 0x0003 // list[DPTZStruct], DPTZ, R V, N
+	AttrZoomMax       datatype.AttributeID = 0x0004 // uint8, MZOOM, R V
+	AttrTiltMin       datatype.AttributeID = 0x0005 // int16, MTILT, R V
+	AttrTiltMax       datatype.AttributeID = 0x0006 // int16, MTILT, R V
+	AttrPanMin        datatype.AttributeID = 0x0007 // int16, MPAN, R V
+	AttrPanMax        datatype.AttributeID = 0x0008 // int16, MPAN, R V
+	AttrMovementState datatype.AttributeID = 0x0009 // PhysicalMovementEnum, MPAN | MTILT | MZOOM, R V
 )
 
 // Command ids.
 const (
-	CmdMptzSetPosition  uint32 = 0x00 // request → status, MPAN | MTILT | MZOOM
-	CmdMptzRelativeMove uint32 = 0x01 // request → status, MPAN | MTILT | MZOOM
-	CmdMptzMoveToPreset uint32 = 0x02 // request → status, MPRESETS
-	CmdMptzSavePreset   uint32 = 0x03 // request → status, MPRESETS
-	CmdMptzRemovePreset uint32 = 0x04 // request → status, MPRESETS
-	CmdDptzSetViewport  uint32 = 0x05 // request → status, DPTZ
-	CmdDptzRelativeMove uint32 = 0x06 // request → status, [DPTZ]
+	CmdMptzSetPosition  datatype.CommandID = 0x00 // request → status, MPAN | MTILT | MZOOM
+	CmdMptzRelativeMove datatype.CommandID = 0x01 // request → status, MPAN | MTILT | MZOOM
+	CmdMptzMoveToPreset datatype.CommandID = 0x02 // request → status, MPRESETS
+	CmdMptzSavePreset   datatype.CommandID = 0x03 // request → status, MPRESETS
+	CmdMptzRemovePreset datatype.CommandID = 0x04 // request → status, MPRESETS
+	CmdDptzSetViewport  datatype.CommandID = 0x05 // request → status, DPTZ
+	CmdDptzRelativeMove datatype.CommandID = 0x06 // request → status, [DPTZ]
 )
 
 // Feature is a CameraAvSettingsUserLevelManagement FeatureMap bit.

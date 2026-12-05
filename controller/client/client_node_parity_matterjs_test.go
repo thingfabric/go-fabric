@@ -50,6 +50,7 @@ import (
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
 	"thingfabric.dev/go-fabric/controller/client"
 	"thingfabric.dev/go-fabric/controller/commissioner"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/im"
@@ -180,7 +181,7 @@ func canonical(n spec.Node) string {
 }
 
 // lightPath is a path on the client pair's light.
-func (cp *clientPair) lightPath(cluster, attr uint32) im.ConcreteAttributePath {
+func (cp *clientPair) lightPath(cluster datatype.ClusterID, attr datatype.AttributeID) im.ConcreteAttributePath {
 	return attributePath(cp.lightEP, cluster, attr)
 }
 
@@ -591,7 +592,7 @@ func TestClientNodeParity(t *testing.T) {
 		cp := newClientPair(t, clientPairOptions{
 			configure: func(c *node.Config) { c.BasicInformation.SoftwareVersion = 12 },
 			controller: fabrictest.ControllerOptions{Registry: func(rc *client.RegistryConfig) {
-				rc.Node.Hooks.Event = func(_ uint16, cluster, event uint32, _ interaction.EventData, v any) {
+				rc.Node.Hooks.Event = func(_ datatype.EndpointNumber, cluster datatype.ClusterID, event datatype.EventID, _ interaction.EventData, v any) {
 					if cluster == basicinfo.ClusterID && event == basicinfo.EventStartUp {
 						mu.Lock()
 						startUp = append(startUp, v)

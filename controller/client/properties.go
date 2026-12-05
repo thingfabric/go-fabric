@@ -20,6 +20,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec/powersource"
 	"thingfabric.dev/go-fabric/cluster/spec/threadnetworkdiagnostics"
 	"thingfabric.dev/go-fabric/cluster/spec/wifinetworkdiagnostics"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -31,7 +32,7 @@ import (
 type Properties struct {
 	SupportsThread, SupportsWifi, SupportsEthernet bool
 	// RootEndpointServerList is the root endpoint's ServerList.
-	RootEndpointServerList []uint32
+	RootEndpointServerList []datatype.ClusterID
 	MainsPowered           bool
 	BatteryPowered         bool
 	// IntermittentlyConnected: the root serves IcdManagement.
@@ -44,7 +45,7 @@ type Properties struct {
 	// SpecificationVersion is BasicInformation's SpecificationVersion.
 	SpecificationVersion *uint32
 	// DeviceTypes are the device types of every endpoint, in id order.
-	DeviceTypes                              []uint32
+	DeviceTypes                              []datatype.DeviceTypeID
 	ThreadActive, WifiActive, EthernetActive *bool
 	ThreadPan                                *uint64
 	ThreadChannel                            *uint16
@@ -79,8 +80,8 @@ const (
 	wifiDiagnostics              = wifinetworkdiagnostics.ClusterID
 	wifiAttrBssid                = wifinetworkdiagnostics.AttrBssid
 
-	aggregatorDeviceType    uint32 = 0x000E
-	genericSwitchDeviceType uint32 = 0x000F
+	aggregatorDeviceType    datatype.DeviceTypeID = 0x000E
+	genericSwitchDeviceType datatype.DeviceTypeID = 0x000F
 )
 
 // computeProperties is NodePhysicalProperties (NodePhysicalProperties.ts:30-59).
@@ -90,7 +91,7 @@ func (s *structure) computeProperties() Properties {
 	var p Properties
 	if d := readyCluster(root, descriptor.ClusterID); d != nil {
 		if v, ok := d.cache.values[descriptor.AttrServerList]; ok {
-			p.RootEndpointServerList = idListInOrder(v)
+			p.RootEndpointServerList = idListInOrder[datatype.ClusterID](v)
 		}
 	}
 	icd := readyCluster(root, icdmanagement.ClusterID)
@@ -122,7 +123,7 @@ func (s *structure) computeProperties() Properties {
 			p.SpecificationVersion = &sv
 		}
 	}
-	types := map[uint32]bool{}
+	types := map[datatype.DeviceTypeID]bool{}
 	s.inspectEndpoint(root, &p, types, false)
 	p.DeviceTypes = slices.Sorted(maps.Keys(types))
 	if !p.SupportsWifi && !p.SupportsThread && !p.SupportsEthernet {
@@ -134,7 +135,7 @@ func (s *structure) computeProperties() Properties {
 // inspectEndpoint is NodePhysicalProperties.ts:108-194: the device types of
 // every endpoint; the network, power and Thread properties of the endpoints
 // not behind an aggregator.
-func (s *structure) inspectEndpoint(ep *Endpoint, p *Properties, types map[uint32]bool, behindAggregator bool) {
+func (s *structure) inspectEndpoint(ep *Endpoint, p *Properties, types map[datatype.DeviceTypeID]bool, behindAggregator bool) {
 	if d := readyCluster(ep, descriptor.ClusterID); d != nil {
 		if v, ok := d.cache.values[descriptor.AttrDeviceTypeList]; ok && isList(v) {
 			for _, dt := range deviceTypeEntries(v) {
@@ -263,7 +264,7 @@ func inferNetworkMediumFromDiagnostics(root *Endpoint, p *Properties) {
 
 // readyCluster is the endpoint's cluster when it has a shape — the
 // behaviour maybeStateOf finds.
-func readyCluster(ep *Endpoint, id uint32) *Cluster {
+func readyCluster(ep *Endpoint, id datatype.ClusterID) *Cluster {
 	if c := ep.clusters[id]; c != nil && c.injected != nil {
 		return c
 	}
@@ -271,14 +272,14 @@ func readyCluster(ep *Endpoint, id uint32) *Cluster {
 }
 
 // present: the value is there and not null (:101-103).
-func present(c *Cluster, attr uint32) bool {
+func present(c *Cluster, attr datatype.AttributeID) bool {
 	v, ok := c.cache.values[attr]
 	return ok && v.El.Type != tlv.TypeNull
 }
 
 // uintOf is an unsigned value of the cluster; null and other types are
 // absent.
-func uintOf(c *Cluster, attr uint32) (uint64, bool) {
+func uintOf(c *Cluster, attr datatype.AttributeID) (uint64, bool) {
 	v, ok := c.cache.values[attr]
 	if !ok || !isUint(v) {
 		return 0, false
@@ -291,7 +292,7 @@ func uintOf(c *Cluster, attr uint32) (uint64, bool) {
 // into a time.Duration, and a peer's value wider than the attribute's type
 // would overflow it — a negative idle window, a subscription ceiling of 0
 // (review II, R2-P6-bound-2352).
-func uintWithin(c *Cluster, attr uint32, limit uint64) (uint64, bool) {
+func uintWithin(c *Cluster, attr datatype.AttributeID, limit uint64) (uint64, bool) {
 	v, ok := uintOf(c, attr)
 	if !ok || v > limit {
 		return 0, false
@@ -300,11 +301,11 @@ func uintWithin(c *Cluster, attr uint32, limit uint64) (uint64, bool) {
 }
 
 // idListInOrder is a list's numeric entries in list order.
-func idListInOrder(n spec.Node) []uint32 {
-	var out []uint32
+func idListInOrder[T ~uint32](n spec.Node) []T {
+	var out []T
 	for _, e := range n.Children {
 		if isUint(e) && e.El.Uint <= math.MaxUint32 {
-			out = append(out, uint32(e.El.Uint))
+			out = append(out, T(e.El.Uint))
 		}
 	}
 	return out

@@ -13,6 +13,7 @@ import (
 
 	"thingfabric.dev/go-fabric/client/discovery"
 	"thingfabric.dev/go-fabric/controller/client"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/secure/setup"
 )
 
@@ -33,7 +34,8 @@ type PairingCode struct {
 	Version uint8
 	// VendorID and ProductID are the code's vendor and product; 0 is
 	// unspecified, as an 11-digit manual code always is.
-	VendorID, ProductID uint16
+	VendorID  datatype.VendorID
+	ProductID uint16
 	// Flow is the QR payload's commissioning flow: 0 Standard, 1 User
 	// Action Required, 2 Custom; 0 for a manual code, which carries none.
 	Flow uint8

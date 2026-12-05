@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/clock/clocktest"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/icd"
 	"thingfabric.dev/go-fabric/icd/checkin"
 )
@@ -25,7 +26,7 @@ import (
 func TestSecureChannelCheckInRoutingParity(t *testing.T) {
 	t.Parallel()
 	key := []byte{0xd9, 0x0e, 0x13, 0x18, 0x0d, 0x00, 0xba, 0xad, 0xd2, 0x0c, 0xf5, 0xed, 0x49, 0x13, 0xd3, 0xff}
-	registry := func(tables map[uint8]*icd.PeerTable) *Registry {
+	registry := func(tables map[datatype.FabricIndex]*icd.PeerTable) *Registry {
 		return &Registry{log: slog.New(slog.DiscardHandler), icdTables: tables}
 	}
 	t.Run("SecureChannelProtocol — ICD Check-In routing", func(t *testing.T) {
@@ -39,7 +40,7 @@ func TestSecureChannelCheckInRoutingParity(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if !registry(map[uint8]*icd.PeerTable{1: table}).receiveCheckIn(payload) {
+			if !registry(map[datatype.FabricIndex]*icd.PeerTable{1: table}).receiveCheckIn(payload) {
 				t.Fatal("not routed")
 			}
 			if want := []icd.ReceivedCheckIn{{PeerNodeID: 11, Counter: 12, ActiveModeThreshold: 5000}}; !reflect.DeepEqual(received, want) {
@@ -53,7 +54,7 @@ func TestSecureChannelCheckInRoutingParity(t *testing.T) {
 				t.Fatal(err)
 			}
 			// A fabric whose ICD state was never touched.
-			r := registry(map[uint8]*icd.PeerTable{1: icd.NewPeerTable(clocktest.New(time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)), nil)})
+			r := registry(map[datatype.FabricIndex]*icd.PeerTable{1: icd.NewPeerTable(clocktest.New(time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)), nil)})
 			if r.receiveCheckIn(payload) {
 				t.Fatal("routed")
 			}

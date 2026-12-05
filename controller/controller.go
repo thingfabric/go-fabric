@@ -58,6 +58,7 @@ import (
 	"thingfabric.dev/go-fabric/controller/client/sqlstore"
 	"thingfabric.dev/go-fabric/controller/commissioner"
 	"thingfabric.dev/go-fabric/controller/softwareupdate"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/dcl"
 	"thingfabric.dev/go-fabric/diag"
 	"thingfabric.dev/go-fabric/diagevent"
@@ -87,7 +88,7 @@ var errClosed = fmt.Errorf("%w: the controller is closed", ErrConfiguration)
 
 // DefaultVendorID is the vendor ID of our fabric when [Config] sets none:
 // 0xFFF1, one of the test vendor IDs (0xFFF1–0xFFF4).
-const DefaultVendorID uint16 = 0xFFF1
+const DefaultVendorID datatype.VendorID = 0xFFF1
 
 // DefaultPairTimeout bounds the search of [Controller.Pair] for the
 // device when its context has no deadline: a code no device answers
@@ -130,7 +131,7 @@ type Config struct {
 	Listen string
 	// VendorID is our fabric's vendor ID on its first run; 0 is
 	// [DefaultVendorID]. A loaded fabric keeps its own.
-	VendorID uint16
+	VendorID datatype.VendorID
 	// Label is our fabric's label on its first run.
 	Label string
 	// Logger receives the stack's logs; nil is slog.Default().
@@ -505,7 +506,7 @@ func New(ctx context.Context, cfg Config) (_ *Controller, err error) {
 	if err != nil {
 		return nil, err
 	}
-	fcfg := commissioner.FabricConfig{VendorID: vendor, Label: cfg.Label, Store: keep, FabricID: max(random(), 1), RootNodeID: random()%0xFFFF_FFEF_FFFF_FFFF + 1}
+	fcfg := commissioner.FabricConfig{VendorID: vendor, Label: cfg.Label, Store: keep, FabricID: datatype.FabricID(max(random(), 1)), RootNodeID: datatype.NodeID(random()%0xFFFF_FFEF_FFFF_FFFF + 1)}
 	if _, found, err := keep.LoadFabric(); err != nil { //nolint:contextcheck // the settings store's Load takes no context
 		return nil, err
 	} else if found {

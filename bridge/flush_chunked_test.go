@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/clock/clocktest"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/secure/channel"
@@ -65,7 +66,7 @@ func TestChunkedFlushAwaitsTheLastChunk(t *testing.T) {
 				}
 				for i := range attributes {
 					report.Reports = append(report.Reports, im.AttributeReport{
-						Path:        im.ConcreteAttributePath{Endpoint: 1, Cluster: 0x0028, Attribute: uint32(i)},
+						Path:        im.ConcreteAttributePath{Endpoint: 1, Cluster: 0x0028, Attribute: datatype.AttributeID(i)},
 						DataVersion: 1,
 						Value:       im.AttributeValue{Value: "a string long enough to need a second chunk"},
 					})

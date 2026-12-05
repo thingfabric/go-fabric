@@ -20,13 +20,14 @@ import (
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
 	targetnavigatordef "thingfabric.dev/go-fabric/cluster/spec/targetnavigator"
 	wakeonlandef "thingfabric.dev/go-fabric/cluster/spec/wakeonlan"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
 
 // CastingVideoPlayer device type identity: 0x0023, revision 2.
 const (
-	CastingVideoPlayerID       schema.DeviceTypeID = 0x0023
-	CastingVideoPlayerRevision uint16              = 2
+	CastingVideoPlayerID       datatype.DeviceTypeID = 0x0023
+	CastingVideoPlayerRevision uint16                = 2
 )
 
 // CastingVideoPlayerType returns the CastingVideoPlayer device type, matter.js's packages/node/src/devices/casting-video-player.ts;

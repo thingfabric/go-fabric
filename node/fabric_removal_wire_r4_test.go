@@ -11,6 +11,7 @@ import (
 	"thingfabric.dev/go-fabric/client/interaction"
 	accesscontroldef "thingfabric.dev/go-fabric/cluster/spec/accesscontrol"
 	opcreds "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/node"
@@ -41,7 +42,10 @@ func TestFabricRemovalReachesAnotherFabricsSubscription(t *testing.T) {
 				t.Fatal(err)
 			}
 			ai := fabricIndexOf(t, a)
-			type key struct{ cluster, attr uint32 }
+			type key struct {
+				cluster datatype.ClusterID
+				attr    datatype.AttributeID
+			}
 			var mu sync.Mutex
 			reports := 0
 			seen := map[key]int{}

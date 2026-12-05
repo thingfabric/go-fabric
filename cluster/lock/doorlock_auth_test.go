@@ -16,6 +16,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	lockdef "thingfabric.dev/go-fabric/cluster/spec/doorlock"
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/store"
 
 	_ "modernc.org/sqlite"
@@ -152,9 +153,9 @@ func TestEmptySelectionIsNone(t *testing.T) {
 // stubSourceFull is a locked, observed StateSource.
 type stubSourceFull struct{}
 
-func (stubSourceFull) IsJammed() bool                           { return false }
-func (stubSourceFull) IsLocked() (locked, observed bool)        { return true, true }
-func (stubSourceFull) LockInvoke(context.Context, uint32) error { return nil }
+func (stubSourceFull) IsJammed() bool                                       { return false }
+func (stubSourceFull) IsLocked() (locked, observed bool)                    { return true, true }
+func (stubSourceFull) LockInvoke(context.Context, datatype.CommandID) error { return nil }
 
 // TestLockCommandPinIsCheckedWithoutCOTA holds that the PINCode of a lock
 // command is authorized whatever the features: on a USR|PIN lock without

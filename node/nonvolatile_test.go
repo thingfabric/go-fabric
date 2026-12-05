@@ -14,6 +14,7 @@ import (
 	thermostatdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
 	userlabeldef "thingfabric.dev/go-fabric/cluster/spec/userlabel"
 	wcdef "thingfabric.dev/go-fabric/cluster/spec/windowcovering"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/endpoint"
 	epmem "thingfabric.dev/go-fabric/endpoint/memstore"
@@ -27,8 +28,8 @@ import (
 type nvCase struct {
 	key     string
 	build   func(t *testing.T, key string) node.Endpoint
-	cluster uint32
-	attr    uint32
+	cluster datatype.ClusterID
+	attr    datatype.AttributeID
 	write   any // the value as the bridge decodes it from the wire
 	want    string
 	// edit, when set, adjusts the node's configuration.
@@ -66,7 +67,7 @@ var nvCases = map[string]nvCase{
 }
 
 // nvRun is a node over st and eps with the case's device added, started.
-func nvRun(t *testing.T, cfg node.Config, tc nvCase) (n *node.Node, ep uint16) {
+func nvRun(t *testing.T, cfg node.Config, tc nvCase) (n *node.Node, ep datatype.EndpointNumber) {
 	t.Helper()
 	ctx := t.Context()
 	if tc.edit != nil {
@@ -264,7 +265,7 @@ func TestBridgedUserLabelRollbackOwedUntilTheStop(t *testing.T) {
 	tc := nvCase{key: "light", build: func(t *testing.T, key string) node.Endpoint {
 		t.Helper()
 		d, err := device.NewOnOffLight(device.Options{StableKey: endpoint.StringKey(key), Name: key}, userlabeldef.Declare{
-			OnWrite: func(context.Context, userlabeldef.State, uint32) error {
+			OnWrite: func(context.Context, userlabeldef.State, datatype.AttributeID) error {
 				if !veto.Load() {
 					return nil
 				}

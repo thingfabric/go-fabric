@@ -19,6 +19,7 @@ import (
 	gendiag "thingfabric.dev/go-fabric/cluster/spec/generaldiagnostics"
 	netcomm "thingfabric.dev/go-fabric/cluster/spec/networkcommissioning"
 	threaddiag "thingfabric.dev/go-fabric/cluster/spec/threadnetworkdiagnostics"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -385,7 +386,7 @@ func (r *deviceNetworkReport) logAttrs() []any {
 // nine per read (readTerms). A cluster or attribute the device lacks is
 // a status in the report, not an error.
 func (f *flow) probePaths() []im.ConcreteAttributePath {
-	has := func(cluster uint32) bool {
+	has := func(cluster datatype.ClusterID) bool {
 		return f.data.rootServerList == nil || slices.Contains(f.data.rootServerList, cluster)
 	}
 	var paths []im.ConcreteAttributePath
@@ -550,7 +551,7 @@ func (r *deviceNetworkReport) usableAddr(a netip.Addr) bool {
 // does not validate.
 func parseNetworkReport(report *interaction.Report, proven netip.Addr) *deviceNetworkReport {
 	r := &deviceNetworkReport{}
-	value := func(cluster, attribute uint32) (spec.Node, bool) {
+	value := func(cluster datatype.ClusterID, attribute datatype.AttributeID) (spec.Node, bool) {
 		return report.Value(rootEndpoint, cluster, attribute)
 	}
 	if n, ok := value(netcomm.ClusterID, netcomm.AttrLastNetworkingStatus); ok {

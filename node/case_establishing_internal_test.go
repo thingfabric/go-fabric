@@ -9,6 +9,7 @@ import (
 	"sync"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/bridgeseam"
 
 	"thingfabric.dev/go-fabric/secure/operational"
@@ -37,7 +38,7 @@ func newEstablishingRig(t *testing.T) *establishingRig {
 func newEstablishingRigLogged(t *testing.T, logger *slog.Logger) *establishingRig {
 	t.Helper()
 	fx := newCaseFabricFixture(t)
-	r := &establishingRig{sessions: operational.NewManager(testStore(t)), peer: fx.peer.NodeID}
+	r := &establishingRig{sessions: operational.NewManager(testStore(t)), peer: uint64(fx.peer.NodeID)}
 	fx.ids.testEstablishment = func(e *caseEstablishment) { r.est = e }
 	adapter, err := buildCaseAdapter(r.sessions, fx.ids, nil, logger, func(id uint16) {
 		r.mu.Lock()
@@ -97,10 +98,10 @@ func TestCASEResponderSessionEstablishingOnTheDevice(t *testing.T) {
 		if _, err := r.sessions.Get(r.id); err != nil {
 			t.Fatalf("Get(%#x): %v; the establishing session must route", r.id, err)
 		}
-		if id, ok := r.sessions.NewestSessionForPeer(1, r.peer, nil); ok {
+		if id, ok := r.sessions.NewestSessionForPeer(1, datatype.NodeID(r.peer), nil); ok {
 			t.Fatalf("NewestSessionForPeer returned %#x before the Success was sent", id)
 		}
-		if ids := r.sessions.SessionIDsForPeer(1, r.peer); len(ids) != 0 {
+		if ids := r.sessions.SessionIDsForPeer(1, datatype.NodeID(r.peer)); len(ids) != 0 {
 			t.Fatalf("SessionIDsForPeer = %v before the Success was sent", ids)
 		}
 		if got := r.sessions.Sessions(); len(got) != 0 {
@@ -116,7 +117,7 @@ func TestCASEResponderSessionEstablishingOnTheDevice(t *testing.T) {
 		if !r.est.complete(r.id, true) {
 			t.Fatal("complete = false")
 		}
-		if id, ok := r.sessions.NewestSessionForPeer(1, r.peer, nil); !ok || id != r.id {
+		if id, ok := r.sessions.NewestSessionForPeer(1, datatype.NodeID(r.peer), nil); !ok || id != r.id {
 			t.Fatalf("NewestSessionForPeer = %#x, %v; want %#x", id, ok, r.id)
 		}
 		if got := r.openedIDs(); len(got) != 1 || got[0] != r.id {

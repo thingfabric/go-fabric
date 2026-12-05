@@ -21,6 +21,7 @@ import (
 	tdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
 	"thingfabric.dev/go-fabric/cluster/thermo"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/fabrictestseam"
@@ -116,7 +117,7 @@ func thermostatEndpoint(srv *thermo.ThermostatServer) node.Endpoint {
 // thermostat's own changes.
 type changeRecorder struct {
 	mu            sync.Mutex
-	announcements [][]uint32
+	announcements [][]datatype.AttributeID
 }
 
 func recordThermostatChanges(srv *thermo.ThermostatServer) *changeRecorder {
@@ -131,7 +132,7 @@ func recordThermostatChanges(srv *thermo.ThermostatServer) *changeRecorder {
 }
 
 // count is the number of announcements that name attrID.
-func (r *changeRecorder) count(attrID uint32) int {
+func (r *changeRecorder) count(attrID datatype.AttributeID) int {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	n := 0
@@ -158,7 +159,7 @@ type thermostatPair struct {
 	site *fabrictest.Site
 	pair *fabrictest.Pair
 	srv  *thermo.ThermostatServer
-	ep   uint16
+	ep   datatype.EndpointNumber
 }
 
 func commissionedThermostat(t *testing.T, cfg func(site *fabrictest.Site) thermo.ThermostatConfig) *thermostatPair {
@@ -189,11 +190,11 @@ func (p *thermostatPair) secondPeer(t *testing.T) *fabrictest.Pair {
 	return q
 }
 
-func (p *thermostatPair) commandPath(cmd uint32) im.ConcreteCommandPath {
+func (p *thermostatPair) commandPath(cmd datatype.CommandID) im.ConcreteCommandPath {
 	return im.ConcreteCommandPath{Endpoint: p.ep, Cluster: tdef.ClusterID, Command: cmd, HasEndpoint: true}
 }
 
-func (p *thermostatPair) attrPath(attr uint32) im.ConcreteAttributePath {
+func (p *thermostatPair) attrPath(attr datatype.AttributeID) im.ConcreteAttributePath {
 	return im.ConcreteAttributePath{Endpoint: p.ep, Cluster: tdef.ClusterID, Attribute: attr, HasEndpoint: true, HasCluster: true, HasAttribute: true}
 }
 
@@ -201,7 +202,7 @@ func (p *thermostatPair) attrPath(attr uint32) im.ConcreteAttributePath {
 func timeoutMs(ms uint16) *uint16 { return &ms }
 
 // atomicRequest invokes AtomicRequest from q.
-func (p *thermostatPair) atomicRequest(ctx context.Context, q *fabrictest.Pair, requestType uint8, attrs []uint32, timeout *uint16) (interaction.Result, error) {
+func (p *thermostatPair) atomicRequest(ctx context.Context, q *fabrictest.Pair, requestType uint8, attrs []datatype.AttributeID, timeout *uint16) (interaction.Result, error) {
 	return fabrictest.Invoke(ctx, q, p.commandPath(tdef.CmdAtomicRequest), tdef.AtomicRequestRequest{
 		RequestType: requestType, AttributeRequests: attrs, Timeout: timeout,
 	})

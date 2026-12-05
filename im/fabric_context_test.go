@@ -7,6 +7,7 @@ import (
 	"context"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -43,7 +44,7 @@ func TestParityMatterJS_FabricFilterContextThreading(t *testing.T) {
 
 	t.Run("filter_true_fabricIndex_nonzero", func(t *testing.T) {
 		t.Parallel()
-		const wantFabric uint8 = 3
+		const wantFabric datatype.FabricIndex = 3
 		ctx := im.WithFabricFilter(context.Background(), true, wantFabric)
 		filtered, fabricIndex := im.FabricFilterFromContext(ctx)
 		if !filtered {

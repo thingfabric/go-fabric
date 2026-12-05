@@ -19,6 +19,7 @@ import (
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	endpointpkg "thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
@@ -1042,8 +1043,8 @@ func (b *Bridge) reportWrittenAttributes(results []im.WriteResult) {
 
 // invokedCluster names one cluster instance an invoke ran against.
 type invokedCluster struct {
-	endpoint uint16
-	cluster  uint32
+	endpoint datatype.EndpointNumber
+	cluster  datatype.ClusterID
 }
 
 // snapshotInvokedClusters reads every attribute of each cluster an invoke
@@ -1058,11 +1059,11 @@ type invokedCluster struct {
 // change (CommandInvokeResponse.ts:330-358, :493; Datasource.ts:1455-1457,
 // :1319 at db021da0). A subscription manager is required for the
 // comparison to matter; without one this is a no-op.
-func (b *Bridge) snapshotInvokedClusters(ctx context.Context, d im.Dispatcher, req im.InvokeRequest) map[invokedCluster]map[uint32]attributeReading {
+func (b *Bridge) snapshotInvokedClusters(ctx context.Context, d im.Dispatcher, req im.InvokeRequest) map[invokedCluster]map[datatype.AttributeID]attributeReading {
 	if b.subscriptionManagerLocked() == nil {
 		return nil
 	}
-	out := map[invokedCluster]map[uint32]attributeReading{}
+	out := map[invokedCluster]map[datatype.AttributeID]attributeReading{}
 	for _, inv := range req.Invokes {
 		for _, endpoint := range commandEndpoints(ctx, d, inv.Path) {
 			key := invokedCluster{endpoint, inv.Path.Cluster}
@@ -1081,7 +1082,7 @@ func (b *Bridge) snapshotInvokedClusters(ctx context.Context, d im.Dispatcher, r
 // endpoints a wildcard-endpoint command runs at
 // (endpoint.TopologyDispatcher.CommandTargets).
 type commandTargetLister interface {
-	CommandTargets(path im.ConcreteCommandPath, authorize im.CommandAuthorizer) []uint16
+	CommandTargets(path im.ConcreteCommandPath, authorize im.CommandAuthorizer) []datatype.EndpointNumber
 }
 
 // commandEndpoints is the endpoints path may run at: its own for a
@@ -1089,9 +1090,9 @@ type commandTargetLister interface {
 // the command, narrowed to the group's endpoints for a group command. The
 // access check is not asked — a snapshot of an endpoint the command then
 // does not reach compares equal and reports nothing.
-func commandEndpoints(ctx context.Context, d im.Dispatcher, path im.ConcreteCommandPath) []uint16 {
+func commandEndpoints(ctx context.Context, d im.Dispatcher, path im.ConcreteCommandPath) []datatype.EndpointNumber {
 	if path.HasEndpoint {
-		return []uint16{path.Endpoint}
+		return []datatype.EndpointNumber{path.Endpoint}
 	}
 	lister, ok := d.(commandTargetLister)
 	if !ok || !path.HasCluster || !path.HasCommand {
@@ -1099,7 +1100,7 @@ func commandEndpoints(ctx context.Context, d im.Dispatcher, path im.ConcreteComm
 	}
 	targets := lister.CommandTargets(path, nil)
 	if group, isGroup := im.GroupSubjectFromContext(ctx); isGroup {
-		targets = slices.DeleteFunc(slices.Clone(targets), func(e uint16) bool { return !slices.Contains(group.Endpoints, e) })
+		targets = slices.DeleteFunc(slices.Clone(targets), func(e datatype.EndpointNumber) bool { return !slices.Contains(group.Endpoints, e) })
 	}
 	return targets
 }
@@ -1126,7 +1127,7 @@ type invokeCommitTable struct {
 // running against it and the attributes its servers reported meanwhile.
 type invokeCommit struct {
 	running int
-	held    []uint32
+	held    []datatype.AttributeID
 	// advance: a server changed an attribute meanwhile whose report waits
 	// for its throttle ([Bridge.quieterChanged]); the commit advances the
 	// version for it without marking it dirty.
@@ -1150,7 +1151,7 @@ func (t *invokeCommitTable) begin(key invokedCluster) {
 
 // hold records attrs as changed in the commit of (endpoint, cluster) and
 // reports true when one is open; false leaves the change to the caller.
-func (t *invokeCommitTable) hold(endpoint uint16, cluster uint32, attrs []uint32) bool {
+func (t *invokeCommitTable) hold(endpoint datatype.EndpointNumber, cluster datatype.ClusterID, attrs []datatype.AttributeID) bool {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	c, ok := t.open[invokedCluster{endpoint, cluster}]
@@ -1169,7 +1170,7 @@ func (t *invokeCommitTable) hold(endpoint uint16, cluster uint32, attrs []uint32
 // attributes held so far and whether an advance without a report is owed
 // ([invokeCommitTable.advanceAtEnd]); the commit closes with its last
 // command.
-func (t *invokeCommitTable) end(key invokedCluster) (held []uint32, advance bool) {
+func (t *invokeCommitTable) end(key invokedCluster) (held []datatype.AttributeID, advance bool) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	c, ok := t.open[key]
@@ -1198,7 +1199,7 @@ func (t *invokeCommitTable) end(key invokedCluster) (held []uint32, advance bool
 // those changes. Found by the CHIP Python harness (TC-IDM-1.5 subscribes to
 // Breadcrumb and arms the fail-safe). The comparison is by value
 // ([attributeReading]), as matter.js's Datasource deep-compares.
-func (b *Bridge) reportInvokeChanges(ctx context.Context, d im.Dispatcher, before map[invokedCluster]map[uint32]attributeReading) {
+func (b *Bridge) reportInvokeChanges(ctx context.Context, d im.Dispatcher, before map[invokedCluster]map[datatype.AttributeID]attributeReading) {
 	if len(before) == 0 {
 		return
 	}
@@ -1217,7 +1218,7 @@ func (b *Bridge) reportInvokeChanges(ctx context.Context, d im.Dispatcher, befor
 	ended := make(map[invokedCluster]bool, len(before))
 	defer func() {
 		type endedCommit struct {
-			held    []uint32
+			held    []datatype.AttributeID
 			advance bool
 		}
 		left := make(map[invokedCluster]endedCommit)
@@ -1260,7 +1261,7 @@ func (b *Bridge) reportInvokeChanges(ctx context.Context, d im.Dispatcher, befor
 // that changed a value, a quieter one's included
 // (packages/node/src/behavior/state/managed/Datasource.ts:1446-1457 at
 // db021da0).
-func reportCommandChange(topo *endpointpkg.Topology, mgr *subscription.Manager, key invokedCluster, changed []uint32, advance bool) {
+func reportCommandChange(topo *endpointpkg.Topology, mgr *subscription.Manager, key invokedCluster, changed []datatype.AttributeID, advance bool) {
 	if len(changed) == 0 && !advance {
 		return
 	}
@@ -1286,7 +1287,7 @@ func reportCommandChange(topo *endpointpkg.Topology, mgr *subscription.Manager, 
 // the server's own rules, as matter.js reports a quieter property only
 // when its QuietEvent emits, so the before/after comparison leaves them
 // out.
-func selfReportedAttributes(topo *endpointpkg.Topology, key invokedCluster) map[uint32]bool {
+func selfReportedAttributes(topo *endpointpkg.Topology, key invokedCluster) map[datatype.AttributeID]bool {
 	if topo == nil {
 		return nil
 	}
@@ -1302,7 +1303,7 @@ func selfReportedAttributes(topo *endpointpkg.Topology, key invokedCluster) map[
 		if !ok {
 			return nil
 		}
-		out := map[uint32]bool{}
+		out := map[datatype.AttributeID]bool{}
 		for _, attr := range lister.MatterSelfReportedAttributes() {
 			out[attr] = true
 		}
@@ -1320,8 +1321,8 @@ func selfReportedAttributes(topo *endpointpkg.Topology, key invokedCluster) map[
 // filter — and a change the command makes is seen whoever invoked it; each
 // subscriber's report stays filtered by its own request (fable-read-6a-gate
 // §6).
-func readCluster(_ context.Context, d im.Dispatcher, key invokedCluster) map[uint32]attributeReading {
-	out := map[uint32]attributeReading{}
+func readCluster(_ context.Context, d im.Dispatcher, key invokedCluster) map[datatype.AttributeID]attributeReading {
+	out := map[datatype.AttributeID]attributeReading{}
 	path := im.ConcreteAttributePath{Endpoint: key.endpoint, Cluster: key.cluster, HasEndpoint: true, HasCluster: true}
 	//nolint:contextcheck // the snapshot reads without the request behind the command (above)
 	for _, r := range d.Read(context.Background(), path) {
@@ -1425,7 +1426,7 @@ func oversizedInvokeEntry(ent im.InvokeResponseEntry) im.InvokeResponseEntry {
 // sessionFabricAdopter is the optional capability of the session table to
 // move a session onto a fabric (operational.Manager.AdoptFabricIndex).
 type sessionFabricAdopter interface {
-	AdoptFabricIndex(sessionID uint16, fabricIndex uint8) error
+	AdoptFabricIndex(sessionID uint16, fabricIndex datatype.FabricIndex) error
 }
 
 // adoptPASESessionOnAddNOC moves the PASE session an AddNOC succeeded on

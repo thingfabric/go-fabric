@@ -17,6 +17,7 @@ import (
 	tbrm "thingfabric.dev/go-fabric/cluster/spec/threadborderroutermanagement"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/caseauth"
 	"thingfabric.dev/go-fabric/thread"
@@ -83,7 +84,7 @@ type ManagementConfig struct {
 	// fabric (GeneralCommissioning.FailSafeFabric);
 	// SetActiveDatasetRequest needs it armed for the accessing fabric
 	// (:212-215). Nil reads as disarmed until [ManagementServer.AttachFailSafe].
-	FailSafe func() (fabricIndex uint8, armed bool)
+	FailSafe func() (datatype.FabricIndex, bool)
 	// SetBreadcrumb writes GeneralCommissioning's Breadcrumb once an
 	// activation completed (:286-289); nil writes none.
 	SetBreadcrumb func(uint64)
@@ -123,7 +124,7 @@ type ManagementServer struct {
 
 	// mu guards failSafe, setBreadcrumb, seq, pending and running.
 	mu            sync.Mutex
-	failSafe      func() (fabricIndex uint8, armed bool)
+	failSafe      func() (datatype.FabricIndex, bool)
 	setBreadcrumb func(uint64)
 	// seq is mSetActiveDatasetSequenceNumber (:239, :306).
 	seq uint32
@@ -167,7 +168,7 @@ func NewManagement(ctx context.Context, cfg ManagementConfig) (*ManagementServer
 	if err != nil {
 		return nil, err
 	}
-	handlers := map[uint32]specserver.CommandHandler{
+	handlers := map[datatype.CommandID]specserver.CommandHandler{
 		tbrm.CmdGetActiveDatasetRequest:  s.getDataset(false),
 		tbrm.CmdGetPendingDatasetRequest: s.getDataset(true),
 		tbrm.CmdSetActiveDatasetRequest:  s.setActiveDataset,
@@ -196,7 +197,7 @@ func (s *ManagementServer) BorderRouter() BorderRouter { return s.br }
 // :212) and the Breadcrumb an activation writes
 // (BreadCrumbTracker::SetBreadCrumb, :288). The node calls it as the
 // endpoint joins its topology.
-func (s *ManagementServer) AttachFailSafe(failSafe func() (fabricIndex uint8, armed bool), setBreadcrumb func(uint64)) {
+func (s *ManagementServer) AttachFailSafe(failSafe func() (datatype.FabricIndex, bool), setBreadcrumb func(uint64)) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.failSafe, s.setBreadcrumb = failSafe, setBreadcrumb
@@ -206,8 +207,8 @@ func (s *ManagementServer) AttachFailSafe(failSafe func() (fabricIndex uint8, ar
 // :32-84). strict, at construction, fails on a name, agent id or version
 // the border router does not serve; otherwise those are left out (the
 // last value read stays) and the errors returned with the rest.
-func (s *ManagementServer) read(ctx context.Context, strict bool) (map[uint32]any, error) {
-	values := map[uint32]any{}
+func (s *ManagementServer) read(ctx context.Context, strict bool) (map[datatype.AttributeID]any, error) {
+	values := map[datatype.AttributeID]any{}
 	var errs []error
 	values[tbrm.AttrBorderRouterName] = s.br.BorderRouterName() // :41-46
 	switch id, err := s.br.BorderAgentID(ctx); {                // :47-56
@@ -498,7 +499,7 @@ func isCASE(ctx context.Context) bool { return caseauth.IsCASE(ctx) }
 // SetAttributes implements [specserver.AttributeSetter]: every attribute is the
 // border router's ([specserver.ErrNotHeld] for a value other than the one
 // served); [ManagementServer.Refresh] reads them again.
-func (s *ManagementServer) SetAttributes(values map[uint32]any) error {
+func (s *ManagementServer) SetAttributes(values map[datatype.AttributeID]any) error {
 	for _, id := range slices.Sorted(maps.Keys(values)) {
 		cur, _ := s.srv.Value(id)
 		if !sameValue(cur, values[id]) {
@@ -524,7 +525,7 @@ func sameValue(a, b any) bool {
 // --- plumbing -------------------------------------------------------------
 
 // MatterDataVersion implements [contract.ClusterDataVersion].
-func (s *ManagementServer) MatterDataVersion() uint32 { return s.srv.MatterDataVersion() }
+func (s *ManagementServer) MatterDataVersion() datatype.DataVersion { return s.srv.MatterDataVersion() }
 
 // OnAttributeChange implements [contract.AttributeChangeNotifier].
 func (s *ManagementServer) OnAttributeChange(cb func(change contract.Change)) (unsubscribe func()) {
@@ -532,36 +533,38 @@ func (s *ManagementServer) OnAttributeChange(cb func(change contract.Change)) (u
 }
 
 // MatterRead implements [contract.ClusterServer].
-func (s *ManagementServer) MatterRead(attrID uint32) (any, bool) { return s.srv.MatterRead(attrID) }
+func (s *ManagementServer) MatterRead(attrID datatype.AttributeID) (any, bool) {
+	return s.srv.MatterRead(attrID)
+}
 
 // MatterWrite implements [contract.ClusterServer]: every attribute is
 // read-only, which the definition answers.
-func (s *ManagementServer) MatterWrite(ctx context.Context, attrID uint32, value any) error {
+func (s *ManagementServer) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) error {
 	return s.srv.MatterWrite(ctx, attrID, value)
 }
 
 // MatterWriteChanged implements [contract.ChangeReportingWriter]: the
 // generated server's write and its verdict.
-func (s *ManagementServer) MatterWriteChanged(ctx context.Context, attrID uint32, value any) (bool, error) {
+func (s *ManagementServer) MatterWriteChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
 	return s.srv.MatterWriteChanged(ctx, attrID, value)
 }
 
 // MatterInvoke implements [contract.ClusterServer]: a host's handler
 // first ([specserver.SelfHeld.Handle]), then the server's own.
-func (s *ManagementServer) MatterInvoke(ctx context.Context, cmdID uint32, fields any) (any, error) {
+func (s *ManagementServer) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, fields any) (any, error) {
 	return specserver.InvokeHeld(ctx, &s.SelfHeld, cmdID, fields)
 }
 
 // MatterAcceptedCommands implements [contract.ClusterCommandLister]: the
 // three mandatory requests, SetPendingDatasetRequest with PanChange
 // (:93-107).
-func (s *ManagementServer) MatterAcceptedCommands() []uint32 {
+func (s *ManagementServer) MatterAcceptedCommands() []datatype.CommandID {
 	return s.srv.MatterAcceptedCommands()
 }
 
 // MatterGeneratedCommands implements [contract.ClusterCommandLister]:
 // DatasetResponse (:109-115).
-func (s *ManagementServer) MatterGeneratedCommands() []uint32 {
+func (s *ManagementServer) MatterGeneratedCommands() []datatype.CommandID {
 	return s.srv.MatterGeneratedCommands()
 }
 

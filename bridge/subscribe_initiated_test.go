@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/transport/message"
@@ -31,8 +32,8 @@ func TestSendInitiatedReport_FreshExchange(t *testing.T) {
 		bridgeKey := bytes.Repeat([]byte{0xAA}, 16)
 		peerKey := bytes.Repeat([]byte{0xBB}, 16)
 		const (
-			bridgeNodeID uint64 = 0xBBBBAAAA
-			peerNodeID   uint64 = 0xCCCCDDDD
+			bridgeNodeID datatype.NodeID = 0xBBBBAAAA
+			peerNodeID   datatype.NodeID = 0xCCCCDDDD
 		)
 		bridgeSess, err := channel.New(channel.Config{
 			EncryptKey:     bridgeKey,
@@ -166,8 +167,8 @@ func TestSendInitiatedReport_MonotonicallyIncreasing(t *testing.T) {
 		bridgeKey := bytes.Repeat([]byte{0xCC}, 16)
 		peerKey := bytes.Repeat([]byte{0xDD}, 16)
 		const (
-			bridgeNodeID uint64 = 0x1111AAAA
-			peerNodeID   uint64 = 0x2222BBBB
+			bridgeNodeID datatype.NodeID = 0x1111AAAA
+			peerNodeID   datatype.NodeID = 0x2222BBBB
 		)
 		bridgeSess, err := channel.New(channel.Config{
 			EncryptKey:     bridgeKey,

@@ -14,6 +14,7 @@ import (
 	"math"
 	"slices"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/changetx"
 	"thingfabric.dev/go-fabric/internal/deepcopy"
 
@@ -656,7 +657,7 @@ func (s *ThermostatServer) activatePreset(ctx context.Context, handle []byte) er
 	if preset != nil {
 		next := st
 		var moved []string
-		var set []uint32
+		var set []datatype.AttributeID
 		if st.heat && preset.HeatingSetpoint != nil {
 			lo, hi := st.effectiveLimits(true)
 			next.setSetpoint(true, unoccupied, min(max(int(*preset.HeatingSetpoint), lo), hi))

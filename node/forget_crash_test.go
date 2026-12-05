@@ -9,6 +9,7 @@ import (
 	"sync/atomic"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 	epmem "thingfabric.dev/go-fabric/endpoint/memstore"
 	"thingfabric.dev/go-fabric/node"
@@ -70,7 +71,7 @@ type crashingEndpoints struct {
 	c *crashPoint
 }
 
-func (s crashingEndpoints) UpsertEndpointAssigning(ctx context.Context, rec endpoint.Record) (uint16, error) {
+func (s crashingEndpoints) UpsertEndpointAssigning(ctx context.Context, rec endpoint.Record) (datatype.EndpointNumber, error) {
 	if s.c.crashed.Load() {
 		return 0, errCrashed
 	}

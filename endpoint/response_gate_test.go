@@ -12,6 +12,7 @@ import (
 	groupsdef "thingfabric.dev/go-fabric/cluster/spec/groups"
 	opcredsdef "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
 	"thingfabric.dev/go-fabric/cluster/specserver"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/store"
 )
@@ -24,7 +25,9 @@ type answeringServer struct {
 	resp any
 }
 
-func (s answeringServer) MatterInvoke(context.Context, uint32, any) (any, error) { return s.resp, nil }
+func (s answeringServer) MatterInvoke(context.Context, datatype.CommandID, any) (any, error) {
+	return s.resp, nil
+}
 
 // TestResponseCheckReachesEveryServer (decision 339, H-2 of the P2-H
 // post-read): the response check runs in the dispatcher with the request
@@ -38,8 +41,8 @@ func (s answeringServer) MatterInvoke(context.Context, uint32, any) (any, error)
 func TestResponseCheckReachesEveryServer(t *testing.T) {
 	for _, c := range []struct {
 		name    string
-		cluster uint32
-		cmd     uint32
+		cluster datatype.ClusterID
+		cmd     datatype.CommandID
 		resp    any
 		status  im.StatusCode
 	}{
@@ -53,7 +56,7 @@ func TestResponseCheckReachesEveryServer(t *testing.T) {
 		{"GeneralCommissioning CommissioningComplete, no response", gencommdef.ClusterID, gencommdef.CmdCommissioningComplete, nil, im.StatusFailure},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			srv := answeringServer{handFormServer{c.cluster}, c.resp}
+			srv := answeringServer{handFormServer{uint32(c.cluster)}, c.resp}
 			d := gateDispatcher(t, store.PrivilegeAdminister, srv)
 			path := im.ConcreteCommandPath{Endpoint: 2, HasEndpoint: true, Cluster: c.cluster, Command: c.cmd}
 			// A request the gate passes on to the server.

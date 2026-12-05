@@ -8,6 +8,7 @@ import (
 	"sync"
 
 	"thingfabric.dev/go-fabric/client/handshake"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // Store keeps peer descriptors across restarts. A peer saves its
@@ -17,7 +18,7 @@ import (
 // matter.js logs a rejected save worker (general/src/util/Multiplex.ts:41-47).
 type Store interface {
 	// LoadPeers returns the descriptors stored for a fabric.
-	LoadPeers(fabricIndex uint8) ([]Descriptor, error)
+	LoadPeers(fabricIndex datatype.FabricIndex) ([]Descriptor, error)
 	// SavePeer stores d, replacing the peer's earlier descriptor.
 	SavePeer(d Descriptor) error
 	// DeletePeer removes the peer's descriptor.
@@ -34,7 +35,7 @@ type MemoryStore struct {
 }
 
 // LoadPeers implements [Store], in node id order.
-func (s *MemoryStore) LoadPeers(fabricIndex uint8) ([]Descriptor, error) {
+func (s *MemoryStore) LoadPeers(fabricIndex datatype.FabricIndex) ([]Descriptor, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	var out []Descriptor

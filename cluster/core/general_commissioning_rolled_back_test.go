@@ -13,6 +13,7 @@ import (
 
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/cluster/core"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // TestGencomm_FailSafeRolledBackHook pins the session owner's hook
@@ -49,7 +50,7 @@ func TestGencomm_FailSafeRolledBackHook(t *testing.T) {
 			r.mu.Unlock()
 		}
 		if withHost {
-			r.gc.SetOnFailSafeExpiredForTest(func(context.Context, uint8) { note("host") })
+			r.gc.SetOnFailSafeExpiredForTest(func(context.Context, datatype.FabricIndex) { note("host") })
 		}
 		r.gc.SetFailSafeSessionCloser(closeNamingNone(func(context.Context) { note("owner") }))
 		return r

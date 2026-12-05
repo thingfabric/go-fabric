@@ -12,6 +12,7 @@ import (
 	colordef "thingfabric.dev/go-fabric/cluster/spec/colorcontrol"
 	lvldef "thingfabric.dev/go-fabric/cluster/spec/levelcontrol"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -19,17 +20,17 @@ import (
 // to apply ([core.SceneValuesApplier], as levelcontrol.Server).
 type sceneLevel struct {
 	level   *uint8
-	applied []map[uint32]uint64
+	applied []map[datatype.AttributeID]uint64
 	ms      []uint32
 }
 
-func (s *sceneLevel) MatterApplySceneValues(_ context.Context, values map[uint32]uint64, transitionMs uint32) {
+func (s *sceneLevel) MatterApplySceneValues(_ context.Context, values map[datatype.AttributeID]uint64, transitionMs uint32) {
 	s.applied = append(s.applied, values)
 	s.ms = append(s.ms, transitionMs)
 }
 
-func (s *sceneLevel) MatterClusterID() uint32 { return 0x0008 }
-func (s *sceneLevel) MatterRead(a uint32) (any, bool) {
+func (s *sceneLevel) MatterClusterID() datatype.ClusterID { return 0x0008 }
+func (s *sceneLevel) MatterRead(a datatype.AttributeID) (any, bool) {
 	switch a {
 	case 0:
 		if s.level == nil {
@@ -41,11 +42,12 @@ func (s *sceneLevel) MatterRead(a uint32) (any, bool) {
 	}
 	return nil, false
 }
-func (s *sceneLevel) MatterWrite(context.Context, uint32, any) error { return nil }
-func (s *sceneLevel) MatterReportable() []uint32                     { return []uint32{0, 4} }
-func (s *sceneLevel) MatterAttributes() []uint32                     { return []uint32{0, 4} }
+func (s *sceneLevel) MatterWrite(context.Context, datatype.AttributeID, any) error { return nil }
+func (s *sceneLevel) MatterReportable() []datatype.AttributeID                     { return []datatype.AttributeID{0, 4} }
 
-func (s *sceneLevel) MatterInvoke(context.Context, uint32, any) (any, error) {
+func (s *sceneLevel) MatterAttributes() []datatype.AttributeID { return []datatype.AttributeID{0, 4} }
+
+func (s *sceneLevel) MatterInvoke(context.Context, datatype.CommandID, any) (any, error) {
 	return nil, nil
 }
 
@@ -56,8 +58,8 @@ type sceneColor struct {
 	mired uint16
 }
 
-func (s *sceneColor) MatterClusterID() uint32 { return 0x0300 }
-func (s *sceneColor) MatterRead(a uint32) (any, bool) {
+func (s *sceneColor) MatterClusterID() datatype.ClusterID { return 0x0300 }
+func (s *sceneColor) MatterRead(a datatype.AttributeID) (any, bool) {
 	switch a {
 	case 0x0007:
 		return s.mired, true
@@ -70,13 +72,17 @@ func (s *sceneColor) MatterRead(a uint32) (any, bool) {
 	}
 	return nil, false
 }
-func (s *sceneColor) MatterWrite(context.Context, uint32, any) error { return nil }
-func (s *sceneColor) MatterReportable() []uint32                     { return []uint32{0x0001, 0x0007, 0x4000, 0x4001} }
+func (s *sceneColor) MatterWrite(context.Context, datatype.AttributeID, any) error { return nil }
+func (s *sceneColor) MatterReportable() []datatype.AttributeID {
+	return []datatype.AttributeID{0x0001, 0x0007, 0x4000, 0x4001}
+}
 
-func (s *sceneColor) MatterAttributes() []uint32 { return []uint32{0x0001, 0x0007, 0x4000, 0x4001} }
+func (s *sceneColor) MatterAttributes() []datatype.AttributeID {
+	return []datatype.AttributeID{0x0001, 0x0007, 0x4000, 0x4001}
+}
 
-func (s *sceneColor) MatterInvoke(_ context.Context, cmd uint32, _ any) (any, error) {
-	s.cmds = append(s.cmds, cmd)
+func (s *sceneColor) MatterInvoke(_ context.Context, cmd datatype.CommandID, _ any) (any, error) {
+	s.cmds = append(s.cmds, uint32(cmd))
 	return nil, nil
 }
 
@@ -84,10 +90,12 @@ func scenesWith(t *testing.T, siblings ...contract.ClusterServer) (*core.ScenesM
 	t.Helper()
 	st := core.NewScenesState(nil)
 	srv, err := core.NewScenesManagement(core.ScenesConfig{
-		State:       st,
-		Siblings:    func() []contract.ClusterServer { return siblings },
-		GroupKnown:  func(_ context.Context, _ uint8, g uint16) bool { return g == 0x0101 || g == 0x0202 },
-		ListFabrics: func(context.Context) ([]uint8, error) { return []uint8{1, 2}, nil },
+		State:    st,
+		Siblings: func() []contract.ClusterServer { return siblings },
+		GroupKnown: func(_ context.Context, _ datatype.FabricIndex, g datatype.GroupID) bool {
+			return g == 0x0101 || g == 0x0202
+		},
+		ListFabrics: func(context.Context) ([]datatype.FabricIndex, error) { return []datatype.FabricIndex{1, 2}, nil },
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -136,7 +144,7 @@ func TestScenesCaptureAndRecallLevelAndColor(t *testing.T) {
 	if len(level.applied) != 1 || level.applied[0][lvldef.AttrCurrentLevel] != 77 || level.ms[0] != 1500 {
 		t.Fatalf("applied %+v over %v ms, want CurrentLevel 77 over 1500 ms", level.applied, level.ms)
 	}
-	if len(color.cmds) != 1 || color.cmds[0] != colordef.CmdMoveToColorTemperature {
+	if len(color.cmds) != 1 || datatype.CommandID(color.cmds[0]) != colordef.CmdMoveToColorTemperature {
 		t.Fatalf("color commands %v, want MoveToColorTemperature", color.cmds)
 	}
 
@@ -148,7 +156,7 @@ func TestScenesCaptureAndRecallLevelAndColor(t *testing.T) {
 	if _, err := s.MatterInvoke(ctx, 0x05, core.RecallSceneRequest{SceneID: 2}); err != nil {
 		t.Fatal(err)
 	}
-	if len(color.cmds) != 1 || color.cmds[0] != colordef.CmdMoveToHueAndSaturation {
+	if len(color.cmds) != 1 || datatype.CommandID(color.cmds[0]) != colordef.CmdMoveToHueAndSaturation {
 		t.Fatalf("color commands %v, want MoveToHueAndSaturation", color.cmds)
 	}
 	if len(level.applied) != 1 {
@@ -167,15 +175,16 @@ type commandLevel struct {
 	fields []any
 }
 
-func (s *commandLevel) MatterClusterID() uint32                        { return 0x0008 }
-func (s *commandLevel) MatterRead(a uint32) (any, bool)                { return s.level.MatterRead(a) }
-func (s *commandLevel) MatterWrite(context.Context, uint32, any) error { return nil }
-func (s *commandLevel) MatterReportable() []uint32                     { return s.level.MatterReportable() }
+func (s *commandLevel) MatterClusterID() datatype.ClusterID { return 0x0008 }
 
-func (s *commandLevel) MatterAttributes() []uint32 { return s.level.MatterAttributes() }
+func (s *commandLevel) MatterRead(a datatype.AttributeID) (any, bool)                { return s.level.MatterRead(a) }
+func (s *commandLevel) MatterWrite(context.Context, datatype.AttributeID, any) error { return nil }
+func (s *commandLevel) MatterReportable() []datatype.AttributeID                     { return s.level.MatterReportable() }
 
-func (s *commandLevel) MatterInvoke(_ context.Context, cmd uint32, fields any) (any, error) {
-	s.cmds = append(s.cmds, cmd)
+func (s *commandLevel) MatterAttributes() []datatype.AttributeID { return s.level.MatterAttributes() }
+
+func (s *commandLevel) MatterInvoke(_ context.Context, cmd datatype.CommandID, fields any) (any, error) {
+	s.cmds = append(s.cmds, uint32(cmd))
 	s.fields = append(s.fields, fields)
 	return nil, nil
 }
@@ -204,7 +213,7 @@ func TestScenesRecallDrivesAForeignLevelControlThroughMoveToLevel(t *testing.T) 
 	if _, err := s.MatterInvoke(ctx, 0x05, core.RecallSceneRequest{SceneID: 1, TransitionTime: &tt}); err != nil {
 		t.Fatalf("RecallScene: %v", err)
 	}
-	if len(level.cmds) != 1 || level.cmds[0] != lvldef.CmdMoveToLevel {
+	if len(level.cmds) != 1 || datatype.CommandID(level.cmds[0]) != lvldef.CmdMoveToLevel {
 		t.Fatalf("level commands %v, want one MoveToLevel", level.cmds)
 	}
 	req, ok := level.fields[0].(lvldef.MoveToLevelRequest)
@@ -220,7 +229,7 @@ func TestScenesRemoveAndCopy(t *testing.T) {
 	t.Parallel()
 	s, st := scenesWith(t, &sceneOnOff{on: true})
 	ctx := im.WithFabricFilter(context.Background(), true, 1)
-	call := func(cmd uint32, f any) any {
+	call := func(cmd datatype.CommandID, f any) any {
 		t.Helper()
 		r, err := s.MatterInvoke(ctx, cmd, f)
 		if err != nil {
@@ -295,7 +304,7 @@ func TestScenesCommandGates(t *testing.T) {
 	}
 	ctx := im.WithFabricFilter(context.Background(), true, 1)
 	for _, cmd := range []uint32{0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x40} {
-		if _, err := s.MatterInvoke(ctx, cmd, "wrong"); scenesStatus(t, err) != im.StatusInvalidCommand {
+		if _, err := s.MatterInvoke(ctx, datatype.CommandID(cmd), "wrong"); scenesStatus(t, err) != im.StatusInvalidCommand {
 			t.Errorf("command 0x%02X with wrong fields: %v", cmd, err)
 		}
 	}
@@ -329,11 +338,11 @@ func TestScenesCommandGates(t *testing.T) {
 // itself (core.SceneValuesApplier, matter.js implementScenes).
 type sceneApplier struct {
 	sceneColor
-	values map[uint32]uint64
+	values map[datatype.AttributeID]uint64
 	ms     uint32
 }
 
-func (s *sceneApplier) MatterApplySceneValues(_ context.Context, values map[uint32]uint64, transitionMs uint32) {
+func (s *sceneApplier) MatterApplySceneValues(_ context.Context, values map[datatype.AttributeID]uint64, transitionMs uint32) {
 	s.values, s.ms = values, transitionMs
 }
 
@@ -370,14 +379,14 @@ func TestScenesGroupZeroIsRefusedInAGroupSession(t *testing.T) {
 	light := &sceneOnOff{on: true}
 	s, _ := scenesWith(t, light)
 	unicast := im.WithFabricFilter(context.Background(), true, 1)
-	group := im.WithGroupSubject(unicast, im.GroupSubject{GroupID: 0x0101, HasValidMapping: true, Endpoints: []uint16{1}})
+	group := im.WithGroupSubject(unicast, im.GroupSubject{GroupID: 0x0101, HasValidMapping: true, Endpoints: []datatype.EndpointNumber{1}})
 	if r, err := s.MatterInvoke(unicast, 0x04, core.SceneRef{SceneID: 1}); err != nil || r.(core.SceneStatusResponse).Status != im.StatusSuccess {
 		t.Fatalf("StoreScene on group 0 over unicast: %+v, %v", r, err)
 	}
 	light.on = false
 	for _, c := range []struct {
 		name   string
-		cmd    uint32
+		cmd    datatype.CommandID
 		fields any
 	}{
 		{"AddScene", 0x00, core.AddSceneRequest{SceneID: 2}},

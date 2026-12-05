@@ -12,6 +12,7 @@ import (
 	"slices"
 	"sync"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/deepcopy"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -103,7 +104,7 @@ var (
 
 // The optional attributes chip's server takes (its OptionalAttribute set,
 // CameraAVStreamManagementCluster.h:374-384).
-var avStreamOptional = []uint32{
+var avStreamOptional = []datatype.AttributeID{
 	csdef.AttrHardPrivacyModeOn, csdef.AttrNightVisionIllum, csdef.AttrMicrophoneAgcEnabled,
 	csdef.AttrImageRotation, csdef.AttrImageFlipHorizontal, csdef.AttrImageFlipVertical,
 	csdef.AttrStatusLightEnabled, csdef.AttrStatusLightBrightness,
@@ -116,12 +117,12 @@ type AvStreamConfig struct {
 	// HardPrivacyModeOn, NightVisionIllum, MicrophoneAgcEnabled,
 	// ImageRotation, ImageFlipHorizontal, ImageFlipVertical,
 	// StatusLightEnabled and StatusLightBrightness.
-	Attributes []uint32
+	Attributes []datatype.AttributeID
 	// Initial are the values the server starts with — the capabilities
 	// and limits (MaxConcurrentEncoders … MaxNetworkBandwidth,
 	// SupportedStreamUsages) and the settings the host persisted — set
 	// as [AvStream.SetAttributes] sets them.
-	Initial map[uint32]any
+	Initial map[datatype.AttributeID]any
 	// StreamUsagePriorities is the ranked list of stream usages; nil
 	// starts with SupportedStreamUsages, as chip's InitArguments pass the
 	// same list for both.
@@ -216,7 +217,7 @@ func NewAvStream(cfg AvStreamConfig) (*AvStream, error) {
 	if a.maxImage <= 0 {
 		a.maxImage = DefaultMaxSnapshotSize
 	}
-	handlers := map[uint32]specserver.CommandHandler{
+	handlers := map[datatype.CommandID]specserver.CommandHandler{
 		csdef.CmdVideoStreamAllocate:      serial(&a.op, a.videoStreamAllocate),
 		csdef.CmdVideoStreamModify:        serial(&a.op, a.videoStreamModify),
 		csdef.CmdVideoStreamDeallocate:    serial(&a.op, a.videoStreamDeallocate),
@@ -273,8 +274,8 @@ func NewAvStream(cfg AvStreamConfig) (*AvStream, error) {
 // 405-445 for the InitArguments, :740-764 for the members) of the
 // attributes whose definition names no default; a definition's default
 // (matter.js's model) stands where it names one.
-func chipDefaults() map[uint32]any {
-	all := map[uint32]any{
+func chipDefaults() map[datatype.AttributeID]any {
+	all := map[datatype.AttributeID]any{
 		csdef.AttrMaxConcurrentEncoders:            uint8(0),
 		csdef.AttrMaxEncodedPixelRate:              uint32(0),
 		csdef.AttrNightVisionUsesInfrared:          false,
@@ -322,7 +323,7 @@ func chipDefaults() map[uint32]any {
 // attributes, only the ones chip knows are taken.
 func checkAvStreamConfig(cfg AvStreamConfig) error {
 	f := cfg.Features
-	has := func(id uint32) bool { return slices.Contains(cfg.Attributes, id) }
+	has := func(id datatype.AttributeID) bool { return slices.Contains(cfg.Attributes, id) }
 	mandatory, err := specserver.NewElements(csdef.Definition, specserver.Selection{Features: uint32(f)})
 	if err != nil {
 		return fmt.Errorf("%w: %w", ErrAvStreamConfig, err)
@@ -355,8 +356,8 @@ func checkAvStreamConfig(cfg AvStreamConfig) error {
 
 // held is the value of every attribute the server holds itself; the
 // caller holds a.mu.
-func (a *AvStream) held() map[uint32]any {
-	return map[uint32]any{
+func (a *AvStream) held() map[datatype.AttributeID]any {
+	return map[datatype.AttributeID]any{
 		csdef.AttrAllocatedVideoStreams:    spec.List[VideoStream](nonNil(a.videos)),
 		csdef.AttrAllocatedAudioStreams:    spec.List[AudioStream](nonNil(a.audios)),
 		csdef.AttrAllocatedSnapshotStreams: spec.List[SnapshotStream](nonNil(a.snapshots)),
@@ -365,8 +366,8 @@ func (a *AvStream) held() map[uint32]any {
 }
 
 // served keeps the values of the attributes the instance serves.
-func (a *AvStream) served(values map[uint32]any) map[uint32]any {
-	out := make(map[uint32]any, len(values))
+func (a *AvStream) served(values map[datatype.AttributeID]any) map[datatype.AttributeID]any {
+	out := make(map[datatype.AttributeID]any, len(values))
 	for id, v := range values {
 		if a.Serves(id) {
 			out[id] = v
@@ -377,7 +378,7 @@ func (a *AvStream) served(values map[uint32]any) map[uint32]any {
 
 // streamKey names a stream: its list attribute and its id.
 type streamKey struct {
-	attrID uint32
+	attrID datatype.AttributeID
 	id     uint16
 }
 
@@ -469,7 +470,7 @@ func (a *AvStream) restoreLocked(st avStreamState) {
 // the host's — and the edited state kept, both under pub; a value the
 // store refuses is neither, the state stays as it was and the error is
 // returned (review II, R2-P6-err-1611).
-func (a *AvStream) change(origin contract.Origin, edit func() []uint32) error {
+func (a *AvStream) change(origin contract.Origin, edit func() []datatype.AttributeID) error {
 	a.pub.Lock()
 	defer a.pub.Unlock()
 	a.mu.Lock()
@@ -482,7 +483,7 @@ func (a *AvStream) change(origin contract.Origin, edit func() []uint32) error {
 	after, all := a.saveLocked(), a.held()
 	a.restoreLocked(before)
 	a.mu.Unlock()
-	values := make(map[uint32]any, len(ids))
+	values := make(map[datatype.AttributeID]any, len(ids))
 	for _, id := range ids {
 		values[id] = all[id]
 	}
@@ -515,7 +516,7 @@ func undoAtPort(cause error, undo func() error) error {
 
 // commandChange is [AvStream.change] for a command: a refused value
 // answers FAILURE.
-func (a *AvStream) commandChange(edit func() []uint32) error {
+func (a *AvStream) commandChange(edit func() []datatype.AttributeID) error {
 	if err := a.change(contract.OriginCommand, edit); err != nil {
 		return commitError(err)
 	}
@@ -524,7 +525,7 @@ func (a *AvStream) commandChange(edit func() []uint32) error {
 
 // stored returns attribute id's value as T; the zero T when the server
 // does not hold one.
-func stored[T any](a *AvStream, id uint32) T {
+func stored[T any](a *AvStream, id datatype.AttributeID) T {
 	var t T
 	if v, ok := a.srv.Value(id); ok {
 		spec.Assign(&t, v)
@@ -544,7 +545,7 @@ func (a *AvStream) snapshotCapabilities() []csdef.SnapshotCapabilitiesStruct {
 // other writes are the definition's (their constraints are the levels'
 // ranges and the rotation's bound, as chip's setters check them,
 // CameraAVStreamManagementCluster.cpp:1178-1256).
-func (a *AvStream) writeRule(_ context.Context, attrID uint32, value any) error {
+func (a *AvStream) writeRule(_ context.Context, attrID datatype.AttributeID, value any) error {
 	if attrID != csdef.AttrViewport {
 		return nil
 	}
@@ -590,9 +591,9 @@ func aspectRatio(w, h uint16) float32 {
 // ranked list (chip SetStreamUsagePriorities, :271-279). The allocated
 // streams are the server's ([specserver.ErrNotHeld]): the persisted ones arrive
 // through [AvStreamConfig]. All or nothing.
-func (a *AvStream) SetAttributes(values map[uint32]any) error {
+func (a *AvStream) SetAttributes(values map[datatype.AttributeID]any) error {
 	ids := slices.Sorted(maps.Keys(values))
-	rest := make(map[uint32]any, len(values))
+	rest := make(map[datatype.AttributeID]any, len(values))
 	var priorities []StreamUsage
 	setPriorities := false
 	for _, id := range ids {
@@ -640,7 +641,7 @@ func (a *AvStream) SetAttributes(values map[uint32]any) error {
 
 // checkViewportWith is checkViewport against the sensor and the minimum
 // the pending values set, the stored ones otherwise.
-func (a *AvStream) checkViewportWith(vp csdef.ViewportStruct, pending map[uint32]any) error {
+func (a *AvStream) checkViewportWith(vp csdef.ViewportStruct, pending map[datatype.AttributeID]any) error {
 	minRes := stored[VideoResolution](a, csdef.AttrMinViewportResolution)
 	sensor := stored[csdef.VideoSensorParamsStruct](a, csdef.AttrVideoSensorParams)
 	if v, ok := pending[csdef.AttrMinViewportResolution]; ok {
@@ -737,7 +738,7 @@ func (a *AvStream) UpdateSnapshotStreamRefCount(snapshotStreamID uint16, increme
 
 func (a *AvStream) updateRefCount(key streamKey, find func() (*uint8, bool), increment bool) error {
 	var refused error
-	if err := a.change(contract.OriginHostSet, func() []uint32 {
+	if err := a.change(contract.OriginHostSet, func() []datatype.AttributeID {
 		count, ok := find()
 		switch {
 		case !ok, increment && a.leaving[key]: // a leaving stream takes no new user
@@ -751,7 +752,7 @@ func (a *AvStream) updateRefCount(key streamKey, find func() (*uint8, bool), inc
 		default:
 			*count--
 		}
-		return []uint32{key.attrID}
+		return []datatype.AttributeID{key.attrID}
 	}); err != nil {
 		return err
 	}
@@ -892,13 +893,13 @@ func (a *AvStream) videoStreamAllocate(ctx context.Context, fields any) (any, er
 		return nil, portError("VideoStreamAllocate", err)
 	}
 	action, stream, fresh := StreamNewAllocation, args.Clone(), false
-	if err := a.commandChange(func() []uint32 {
+	if err := a.commandChange(func() []datatype.AttributeID {
 		i := slices.IndexFunc(a.videos, func(s VideoStream) bool { return s.VideoStreamId == id })
 		if i < 0 { // :2151-2159
 			fresh = true
 			stream.VideoStreamId = id
 			a.videos = append(a.videos, stream.Clone())
-			return []uint32{csdef.AttrAllocatedVideoStreams}
+			return []datatype.AttributeID{csdef.AttrAllocatedVideoStreams}
 		}
 		changed := narrowVideoStream(&a.videos[i], args) // :2160-2171
 		action, stream = StreamReuse, a.videos[i].Clone()
@@ -906,7 +907,7 @@ func (a *AvStream) videoStreamAllocate(ctx context.Context, fields any) (any, er
 			return nil
 		}
 		action = StreamModification
-		return []uint32{csdef.AttrAllocatedVideoStreams}
+		return []datatype.AttributeID{csdef.AttrAllocatedVideoStreams}
 	}); err != nil {
 		if fresh {
 			return nil, undoAtPort(err, func() error { return a.video.VideoStreamDeallocate(ctx, id) })
@@ -995,12 +996,12 @@ func (a *AvStream) videoStreamModify(ctx context.Context, fields any) (any, erro
 	if err := a.video.VideoStreamModify(ctx, req.VideoStreamId, req.WatermarkEnabled, req.OsdEnabled); err != nil {
 		return nil, portError("VideoStreamModify", err)
 	}
-	return nil, a.commandChange(func() []uint32 {
+	return nil, a.commandChange(func() []datatype.AttributeID {
 		i := slices.IndexFunc(a.videos, func(s VideoStream) bool { return s.VideoStreamId == req.VideoStreamId })
 		if i < 0 || !applyModify(&a.videos[i].WatermarkEnabled, &a.videos[i].OsdEnabled, req.WatermarkEnabled, req.OsdEnabled) {
 			return nil
 		}
-		return []uint32{csdef.AttrAllocatedVideoStreams}
+		return []datatype.AttributeID{csdef.AttrAllocatedVideoStreams}
 	})
 }
 
@@ -1045,9 +1046,9 @@ func (a *AvStream) videoStreamDeallocate(ctx context.Context, fields any) (any, 
 	if err := a.video.VideoStreamDeallocate(ctx, req.VideoStreamId); err != nil {
 		return nil, portError("VideoStreamDeallocate", err)
 	}
-	return nil, a.commandChange(func() []uint32 {
+	return nil, a.commandChange(func() []datatype.AttributeID {
 		a.videos = slices.DeleteFunc(a.videos, func(s VideoStream) bool { return s.VideoStreamId == req.VideoStreamId })
-		return []uint32{csdef.AttrAllocatedVideoStreams}
+		return []datatype.AttributeID{csdef.AttrAllocatedVideoStreams}
 	})
 }
 
@@ -1087,13 +1088,13 @@ func (a *AvStream) audioStreamAllocate(ctx context.Context, fields any) (any, er
 	if err != nil {
 		return nil, portError("AudioStreamAllocate", err)
 	}
-	if err := a.commandChange(func() []uint32 {
+	if err := a.commandChange(func() []datatype.AttributeID {
 		if slices.ContainsFunc(a.audios, func(s AudioStream) bool { return s.AudioStreamId == id }) { // :2320-2331
 			return nil
 		}
 		args.AudioStreamId = id
 		a.audios = append(a.audios, args)
-		return []uint32{csdef.AttrAllocatedAudioStreams}
+		return []datatype.AttributeID{csdef.AttrAllocatedAudioStreams}
 	}); err != nil {
 		// Only a new stream reaches the commit: a held one changes nothing.
 		return nil, undoAtPort(err, func() error { return a.audio.AudioStreamDeallocate(ctx, id) })
@@ -1126,9 +1127,9 @@ func (a *AvStream) audioStreamDeallocate(ctx context.Context, fields any) (any, 
 	if err := a.audio.AudioStreamDeallocate(ctx, req.AudioStreamId); err != nil {
 		return nil, portError("AudioStreamDeallocate", err)
 	}
-	return nil, a.commandChange(func() []uint32 {
+	return nil, a.commandChange(func() []datatype.AttributeID {
 		a.audios = slices.DeleteFunc(a.audios, func(s AudioStream) bool { return s.AudioStreamId == req.AudioStreamId })
-		return []uint32{csdef.AttrAllocatedAudioStreams}
+		return []datatype.AttributeID{csdef.AttrAllocatedAudioStreams}
 	})
 }
 
@@ -1193,7 +1194,7 @@ func (a *AvStream) snapshotStreamAllocate(ctx context.Context, fields any) (any,
 		return nil, portError("SnapshotStreamAllocate", err)
 	}
 	fresh := false
-	if err := a.commandChange(func() []uint32 {
+	if err := a.commandChange(func() []datatype.AttributeID {
 		if i := slices.IndexFunc(a.snapshots, func(s SnapshotStream) bool { return s.SnapshotStreamId == id }); i < 0 { // :2461-2478
 			fresh = true
 			args.SnapshotStreamId = id
@@ -1201,7 +1202,7 @@ func (a *AvStream) snapshotStreamAllocate(ctx context.Context, fields any) (any,
 		} else if !narrowSnapshotStream(&a.snapshots[i], args) { // :2479-2484
 			return nil
 		}
-		return []uint32{csdef.AttrAllocatedSnapshotStreams}
+		return []datatype.AttributeID{csdef.AttrAllocatedSnapshotStreams}
 	}); err != nil {
 		if fresh {
 			return nil, undoAtPort(err, func() error { return a.snapshot.SnapshotStreamDeallocate(ctx, id) })
@@ -1269,12 +1270,12 @@ func (a *AvStream) snapshotStreamModify(ctx context.Context, fields any) (any, e
 	if err := a.snapshot.SnapshotStreamModify(ctx, req.SnapshotStreamId, req.WatermarkEnabled, req.OsdEnabled); err != nil {
 		return nil, portError("SnapshotStreamModify", err)
 	}
-	return nil, a.commandChange(func() []uint32 {
+	return nil, a.commandChange(func() []datatype.AttributeID {
 		i := slices.IndexFunc(a.snapshots, func(s SnapshotStream) bool { return s.SnapshotStreamId == req.SnapshotStreamId })
 		if i < 0 || !applyModify(&a.snapshots[i].WatermarkEnabled, &a.snapshots[i].OsdEnabled, req.WatermarkEnabled, req.OsdEnabled) {
 			return nil
 		}
-		return []uint32{csdef.AttrAllocatedSnapshotStreams}
+		return []datatype.AttributeID{csdef.AttrAllocatedSnapshotStreams}
 	})
 }
 
@@ -1296,9 +1297,9 @@ func (a *AvStream) snapshotStreamDeallocate(ctx context.Context, fields any) (an
 	if err := a.snapshot.SnapshotStreamDeallocate(ctx, req.SnapshotStreamId); err != nil {
 		return nil, portError("SnapshotStreamDeallocate", err)
 	}
-	return nil, a.commandChange(func() []uint32 {
+	return nil, a.commandChange(func() []datatype.AttributeID {
 		a.snapshots = slices.DeleteFunc(a.snapshots, func(s SnapshotStream) bool { return s.SnapshotStreamId == req.SnapshotStreamId })
-		return []uint32{csdef.AttrAllocatedSnapshotStreams}
+		return []datatype.AttributeID{csdef.AttrAllocatedSnapshotStreams}
 	})
 }
 
@@ -1334,9 +1335,9 @@ func (a *AvStream) setStreamPriorities(_ context.Context, fields any) (any, erro
 		}
 		seen[u] = true
 	}
-	return nil, a.commandChange(func() []uint32 {
+	return nil, a.commandChange(func() []datatype.AttributeID {
 		a.priorities = slices.Clone(req.StreamPriorities)
-		return []uint32{csdef.AttrStreamUsagePriorities}
+		return []datatype.AttributeID{csdef.AttrStreamUsagePriorities}
 	})
 }
 
@@ -1382,7 +1383,7 @@ func (a *AvStream) captureSnapshot(ctx context.Context, fields any) (any, error)
 }
 
 // MatterDataVersion implements [contract.ClusterDataVersion].
-func (a *AvStream) MatterDataVersion() uint32 { return a.srv.MatterDataVersion() }
+func (a *AvStream) MatterDataVersion() datatype.DataVersion { return a.srv.MatterDataVersion() }
 
 // OnAttributeChange implements [contract.AttributeChangeNotifier].
 func (a *AvStream) OnAttributeChange(cb func(change contract.Change)) (unsubscribe func()) {
@@ -1390,22 +1391,24 @@ func (a *AvStream) OnAttributeChange(cb func(change contract.Change)) (unsubscri
 }
 
 // MatterRead resolves an attribute.
-func (a *AvStream) MatterRead(attrID uint32) (any, bool) { return a.srv.MatterRead(attrID) }
+func (a *AvStream) MatterRead(attrID datatype.AttributeID) (any, bool) {
+	return a.srv.MatterRead(attrID)
+}
 
 // MatterWrite applies a controller's write: the definition's checks, then
 // the Viewport rule.
-func (a *AvStream) MatterWrite(ctx context.Context, attrID uint32, value any) error {
+func (a *AvStream) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) error {
 	return a.srv.MatterWrite(ctx, attrID, value)
 }
 
 // MatterWriteChanged implements [contract.ChangeReportingWriter]: the
 // generated server's write and its verdict.
-func (a *AvStream) MatterWriteChanged(ctx context.Context, attrID uint32, value any) (bool, error) {
+func (a *AvStream) MatterWriteChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
 	return a.srv.MatterWriteChanged(ctx, attrID, value)
 }
 
 // MatterInvoke dispatches an accepted command; a host's handler runs in
 // its place ([specserver.SelfHeld.Handle]).
-func (a *AvStream) MatterInvoke(ctx context.Context, cmdID uint32, fields any) (any, error) {
+func (a *AvStream) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, fields any) (any, error) {
 	return specserver.InvokeHeld(ctx, &a.SelfHeld, cmdID, fields)
 }

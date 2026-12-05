@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -43,10 +44,10 @@ var (
 // distinguishes "field present, value below" from "wildcard". The
 // optional ListIndex points into an array attribute.
 type ConcreteAttributePath struct {
-	Node      uint64
-	Endpoint  uint16
-	Cluster   uint32
-	Attribute uint32
+	Node      datatype.NodeID
+	Endpoint  datatype.EndpointNumber
+	Cluster   datatype.ClusterID
+	Attribute datatype.AttributeID
 	ListIndex uint16
 
 	HasNode      bool
@@ -94,7 +95,7 @@ func (p ConcreteAttributePath) IsWildcardAttribute() bool { return !p.HasAttribu
 func (p ConcreteAttributePath) MarshalTLV(enc *tlv.Encoder, tag tlv.Tag) {
 	enc.StartList(tag)
 	if p.HasNode {
-		enc.PutUint(tlv.ContextTag(tagAttrPathNode), p.Node)
+		enc.PutUint(tlv.ContextTag(tagAttrPathNode), uint64(p.Node))
 	}
 	if p.HasEndpoint {
 		enc.PutUint(tlv.ContextTag(tagAttrPathEndpoint), uint64(p.Endpoint))
@@ -139,9 +140,9 @@ func UnmarshalAttributePathTLV(dec *tlv.Decoder) (ConcreteAttributePath, error) 
 // and Command are mandatory on the wire — the Has* flags exist so a
 // freshly-decoded path can be validated against the spec contract.
 type ConcreteCommandPath struct {
-	Endpoint uint16
-	Cluster  uint32
-	Command  uint32
+	Endpoint datatype.EndpointNumber
+	Cluster  datatype.ClusterID
+	Command  datatype.CommandID
 
 	HasEndpoint bool
 	HasCluster  bool

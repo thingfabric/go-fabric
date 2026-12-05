@@ -7,6 +7,7 @@ import (
 	"errors"
 	"strings"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -202,7 +203,7 @@ func (e *InUseError) Unwrap() error { return e.cause }
 // 0bd06f2.
 type NotSupportedError struct {
 	// Missing is the ids of the clusters the endpoint lacks.
-	Missing []uint32
+	Missing []datatype.ClusterID
 }
 
 // Error is matterjs-server's message for error 105.

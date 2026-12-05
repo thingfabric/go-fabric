@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/clock"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/secure/mattercert"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -35,9 +36,9 @@ type verifyTestCertOpts struct {
 	subjectHasICACID   bool
 	subjectICACID      uint64
 	subjectHasNodeID   bool
-	subjectNodeID      uint64
+	subjectNodeID      datatype.NodeID
 	subjectHasFabricID bool
-	subjectFabricID    uint64
+	subjectFabricID    datatype.FabricID
 	subjectCATs        []uint32
 	// subjectVVSID adds a matter-vvs-id (tag 23); subjectRepeatNodeID
 	// encodes the node id twice; subjectExtraRDNs adds that many
@@ -155,10 +156,10 @@ func buildTBSCert(t *testing.T, opts verifyTestCertOpts) []byte {
 		e.PutUint(tlv.ContextTag(19), opts.subjectICACID)
 	}
 	if opts.subjectHasNodeID {
-		e.PutUint(tlv.ContextTag(17), opts.subjectNodeID)
+		e.PutUint(tlv.ContextTag(17), uint64(opts.subjectNodeID))
 	}
 	if opts.subjectHasFabricID {
-		e.PutUint(tlv.ContextTag(21), opts.subjectFabricID)
+		e.PutUint(tlv.ContextTag(21), uint64(opts.subjectFabricID))
 	}
 	for _, cat := range opts.subjectCATs {
 		e.PutUint(tlv.ContextTag(22), uint64(cat))
@@ -167,7 +168,7 @@ func buildTBSCert(t *testing.T, opts verifyTestCertOpts) []byte {
 		e.PutUint(tlv.ContextTag(23), *opts.subjectVVSID)
 	}
 	if opts.subjectRepeatNodeID {
-		e.PutUint(tlv.ContextTag(17), opts.subjectNodeID)
+		e.PutUint(tlv.ContextTag(17), uint64(opts.subjectNodeID))
 	}
 	for i := range opts.subjectExtraRDNs {
 		e.PutUTF8(tlv.ContextTag(3), fmt.Sprintf("cn%d", i)) // serialNumber (tag 3), a standard attribute
@@ -275,10 +276,10 @@ func buildSignedCert(t *testing.T, opts verifyTestCertOpts, priv *ecdsa.PrivateK
 		e.PutUint(tlv.ContextTag(19), opts.subjectICACID)
 	}
 	if opts.subjectHasNodeID {
-		e.PutUint(tlv.ContextTag(17), opts.subjectNodeID)
+		e.PutUint(tlv.ContextTag(17), uint64(opts.subjectNodeID))
 	}
 	if opts.subjectHasFabricID {
-		e.PutUint(tlv.ContextTag(21), opts.subjectFabricID)
+		e.PutUint(tlv.ContextTag(21), uint64(opts.subjectFabricID))
 	}
 	for _, cat := range opts.subjectCATs {
 		e.PutUint(tlv.ContextTag(22), uint64(cat))
@@ -287,7 +288,7 @@ func buildSignedCert(t *testing.T, opts verifyTestCertOpts, priv *ecdsa.PrivateK
 		e.PutUint(tlv.ContextTag(23), *opts.subjectVVSID)
 	}
 	if opts.subjectRepeatNodeID {
-		e.PutUint(tlv.ContextTag(17), opts.subjectNodeID)
+		e.PutUint(tlv.ContextTag(17), uint64(opts.subjectNodeID))
 	}
 	for i := range opts.subjectExtraRDNs {
 		e.PutUTF8(tlv.ContextTag(3), fmt.Sprintf("cn%d", i)) // serialNumber (tag 3), a standard attribute

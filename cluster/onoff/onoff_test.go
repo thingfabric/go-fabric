@@ -8,6 +8,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/onoff"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // TestRevisionIsWhatTheServerAnswers: the exported Revision is the
@@ -38,7 +39,7 @@ func TestLightingSetsAreOrderedAndComplete(t *testing.T) {
 		t.Fatalf("attributes = %#v, want %#v", attrs, wantAttrs)
 	}
 	for i := range attrs {
-		if attrs[i] != wantAttrs[i] {
+		if attrs[i] != datatype.AttributeID(wantAttrs[i]) {
 			t.Errorf("attribute %d = %#04x, want %#04x", i, attrs[i], wantAttrs[i])
 		}
 	}
@@ -49,7 +50,7 @@ func TestLightingSetsAreOrderedAndComplete(t *testing.T) {
 		t.Fatalf("commands = %#v, want %#v", cmds, wantCmds)
 	}
 	for i := range cmds {
-		if cmds[i] != wantCmds[i] {
+		if cmds[i] != datatype.CommandID(wantCmds[i]) {
 			t.Errorf("command %d = %#02x, want %#02x", i, cmds[i], wantCmds[i])
 		}
 	}

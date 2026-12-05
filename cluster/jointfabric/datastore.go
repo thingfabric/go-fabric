@@ -12,6 +12,7 @@ import (
 	"slices"
 	"sync"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/deepcopy"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -146,7 +147,7 @@ type DatastoreConfig struct {
 // and targets as lists (datastore::ACLEntryStruct,
 // JointFabricDatastore.h:46-62).
 type aclEntry struct {
-	NodeID      uint64
+	NodeID      datatype.NodeID
 	ListID      uint16
 	Privilege   dsdef.DatastoreAccessControlEntryPrivilegeEnum
 	AuthMode    dsdef.DatastoreAccessControlEntryAuthModeEnum
@@ -169,15 +170,15 @@ func (a aclEntry) encode() ACLEntry {
 // :562-577): the anchor, the status and the lists. They are the persisted
 // record.
 type tables struct {
-	AnchorRootCA      []byte `json:"anchorRootCA,omitempty"`
-	AnchorNodeID      uint64 `json:"anchorNodeID,omitempty"`
-	AnchorVendorID    uint16 `json:"anchorVendorID,omitempty"`
-	AnchorFabricIndex uint8  `json:"anchorFabricIndex,omitempty"`
+	AnchorRootCA      []byte               `json:"anchorRootCA,omitempty"`
+	AnchorNodeID      datatype.NodeID      `json:"anchorNodeID,omitempty"`
+	AnchorVendorID    datatype.VendorID    `json:"anchorVendorID,omitempty"`
+	AnchorFabricIndex datatype.FabricIndex `json:"anchorFabricIndex,omitempty"`
 	// AnchorRootPublicKey and AnchorFabricID are the anchor fabric's
 	// identity as the node's fabric table holds it: an index alone names
 	// whichever fabric holds it now (R2-P6 RECORD-13).
 	AnchorRootPublicKey []byte                 `json:"anchorRootPublicKey,omitempty"`
-	AnchorFabricID      uint64                 `json:"anchorFabricID,omitempty"`
+	AnchorFabricID      datatype.FabricID      `json:"anchorFabricID,omitempty"`
 	FriendlyName        string                 `json:"friendlyName,omitempty"`
 	Status              StatusEntry            `json:"status"`
 	Nodes               []NodeEntry            `json:"nodes,omitempty"`
@@ -238,7 +239,7 @@ type Datastore struct {
 	// mu guards t, dirty, saved, gen and the refresh state.
 	mu    sync.Mutex
 	t     tables
-	dirty map[uint32]struct{}
+	dirty map[datatype.AttributeID]struct{}
 	// saved is the record the store holds: an update saves only when the
 	// tables differ from it.
 	saved []byte
@@ -266,7 +267,7 @@ type Datastore struct {
 	// wiping marks the update that wipes: its attributes are reported even
 	// when its save is refused (the tables are wiped either way).
 	wiping     bool
-	refreshing uint64 // 0: no refresh (kUndefinedNodeId)
+	refreshing datatype.NodeID // 0: no refresh (kUndefinedNodeId)
 	inRefresh  bool
 
 	// pushes are the pushes the commands started.
@@ -283,7 +284,7 @@ type Datastore struct {
 // bindingEndpoint keys a binding lock: the node, whose endpoints' binding
 // lists the lock guards together ([Datastore.lockNodeBindings]).
 type bindingEndpoint struct {
-	node uint64
+	node datatype.NodeID
 }
 
 // endpointLock is a lock a waiter can leave when its context ends; refs
@@ -331,7 +332,7 @@ func (d *Datastore) lockEndpoint(ctx context.Context, k bindingEndpoint) (func()
 // keyed by the node alone): a push to any of its endpoints and the
 // refresh's write of its whole list hold it, so neither writes a list read
 // before the other wrote (review II, R2-P1-clu-05).
-func (d *Datastore) lockNodeBindings(ctx context.Context, nodeID uint64) (func(), error) {
+func (d *Datastore) lockNodeBindings(ctx context.Context, nodeID datatype.NodeID) (func(), error) {
 	return d.lockEndpoint(ctx, bindingEndpoint{node: nodeID})
 }
 
@@ -351,7 +352,7 @@ var (
 // NewDatastore builds a JointFabricDatastore server; with a Store the
 // persisted tables are loaded.
 func NewDatastore(ctx context.Context, cfg DatastoreConfig) (*Datastore, error) {
-	d := &Datastore{sync: cfg.Sync, store: cfg.Store, key: settingPrefix + cfg.Key, dirty: map[uint32]struct{}{}}
+	d := &Datastore{sync: cfg.Sync, store: cfg.Store, key: settingPrefix + cfg.Key, dirty: map[datatype.AttributeID]struct{}{}}
 	if d.store != nil {
 		v, ok, err := d.store.GetSetting(ctx, d.key)
 		if err != nil {
@@ -367,7 +368,7 @@ func NewDatastore(ctx context.Context, cfg DatastoreConfig) (*Datastore, error) 
 		}
 		d.restore = d.saved
 	}
-	handlers := map[uint32]specserver.CommandHandler{}
+	handlers := map[datatype.CommandID]specserver.CommandHandler{}
 	for id, h := range d.commands() {
 		handlers[id] = h
 	}
@@ -382,18 +383,18 @@ func NewDatastore(ctx context.Context, cfg DatastoreConfig) (*Datastore, error) 
 }
 
 // markLocked records changed attributes; the caller holds d.mu.
-func (d *Datastore) markLocked(attrIDs ...uint32) {
+func (d *Datastore) markLocked(attrIDs ...datatype.AttributeID) {
 	for _, id := range attrIDs {
 		d.dirty[id] = struct{}{}
 	}
 }
 
 // takeDirtyLocked returns and clears the changed attributes.
-func (d *Datastore) takeDirtyLocked() []uint32 {
+func (d *Datastore) takeDirtyLocked() []datatype.AttributeID {
 	if len(d.dirty) == 0 {
 		return nil
 	}
-	ids := make([]uint32, 0, len(d.dirty))
+	ids := make([]datatype.AttributeID, 0, len(d.dirty))
 	for id := range d.dirty {
 		ids = append(ids, id)
 	}
@@ -591,7 +592,7 @@ func friendlyName(name string) string {
 type datastoreAttrs struct{ d *Datastore }
 
 // MatterAttribute implements [specserver.Source].
-func (a datastoreAttrs) MatterAttribute(attrID uint32) (any, bool) {
+func (a datastoreAttrs) MatterAttribute(attrID datatype.AttributeID) (any, bool) {
 	d := a.d
 	d.mu.Lock()
 	defer d.mu.Unlock()
@@ -648,14 +649,14 @@ func (d *Datastore) AnchorRootCA() []byte {
 }
 
 // AnchorNodeID returns the anchor's node id, 0 when unset.
-func (d *Datastore) AnchorNodeID() uint64 {
+func (d *Datastore) AnchorNodeID() datatype.NodeID {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	return d.t.AnchorNodeID
 }
 
 // AnchorVendorID returns the anchor's vendor id, 0 when unset.
-func (d *Datastore) AnchorVendorID() uint16 {
+func (d *Datastore) AnchorVendorID() datatype.VendorID {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	return d.t.AnchorVendorID
@@ -663,7 +664,7 @@ func (d *Datastore) AnchorVendorID() uint16 {
 
 // AnchorFabricIndex returns the Joint Fabric's index on this node, 0 when
 // unset.
-func (d *Datastore) AnchorFabricIndex() uint8 {
+func (d *Datastore) AnchorFabricIndex() datatype.FabricIndex {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	return d.t.AnchorFabricIndex
@@ -762,7 +763,7 @@ func (d *Datastore) SetAnchorRootCA(ctx context.Context, rcac []byte) error {
 }
 
 // SetAnchorNodeID sets the anchor's node id (:299-303).
-func (d *Datastore) SetAnchorNodeID(ctx context.Context, nodeID uint64) error {
+func (d *Datastore) SetAnchorNodeID(ctx context.Context, nodeID datatype.NodeID) error {
 	return d.update(ctx, func() error {
 		d.t.AnchorNodeID = nodeID
 		d.markLocked(dsdef.AttrAnchorNodeId)
@@ -771,7 +772,7 @@ func (d *Datastore) SetAnchorNodeID(ctx context.Context, nodeID uint64) error {
 }
 
 // SetAnchorVendorID sets the anchor's vendor id (:306-310).
-func (d *Datastore) SetAnchorVendorID(ctx context.Context, vendorID uint16) error {
+func (d *Datastore) SetAnchorVendorID(ctx context.Context, vendorID datatype.VendorID) error {
 	return d.update(ctx, func() error {
 		d.t.AnchorVendorID = vendorID
 		d.markLocked(dsdef.AttrAnchorVendorId)
@@ -814,7 +815,7 @@ func (d *Datastore) recordAnchor(ctx context.Context, f store.FabricRecord) erro
 // key, fabric id) is taken from the fabric table — now, when one is
 // attached, else at [Datastore.AttachNode]; until then no peer is
 // admitted.
-func (d *Datastore) SetAnchorFabricIndex(ctx context.Context, fabricIndex uint8) error {
+func (d *Datastore) SetAnchorFabricIndex(ctx context.Context, fabricIndex datatype.FabricIndex) error {
 	err := d.update(ctx, func() error {
 		if d.t.AnchorFabricIndex != fabricIndex {
 			// Who may read every attribute changed: each is reported, so
@@ -880,7 +881,7 @@ func (d *Datastore) AttachNode(fabrics FabricTable, _ wire.WindowController) {
 //     did not hear of it (an endpoint absent at the removal and at the
 //     reuse) — the datastore is wiped, as the removal would have
 //     (R2-P6 RECORD-13).
-func (d *Datastore) checkAnchor(ctx context.Context, table FabricTable) uint8 {
+func (d *Datastore) checkAnchor(ctx context.Context, table FabricTable) datatype.FabricIndex {
 	d.mu.Lock()
 	anchor, rpk, fid := d.t.AnchorFabricIndex, slices.Clone(d.t.AnchorRootPublicKey), d.t.AnchorFabricID
 	d.mu.Unlock()
@@ -939,7 +940,7 @@ func (d *Datastore) SetStatus(ctx context.Context, state State, updateTimestamp 
 
 // OnFabricRemoved is [Datastore.MatterDropFabric] without its error. The
 // node reaches the datastore through [contract.FabricScopedState] alone.
-func (d *Datastore) OnFabricRemoved(ctx context.Context, fabricIndex uint8) {
+func (d *Datastore) OnFabricRemoved(ctx context.Context, fabricIndex datatype.FabricIndex) {
 	_ = d.MatterDropFabric(ctx, fabricIndex)
 }
 
@@ -953,7 +954,7 @@ func (d *Datastore) OnFabricRemoved(ctx context.Context, fabricIndex uint8) {
 // :532-559); as a [contract.FabricScopedState] the node also wipes at its
 // reconcile the record of an anchor fabric removed while the datastore
 // did not hear of it (R2-P6-store-1114).
-func (d *Datastore) MatterDropFabric(ctx context.Context, fabricIndex uint8) error {
+func (d *Datastore) MatterDropFabric(ctx context.Context, fabricIndex datatype.FabricIndex) error {
 	return d.update(ctx, func() error {
 		if d.t.AnchorFabricIndex == 0 || fabricIndex != d.t.AnchorFabricIndex {
 			return nil
@@ -968,8 +969,8 @@ func (d *Datastore) MatterDropFabric(ctx context.Context, fabricIndex uint8) err
 }
 
 // allAttrs are the cluster's attributes, from the generated definition.
-var allAttrs = func() []uint32 {
-	out := make([]uint32, 0, len(dsdef.Definition.Attributes))
+var allAttrs = func() []datatype.AttributeID {
+	out := make([]datatype.AttributeID, 0, len(dsdef.Definition.Attributes))
 	for _, a := range dsdef.Definition.Attributes {
 		out = append(out, a.ID)
 	}
@@ -984,7 +985,7 @@ var allAttrs = func() []uint32 {
 // ways the anchor or the table's view can change under the datastore
 // (a fabric's removal or install of the index reaches it as
 // MatterDropFabric, an update).
-func (d *Datastore) admits(ctx context.Context, fabric uint8) bool {
+func (d *Datastore) admits(ctx context.Context, fabric datatype.FabricIndex) bool {
 	d.mu.Lock()
 	anchor, rpk, fid, table, version := d.t.AnchorFabricIndex, slices.Clone(d.t.AnchorRootPublicKey), d.t.AnchorFabricID, d.fabrics, d.version
 	if anchor == 0 || fabric != anchor || table == nil || len(rpk) == 0 {
@@ -1018,7 +1019,7 @@ func (d *Datastore) admits(ctx context.Context, fabric uint8) bool {
 // UNSUPPORTED_ACCESS and leaves the attribute out of a wildcard (decision
 // 152, R2-P6-sec-1103). A read without a request — the host's — is
 // admitted.
-func (d *Datastore) MatterReadAllowed(ctx context.Context, attrID uint32) bool {
+func (d *Datastore) MatterReadAllowed(ctx context.Context, attrID datatype.AttributeID) bool {
 	_, fabric, request := im.LookupFabricFilter(ctx)
 	if !request || (attrID >= 0xFFF8 && attrID <= 0xFFFD) {
 		return true
@@ -1035,7 +1036,7 @@ func (d *Datastore) MatterReadAllowed(ctx context.Context, attrID uint32) bool {
 // [contract.ReadAccessDeclarer] — no attribute content leaves either way.
 // No attribute of the cluster is nullable. Owner decision 129,
 // R2-P6-sec-1103.
-func (d *Datastore) MatterReadFiltered(ctx context.Context, attrID uint32) (any, bool) {
+func (d *Datastore) MatterReadFiltered(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	if _, fabric, request := im.LookupFabricFilter(ctx); request && !d.admits(ctx, fabric) {
 		if v, ok := withheld(attrID); ok {
 			return v, true
@@ -1050,7 +1051,7 @@ func (d *Datastore) MatterReadFiltered(ctx context.Context, attrID uint32) (any,
 // withheld too — deny by default. A list reads empty, another attribute
 // of today's definition its zero value; an attribute this switch does not
 // know yet reads null (R2-P6-sec-1103, Fable RECORD-11).
-func withheld(attrID uint32) (any, bool) {
+func withheld(attrID datatype.AttributeID) (any, bool) {
 	if attrID >= 0xFFF8 && attrID <= 0xFFFD {
 		return nil, false
 	}
@@ -1090,17 +1091,17 @@ func withheld(attrID uint32) (any, bool) {
 // MatterHeldFabrics implements [contract.FabricScopedState]: the anchor
 // fabric, when one is recorded — everything the datastore holds is the
 // Joint Fabric's.
-func (d *Datastore) MatterHeldFabrics() []uint8 {
+func (d *Datastore) MatterHeldFabrics() []datatype.FabricIndex {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	if d.t.AnchorFabricIndex == 0 {
 		return nil
 	}
-	return []uint8{d.t.AnchorFabricIndex}
+	return []datatype.FabricIndex{d.t.AnchorFabricIndex}
 }
 
 // MatterDataVersion implements [contract.ClusterDataVersion].
-func (d *Datastore) MatterDataVersion() uint32 { return d.srv.MatterDataVersion() }
+func (d *Datastore) MatterDataVersion() datatype.DataVersion { return d.srv.MatterDataVersion() }
 
 // OnAttributeChange implements [contract.AttributeChangeNotifier].
 func (d *Datastore) OnAttributeChange(cb func(change contract.Change)) (unsubscribe func()) {
@@ -1108,21 +1109,23 @@ func (d *Datastore) OnAttributeChange(cb func(change contract.Change)) (unsubscr
 }
 
 // MatterRead resolves an attribute.
-func (d *Datastore) MatterRead(attrID uint32) (any, bool) { return d.srv.MatterRead(attrID) }
+func (d *Datastore) MatterRead(attrID datatype.AttributeID) (any, bool) {
+	return d.srv.MatterRead(attrID)
+}
 
 // MatterWrite refuses a write: every attribute is read-only.
-func (d *Datastore) MatterWrite(ctx context.Context, attrID uint32, value any) error {
+func (d *Datastore) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) error {
 	return d.srv.MatterWrite(ctx, attrID, value)
 }
 
 // MatterWriteChanged implements [contract.ChangeReportingWriter]: the
 // generated server's write and its verdict.
-func (d *Datastore) MatterWriteChanged(ctx context.Context, attrID uint32, value any) (bool, error) {
+func (d *Datastore) MatterWriteChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
 	return d.srv.MatterWriteChanged(ctx, attrID, value)
 }
 
 // MatterInvoke dispatches the commands; a host's handler runs in its
 // place ([specserver.SelfHeld.Handle]).
-func (d *Datastore) MatterInvoke(ctx context.Context, cmdID uint32, fields any) (any, error) {
+func (d *Datastore) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, fields any) (any, error) {
 	return specserver.InvokeHeld(ctx, &d.SelfHeld, cmdID, fields)
 }

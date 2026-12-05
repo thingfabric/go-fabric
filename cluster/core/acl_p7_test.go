@@ -11,6 +11,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/cluster/specserver"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	mstore "thingfabric.dev/go-fabric/store"
 )
@@ -25,7 +26,7 @@ func TestAuxiliaryEventOfAnotherFabricsChangeNamesNoForeignNode(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	ev := &deferAuxEvents{got: map[uint8]*uint64{}}
+	ev := &deferAuxEvents{got: map[uint8]*datatype.NodeID{}}
 	ac.SetMatterEventEmitter(ev)
 	src := &deferAuxSource{}
 	ac.RegisterAuxiliaryProvider(context.Background(), src)

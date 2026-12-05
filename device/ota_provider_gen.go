@@ -7,13 +7,14 @@ package device
 
 import (
 	otasoftwareupdateproviderdef "thingfabric.dev/go-fabric/cluster/spec/otasoftwareupdateprovider"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
 
 // OtaProvider device type identity: 0x0014, revision 1.
 const (
-	OtaProviderID       schema.DeviceTypeID = 0x0014
-	OtaProviderRevision uint16              = 1
+	OtaProviderID       datatype.DeviceTypeID = 0x0014
+	OtaProviderRevision uint16                = 1
 )
 
 // OtaProviderType returns the OtaProvider device type, matter.js's packages/node/src/endpoints/ota-provider.ts;

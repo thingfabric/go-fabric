@@ -13,19 +13,22 @@
 // bridge decodes the cluster's request payloads.
 package laundrydryercontrols
 
-import "thingfabric.dev/go-fabric/cluster/spec"
+import (
+	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/datatype"
+)
 
 // Cluster identity.
 const (
-	ClusterID uint32 = 0x004A
-	Name             = "LaundryDryerControls"
-	Revision  uint16 = 1
+	ClusterID datatype.ClusterID = 0x004A
+	Name                         = "LaundryDryerControls"
+	Revision  uint16             = 1
 )
 
 // Attribute ids.
 const (
-	AttrSupportedDrynessLevels uint32 = 0x0000 // list[DrynessLevelEnum], M, R V
-	AttrSelectedDrynessLevel   uint32 = 0x0001 // DrynessLevelEnum, M, RW VO, X
+	AttrSupportedDrynessLevels datatype.AttributeID = 0x0000 // list[DrynessLevelEnum], M, R V
+	AttrSelectedDrynessLevel   datatype.AttributeID = 0x0001 // DrynessLevelEnum, M, RW VO, X
 )
 
 // DrynessLevelEnum is the DrynessLevelEnum enum8.

@@ -9,6 +9,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/lock"
 	"thingfabric.dev/go-fabric/cluster/wire"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // fakeLockSource satisfies StateSource for tests.
@@ -16,7 +17,7 @@ type fakeLockSource struct{}
 
 func (f *fakeLockSource) IsJammed() bool                    { return false }
 func (f *fakeLockSource) IsLocked() (locked, observed bool) { return true, true }
-func (f *fakeLockSource) LockInvoke(_ context.Context, _ uint32) error {
+func (f *fakeLockSource) LockInvoke(_ context.Context, _ datatype.CommandID) error {
 	return nil
 }
 

@@ -44,6 +44,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	clusterwire "thingfabric.dev/go-fabric/cluster/wire"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -52,7 +53,7 @@ const ClusterID = pumpdef.ClusterID
 
 // DeviceTypePump is the Pump device type (pump.element.ts), which
 // mandates this cluster and OnOff.
-const DeviceTypePump uint16 = 0x0303
+const DeviceTypePump datatype.DeviceTypeID = 0x0303
 
 // Attribute ids. AlarmMask (0x22) is deprecated ("D") and not served.
 const (
@@ -182,15 +183,15 @@ const (
 // optionalAttributes are the attributes each Optional bit declares.
 var optionalAttributes = []struct {
 	opt   Optional
-	attrs []uint32
+	attrs []datatype.AttributeID
 }{
-	{OptionalPumpStatus, []uint32{AttrPumpStatus}},
-	{OptionalSpeed, []uint32{AttrSpeed}},
-	{OptionalLifetimeRunningHours, []uint32{AttrLifetimeRunningHours}},
-	{OptionalPower, []uint32{AttrPower}},
-	{OptionalLifetimeEnergyConsumed, []uint32{AttrLifetimeEnergyConsumed}},
-	{OptionalControlMode, []uint32{AttrControlMode}},
-	{OptionalAutomaticLimits, []uint32{
+	{OptionalPumpStatus, []datatype.AttributeID{AttrPumpStatus}},
+	{OptionalSpeed, []datatype.AttributeID{AttrSpeed}},
+	{OptionalLifetimeRunningHours, []datatype.AttributeID{AttrLifetimeRunningHours}},
+	{OptionalPower, []datatype.AttributeID{AttrPower}},
+	{OptionalLifetimeEnergyConsumed, []datatype.AttributeID{AttrLifetimeEnergyConsumed}},
+	{OptionalControlMode, []datatype.AttributeID{AttrControlMode}},
+	{OptionalAutomaticLimits, []datatype.AttributeID{
 		AttrMinConstPressure, AttrMaxConstPressure, AttrMinCompPressure, AttrMaxCompPressure, AttrMinConstSpeed,
 		AttrMaxConstSpeed, AttrMinConstFlow, AttrMaxConstFlow, AttrMinConstTemp, AttrMaxConstTemp,
 	}},
@@ -199,7 +200,7 @@ var optionalAttributes = []struct {
 // OptionalFor is the Optional set that serves attrIDs: an optional
 // attribute among them sets its bit (any one of the automatic limits sets
 // OptionalAutomaticLimits), every other id is ignored.
-func OptionalFor(attrIDs []uint32) Optional {
+func OptionalFor(attrIDs []datatype.AttributeID) Optional {
 	var o Optional
 	for _, a := range optionalAttributes {
 		for _, id := range a.attrs {
@@ -268,7 +269,7 @@ type Config struct {
 	Limits   Limits
 	// Events lists the optional events the host raises through
 	// [Server.Emit]; they make up EventList.
-	Events []uint32
+	Events []datatype.EventID
 }
 
 // Configuration errors.
@@ -295,14 +296,14 @@ type Server struct {
 	// mu guards emitter and endpoint.
 	mu       sync.Mutex
 	emitter  contract.EventEmitter
-	endpoint uint16
+	endpoint datatype.EndpointNumber
 	mounted  bool // the endpoint is known ([Server.SetEndpoint])
 
 	// admitted holds, per mode attribute, the last value the host
 	// reported that the selection admits, served in place of one it does
 	// not (R2-C2-wire-1553); before any, the first value of the enum the
 	// selection admits.
-	admitted map[uint32]*atomic.Uint32
+	admitted map[datatype.AttributeID]*atomic.Uint32
 }
 
 // Compile-time assertions.
@@ -364,7 +365,7 @@ func NewServer(cfg Config) (*Server, error) {
 	if err != nil {
 		return nil, fmt.Errorf("pump: %w", err)
 	}
-	s := &Server{src: cfg.Source, cfg: cfg, inst: inst, admitted: map[uint32]*atomic.Uint32{}}
+	s := &Server{src: cfg.Source, cfg: cfg, inst: inst, admitted: map[datatype.AttributeID]*atomic.Uint32{}}
 	for id, def := range modeEnums {
 		s.admitted[id] = new(atomic.Uint32)
 		for i := range def.Values {
@@ -390,32 +391,36 @@ func (s *Server) tracker() *cluster.DataVersionTracker {
 }
 
 // MatterClusterID returns 0x0200.
-func (*Server) MatterClusterID() uint32 { return ClusterID }
+func (*Server) MatterClusterID() datatype.ClusterID { return ClusterID }
 
 // MatterDataVersion implements [contract.ClusterDataVersion].
-func (s *Server) MatterDataVersion() uint32 { return s.tracker().Current() }
+func (s *Server) MatterDataVersion() datatype.DataVersion { return s.tracker().Current() }
 
 // MatterAttributes implements [contract.ClusterAttributeLister], in id
 // order.
-func (s *Server) MatterAttributes() []uint32 { return s.inst.MatterAttributes() }
+func (s *Server) MatterAttributes() []datatype.AttributeID { return s.inst.MatterAttributes() }
 
 // MatterReportable lists the served attributes that move: everything
 // but the fixed limits (0x0000-0x000C).
-func (s *Server) MatterReportable() []uint32 { return s.inst.MatterReportable() }
+func (s *Server) MatterReportable() []datatype.AttributeID { return s.inst.MatterReportable() }
 
 // MatterAcceptedCommands implements [contract.ClusterCommandLister]; the
 // cluster has no commands.
-func (s *Server) MatterAcceptedCommands() []uint32 { return s.inst.MatterAcceptedCommands() }
+func (s *Server) MatterAcceptedCommands() []datatype.CommandID {
+	return s.inst.MatterAcceptedCommands()
+}
 
 // MatterGeneratedCommands implements [contract.ClusterCommandLister].
-func (s *Server) MatterGeneratedCommands() []uint32 { return s.inst.MatterGeneratedCommands() }
+func (s *Server) MatterGeneratedCommands() []datatype.CommandID {
+	return s.inst.MatterGeneratedCommands()
+}
 
 // MatterEvents implements [contract.ClusterEventLister]: the declared
 // events, in id order.
-func (s *Server) MatterEvents() []uint32 { return s.inst.MatterEvents() }
+func (s *Server) MatterEvents() []datatype.EventID { return s.inst.MatterEvents() }
 
 // MatterInvoke rejects every command: the cluster defines none.
-func (*Server) MatterInvoke(_ context.Context, cmdID uint32, _ any) (any, error) {
+func (*Server) MatterInvoke(_ context.Context, cmdID datatype.CommandID, _ any) (any, error) {
 	return nil, im.UnsupportedCommandf("pump: unknown command 0x%02X", cmdID)
 }
 
@@ -426,7 +431,7 @@ func (*Server) MatterInvoke(_ context.Context, cmdID uint32, _ any) (any, error)
 // OperationMode, ControlMode) are the [StateSource]'s — the host reports
 // a change through it — and the limits are fixed by [Config.Limits].
 // Each refuses with [specserver.ErrNotHeld]; an empty map changes nothing.
-func (s *Server) SetAttributes(values map[uint32]any) error {
+func (s *Server) SetAttributes(values map[datatype.AttributeID]any) error {
 	ids := slices.Sorted(maps.Keys(values))
 	for _, id := range ids {
 		if _, err := s.inst.CheckSet(id, values[id], nil); err != nil {
@@ -441,7 +446,7 @@ func (s *Server) SetAttributes(values map[uint32]any) error {
 
 // Handle implements [specserver.CommandRegistrar]. The cluster defines no
 // command, so every handler is refused with [specserver.ErrNotAccepted].
-func (s *Server) Handle(cmdID uint32, fn specserver.CommandHandler) error {
+func (s *Server) Handle(cmdID datatype.CommandID, fn specserver.CommandHandler) error {
 	return s.host.Register(s.inst, cmdID, fn)
 }
 
@@ -449,7 +454,7 @@ func (s *Server) Handle(cmdID uint32, fn specserver.CommandHandler) error {
 // controller's write of OperationMode, ControlMode or a lifetime counter
 // after the definition's checks and before it reaches the setter, with the
 // value in its stored form (a uint8 enum, a uint32 counter, nil for null).
-func (s *Server) SetBeforeWrite(fn func(ctx context.Context, attrID uint32, value any) error) {
+func (s *Server) SetBeforeWrite(fn func(ctx context.Context, attrID datatype.AttributeID, value any) error) {
 	s.veto.Set(fn)
 }
 
@@ -458,7 +463,7 @@ func (s *Server) SetBeforeWrite(fn func(ctx context.Context, attrID uint32, valu
 // nullable ranges are capped, and an OperationMode, ControlMode or their
 // Effective twin the selection does not admit is logged and the last
 // admitted one served instead (R2-C2-wire-1553).
-func (s *Server) MatterRead(attrID uint32) (any, bool) {
+func (s *Server) MatterRead(attrID datatype.AttributeID) (any, bool) {
 	if v, ok := s.inst.ReadGlobal(attrID); ok {
 		return v, true
 	}
@@ -500,7 +505,7 @@ func (*Server) logger() *slog.Logger { return slog.Default() }
 
 // modeEnums are the enum attributes [Server.MatterRead] holds to the
 // selection on the way out.
-var modeEnums = map[uint32]*spec.Enum{
+var modeEnums = map[datatype.AttributeID]*spec.Enum{
 	AttrEffectiveOperationMode: pumpdef.OperationModeEnumDef,
 	AttrOperationMode:          pumpdef.OperationModeEnumDef,
 	AttrEffectiveControlMode:   pumpdef.ControlModeEnumDef,
@@ -510,7 +515,7 @@ var modeEnums = map[uint32]*spec.Enum{
 // admit is the host's enum value v of attrID when the selection admits
 // it, remembered as the last admitted one; the last admitted one
 // otherwise, with a warning (R2-C2-wire-1553).
-func (s *Server) admit(attrID uint32, v uint8) uint8 {
+func (s *Server) admit(attrID datatype.AttributeID, v uint8) uint8 {
 	last := s.admitted[attrID]
 	if _, err := s.inst.CheckValue(attrID, uint64(v), nil); err == nil {
 		last.Store(uint32(v))
@@ -525,7 +530,7 @@ func (s *Server) admit(attrID uint32, v uint8) uint8 {
 // signedLimits and unsignedLimits read the fixed limit attributes of
 // Config.Limits, built once rather than on every read (R2-P6-bound-1591).
 var (
-	signedLimits = map[uint32]func(Limits) *int16{
+	signedLimits = map[datatype.AttributeID]func(Limits) *int16{
 		AttrMaxPressure:      func(l Limits) *int16 { return l.MaxPressure },
 		AttrMinConstPressure: func(l Limits) *int16 { return l.MinConstPressure },
 		AttrMaxConstPressure: func(l Limits) *int16 { return l.MaxConstPressure },
@@ -534,7 +539,7 @@ var (
 		AttrMinConstTemp:     func(l Limits) *int16 { return l.MinConstTemp },
 		AttrMaxConstTemp:     func(l Limits) *int16 { return l.MaxConstTemp },
 	}
-	unsignedLimits = map[uint32]func(Limits) *uint16{
+	unsignedLimits = map[datatype.AttributeID]func(Limits) *uint16{
 		AttrMaxSpeed:      func(l Limits) *uint16 { return l.MaxSpeed },
 		AttrMaxFlow:       func(l Limits) *uint16 { return l.MaxFlow },
 		AttrMinConstSpeed: func(l Limits) *uint16 { return l.MinConstSpeed },
@@ -545,7 +550,7 @@ var (
 )
 
 // readLimit answers the fixed limit attributes from Config.Limits.
-func (s *Server) readLimit(attrID uint32) (any, bool) {
+func (s *Server) readLimit(attrID datatype.AttributeID) (any, bool) {
 	if get, ok := signedLimits[attrID]; ok {
 		v := get(s.cfg.Limits)
 		// A numeric lower bound ("min -27315" on the temperature limits).
@@ -594,7 +599,7 @@ func nullableUint32(v *uint32, ceiling uint32) any {
 // "RW VM"). The definition checks the write — served, writable, a
 // supported enum value or a value inside the nullable range — and the
 // setter the host implements applies it.
-func (s *Server) MatterWrite(ctx context.Context, attrID uint32, value any) error {
+func (s *Server) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) error {
 	_, err := s.MatterWriteChanged(ctx, attrID, value)
 	return err
 }
@@ -613,7 +618,7 @@ func (s *Server) MatterWrite(ctx context.Context, attrID uint32, value any) erro
 // db021da0, #noteIfChanged); its PumpConfigurationAndControlServer adds
 // no behaviour to a write (packages/node/src/behaviors/
 // pump-configuration-and-control/PumpConfigurationAndControlServer.ts:18).
-func (s *Server) MatterWriteChanged(ctx context.Context, attrID uint32, value any) (bool, error) {
+func (s *Server) MatterWriteChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
 	v, err := s.inst.ValidateWrite(attrID, value, nil)
 	if err != nil {
 		return false, err
@@ -650,7 +655,7 @@ func (s *Server) MatterWriteChanged(ctx context.Context, attrID uint32, value an
 // heldEquals reports whether st holds v, a validated value of the
 // writable attribute attrID, already: the mode as its enum, a lifetime
 // counter by value (null as null).
-func heldEquals(st State, attrID uint32, v any) bool {
+func heldEquals(st State, attrID datatype.AttributeID, v any) bool {
 	n, _ := v.(uint64)
 	switch attrID {
 	case AttrOperationMode:
@@ -682,7 +687,9 @@ func counter(v any) *uint32 {
 // MinWritePrivilege implements [contract.ClusterAttributeWritePrivilege]:
 // every writable attribute of the cluster is "RW VM", written with
 // Manage.
-func (s *Server) MinWritePrivilege(attrID uint32) uint8 { return s.inst.MinWritePrivilege(attrID) }
+func (s *Server) MinWritePrivilege(attrID datatype.AttributeID) uint8 {
+	return s.inst.MinWritePrivilege(attrID)
+}
 
 // SupportsOperationMode reports whether the configuration offers m:
 // Normal always, Minimum and Maximum with SPD, Local with LOCAL.
@@ -705,7 +712,7 @@ func (s *Server) SetMatterEventEmitter(emitter contract.EventEmitter) {
 
 // SetEndpoint stamps the endpoint the server is mounted on (the bridge
 // calls it at assembly); [Server.Endpoint] reads it back.
-func (s *Server) SetEndpoint(endpoint uint16) {
+func (s *Server) SetEndpoint(endpoint datatype.EndpointNumber) {
 	s.mu.Lock()
 	s.endpoint, s.mounted = endpoint, true
 	s.mu.Unlock()
@@ -719,7 +726,7 @@ func (s *Server) SetEndpoint(endpoint uint16) {
 // ([ErrEventUndeclared]), so EventList never under-reports what the server
 // sends; one while the server is not in the topology (no endpoint or no
 // emitter) is [specserver.ErrNotMounted].
-func (s *Server) EmitEvent(eventID uint32, _ any) error {
+func (s *Server) EmitEvent(eventID datatype.EventID, _ any) error {
 	if !s.inst.Emits(eventID) {
 		return fmt.Errorf("%w: %w: 0x%02X", ErrEventUndeclared, specserver.ErrNotEmitted, eventID)
 	}
@@ -735,7 +742,7 @@ func (s *Server) EmitEvent(eventID uint32, _ any) error {
 
 // Endpoint returns the endpoint the server is mounted on, as stamped by
 // [Server.SetEndpoint]; 0 before the bridge assembled it.
-func (s *Server) Endpoint() uint16 {
+func (s *Server) Endpoint() datatype.EndpointNumber {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.endpoint

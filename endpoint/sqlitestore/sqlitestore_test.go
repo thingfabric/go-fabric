@@ -17,6 +17,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/onoff"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/endpoint/endpointtest"
 	"thingfabric.dev/go-fabric/endpoint/sqlitestore"
@@ -53,7 +54,7 @@ func newStore(t *testing.T) *sqlitestore.Store {
 }
 
 // assign is the "new source arrives" call the assembler makes.
-func assign(t *testing.T, s *sqlitestore.Store, key, scope string, deviceType uint16) uint16 {
+func assign(t *testing.T, s *sqlitestore.Store, key, scope string, deviceType datatype.DeviceTypeID) datatype.EndpointNumber {
 	t.Helper()
 	id, err := s.UpsertEndpointAssigning(t.Context(), endpoint.Record{
 		Key: endpoint.StringKey(key), Scope: scope, DeviceType: deviceType,
@@ -123,12 +124,12 @@ func TestEndpointIDsSurviveAReopen(t *testing.T) {
 	for _, want := range []struct {
 		key string
 		id  uint16
-	}{{"demo:light:1", lightID}, {"demo:thermometer:1", thermoID}} {
+	}{{"demo:light:1", uint16(lightID)}, {"demo:thermometer:1", uint16(thermoID)}} {
 		rec, err := second.GetEndpoint(t.Context(), endpoint.StringKey(want.key))
 		if err != nil {
 			t.Fatalf("GetEndpoint(%s) after reopen: %v", want.key, err)
 		}
-		if rec.EndpointID != want.id {
+		if rec.EndpointID != datatype.EndpointNumber(want.id) {
 			t.Errorf("%s came back as endpoint %d, was %d before the restart", want.key, rec.EndpointID, want.id)
 		}
 	}
@@ -225,10 +226,10 @@ func TestConcurrentAssignmentsAreDistinct(t *testing.T) {
 			}
 			mu.Lock()
 			defer mu.Unlock()
-			if other, clash := ids[id]; clash {
+			if other, clash := ids[uint16(id)]; clash {
 				t.Errorf("endpoint %d handed to both %s and %s", id, other, key)
 			}
-			ids[id] = key
+			ids[uint16(id)] = key
 		})
 	}
 	wg.Wait()
@@ -266,12 +267,12 @@ func TestExplicitNumberRaisesTheAllocationCounter(t *testing.T) {
 
 	const placed uint16 = 40
 	if _, err := s.UpsertEndpointAssigning(t.Context(), endpoint.Record{
-		Key: endpoint.StringKey("src:placed"), Scope: "scope", EndpointID: placed, DeviceType: 0x0100,
+		Key: endpoint.StringKey("src:placed"), Scope: "scope", EndpointID: datatype.EndpointNumber(placed), DeviceType: 0x0100,
 	}); err != nil {
 		t.Fatalf("place endpoint %d: %v", placed, err)
 	}
 	next := assign(t, s, "src:fresh", "scope", 0x0100)
-	if next <= placed {
+	if next <= datatype.EndpointNumber(placed) {
 		t.Errorf("fresh allocation returned %d, at or below the hand-placed %d", next, placed)
 	}
 }
@@ -317,7 +318,7 @@ func assembleTwice(t *testing.T, s endpoint.Store, key endpoint.SourceKey) (boot
 		if len(topo.Endpoints) != 3 {
 			t.Fatalf("Assemble #%d produced %d endpoints, want root + aggregator + 1", i+1, len(topo.Endpoints))
 		}
-		ids[i] = topo.Endpoints[2].ID
+		ids[i] = uint16(topo.Endpoints[2].ID)
 	}
 	return ids[0], ids[1]
 }
@@ -327,7 +328,7 @@ func assembleTwice(t *testing.T, s endpoint.Store, key endpoint.SourceKey) (boot
 // (R2-C2-err-0453, decision 528).
 type lamp struct{ onoff *onoff.Server }
 
-func (lamp) MatterDeviceType() uint16 { return 0x0100 }
+func (lamp) MatterDeviceType() datatype.DeviceTypeID { return 0x0100 }
 func (l lamp) MatterClusterServers() []contract.ClusterServer {
 	return []contract.ClusterServer{l.onoff}
 }

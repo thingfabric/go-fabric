@@ -23,6 +23,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/clock"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // defaultHostName is the SRV target host name when none is configured:
@@ -470,7 +471,7 @@ type OperationalServiceConfig struct {
 	// (HKDF over the root public key + fabric ID, Matter §4.13.2.4).
 	CompressedFabricID [8]byte
 	// NodeID is the 64-bit operational node identifier.
-	NodeID uint64
+	NodeID datatype.NodeID
 	// Port is the TCP listener port (typically 5540 per Matter §4.4).
 	Port uint16
 	// HostName is the bridge hostname.
@@ -603,7 +604,7 @@ type CommissionableServiceConfig struct {
 	// §4.3.1.5.1). Embedded in the `_S<short>` subtype.
 	Discriminator uint16
 	// VendorID is the bridge's IANA-assigned vendor identifier.
-	VendorID uint16
+	VendorID datatype.VendorID
 	// ProductID is the vendor-assigned product identifier.
 	ProductID uint16
 	// CommissioningMode per Matter §4.3.1.6 (`CM` TXT key):
@@ -617,7 +618,7 @@ type CommissionableServiceConfig struct {
 	// (matter.js CommissionableMdnsAdvertisement.ts:48, :87 at db021da0).
 	// The node facade states it, or infers it from its endpoints
 	// (node.ProductDescription.DeviceType).
-	DeviceTypeID uint32
+	DeviceTypeID datatype.DeviceTypeID
 	// DeviceName is the operator-visible name (`DN` TXT key, max 32
 	// utf-8 bytes).
 	DeviceName string

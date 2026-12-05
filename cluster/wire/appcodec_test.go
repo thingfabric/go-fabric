@@ -12,6 +12,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec/groups"
 	"thingfabric.dev/go-fabric/cluster/spec/modeselect"
 	"thingfabric.dev/go-fabric/cluster/wire"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -60,7 +61,7 @@ func writeRead(t *testing.T, path im.ConcreteAttributePath, v im.AttributeValue)
 	return got
 }
 
-func modeSelectAttr(attr uint32) im.ConcreteAttributePath {
+func modeSelectAttr(attr datatype.AttributeID) im.ConcreteAttributePath {
 	return im.ConcreteAttributePath{Endpoint: 1, Cluster: modeselect.ClusterID, Attribute: attr}
 }
 

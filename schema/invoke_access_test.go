@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/parity"
 	"thingfabric.dev/go-fabric/schema"
 )
@@ -19,8 +20,9 @@ import (
 func TestInvokeAccessSpotChecks(t *testing.T) {
 	t.Parallel()
 	scoped := []struct {
-		cluster, command uint32
-		want             bool
+		cluster datatype.ClusterID
+		command datatype.CommandID
+		want    bool
 	}{
 		{0x003E, 0x07, true},  // OperationalCredentials UpdateFabricLabel "F A"
 		{0x003E, 0x0A, false}, // RemoveFabric "A", not fabric-scoped
@@ -36,8 +38,9 @@ func TestInvokeAccessSpotChecks(t *testing.T) {
 		}
 	}
 	privilege := []struct {
-		cluster, command uint32
-		want             uint8
+		cluster datatype.ClusterID
+		command datatype.CommandID
+		want    uint8
 	}{
 		{0x003F, 0x00, schema.PrivilegeAdminister}, // KeySetWrite "F A"
 		{0x0062, 0x00, schema.PrivilegeManage},     // AddScene "F M"
@@ -58,8 +61,9 @@ func TestInvokeAccessSpotChecks(t *testing.T) {
 func TestAttributeChangesOmitted(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {
-		cluster, attr uint32
-		want          bool
+		cluster datatype.ClusterID
+		attr    datatype.AttributeID
+		want    bool
 	}{
 		{0x003F, 0x0000, true},  // GroupKeyManagement GroupKeyMap "N C"
 		{0x003E, 0x0000, true},  // OperationalCredentials Nocs "N C"
@@ -74,7 +78,7 @@ func TestAttributeChangesOmitted(t *testing.T) {
 		}
 	}
 	for _, c := range []struct {
-		cluster uint32
+		cluster datatype.ClusterID
 		want    bool
 	}{
 		{0x003F, true},  // GroupKeyManagement
@@ -124,7 +128,7 @@ func TestAttributeChangesOmittedMatchesSnapshot(t *testing.T) {
 			if want {
 				total++
 			}
-			if got := schema.AttributeChangesOmitted(c.ID, a.ID); got != want {
+			if got := schema.AttributeChangesOmitted(datatype.ClusterID(c.ID), datatype.AttributeID(a.ID)); got != want {
 				t.Errorf("%s.%s: AttributeChangesOmitted = %v, effective changesOmitted = %v", c.Name, a.Name, got, want)
 			}
 		}

@@ -18,6 +18,7 @@ import (
 
 	"thingfabric.dev/go-fabric/controller/client"
 	"thingfabric.dev/go-fabric/controller/client/sqlstore"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/store"
 )
 
@@ -43,8 +44,6 @@ func openTestDB(t *testing.T) *sql.DB {
 	return db
 }
 
-func ptr[T any](v T) *T { return &v }
-
 // TestStoreRoundTrip: values and versions survive, a nil value deletes its
 // key, a nil version clears the stored one, Load sorts and copies — the
 // contract client.MemoryStore keeps.
@@ -54,16 +53,20 @@ func TestStoreRoundTrip(t *testing.T) {
 	mem := &client.MemoryStore{}
 	ops := []func(s client.Store) error{
 		func(s client.Store) error {
-			return s.Save("n", 2, 6, map[uint32][]byte{0: {1}, 1: {2}}, ptr(uint32(7)))
+			return s.Save("n", 2, 6, map[datatype.AttributeID][]byte{0: {1}, 1: {2}}, new(datatype.DataVersion(7)))
 		},
-		func(s client.Store) error { return s.Save("n", 0, 0x1D, map[uint32][]byte{3: {3}}, nil) },
-		func(s client.Store) error { return s.Save("n", 0, 0xFFFF_FFFF, map[uint32][]byte{0: {9}}, nil) },
+		func(s client.Store) error { return s.Save("n", 0, 0x1D, map[datatype.AttributeID][]byte{3: {3}}, nil) },
 		func(s client.Store) error {
-			return s.Save("n", 2, 6, map[uint32][]byte{0: nil, 5: {5}}, ptr(uint32(0xFFFF_FFFF)))
+			return s.Save("n", 0, 0xFFFF_FFFF, map[datatype.AttributeID][]byte{0: {9}}, nil)
 		},
-		func(s client.Store) error { return s.Save("n", 1, 8, map[uint32][]byte{0: nil}, ptr(uint32(1))) },
+		func(s client.Store) error {
+			return s.Save("n", 2, 6, map[datatype.AttributeID][]byte{0: nil, 5: {5}}, new(datatype.DataVersion(0xFFFF_FFFF)))
+		},
+		func(s client.Store) error {
+			return s.Save("n", 1, 8, map[datatype.AttributeID][]byte{0: nil}, new(datatype.DataVersion(1)))
+		},
 		func(s client.Store) error { return s.Save("n", 1, 8, nil, nil) },
-		func(s client.Store) error { return s.Save("m", 3, 3, map[uint32][]byte{0: {1}}, nil) },
+		func(s client.Store) error { return s.Save("m", 3, 3, map[datatype.AttributeID][]byte{0: {1}}, nil) },
 	}
 	for i, op := range ops {
 		if err := op(st); err != nil {
@@ -97,12 +100,12 @@ func TestStoreErase(t *testing.T) {
 	st := sqlstore.New(openTestDB(t))
 	for _, ep := range []uint16{0, 1} {
 		for _, c := range []uint32{6, 8} {
-			if err := st.Save("n", ep, c, map[uint32][]byte{0: {1}}, ptr(uint32(1))); err != nil {
+			if err := st.Save("n", datatype.EndpointNumber(ep), datatype.ClusterID(c), map[datatype.AttributeID][]byte{0: {1}}, new(datatype.DataVersion(1))); err != nil {
 				t.Fatal(err)
 			}
 		}
 	}
-	_ = st.Save("o", 0, 6, map[uint32][]byte{0: {1}}, nil)
+	_ = st.Save("o", 0, 6, map[datatype.AttributeID][]byte{0: {1}}, nil)
 	if err := st.EraseCluster("n", 1, 6); err != nil {
 		t.Fatal(err)
 	}
@@ -140,7 +143,7 @@ func TestStoreConcurrent(t *testing.T) {
 			defer wg.Done()
 			id := fmt.Sprint("n", i%2)
 			for j := range 20 {
-				if err := st.Save(id, uint16(j%3), 6, map[uint32][]byte{uint32(j): {byte(j)}}, nil); err != nil { //nolint:gosec // a test index
+				if err := st.Save(id, datatype.EndpointNumber(j%3), 6, map[datatype.AttributeID][]byte{datatype.AttributeID(j): {byte(j)}}, nil); err != nil { //nolint:gosec // a test index
 					t.Error(err)
 					return
 				}
@@ -167,7 +170,7 @@ func TestStoreErrors(t *testing.T) {
 	if _, err := st.Load("n"); err == nil {
 		t.Error("Load")
 	}
-	if err := st.Save("n", 0, 6, map[uint32][]byte{0: {1}}, nil); err == nil {
+	if err := st.Save("n", 0, 6, map[datatype.AttributeID][]byte{0: {1}}, nil); err == nil {
 		t.Error("Save")
 	}
 	if err := st.Save("n", 0, 6, nil, nil); err == nil {
@@ -240,7 +243,7 @@ func TestMigrationsMatchApply(t *testing.T) {
 	if _, err := byApply.ExecContext(ctx, `CREATE TABLE host_table(x)`); err != nil {
 		t.Fatal(err)
 	}
-	_ = sqlstore.New(byApply).Save("n", 0, 6, map[uint32][]byte{0: {1}}, nil)
+	_ = sqlstore.New(byApply).Save("n", 0, 6, map[datatype.AttributeID][]byte{0: {1}}, nil)
 	if c, _ := sqlstore.SchemaFingerprint(ctx, byApply); c != a {
 		t.Fatal("a host table or a row moved the fingerprint")
 	}

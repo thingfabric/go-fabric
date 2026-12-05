@@ -26,6 +26,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/clock"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // Kind buckets an event so a reader can filter without parsing prose.
@@ -241,7 +242,7 @@ func (r *Ring) Record(e Event) {
 //
 // Safe on a nil receiver and concurrently with [Ring.Record] and
 // [Ring.Snapshot]; an observer already handed an event keeps its copy.
-func (r *Ring) ForgetFabric(fabricIndex uint8) {
+func (r *Ring) ForgetFabric(fabricIndex datatype.FabricIndex) {
 	if r == nil || fabricIndex == 0 {
 		return
 	}

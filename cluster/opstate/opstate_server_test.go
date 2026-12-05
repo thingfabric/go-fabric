@@ -14,6 +14,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/opstate"
 	clusterwire "thingfabric.dev/go-fabric/cluster/wire"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -53,14 +54,14 @@ type recorder struct {
 }
 
 type emitted struct {
-	endpoint uint16
-	cluster  uint32
-	event    uint32
+	endpoint datatype.EndpointNumber
+	cluster  datatype.ClusterID
+	event    datatype.EventID
 	data     any
 	priority contract.EventPriority
 }
 
-func (r *recorder) MatterEmitEvent(endpoint uint16, clusterID, event uint32, data any, priority contract.EventPriority) {
+func (r *recorder) MatterEmitEvent(endpoint datatype.EndpointNumber, clusterID datatype.ClusterID, event datatype.EventID, data any, priority contract.EventPriority) {
 	r.mu.Lock()
 	r.events = append(r.events, emitted{endpoint, clusterID, event, data, priority})
 	r.mu.Unlock()
@@ -75,7 +76,7 @@ func (r *recorder) all() []emitted {
 // changes records every attribute-change notification.
 type changes struct {
 	mu   sync.Mutex
-	seen [][]uint32
+	seen [][]datatype.AttributeID
 }
 
 func (c *changes) record(change contract.Change) {
@@ -84,7 +85,7 @@ func (c *changes) record(change contract.Change) {
 	c.mu.Unlock()
 }
 
-func (c *changes) take() [][]uint32 {
+func (c *changes) take() [][]datatype.AttributeID {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	out := c.seen
@@ -141,7 +142,7 @@ func newRvc(t *testing.T, d *device, st opstate.State) *opstate.Server {
 	return srv
 }
 
-func invoke(t *testing.T, srv *opstate.Server, cmd uint32) opstate.ErrorID {
+func invoke(t *testing.T, srv *opstate.Server, cmd datatype.CommandID) opstate.ErrorID {
 	t.Helper()
 	resp, err := srv.MatterInvoke(context.Background(), cmd, nil)
 	if err != nil {
@@ -207,16 +208,16 @@ func ptr[T any](v T) *T { return &v }
 func TestAttributesListsAndGlobals(t *testing.T) {
 	t.Parallel()
 	srv := newWasher(t, &device{}, nil)
-	if got := srv.MatterAttributes(); !slices.Equal(got, []uint32{0, 1, 3, 4, 5}) {
+	if got := srv.MatterAttributes(); !slices.Equal(got, []datatype.AttributeID{0, 1, 3, 4, 5}) {
 		t.Errorf("AttributeList without CountdownTime = %v", got)
 	}
-	if got := srv.MatterAcceptedCommands(); !slices.Equal(got, []uint32{0, 1, 2, 3}) {
+	if got := srv.MatterAcceptedCommands(); !slices.Equal(got, []datatype.CommandID{0, 1, 2, 3}) {
 		t.Errorf("AcceptedCommandList = %v", got)
 	}
-	if got := srv.MatterGeneratedCommands(); !slices.Equal(got, []uint32{4}) {
+	if got := srv.MatterGeneratedCommands(); !slices.Equal(got, []datatype.CommandID{4}) {
 		t.Errorf("GeneratedCommandList = %v", got)
 	}
-	if got := srv.MatterEvents(); !slices.Equal(got, []uint32{0}) {
+	if got := srv.MatterEvents(); !slices.Equal(got, []datatype.EventID{0}) {
 		t.Errorf("EventList = %v", got)
 	}
 	if got := srv.MatterReportable(); slices.Contains(got, opstate.AttrCountdownTime) {
@@ -257,7 +258,7 @@ func TestAttributesListsAndGlobals(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := quiet.MatterAttributes(); !slices.Equal(got, []uint32{0, 1, 2, 3, 4, 5}) {
+	if got := quiet.MatterAttributes(); !slices.Equal(got, []datatype.AttributeID{0, 1, 2, 3, 4, 5}) {
 		t.Errorf("AttributeList with CountdownTime = %v", got)
 	}
 	if got := quiet.MatterAcceptedCommands(); len(got) != 0 {
@@ -266,7 +267,7 @@ func TestAttributesListsAndGlobals(t *testing.T) {
 	if got := quiet.MatterGeneratedCommands(); len(got) != 0 {
 		t.Errorf("GeneratedCommandList = %v", got)
 	}
-	if got := quiet.MatterEvents(); !slices.Equal(got, []uint32{0, 1}) {
+	if got := quiet.MatterEvents(); !slices.Equal(got, []datatype.EventID{0, 1}) {
 		t.Errorf("EventList for a LaundryWasher = %v", got)
 	}
 	if v, ok := quiet.MatterRead(opstate.AttrCountdownTime); !ok || v != nil {
@@ -296,7 +297,7 @@ func TestCommandsFollowOperationalStateUtils(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
 		from     opstate.State
-		cmd      uint32
+		cmd      datatype.CommandID
 		want     opstate.ErrorID
 		toDevice bool
 	}{
@@ -333,7 +334,7 @@ func TestRvcCommandsFollowOperationalStateUtils(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
 		from     opstate.State
-		cmd      uint32
+		cmd      datatype.CommandID
 		want     opstate.ErrorID
 		toDevice bool
 	}{
@@ -360,10 +361,10 @@ func TestRvcCommandsFollowOperationalStateUtils(t *testing.T) {
 		}
 	}
 	srv := newRvc(t, &device{}, opstate.StateRunning)
-	if got := srv.MatterAcceptedCommands(); !slices.Equal(got, []uint32{0x00, 0x03, 0x80}) {
+	if got := srv.MatterAcceptedCommands(); !slices.Equal(got, []datatype.CommandID{0x00, 0x03, 0x80}) {
 		t.Errorf("RVC AcceptedCommandList = %v", got)
 	}
-	if got := srv.MatterEvents(); !slices.Equal(got, []uint32{0, 1}) {
+	if got := srv.MatterEvents(); !slices.Equal(got, []datatype.EventID{0, 1}) {
 		t.Errorf("RVC EventList = %v, want OperationCompletion mandatory", got)
 	}
 	if srv.MatterClusterID() != opstate.ClusterIDRvcOperationalState {
@@ -403,8 +404,8 @@ func TestDeviceRepliesAndFailures(t *testing.T) {
 		t.Error("a device error answered")
 	}
 	// Unknown and unsupported commands.
-	for _, cmd := range []uint32{opstate.CmdGoHome, opstate.CmdOperationalCommandResponse, 0x42} {
-		if _, err := srv.MatterInvoke(context.Background(), cmd, nil); !errors.As(err, &sce) || sce.MatterStatusCode() != im.StatusUnsupportedCommand {
+	for _, cmd := range []uint32{uint32(opstate.CmdGoHome), uint32(opstate.CmdOperationalCommandResponse), 0x42} {
+		if _, err := srv.MatterInvoke(context.Background(), datatype.CommandID(cmd), nil); !errors.As(err, &sce) || sce.MatterStatusCode() != im.StatusUnsupportedCommand {
 			t.Errorf("command 0x%02X: %v", cmd, err)
 		}
 	}
@@ -448,7 +449,7 @@ func TestStateAndErrorReactors(t *testing.T) {
 	if state(t, srv) != opstate.StateError {
 		t.Errorf("state after an error = 0x%02X, want Error", uint8(state(t, srv)))
 	}
-	if got := ch.take(); len(got) != 1 || !slices.Equal(got[0], []uint32{opstate.AttrOperationalError, opstate.AttrOperationalState}) {
+	if got := ch.take(); len(got) != 1 || !slices.Equal(got[0], []datatype.AttributeID{opstate.AttrOperationalError, opstate.AttrOperationalState}) {
 		t.Errorf("changes after an error = %v", got)
 	}
 	if err := srv.SetOperationalError(jam); err != nil {
@@ -467,7 +468,7 @@ func TestStateAndErrorReactors(t *testing.T) {
 	if v, _ := srv.MatterRead(opstate.AttrOperationalError); v != (clusterwire.ErrorStateStruct{}) {
 		t.Errorf("OperationalError after leaving Error = %+v", v)
 	}
-	if got := ch.take(); len(got) != 1 || !slices.Equal(got[0], []uint32{opstate.AttrOperationalState, opstate.AttrOperationalError}) {
+	if got := ch.take(); len(got) != 1 || !slices.Equal(got[0], []datatype.AttributeID{opstate.AttrOperationalState, opstate.AttrOperationalError}) {
 		t.Errorf("changes after leaving Error = %v", got)
 	}
 	// Setting NoError does not move the state and emits nothing.
@@ -484,7 +485,7 @@ func TestStateAndErrorReactors(t *testing.T) {
 	if err := srv.SetOperationalState(opstate.StateRunning); err != nil {
 		t.Fatal(err)
 	}
-	if got := ch.take(); !slices.Equal(got[len(got)-1], []uint32{opstate.AttrOperationalState}) {
+	if got := ch.take(); !slices.Equal(got[len(got)-1], []datatype.AttributeID{opstate.AttrOperationalState}) {
 		t.Errorf("last change = %v", got)
 	}
 }
@@ -514,14 +515,14 @@ func TestPhases(t *testing.T) {
 	if err := srv.SetCurrentPhase(ptr(uint8(0))); err != nil {
 		t.Fatal(err)
 	}
-	if got := ch.take(); len(got) != 1 || !slices.Equal(got[0], []uint32{opstate.AttrCurrentPhase}) {
+	if got := ch.take(); len(got) != 1 || !slices.Equal(got[0], []datatype.AttributeID{opstate.AttrCurrentPhase}) {
 		t.Errorf("changes = %v", got)
 	}
 	// A new list and phase together.
 	if err := srv.SetPhaseList([]string{"wash", "rinse", "spin"}, ptr(uint8(2))); err != nil {
 		t.Fatal(err)
 	}
-	if got := ch.take(); len(got) != 1 || !slices.Equal(got[0], []uint32{opstate.AttrPhaseList, opstate.AttrCurrentPhase}) {
+	if got := ch.take(); len(got) != 1 || !slices.Equal(got[0], []datatype.AttributeID{opstate.AttrPhaseList, opstate.AttrCurrentPhase}) {
 		t.Errorf("changes = %v", got)
 	}
 	if err := srv.SetPhaseList([]string{"wash"}, ptr(uint8(1))); !errors.Is(err, opstate.ErrCurrentPhase) {
@@ -544,7 +545,7 @@ func TestPhases(t *testing.T) {
 	if err := srv.SetPhaseList(nil, nil); err != nil {
 		t.Fatal(err)
 	}
-	if got := ch.take(); len(got) != 2 || !slices.Equal(got[1], []uint32{opstate.AttrPhaseList}) {
+	if got := ch.take(); len(got) != 2 || !slices.Equal(got[1], []datatype.AttributeID{opstate.AttrPhaseList}) {
 		t.Errorf("changes = %v", got)
 	}
 	if err := srv.SetPhaseList(nil, nil); err != nil || len(ch.take()) != 0 {

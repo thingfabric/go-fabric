@@ -13,6 +13,7 @@ import (
 	egc "thingfabric.dev/go-fabric/cluster/spec/electricalgridconditions"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/changetx"
 	"thingfabric.dev/go-fabric/internal/specseam"
@@ -59,7 +60,7 @@ type GridConditionsServer struct {
 
 	// mu guards endpoint.
 	mu       sync.Mutex
-	endpoint uint16
+	endpoint datatype.EndpointNumber
 }
 
 // Compile-time assertions.
@@ -80,7 +81,7 @@ var (
 // is emitted: chip generates it on every CurrentConditions change
 // (electrical-grid-conditions-server.cpp:142-143).
 func NewElectricalGridConditions(cfg GridConditionsConfig) (*GridConditionsServer, error) {
-	initial := map[uint32]any{
+	initial := map[datatype.AttributeID]any{
 		egc.AttrLocalGenerationAvailable: nil,
 		egc.AttrCurrentConditions:        nil,
 	}
@@ -88,7 +89,7 @@ func NewElectricalGridConditions(cfg GridConditionsConfig) (*GridConditionsServe
 		initial[egc.AttrForecastConditions] = []GridConditions{}
 	}
 	srv, err := specserver.New(egc.Definition,
-		specserver.Selection{Features: uint32(cfg.Features), Events: []uint32{egc.EventCurrentConditionsChanged}},
+		specserver.Selection{Features: uint32(cfg.Features), Events: []datatype.EventID{egc.EventCurrentConditionsChanged}},
 		specserver.Config{Initial: initial})
 	if err != nil {
 		return nil, fmt.Errorf("energy: %w", err)
@@ -183,7 +184,7 @@ func (s *GridConditionsServer) setForecastConditions(tx *changetx.Tx, forecast [
 
 // SetEndpoint stamps the endpoint the events are addressed to; the bridge
 // calls it at reassembly.
-func (s *GridConditionsServer) SetEndpoint(endpoint uint16) {
+func (s *GridConditionsServer) SetEndpoint(endpoint datatype.EndpointNumber) {
 	s.mu.Lock()
 	s.endpoint = endpoint
 	s.mu.Unlock()
@@ -196,7 +197,9 @@ func (s *GridConditionsServer) SetMatterEventEmitter(emitter contract.EventEmitt
 }
 
 // MatterDataVersion implements [contract.ClusterDataVersion].
-func (s *GridConditionsServer) MatterDataVersion() uint32 { return s.srv.MatterDataVersion() }
+func (s *GridConditionsServer) MatterDataVersion() datatype.DataVersion {
+	return s.srv.MatterDataVersion()
+}
 
 // OnAttributeChange implements [contract.AttributeChangeNotifier].
 func (s *GridConditionsServer) OnAttributeChange(cb func(change contract.Change)) (unsubscribe func()) {
@@ -205,29 +208,29 @@ func (s *GridConditionsServer) OnAttributeChange(cb func(change contract.Change)
 
 // MatterRead resolves an attribute; a list as its generated list
 // (commodityWireValue).
-func (s *GridConditionsServer) MatterRead(attrID uint32) (any, bool) {
+func (s *GridConditionsServer) MatterRead(attrID datatype.AttributeID) (any, bool) {
 	return commodityRead(s.srv.MatterRead(attrID))
 }
 
 // MatterWrite stores a LocalGenerationAvailable write the definition
 // accepts.
-func (s *GridConditionsServer) MatterWrite(ctx context.Context, attrID uint32, value any) error {
+func (s *GridConditionsServer) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) error {
 	return s.srv.MatterWrite(ctx, attrID, value)
 }
 
 // MatterWriteChanged implements [contract.ChangeReportingWriter]: the
 // generated server's write and its verdict.
-func (s *GridConditionsServer) MatterWriteChanged(ctx context.Context, attrID uint32, value any) (bool, error) {
+func (s *GridConditionsServer) MatterWriteChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
 	return s.srv.MatterWriteChanged(ctx, attrID, value)
 }
 
 // MatterInvoke answers every command: the cluster has none.
-func (s *GridConditionsServer) MatterInvoke(ctx context.Context, cmdID uint32, fields any) (any, error) {
+func (s *GridConditionsServer) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, fields any) (any, error) {
 	return specserver.InvokeHeld(ctx, &s.SelfHeld, cmdID, fields) // a host's handler first ([specserver.SelfHeld.Handle])
 }
 
 // set stores v for attrID as the host's, as a part of the host set tx
 // collects (internal/changetx); nil outside one.
-func (s *GridConditionsServer) set(tx *changetx.Tx, attrID uint32, v any) error {
-	return specseam.SetAttributesIn(s.srv, tx, contract.OriginHostSet, map[uint32]any{attrID: v})
+func (s *GridConditionsServer) set(tx *changetx.Tx, attrID datatype.AttributeID, v any) error {
+	return specseam.SetAttributesIn(s.srv, tx, contract.OriginHostSet, map[datatype.AttributeID]any{attrID: v})
 }

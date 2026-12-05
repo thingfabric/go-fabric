@@ -17,6 +17,7 @@ import (
 	cd "thingfabric.dev/go-fabric/cluster/spec/closuredimension"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -155,7 +156,7 @@ func ptr[T any](v T) *T { return &v }
 func TestDimensionReads(t *testing.T) {
 	t.Parallel()
 	srv := newDimension(t, chipPanel(&panel{}))
-	for attr, want := range map[uint32]any{
+	for attr, want := range map[datatype.AttributeID]any{
 		cd.AttrResolution:        uint16(100),
 		cd.AttrStepValue:         uint16(1000),
 		cd.AttrUnit:              uint8(cd.ClosureUnitMillimeter),

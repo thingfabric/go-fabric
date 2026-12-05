@@ -6,6 +6,8 @@ package sigma
 import (
 	"errors"
 	"testing"
+
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // fabricIDVerifier wraps the round-trip testVerifier and adds the
@@ -14,11 +16,11 @@ import (
 // binding can be exercised in isolation.
 type fabricIDVerifier struct {
 	testVerifier
-	fabricID uint64
+	fabricID datatype.FabricID
 	err      error
 }
 
-func (f fabricIDVerifier) PeerFabricIDFromNOC(_ []byte) (uint64, error) {
+func (f fabricIDVerifier) PeerFabricIDFromNOC(_ []byte) (datatype.FabricID, error) {
 	return f.fabricID, f.err
 }
 
@@ -26,7 +28,7 @@ func (f fabricIDVerifier) PeerFabricIDFromNOC(_ []byte) (uint64, error) {
 // the responder uses respVerifier (which may implement
 // [PeerFabricIDExtractor]) and returns the responder's ProcessSigma3
 // error. The responder identity is scoped to respFabricID.
-func runSigma3WithResponderVerifier(t *testing.T, respFabricID uint64, respVerifier PeerVerifier) error {
+func runSigma3WithResponderVerifier(t *testing.T, respFabricID datatype.FabricID, respVerifier PeerVerifier) error {
 	t.Helper()
 	ipk := fabricIPK()
 	initID := newTestIdentity(t, 0xAAAA, respFabricID, ipk)
@@ -92,10 +94,12 @@ func TestProcessSigma3_FabricIDExtractorAbsent_FailsClosed(t *testing.T) {
 // node id.
 type fabricOnlyVerifier struct {
 	PeerVerifier
-	fabricID uint64
+	fabricID datatype.FabricID
 }
 
-func (f fabricOnlyVerifier) PeerFabricIDFromNOC(_ []byte) (uint64, error) { return f.fabricID, nil }
+func (f fabricOnlyVerifier) PeerFabricIDFromNOC(_ []byte) (datatype.FabricID, error) {
+	return f.fabricID, nil
+}
 
 // TestProcessSigma3_FabricIDExtractorError_Rejected confirms that a
 // verifier which exposes the fabric-id surface but cannot read the

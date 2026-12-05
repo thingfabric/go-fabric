@@ -10,6 +10,7 @@ import (
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // raceClock is the test clock, a [clocktest.Fake], that also keeps the
@@ -35,7 +36,7 @@ func (c *raceClock) AfterFunc(d time.Duration, f func()) clock.Timer {
 // hold value stops its timer and changes nothing.
 func TestTickHoldsAt0xFFFF(t *testing.T) {
 	t.Parallel()
-	s, err := New(Config{Features: FeatureLT, TimeSource: clocktest.New(time.Unix(0, 0)), Initial: map[uint32]any{
+	s, err := New(Config{Features: FeatureLT, TimeSource: clocktest.New(time.Unix(0, 0)), Initial: map[datatype.AttributeID]any{
 		AttrOnOff: true, AttrOnTime: uint16(hold), AttrOffWaitTime: uint16(hold),
 	}})
 	if err != nil {
@@ -90,7 +91,7 @@ func TestDelayedSceneApplyStaleRun(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	s.MatterApplySceneValues(t.Context(), map[uint32]uint64{AttrOnOff: 1}, 500)
+	s.MatterApplySceneValues(t.Context(), map[datatype.AttributeID]uint64{AttrOnOff: 1}, 500)
 	due := rc.f
 	s.Set(true) // drops the pending value
 	s.Set(false)

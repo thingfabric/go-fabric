@@ -17,6 +17,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/lock"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	lockdef "thingfabric.dev/go-fabric/cluster/spec/doorlock"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // pinOne is the seeded user's credential, [{ Pin, 1 }].
@@ -40,7 +41,7 @@ func TestDoorLockServerAuthorizationParity(t *testing.T) {
 
 	actuations := []struct {
 		name string
-		cmd  uint32
+		cmd  datatype.CommandID
 		req  spec.Encodable
 	}{
 		{"lockDoor", lockdef.CmdLockDoor, lockdef.LockDoorRequest{}},

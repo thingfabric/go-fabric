@@ -35,7 +35,7 @@ func TestNodeProfile(t *testing.T) {
 	r, _ := device.OnOffLightType().Server(onoffdef.ClusterID)
 	mandated := r.Features & -r.Features
 	prof := surface.Profile{Name: "synthetic", Rules: []surface.ProfileRule{
-		{Element: surface.ElementPattern{Kind: surface.KindFeature, Cluster: onoffdef.ClusterID, ID: mandated}, Effect: surface.EffectRemove, Confidence: surface.Reproduced, Source: "s1", Reason: "r1"},
+		{Element: surface.ElementPattern{Kind: surface.KindFeature, Cluster: uint32(onoffdef.ClusterID), ID: mandated}, Effect: surface.EffectRemove, Confidence: surface.Reproduced, Source: "s1", Reason: "r1"},
 		{Element: surface.ElementPattern{Kind: surface.KindDeviceType, ID: uint32(device.OnOffLightType().ID)}, Effect: surface.EffectWarn, Confidence: surface.Reported, Source: "s2", Reason: "r2"},
 	}}
 	p := surfacetest.WithProfiles(surface.Policies{}, prof)

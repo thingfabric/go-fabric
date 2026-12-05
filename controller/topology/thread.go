@@ -62,7 +62,7 @@ func newThreadMaps(nodes []*Image) threadMaps {
 	var extOrder []uint64
 	var rlocOrder []rlocKey
 	for _, img := range nodes {
-		id := strconv.FormatUint(img.NodeID, 10)
+		id := strconv.FormatUint(uint64(img.NodeID), 10)
 		if ext := threadExtAddress(img.GeneralDiagnostics.NetworkInterfaces); ext != 0 {
 			if extClaims[ext] == nil {
 				extOrder = append(extOrder, ext)
@@ -218,7 +218,7 @@ func (m threadMaps) pairs(nodes []*Image, externals []*external) []*pair {
 	var out []*pair
 	byKey := map[string]*pair{}
 	for _, img := range nodes {
-		from := strconv.FormatUint(img.NodeID, 10)
+		from := strconv.FormatUint(uint64(img.NodeID), 10)
 		for i := range img.ThreadNetworkDiagnostics.NeighborTable {
 			nb := &img.ThreadNetworkDiagnostics.NeighborTable[i]
 			to, ok := m.node(nb, img.ThreadNetworkDiagnostics.ExtendedPanId)

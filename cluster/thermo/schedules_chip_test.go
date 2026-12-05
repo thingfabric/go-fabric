@@ -37,6 +37,7 @@ import (
 	tdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
 	"thingfabric.dev/go-fabric/cluster/thermo"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/fabrictestseam"
@@ -132,10 +133,10 @@ type eventRecorder struct {
 	events []uint32
 }
 
-func (e *eventRecorder) MatterEmitEvent(_ uint16, _, event uint32, _ any, _ contract.EventPriority) {
+func (e *eventRecorder) MatterEmitEvent(_ datatype.EndpointNumber, _ datatype.ClusterID, event datatype.EventID, _ any, _ contract.EventPriority) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
-	e.events = append(e.events, event)
+	e.events = append(e.events, uint32(event))
 }
 
 func invokeSetActiveSchedule(srv *thermo.ThermostatServer, handle []byte) error {
@@ -163,7 +164,7 @@ func TestChipSchedulesAttributePresentWhenFeatureEnabled(t *testing.T) {
 	t.Parallel()
 	srv := newMSCH(t, mschConfig())
 	attrs := srv.MatterAttributes()
-	for _, id := range []uint32{
+	for _, id := range []datatype.AttributeID{
 		tdef.AttrScheduleTypes, tdef.AttrNumberOfSchedules, tdef.AttrNumberOfScheduleTransitions,
 		tdef.AttrNumberOfScheduleTransitionPerDay, tdef.AttrActiveScheduleHandle, tdef.AttrSchedules,
 	} {
@@ -172,7 +173,7 @@ func TestChipSchedulesAttributePresentWhenFeatureEnabled(t *testing.T) {
 		}
 	}
 	accepted := srv.MatterAcceptedCommands()
-	for _, id := range []uint32{tdef.CmdSetActiveScheduleRequest, tdef.CmdAtomicRequest} {
+	for _, id := range []datatype.CommandID{tdef.CmdSetActiveScheduleRequest, tdef.CmdAtomicRequest} {
 		if !slices.Contains(accepted, id) {
 			t.Errorf("command 0x%02X not accepted: %v", id, accepted)
 		}
@@ -185,7 +186,7 @@ func TestChipSchedulesAttributePresentWhenFeatureEnabled(t *testing.T) {
 func TestChipReadNumberOfSchedulesAndTransitions(t *testing.T) {
 	t.Parallel()
 	srv := newMSCH(t, mschConfig())
-	for id, want := range map[uint32]any{
+	for id, want := range map[datatype.AttributeID]any{
 		tdef.AttrNumberOfSchedules: uint8(2), tdef.AttrNumberOfScheduleTransitions: uint8(4), tdef.AttrNumberOfScheduleTransitionPerDay: uint8(2),
 	} {
 		if v, _ := srv.MatterRead(id); v != want {

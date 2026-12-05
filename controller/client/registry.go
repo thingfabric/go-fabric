@@ -17,6 +17,7 @@ import (
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/client/peer"
 	"thingfabric.dev/go-fabric/controller/commissioner"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/icd"
 	"thingfabric.dev/go-fabric/internal/inflight"
 )
@@ -130,7 +131,7 @@ type Registry struct {
 	// node and the event id before it runs, so a test can hold the
 	// reaction past the moment the node's subscription became
 	// established (issue #628).
-	reactionGate func(n *Node, event uint32)
+	reactionGate func(n *Node, event datatype.EventID)
 
 	// op is matter.js Peers.#mutex (Peers.ts:91): it serializes the
 	// registration of a fabric operation, ForAddress's creation, the cull,
@@ -150,12 +151,12 @@ type Registry struct {
 	// RemoveFabric invoke: the test seam of matter.js's patchRemoveFabric
 	// (DecommissionTest.ts:48-58 at db91886c), set only by
 	// export_test.go's PatchRemoveFabric. Nil invokes directly.
-	removeFabric func(fabricIndex uint8, invoke func(fabricIndex uint8) (Result, error)) (Result, error)
+	removeFabric func(fabricIndex datatype.FabricIndex, invoke func(fabricIndex datatype.FabricIndex) (Result, error)) (Result, error)
 
 	// icdMu guards icdTables, the ICD state of our fabrics — matter.js
 	// Fabric.icd (FabricIcd.ts), one peer table per fabric.
 	icdMu     sync.Mutex
-	icdTables map[uint8]*icd.PeerTable
+	icdTables map[datatype.FabricIndex]*icd.PeerTable
 
 	// ctx ends the registry's background work on Close.
 	ctx    context.Context
@@ -192,7 +193,7 @@ func NewRegistry(cfg RegistryConfig) (*Registry, error) {
 		r.store = &MemoryStore{}
 	}
 	r.ctx, r.cancel = context.WithCancel(context.Background())
-	r.icdTables = map[uint8]*icd.PeerTable{}
+	r.icdTables = map[datatype.FabricIndex]*icd.PeerTable{}
 	// Check-Ins arrive unsecured on the exchange manager
 	// (SecureChannelProtocol.ts:135-166).
 	cfg.Exchanges.SetCheckInReceiver(r.receiveCheckIn)
@@ -296,7 +297,7 @@ func (r *Registry) restore(id string) (n *Node, addr *PeerAddress, err error) {
 // packages/node/src/node/ClientNode.ts:408-418 at db91886c
 // (ClientNode.peerAddress): with the commissioning state not loaded, the
 // address is read from storage, whatever else the state holds.
-func storedPeerAddress(values map[uint32][]byte) *PeerAddress {
+func storedPeerAddress(values map[datatype.AttributeID][]byte) *PeerAddress {
 	b := values[recPeerAddress]
 	if b == nil {
 		return nil
@@ -335,11 +336,15 @@ type unavailableStore struct{ Store }
 
 func (unavailableStore) Load(string) ([]StoredEndpoint, error) { return nil, nil }
 
-func (unavailableStore) Save(string, uint16, uint32, map[uint32][]byte, *uint32) error { return nil }
+func (unavailableStore) Save(string, datatype.EndpointNumber, datatype.ClusterID, map[datatype.AttributeID][]byte, *datatype.DataVersion) error {
+	return nil
+}
 
-func (unavailableStore) EraseCluster(string, uint16, uint32) error { return nil }
+func (unavailableStore) EraseCluster(string, datatype.EndpointNumber, datatype.ClusterID) error {
+	return nil
+}
 
-func (unavailableStore) EraseEndpoint(string, uint16) error { return nil }
+func (unavailableStore) EraseEndpoint(string, datatype.EndpointNumber) error { return nil }
 
 // build creates a node of id, bound to p when it is not nil, its hooks
 // the registry's.
@@ -371,7 +376,7 @@ func (r *Registry) build(id string, p *peer.Peer) (*Node, error) {
 
 // icdTable is the ICD peer table of our fabric index, nil for a fabric we
 // do not have.
-func (r *Registry) icdTable(fabricIndex uint8) *icd.PeerTable {
+func (r *Registry) icdTable(fabricIndex datatype.FabricIndex) *icd.PeerTable {
 	if r.fabricByIndex(fabricIndex) == nil {
 		return nil
 	}
@@ -386,7 +391,7 @@ func (r *Registry) icdTable(fabricIndex uint8) *icd.PeerTable {
 }
 
 // ownNodeID is our node id on the fabric (IcdClient.ts:715-724, fabric.nodeId).
-func (r *Registry) ownNodeID(fabricIndex uint8) (uint64, bool) {
+func (r *Registry) ownNodeID(fabricIndex datatype.FabricIndex) (datatype.NodeID, bool) {
 	f := r.fabricByIndex(fabricIndex)
 	if f == nil || f.Identity == nil {
 		return 0, false
@@ -701,7 +706,7 @@ func (r *Registry) Commissioned() []*Node {
 
 // isGroupNodeID reports a Group Node ID, 0xFFFF_FFFF_FFFF_xxxx — matter.js
 // NodeId.fromGroupId (packages/types/src/datatype/NodeId.ts:62-64).
-func isGroupNodeID(id uint64) bool { return id&0xFFFF_FFFF_FFFF_0000 == 0xFFFF_FFFF_FFFF_0000 }
+func isGroupNodeID(id datatype.NodeID) bool { return id&0xFFFF_FFFF_FFFF_0000 == 0xFFFF_FFFF_FFFF_0000 }
 
 // Get is the node of local id, nil when there is none.
 //
@@ -744,7 +749,7 @@ func (r *Registry) Size() int {
 
 // fabricByIndex is the fabric of our index, nil when we have none —
 // FabricManager.maybeFor (NetworkClient.ts:443).
-func (r *Registry) fabricByIndex(index uint8) *commissioner.Fabric {
+func (r *Registry) fabricByIndex(index datatype.FabricIndex) *commissioner.Fabric {
 	for _, f := range r.cfg.Fabrics {
 		if f.FabricIndex == index {
 			return f
@@ -818,7 +823,7 @@ func (r *Registry) hooksFor(id string, holder *nodeHolder) Hooks {
 		h = r.cfg.HooksFor(id)
 	}
 	host := h.Event
-	h.Event = func(endpoint uint16, cluster, event uint32, e EventData, value any) {
+	h.Event = func(endpoint datatype.EndpointNumber, cluster datatype.ClusterID, event datatype.EventID, e EventData, value any) {
 		if n := holder.get(); n != nil {
 			r.onEvent(n, endpoint, cluster, event, value, n.deliveryLive.Load())
 		}

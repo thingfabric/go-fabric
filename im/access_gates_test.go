@@ -8,6 +8,7 @@ import (
 	"slices"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
 
@@ -38,11 +39,11 @@ func TestWildcardInvokeTargetGates(t *testing.T) {
 		fabric, noFabric   uint8  = 1, 0
 		wantRun, wantNoRun        = true, false
 	)
-	if schema.IsFabricScopedInvoke(onOff, toggle) || !schema.IsFabricScopedInvoke(groups, addGroup) {
+	if schema.IsFabricScopedInvoke(datatype.ClusterID(onOff), datatype.CommandID(toggle)) || !schema.IsFabricScopedInvoke(datatype.ClusterID(groups), datatype.CommandID(addGroup)) {
 		t.Fatal("precondition: OnOff.Toggle is not fabric-scoped and Groups.AddGroup is")
 	}
-	pase := WithAuthModePASE(WithFabricFilter(context.Background(), false, noFabric))
-	caseSession := WithSubject(WithFabricFilter(context.Background(), false, fabric), caseSubject, nil)
+	pase := WithAuthModePASE(WithFabricFilter(context.Background(), false, datatype.FabricIndex(noFabric)))
+	caseSession := WithSubject(WithFabricFilter(context.Background(), false, datatype.FabricIndex(fabric)), datatype.NodeID(caseSubject), nil)
 	for _, c := range []struct {
 		name       string
 		ctx        context.Context
@@ -50,9 +51,9 @@ func TestWildcardInvokeTargetGates(t *testing.T) {
 		run        bool
 		aclChecked bool
 	}{
-		{"PASE, not fabric-scoped", pase, wildcardInvoke(onOff, toggle), wantRun, false},
-		{"PASE, fabric-scoped", pase, wildcardInvoke(groups, addGroup), wantNoRun, false},
-		{"CASE, fabric-scoped", caseSession, wildcardInvoke(groups, addGroup), wantRun, true},
+		{"PASE, not fabric-scoped", pase, wildcardInvoke(datatype.ClusterID(onOff), datatype.CommandID(toggle)), wantRun, false},
+		{"PASE, fabric-scoped", pase, wildcardInvoke(datatype.ClusterID(groups), datatype.CommandID(addGroup)), wantNoRun, false},
+		{"CASE, fabric-scoped", caseSession, wildcardInvoke(datatype.ClusterID(groups), datatype.CommandID(addGroup)), wantRun, true},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
@@ -61,7 +62,7 @@ func TestWildcardInvokeTargetGates(t *testing.T) {
 			HandleInvokeRequest(ctx, d, InvokeRequest{Invokes: []CommandInvocation{c.cmd}})
 			eps := make([]uint16, 0, len(d.ran()))
 			for _, p := range d.ran() {
-				eps = append(eps, p.Endpoint)
+				eps = append(eps, uint16(p.Endpoint))
 			}
 			want := []uint16(nil)
 			if c.run {

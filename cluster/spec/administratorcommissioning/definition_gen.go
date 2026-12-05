@@ -15,28 +15,29 @@ package administratorcommissioning
 
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
 // Cluster identity.
 const (
-	ClusterID uint32 = 0x003C
-	Name             = "AdministratorCommissioning"
-	Revision  uint16 = 1
+	ClusterID datatype.ClusterID = 0x003C
+	Name                         = "AdministratorCommissioning"
+	Revision  uint16             = 1
 )
 
 // Attribute ids.
 const (
-	AttrWindowStatus     uint32 = 0x0000 // CommissioningWindowStatusEnum, M, R V
-	AttrAdminFabricIndex uint32 = 0x0001 // fabric-idx, M, R V, X
-	AttrAdminVendorId    uint32 = 0x0002 // vendor-id, M, R V, X
+	AttrWindowStatus     datatype.AttributeID = 0x0000 // CommissioningWindowStatusEnum, M, R V
+	AttrAdminFabricIndex datatype.AttributeID = 0x0001 // fabric-idx, M, R V, X
+	AttrAdminVendorId    datatype.AttributeID = 0x0002 // vendor-id, M, R V, X
 )
 
 // Command ids.
 const (
-	CmdOpenCommissioningWindow      uint32 = 0x00 // request → status, timed, M
-	CmdOpenBasicCommissioningWindow uint32 = 0x01 // request → status, timed, BC
-	CmdRevokeCommissioning          uint32 = 0x02 // request → status, timed, M
+	CmdOpenCommissioningWindow      datatype.CommandID = 0x00 // request → status, timed, M
+	CmdOpenBasicCommissioningWindow datatype.CommandID = 0x01 // request → status, timed, BC
+	CmdRevokeCommissioning          datatype.CommandID = 0x02 // request → status, timed, M
 )
 
 // Feature is a AdministratorCommissioning FeatureMap bit.

@@ -17,6 +17,7 @@ import (
 	demdef "thingfabric.dev/go-fabric/cluster/spec/deviceenergymanagement"
 	evsedef "thingfabric.dev/go-fabric/cluster/spec/energyevse"
 	psdef "thingfabric.dev/go-fabric/cluster/spec/powersource"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/schema"
 )
@@ -31,14 +32,14 @@ func TestEvseHasItsParts(t *testing.T) {
 		deviceTypeEnergyEvse: "EnergyEvse", deviceTypeDeviceEnergyManagement: "DeviceEnergyManagement",
 		deviceTypeElectricalSensor: "ElectricalSensor", deviceTypePowerSource: "PowerSource",
 	} {
-		if name, _ := schema.DeviceTypeName(schema.DeviceTypeID(id)); name != want {
+		if name, _ := schema.DeviceTypeName(datatype.DeviceTypeID(id)); name != want {
 			t.Errorf("device type 0x%04X is %q in the snapshot, want %q", id, name, want)
 		}
 	}
 	_, br := startFleetBridge(t)
 	topo := br.Topology()
 	charger := mountedEndpoint(t, br, "demo-evse-1")
-	if charger.DeviceType != deviceTypeEnergyEvse || len(charger.PartIDs) != 3 {
+	if charger.DeviceType != datatype.DeviceTypeID(deviceTypeEnergyEvse) || len(charger.PartIDs) != 3 {
 		t.Fatalf("charger %+v: want an EnergyEvse with three parts", charger)
 	}
 	parts := map[uint16]*endpoint.Endpoint{}
@@ -47,7 +48,7 @@ func TestEvseHasItsParts(t *testing.T) {
 		if p == nil {
 			t.Fatalf("part %d not in the topology", id)
 		}
-		parts[p.DeviceType] = p
+		parts[uint16(p.DeviceType)] = p
 	}
 	for _, v := range endpoint.ValidateDeviceTypes(topo) {
 		if v.Endpoint == charger.ID || slices.Contains(charger.PartIDs, v.Endpoint) {
@@ -73,7 +74,7 @@ func TestEvseHasItsParts(t *testing.T) {
 	if fm := readMounted(t, power, psdef.ClusterID, cluster.AttrGlobalFeatureMap); fm != uint32(psdef.FeatureWired) {
 		t.Errorf("PowerSource FeatureMap = %v, want WIRED", fm)
 	}
-	if v := readMounted(t, power, psdef.ClusterID, psdef.AttrEndpointList); !slices.Equal(v.([]uint16), []uint16{power.ID}) {
+	if v := readMounted(t, power, psdef.ClusterID, psdef.AttrEndpointList); !slices.Equal(v.([]datatype.EndpointNumber), []datatype.EndpointNumber{power.ID}) {
 		t.Errorf("PowerSource EndpointList %v", v)
 	}
 	if parts[deviceTypeElectricalSensor] == nil {
@@ -205,7 +206,7 @@ func TestDemTriggers(t *testing.T) {
 	}
 	d := e.dem.server()
 	defer d.Host().Close()
-	invoke := func(cmd uint32, fields any) error {
+	invoke := func(cmd datatype.CommandID, fields any) error {
 		_, err := d.Underlying().MatterInvoke(context.Background(), cmd, fields)
 		return err
 	}

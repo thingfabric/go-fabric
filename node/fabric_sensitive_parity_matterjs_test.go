@@ -19,6 +19,7 @@ import (
 	messagesdef "thingfabric.dev/go-fabric/cluster/spec/messages"
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/fabrictest"
@@ -111,7 +112,7 @@ func TestFabricSensitiveFieldsWithheldFromOtherFabrics(t *testing.T) {
 	// entry).
 	type target struct {
 		d   im.Dispatcher
-		ep  uint16
+		ep  datatype.EndpointNumber
 		srv contract.ClusterServer
 		l   spectest.FabricSensitiveList
 	}
@@ -156,7 +157,7 @@ func TestFabricSensitiveFieldsWithheldFromOtherFabrics(t *testing.T) {
 		own := readAs(t, tg.d, tg.ep, tg.srv, tg.l.Attribute.ID, true, 1)
 		n := 0
 		for _, reader := range []uint8{2, 0} {
-			remote := readAs(t, tg.d, tg.ep, tg.srv, tg.l.Attribute.ID, false, reader)
+			remote := readAs(t, tg.d, tg.ep, tg.srv, tg.l.Attribute.ID, false, datatype.FabricIndex(reader))
 			n = spectest.CheckWithheld(t, tg.l, own, remote, 1, reader)
 		}
 		if n == 0 {
@@ -213,20 +214,20 @@ func TestFabricSensitiveFieldsWithheldFromOtherFabrics(t *testing.T) {
 var unpopulatedFabricSensitive = map[string]bool{}
 
 // fsAdmin is the CASE subject of fabric 1's commands.
-const fsAdmin uint64 = 0x0000_0000_0001_B669
+const fsAdmin datatype.NodeID = 0x0000_0000_0001_B669
 
 // commandAs is a command's context on fabric's session, as the bridge
 // stamps an invoke (bridge/receive_dispatch.go: the fabric filter of an
 // invoke is unfiltered), with every privilege granted.
-func commandAs(fabric uint8, ep uint16, clusterID, cmdID uint32) context.Context {
+func commandAs(fabric datatype.FabricIndex, ep datatype.EndpointNumber, clusterID datatype.ClusterID, cmdID datatype.CommandID) context.Context {
 	ctx := im.WithSubject(im.WithFabricFilter(context.Background(), false, fabric), fsAdmin, nil)
 	ctx = im.WithCommandPath(ctx, im.ConcreteCommandPath{Endpoint: ep, Cluster: clusterID, Command: cmdID})
-	return im.WithAuthority(ctx, func(uint16, uint32, uint8) im.StatusCode { return im.StatusSuccess })
+	return im.WithAuthority(ctx, func(datatype.EndpointNumber, datatype.ClusterID, uint8) im.StatusCode { return im.StatusSuccess })
 }
 
 // invokeGenerated sends req through the generated decoder, as the bridge
 // does, as fabric 1.
-func invokeGenerated(ep uint16, srv contract.ClusterServer, def *spec.Cluster, cmdID uint32, req spec.Encodable) error {
+func invokeGenerated(ep datatype.EndpointNumber, srv contract.ClusterServer, def *spec.Cluster, cmdID datatype.CommandID, req spec.Encodable) error {
 	enc := tlv.NewEncoder()
 	req.EncodeTLV(enc, tlv.AnonymousTag())
 	b, err := enc.Bytes()
@@ -250,9 +251,9 @@ func invokeGenerated(ep uint16, srv contract.ClusterServer, def *spec.Cluster, c
 // entry from the commissioning, ScenesManagement's FabricSceneInfo an
 // entry for every fabric of the node, and EcosystemInformation's
 // directories are fsEcosystem's: none of them needs a step.
-var populate = map[string]func(ep uint16, srv contract.ClusterServer) error{
+var populate = map[string]func(ep datatype.EndpointNumber, srv contract.ClusterServer) error{
 	// AccessControl Extension: fabric 1 writes one.
-	"0x001F/0x0001": func(_ uint16, srv contract.ClusterServer) error {
+	"0x001F/0x0001": func(_ datatype.EndpointNumber, srv contract.ClusterServer) error {
 		return srv.MatterWrite(im.WithFabricFilter(context.Background(), false, 1), 0x0001,
 			[]core.AccessControlExtensionEntry{{Data: []byte{0x17, 0x18}}})
 	},
@@ -260,13 +261,13 @@ var populate = map[string]func(ep uint16, srv contract.ClusterServer) error{
 	// fabric 1 joins a group with an auxiliary ACL.
 	"0x0065/0x0000": joinGroupcast,
 	// ICDManagement RegisteredClients: fabric 1 registers a client.
-	"0x0046/0x0003": func(ep uint16, srv contract.ClusterServer) error {
+	"0x0046/0x0003": func(ep datatype.EndpointNumber, srv contract.ClusterServer) error {
 		return invokeGenerated(ep, srv, icddef.Definition, icddef.CmdRegisterClient, icddef.RegisterClientRequest{
 			CheckInNodeId: 0x1122, MonitoredSubject: 0x3344, Key: make([]byte, 16), ClientType: icddef.ClientTypePermanent,
 		})
 	},
 	// Messages: fabric 1 presents one.
-	"0x0097/0x0000": func(ep uint16, srv contract.ClusterServer) error {
+	"0x0097/0x0000": func(ep datatype.EndpointNumber, srv contract.ClusterServer) error {
 		return invokeGenerated(ep, srv, messagesdef.Definition, messagesdef.CmdPresentMessagesRequest, messagesdef.PresentMessagesRequestRequest{
 			MessageId: make([]byte, 16), Priority: messagesdef.MessagePriorityMedium,
 			StartTime: spec.Nullable[uint32]{Null: true}, Duration: spec.Nullable[uint64]{Null: true}, MessageText: "of fabric 1",
@@ -276,10 +277,10 @@ var populate = map[string]func(ep uint16, srv contract.ClusterServer) error{
 
 // joinGroupcast joins fabric 1 to group 0x0101 on endpoint 1 with a key
 // set of its own and an auxiliary ACL, once.
-func joinGroupcast(ep uint16, srv contract.ClusterServer) error {
+func joinGroupcast(ep datatype.EndpointNumber, srv contract.ClusterServer) error {
 	use := true
 	_, err := srv.MatterInvoke(commandAs(1, ep, core.GroupcastClusterID, 0x00), 0x00, core.JoinGroupRequest{
-		GroupID: 0x0101, Endpoints: []uint16{1}, KeySetID: 0x0101, Key: make([]byte, 16), UseAuxiliaryACL: &use,
+		GroupID: 0x0101, Endpoints: []datatype.EndpointNumber{1}, KeySetID: 0x0101, Key: make([]byte, 16), UseAuxiliaryACL: &use,
 	})
 	return err
 }
@@ -290,7 +291,7 @@ func joinGroupcast(ep uint16, srv contract.ClusterServer) error {
 // dispatcher's result written by the bridge's writer
 // (bridge.AttributeValueTLV) with the result's scope applied
 // (im.MaskFabricScoped), as an attribute report's encoder applies it.
-func readAs(t *testing.T, d im.Dispatcher, ep uint16, srv contract.ClusterServer, attr uint32, filtered bool, fabric uint8) []byte {
+func readAs(t *testing.T, d im.Dispatcher, ep datatype.EndpointNumber, srv contract.ClusterServer, attr datatype.AttributeID, filtered bool, fabric datatype.FabricIndex) []byte {
 	t.Helper()
 	ctx := im.WithFabricFilter(context.Background(), filtered, fabric)
 	path := im.ConcreteAttributePath{Endpoint: ep, Cluster: srv.MatterClusterID(), Attribute: attr, HasEndpoint: true, HasCluster: true, HasAttribute: true}
@@ -316,12 +317,12 @@ func readAs(t *testing.T, d im.Dispatcher, ep uint16, srv contract.ClusterServer
 // each returns an entry of fabric 1 and one of fabric 2, whole, and the
 // server is no contract.FabricScopedReader.
 type scopeStub struct {
-	cluster uint32
-	attrs   []uint32
+	cluster datatype.ClusterID
+	attrs   []datatype.AttributeID
 }
 
-func (s scopeStub) MatterClusterID() uint32 { return s.cluster }
-func (s scopeStub) MatterRead(attr uint32) (any, bool) {
+func (s scopeStub) MatterClusterID() datatype.ClusterID { return s.cluster }
+func (s scopeStub) MatterRead(attr datatype.AttributeID) (any, bool) {
 	switch {
 	case slices.Contains(s.attrs, attr):
 		return []scopeStubEntry{1, 2}, true
@@ -333,9 +334,12 @@ func (s scopeStub) MatterRead(attr uint32) (any, bool) {
 	}
 	return nil, false
 }
-func (scopeStub) MatterWrite(context.Context, uint32, any) error         { return nil }
-func (scopeStub) MatterInvoke(context.Context, uint32, any) (any, error) { return nil, nil }
-func (scopeStub) MatterReportable() []uint32                             { return nil }
+
+func (scopeStub) MatterWrite(context.Context, datatype.AttributeID, any) error { return nil }
+
+func (scopeStub) MatterInvoke(context.Context, datatype.CommandID, any) (any, error) { return nil, nil }
+
+func (scopeStub) MatterReportable() []datatype.AttributeID { return nil }
 
 // scopeStubEntry is an entry of its fabric: fields 0 to 2 and FabricIndex.
 type scopeStubEntry uint8
@@ -352,7 +356,7 @@ func (e scopeStubEntry) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 // scopeStubSource serves one stub on an endpoint.
 type scopeStubSource struct{ srv contract.ClusterServer }
 
-func (scopeStubSource) MatterDeviceType() uint16 { return 0x0016 }
+func (scopeStubSource) MatterDeviceType() datatype.DeviceTypeID { return 0x0016 }
 func (s scopeStubSource) MatterClusterServers() []contract.ClusterServer {
 	return []contract.ClusterServer{s.srv}
 }
@@ -362,17 +366,17 @@ func (s scopeStubSource) MatterClusterServers() []contract.ClusterServer {
 // access is fabric-sensitive.
 func scopeStubTopology() *endpoint.Topology {
 	stubs := []scopeStub{
-		{0x001F, []uint32{0x0006}},         // AccessControl.Arl
-		{0x0553, []uint32{0x0000}},         // WebRtcTransportProvider.CurrentSessions
-		{0x0554, []uint32{0x0000}},         // WebRtcTransportRequestor.CurrentSessions
-		{0x0555, []uint32{0x0001}},         // PushAvStreamTransport.CurrentConnections
-		{0x0801, []uint32{0x0001, 0x0003}}, // TlsCertificateManagement.ProvisionedRoot/ClientCertificates
-		{0x0802, []uint32{0x0001}},         // TlsClientManagement.ProvisionedEndpoints
+		{0x001F, []datatype.AttributeID{0x0006}},         // AccessControl.Arl
+		{0x0553, []datatype.AttributeID{0x0000}},         // WebRtcTransportProvider.CurrentSessions
+		{0x0554, []datatype.AttributeID{0x0000}},         // WebRtcTransportRequestor.CurrentSessions
+		{0x0555, []datatype.AttributeID{0x0001}},         // PushAvStreamTransport.CurrentConnections
+		{0x0801, []datatype.AttributeID{0x0001, 0x0003}}, // TlsCertificateManagement.ProvisionedRoot/ClientCertificates
+		{0x0802, []datatype.AttributeID{0x0001}},         // TlsClientManagement.ProvisionedEndpoints
 	}
 	topo := &endpoint.Topology{}
 	for i, s := range stubs {
 		topo.Endpoints = append(topo.Endpoints, &endpoint.Endpoint{
-			ID: uint16(i + 1), DeviceType: 0x0016, SourceKey: endpoint.StringKey(fmt.Sprintf("stub:%d", i)),
+			ID: datatype.EndpointNumber(i + 1), DeviceType: 0x0016, SourceKey: endpoint.StringKey(fmt.Sprintf("stub:%d", i)),
 			Scope: "s", DeviceAddress: "d", Source: scopeStubSource{s},
 		})
 	}
@@ -389,7 +393,7 @@ func (fsPresenter) CancelMessage(context.Context, []byte) error                 
 type fsEcosystem struct{}
 
 func (fsEcosystem) EcosystemDevices(context.Context) []ecodef.EcosystemDeviceStruct {
-	name, original := "lamp", uint16(1)
+	name, original := "lamp", datatype.EndpointNumber(1)
 	return []ecodef.EcosystemDeviceStruct{{
 		DeviceName: &name, OriginalEndpoint: &original,
 		DeviceTypes:       []ecodef.DeviceTypeStruct{{DeviceType: 0x0100, Revision: 3}},

@@ -17,42 +17,43 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
 // Cluster identity.
 const (
-	ClusterID uint32 = 0x0090
-	Name             = "ElectricalPowerMeasurement"
-	Revision  uint16 = 3
+	ClusterID datatype.ClusterID = 0x0090
+	Name                         = "ElectricalPowerMeasurement"
+	Revision  uint16             = 3
 )
 
 // Attribute ids.
 const (
-	AttrPowerMode                uint32 = 0x0000 // PowerModeEnum, M, R V
-	AttrNumberOfMeasurementTypes uint32 = 0x0001 // uint8, M, R V, F
-	AttrAccuracy                 uint32 = 0x0002 // list[MeasurementAccuracyStruct], M, R V, F
-	AttrRanges                   uint32 = 0x0003 // list[MeasurementRangeStruct], O, R V, Q
-	AttrVoltage                  uint32 = 0x0004 // voltage-mV, O, R V, X Q
-	AttrActiveCurrent            uint32 = 0x0005 // amperage-mA, O, R V, X Q
-	AttrReactiveCurrent          uint32 = 0x0006 // amperage-mA, [ALTC], R V, X Q
-	AttrApparentCurrent          uint32 = 0x0007 // amperage-mA, [ALTC], R V, X Q
-	AttrActivePower              uint32 = 0x0008 // power-mW, M, R V, X Q
-	AttrReactivePower            uint32 = 0x0009 // power-mVAR, [ALTC], R V, X Q
-	AttrApparentPower            uint32 = 0x000A // power-mVA, [ALTC], R V, X Q
-	AttrRmsVoltage               uint32 = 0x000B // voltage-mV, [ALTC], R V, X Q
-	AttrRmsCurrent               uint32 = 0x000C // amperage-mA, [ALTC], R V, X Q
-	AttrRmsPower                 uint32 = 0x000D // power-mW, [ALTC], R V, X Q
-	AttrFrequency                uint32 = 0x000E // int64, [ALTC], R V, X Q
-	AttrHarmonicCurrents         uint32 = 0x000F // list[HarmonicMeasurementStruct], HARM, R V, X Q
-	AttrHarmonicPhases           uint32 = 0x0010 // list[HarmonicMeasurementStruct], PWRQ, R V, X Q
-	AttrPowerFactor              uint32 = 0x0011 // int64, [ALTC], R V, X Q
-	AttrNeutralCurrent           uint32 = 0x0012 // amperage-mA, [POLY], R V, X Q
+	AttrPowerMode                datatype.AttributeID = 0x0000 // PowerModeEnum, M, R V
+	AttrNumberOfMeasurementTypes datatype.AttributeID = 0x0001 // uint8, M, R V, F
+	AttrAccuracy                 datatype.AttributeID = 0x0002 // list[MeasurementAccuracyStruct], M, R V, F
+	AttrRanges                   datatype.AttributeID = 0x0003 // list[MeasurementRangeStruct], O, R V, Q
+	AttrVoltage                  datatype.AttributeID = 0x0004 // voltage-mV, O, R V, X Q
+	AttrActiveCurrent            datatype.AttributeID = 0x0005 // amperage-mA, O, R V, X Q
+	AttrReactiveCurrent          datatype.AttributeID = 0x0006 // amperage-mA, [ALTC], R V, X Q
+	AttrApparentCurrent          datatype.AttributeID = 0x0007 // amperage-mA, [ALTC], R V, X Q
+	AttrActivePower              datatype.AttributeID = 0x0008 // power-mW, M, R V, X Q
+	AttrReactivePower            datatype.AttributeID = 0x0009 // power-mVAR, [ALTC], R V, X Q
+	AttrApparentPower            datatype.AttributeID = 0x000A // power-mVA, [ALTC], R V, X Q
+	AttrRmsVoltage               datatype.AttributeID = 0x000B // voltage-mV, [ALTC], R V, X Q
+	AttrRmsCurrent               datatype.AttributeID = 0x000C // amperage-mA, [ALTC], R V, X Q
+	AttrRmsPower                 datatype.AttributeID = 0x000D // power-mW, [ALTC], R V, X Q
+	AttrFrequency                datatype.AttributeID = 0x000E // int64, [ALTC], R V, X Q
+	AttrHarmonicCurrents         datatype.AttributeID = 0x000F // list[HarmonicMeasurementStruct], HARM, R V, X Q
+	AttrHarmonicPhases           datatype.AttributeID = 0x0010 // list[HarmonicMeasurementStruct], PWRQ, R V, X Q
+	AttrPowerFactor              datatype.AttributeID = 0x0011 // int64, [ALTC], R V, X Q
+	AttrNeutralCurrent           datatype.AttributeID = 0x0012 // amperage-mA, [POLY], R V, X Q
 )
 
 // Event ids.
 const (
-	EventMeasurementPeriodRanges uint32 = 0x00 // info, Ranges
+	EventMeasurementPeriodRanges datatype.EventID = 0x00 // info, Ranges
 )
 
 // Feature is a ElectricalPowerMeasurement FeatureMap bit.

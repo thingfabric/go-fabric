@@ -11,6 +11,7 @@ import (
 
 	tdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
 	"thingfabric.dev/go-fabric/cluster/thermo"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // TestPresetSinkStoresOnTheReReadState (R4-conc-4251): SetActivePresetRequest
@@ -51,7 +52,7 @@ func TestPresetSinkStoresOnTheReReadState(t *testing.T) {
 			cfg.Sink = sink
 			srv := mustNew(t, cfg)
 			var told []thermo.SetpointChange
-			sink.setpoint = func(attrID uint32, value int16, companions []thermo.SetpointChange) {
+			sink.setpoint = func(attrID datatype.AttributeID, value int16, companions []thermo.SetpointChange) {
 				told = append([]thermo.SetpointChange{{AttrID: attrID, Value: value}}, companions...)
 				srv.SetOccupiedCoolingSetpoint(tc.hostCool)
 			}

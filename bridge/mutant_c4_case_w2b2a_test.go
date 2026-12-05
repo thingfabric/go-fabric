@@ -10,6 +10,7 @@ import (
 	"sync/atomic"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/secure/sigma"
 	"thingfabric.dev/go-fabric/transport/mrp"
 )
@@ -17,7 +18,7 @@ import (
 // twoAddrResolverW2B2a resolves every peer to two addresses.
 type twoAddrResolverW2B2a struct{}
 
-func (twoAddrResolverW2B2a) ResolveOperational(context.Context, [8]byte, uint64) ([]*net.UDPAddr, error) {
+func (twoAddrResolverW2B2a) ResolveOperational(context.Context, [8]byte, datatype.NodeID) ([]*net.UDPAddr, error) {
 	return []*net.UDPAddr{
 		{IP: net.IPv6loopback, Port: 5541},
 		{IP: net.IPv6loopback, Port: 5542},
@@ -42,7 +43,7 @@ func TestCaseInitiatorStopsWhenTheNextInitiatorFailsW2B2a(t *testing.T) {
 		}
 		errNoInitiator := errors.New("bridge: test: no second initiator")
 		var calls atomic.Int32
-		provider := func(context.Context, uint8, uint64) (*CaseInitiation, error) {
+		provider := func(context.Context, datatype.FabricIndex, datatype.NodeID) (*CaseInitiation, error) {
 			if calls.Add(1) == 1 {
 				return &CaseInitiation{Initiator: used}, nil
 			}

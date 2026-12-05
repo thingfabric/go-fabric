@@ -6,17 +6,18 @@ package bridge
 import (
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/transport/message"
 )
 
 // unsecuredHeader builds a minimal SessionID==0 (PASE / unsecured) message
 // header carrying a source node id + counter — the fields decryptIfNeeded
 // keys its per-source duplicate detector on.
-func unsecuredHeader(sourceNodeID uint64, counter uint32) message.Header {
+func unsecuredHeader(sourceNodeID datatype.NodeID, counter uint32) message.Header {
 	return message.Header{
 		SessionID:       0,
 		HasSourceNodeID: true,
-		SourceNodeID:    sourceNodeID,
+		SourceNodeID:    uint64(sourceNodeID),
 		MessageCounter:  counter,
 	}
 }
@@ -34,7 +35,7 @@ func TestDecryptIfNeeded_UnsecuredDuplicateDetection(t *testing.T) {
 		body := []byte{0x01, 0x02, 0x03}
 
 		// First arrival of counter 5 → fresh.
-		h := unsecuredHeader(src, 5)
+		h := unsecuredHeader(datatype.NodeID(src), 5)
 		if _, dup, err := b.decryptIfNeeded(&h, body); err != nil || dup {
 			t.Fatalf("first counter=5: dup=%v err=%v, want dup=false", dup, err)
 		}
@@ -43,7 +44,7 @@ func TestDecryptIfNeeded_UnsecuredDuplicateDetection(t *testing.T) {
 			t.Fatalf("retransmit counter=5: dup=%v err=%v, want dup=true", dup, err)
 		}
 		// A fresh counter from the same source → not duplicate.
-		h6 := unsecuredHeader(src, 6)
+		h6 := unsecuredHeader(datatype.NodeID(src), 6)
 		if _, dup, err := b.decryptIfNeeded(&h6, body); err != nil || dup {
 			t.Fatalf("counter=6: dup=%v err=%v, want dup=false", dup, err)
 		}
@@ -87,7 +88,7 @@ func TestResetPaseFailures_KeepsUnsecuredWindows(t *testing.T) {
 		const src = uint64(0x1122_3344)
 		body := []byte{0x01}
 
-		h := unsecuredHeader(src, 7)
+		h := unsecuredHeader(datatype.NodeID(src), 7)
 		if _, dup, _ := b.decryptIfNeeded(&h, body); dup {
 			t.Fatal("first counter=7 unexpectedly duplicate")
 		}

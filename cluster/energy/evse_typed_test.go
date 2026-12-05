@@ -11,6 +11,7 @@ import (
 	evsedef "thingfabric.dev/go-fabric/cluster/spec/energyevse"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // TestTypedEvseServer drives the self-held EnergyEvse server through its
@@ -51,7 +52,7 @@ func TestTypedEvseServer(t *testing.T) {
 	}
 
 	refusal := errors.New("not now")
-	if err := s.OnWrite(func(context.Context, evsedef.State, uint32) error { return refusal }); err != nil {
+	if err := s.OnWrite(func(context.Context, evsedef.State, datatype.AttributeID) error { return refusal }); err != nil {
 		t.Fatal(err)
 	}
 	if err := srv.MatterWrite(context.Background(), evsedef.AttrUserMaximumChargeCurrent, int64(8000)); !errors.Is(err, refusal) {

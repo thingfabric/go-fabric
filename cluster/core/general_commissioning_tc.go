@@ -13,6 +13,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	gencommdef "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
 	"thingfabric.dev/go-fabric/cluster/specserver"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/store"
 )
 
@@ -89,7 +90,7 @@ var gencommInstTC = mustInstance(gencommdef.Definition, specserver.Selection{Fea
 
 // gencommTCAttrs are the attributes the feature gates, the ones a change
 // of the acceptance or the requirement reports.
-var gencommTCAttrs = []uint32{
+var gencommTCAttrs = []datatype.AttributeID{
 	gencommdef.AttrTcAcceptedVersion, gencommdef.AttrTcMinRequiredVersion, gencommdef.AttrTcAcknowledgements,
 	gencommdef.AttrTcAcknowledgementsRequired, gencommdef.AttrTcUpdateDeadline,
 }
@@ -113,7 +114,7 @@ func (g *GeneralCommissioning) acknowledgementsRequiredLocked() bool {
 
 // readTermsLocked serves the five TC attributes; ok is false for any other
 // id or without the feature.
-func (g *GeneralCommissioning) readTermsLocked(attrID uint32) (any, bool) {
+func (g *GeneralCommissioning) readTermsLocked(attrID datatype.AttributeID) (any, bool) {
 	if g.tc == nil {
 		return nil, false
 	}

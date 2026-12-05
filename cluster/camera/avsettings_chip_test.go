@@ -26,6 +26,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/camera"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	avdef "thingfabric.dev/go-fabric/cluster/spec/cameraavsettingsuserlevelmanagement"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -86,12 +87,12 @@ func restart(t *testing.T, a *camera.AvSettings) *camera.AvSettings {
 	})
 }
 
-func invokeAv(a *camera.AvSettings, cmd uint32, req any) error {
+func invokeAv(a *camera.AvSettings, cmd datatype.CommandID, req any) error {
 	_, err := a.MatterInvoke(context.Background(), cmd, req)
 	return err
 }
 
-func readAv[T any](t *testing.T, a *camera.AvSettings, attrID uint32) T {
+func readAv[T any](t *testing.T, a *camera.AvSettings, attrID datatype.AttributeID) T {
 	t.Helper()
 	v, ok := a.MatterRead(attrID)
 	if !ok {
@@ -163,7 +164,7 @@ var fullHD = camera.Viewport{X1: 0, Y1: 0, X2: 1920, Y2: 1080} // :586
 func TestChipAvSettings(t *testing.T) { //nolint:gocognit,gocyclo,funlen // one subtest per chip TEST_F
 	t.Run("TestAttributes", func(t *testing.T) { // :125-140
 		a := newAvSettings(t)
-		for _, id := range []uint32{
+		for _, id := range []datatype.AttributeID{
 			avdef.AttrMptzPosition, avdef.AttrMaxPresets, avdef.AttrMptzPresets, avdef.AttrDptzStreams, avdef.AttrZoomMax,
 			avdef.AttrTiltMin, avdef.AttrTiltMax, avdef.AttrPanMin, avdef.AttrPanMax, avdef.AttrMovementState,
 		} {
@@ -173,7 +174,7 @@ func TestChipAvSettings(t *testing.T) { //nolint:gocognit,gocyclo,funlen // one 
 		}
 	})
 	t.Run("TestCommands", func(t *testing.T) { // :142-154
-		want := []uint32{
+		want := []datatype.CommandID{
 			avdef.CmdMptzSetPosition, avdef.CmdMptzRelativeMove, avdef.CmdMptzMoveToPreset, avdef.CmdMptzSavePreset,
 			avdef.CmdMptzRemovePreset, avdef.CmdDptzSetViewport, avdef.CmdDptzRelativeMove,
 		}

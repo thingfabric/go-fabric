@@ -3,7 +3,11 @@
 
 package contract
 
-import "context"
+import (
+	"context"
+
+	"thingfabric.dev/go-fabric/datatype"
+)
 
 // ReadAccessDeclarer is implemented by a cluster server that admits a
 // request's read of an attribute only under a condition of its own,
@@ -30,5 +34,5 @@ import "context"
 // MatterReadAllowed answers from memory where it can, as MatterRead does,
 // and must be safe for concurrent use.
 type ReadAccessDeclarer interface {
-	MatterReadAllowed(ctx context.Context, attrID uint32) bool
+	MatterReadAllowed(ctx context.Context, attrID datatype.AttributeID) bool
 }

@@ -13,6 +13,7 @@ import (
 	soildef "thingfabric.dev/go-fabric/cluster/spec/soilmeasurement"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // --- SoilMeasurement (0x0430) ------------------------------------------
@@ -103,14 +104,14 @@ func NewSoilMeasurementServer(src SoilMoistureSource) *SoilMeasurementServer {
 func (*SoilMeasurementServer) MatterKeepInstance() {}
 
 // MatterDataVersion implements [contract.ClusterDataVersion].
-func (s *SoilMeasurementServer) MatterDataVersion() uint32 { return s.Current() }
+func (s *SoilMeasurementServer) MatterDataVersion() datatype.DataVersion { return s.Current() }
 
 // MatterClusterID returns the SoilMeasurement cluster ID (0x0430).
-func (*SoilMeasurementServer) MatterClusterID() uint32 { return ClusterSoilMeasurement }
+func (*SoilMeasurementServer) MatterClusterID() datatype.ClusterID { return ClusterSoilMeasurement }
 
 // MatterRead resolves an attribute by ID (SoilMeasurementCluster.cpp
 // ReadAttribute :33-49).
-func (s *SoilMeasurementServer) MatterRead(attrID uint32) (any, bool) {
+func (s *SoilMeasurementServer) MatterRead(attrID datatype.AttributeID) (any, bool) {
 	switch attrID {
 	case soildef.AttrSoilMoistureMeasurementLimits:
 		return s.limits, true
@@ -167,29 +168,31 @@ func (s *SoilMeasurementServer) withinLimits(v float64) (uint8, bool) {
 
 // MatterWrite refuses the write as the definition answers it (see
 // refuseWrite) — both attributes are access "R V".
-func (*SoilMeasurementServer) MatterWrite(_ context.Context, attrID uint32, value any) error {
+func (*SoilMeasurementServer) MatterWrite(_ context.Context, attrID datatype.AttributeID, value any) error {
 	return refuseWrite(soilInst, attrID, value)
 }
 
 // MatterWriteChanged implements [contract.ChangeReportingWriter]: the
 // server stores no written value, so no write changes it.
-func (s *SoilMeasurementServer) MatterWriteChanged(ctx context.Context, attrID uint32, value any) (bool, error) {
+func (s *SoilMeasurementServer) MatterWriteChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
 	return false, s.MatterWrite(ctx, attrID, value)
 }
 
 // MatterInvoke returns errNoCommands — SoilMeasurement has no commands.
-func (*SoilMeasurementServer) MatterInvoke(_ context.Context, cmdID uint32, _ any) (any, error) {
+func (*SoilMeasurementServer) MatterInvoke(_ context.Context, cmdID datatype.CommandID, _ any) (any, error) {
 	return nil, fmt.Errorf("%w (cmd 0x%02X)", errNoCommands, cmdID)
 }
 
 // MatterReportable returns the attribute that moves with the reading.
-func (*SoilMeasurementServer) MatterReportable() []uint32 {
-	return []uint32{soildef.AttrSoilMoistureMeasuredValue}
+func (*SoilMeasurementServer) MatterReportable() []datatype.AttributeID {
+	return []datatype.AttributeID{soildef.AttrSoilMoistureMeasuredValue}
 }
 
 // MatterAttributes lists both SoilMeasurement attributes, in id order and
 // without the globals (SoilMeasurementCluster.cpp Attributes :51-56).
-func (*SoilMeasurementServer) MatterAttributes() []uint32 { return soilInst.MatterAttributes() }
+func (*SoilMeasurementServer) MatterAttributes() []datatype.AttributeID {
+	return soilInst.MatterAttributes()
+}
 
 // soilServer is the materialiser of [contract.MeasurementSoilMoisture]: a
 // src without the limits is not a soil sensor this server can describe,

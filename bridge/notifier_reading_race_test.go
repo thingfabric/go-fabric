@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	endpointpkg "thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/im"
 )
@@ -23,9 +24,9 @@ type heldReadServer struct {
 	entered, release chan struct{}
 }
 
-func (*heldReadServer) MatterClusterID() uint32 { return 0x0045 }
+func (*heldReadServer) MatterClusterID() datatype.ClusterID { return 0x0045 }
 
-func (s *heldReadServer) MatterRead(uint32) (any, bool) {
+func (s *heldReadServer) MatterRead(datatype.AttributeID) (any, bool) {
 	s.mu.Lock()
 	first := s.armed && !s.held
 	if first {
@@ -41,11 +42,13 @@ func (s *heldReadServer) MatterRead(uint32) (any, bool) {
 	return armed, true
 }
 
-func (*heldReadServer) MatterWrite(context.Context, uint32, any) error { return nil }
+func (*heldReadServer) MatterWrite(context.Context, datatype.AttributeID, any) error { return nil }
 
-func (*heldReadServer) MatterInvoke(context.Context, uint32, any) (any, error) { return nil, nil }
+func (*heldReadServer) MatterInvoke(context.Context, datatype.CommandID, any) (any, error) {
+	return nil, nil
+}
 
-func (*heldReadServer) MatterReportable() []uint32 { return []uint32{0} }
+func (*heldReadServer) MatterReportable() []datatype.AttributeID { return []datatype.AttributeID{0} }
 
 // TestPathValuesKeepTheLatestReading (review II, R2-P1-req2-10): two
 // notifications that overlap around a change false → true leave the

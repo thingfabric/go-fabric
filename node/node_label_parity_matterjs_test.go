@@ -84,7 +84,7 @@ func TestSetNodeLabelReportedPersistedParity(t *testing.T) {
 				if a.Path.Endpoint == 0 && a.Path.Cluster == bidef.ClusterID && a.Path.Attribute == bidef.AttrNodeLabel {
 					mu.Lock()
 					reported = append(reported, a.Value.El.String)
-					versions[a.Value.El.String] = a.DataVersion
+					versions[a.Value.El.String] = uint32(a.DataVersion)
 					mu.Unlock()
 				}
 			}

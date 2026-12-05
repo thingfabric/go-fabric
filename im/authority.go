@@ -3,12 +3,16 @@
 
 package im
 
-import "context"
+import (
+	"context"
+
+	"thingfabric.dev/go-fabric/datatype"
+)
 
 // AuthorityFunc answers whether the subject of a request holds privilege
 // at (endpoint, clusterID): [StatusSuccess] when it does, the denial status
 // otherwise.
-type AuthorityFunc func(endpoint uint16, clusterID uint32, privilege uint8) StatusCode
+type AuthorityFunc func(endpoint datatype.EndpointNumber, clusterID datatype.ClusterID, privilege uint8) StatusCode
 
 type authorityCtxKey struct{}
 
@@ -29,7 +33,7 @@ func WithAuthority(ctx context.Context, fn AuthorityFunc) context.Context {
 // Mirrors matter.js `session.authorityAt(AccessLevel, location)`
 // (packages/protocol/src/action/server/AccessControl.ts), which
 // GroupcastServer #requireAdmin evaluates.
-func AuthorityAt(ctx context.Context, endpoint uint16, clusterID uint32, privilege uint8) StatusCode {
+func AuthorityAt(ctx context.Context, endpoint datatype.EndpointNumber, clusterID datatype.ClusterID, privilege uint8) StatusCode {
 	fn, ok := ctx.Value(authorityCtxKey{}).(AuthorityFunc)
 	if !ok || fn == nil {
 		return StatusUnsupportedAccess

@@ -15,13 +15,14 @@ import (
 	pumpconfigurationandcontroldef "thingfabric.dev/go-fabric/cluster/spec/pumpconfigurationandcontrol"
 	scenesmanagementdef "thingfabric.dev/go-fabric/cluster/spec/scenesmanagement"
 	temperaturemeasurementdef "thingfabric.dev/go-fabric/cluster/spec/temperaturemeasurement"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
 
 // Pump device type identity: 0x0303, revision 4.
 const (
-	PumpID       schema.DeviceTypeID = 0x0303
-	PumpRevision uint16              = 4
+	PumpID       datatype.DeviceTypeID = 0x0303
+	PumpRevision uint16                = 4
 )
 
 // PumpType returns the Pump device type, matter.js's packages/node/src/devices/pump.ts;

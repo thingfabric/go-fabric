@@ -6,6 +6,7 @@ package bridge
 import (
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/transport/message"
@@ -22,7 +23,7 @@ func TestKeepSubscriptionsFalseTearsDownOnlyWithAFabric(t *testing.T) {
 	path := im.ConcreteAttributePath{HasEndpoint: true, Endpoint: 0, HasCluster: true, Cluster: 0x001D, HasAttribute: true, Attribute: 0}
 	for _, tc := range []struct {
 		name     string
-		fabric   uint8
+		fabric   datatype.FabricIndex
 		peer     uint64
 		tornDown bool
 	}{
@@ -34,14 +35,14 @@ func TestKeepSubscriptionsFalseTearsDownOnlyWithAFabric(t *testing.T) {
 			inBubble(t, func(t *testing.T) {
 				const sess uint16 = 12
 				b := newStartedBridge(t)
-				lookup := identityTestLookup{fabric: map[uint16]uint8{sess: tc.fabric}, subject: map[uint16]uint64{}}
+				lookup := identityTestLookup{fabric: map[uint16]uint8{sess: uint8(tc.fabric)}, subject: map[uint16]uint64{}}
 				if tc.peer != 0 {
 					lookup.subject[sess] = tc.peer
 				}
 				b.AttachSessionLookup(lookup)
 				mgr := subscription.NewManager(subscription.Config{}, nil)
 				b.AttachSubscriptionManager(mgr)
-				earlier, err := mgr.Subscribe(subscription.SubscribeArgs{FabricIndex: tc.fabric, PeerNodeID: tc.peer, SessionID: sess, MaxIntervalCeiling: 60, AttributePaths: []im.ConcreteAttributePath{path}})
+				earlier, err := mgr.Subscribe(subscription.SubscribeArgs{FabricIndex: tc.fabric, PeerNodeID: datatype.NodeID(tc.peer), SessionID: sess, MaxIntervalCeiling: 60, AttributePaths: []im.ConcreteAttributePath{path}})
 				if err != nil {
 					t.Fatal(err)
 				}

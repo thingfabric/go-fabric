@@ -23,6 +23,7 @@ import (
 
 	core "thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	endpointpkg "thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/memnet"
@@ -37,7 +38,7 @@ type aclStoreFake struct {
 	entries []store.ACLEntry
 }
 
-func (f *aclStoreFake) ListACL(_ context.Context, fabricIndex uint8) ([]store.ACLEntry, error) {
+func (f *aclStoreFake) ListACL(_ context.Context, fabricIndex datatype.FabricIndex) ([]store.ACLEntry, error) {
 	var out []store.ACLEntry
 	for _, e := range f.entries {
 		if e.FabricIndex == fabricIndex {
@@ -49,7 +50,7 @@ func (f *aclStoreFake) ListACL(_ context.Context, fabricIndex uint8) ([]store.AC
 
 // ReplaceACL satisfies core.ACLStoreFacade; readAuthorizedResults only
 // ever reads, so this is never invoked by the tests below.
-func (f *aclStoreFake) ReplaceACL(_ context.Context, _ uint8, _ []store.ACLEntry) error {
+func (f *aclStoreFake) ReplaceACL(_ context.Context, _ datatype.FabricIndex, _ []store.ACLEntry) error {
 	return nil
 }
 
@@ -236,8 +237,8 @@ type grantingDispatcher struct {
 	asked []uint8
 }
 
-func (d *grantingDispatcher) CheckACL(_ context.Context, fabricIndex uint8, _ uint64, _ []uint32, _ uint16, _ uint32, _ uint8) im.StatusCode {
-	d.asked = append(d.asked, fabricIndex)
+func (d *grantingDispatcher) CheckACL(_ context.Context, fabricIndex datatype.FabricIndex, _ datatype.NodeID, _ []uint32, _ datatype.EndpointNumber, _ datatype.ClusterID, _ uint8) im.StatusCode {
+	d.asked = append(d.asked, uint8(fabricIndex))
 	return im.StatusSuccess
 }
 
@@ -255,7 +256,7 @@ func TestReadAuthorizedResults_UnresolvableFabricIsNoAccessingFabric(t *testing.
 	t.Parallel()
 	path := accessControlACLPath()
 	for _, tc := range []struct {
-		fabricIndex uint8
+		fabricIndex datatype.FabricIndex
 		want        int
 		wantAsked   bool
 	}{

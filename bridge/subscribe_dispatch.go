@@ -11,6 +11,7 @@ import (
 	"net"
 	"slices"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/transport/message"
@@ -553,7 +554,7 @@ func (b *Bridge) teardownForSubscribe(src net.Addr, requestHdr *message.Header, 
 		b.logger.Info("matter.rx.im.subscribe.peer_teardown",
 			slog.String("src", srcString(src)),
 			slog.Int("fabric_index", int(fabricIndex)),
-			slog.Uint64("node_id", peerNodeID),
+			slog.Uint64("node_id", uint64(peerNodeID)),
 			slog.Int("cleared", cleared))
 	}
 }
@@ -565,7 +566,7 @@ func (b *Bridge) teardownForSubscribe(src net.Addr, requestHdr *message.Header, 
 // context carries localNodeID): a change notification names no node, so
 // a kept path naming node 0 would match every change (review II,
 // R2-P2-dr-req-06). Returns paths when none names a node.
-func pathsForThisNode(paths []im.ConcreteAttributePath, localNodeID uint64) []im.ConcreteAttributePath {
+func pathsForThisNode(paths []im.ConcreteAttributePath, localNodeID datatype.NodeID) []im.ConcreteAttributePath {
 	if !slices.ContainsFunc(paths, func(p im.ConcreteAttributePath) bool { return p.HasNode }) {
 		return paths
 	}
@@ -584,8 +585,8 @@ func pathsForThisNode(paths []im.ConcreteAttributePath, localNodeID uint64) []im
 
 // latestEventNumber is the highest number of the events reports carries
 // with their data; false when it carries none.
-func latestEventNumber(reports []im.EventReport) (uint64, bool) {
-	var latest uint64
+func latestEventNumber(reports []im.EventReport) (datatype.EventNumber, bool) {
+	var latest datatype.EventNumber
 	found := false
 	for _, r := range reports {
 		if !r.IsStatus && (!found || r.Number > latest) {
@@ -604,9 +605,9 @@ func latestEventNumber(reports []im.EventReport) (uint64, bool) {
 // takes the session's identity, never the header: InteractionServer.ts:647,
 // :651 (PeerAddress.is(sess.peerAddress, session.peerAddress)) and :723 at
 // db021da0. Review II, R2-P1-req2-02.
-func subscriptionPeerNodeID(requestHdr *message.Header, subjectNodeID uint64) uint64 {
+func subscriptionPeerNodeID(requestHdr *message.Header, subjectNodeID datatype.NodeID) datatype.NodeID {
 	if requestHdr.SessionID == 0 && requestHdr.HasSourceNodeID {
-		return requestHdr.SourceNodeID
+		return datatype.NodeID(requestHdr.SourceNodeID)
 	}
 	return subjectNodeID
 }

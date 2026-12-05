@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/core"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -22,7 +23,7 @@ const bindingTableSize = 4 * 16
 func groupTargets(first, n int) []core.TargetStruct {
 	out := make([]core.TargetStruct, 0, n)
 	for i := range n {
-		out = append(out, core.TargetStruct{Group: uint16(first + i)}) //nolint:gosec // the test's groups stay far below 65536
+		out = append(out, core.TargetStruct{Group: datatype.GroupID(first + i)}) //nolint:gosec // the test's groups stay far below 65536
 	}
 	return out
 }
@@ -55,7 +56,7 @@ func TestBinding_ListIsBounded(t *testing.T) {
 	t.Parallel()
 	b := sourcedBinding()
 	fabric := func(idx uint8) context.Context {
-		return im.WithFabricFilter(context.Background(), true, idx)
+		return im.WithFabricFilter(context.Background(), true, datatype.FabricIndex(idx))
 	}
 	for f := uint8(1); f <= 4; f++ {
 		if err := b.MatterWrite(fabric(f), 0x0000, groupTargets(1, bindingFabricShare)); err != nil {
@@ -86,7 +87,7 @@ func TestBinding_AFabricIsHeldToItsShare(t *testing.T) {
 	t.Parallel()
 	b := sourcedBinding()
 	fabric := func(idx uint8) context.Context {
-		return im.WithFabricFilter(context.Background(), true, idx)
+		return im.WithFabricFilter(context.Background(), true, datatype.FabricIndex(idx))
 	}
 	if st := bindingWriteStatus(b.MatterWrite(fabric(1), 0x0000, groupTargets(1, bindingTableSize))); st != im.StatusResourceExhausted {
 		t.Fatalf("fabric 1 writes the whole table: status %v, want RESOURCE_EXHAUSTED", st)

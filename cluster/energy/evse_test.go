@@ -14,6 +14,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/energy"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	evse "thingfabric.dev/go-fabric/cluster/spec/energyevse"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -188,7 +189,7 @@ func TestEvseChargingSession(t *testing.T) {
 		if id := srv.SessionID(); id == nil || *id != 1 {
 			t.Errorf("step 15: SessionID %v, want 1", id)
 		}
-		if got := ev.ids(); !slices.Equal(got, []uint32{evse.EventEvConnected, evse.EventEnergyTransferStarted}) {
+		if got := ev.ids(); !slices.Equal(got, []datatype.EventID{evse.EventEvConnected, evse.EventEnergyTransferStarted}) {
 			t.Errorf("step 15: events %v", got)
 		}
 		if err := demInvoke(srv, evse.CmdDisable, evse.DisableRequest{}); err != nil {

@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/clock/clocktest"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/secure/spake2"
 	"thingfabric.dev/go-fabric/transport/message"
@@ -173,7 +174,7 @@ func TestTwentyAbandonedPaseClaimsLockPASEOut(t *testing.T) {
 			if i == paseMaxErrors && r.b.paseLockedOut() {
 				t.Fatalf("PASE locked out after %d abandoned claims, before the %dth", i-1, paseMaxErrors)
 			}
-			p := newPipelinePeer(t, r.b, r.net, uint64(0x7000+i))
+			p := newPipelinePeer(t, r.b, r.net, datatype.NodeID(0x7000+i))
 			if err := p.send(mrp.SCOpcodePBKDFParamRequest, uint16(0x0300+i), freshPBKDFParamRequest(t), nil); err != nil {
 				t.Fatal(err)
 			}
@@ -218,7 +219,7 @@ func TestFailureReportOfAnotherInitiatorKeepsTheHold(t *testing.T) {
 		if !held {
 			t.Fatal("a step of another initiator's handshake released the hold")
 		}
-		hdr.SourceNodeID = key.InitiatorNodeID
+		hdr.SourceNodeID = uint64(key.InitiatorNodeID)
 		_ = b.dispatchSecureChannel(route, hdr, proto, failure)
 		b.routeBindMu.Lock()
 		_, held = r.handshakes[key.ExchangeID]

@@ -32,6 +32,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/controller/attestation"
+	"thingfabric.dev/go-fabric/datatype"
 	secattestation "thingfabric.dev/go-fabric/secure/attestation"
 )
 
@@ -93,7 +94,7 @@ func davFixtureWithKey(t *testing.T) (fixture, *ecdsa.PrivateKey) {
 		ctx: attestation.Context{Challenge: challenge, Store: attestation.TestStore()},
 		data: attestation.Data{
 			DAC: dac, PAI: pai, Elements: el, Signature: sign(t, key, el, challenge), Nonce: nonce,
-			VendorID: new(uint16(0xFFF1)), ProductID: new(uint16(0x8000)),
+			VendorID: new(datatype.VendorID(0xFFF1)), ProductID: new(uint16(0x8000)),
 		},
 	}, key
 }
@@ -403,7 +404,7 @@ func TestDeviceAttestationValidatorCDFields(t *testing.T) {
 	t.Run("reports CertificationDeclarationFieldMismatch when CD vendorId does not match BasicInformation", func(t *testing.T) {
 		t.Parallel()
 		f := davFixture(t)
-		f.data.VendorID = new(uint16(0xFFF2)) // :597 at b25ed960
+		f.data.VendorID = new(datatype.VendorID(0xFFF2)) // :597 at b25ed960
 		davOnlyFieldMismatch(t, davPass(t, f).Findings, `(?i)CD vendor_id.*does not match BasicInformation VendorID 0xfff2`)
 	})
 	t.Run("reports CertificationDeclarationFieldMismatch when productId not in CD product_id_array", func(t *testing.T) {
@@ -418,7 +419,7 @@ func TestDeviceAttestationValidatorCDFields(t *testing.T) {
 		cd := defaultCD()
 		cd.vid = 0xFFF2 // :615-616
 		f = davWithCD(t, f, key, buildCD(t, cd))
-		f.data.VendorID = new(uint16(0xFFF2))
+		f.data.VendorID = new(datatype.VendorID(0xFFF2))
 		davReject(t, f, attestation.CertificationDeclarationFieldMismatch, `DAC vendorId.*does not match CD vendor_id`)
 	})
 	t.Run("reports CertificationDeclarationFieldMismatch when the device did not report VendorID", func(t *testing.T) {

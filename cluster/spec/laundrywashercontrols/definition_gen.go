@@ -13,21 +13,24 @@
 // bridge decodes the cluster's request payloads.
 package laundrywashercontrols
 
-import "thingfabric.dev/go-fabric/cluster/spec"
+import (
+	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/datatype"
+)
 
 // Cluster identity.
 const (
-	ClusterID uint32 = 0x0053
-	Name             = "LaundryWasherControls"
-	Revision  uint16 = 2
+	ClusterID datatype.ClusterID = 0x0053
+	Name                         = "LaundryWasherControls"
+	Revision  uint16             = 2
 )
 
 // Attribute ids.
 const (
-	AttrSpinSpeeds       uint32 = 0x0000 // list[string], SPIN, R V
-	AttrSpinSpeedCurrent uint32 = 0x0001 // uint8, SPIN, RW VO, X
-	AttrNumberOfRinses   uint32 = 0x0002 // NumberOfRinsesEnum, RINSE, RW VO
-	AttrSupportedRinses  uint32 = 0x0003 // list[NumberOfRinsesEnum], RINSE, R V
+	AttrSpinSpeeds       datatype.AttributeID = 0x0000 // list[string], SPIN, R V
+	AttrSpinSpeedCurrent datatype.AttributeID = 0x0001 // uint8, SPIN, RW VO, X
+	AttrNumberOfRinses   datatype.AttributeID = 0x0002 // NumberOfRinsesEnum, RINSE, RW VO
+	AttrSupportedRinses  datatype.AttributeID = 0x0003 // list[NumberOfRinsesEnum], RINSE, R V
 )
 
 // Feature is a LaundryWasherControls FeatureMap bit.

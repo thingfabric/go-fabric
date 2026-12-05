@@ -52,6 +52,7 @@ import (
 	tma "thingfabric.dev/go-fabric/cluster/spec/temperaturealarm"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/changetx"
 	"thingfabric.dev/go-fabric/internal/specseam"
@@ -119,7 +120,7 @@ type Config struct {
 	// Thresholds holds the TemperatureAlarm threshold attributes (in
 	// 0.01 °C) the feature selection serves, by attribute id; every served
 	// one is required. Other derivations leave it nil.
-	Thresholds map[uint32]int16
+	Thresholds map[datatype.AttributeID]int16
 }
 
 // Configuration and setter errors.
@@ -199,7 +200,7 @@ const adjustable = uint32(tma.FeatureOverCriticalAdjustable | tma.FeatureOverMaj
 	tma.FeatureUnderMajorAdjustable | tma.FeatureUnderCriticalAdjustable)
 
 // thresholdAttrs are the TemperatureAlarm threshold attributes.
-var thresholdAttrs = []uint32{
+var thresholdAttrs = []datatype.AttributeID{
 	tma.AttrCriticalOverTemperatureThreshold, tma.AttrMajorOverTemperatureThreshold,
 	tma.AttrMinorOverTemperatureThreshold, tma.AttrMinorUnderTemperatureThreshold,
 	tma.AttrMajorUnderTemperatureThreshold, tma.AttrCriticalUnderTemperatureThreshold,
@@ -234,7 +235,7 @@ type Server struct {
 	op sync.Mutex
 	// mu guards endpoint.
 	mu       sync.Mutex
-	endpoint uint16
+	endpoint datatype.EndpointNumber
 }
 
 // Compile-time assertions.
@@ -271,9 +272,9 @@ func NewTemperatureAlarm(cfg Config) (*Server, error) {
 func newServer(v variant, cfg Config) (*Server, error) {
 	opts := specserver.Selection{Features: cfg.Features}
 	if cfg.ModifyEnabledAlarms {
-		opts.Commands = []uint32{CmdModifyEnabledAlarms}
+		opts.Commands = []datatype.CommandID{CmdModifyEnabledAlarms}
 	}
-	initial := map[uint32]any{
+	initial := map[datatype.AttributeID]any{
 		AttrSupported: cfg.Supported,
 		AttrMask:      uint32(0),
 		AttrState:     uint32(0),
@@ -298,7 +299,7 @@ func newServer(v variant, cfg Config) (*Server, error) {
 		initial[AttrLatch] = cfg.Latch
 	}
 	s := &Server{v: v, supported: cfg.Supported, latch: cfg.Latch, delegate: cfg.Delegate, cmd: make(chan struct{}, 1)}
-	handlers := map[uint32]specserver.CommandHandler{
+	handlers := map[datatype.CommandID]specserver.CommandHandler{
 		CmdReset:               s.handleReset,
 		CmdModifyEnabledAlarms: s.handleModifyEnabledAlarms,
 	}
@@ -324,7 +325,7 @@ func newServer(v variant, cfg Config) (*Server, error) {
 }
 
 // MatterDataVersion implements [contract.ClusterDataVersion].
-func (s *Server) MatterDataVersion() uint32 { return s.srv.MatterDataVersion() }
+func (s *Server) MatterDataVersion() datatype.DataVersion { return s.srv.MatterDataVersion() }
 
 // OnAttributeChange implements [contract.AttributeChangeNotifier].
 func (s *Server) OnAttributeChange(cb func(change contract.Change)) (unsubscribe func()) {
@@ -332,23 +333,23 @@ func (s *Server) OnAttributeChange(cb func(change contract.Change)) (unsubscribe
 }
 
 // MatterRead resolves an attribute.
-func (s *Server) MatterRead(attrID uint32) (any, bool) { return s.srv.MatterRead(attrID) }
+func (s *Server) MatterRead(attrID datatype.AttributeID) (any, bool) { return s.srv.MatterRead(attrID) }
 
 // MatterWrite answers every write: every attribute is read-only.
-func (s *Server) MatterWrite(ctx context.Context, attrID uint32, value any) error {
+func (s *Server) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) error {
 	return s.srv.MatterWrite(ctx, attrID, value)
 }
 
 // MatterWriteChanged implements [contract.ChangeReportingWriter]: the
 // generated server's write and its verdict.
-func (s *Server) MatterWriteChanged(ctx context.Context, attrID uint32, value any) (bool, error) {
+func (s *Server) MatterWriteChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
 	return s.srv.MatterWriteChanged(ctx, attrID, value)
 }
 
 // MatterInvoke dispatches an accepted command — to the host's handler
 // when one is registered ([specserver.SelfHeld.Handle]); the generated server
 // answers any other with UNSUPPORTED_COMMAND.
-func (s *Server) MatterInvoke(ctx context.Context, cmdID uint32, fields any) (any, error) {
+func (s *Server) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, fields any) (any, error) {
 	return specserver.InvokeHeld(ctx, &s.SelfHeld, cmdID, fields)
 }
 
@@ -359,7 +360,7 @@ func (s *Server) SetMatterEventEmitter(emitter contract.EventEmitter) {
 
 // SetEndpoint stamps the endpoint Notify is addressed to; the bridge calls
 // it when it attaches the emitter.
-func (s *Server) SetEndpoint(endpoint uint16) {
+func (s *Server) SetEndpoint(endpoint datatype.EndpointNumber) {
 	s.mu.Lock()
 	s.endpoint = endpoint
 	s.mu.Unlock()
@@ -378,7 +379,7 @@ func (s *Server) Mask() uint32 { return s.bitmap(AttrMask) }
 // State returns the current State.
 func (s *Server) State() uint32 { return s.bitmap(AttrState) }
 
-func (s *Server) bitmap(attrID uint32) uint32 {
+func (s *Server) bitmap(attrID datatype.AttributeID) uint32 {
 	v, _ := s.srv.Value(attrID)
 	n, _ := v.(uint32)
 	return n
@@ -403,7 +404,7 @@ func (s *Server) setMask(tx *changetx.Tx, origin contract.Origin, mask uint32) e
 		// looks at State (AlarmBaseCluster.cpp:37).
 		return nil
 	}
-	if err := specseam.SetAttributesIn(s.srv, tx, origin, map[uint32]any{AttrMask: mask}); err != nil {
+	if err := specseam.SetAttributesIn(s.srv, tx, origin, map[datatype.AttributeID]any{AttrMask: mask}); err != nil {
 		return fmt.Errorf("alarmbase: %w", err)
 	}
 	if state := s.State(); state&^mask != 0 {
@@ -455,7 +456,7 @@ func (s *Server) setState(tx *changetx.Tx, origin contract.Origin, state uint32,
 		// (AlarmBaseCluster.cpp:73).
 		return nil
 	}
-	if err := specseam.SetAttributesIn(s.srv, tx, origin, map[uint32]any{AttrState: state}); err != nil {
+	if err := specseam.SetAttributesIn(s.srv, tx, origin, map[datatype.AttributeID]any{AttrState: state}); err != nil {
 		return fmt.Errorf("alarmbase: %w", err)
 	}
 	// Notify: became active, became inactive, the new State, the Mask
@@ -526,8 +527,8 @@ func (s *Server) command(ctx context.Context, what string, fn func() error) erro
 
 // Thresholds returns the served TemperatureAlarm thresholds by attribute
 // id; empty for the other derivations.
-func (s *Server) Thresholds() map[uint32]int16 {
-	out := map[uint32]int16{}
+func (s *Server) Thresholds() map[datatype.AttributeID]int16 {
+	out := map[datatype.AttributeID]int16{}
 	for _, id := range thresholdAttrs {
 		if v, ok := s.srv.Value(id); ok {
 			if t, isT := v.(int16); isT {
@@ -541,14 +542,14 @@ func (s *Server) Thresholds() map[uint32]int16 {
 // SetThresholds records TemperatureAlarm thresholds the device changed, by
 // attribute id. Every one must be a served threshold and is checked as
 // the definition checks it; nothing is stored when one is refused.
-func (s *Server) SetThresholds(thresholds map[uint32]int16) error {
+func (s *Server) SetThresholds(thresholds map[datatype.AttributeID]int16) error {
 	return s.setThresholds(nil, thresholds)
 }
 
 // setThresholds is [Server.SetThresholds] as a part of the host set tx
 // collects (internal/changetx); nil outside one.
-func (s *Server) setThresholds(tx *changetx.Tx, thresholds map[uint32]int16) error {
-	values := make(map[uint32]any, len(thresholds))
+func (s *Server) setThresholds(tx *changetx.Tx, thresholds map[datatype.AttributeID]int16) error {
+	values := make(map[datatype.AttributeID]any, len(thresholds))
 	for id, t := range thresholds {
 		if !slices.Contains(thresholdAttrs, id) || !s.Serves(id) {
 			return fmt.Errorf("%w: attribute 0x%04X is not a served threshold", ErrThresholds, id)

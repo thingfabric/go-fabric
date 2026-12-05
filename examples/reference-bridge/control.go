@@ -15,6 +15,7 @@ import (
 	"time"
 
 	smokedef "thingfabric.dev/go-fabric/cluster/spec/smokecoalarm"
+	"thingfabric.dev/go-fabric/datatype"
 
 	opdef "thingfabric.dev/go-fabric/cluster/spec/operationalstate"
 	ovendef "thingfabric.dev/go-fabric/cluster/spec/ovencavityoperationalstate"
@@ -46,18 +47,18 @@ import (
 
 // pipeCommand is one decoded app-pipe line. Field names follow CHIP's JSON.
 type pipeCommand struct {
-	Name       string  `json:"Name"`
-	EndpointID uint16  `json:"EndpointId"`
-	NewState   *bool   `json:"NewState"`
-	Occupancy  *uint8  `json:"Occupancy"`
-	Device     string  `json:"Device"`
-	Operation  string  `json:"Operation"`
-	Param      *uint8  `json:"Param"`
-	Error      string  `json:"Error"`
-	Value      float64 `json:"Value"`
-	Event      string  `json:"Event"`
-	Jammed     bool    `json:"Jammed"`
-	NumPresses *uint8  `json:"MultiPressNumPresses"`
+	Name       string                  `json:"Name"`
+	EndpointID datatype.EndpointNumber `json:"EndpointId"`
+	NewState   *bool                   `json:"NewState"`
+	Occupancy  *uint8                  `json:"Occupancy"`
+	Device     string                  `json:"Device"`
+	Operation  string                  `json:"Operation"`
+	Param      *uint8                  `json:"Param"`
+	Error      string                  `json:"Error"`
+	Value      float64                 `json:"Value"`
+	Event      string                  `json:"Event"`
+	Jammed     bool                    `json:"Jammed"`
+	NumPresses *uint8                  `json:"MultiPressNumPresses"`
 	// ButtonID and the four times are the switch simulation's
 	// (SimulateLongPress, SimulateMultiPress; matter.js
 	// packages/testing/src/device/backchannel.ts:33-60).
@@ -339,7 +340,7 @@ func (f *fleet) applyPipeCommand(cmd pipeCommand) error {
 		f.lock.reportJam(cmd.Jammed)
 		return nil
 	case "PumpEvent":
-		ev, ok := map[string]uint32{"DryRunning": pumpdef.EventDryRunning, "PumpBlocked": pumpdef.EventPumpBlocked}[cmd.Event]
+		ev, ok := map[string]datatype.EventID{"DryRunning": pumpdef.EventDryRunning, "PumpBlocked": pumpdef.EventPumpBlocked}[cmd.Event]
 		if !ok {
 			return fmt.Errorf("PumpEvent %q is not DryRunning or PumpBlocked", cmd.Event)
 		}

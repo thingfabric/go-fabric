@@ -17,6 +17,7 @@ import (
 	inputdef "thingfabric.dev/go-fabric/cluster/spec/mediainput"
 	mpdef "thingfabric.dev/go-fabric/cluster/spec/mediaplayback"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // mediaPort is one host port for every media server the three device
@@ -174,7 +175,7 @@ func TestMediaDeviceTypesMountTheMediaServers(t *testing.T) {
 		apps := built(media.NewAppLauncher(media.AppLauncherConfig{Port: p}))
 		basic := built(media.NewAppBasic(media.AppBasicConfig{Initial: media.AppBasicState{
 			ApplicationName: "Example", Application: &basicdef.ApplicationStruct{CatalogVendorId: 123, ApplicationId: "exampleid"},
-			ApplicationVersion: "1.0", AllowedVendorList: []uint16{},
+			ApplicationVersion: "1.0", AllowedVendorList: []datatype.VendorID{},
 		}}))
 		opts := testOptions("app")
 		opts.Conditions = []string{"ObserverClient"}

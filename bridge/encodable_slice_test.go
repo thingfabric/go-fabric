@@ -9,6 +9,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	descdef "thingfabric.dev/go-fabric/cluster/spec/descriptor"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -33,8 +34,8 @@ func TestEncodableSliceWritesAnArray(t *testing.T) {
 	t.Parallel()
 	label := spec.Nullable[string]{Value: "Left"}
 	tags := []descdef.Semtag{
-		{MfgCode: spec.Nullable[uint16]{Null: true}, NamespaceId: 8, Tag: 2},
-		{MfgCode: spec.Nullable[uint16]{Value: 0xFFF1}, NamespaceId: 7, Tag: 1, Label: &label},
+		{MfgCode: spec.Nullable[datatype.VendorID]{Null: true}, NamespaceId: 8, Tag: 2},
+		{MfgCode: spec.Nullable[datatype.VendorID]{Value: 0xFFF1}, NamespaceId: 7, Tag: 1, Label: &label},
 	}
 	got := writeValue(t, tags)
 	want := writeValue(t, spec.List[descdef.Semtag](tags))

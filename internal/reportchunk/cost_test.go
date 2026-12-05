@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/reportchunk"
 	"thingfabric.dev/go-fabric/tlv"
@@ -40,7 +41,7 @@ func smallReports(n int) []im.AttributeReport {
 	reps := make([]im.AttributeReport, n)
 	for i := range reps {
 		reps[i] = im.AttributeReport{
-			Path:  im.ConcreteAttributePath{Endpoint: uint16(i / 100), Cluster: 6, Attribute: uint32(i % 100), HasEndpoint: true, HasCluster: true, HasAttribute: true},
+			Path:  im.ConcreteAttributePath{Endpoint: datatype.EndpointNumber(i / 100), Cluster: 6, Attribute: datatype.AttributeID(i % 100), HasEndpoint: true, HasCluster: true, HasAttribute: true},
 			Value: im.AttributeValue{Value: uint64(i)},
 		}
 	}
@@ -51,8 +52,8 @@ func smallEvents(n int) []im.EventReport {
 	evs := make([]im.EventReport, n)
 	for i := range evs {
 		evs[i] = im.EventReport{
-			Path:   im.ConcreteEventPath{Endpoint: 1, Cluster: 0x3B, Event: uint32(i % 3), HasEndpoint: true, HasCluster: true, HasEvent: true},
-			Number: uint64(1000 + i), Priority: im.EventPriorityInfo, Timestamp: 1_700_000_000_000 + uint64(i)*1000,
+			Path:   im.ConcreteEventPath{Endpoint: 1, Cluster: 0x3B, Event: datatype.EventID(i % 3), HasEndpoint: true, HasCluster: true, HasEvent: true},
+			Number: datatype.EventNumber(1000 + i), Priority: im.EventPriorityInfo, Timestamp: 1_700_000_000_000 + uint64(i)*1000,
 			Data: im.AttributeValue{Value: uint64(i)},
 		}
 	}

@@ -9,6 +9,7 @@ import (
 	"slices"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/datatype"
 
 	"thingfabric.dev/go-fabric/contract"
 )
@@ -32,11 +33,11 @@ type Selection struct {
 	Features uint32
 	// Attributes lists the optional attributes the server serves; the
 	// mandatory ones (for the feature selection) are served regardless.
-	Attributes []uint32
+	Attributes []datatype.AttributeID
 	// Commands lists the optional request commands the server accepts.
-	Commands []uint32
+	Commands []datatype.CommandID
 	// Events lists the optional events the server emits.
-	Events []uint32
+	Events []datatype.EventID
 }
 
 // Elements is a definition bound to a feature selection and the optional
@@ -46,11 +47,11 @@ type Selection struct {
 type Elements struct {
 	def       *spec.Cluster
 	features  uint32
-	attrs     []uint32
-	accepted  []uint32
-	required  []uint32
-	generated []uint32
-	events    []uint32
+	attrs     []datatype.AttributeID
+	accepted  []datatype.CommandID
+	required  []datatype.CommandID
+	generated []datatype.CommandID
+	events    []datatype.EventID
 }
 
 // NewElements binds def to a feature selection and the optional elements the
@@ -133,9 +134,10 @@ func NewElements(def *spec.Cluster, opts Selection) (*Elements, error) {
 		}
 	}
 
-	for _, l := range [][]uint32{inst.attrs, inst.accepted, inst.generated, inst.events} {
-		slices.Sort(l)
-	}
+	slices.Sort(inst.attrs)
+	slices.Sort(inst.accepted)
+	slices.Sort(inst.generated)
+	slices.Sort(inst.events)
 	return inst, nil
 }
 
@@ -158,7 +160,7 @@ func resolve(cluster, kind, name string, c spec.Conformance, ctx spec.FeatureCon
 func (i *Elements) Definition() *spec.Cluster { return i.def }
 
 // MatterClusterID implements the cluster id half of [contract.ClusterServer].
-func (i *Elements) MatterClusterID() uint32 { return i.def.ID }
+func (i *Elements) MatterClusterID() datatype.ClusterID { return i.def.ID }
 
 // FeatureMap returns the FeatureMap.
 func (i *Elements) FeatureMap() uint32 { return i.features }
@@ -179,15 +181,17 @@ func (i *Elements) Context() spec.FeatureContext { return spec.Context(i.def, i.
 
 // MatterAttributes implements [contract.ClusterAttributeLister]: the
 // served attributes in id order, globals excluded.
-func (i *Elements) MatterAttributes() []uint32 { return append([]uint32{}, i.attrs...) }
+func (i *Elements) MatterAttributes() []datatype.AttributeID {
+	return append([]datatype.AttributeID{}, i.attrs...)
+}
 
 // Serves reports whether attrID is served.
-func (i *Elements) Serves(attrID uint32) bool { return slices.Contains(i.attrs, attrID) }
+func (i *Elements) Serves(attrID datatype.AttributeID) bool { return slices.Contains(i.attrs, attrID) }
 
 // MatterReportable lists the served attributes that change: every one but
 // those of quality "F" (fixed).
-func (i *Elements) MatterReportable() []uint32 {
-	out := make([]uint32, 0, len(i.attrs))
+func (i *Elements) MatterReportable() []datatype.AttributeID {
+	out := make([]datatype.AttributeID, 0, len(i.attrs))
 	for _, id := range i.attrs {
 		if !i.def.Attribute(id).Quality.Fixed {
 			out = append(out, id)
@@ -197,25 +201,31 @@ func (i *Elements) MatterReportable() []uint32 {
 }
 
 // MatterAcceptedCommands implements [contract.ClusterCommandLister].
-func (i *Elements) MatterAcceptedCommands() []uint32 { return append([]uint32{}, i.accepted...) }
+func (i *Elements) MatterAcceptedCommands() []datatype.CommandID {
+	return append([]datatype.CommandID{}, i.accepted...)
+}
 
 // MatterGeneratedCommands implements [contract.ClusterCommandLister]: the
 // responses of the accepted commands.
-func (i *Elements) MatterGeneratedCommands() []uint32 { return append([]uint32{}, i.generated...) }
+func (i *Elements) MatterGeneratedCommands() []datatype.CommandID {
+	return append([]datatype.CommandID{}, i.generated...)
+}
 
 // Accepts reports whether cmdID is an accepted request.
-func (i *Elements) Accepts(cmdID uint32) bool { return slices.Contains(i.accepted, cmdID) }
+func (i *Elements) Accepts(cmdID datatype.CommandID) bool { return slices.Contains(i.accepted, cmdID) }
 
 // MatterEvents implements [contract.ClusterEventLister].
-func (i *Elements) MatterEvents() []uint32 { return append([]uint32{}, i.events...) }
+func (i *Elements) MatterEvents() []datatype.EventID {
+	return append([]datatype.EventID{}, i.events...)
+}
 
 // Emits reports whether eventID is in EventList.
-func (i *Elements) Emits(eventID uint32) bool { return slices.Contains(i.events, eventID) }
+func (i *Elements) Emits(eventID datatype.EventID) bool { return slices.Contains(i.events, eventID) }
 
 // ReadGlobal answers FeatureMap (uint32) and ClusterRevision (uint16); it
 // reports false for any other attribute. The dispatcher synthesises the
 // four list globals from the lister methods.
-func (i *Elements) ReadGlobal(attrID uint32) (any, bool) {
+func (i *Elements) ReadGlobal(attrID datatype.AttributeID) (any, bool) {
 	switch attrID {
 	case spec.AttrFeatureMap:
 		return i.features, true
@@ -226,7 +236,7 @@ func (i *Elements) ReadGlobal(attrID uint32) (any, bool) {
 }
 
 // MinReadPrivilege implements [contract.ClusterAttributeReadPrivilege].
-func (i *Elements) MinReadPrivilege(attrID uint32) uint8 {
+func (i *Elements) MinReadPrivilege(attrID datatype.AttributeID) uint8 {
 	if a := i.def.Attribute(attrID); a != nil {
 		return uint8(a.Access.ReadPrivilege())
 	}
@@ -234,7 +244,7 @@ func (i *Elements) MinReadPrivilege(attrID uint32) uint8 {
 }
 
 // MinWritePrivilege implements [contract.ClusterAttributeWritePrivilege].
-func (i *Elements) MinWritePrivilege(attrID uint32) uint8 {
+func (i *Elements) MinWritePrivilege(attrID datatype.AttributeID) uint8 {
 	if a := i.def.Attribute(attrID); a != nil {
 		return uint8(a.Access.WritePrivilege())
 	}
@@ -242,7 +252,7 @@ func (i *Elements) MinWritePrivilege(attrID uint32) uint8 {
 }
 
 // MinInvokePrivilege implements [contract.ClusterCommandInvokePrivilege].
-func (i *Elements) MinInvokePrivilege(cmdID uint32) uint8 {
+func (i *Elements) MinInvokePrivilege(cmdID datatype.CommandID) uint8 {
 	if c := i.def.Command(cmdID, spec.Request); c != nil {
 		return uint8(c.Access.WritePrivilege())
 	}
@@ -251,7 +261,7 @@ func (i *Elements) MinInvokePrivilege(cmdID uint32) uint8 {
 
 // IsTimed reports whether the request command cmdID needs a timed
 // interaction (access "T").
-func (i *Elements) IsTimed(cmdID uint32) bool {
+func (i *Elements) IsTimed(cmdID datatype.CommandID) bool {
 	c := i.def.Command(cmdID, spec.Request)
 	return c != nil && c.Access.Timed
 }
@@ -262,11 +272,11 @@ func (i *Elements) IsTimed(cmdID uint32) bool {
 // the IM's timed gate from the generated definition, as matter.js reads
 // `limits.timed` from the command's model
 // (packages/protocol/src/action/server/CommandInvokeResponse.ts:292-295).
-func (i *Elements) IsTimedCommand(cmdID uint32) bool { return i.IsTimed(cmdID) }
+func (i *Elements) IsTimedCommand(cmdID datatype.CommandID) bool { return i.IsTimed(cmdID) }
 
 // EventPriority returns the priority matter.js declares for eventID; Info
 // for an event the cluster does not define.
-func (i *Elements) EventPriority(eventID uint32) contract.EventPriority {
+func (i *Elements) EventPriority(eventID datatype.EventID) contract.EventPriority {
 	if e := i.def.Event(eventID); e != nil {
 		return contract.EventPriority(e.Priority)
 	}

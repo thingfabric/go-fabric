@@ -38,6 +38,7 @@ import (
 	"strings"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -149,11 +150,11 @@ type writeStatusEntry struct {
 
 // attributePathJSON mirrors the matter.js AttributePathIB JSON shape.
 type attributePathJSON struct {
-	EndpointID  *uint16 `json:"endpointId"`
-	ClusterID   *uint32 `json:"clusterId"`
-	AttributeID *uint32 `json:"attributeId"`
-	NodeID      *uint64 `json:"nodeId"`
-	ListIndex   *uint16 `json:"listIndex"`
+	EndpointID  *datatype.EndpointNumber `json:"endpointId"`
+	ClusterID   *datatype.ClusterID      `json:"clusterId"`
+	AttributeID *datatype.AttributeID    `json:"attributeId"`
+	NodeID      *datatype.NodeID         `json:"nodeId"`
+	ListIndex   *uint16                  `json:"listIndex"`
 }
 
 // statusJSON mirrors the StatusIB JSON shape from matter.js.

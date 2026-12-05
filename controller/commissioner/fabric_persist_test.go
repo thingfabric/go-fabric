@@ -17,6 +17,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	basicinfo "thingfabric.dev/go-fabric/cluster/spec/basicinformation"
 	"thingfabric.dev/go-fabric/controller/ca"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/store"
 )
 
@@ -109,7 +110,7 @@ func TestFabricPersistsAcrossRestart(t *testing.T) {
 		conn := newFakeMDNS()
 		c, closeStack := newControllerWith(t, discovery.NewNames(conn, discard()), "127.0.0.1:0", authority,
 			FabricConfig{FabricID: testFabricID, RootNodeID: controllerNodeID, VendorID: 0xFFF1, Label: fabricLabel, Store: cs})
-		c.announceNode(t, conn, addr.Port, commissionedNode)
+		c.announceNode(t, conn, addr.Port, datatype.NodeID(commissionedNode))
 		return c, func() { closeStack(); _ = db.Close() }
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
@@ -117,7 +118,7 @@ func TestFabricPersistsAcrossRestart(t *testing.T) {
 
 	c, closeFirst := open()
 	dev := c.find(t)
-	res, err := c.com.Commission(ctx, Options{Fabric: c.fabric, Passcode: nodePasscode, NodeID: commissionedNode, Addresses: udpAddrs(dev), DiscoveryData: &dev})
+	res, err := c.com.Commission(ctx, Options{Fabric: c.fabric, Passcode: nodePasscode, NodeID: datatype.NodeID(commissionedNode), Addresses: udpAddrs(dev), DiscoveryData: &dev})
 	if err != nil {
 		t.Fatalf("Commission: %v", err)
 	}

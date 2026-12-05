@@ -15,6 +15,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	wpdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportprovider"
 	wrdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportrequestor"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -197,9 +198,9 @@ func offerWithClockRetry(ctx context.Context, fields spec.Encodable, invoke func
 // 0bd06f2.
 type providerKey struct {
 	id          uint16
-	fabricIndex uint8
-	peerNodeID  uint64
-	peerEP      uint16
+	fabricIndex datatype.FabricIndex
+	peerNodeID  datatype.NodeID
+	peerEP      datatype.EndpointNumber
 }
 
 // providerNodes is what the session layer needs from the camera nodes.
@@ -216,14 +217,14 @@ type providerNodes interface {
 	// the handler of a message the camera sends after it runs. It must
 	// not block and must not call back into the node.
 	invokeEstablishing(ctx context.Context, t target, command string, fields spec.Encodable, arrived func(resp any)) (any, error)
-	syncTime(ctx context.Context, nodeID uint64) error
+	syncTime(ctx context.Context, nodeID datatype.NodeID) error
 }
 
 // requestorTable is the controller's WebRtcTransportRequestor: its
 // endpoint, the OriginatingEndpointID of every offer, and its session
 // table.
 type requestorTable interface {
-	endpointID() uint16
+	endpointID() datatype.EndpointNumber
 	sessions() []wrdef.WebRTCSessionStruct
 	upsert(wrdef.WebRTCSessionStruct) error
 	remove(wrdef.SessionKey)
@@ -237,7 +238,7 @@ type requestorTable interface {
 type providerSessions struct {
 	nodes       providerNodes
 	requestor   requestorTable
-	fabricIndex uint8
+	fabricIndex datatype.FabricIndex
 	watch       *sessionWatch
 	log         *slog.Logger
 	// cleanup is the context a cleanup end runs under: detached, within
@@ -810,7 +811,7 @@ func (p *providerSessions) reconcileUntracked(t target, present map[uint16]bool,
 			p.dropping(k)
 		}
 		if p.dropListed(t, s.Id) {
-			p.log.Info("camera.session.dropped_by_report", slog.Uint64("node_id", t.nodeID), slog.Int("endpoint", int(t.endpointID)), slog.Int("webrtc_session_id", int(s.Id)))
+			p.log.Info("camera.session.dropped_by_report", slog.Uint64("node_id", uint64(t.nodeID)), slog.Int("endpoint", int(t.endpointID)), slog.Int("webrtc_session_id", int(s.Id)))
 		}
 	}
 }
@@ -886,7 +887,7 @@ func (p *providerSessions) abandon(t target, id uint16) {
 // nodeRemoved forgets a node and drops its requestor sessions. Mirrors
 // matterjs-server packages/ws-controller/src/controller/WebRtcProviderSessions.ts:157-176
 // at 0bd06f2.
-func (p *providerSessions) nodeRemoved(nodeID uint64) {
+func (p *providerSessions) nodeRemoved(nodeID datatype.NodeID) {
 	if p.watch != nil {
 		p.watch.nodeRemoved(nodeID)
 	}
@@ -900,7 +901,7 @@ func (p *providerSessions) nodeRemoved(nodeID uint64) {
 
 // requestorSessionIDs are the ids of the provider's sessions the requestor
 // holds on the endpoint.
-func (p *providerSessions) requestorSessionIDs(nodeID uint64, endpointID uint16) map[uint16]bool {
+func (p *providerSessions) requestorSessionIDs(nodeID datatype.NodeID, endpointID datatype.EndpointNumber) map[uint16]bool {
 	out := map[uint16]bool{}
 	for _, s := range p.requestor.sessions() {
 		if s.PeerNodeId == nodeID && s.FabricIndex == p.fabricIndex && s.PeerEndpointId == endpointID {

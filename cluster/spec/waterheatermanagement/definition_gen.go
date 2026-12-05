@@ -15,36 +15,37 @@ package waterheatermanagement
 
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
 // Cluster identity.
 const (
-	ClusterID uint32 = 0x0094
-	Name             = "WaterHeaterManagement"
-	Revision  uint16 = 2
+	ClusterID datatype.ClusterID = 0x0094
+	Name                         = "WaterHeaterManagement"
+	Revision  uint16             = 2
 )
 
 // Attribute ids.
 const (
-	AttrHeaterTypes           uint32 = 0x0000 // WaterHeaterHeatSourceBitmap, M, R V, F
-	AttrHeatDemand            uint32 = 0x0001 // WaterHeaterHeatSourceBitmap, M, R V
-	AttrTankVolume            uint32 = 0x0002 // uint16, EM, R V
-	AttrEstimatedHeatRequired uint32 = 0x0003 // energy-mWh, EM, R V
-	AttrTankPercentage        uint32 = 0x0004 // percent, TP, R V
-	AttrBoostState            uint32 = 0x0005 // BoostStateEnum, M, R V
+	AttrHeaterTypes           datatype.AttributeID = 0x0000 // WaterHeaterHeatSourceBitmap, M, R V, F
+	AttrHeatDemand            datatype.AttributeID = 0x0001 // WaterHeaterHeatSourceBitmap, M, R V
+	AttrTankVolume            datatype.AttributeID = 0x0002 // uint16, EM, R V
+	AttrEstimatedHeatRequired datatype.AttributeID = 0x0003 // energy-mWh, EM, R V
+	AttrTankPercentage        datatype.AttributeID = 0x0004 // percent, TP, R V
+	AttrBoostState            datatype.AttributeID = 0x0005 // BoostStateEnum, M, R V
 )
 
 // Command ids.
 const (
-	CmdBoost       uint32 = 0x00 // request → status, M
-	CmdCancelBoost uint32 = 0x01 // request → status, M
+	CmdBoost       datatype.CommandID = 0x00 // request → status, M
+	CmdCancelBoost datatype.CommandID = 0x01 // request → status, M
 )
 
 // Event ids.
 const (
-	EventBoostStarted uint32 = 0x00 // info, M
-	EventBoostEnded   uint32 = 0x01 // info, M
+	EventBoostStarted datatype.EventID = 0x00 // info, M
+	EventBoostEnded   datatype.EventID = 0x01 // info, M
 )
 
 // Feature is a WaterHeaterManagement FeatureMap bit.

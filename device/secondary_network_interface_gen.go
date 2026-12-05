@@ -10,13 +10,14 @@ import (
 	networkcommissioningdef "thingfabric.dev/go-fabric/cluster/spec/networkcommissioning"
 	threadnetworkdiagnosticsdef "thingfabric.dev/go-fabric/cluster/spec/threadnetworkdiagnostics"
 	wifinetworkdiagnosticsdef "thingfabric.dev/go-fabric/cluster/spec/wifinetworkdiagnostics"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
 
 // SecondaryNetworkInterface device type identity: 0x0019, revision 1.
 const (
-	SecondaryNetworkInterfaceID       schema.DeviceTypeID = 0x0019
-	SecondaryNetworkInterfaceRevision uint16              = 1
+	SecondaryNetworkInterfaceID       datatype.DeviceTypeID = 0x0019
+	SecondaryNetworkInterfaceRevision uint16                = 1
 )
 
 // SecondaryNetworkInterfaceType returns the SecondaryNetworkInterface device type, matter.js's packages/node/src/endpoints/secondary-network-interface.ts;

@@ -7,16 +7,17 @@ import (
 	"context"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
 // identifyCluster / identifyTimeAttr / identifyCmd mirror the Identify
 // cluster surface (Matter §1.2) the dispatcher routes to.
 const (
-	identifyCluster   uint32 = 0x0003
-	identifyTimeAttr  uint32 = 0x0000
-	identifyCmd       uint32 = 0x00
-	identifyTestValue uint16 = 3
+	identifyCluster   datatype.ClusterID   = 0x0003
+	identifyTimeAttr  datatype.AttributeID = 0x0000
+	identifyCmd       datatype.CommandID   = 0x00
+	identifyTestValue uint16               = 3
 )
 
 // makeIdentifiableEndpoint returns a bridged endpoint whose materialised
@@ -26,7 +27,7 @@ const (
 // source servers alone.
 func makeIdentifiableEndpoint(id uint16) *Endpoint {
 	return &Endpoint{
-		ID:           id,
+		ID:           datatype.EndpointNumber(id),
 		FriendlyName: "Identify test endpoint",
 		Source:       fullSource{servers: []*fakeServerFull{{id: 0x0006, readVal: uint8(0), readOK: true}}},
 	}

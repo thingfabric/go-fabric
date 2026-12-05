@@ -45,7 +45,7 @@ func TestReassembleMarksEveryChangedPartsList(t *testing.T) {
 			mu.Lock()
 			defer mu.Unlock()
 			for _, p := range paths {
-				got = append(got, p.Endpoint)
+				got = append(got, uint16(p.Endpoint))
 			}
 		}, nil)
 		attachSpied(b, mgr)

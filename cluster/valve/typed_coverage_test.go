@@ -15,6 +15,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/cluster/valve"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -25,14 +26,14 @@ type eventLog struct {
 }
 
 type loggedEvent struct {
-	endpoint uint16
-	cluster  uint32
-	event    uint32
+	endpoint datatype.EndpointNumber
+	cluster  datatype.ClusterID
+	event    datatype.EventID
 	data     any
 	priority contract.EventPriority
 }
 
-func (l *eventLog) MatterEmitEvent(endpoint uint16, clusterID, event uint32, data any, priority contract.EventPriority) {
+func (l *eventLog) MatterEmitEvent(endpoint datatype.EndpointNumber, clusterID datatype.ClusterID, event datatype.EventID, data any, priority contract.EventPriority) {
 	l.mu.Lock()
 	l.events = append(l.events, loggedEvent{endpoint, clusterID, event, data, priority})
 	l.mu.Unlock()
@@ -60,7 +61,7 @@ func TestSetAttributesRefusesEveryValue(t *testing.T) {
 	if err := srv.SetAttributes(nil); err != nil {
 		t.Errorf("SetAttributes(nil) = %v, want nil", err)
 	}
-	err := srv.SetAttributes(map[uint32]any{valve.AttrCurrentState: uint8(valve.StateOpen)})
+	err := srv.SetAttributes(map[datatype.AttributeID]any{valve.AttrCurrentState: uint8(valve.StateOpen)})
 	if !errors.Is(err, specserver.ErrNotHeld) {
 		t.Fatalf("SetAttributes = %v, want ErrNotHeld", err)
 	}
@@ -104,8 +105,8 @@ func TestHandleReplacesTheCommands(t *testing.T) {
 func TestEmitReachesTheEmitterOfADeclaredEvent(t *testing.T) {
 	t.Parallel()
 
-	srv := valve.NewServer(valve.Config{Source: fullyObservedHost(), Events: []uint32{valvedef.EventValveFault}})
-	if got := srv.MatterEvents(); !slices.Equal(got, []uint32{valvedef.EventValveFault}) {
+	srv := valve.NewServer(valve.Config{Source: fullyObservedHost(), Events: []datatype.EventID{valvedef.EventValveFault}})
+	if got := srv.MatterEvents(); !slices.Equal(got, []datatype.EventID{valvedef.EventValveFault}) {
 		t.Fatalf("MatterEvents = %v, want [ValveFault]", got)
 	}
 	// Without an emitter a declared event is not emitted: the server is not
@@ -130,7 +131,7 @@ func TestEmitReachesTheEmitterOfADeclaredEvent(t *testing.T) {
 
 	// An event id the definition lacks is refused with the valid ones
 	// beside it, not dropped with them (R2-P6-api-1588).
-	if _, err := valve.New(valve.Config{Source: fullyObservedHost(), Events: []uint32{valvedef.EventValveStateChanged, 0x99}}); !errors.Is(err, valve.ErrSelection) {
+	if _, err := valve.New(valve.Config{Source: fullyObservedHost(), Events: []datatype.EventID{valvedef.EventValveStateChanged, 0x99}}); !errors.Is(err, valve.ErrSelection) {
 		t.Errorf("an unknown event id: %v, want ErrSelection", err)
 	}
 }
@@ -145,14 +146,14 @@ func TestSetBeforeWriteVetoesTheDefaultOpenDurationWrite(t *testing.T) {
 	srv := valve.NewServer(valve.Config{Source: host})
 	veto := errors.New("vetoed")
 	var seen uint32
-	srv.SetBeforeWrite(func(_ context.Context, attrID uint32, _ any) error {
-		seen = attrID
+	srv.SetBeforeWrite(func(_ context.Context, attrID datatype.AttributeID, _ any) error {
+		seen = uint32(attrID)
 		return veto
 	})
 	if err := srv.MatterWrite(ctx, valve.AttrDefaultOpenDuration, uint64(90)); !errors.Is(err, veto) {
 		t.Fatalf("MatterWrite = %v, want the veto", err)
 	}
-	if seen != valve.AttrDefaultOpenDuration || len(host.defaultSets) != 0 {
+	if datatype.AttributeID(seen) != valve.AttrDefaultOpenDuration || len(host.defaultSets) != 0 {
 		t.Errorf("veto saw 0x%04X, port saw %d writes; want the veto only", seen, len(host.defaultSets))
 	}
 	srv.SetBeforeWrite(nil)
@@ -188,7 +189,7 @@ func TestCommandsNeedAPort(t *testing.T) {
 	t.Parallel()
 
 	srv := valve.NewServer(valve.Config{})
-	for _, cmd := range []uint32{valve.CmdOpen, valve.CmdClose} {
+	for _, cmd := range []datatype.CommandID{valve.CmdOpen, valve.CmdClose} {
 		if _, err := srv.MatterInvoke(context.Background(), cmd, nil); err == nil || !strings.Contains(err.Error(), "no host port") {
 			t.Errorf("command 0x%02X without a port = %v", cmd, err)
 		}
@@ -200,7 +201,7 @@ func TestNoPortReadsNull(t *testing.T) {
 	t.Parallel()
 
 	srv := valve.NewServer(valve.Config{})
-	for _, id := range []uint32{
+	for _, id := range []datatype.AttributeID{
 		valve.AttrOpenDuration, valve.AttrDefaultOpenDuration, valve.AttrRemainingDuration,
 		valve.AttrCurrentState, valve.AttrTargetState,
 	} {
@@ -291,7 +292,7 @@ func TestReportableAttributes(t *testing.T) {
 	t.Parallel()
 
 	got := valve.NewServer(valve.Config{}).MatterReportable()
-	want := []uint32{valve.AttrOpenDuration, valve.AttrRemainingDuration, valve.AttrCurrentState, valve.AttrTargetState}
+	want := []datatype.AttributeID{valve.AttrOpenDuration, valve.AttrRemainingDuration, valve.AttrCurrentState, valve.AttrTargetState}
 	if !slices.Equal(got, want) {
 		t.Errorf("MatterReportable = %v, want %v", got, want)
 	}

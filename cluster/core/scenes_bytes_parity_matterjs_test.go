@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/core"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -35,7 +36,7 @@ func TestScenesManagementServerParityMatterJS(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		srv, err := core.NewScenesManagement(core.ScenesConfig{State: st, ListFabrics: func(context.Context) ([]uint8, error) { return []uint8{1, 2}, nil }})
+		srv, err := core.NewScenesManagement(core.ScenesConfig{State: st, ListFabrics: func(context.Context) ([]datatype.FabricIndex, error) { return []datatype.FabricIndex{1, 2}, nil }})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -99,7 +100,7 @@ func TestScenesRestoreCutsANameOverSixteenBytes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	srv, err := core.NewScenesManagement(core.ScenesConfig{State: st, ListFabrics: func(context.Context) ([]uint8, error) { return []uint8{1}, nil }})
+	srv, err := core.NewScenesManagement(core.ScenesConfig{State: st, ListFabrics: func(context.Context) ([]datatype.FabricIndex, error) { return []datatype.FabricIndex{1}, nil }})
 	if err != nil {
 		t.Fatal(err)
 	}

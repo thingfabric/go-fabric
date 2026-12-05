@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/core"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/groups"
 	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/store/memstore"
@@ -24,7 +25,7 @@ type holdTableStoreA1 struct {
 	entered, release chan struct{}
 }
 
-func (s *holdTableStoreA1) ListGroupTable(ctx context.Context, f uint8) ([]store.GroupTableEntry, error) {
+func (s *holdTableStoreA1) ListGroupTable(ctx context.Context, f datatype.FabricIndex) ([]store.GroupTableEntry, error) {
 	rows, err := s.Store.ListGroupTable(ctx, f)
 	if s.hold.CompareAndSwap(true, false) {
 		close(s.entered)
@@ -42,9 +43,9 @@ func (s *holdTableStoreA1) ListGroupTable(ctx context.Context, f uint8) ([]store
 // WaitParkedOnMutexA1 reads every goroutine's stack.
 func TestGroupTableMarkFollowsTheLastChangeA1(t *testing.T) {
 	ctx := context.Background()
-	const f uint8 = 3
+	const f datatype.FabricIndex = 3
 	st := memstore.New()
-	if _, err := st.AddFabric(ctx, store.FabricRecord{FabricIndex: f, FabricID: 0x0FA3, CompressedID: [8]byte{f, 2, 3, 4, 5, 6, 7, 8}}); err != nil {
+	if _, err := st.AddFabric(ctx, store.FabricRecord{FabricIndex: f, FabricID: 0x0FA3, CompressedID: [8]byte{byte(f), 2, 3, 4, 5, 6, 7, 8}}); err != nil {
 		t.Fatal(err)
 	}
 	mgr, err := groups.NewManager(st, nil)

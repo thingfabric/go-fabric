@@ -17,6 +17,7 @@ import (
 	wdef "thingfabric.dev/go-fabric/cluster/spec/wifinetworkmanagement"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/caseauth"
 )
@@ -94,8 +95,8 @@ func NewWiFiManagement(cfg WiFiManagementConfig) (*WiFiManagementServer, error) 
 		s.clock = clock.System{}
 	}
 	srv, err := specserver.New(wdef.Definition, specserver.Selection{}, specserver.Config{
-		Initial:  map[uint32]any{wdef.AttrSsid: nil, wdef.AttrPassphraseSurrogate: nil},
-		Handlers: map[uint32]specserver.CommandHandler{wdef.CmdNetworkPassphraseRequest: s.networkPassphraseRequest},
+		Initial:  map[datatype.AttributeID]any{wdef.AttrSsid: nil, wdef.AttrPassphraseSurrogate: nil},
+		Handlers: map[datatype.CommandID]specserver.CommandHandler{wdef.CmdNetworkPassphraseRequest: s.networkPassphraseRequest},
 	})
 	if err != nil {
 		return nil, fmt.Errorf("netinfra: %w", err)
@@ -149,7 +150,7 @@ func (s *WiFiManagementServer) SetNetworkCredentials(ssid, passphrase []byte) er
 		s.mu.Unlock()
 		return nil
 	}
-	changes := map[uint32]any{}
+	changes := map[datatype.AttributeID]any{}
 	surrogate := s.surrogate
 	if ssidChanged {
 		changes[wdef.AttrSsid] = slices.Clone(ssid)
@@ -190,7 +191,7 @@ func (s *WiFiManagementServer) ClearNetworkCredentials() error {
 	s.mu.Unlock()
 	// Null is inside the definition of both attributes, which is all
 	// SetAttributes checks.
-	return s.srv.SetAttributes(map[uint32]any{wdef.AttrSsid: nil, wdef.AttrPassphraseSurrogate: nil})
+	return s.srv.SetAttributes(map[datatype.AttributeID]any{wdef.AttrSsid: nil, wdef.AttrPassphraseSurrogate: nil})
 }
 
 // HasNetworkCredentials reports whether credentials are set
@@ -240,7 +241,7 @@ func isCASE(ctx context.Context) bool { return caseauth.IsCASE(ctx) }
 // PassphraseSurrogate are the credentials' ([specserver.ErrNotHeld] for a value
 // other than the one served), set through
 // [WiFiManagementServer.SetNetworkCredentials].
-func (s *WiFiManagementServer) SetAttributes(values map[uint32]any) error {
+func (s *WiFiManagementServer) SetAttributes(values map[datatype.AttributeID]any) error {
 	for _, id := range slices.Sorted(maps.Keys(values)) {
 		cur, _ := s.srv.Value(id)
 		if !sameValue(cur, values[id]) {
@@ -266,7 +267,9 @@ func sameValue(a, b any) bool {
 // --- plumbing -------------------------------------------------------------
 
 // MatterDataVersion implements [contract.ClusterDataVersion].
-func (s *WiFiManagementServer) MatterDataVersion() uint32 { return s.srv.MatterDataVersion() }
+func (s *WiFiManagementServer) MatterDataVersion() datatype.DataVersion {
+	return s.srv.MatterDataVersion()
+}
 
 // OnAttributeChange implements [contract.AttributeChangeNotifier].
 func (s *WiFiManagementServer) OnAttributeChange(cb func(change contract.Change)) (unsubscribe func()) {
@@ -274,33 +277,35 @@ func (s *WiFiManagementServer) OnAttributeChange(cb func(change contract.Change)
 }
 
 // MatterRead implements [contract.ClusterServer].
-func (s *WiFiManagementServer) MatterRead(attrID uint32) (any, bool) { return s.srv.MatterRead(attrID) }
+func (s *WiFiManagementServer) MatterRead(attrID datatype.AttributeID) (any, bool) {
+	return s.srv.MatterRead(attrID)
+}
 
 // MatterWrite implements [contract.ClusterServer]: both attributes are
 // read-only (:105-121 has no write), which the definition answers.
-func (s *WiFiManagementServer) MatterWrite(ctx context.Context, attrID uint32, value any) error {
+func (s *WiFiManagementServer) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) error {
 	return s.srv.MatterWrite(ctx, attrID, value)
 }
 
 // MatterWriteChanged implements [contract.ChangeReportingWriter]: the
 // generated server's write and its verdict.
-func (s *WiFiManagementServer) MatterWriteChanged(ctx context.Context, attrID uint32, value any) (bool, error) {
+func (s *WiFiManagementServer) MatterWriteChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
 	return s.srv.MatterWriteChanged(ctx, attrID, value)
 }
 
 // MatterInvoke implements [contract.ClusterServer]: a host's handler
 // first ([specserver.SelfHeld.Handle]), then the server's own.
-func (s *WiFiManagementServer) MatterInvoke(ctx context.Context, cmdID uint32, fields any) (any, error) {
+func (s *WiFiManagementServer) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, fields any) (any, error) {
 	return specserver.InvokeHeld(ctx, &s.SelfHeld, cmdID, fields)
 }
 
 // MatterAcceptedCommands implements [contract.ClusterCommandLister].
-func (s *WiFiManagementServer) MatterAcceptedCommands() []uint32 {
+func (s *WiFiManagementServer) MatterAcceptedCommands() []datatype.CommandID {
 	return s.srv.MatterAcceptedCommands()
 }
 
 // MatterGeneratedCommands implements [contract.ClusterCommandLister].
-func (s *WiFiManagementServer) MatterGeneratedCommands() []uint32 {
+func (s *WiFiManagementServer) MatterGeneratedCommands() []datatype.CommandID {
 	return s.srv.MatterGeneratedCommands()
 }
 

@@ -22,6 +22,7 @@ import (
 
 	"thingfabric.dev/go-fabric/bdx"
 	"thingfabric.dev/go-fabric/bdx/otaimage"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/dcl"
 )
 
@@ -61,7 +62,7 @@ type StoredImage struct {
 	// Filename is "<vendor hex>.<product hex>.<mode>.<version>"
 	// (DclOtaUpdateService.ts:555-557 at db91886c).
 	Filename              string
-	VendorID              uint16
+	VendorID              datatype.VendorID
 	ProductID             uint16
 	SoftwareVersion       uint32
 	SoftwareVersionString string
@@ -79,7 +80,8 @@ type StoredImage struct {
 // (DclOtaUpdateService.ts:1333-1339 at db91886c). A nil field matches
 // anything.
 type FindOptions struct {
-	VendorID, ProductID *uint16
+	VendorID  *datatype.VendorID
+	ProductID *uint16
 	// IsProduction, without Mode, keeps prod images (true) or the others
 	// (false) (DclOtaUpdateService.ts:1113-1116 at db91886c).
 	IsProduction *bool
@@ -504,7 +506,7 @@ func (i *Images) servable(ctx context.Context, name string) bool {
 }
 
 // fileName is #fileName (DclOtaUpdateService.ts:555-557 at db91886c).
-func fileName(vid, pid uint16, mode Mode, version uint32) string {
+func fileName(vid datatype.VendorID, pid uint16, mode Mode, version uint32) string {
 	return strconv.FormatUint(uint64(vid), 16) + "." + strconv.FormatUint(uint64(pid), 16) + "." + string(mode) + "." + strconv.FormatUint(uint64(version), 10)
 }
 
@@ -642,7 +644,7 @@ func (i *Images) readMeta(ctx context.Context, name string) uint32 {
 // at db91886c).
 func verifyHeader(h otaimage.Header, info UpdateInfo) error {
 	switch {
-	case h.VendorID != info.VendorID:
+	case h.VendorID != datatype.VendorID(info.VendorID):
 		return fmt.Errorf("%w: OTA image vendor ID mismatch: expected %d, got %d", ErrOTA, info.VendorID, h.VendorID)
 	case h.ProductID != info.ProductID:
 		return fmt.Errorf("%w: OTA image product ID mismatch: expected %d, got %d", ErrOTA, info.ProductID, h.ProductID)
@@ -729,7 +731,7 @@ type DeleteOptions struct {
 	// fields are then not read.
 	Filename string
 	// VendorID selects the vendor's images; required without Filename.
-	VendorID *uint16
+	VendorID *datatype.VendorID
 	// ProductID narrows them to one product.
 	ProductID *uint16
 	// Mode narrows them to one storage mode; empty is every mode.
@@ -794,7 +796,7 @@ func (i *Images) Delete(ctx context.Context, opts DeleteOptions) (int, error) {
 
 // deleteSelects reports whether the stored image name ("<vid>.<pid>.<mode>.
 // <version>", hex ids in any case) is of vid and, when given, pid and mode.
-func deleteSelects(name string, vid, pid *uint16, mode Mode) bool {
+func deleteSelects(name string, vid *datatype.VendorID, pid *uint16, mode Mode) bool {
 	parts := strings.Split(name, ".")
 	if len(parts) != 4 {
 		return false
@@ -858,12 +860,12 @@ type CheckOptions struct {
 // (checkForUpdate); the stored images are selected as
 // [Images.applicable] selects them, called as at
 // DclOtaUpdateService.ts:318-324 at db91886c.
-func (i *Images) CheckForUpdate(ctx context.Context, vid, pid uint16, current uint32, opts CheckOptions) (UpdateInfo, bool) {
+func (i *Images) CheckForUpdate(ctx context.Context, vid datatype.VendorID, pid uint16, current uint32, opts CheckOptions) (UpdateInfo, bool) {
 	var found []UpdateInfo
 	if opts.IncludeStored {
 		for _, e := range i.applicable(ctx, vid, pid, current, opts.IsProduction == nil || !*opts.IsProduction) {
 			u := UpdateInfo{
-				VendorID: vid, ProductID: pid, SoftwareVersion: e.SoftwareVersion, SoftwareVersionString: e.SoftwareVersionString,
+				VendorID: uint16(vid), ProductID: pid, SoftwareVersion: e.SoftwareVersion, SoftwareVersionString: e.SoftwareVersionString,
 				MaxApplicable: e.SoftwareVersion - 1, SpecificationVersion: e.SpecificationVersion, Source: sourceOf(e.Mode),
 			}
 			if e.MinApplicable != nil {
@@ -890,7 +892,7 @@ func (i *Images) CheckForUpdate(ctx context.Context, vid, pid uint16, current ui
 		if u, ok := ledger.CheckForUpdate(ctx, vid, pid, current, opts.Target); ok {
 			v := u.SoftwareVersion
 			info := UpdateInfo{
-				VendorID: v.VID, ProductID: v.PID, SoftwareVersion: v.SoftwareVersion, SoftwareVersionString: v.SoftwareVersionString,
+				VendorID: uint16(v.VID), ProductID: v.PID, SoftwareVersion: v.SoftwareVersion, SoftwareVersionString: v.SoftwareVersionString,
 				MinApplicable: v.MinApplicableSoftwareVersion, MaxApplicable: v.MaxApplicableSoftwareVersion,
 				ReleaseNotesURL: v.ReleaseNotesURL, SpecificationVersion: v.SpecificationVersion, Source: u.Source, ledger: &v,
 			}
@@ -921,7 +923,7 @@ func (i *Images) CheckForUpdate(ctx context.Context, vid, pid uint16, current ui
 // Mirrors matter.js packages/protocol/src/dcl/DclOtaUpdateService.ts:394-407 at db91886c
 // (findApplicable; STORED_MODE_PRECEDENCE at
 // DclOtaUpdateService.ts:59 at db91886c).
-func (i *Images) applicable(ctx context.Context, vid, pid uint16, current uint32, includeNonProduction bool) []StoredImage {
+func (i *Images) applicable(ctx context.Context, vid datatype.VendorID, pid uint16, current uint32, includeNonProduction bool) []StoredImage {
 	var out []StoredImage
 	for _, st := range i.Find(ctx, FindOptions{VendorID: &vid, ProductID: &pid, CurrentVersion: &current}) {
 		if st.SoftwareVersion <= current || (!includeNonProduction && st.Mode != ModeProd) {
@@ -1032,7 +1034,7 @@ func (i *Images) checkStored(name string, b bdx.Blob, getErr error, info UpdateI
 // second call waits for the first and then finds the image the first
 // stored (review II, R2-P6-conc-1901).
 func (i *Images) DownloadUpdate(ctx context.Context, info UpdateInfo, force bool) (string, error) {
-	name := fileName(info.VendorID, info.ProductID, modeOf(info.Source), info.SoftwareVersion)
+	name := fileName(datatype.VendorID(info.VendorID), info.ProductID, modeOf(info.Source), info.SoftwareVersion)
 	unlock, err := i.names.lock(ctx, name)
 	if err != nil {
 		return "", err
@@ -1064,7 +1066,7 @@ func (i *Images) DownloadUpdate(ctx context.Context, info UpdateInfo, force bool
 // downloadUpdate is DownloadUpdate past the checksum rule.
 func (i *Images) downloadUpdate(ctx context.Context, info UpdateInfo, force bool) (string, error) {
 	mode := modeOf(info.Source)
-	name := fileName(info.VendorID, info.ProductID, mode, info.SoftwareVersion)
+	name := fileName(datatype.VendorID(info.VendorID), info.ProductID, mode, info.SoftwareVersion)
 	b, getErr := i.openBlob(ctx, name)
 	exists := !errors.Is(getErr, fs.ErrNotExist)
 	check := storedUnchecked
@@ -1268,7 +1270,7 @@ func UpdateInfoFromImage(r io.Reader, opts LocalImageOptions) (UpdateInfo, error
 		return UpdateInfo{}, fmt.Errorf("%w: %w", ErrOTA, err)
 	}
 	u := UpdateInfo{
-		VendorID: h.VendorID, ProductID: h.ProductID, SoftwareVersion: h.SoftwareVersion,
+		VendorID: uint16(h.VendorID), ProductID: h.ProductID, SoftwareVersion: h.SoftwareVersion,
 		SoftwareVersionString: h.SoftwareVersionString, MaxApplicable: h.SoftwareVersion - 1,
 		SpecificationVersion: opts.SpecificationVersion, Source: SourceLocal,
 	}
@@ -1321,7 +1323,7 @@ func (i *Images) UpdateInfoFromURL(ctx context.Context, fileURL string, opts Loc
 		return UpdateInfo{}, fmt.Errorf("failed to read OTA image from %s: %w", fileURL, err)
 	}
 	u.ledger = &dcl.SoftwareVersion{
-		VID: u.VendorID, PID: u.ProductID, SoftwareVersion: u.SoftwareVersion, SoftwareVersionString: u.SoftwareVersionString,
+		VID: datatype.VendorID(u.VendorID), PID: u.ProductID, SoftwareVersion: u.SoftwareVersion, SoftwareVersionString: u.SoftwareVersionString,
 		SoftwareVersionValid: true, OTAURL: fileURL, MinApplicableSoftwareVersion: u.MinApplicable,
 		MaxApplicableSoftwareVersion: u.MaxApplicable, ReleaseNotesURL: u.ReleaseNotesURL, SpecificationVersion: u.SpecificationVersion,
 	}

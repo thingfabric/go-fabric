@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	"thingfabric.dev/go-fabric/cluster/specserver"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/changetx"
 )
 
@@ -39,7 +40,7 @@ var (
 // R2-P6-fsm-1568), PhaseList and CurrentPhase [Server.SetPhaseList] and
 // [Server.SetCurrentPhase], CountdownTime [Server.SetCountdownTime].
 // OperationalStateList is the configuration's ([specserver.ErrNotHeld]).
-func (s *Server) SetAttributes(values map[uint32]any) error {
+func (s *Server) SetAttributes(values map[datatype.AttributeID]any) error {
 	var (
 		st                                  State
 		es                                  ErrorState
@@ -182,7 +183,7 @@ func (s *Server) phase() *uint8 {
 }
 
 // Handle implements [specserver.CommandRegistrar] ([specserver.HostHandlers]).
-func (s *Server) Handle(cmdID uint32, fn specserver.CommandHandler) error {
+func (s *Server) Handle(cmdID datatype.CommandID, fn specserver.CommandHandler) error {
 	return s.hooks.Register(s.inst, cmdID, fn)
 }
 
@@ -193,7 +194,7 @@ func (s *Server) Handle(cmdID uint32, fn specserver.CommandHandler) error {
 // an emitter the event is dropped. OperationalError is emitted by
 // [Server.SetOperationalError] on its own; emitted here it changes no
 // attribute.
-func (s *Server) emit(endpoint uint16, eventID uint32, data any) error {
+func (s *Server) emit(endpoint datatype.EndpointNumber, eventID datatype.EventID, data any) error {
 	if !s.inst.Emits(eventID) {
 		return fmt.Errorf("%w: %s event 0x%02X", specserver.ErrNotEmitted, s.v.def.Name, eventID)
 	}
@@ -214,7 +215,7 @@ func (s *Server) emit(endpoint uint16, eventID uint32, data any) error {
 // SetBeforeWrite implements [specserver.BeforeWriteSetter]. Every attribute of
 // the cluster is read-only, so no controller write reaches a veto; it is
 // kept for the typed server's one shape.
-func (s *Server) SetBeforeWrite(fn func(ctx context.Context, attrID uint32, value any) error) {
+func (s *Server) SetBeforeWrite(fn func(ctx context.Context, attrID datatype.AttributeID, value any) error) {
 	s.veto.Set(fn)
 }
 

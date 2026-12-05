@@ -9,6 +9,7 @@ import (
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	bidef "thingfabric.dev/go-fabric/cluster/spec/basicinformation"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/tlv"
@@ -170,7 +171,7 @@ func TestRequestWithoutFlagsParityMatterJS(t *testing.T) {
 		t.Parallel()
 		inBubble(t, func(t *testing.T) {
 			var bi *mattercore.BasicInformation
-			h := newSecureHarness(t, nil, func(*store.Store, uint8) []contract.ClusterServer {
+			h := newSecureHarness(t, nil, func(*store.Store, datatype.FabricIndex) []contract.ClusterServer {
 				var err error
 				if bi, err = mattercore.NewBasicInformation(mattercore.Config{VendorID: 0xFFF1, ProductID: 0x8001, NodeLabel: "", VendorName: "v", ProductName: "p", SerialNumber: "s"}); err != nil {
 					t.Fatal(err)
@@ -216,7 +217,7 @@ func TestRequestWithoutFlagsParityMatterJS(t *testing.T) {
 			enc.StartStruct(tlv.AnonymousTag())
 			enc.StartArray(tlv.ContextTag(2))
 			enc.StartStruct(tlv.AnonymousTag())
-			im.ConcreteCommandPath{Endpoint: ep, Cluster: 0x0006, Command: 0x01, HasEndpoint: true, HasCluster: true, HasCommand: true}.MarshalTLV(enc, tlv.ContextTag(0))
+			im.ConcreteCommandPath{Endpoint: datatype.EndpointNumber(ep), Cluster: 0x0006, Command: 0x01, HasEndpoint: true, HasCluster: true, HasCommand: true}.MarshalTLV(enc, tlv.ContextTag(0))
 			enc.StartStruct(tlv.ContextTag(1))
 			_ = enc.EndContainer()
 			_ = enc.EndContainer()

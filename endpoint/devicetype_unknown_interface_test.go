@@ -6,6 +6,7 @@ package endpoint
 import (
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
 
@@ -26,14 +27,14 @@ func TestUnknownNetworkCommissioningFeaturesLeaveInterfacesUnknown(t *testing.T)
 			Requirements: []schema.DeviceTypeRequirement{clusterReq("Wired", wiredID, notEthernet)},
 		},
 		&schema.DeviceTypeDefinition{ID: dtRootNode, Name: "RootNode", Classification: "node"},
-		&schema.DeviceTypeDefinition{ID: switchID, Name: "Switch", Classification: "simple"},
+		&schema.DeviceTypeDefinition{ID: datatype.DeviceTypeID(switchID), Name: "Switch", Classification: "simple"},
 	)
 	missingWired := func(nc ClusterShape) bool {
 		root := &plainSubject{
-			number: 0, types: []uint32{dtRootNode}, servers: []uint32{networkCommissioningClusterID, wiredID},
-			parts: []uint16{1}, shapes: map[uint32]ClusterShape{networkCommissioningClusterID: nc},
+			number: 0, types: []datatype.DeviceTypeID{dtRootNode}, servers: []datatype.ClusterID{networkCommissioningClusterID, datatype.ClusterID(wiredID)},
+			parts: []datatype.EndpointNumber{1}, shapes: map[uint32]ClusterShape{uint32(networkCommissioningClusterID): nc},
 		}
-		sw := &plainSubject{number: 1, types: []uint32{switchID}, shapes: map[uint32]ClusterShape{}}
+		sw := &plainSubject{number: 1, types: []datatype.DeviceTypeID{datatype.DeviceTypeID(switchID)}, shapes: map[uint32]ClusterShape{}}
 		pass := newDTPass(newSubjectFacts(treeOf([]*plainSubject{root, sw}, nil)), l)
 		return len(requirementsNamed(pass.check(1), "Wired")) > 0
 	}

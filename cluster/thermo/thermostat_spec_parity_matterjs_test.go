@@ -11,6 +11,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
 	tdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
 	"thingfabric.dev/go-fabric/cluster/thermo"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -101,7 +102,7 @@ func TestWritesThroughTheDefinition(t *testing.T) {
 		t.Errorf("SystemMode FanOnly: %v", err)
 	}
 	for _, c := range []struct {
-		attr  uint32
+		attr  datatype.AttributeID
 		value any
 		want  im.StatusCode
 	}{

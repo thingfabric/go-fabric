@@ -12,6 +12,7 @@ import (
 	lwc "thingfabric.dev/go-fabric/cluster/spec/laundrywashercontrols"
 	mwo "thingfabric.dev/go-fabric/cluster/spec/microwaveovencontrol"
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/paritytest"
 	"thingfabric.dev/go-fabric/schema"
 )
@@ -90,17 +91,18 @@ func TestParityMatterJS_ApplianceSnapshot(t *testing.T) {
 		t.Errorf("SupportedDrynessLevels %+v", a)
 	}
 	for _, c := range []struct {
-		dt, cluster uint32
-		required    bool
+		dt       datatype.DeviceTypeID
+		cluster  datatype.ClusterID
+		required bool
 	}{
 		{0x0079, appliance.ClusterIDMicrowaveOvenControl, true},   // MicrowaveOven
 		{0x0073, appliance.ClusterIDLaundryWasherControls, false}, // LaundryWasher
 		{0x007C, appliance.ClusterIDLaundryDryerControls, false},  // LaundryDryer
 	} {
-		if allowed, known := schema.DeviceTypeAllowsServerCluster(schema.DeviceTypeID(c.dt), c.cluster); !allowed || !known {
+		if allowed, known := schema.DeviceTypeAllowsServerCluster(c.dt, c.cluster); !allowed || !known {
 			t.Errorf("device type 0x%04X does not offer 0x%04X", c.dt, c.cluster)
 		}
-		if schema.DeviceTypeRequiresServerCluster(schema.DeviceTypeID(c.dt), c.cluster) != c.required {
+		if schema.DeviceTypeRequiresServerCluster(c.dt, c.cluster) != c.required {
 			t.Errorf("device type 0x%04X requires 0x%04X: want %v", c.dt, c.cluster, c.required)
 		}
 	}

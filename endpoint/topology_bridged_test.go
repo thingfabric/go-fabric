@@ -3,7 +3,11 @@
 
 package endpoint
 
-import "testing"
+import (
+	"testing"
+
+	"thingfabric.dev/go-fabric/datatype"
+)
 
 // TestTopologyBridgedWithoutAnAggregator (review II, R2-P1-req2-08): the
 // Aggregator is a role, not endpoint 1, so a topology of the root and one
@@ -14,17 +18,17 @@ func TestTopologyBridgedWithoutAnAggregator(t *testing.T) {
 	for _, tc := range []struct {
 		name string
 		topo *Topology
-		want []uint16
+		want []datatype.EndpointNumber
 	}{
-		{"root and one device", &Topology{Endpoints: []*Endpoint{{ID: 0}, {ID: 1}}}, []uint16{1}},
-		{"root and two devices", &Topology{Endpoints: []*Endpoint{{ID: 0}, {ID: 1}, {ID: 2}}}, []uint16{1, 2}},
-		{"root, aggregator, device, part", &Topology{Endpoints: []*Endpoint{{ID: 0}, {ID: 1, Aggregator: true}, {ID: 2}, {ID: 3, Part: true}}}, []uint16{2}},
+		{"root and one device", &Topology{Endpoints: []*Endpoint{{ID: 0}, {ID: 1}}}, []datatype.EndpointNumber{1}},
+		{"root and two devices", &Topology{Endpoints: []*Endpoint{{ID: 0}, {ID: 1}, {ID: 2}}}, []datatype.EndpointNumber{1, 2}},
+		{"root, aggregator, device, part", &Topology{Endpoints: []*Endpoint{{ID: 0}, {ID: 1, Aggregator: true}, {ID: 2}, {ID: 3, Part: true}}}, []datatype.EndpointNumber{2}},
 		{"root only", &Topology{Endpoints: []*Endpoint{{ID: 0}}}, nil},
-		{"a nil entry", &Topology{Endpoints: []*Endpoint{{ID: 0}, nil, {ID: 4}}}, []uint16{4}},
+		{"a nil entry", &Topology{Endpoints: []*Endpoint{{ID: 0}, nil, {ID: 4}}}, []datatype.EndpointNumber{4}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			var got []uint16
+			var got []datatype.EndpointNumber
 			for _, ep := range tc.topo.Bridged() {
 				got = append(got, ep.ID)
 			}

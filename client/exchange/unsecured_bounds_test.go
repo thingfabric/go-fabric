@@ -398,9 +398,9 @@ func TestPeerOpenedHandshakeOnInitiatedSessionIsRefused(t *testing.T) {
 				for i := range uint16(n) {
 					hdr := message.Header{MessageCounter: uint32(i) + 1}
 					if i%2 == 0 {
-						hdr.DestSize, hdr.DestNodeID = message.DestNodeID, s.NodeID()
+						hdr.DestSize, hdr.DestNodeID = message.DestNodeID, uint64(s.NodeID())
 					} else {
-						hdr.HasSourceNodeID, hdr.SourceNodeID = true, s.NodeID()
+						hdr.HasSourceNodeID, hdr.SourceNodeID = true, uint64(s.NodeID())
 					}
 					proto := message.ProtocolHeader{Initiator: true, NeedsAck: true, Opcode: c.opcode, ExchangeID: 0x7700 + i, ProtocolID: mrp.SecureChannelProtocolID}
 					m.HandleDatagram(append(append(hdr.Marshal(), proto.Marshal()...), 0x15, 0x18), peerAddr)

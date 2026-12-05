@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"net"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/icd/checkin"
 	"thingfabric.dev/go-fabric/transport/mrp"
 )
@@ -19,7 +20,7 @@ import (
 type SenderContext struct {
 	// ResolveAddress returns a client's operational address, nil when it
 	// is unknown; best effort.
-	ResolveAddress func(ctx context.Context, fabricIndex uint8, peerNodeID uint64) (*net.UDPAddr, error)
+	ResolveAddress func(ctx context.Context, fabricIndex datatype.FabricIndex, peerNodeID datatype.NodeID) (*net.UDPAddr, error)
 	// SendUnsecured sends payload as an unsecured Secure Channel message
 	// of opcode to addr, without MRP, and reports whether it went out.
 	SendUnsecured func(ctx context.Context, addr *net.UDPAddr, opcode uint8, payload []byte) (bool, error)
@@ -31,8 +32,8 @@ type SenderContext struct {
 // CheckInRequest is one Check-In to send. Mirrors matter.js
 // IcdCheckInSender.ts:22-29 (IcdCheckInRequest).
 type CheckInRequest struct {
-	FabricIndex uint8
-	PeerNodeID  uint64
+	FabricIndex datatype.FabricIndex
+	PeerNodeID  datatype.NodeID
 	Key         []byte
 	Counter     uint32
 	// ActiveModeThreshold is the device's threshold in milliseconds.
@@ -64,7 +65,7 @@ func (s *Sender) Send(ctx context.Context, req CheckInRequest) (bool, error) {
 	if err != nil {
 		s.ctx.Logger.Debug("icd.checkin.resolve_failed",
 			slog.Uint64("fabric_index", uint64(req.FabricIndex)),
-			slog.Uint64("node_id", req.PeerNodeID), slog.Any("err", err))
+			slog.Uint64("node_id", uint64(req.PeerNodeID)), slog.Any("err", err))
 		return false, nil
 	}
 	if addr == nil {
@@ -78,7 +79,7 @@ func (s *Sender) Send(ctx context.Context, req CheckInRequest) (bool, error) {
 	if err != nil {
 		s.ctx.Logger.Debug("icd.checkin.send_failed",
 			slog.Uint64("fabric_index", uint64(req.FabricIndex)),
-			slog.Uint64("node_id", req.PeerNodeID), slog.Any("err", err))
+			slog.Uint64("node_id", uint64(req.PeerNodeID)), slog.Any("err", err))
 		return false, nil
 	}
 	return ok, nil

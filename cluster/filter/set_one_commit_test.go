@@ -8,6 +8,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/filter"
 	hepa "thingfabric.dev/go-fabric/cluster/spec/hepafiltermonitoring"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/paritytest"
 )
 
@@ -26,7 +27,7 @@ func TestSetAttributesIsOneCommit(t *testing.T) {
 	if cond == next {
 		next = 40
 	}
-	paritytest.SetIsOneCommit(t, "*filter.Server", srv, map[uint32]any{
+	paritytest.SetIsOneCommit(t, "*filter.Server", srv, map[datatype.AttributeID]any{
 		hepa.AttrCondition: next, hepa.AttrChangeIndication: uint8(hepa.ChangeIndicationWarning),
 	})
 }

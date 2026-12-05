@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	endpointpkg "thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
@@ -56,9 +57,9 @@ func (v failingValueW625) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 // [failingValueW625] of the kind it holds and whose attribute 1 is true.
 type failingServerW625 struct{ kind atomic.Pointer[string] }
 
-func (*failingServerW625) MatterClusterID() uint32 { return 0x0006 }
+func (*failingServerW625) MatterClusterID() datatype.ClusterID { return 0x0006 }
 
-func (s *failingServerW625) MatterRead(attrID uint32) (any, bool) {
+func (s *failingServerW625) MatterRead(attrID datatype.AttributeID) (any, bool) {
 	switch attrID {
 	case 0:
 		kind := ""
@@ -74,9 +75,15 @@ func (s *failingServerW625) MatterRead(attrID uint32) (any, bool) {
 
 func (s *failingServerW625) set(kind string) { s.kind.Store(&kind) }
 
-func (*failingServerW625) MatterReportable() []uint32                             { return []uint32{0, 1} }
-func (*failingServerW625) MatterWrite(context.Context, uint32, any) error         { return nil }
-func (*failingServerW625) MatterInvoke(context.Context, uint32, any) (any, error) { return nil, nil }
+func (*failingServerW625) MatterReportable() []datatype.AttributeID {
+	return []datatype.AttributeID{0, 1}
+}
+
+func (*failingServerW625) MatterWrite(context.Context, datatype.AttributeID, any) error { return nil }
+
+func (*failingServerW625) MatterInvoke(context.Context, datatype.CommandID, any) (any, error) {
+	return nil, nil
+}
 
 // newLoggedBridgeW625 is newStartedBridge with its log captured, the
 // server attached as a root cluster and the PASE test peer attached.
@@ -330,7 +337,7 @@ func TestHostEncoderFailureCostsItsCommandW625(t *testing.T) {
 				peerConn, peerAddr := newSubscribeTestPeer(t, nw)
 				cmd := func(id uint32, ref uint16) im.CommandInvocation {
 					return im.CommandInvocation{
-						Path:       im.ConcreteCommandPath{Endpoint: 1, Cluster: 0xFFF1FC01, Command: id, HasEndpoint: true, HasCluster: true, HasCommand: true},
+						Path:       im.ConcreteCommandPath{Endpoint: 1, Cluster: 0xFFF1FC01, Command: datatype.CommandID(id), HasEndpoint: true, HasCluster: true, HasCommand: true},
 						CommandRef: ref, HasCommandRef: true,
 					}
 				}
@@ -389,7 +396,7 @@ func TestChunkInvokeResponseRunsTheWriterOnce(t *testing.T) {
 	entries := make([]im.InvokeResponseEntry, 0, 3)
 	for i := range 3 {
 		entries = append(entries, im.InvokeResponseEntry{
-			Path:     im.ConcreteCommandPath{Endpoint: 1, Cluster: 6, Command: uint32(i), HasEndpoint: true, HasCluster: true, HasCommand: true},
+			Path:     im.ConcreteCommandPath{Endpoint: 1, Cluster: 6, Command: datatype.CommandID(i), HasEndpoint: true, HasCluster: true, HasCommand: true},
 			Response: countingResponseW625{calls: &calls, n: 700}, HasResponse: true,
 			CommandRef: uint16(i), HasCommandRef: true,
 		})
@@ -430,7 +437,7 @@ func TestEmitEventWithAPayloadThatCannotBeEncodedW625(t *testing.T) {
 			inBubble(t, func(t *testing.T) {
 				b, logs, _ := newLoggedBridgeW625(t, nil)
 				var numbers []uint64
-				b.SetOnEvent(func(rec im.EventRecord) { numbers = append(numbers, rec.Number) })
+				b.SetOnEvent(func(rec im.EventRecord) { numbers = append(numbers, uint64(rec.Number)) })
 				b.EmitEvent(1, 0x003B, 1, failingValueW625{}, contract.EventPriorityInfo)
 				b.EmitEvent(1, 0x003B, 2, failingValueW625{kind: kind}, contract.EventPriorityInfo)
 				b.EmitEvent(1, 0x003B, 1, failingValueW625{}, contract.EventPriorityInfo)
@@ -533,7 +540,7 @@ func TestAlwaysFailingValueIsNoChangeW625(t *testing.T) {
 func TestFailingResponseInAChunkedBatchW625(t *testing.T) {
 	t.Parallel()
 	var calls atomic.Int32
-	path := func(cmd uint32) im.ConcreteCommandPath {
+	path := func(cmd datatype.CommandID) im.ConcreteCommandPath {
 		return im.ConcreteCommandPath{Endpoint: 1, Cluster: 6, Command: cmd, HasEndpoint: true, HasCluster: true, HasCommand: true}
 	}
 	req := im.InvokeRequest{Invokes: []im.CommandInvocation{

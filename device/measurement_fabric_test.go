@@ -22,13 +22,13 @@ import (
 	switchdef "thingfabric.dev/go-fabric/cluster/spec/switchcluster"
 	tmdef "thingfabric.dev/go-fabric/cluster/spec/temperaturemeasurement"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/endpoint/endpointtest"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/node"
-	"thingfabric.dev/go-fabric/schema"
 )
 
 // floatReading, boolReading, electricalReading, soilReading and
@@ -83,13 +83,13 @@ func (switchReading) MatterSwitchSupportsLongPress() bool { return false }
 type measurementCase struct {
 	name    string
 	src     contract.MeasurementSource
-	cluster uint32
-	attr    uint32
+	cluster datatype.ClusterID
+	attr    datatype.AttributeID
 }
 
 func measurementCases() []measurementCase {
 	f := func(class contract.MeasurementClass, v float64) floatReading { return floatReading{class, v} }
-	headline := func(class contract.MeasurementClass) uint32 {
+	headline := func(class contract.MeasurementClass) datatype.ClusterID {
 		k, _ := contract.MeasurementKindFor(class)
 		return k.ClusterID
 	}
@@ -141,7 +141,7 @@ func TestMeasurementServesEveryBuiltinClassOverTheWire(t *testing.T) {
 	bridged := make([]node.Endpoint, 0, len(cases)+1)
 	devices := make([]*device.Device, len(cases))
 	for i, c := range cases {
-		typ, ok := device.Lookup(uint32(schema.DeviceTypeID(contract.MeasurementClassDeviceType(c.src.MatterMeasurementClass()))))
+		typ, ok := device.Lookup(contract.MeasurementClassDeviceType(c.src.MatterMeasurementClass()))
 		if !ok {
 			t.Fatalf("%s: no device type", c.name)
 		}
@@ -187,7 +187,7 @@ func TestMeasurementServesEveryBuiltinClassOverTheWire(t *testing.T) {
 	pair := site.CommissionedPair(fabrictest.PairOptions{Device: fabrictest.Topology{Bridged: bridged}})
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
-	read := func(ep uint16, cluster, attr uint32) (spec.Node, error) {
+	read := func(ep datatype.EndpointNumber, cluster datatype.ClusterID, attr datatype.AttributeID) (spec.Node, error) {
 		got, err := fabrictest.Read(ctx, pair, im.ConcreteAttributePath{
 			Endpoint: ep, Cluster: cluster, Attribute: attr,
 			HasEndpoint: true, HasCluster: true, HasAttribute: true,
@@ -236,7 +236,7 @@ func TestMeasurementServesEveryBuiltinClassOverTheWire(t *testing.T) {
 
 // servedValue is what cluster/measurement's materialiser serves for c
 // on endpoint ep — the server the assembler builds.
-func servedValue(t *testing.T, c measurementCase, ep uint16) any {
+func servedValue(t *testing.T, c measurementCase, ep datatype.EndpointNumber) any {
 	t.Helper()
 	for _, srv := range measurement.FromMeasurementClass(c.src.MatterMeasurementClass(), c.src, contract.MeasurementContext{EndpointID: ep}) {
 		if srv.MatterClusterID() == c.cluster {

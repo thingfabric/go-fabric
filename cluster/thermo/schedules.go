@@ -11,6 +11,7 @@ import (
 	"log/slog"
 	"slices"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/changetx"
 	"thingfabric.dev/go-fabric/internal/deepcopy"
 
@@ -105,7 +106,7 @@ func (s *ThermostatServer) seedSchedules(cfg ThermostatConfig) error {
 		v := *p
 		s.transitionsPerDay = &v
 	}
-	for _, id := range []uint32{tdef.AttrNumberOfSchedules, tdef.AttrNumberOfScheduleTransitions, tdef.AttrNumberOfScheduleTransitionPerDay} {
+	for _, id := range []datatype.AttributeID{tdef.AttrNumberOfSchedules, tdef.AttrNumberOfScheduleTransitions, tdef.AttrNumberOfScheduleTransitionPerDay} {
 		v, _ := s.MatterRead(id)
 		if _, err := s.inst.CheckValue(id, v, s.MatterRead); err != nil {
 			return fmt.Errorf("%w: attribute 0x%04X: %w", ErrSchedules, id, err)
@@ -217,7 +218,7 @@ func (s *ThermostatServer) setSchedules(ctx context.Context, tx *changetx.Tx, sc
 		s.mu.Unlock()
 		return err
 	}
-	var changed []uint32
+	var changed []datatype.AttributeID
 	if !schedulesTLVEqual(s.schedules, list) {
 		changed = append(changed, tdef.AttrSchedules)
 	}

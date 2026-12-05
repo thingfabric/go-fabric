@@ -15,6 +15,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	tdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/changetx"
 	"thingfabric.dev/go-fabric/tlv"
@@ -346,7 +347,7 @@ func (s *ThermostatServer) matterNow() (uint32, bool) {
 
 // readSuggestionLocked reads the four TSUGGEST attributes; false for any
 // other. The caller holds s.mu.
-func (s *ThermostatServer) readSuggestionLocked(attrID uint32) (any, bool) {
+func (s *ThermostatServer) readSuggestionLocked(attrID datatype.AttributeID) (any, bool) {
 	switch attrID {
 	case tdef.AttrMaxThermostatSuggestions:
 		return s.suggest.max, true
@@ -488,7 +489,7 @@ func (s *ThermostatServer) handleAddThermostatSuggestion(ctx context.Context, fi
 		ExpirationTime: effective + uint32(req.ExpirationInMinutes)*60,
 	})
 	s.mu.Unlock()
-	ids := []uint32{tdef.AttrThermostatSuggestions}
+	ids := []datatype.AttributeID{tdef.AttrThermostatSuggestions}
 	if currentGone {
 		ids = append(ids, tdef.AttrCurrentThermostatSuggestion)
 	}
@@ -530,7 +531,7 @@ func (s *ThermostatServer) handleRemoveThermostatSuggestion(ctx context.Context,
 		}
 	}
 	s.mu.Unlock()
-	ids := []uint32{tdef.AttrThermostatSuggestions}
+	ids := []datatype.AttributeID{tdef.AttrThermostatSuggestions}
 	if currentGone {
 		ids = append(ids, tdef.AttrCurrentThermostatSuggestion)
 	}
@@ -695,7 +696,7 @@ func (s *ThermostatServer) determineCurrentLocked(now uint32, written bool) (fol
 // notifySuggestionChanges reports the suggestion attributes a
 // re-evaluation changed.
 func (s *ThermostatServer) notifySuggestionChanges(ctx context.Context, tx *changetx.Tx, list, current, reason bool) {
-	var ids []uint32
+	var ids []datatype.AttributeID
 	if list {
 		ids = append(ids, tdef.AttrThermostatSuggestions)
 	}

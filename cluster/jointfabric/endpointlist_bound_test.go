@@ -6,6 +6,8 @@ package jointfabric
 import (
 	"errors"
 	"testing"
+
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // TestRefreshEndpointListIsBounded (R2-C2-bound-1102): a node that lists
@@ -18,7 +20,7 @@ func TestRefreshEndpointListIsBounded(t *testing.T) {
 	ctx := t.Context()
 	s := newTrackingSync()
 	for i := range maxEndpointsPerNode + 1 {
-		s.endpointsToFetch = append(s.endpointsToFetch, EndpointEntry{EndpointId: uint16(i + 1), NodeId: 5})
+		s.endpointsToFetch = append(s.endpointsToFetch, EndpointEntry{EndpointId: datatype.EndpointNumber(i + 1), NodeId: 5})
 	}
 	d := newStore(t, s)
 	mustOK(t, d.AddPendingNode(ctx, 5, "n"))

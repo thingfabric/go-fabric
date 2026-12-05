@@ -17,14 +17,15 @@ import (
 	"context"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
 
 const (
-	lmProviderCluster uint32 = 0x0553 // WebRtcTransportProvider
-	lmProvideOffer    uint32 = 0x02   // ProvideOffer, "L"
-	lmOnOffCluster    uint32 = 0x0006
-	lmToggle          uint32 = 0x02
+	lmProviderCluster datatype.ClusterID = 0x0553 // WebRtcTransportProvider
+	lmProvideOffer    uint32             = 0x02   // ProvideOffer, "L"
+	lmOnOffCluster    datatype.ClusterID = 0x0006
+	lmToggle          uint32             = 0x02
 )
 
 // lmGateDispatcher grants or refuses each gate on demand: the access check
@@ -37,7 +38,7 @@ type lmGateDispatcher struct {
 	timed      bool
 }
 
-func (d *lmGateDispatcher) CheckACL(context.Context, uint8, uint64, []uint32, uint16, uint32, uint8) StatusCode {
+func (d *lmGateDispatcher) CheckACL(context.Context, datatype.FabricIndex, datatype.NodeID, []uint32, datatype.EndpointNumber, datatype.ClusterID, uint8) StatusCode {
 	if d.denyACL {
 		return StatusUnsupportedAccess
 	}
@@ -51,11 +52,13 @@ func (d *lmGateDispatcher) CommandPathStatus(ConcreteCommandPath) StatusCode {
 	return d.pathStatus
 }
 
-func (d *lmGateDispatcher) IsTimedCommand(uint16, uint32, uint32) bool { return d.timed }
+func (d *lmGateDispatcher) IsTimedCommand(datatype.EndpointNumber, datatype.ClusterID, datatype.CommandID) bool {
+	return d.timed
+}
 
-func (d *lmGateDispatcher) CommandTargets(p ConcreteCommandPath, authorize CommandAuthorizer) []uint16 {
-	var out []uint16
-	for _, ep := range []uint16{2, 3} {
+func (d *lmGateDispatcher) CommandTargets(p ConcreteCommandPath, authorize CommandAuthorizer) []datatype.EndpointNumber {
+	var out []datatype.EndpointNumber
+	for _, ep := range []datatype.EndpointNumber{2, 3} {
 		if authorize(ep, p.Cluster, p.Command).IsSuccess() {
 			out = append(out, ep)
 		}
@@ -63,7 +66,7 @@ func (d *lmGateDispatcher) CommandTargets(p ConcreteCommandPath, authorize Comma
 	return out
 }
 
-func lmConcreteInvoke(cluster, cmd uint32) CommandInvocation {
+func lmConcreteInvoke(cluster datatype.ClusterID, cmd datatype.CommandID) CommandInvocation {
 	inv := wildcardInvoke(cluster, cmd)
 	inv.Path.Endpoint, inv.Path.HasEndpoint = 2, true
 	return inv
@@ -75,10 +78,10 @@ func lmConcreteInvoke(cluster, cmd uint32) CommandInvocation {
 // session that stated nothing is not gated (the caller's check).
 func TestInvokeLargeMessageGate(t *testing.T) {
 	t.Parallel()
-	if !schema.CommandLargeMessage(lmProviderCluster, lmProvideOffer) {
+	if !schema.CommandLargeMessage(lmProviderCluster, datatype.CommandID(lmProvideOffer)) {
 		t.Fatal("precondition: WebRtcTransportProvider.ProvideOffer has no Large Message quality in the schema")
 	}
-	if schema.CommandLargeMessage(lmOnOffCluster, lmToggle) {
+	if schema.CommandLargeMessage(lmOnOffCluster, datatype.CommandID(lmToggle)) {
 		t.Fatal("precondition: OnOff.Toggle has the Large Message quality")
 	}
 	base := WithTimedInteraction(WithSubject(WithFabricFilter(context.Background(), false, 1), 0x77, nil), false)
@@ -96,7 +99,7 @@ func TestInvokeLargeMessageGate(t *testing.T) {
 		t.Run(s.name+"/concrete", func(t *testing.T) {
 			t.Parallel()
 			d := &lmGateDispatcher{}
-			resp := HandleInvokeRequest(s.ctx, d, InvokeRequest{Invokes: []CommandInvocation{lmConcreteInvoke(lmProviderCluster, lmProvideOffer)}})
+			resp := HandleInvokeRequest(s.ctx, d, InvokeRequest{Invokes: []CommandInvocation{lmConcreteInvoke(lmProviderCluster, datatype.CommandID(lmProvideOffer))}})
 			if len(resp.Responses) != 1 {
 				t.Fatalf("responses = %+v, want one", resp.Responses)
 			}
@@ -114,7 +117,7 @@ func TestInvokeLargeMessageGate(t *testing.T) {
 		t.Run(s.name+"/wildcard", func(t *testing.T) {
 			t.Parallel()
 			d := &lmGateDispatcher{}
-			req := InvokeRequest{Invokes: []CommandInvocation{wildcardInvoke(lmProviderCluster, lmProvideOffer)}}
+			req := InvokeRequest{Invokes: []CommandInvocation{wildcardInvoke(lmProviderCluster, datatype.CommandID(lmProvideOffer))}}
 			eps := DispatchEndpoints(s.ctx, d, req)
 			resp := HandleInvokeRequest(s.ctx, d, req)
 			if s.large {
@@ -130,7 +133,7 @@ func TestInvokeLargeMessageGate(t *testing.T) {
 		t.Run(s.name+"/plain command", func(t *testing.T) {
 			t.Parallel()
 			d := &lmGateDispatcher{}
-			HandleInvokeRequest(s.ctx, d, InvokeRequest{Invokes: []CommandInvocation{lmConcreteInvoke(lmOnOffCluster, lmToggle), wildcardInvoke(lmOnOffCluster, lmToggle)}})
+			HandleInvokeRequest(s.ctx, d, InvokeRequest{Invokes: []CommandInvocation{lmConcreteInvoke(lmOnOffCluster, datatype.CommandID(lmToggle)), wildcardInvoke(lmOnOffCluster, datatype.CommandID(lmToggle))}})
 			if len(d.invoked) != 3 {
 				t.Errorf("a command without the quality ran on %v, want the concrete and both wildcard endpoints", d.invoked)
 			}
@@ -160,7 +163,7 @@ func TestInvokeLargeMessageGateOrder(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			resp := HandleInvokeRequest(udp, tc.d, InvokeRequest{Invokes: []CommandInvocation{lmConcreteInvoke(lmProviderCluster, lmProvideOffer)}})
+			resp := HandleInvokeRequest(udp, tc.d, InvokeRequest{Invokes: []CommandInvocation{lmConcreteInvoke(lmProviderCluster, datatype.CommandID(lmProvideOffer))}})
 			if len(resp.Responses) != 1 || resp.Responses[0].Status.Status != tc.want {
 				t.Errorf("answered %+v, want %s", resp.Responses, tc.want)
 			}
@@ -169,7 +172,7 @@ func TestInvokeLargeMessageGateOrder(t *testing.T) {
 	// The wildcard path: a refused authority leaves the endpoint out before
 	// the gate is asked, and so does the gate itself — no entry either way.
 	d := &lmGateDispatcher{denyACL: true}
-	if resp := HandleInvokeRequest(udp, d, InvokeRequest{Invokes: []CommandInvocation{wildcardInvoke(lmProviderCluster, lmProvideOffer)}}); len(resp.Responses) != 0 {
+	if resp := HandleInvokeRequest(udp, d, InvokeRequest{Invokes: []CommandInvocation{wildcardInvoke(lmProviderCluster, datatype.CommandID(lmProvideOffer))}}); len(resp.Responses) != 0 {
 		t.Errorf("wildcard with access refused answered %+v, want nothing", resp.Responses)
 	}
 }
@@ -183,11 +186,11 @@ func TestInvokeLargeMessageGateOrder(t *testing.T) {
 func TestGroupInvokeLeavesALargeMessageCommandOut(t *testing.T) {
 	t.Parallel()
 	d := &lmGateDispatcher{}
-	HandleGroupInvoke(groupCtx(2, 3), d, InvokeRequest{Invokes: []CommandInvocation{wildcardInvoke(lmProviderCluster, lmProvideOffer)}}, nil)
+	HandleGroupInvoke(groupCtx(2, 3), d, InvokeRequest{Invokes: []CommandInvocation{wildcardInvoke(lmProviderCluster, datatype.CommandID(lmProvideOffer))}}, nil)
 	if len(d.invoked) != 0 {
 		t.Fatalf("a Large Message command ran on %v over a group session", d.invoked)
 	}
-	HandleGroupInvoke(groupCtx(2, 3), d, InvokeRequest{Invokes: []CommandInvocation{wildcardInvoke(lmOnOffCluster, lmToggle)}}, nil)
+	HandleGroupInvoke(groupCtx(2, 3), d, InvokeRequest{Invokes: []CommandInvocation{wildcardInvoke(lmOnOffCluster, datatype.CommandID(lmToggle))}}, nil)
 	if len(d.invoked) != 2 {
 		t.Fatalf("a plain command ran on %v, want both members", d.invoked)
 	}

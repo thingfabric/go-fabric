@@ -23,6 +23,8 @@ import (
 	"fmt"
 	"math/big"
 	"strings"
+
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // DiscoveryCaps is the bitmap exposed in the QR onboarding payload
@@ -49,7 +51,7 @@ type Payload struct {
 	// defines exactly one (0); reserved 3 bits.
 	Version uint8
 	// VendorID is the IANA-assigned vendor identifier (16 bits).
-	VendorID uint16
+	VendorID datatype.VendorID
 	// ProductID is the vendor-assigned product identifier (16 bits).
 	ProductID uint16
 	// CustomFlow selects the commissioning flow. 0 = Standard, 1 =
@@ -237,8 +239,8 @@ func ManualCode(discriminator uint16, passcode uint32) (string, error) {
 // db91886c): the first digit is (discriminator >> 10) | 1 << 2, the vendor
 // and product id are five digits each, and the Verhoeff check digit
 // closes the code.
-func ManualCodeLong(discriminator uint16, passcode uint32, vendorID, productID uint16) (string, error) {
-	return manualCode(discriminator, passcode, &[2]uint16{vendorID, productID}, true)
+func ManualCodeLong(discriminator uint16, passcode uint32, vendorID datatype.VendorID, productID uint16) (string, error) {
+	return manualCode(discriminator, passcode, &[2]uint16{uint16(vendorID), productID}, true)
 }
 
 // manualCode writes the short or (vendorProduct set) long form; validate

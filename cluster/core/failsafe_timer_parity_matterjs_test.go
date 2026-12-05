@@ -20,6 +20,7 @@ import (
 
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/cluster/core"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -42,7 +43,7 @@ func newFailsafeTimerFixture(t *testing.T, maxSeconds, cumulativeSeconds uint16)
 		FailSafeMaxSeconds:           maxSeconds,
 		CumulativeFailSafeMaxSeconds: cumulativeSeconds,
 		Clock:                        f.clk,
-		OnFailSafeExpired:            func(_ context.Context, idx uint8) { f.expired <- idx },
+		OnFailSafeExpired:            func(_ context.Context, idx datatype.FabricIndex) { f.expired <- uint8(idx) },
 	})
 	return f
 }

@@ -12,6 +12,7 @@ import (
 	"strconv"
 
 	"thingfabric.dev/go-fabric/bridge"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/surface"
 )
@@ -79,7 +80,7 @@ func assembledSurface(topo *endpoint.Topology) []assembledEndpoint {
 		}
 		key, storeKey := surfaceKeys(ep)
 		s := endpoint.SurfaceEndpoint(key, endpoint.ClusterServers(ep))
-		s.Number = ep.ID
+		s.Number = uint16(ep.ID)
 		out = append(out, assembledEndpoint{ep: ep, key: key, storeKey: storeKey, surface: s})
 	}
 	return out
@@ -215,7 +216,7 @@ func (n *Node) announceSurface(ctx context.Context) {
 	if len(drifts) == 0 {
 		return
 	}
-	var raise []uint16
+	var raise []datatype.EndpointNumber
 	for i := range drifts {
 		if id, ok := configurationVersionCarrier(topo, drifts[i].ep); ok && !slices.Contains(raise, id) {
 			raise = append(raise, id)
@@ -335,14 +336,14 @@ func (n *Node) deliverSurfaceChanges() {
 
 // descriptorClusterID is the Descriptor cluster (descriptor.element.ts,
 // 0x001D).
-const descriptorClusterID uint32 = 0x001D
+const descriptorClusterID datatype.ClusterID = 0x001D
 
 // configurationVersionCarrier returns the number of the bridged endpoint
 // whose BridgedDeviceBasicInformation announces a change of ep: ep itself,
 // or for a part the bridged endpoint it belongs to; false for the root,
 // the Aggregator and a part under either, whose change the root's
 // BasicInformation announces.
-func configurationVersionCarrier(topo *endpoint.Topology, ep *endpoint.Endpoint) (uint16, bool) {
+func configurationVersionCarrier(topo *endpoint.Topology, ep *endpoint.Endpoint) (datatype.EndpointNumber, bool) {
 	for range len(topo.Endpoints) {
 		if ep == nil || ep.IsRoot() || ep.IsAggregator() {
 			return 0, false
@@ -358,13 +359,13 @@ func configurationVersionCarrier(topo *endpoint.Topology, ep *endpoint.Endpoint)
 // changedClusters are the ids of the clusters changes name, ascending and
 // once each: a cluster added, removed or changed in its revision,
 // FeatureMap or one of its lists. A device type change names none.
-func changedClusters(changes []surface.Change) []uint32 {
-	var out []uint32
+func changedClusters(changes []surface.Change) []datatype.ClusterID {
+	var out []datatype.ClusterID
 	for _, ch := range changes {
-		if ch.Kind == surface.KindDeviceType || slices.Contains(out, ch.Cluster) {
+		if ch.Kind == surface.KindDeviceType || slices.Contains(out, datatype.ClusterID(ch.Cluster)) {
 			continue
 		}
-		out = append(out, ch.Cluster)
+		out = append(out, datatype.ClusterID(ch.Cluster))
 	}
 	slices.Sort(out)
 	return out

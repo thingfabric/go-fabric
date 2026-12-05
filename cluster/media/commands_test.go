@@ -15,6 +15,7 @@ import (
 	keypaddef "thingfabric.dev/go-fabric/cluster/spec/keypadinput"
 	lowpowerdef "thingfabric.dev/go-fabric/cluster/spec/lowpower"
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -43,7 +44,7 @@ func TestKeypadSendKey(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	wantResponse(t, keypaddef.Definition, keypaddef.CmdSendKeyResponse, resp.(keypaddef.SendKeyResponse), keypaddef.SendKeyResponse{Status: keypaddef.StatusSuccess})
+	wantResponse(t, keypaddef.Definition, uint32(keypaddef.CmdSendKeyResponse), resp.(keypaddef.SendKeyResponse), keypaddef.SendKeyResponse{Status: keypaddef.StatusSuccess})
 	resp, err = invoke(t, srv, keypaddef.Definition, keypaddef.CmdSendKey, keypaddef.SendKeyRequest{KeyCode: keypaddef.CecKeyCodePlay})
 	if err != nil || resp.(keypaddef.SendKeyResponse).Status != keypaddef.StatusUnsupportedKey {
 		t.Fatalf("an unsupported key: %v %v", resp, err)
@@ -118,7 +119,7 @@ func TestContentAppObserverMessage(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	wantResponse(t, observerdef.Definition, observerdef.CmdContentAppMessageResponse, resp.(observerdef.ContentAppMessageResponse),
+	wantResponse(t, observerdef.Definition, uint32(observerdef.CmdContentAppMessageResponse), resp.(observerdef.ContentAppMessageResponse),
 		observerdef.ContentAppMessageResponse{Status: observerdef.StatusSuccess, Data: spectest.Ptr("exampleData"), EncodingHint: spectest.Ptr("Zoo")})
 	if _, err := media.NewContentAppObserver(media.ContentAppObserverConfig{}); !errors.Is(err, media.ErrNilPort) {
 		t.Errorf("no port: %v", err)
@@ -154,7 +155,7 @@ func (l *login) Logout(context.Context, logindef.LogoutRequest) error {
 func TestAccountLogin(t *testing.T) {
 	t.Parallel()
 	port := &login{pin: "20202021"}
-	srv, err := media.NewAccountLogin(media.AccountLoginConfig{Port: port, Events: []uint32{logindef.EventLoggedOut}})
+	srv, err := media.NewAccountLogin(media.AccountLoginConfig{Port: port, Events: []datatype.EventID{logindef.EventLoggedOut}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -162,8 +163,8 @@ func TestAccountLogin(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	wantResponse(t, logindef.Definition, logindef.CmdGetSetupPinResponse, resp.(logindef.GetSetupPinResponse), logindef.GetSetupPinResponse{SetupPin: "20202021"})
-	node := uint64(0x12344321)
+	wantResponse(t, logindef.Definition, uint32(logindef.CmdGetSetupPinResponse), resp.(logindef.GetSetupPinResponse), logindef.GetSetupPinResponse{SetupPin: "20202021"})
+	node := datatype.NodeID(0x12344321)
 	if _, err := invoke(t, srv, logindef.Definition, logindef.CmdLogin, logindef.LoginRequest{TempAccountIdentifier: "1234efgh5678abcd", SetupPin: "20202021", Node: &node}); err != nil {
 		t.Fatal(err)
 	}
@@ -175,7 +176,7 @@ func TestAccountLogin(t *testing.T) {
 	if len(port.logins) != 2 || *port.logins[0].Node != node || port.outs != 1 {
 		t.Errorf("logins %+v, logouts %d", port.logins, port.outs)
 	}
-	for _, cmd := range []uint32{logindef.CmdGetSetupPin, logindef.CmdLogin, logindef.CmdLogout} {
+	for _, cmd := range []datatype.CommandID{logindef.CmdGetSetupPin, logindef.CmdLogin, logindef.CmdLogout} {
 		if !srv.IsTimedCommand(cmd) {
 			t.Errorf("command 0x%02X is not timed", cmd)
 		}

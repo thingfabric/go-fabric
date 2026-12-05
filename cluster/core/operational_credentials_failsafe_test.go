@@ -11,6 +11,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/cluster/specserver"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -29,7 +30,7 @@ func TestOpcreds_OnFailSafeExpiry_ClearsPendingTrustRoot(t *testing.T) {
 
 	oc, _ := opcredsWithFakeStore(t)
 	// Allow AddTrustedRootCertificate without a real FailSafe gate.
-	oc.SetFailSafe(func() (uint8, bool) { return 0, true })
+	oc.SetFailSafe(func() (datatype.FabricIndex, bool) { return 0, true })
 
 	// Install the trusted root.
 	_, err := oc.MatterInvoke(
@@ -75,7 +76,7 @@ func TestOpcreds_OnFailSafeExpiry_ClearsAllPendingFields(t *testing.T) {
 	rootRaw, _, _ := buildTestNOCAndRoot(t)
 
 	oc, _ := opcredsWithFakeStore(t)
-	oc.SetFailSafe(func() (uint8, bool) { return 0, true })
+	oc.SetFailSafe(func() (datatype.FabricIndex, bool) { return 0, true })
 
 	ctx := context.Background()
 
@@ -144,7 +145,7 @@ func TestOpcreds_OnFailSafeExpiry_WiredViaGeneralCommissioning(t *testing.T) {
 		rootRaw, _, _ := buildTestNOCAndRoot(t)
 
 		oc, _ := opcredsWithFakeStore(t)
-		oc.SetFailSafe(func() (uint8, bool) { return 0, true })
+		oc.SetFailSafe(func() (datatype.FabricIndex, bool) { return 0, true })
 
 		gc, err := core.NewGeneralCommissioning(core.GeneralCommissioningConfig{
 			LocationCapability: core.RegulatoryIndoorOutdoor,
@@ -155,7 +156,7 @@ func TestOpcreds_OnFailSafeExpiry_WiredViaGeneralCommissioning(t *testing.T) {
 		}
 
 		// Wire expiry → OpCreds cleanup.
-		gc.SetOnFailSafeExpiredForTest(func(ctx context.Context, fabricIndex uint8) {
+		gc.SetOnFailSafeExpiredForTest(func(ctx context.Context, fabricIndex datatype.FabricIndex) {
 			oc.OnFailSafeExpiry(ctx, fabricIndex)
 		})
 
@@ -208,7 +209,7 @@ func TestOpcreds_OnFailSafeExpiry_AllowsNocCycleAfterExpiry(t *testing.T) {
 	rootRaw, _, _ := buildTestNOCAndRoot(t)
 
 	oc, _ := opcredsWithFakeStore(t)
-	oc.SetFailSafe(func() (uint8, bool) { return 0, true })
+	oc.SetFailSafe(func() (datatype.FabricIndex, bool) { return 0, true })
 	ctx := core.WithInvokeSessionID(context.Background(), 0) // PASE / session-0 path
 
 	csrNonce := make([]byte, 32)

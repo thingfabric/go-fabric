@@ -12,6 +12,7 @@ import (
 	threaddiagdef "thingfabric.dev/go-fabric/cluster/spec/threadnetworkdiagnostics"
 	wifidiagdef "thingfabric.dev/go-fabric/cluster/spec/wifinetworkdiagnostics"
 	"thingfabric.dev/go-fabric/controller/client"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
 )
 
@@ -21,7 +22,7 @@ import (
 // client.Node; a test or a host with its own cache fills one by hand.
 type Image struct {
 	// NodeID is the node's operational node id.
-	NodeID uint64
+	NodeID datatype.NodeID
 	// Available: the controller is connected to the node.
 	Available bool
 	// IsBridge: an endpoint of the node lists the Aggregator device type.
@@ -66,7 +67,7 @@ func ImageOf(n *client.Node) (Image, bool) {
 	img := Image{
 		NodeID:    addr.NodeID,
 		Available: n.ConnectionState() == client.Connected,
-		IsBridge:  slices.Contains(props.DeviceTypes, uint32(device.AggregatorID)),
+		IsBridge:  slices.Contains(props.DeviceTypes, device.AggregatorID),
 	}
 	if ep := n.Endpoint(0); ep != nil {
 		nc := ep.Cluster(netcommdef.ClusterID)

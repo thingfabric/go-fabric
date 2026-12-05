@@ -7,6 +7,8 @@ import (
 	"maps"
 	"slices"
 	"sync"
+
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // Store persists a node's image: endpoint → cluster → attribute values and
@@ -22,12 +24,12 @@ type Store interface {
 	// Save stores values of one cluster: a nil value deletes its key
 	// (EndpointStore.ts:58-131); version is the cluster's DataVersion, nil
 	// for an unknown one.
-	Save(nodeID string, ep uint16, cluster uint32, values map[uint32][]byte, version *uint32) error
+	Save(nodeID string, ep datatype.EndpointNumber, cluster datatype.ClusterID, values map[datatype.AttributeID][]byte, version *datatype.DataVersion) error
 	// EraseCluster removes one cluster (DatasourceCache.erase,
 	// LocalWriter.ts:38-40).
-	EraseCluster(nodeID string, ep uint16, cluster uint32) error
+	EraseCluster(nodeID string, ep datatype.EndpointNumber, cluster datatype.ClusterID) error
 	// EraseEndpoint removes an endpoint (ClientEndpointStore.erase).
-	EraseEndpoint(nodeID string, ep uint16) error
+	EraseEndpoint(nodeID string, ep datatype.EndpointNumber) error
 	// EraseNode removes the node (ClientNodeStore.erase,
 	// ClientNodeStore.ts:88-107).
 	EraseNode(nodeID string) error
@@ -40,15 +42,15 @@ type Store interface {
 
 // StoredEndpoint is one endpoint of a node as a [Store] holds it.
 type StoredEndpoint struct {
-	Number   uint16
+	Number   datatype.EndpointNumber
 	Clusters []StoredCluster
 }
 
 // StoredCluster is one cluster of an endpoint as a [Store] holds it.
 type StoredCluster struct {
-	ID      uint32
-	Values  map[uint32][]byte
-	Version *uint32
+	ID      datatype.ClusterID
+	Values  map[datatype.AttributeID][]byte
+	Version *datatype.DataVersion
 }
 
 // MemoryStore is a [Store] in memory. The zero value is ready.
@@ -68,10 +70,10 @@ func (m *MemoryStore) Load(nodeID string) ([]StoredEndpoint, error) {
 	eps := m.nodes[nodeID]
 	out := make([]StoredEndpoint, 0, len(eps))
 	for _, ep := range slices.Sorted(maps.Keys(eps)) {
-		se := StoredEndpoint{Number: ep}
+		se := StoredEndpoint{Number: datatype.EndpointNumber(ep)}
 		for _, id := range slices.Sorted(maps.Keys(eps[ep])) {
 			c := eps[ep][id]
-			sc := StoredCluster{ID: id, Values: make(map[uint32][]byte, len(c.Values))}
+			sc := StoredCluster{ID: datatype.ClusterID(id), Values: make(map[datatype.AttributeID][]byte, len(c.Values))}
 			for k, v := range c.Values {
 				sc.Values[k] = slices.Clone(v)
 			}
@@ -87,7 +89,7 @@ func (m *MemoryStore) Load(nodeID string) ([]StoredEndpoint, error) {
 }
 
 // Save implements [Store].
-func (m *MemoryStore) Save(nodeID string, ep uint16, cluster uint32, values map[uint32][]byte, version *uint32) error {
+func (m *MemoryStore) Save(nodeID string, ep datatype.EndpointNumber, cluster datatype.ClusterID, values map[datatype.AttributeID][]byte, version *datatype.DataVersion) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if m.nodes == nil {
@@ -96,13 +98,13 @@ func (m *MemoryStore) Save(nodeID string, ep uint16, cluster uint32, values map[
 	if m.nodes[nodeID] == nil {
 		m.nodes[nodeID] = map[uint16]map[uint32]*StoredCluster{}
 	}
-	if m.nodes[nodeID][ep] == nil {
-		m.nodes[nodeID][ep] = map[uint32]*StoredCluster{}
+	if m.nodes[nodeID][uint16(ep)] == nil {
+		m.nodes[nodeID][uint16(ep)] = map[uint32]*StoredCluster{}
 	}
-	c := m.nodes[nodeID][ep][cluster]
+	c := m.nodes[nodeID][uint16(ep)][uint32(cluster)]
 	if c == nil {
-		c = &StoredCluster{ID: cluster, Values: map[uint32][]byte{}}
-		m.nodes[nodeID][ep][cluster] = c
+		c = &StoredCluster{ID: cluster, Values: map[datatype.AttributeID][]byte{}}
+		m.nodes[nodeID][uint16(ep)][uint32(cluster)] = c
 	}
 	for k, v := range values {
 		if v == nil {
@@ -120,18 +122,18 @@ func (m *MemoryStore) Save(nodeID string, ep uint16, cluster uint32, values map[
 }
 
 // EraseCluster implements [Store].
-func (m *MemoryStore) EraseCluster(nodeID string, ep uint16, cluster uint32) error {
+func (m *MemoryStore) EraseCluster(nodeID string, ep datatype.EndpointNumber, cluster datatype.ClusterID) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	delete(m.nodes[nodeID][ep], cluster)
+	delete(m.nodes[nodeID][uint16(ep)], uint32(cluster))
 	return nil
 }
 
 // EraseEndpoint implements [Store].
-func (m *MemoryStore) EraseEndpoint(nodeID string, ep uint16) error {
+func (m *MemoryStore) EraseEndpoint(nodeID string, ep datatype.EndpointNumber) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	delete(m.nodes[nodeID], ep)
+	delete(m.nodes[nodeID], uint16(ep))
 	return nil
 }
 

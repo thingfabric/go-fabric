@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/secure/sigma"
 	"thingfabric.dev/go-fabric/transport/message"
 	"thingfabric.dev/go-fabric/transport/mrp"
@@ -64,8 +65,8 @@ func startInitiatedHandshake(t *testing.T, r *unsecuredRig) initiatedHandshake {
 
 // responderDatagram is a responder's message on the unsecured session,
 // addressed to the initiator destNodeID.
-func responderDatagram(counter uint32, destNodeID uint64, proto message.ProtocolHeader, payload []byte) []byte {
-	hdr := message.Header{MessageCounter: counter, DestSize: message.DestNodeID, DestNodeID: destNodeID}
+func responderDatagram(counter uint32, destNodeID datatype.NodeID, proto message.ProtocolHeader, payload []byte) []byte {
+	hdr := message.Header{MessageCounter: counter, DestSize: message.DestNodeID, DestNodeID: uint64(destNodeID)}
 	datagram := append(hdr.Marshal(), proto.Marshal()...)
 	return append(datagram, payload...)
 }
@@ -92,7 +93,7 @@ func TestInitiatedHandshakeTakesRepliesOfItsPeerOnly(t *testing.T) {
 		other := message.ProtocolHeader{
 			Opcode: mrp.SCOpcodeStatusReport, ExchangeID: sigma1.ExchangeID, ProtocolID: mrp.SecureChannelProtocolID, NeedsAck: true,
 		}
-		if err := r.b.dispatch(ctx, responderDatagram(500, sigma1Hdr.SourceNodeID^1, other, failure), r.peer.LocalAddr()); err != nil {
+		if err := r.b.dispatch(ctx, responderDatagram(500, datatype.NodeID(sigma1Hdr.SourceNodeID^1), other, failure), r.peer.LocalAddr()); err != nil {
 			t.Fatalf("dispatch(StatusReport of another initiator): %v", err)
 		}
 		// The peer the handshake addressed answers with a Sigma2 that does
@@ -101,7 +102,7 @@ func TestInitiatedHandshakeTakesRepliesOfItsPeerOnly(t *testing.T) {
 			Opcode: mrp.SCOpcodeSigma2, ExchangeID: sigma1.ExchangeID, ProtocolID: mrp.SecureChannelProtocolID,
 			NeedsAck: true, HasAck: true, AckCounter: sigma1Hdr.MessageCounter,
 		}
-		if err := r.b.dispatch(ctx, responderDatagram(77, sigma1Hdr.SourceNodeID, sigma2, []byte{0xFF}), r.peer.LocalAddr()); err != nil {
+		if err := r.b.dispatch(ctx, responderDatagram(77, datatype.NodeID(sigma1Hdr.SourceNodeID), sigma2, []byte{0xFF}), r.peer.LocalAddr()); err != nil {
 			t.Fatalf("dispatch(Sigma2): %v", err)
 		}
 		select {
@@ -153,7 +154,7 @@ func TestCASEInitiatorRefusesAFailureStatusReport(t *testing.T) {
 					Opcode: mrp.SCOpcodeStatusReport, ExchangeID: h.exchange.ExchangeID, ProtocolID: mrp.SecureChannelProtocolID,
 					NeedsAck: true, HasAck: true, AckCounter: h.sigma1.MessageCounter,
 				}
-				if err := r.b.dispatch(h.ctx, responderDatagram(77, h.sigma1.SourceNodeID, proto, report), r.peer.LocalAddr()); err != nil {
+				if err := r.b.dispatch(h.ctx, responderDatagram(77, datatype.NodeID(h.sigma1.SourceNodeID), proto, report), r.peer.LocalAddr()); err != nil {
 					t.Fatalf("dispatch(StatusReport): %v", err)
 				}
 				select {

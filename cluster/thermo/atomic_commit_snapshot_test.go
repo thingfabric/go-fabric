@@ -9,6 +9,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	tdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // blockingCommitPresetStore lets New seed it, then blocks the first
@@ -46,7 +47,7 @@ func TestCommitWriteStoresTheValuesStagedWhenItBegan(t *testing.T) {
 		cfg.Schedules = []Schedule{sc}
 		cfg.PresetStore = store
 	})
-	both := []uint32{tdef.AttrPresets, tdef.AttrSchedules}
+	both := []datatype.AttributeID{tdef.AttrPresets, tdef.AttrSchedules}
 	atomicAs(t, s, atomicBeginWrite, both)
 	stage(t, s, tdef.AttrPresets, s.Presets())
 	stage(t, s, tdef.AttrSchedules, s.Schedules()) // keeps built-in 01

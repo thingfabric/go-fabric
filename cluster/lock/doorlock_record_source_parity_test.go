@@ -9,6 +9,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/lock"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	lockdef "thingfabric.dev/go-fabric/cluster/spec/doorlock"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -33,7 +34,7 @@ func TestParity_DoorLock_RecordSource(t *testing.T) {
 		}
 	})
 	ctx := withPairFabric()
-	null, pair := spec.NullOf[uint8](), spec.ValueOf[uint8](pairFabric)
+	null, pair := spec.NullOf[datatype.FabricIndex](), spec.ValueOf[datatype.FabricIndex](pairFabric)
 
 	getUser := func(index uint16) lockdef.GetUserResponse {
 		t.Helper()

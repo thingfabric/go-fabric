@@ -7,6 +7,7 @@ import (
 	"fmt"
 
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -53,7 +54,7 @@ func groupCommandFieldsReader(path im.ConcreteCommandPath, dec *tlv.Decoder) (fi
 // [0] group-id GroupId, [1] string GroupName. The request passed its
 // definition's check (heldByDefinition): both are present and of their
 // type (R2-P6-test-0811).
-func decodeGroupIDAndName(dec *tlv.Decoder, cmd string) (groupID uint16, name string, err error) {
+func decodeGroupIDAndName(dec *tlv.Decoder, cmd string) (groupID datatype.GroupID, name string, err error) {
 	for {
 		el, nerr := dec.Next()
 		if nerr != nil {
@@ -65,7 +66,7 @@ func decodeGroupIDAndName(dec *tlv.Decoder, cmd string) (groupID uint16, name st
 		if el.Tag.Kind == tlv.TagKindContext {
 			switch el.Tag.Number {
 			case 0:
-				groupID = uint16(el.Uint) //nolint:gosec // the definition held the width
+				groupID = datatype.GroupID(el.Uint) //nolint:gosec // the definition held the width
 			case 1:
 				name = el.String
 			}
@@ -88,12 +89,12 @@ func decodeAddGroupIfIdentifyingRequest(dec *tlv.Decoder) (mattercore.AddGroupIf
 
 func decodeViewGroupRequest(dec *tlv.Decoder) (mattercore.ViewGroupRequest, error) {
 	id, err := decodeSingleUint16Request(dec, "ViewGroup")
-	return mattercore.ViewGroupRequest{GroupID: id}, err
+	return mattercore.ViewGroupRequest{GroupID: datatype.GroupID(id)}, err
 }
 
 func decodeRemoveGroupRequest(dec *tlv.Decoder) (mattercore.RemoveGroupRequest, error) {
 	id, err := decodeSingleUint16Request(dec, "RemoveGroup")
-	return mattercore.RemoveGroupRequest{GroupID: id}, err
+	return mattercore.RemoveGroupRequest{GroupID: datatype.GroupID(id)}, err
 }
 
 // decodeGetGroupMembershipRequest reads GetGroupMembership:
@@ -117,7 +118,7 @@ func decodeGetGroupMembershipRequest(dec *tlv.Decoder) (mattercore.GetGroupMembe
 			}
 			continue
 		}
-		req.GroupList = []uint16{}
+		req.GroupList = []datatype.GroupID{}
 		for {
 			item, err := dec.Next()
 			if err != nil {
@@ -126,7 +127,7 @@ func decodeGetGroupMembershipRequest(dec *tlv.Decoder) (mattercore.GetGroupMembe
 			if item.IsEndContainer {
 				break
 			}
-			req.GroupList = append(req.GroupList, uint16(item.Uint)) //nolint:gosec // the definition held the width
+			req.GroupList = append(req.GroupList, datatype.GroupID(item.Uint)) //nolint:gosec // the definition held the width
 		}
 	}
 }

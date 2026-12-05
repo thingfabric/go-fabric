@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -63,12 +64,12 @@ type EventMinimumNumber struct {
 	// NodeID is the optional node filter from EventFilterIB tag 0: the
 	// filter applies only to the node with this operational node id
 	// ([EventFiltersFor]).
-	NodeID    uint64
+	NodeID    datatype.NodeID
 	HasNodeID bool
 	// EventMin is the minimum event number (INCLUSIVE lower bound): the
 	// bridge emits events with Number >= EventMin — see [EventLog.Query].
 	// Corresponds to EventFilterIB tag 1.
-	EventMin uint64
+	EventMin datatype.EventNumber
 }
 
 // SubscribeRequest is the in-memory form of a SubscribeRequestMessage.

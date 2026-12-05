@@ -11,6 +11,7 @@ import (
 	"reflect"
 	"slices"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -57,13 +58,13 @@ var (
 // skip encoding attributes for this cluster if your DataVersion still
 // matches". Matter Core Spec §10.6.5.
 type DataVersionFilter struct {
-	Endpoint    uint16
-	Cluster     uint32
-	DataVersion uint32
+	Endpoint    datatype.EndpointNumber
+	Cluster     datatype.ClusterID
+	DataVersion datatype.DataVersion
 	// NodeID is the node the filter's ClusterPathIB names (tag 0) when
 	// HasNodeID is set; a filter for another node is ignored
 	// ([DataVersionFiltersFor]).
-	NodeID    uint64
+	NodeID    datatype.NodeID
 	HasNodeID bool
 }
 
@@ -293,16 +294,16 @@ func readAttributePathField(dec *tlv.Decoder, el tlv.Element, p *ConcreteAttribu
 	var err error
 	switch uint8(el.Tag.Number & 0xFF) {
 	case tagAttrPathNode:
-		p.Node, err = uint64Field(el)
+		p.Node, err = idField[datatype.NodeID](el)
 		p.HasNode = true
 	case tagAttrPathEndpoint:
-		p.Endpoint, err = uint16Field(el)
+		p.Endpoint, err = idField[datatype.EndpointNumber](el)
 		p.HasEndpoint = true
 	case tagAttrPathCluster:
-		p.Cluster, err = uint32Field(el)
+		p.Cluster, err = idField[datatype.ClusterID](el)
 		p.HasCluster = true
 	case tagAttrPathAttribute:
-		p.Attribute, err = uint32Field(el)
+		p.Attribute, err = idField[datatype.AttributeID](el)
 		p.HasAttribute = true
 	case tagAttrPathListIndex:
 		p.HasListIndex = true
@@ -381,7 +382,7 @@ type AttributeReport struct {
 	IsStatus bool
 	// DataVersion is the per-cluster version tag chip emits in
 	// AttributeDataIB.DataVersion (Matter §10.6.1.4), encoded as it is.
-	DataVersion uint32
+	DataVersion datatype.DataVersion
 	// HasDataVersion reports that a received AttributeDataIB carried a
 	// DataVersion — it is optional on the wire (TlvAttributeReportData.ts).
 	// Set by [UnmarshalReportDataTLV]; the encoder ignores it.
@@ -504,7 +505,7 @@ func (rep AttributeReport) marshal(enc *tlv.Encoder, valueWriter AttributeValueW
 		// layer happily ACKed every chunk: Apple's per-element strict
 		// type check threw out every report before MTRDevice ever saw
 		// it, and HAP-service rebuild then failed with Code=24.
-		enc.PutUint32(tlv.ContextTag(tagAttributeDataDataVersion), dataVersion)
+		enc.PutUint32(tlv.ContextTag(tagAttributeDataDataVersion), uint32(dataVersion))
 		rep.Path.MarshalTLV(enc, tlv.ContextTag(tagAttributeDataPath))
 		if scoped != nil {
 			_ = enc.PutRawElement(tlv.ContextTag(tagAttributeDataValue), scoped)
@@ -575,7 +576,7 @@ func HandleReadRequest(ctx context.Context, d Dispatcher, req ReadRequest) Repor
 // addressed to another node is ignored. Mirrors matter.js
 // packages/protocol/src/action/server/AttributeReadResponse.ts:73-77
 // (`if (filterNodeId !== undefined && filterNodeId !== nodeId) continue;`).
-func DataVersionFiltersFor(filters []DataVersionFilter, localNodeID uint64) []DataVersionFilter {
+func DataVersionFiltersFor(filters []DataVersionFilter, localNodeID datatype.NodeID) []DataVersionFilter {
 	out := filters[:0:0]
 	for _, f := range filters {
 		if !f.HasNodeID || f.NodeID == localNodeID {
@@ -595,7 +596,7 @@ func DataVersionFiltersFor(filters []DataVersionFilter, localNodeID uint64) []Da
 // packages/protocol/src/action/server/EventReadResponse.ts:68-77 (the
 // first matching filter sets #eventMinVersion, then break; nodeId is
 // UNSPECIFIED_NODE_ID without a fabric). Review 2026-11 W2-wire-05.
-func EventFiltersFor(filters []EventMinimumNumber, localNodeID uint64) []EventMinimumNumber {
+func EventFiltersFor(filters []EventMinimumNumber, localNodeID datatype.NodeID) []EventMinimumNumber {
 	for _, f := range filters {
 		if !f.HasNodeID || f.NodeID == localNodeID {
 			return []EventMinimumNumber{f}
@@ -612,7 +613,7 @@ func EventFiltersFor(filters []EventMinimumNumber, localNodeID uint64) []EventMi
 // matter.js EventReadResponse.ts:68-77 (one filter applies) and
 // packages/protocol/src/events/OccurrenceManager.ts:250-254 (that single
 // value bounds the query).
-func minEventNumberFromFilters(filters []EventMinimumNumber) uint64 {
+func minEventNumberFromFilters(filters []EventMinimumNumber) datatype.EventNumber {
 	if len(filters) == 0 {
 		return 0
 	}
@@ -652,7 +653,7 @@ func BuildEventReports(paths []ConcreteEventPath, log *EventLog, filters []Event
 		return nil
 	}
 	minNumber := minEventNumberFromFilters(filters)
-	seen := make(map[uint64]struct{})
+	seen := make(map[datatype.EventNumber]struct{})
 	var out []EventReport
 	for _, path := range paths {
 		// The path's wildcards are its absent fields: a concrete
@@ -708,7 +709,7 @@ func BuildEventReports(paths []ConcreteEventPath, log *EventLog, filters []Event
 // another node registers nothing), the node id per DataResponse.ts:57-62;
 // the attribute paths' twin is [AttributeExpansion] (review II,
 // R2-P4-imread-07).
-func EventPathsForNode(paths []ConcreteEventPath, localNodeID uint64) []ConcreteEventPath {
+func EventPathsForNode(paths []ConcreteEventPath, localNodeID datatype.NodeID) []ConcreteEventPath {
 	if !slices.ContainsFunc(paths, func(p ConcreteEventPath) bool { return p.HasNode }) {
 		return paths
 	}
@@ -761,9 +762,9 @@ func HandleReadEventRequest(req ReadRequest, log *EventLog) []EventReport {
 // FabricIndex for every session.
 type EventReadAuthorizer struct {
 	Checker       ACLChecker
-	FabricIndex   uint8
+	FabricIndex   datatype.FabricIndex
 	PASE          bool
-	SubjectNodeID uint64
+	SubjectNodeID datatype.NodeID
 	SubjectCATs   []uint32
 	// Paths answers whether a concrete event path exists; nil takes every
 	// path to exist.
@@ -790,12 +791,12 @@ type EventPathChecker interface {
 // hold) checked against the ACL. A PASE session allows, as
 // AuthorizeEventReports does; without a Checker, or without an accessing
 // fabric, a session that is not PASE is denied.
-func (a EventReadAuthorizer) Allows(ctx context.Context, endpoint uint16, cluster uint32) bool {
+func (a EventReadAuthorizer) Allows(ctx context.Context, endpoint datatype.EndpointNumber, cluster datatype.ClusterID) bool {
 	return a.allowsAt(ctx, endpoint, cluster, schema.ClusterEventScope(cluster).ReadPrivilege)
 }
 
 // allowsAt is Allows at privilege.
-func (a EventReadAuthorizer) allowsAt(ctx context.Context, endpoint uint16, cluster uint32, privilege uint8) bool {
+func (a EventReadAuthorizer) allowsAt(ctx context.Context, endpoint datatype.EndpointNumber, cluster datatype.ClusterID, privilege uint8) bool {
 	// PASE is the only implicit grant: matter.js
 	// packages/protocol/src/interaction/FabricAccessControl.ts:189-191
 	// keys it on `authMode === Pase && isCommissioning`, never on a
@@ -868,7 +869,7 @@ func AuthorizeEventReports(ctx context.Context, auth EventReadAuthorizer, events
 // not hold takes its cluster's scope ([schema.ClusterEventScope]): a
 // cluster with a fabric-sensitive event treats an unknown one as
 // fabric-sensitive too, and a cluster outside the model is View.
-func eventScope(cluster, event uint32) schema.EventScope {
+func eventScope(cluster datatype.ClusterID, event datatype.EventID) schema.EventScope {
 	if s, ok := schema.EventReadScope(cluster, event); ok {
 		return s
 	}
@@ -883,7 +884,7 @@ func eventScope(cluster, event uint32) schema.EventScope {
 // concrete type (the IM layer stays cluster-blind and cannot import the
 // cluster packages). Returns (0,false) when the payload is not a struct
 // exposing an unsigned FabricIndex field.
-func eventPayloadFabricIndex(payload any) (uint8, bool) {
+func eventPayloadFabricIndex(payload any) (datatype.FabricIndex, bool) {
 	if payload == nil {
 		return 0, false
 	}
@@ -909,7 +910,7 @@ func eventPayloadFabricIndex(payload any) (uint8, bool) {
 		if f.Uint() > 0xFF {
 			return 0, false
 		}
-		return uint8(f.Uint()), true //nolint:gosec // G115: checked ≤ 0xFF above
+		return datatype.FabricIndex(f.Uint()), true //nolint:gosec // G115: checked ≤ 0xFF above
 	default:
 		return 0, false
 	}
@@ -928,7 +929,7 @@ const MaxReadPaths = 10_000
 // (0xFFF8-0xFFFD): GeneratedCommandList, AcceptedCommandList, EventList,
 // AttributeList, FeatureMap, ClusterRevision. These are legal on a
 // wildcard-cluster read path; concrete non-global attributes are not.
-func isGlobalAttributeID(attrID uint32) bool {
+func isGlobalAttributeID(attrID datatype.AttributeID) bool {
 	return attrID >= 0xFFF8 && attrID <= 0xFFFD
 }
 

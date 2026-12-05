@@ -14,6 +14,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/cover"
 	wcdef "thingfabric.dev/go-fabric/cluster/spec/windowcovering"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -119,7 +120,7 @@ func TestTilt_CommandsMoveBothAxes(t *testing.T) {
 		t.Fatal(err)
 	}
 	ctx := context.Background()
-	invoke := func(cmd uint32, fields any) {
+	invoke := func(cmd datatype.CommandID, fields any) {
 		t.Helper()
 		if _, err := srv.MatterInvoke(ctx, cmd, fields); err != nil {
 			t.Fatalf("command 0x%02X: %v", cmd, err)
@@ -160,7 +161,7 @@ func TestTilt_OnlyServerRefusesLiftCommand(t *testing.T) {
 	lift := cover.NewWindowCoveringServer(cover.Config{})
 	for _, c := range []struct {
 		srv *cover.WindowCoveringServer
-		cmd uint32
+		cmd datatype.CommandID
 		req any
 	}{
 		{tilt, wcdef.CmdGoToLiftPercentage, wcdef.GoToLiftPercentageRequest{LiftPercent100thsValue: 1}},
@@ -226,7 +227,7 @@ func TestSetTargetPosition_StoresAndReportsWithoutTheMover(t *testing.T) {
 		t.Fatal(err)
 	}
 	var mu sync.Mutex
-	var reported []uint32
+	var reported []datatype.AttributeID
 	unsub := srv.OnAttributeChange(func(change contract.Change) {
 		ids := change.Attributes
 		mu.Lock()
@@ -249,9 +250,9 @@ func TestSetTargetPosition_StoresAndReportsWithoutTheMover(t *testing.T) {
 		t.Errorf("Mover called %d times by the target setter, want 0", n)
 	}
 	mu.Lock()
-	got := append([]uint32(nil), reported...)
+	got := append([]datatype.AttributeID(nil), reported...)
 	mu.Unlock()
-	want := []uint32{wcdef.AttrOperationalStatus, wcdef.AttrTargetPositionLiftPercent100ths, wcdef.AttrTargetPositionLiftPercent100ths}
+	want := []datatype.AttributeID{wcdef.AttrOperationalStatus, wcdef.AttrTargetPositionLiftPercent100ths, wcdef.AttrTargetPositionLiftPercent100ths}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("reported %v, want %v", got, want)
 	}

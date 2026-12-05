@@ -17,6 +17,8 @@ import (
 	"context"
 	"strings"
 	"testing"
+
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // The subtests run in order on one fabric, as the matter.js describe's
@@ -31,7 +33,7 @@ func TestGroupsMulticastPolicy(t *testing.T) {
 	}
 	addr := func(t *testing.T, gid uint16) string {
 		t.Helper()
-		a, err := m.MulticastAddressFor(ctx, 1, gid)
+		a, err := m.MulticastAddressFor(ctx, 1, datatype.GroupID(gid))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -52,13 +54,13 @@ func TestGroupsMulticastPolicy(t *testing.T) {
 	}
 	setPolicy := func(t *testing.T, gid uint16, policy uint8) {
 		t.Helper()
-		if err := m.SetGroupProperties(ctx, 1, gid, &policy, nil); err != nil {
+		if err := m.SetGroupProperties(ctx, 1, datatype.GroupID(gid), &policy, nil); err != nil {
 			t.Fatal(err)
 		}
 	}
 	removePolicy := func(t *testing.T, gid uint16) {
 		t.Helper()
-		if err := m.RemoveGroupProperties(ctx, 1, gid); err != nil {
+		if err := m.RemoveGroupProperties(ctx, 1, datatype.GroupID(gid)); err != nil {
 			t.Fatal(err)
 		}
 	}

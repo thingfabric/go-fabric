@@ -8,13 +8,14 @@ package device
 import (
 	flowmeasurementdef "thingfabric.dev/go-fabric/cluster/spec/flowmeasurement"
 	identifydef "thingfabric.dev/go-fabric/cluster/spec/identify"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
 
 // FlowSensor device type identity: 0x0306, revision 3.
 const (
-	FlowSensorID       schema.DeviceTypeID = 0x0306
-	FlowSensorRevision uint16              = 3
+	FlowSensorID       datatype.DeviceTypeID = 0x0306
+	FlowSensorRevision uint16                = 3
 )
 
 // FlowSensorType returns the FlowSensor device type, matter.js's packages/node/src/devices/flow-sensor.ts;

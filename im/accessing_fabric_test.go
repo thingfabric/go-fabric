@@ -6,6 +6,8 @@ package im
 import (
 	"context"
 	"testing"
+
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // grantingDispatcher grants every access check it is asked and records what
@@ -34,11 +36,11 @@ func (d *grantingDispatcher) Invoke(ctx context.Context, p ConcreteCommandPath, 
 func (d *grantingDispatcher) InvokeAuthorized(ctx context.Context, p ConcreteCommandPath, f any, authorize CommandAuthorizer) []InvokeResult {
 	var out []InvokeResult
 	for _, ep := range []uint16{2, 3} {
-		if !authorize(ep, p.Cluster, p.Command).IsSuccess() {
+		if !authorize(datatype.EndpointNumber(ep), p.Cluster, p.Command).IsSuccess() {
 			continue
 		}
 		at := p
-		at.Endpoint, at.HasEndpoint = ep, true
+		at.Endpoint, at.HasEndpoint = datatype.EndpointNumber(ep), true
 		out = append(out, d.Invoke(ctx, at, f))
 	}
 	return out
@@ -51,18 +53,18 @@ func (d *grantingDispatcher) WriteAuthorized(ctx context.Context, p ConcreteAttr
 	}
 	var out []WriteResult
 	for _, ep := range []uint16{2, 3} {
-		if authorize != nil && !authorize(ep, p.Cluster, p.Attribute).IsSuccess() {
+		if authorize != nil && !authorize(datatype.EndpointNumber(ep), p.Cluster, p.Attribute).IsSuccess() {
 			continue
 		}
 		at := p
-		at.Endpoint, at.HasEndpoint = ep, true
+		at.Endpoint, at.HasEndpoint = datatype.EndpointNumber(ep), true
 		out = append(out, d.Write(ctx, at, v)...)
 	}
 	return out
 }
 
-func (d *grantingDispatcher) CheckACL(_ context.Context, fabric uint8, _ uint64, _ []uint32, _ uint16, _ uint32, _ uint8) StatusCode {
-	d.checked = append(d.checked, fabric)
+func (d *grantingDispatcher) CheckACL(_ context.Context, fabric datatype.FabricIndex, _ datatype.NodeID, _ []uint32, _ datatype.EndpointNumber, _ datatype.ClusterID, _ uint8) StatusCode {
+	d.checked = append(d.checked, uint8(fabric))
 	return StatusSuccess
 }
 
@@ -82,7 +84,7 @@ var (
 func TestHasAccessingFabric(t *testing.T) {
 	t.Parallel()
 	for index, want := range map[uint8]bool{0: false, 1: true, 7: true, 254: true, 255: false} {
-		if got := HasAccessingFabric(index); got != want {
+		if got := HasAccessingFabric(datatype.FabricIndex(index)); got != want {
 			t.Errorf("HasAccessingFabric(%d) = %v, want %v", index, got, want)
 		}
 	}
@@ -110,21 +112,21 @@ func TestGatesTreatAnUnresolvableFabricAsNoFabric(t *testing.T) {
 		onTime             uint32 = 0x4001
 	)
 	for _, index := range []uint8{0, 255} {
-		pase := WithAuthModePASE(WithFabricFilter(context.Background(), false, index))
-		cas := WithSubject(WithFabricFilter(context.Background(), false, index), 0x77, nil)
+		pase := WithAuthModePASE(WithFabricFilter(context.Background(), false, datatype.FabricIndex(index)))
+		cas := WithSubject(WithFabricFilter(context.Background(), false, datatype.FabricIndex(index)), 0x77, nil)
 
 		// The fabric-scoped invoke gate, concrete and wildcard, on the
 		// commissioning channel (whose implicit Administer passes the
 		// access check).
 		d := &grantingDispatcher{}
 		resp := HandleInvokeRequest(pase, d, InvokeRequest{Invokes: []CommandInvocation{{
-			Path: ConcreteCommandPath{Endpoint: 0, Cluster: groupKeyManagement, Command: keySetRead, HasEndpoint: true, HasCluster: true, HasCommand: true},
+			Path: ConcreteCommandPath{Endpoint: 0, Cluster: datatype.ClusterID(groupKeyManagement), Command: datatype.CommandID(keySetRead), HasEndpoint: true, HasCluster: true, HasCommand: true},
 		}}})
 		if len(resp.Responses) != 1 || resp.Responses[0].Status.Status != StatusUnsupportedAccess || len(d.invoked) != 0 {
 			t.Errorf("fabric %d, PASE: KeySetRead answered %+v and ran %v, want UnsupportedAccess and no dispatch", index, resp.Responses, d.invoked)
 		}
 		d = &grantingDispatcher{}
-		HandleInvokeRequest(pase, d, InvokeRequest{Invokes: []CommandInvocation{wildcardInvoke(groupKeyManagement, keySetRead)}})
+		HandleInvokeRequest(pase, d, InvokeRequest{Invokes: []CommandInvocation{wildcardInvoke(datatype.ClusterID(groupKeyManagement), datatype.CommandID(keySetRead))}})
 		if len(d.invoked) != 0 {
 			t.Errorf("fabric %d, PASE: wildcard KeySetRead ran on %v, want no endpoint", index, d.invoked)
 		}
@@ -133,39 +135,39 @@ func TestGatesTreatAnUnresolvableFabricAsNoFabric(t *testing.T) {
 		// access-control source is not asked at all.
 		d = &grantingDispatcher{}
 		resp = HandleInvokeRequest(cas, d, InvokeRequest{Invokes: []CommandInvocation{{
-			Path: ConcreteCommandPath{Endpoint: 2, Cluster: onOff, Command: toggle, HasEndpoint: true, HasCluster: true, HasCommand: true},
+			Path: ConcreteCommandPath{Endpoint: 2, Cluster: datatype.ClusterID(onOff), Command: datatype.CommandID(toggle), HasEndpoint: true, HasCluster: true, HasCommand: true},
 		}}})
 		if len(resp.Responses) != 1 || resp.Responses[0].Status.Status != StatusUnsupportedAccess || len(d.invoked) != 0 || len(d.checked) != 0 {
 			t.Errorf("fabric %d, not PASE: Toggle answered %+v, ran %v, asked the ACL for %v; want UnsupportedAccess, no dispatch, no ACL lookup", index, resp.Responses, d.invoked, d.checked)
 		}
 		d = &grantingDispatcher{}
-		HandleInvokeRequest(cas, d, InvokeRequest{Invokes: []CommandInvocation{wildcardInvoke(onOff, toggle)}})
+		HandleInvokeRequest(cas, d, InvokeRequest{Invokes: []CommandInvocation{wildcardInvoke(datatype.ClusterID(onOff), datatype.CommandID(toggle))}})
 		if len(d.invoked) != 0 || len(d.checked) != 0 {
 			t.Errorf("fabric %d, not PASE: wildcard Toggle ran on %v, asked the ACL for %v", index, d.invoked, d.checked)
 		}
 		d = &grantingDispatcher{}
 		wr := HandleWriteRequest(cas, d, WriteRequest{Writes: []AttributeWrite{{
-			Path: ConcreteAttributePath{Endpoint: 2, Cluster: onOff, Attribute: onTime, HasEndpoint: true, HasCluster: true, HasAttribute: true},
+			Path: ConcreteAttributePath{Endpoint: 2, Cluster: datatype.ClusterID(onOff), Attribute: datatype.AttributeID(onTime), HasEndpoint: true, HasCluster: true, HasAttribute: true},
 		}}})
 		if len(wr.Responses) != 1 || wr.Responses[0].Status.Status != StatusUnsupportedAccess || len(d.written) != 0 || len(d.checked) != 0 {
 			t.Errorf("fabric %d, not PASE: OnTime write answered %+v, stored %v, asked the ACL for %v", index, wr.Responses, d.written, d.checked)
 		}
 		d = &grantingDispatcher{}
 		HandleWriteRequest(cas, d, WriteRequest{Writes: []AttributeWrite{{
-			Path: ConcreteAttributePath{Cluster: onOff, Attribute: onTime, HasCluster: true, HasAttribute: true},
+			Path: ConcreteAttributePath{Cluster: datatype.ClusterID(onOff), Attribute: datatype.AttributeID(onTime), HasCluster: true, HasAttribute: true},
 		}}})
 		if len(d.written) != 0 || len(d.checked) != 0 {
 			t.Errorf("fabric %d, not PASE: wildcard OnTime write stored %v, asked the ACL for %v", index, d.written, d.checked)
 		}
 		d = &grantingDispatcher{}
-		if got := checkSubjectACL(cas, d, index, 0x77, nil, 2, onOff, 1); got != StatusUnsupportedAccess || len(d.checked) != 0 {
+		if got := checkSubjectACL(cas, d, datatype.FabricIndex(index), 0x77, nil, 2, datatype.ClusterID(onOff), 1); got != StatusUnsupportedAccess || len(d.checked) != 0 {
 			t.Errorf("fabric %d: checkSubjectACL = %v after asking the ACL for %v, want UnsupportedAccess without a lookup", index, got, d.checked)
 		}
 
 		// The fabric-scoped write gate (the second wave's, unchanged).
 		d = &grantingDispatcher{}
 		wr = HandleWriteRequest(pase, d, WriteRequest{Writes: []AttributeWrite{{
-			Path: ConcreteAttributePath{Endpoint: 0, Cluster: groupKeyManagement, Attribute: groupKeyMap, HasEndpoint: true, HasCluster: true, HasAttribute: true},
+			Path: ConcreteAttributePath{Endpoint: 0, Cluster: datatype.ClusterID(groupKeyManagement), Attribute: datatype.AttributeID(groupKeyMap), HasEndpoint: true, HasCluster: true, HasAttribute: true},
 		}}})
 		if len(wr.Responses) != 1 || wr.Responses[0].Status.Status != StatusUnsupportedAccess || len(d.written) != 0 {
 			t.Errorf("fabric %d, PASE: GroupKeyMap write answered %+v and stored %v", index, wr.Responses, d.written)
@@ -173,8 +175,8 @@ func TestGatesTreatAnUnresolvableFabricAsNoFabric(t *testing.T) {
 
 		// The group authorizer.
 		d = &grantingDispatcher{}
-		group := WithGroupSubject(WithFabricFilter(context.Background(), false, index), GroupSubject{GroupID: 1, HasValidMapping: true, Endpoints: []uint16{2, 3}})
-		HandleGroupInvokeRequest(group, d, InvokeRequest{Invokes: []CommandInvocation{wildcardInvoke(onOff, toggle)}}, nil)
+		group := WithGroupSubject(WithFabricFilter(context.Background(), false, datatype.FabricIndex(index)), GroupSubject{GroupID: 1, HasValidMapping: true, Endpoints: []datatype.EndpointNumber{2, 3}})
+		HandleGroupInvokeRequest(group, d, InvokeRequest{Invokes: []CommandInvocation{wildcardInvoke(datatype.ClusterID(onOff), datatype.CommandID(toggle))}}, nil)
 		if len(d.invoked) != 0 || len(d.checked) != 0 {
 			t.Errorf("fabric %d: group Toggle ran on %v, asked the ACL for %v", index, d.invoked, d.checked)
 		}
@@ -189,8 +191,8 @@ func TestGatesTreatAnUnresolvableFabricAsNoFabric(t *testing.T) {
 func TestGatesPassAnAccessingFabric(t *testing.T) {
 	t.Parallel()
 	for _, index := range []uint8{1, 254} {
-		pase := WithAuthModePASE(WithFabricFilter(context.Background(), false, index))
-		cas := WithSubject(WithFabricFilter(context.Background(), false, index), 0x77, nil)
+		pase := WithAuthModePASE(WithFabricFilter(context.Background(), false, datatype.FabricIndex(index)))
+		cas := WithSubject(WithFabricFilter(context.Background(), false, datatype.FabricIndex(index)), 0x77, nil)
 
 		d := &grantingDispatcher{}
 		resp := HandleInvokeRequest(pase, d, InvokeRequest{Invokes: []CommandInvocation{{
@@ -221,7 +223,7 @@ func TestGatesPassAnAccessingFabric(t *testing.T) {
 			t.Errorf("fabric %d, PASE after AddNOC: GroupKeyMap write answered %+v, stored %v", index, wr.Responses, d.written)
 		}
 		d = &grantingDispatcher{}
-		group := WithGroupSubject(WithFabricFilter(context.Background(), false, index), GroupSubject{GroupID: 1, HasValidMapping: true, Endpoints: []uint16{2, 3}})
+		group := WithGroupSubject(WithFabricFilter(context.Background(), false, datatype.FabricIndex(index)), GroupSubject{GroupID: 1, HasValidMapping: true, Endpoints: []datatype.EndpointNumber{2, 3}})
 		HandleGroupInvokeRequest(group, d, InvokeRequest{Invokes: []CommandInvocation{wildcardInvoke(0x0006, 0x02)}}, nil)
 		if len(d.invoked) != 2 {
 			t.Errorf("fabric %d: group Toggle ran on %v, want endpoints 2 and 3", index, d.invoked)

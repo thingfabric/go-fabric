@@ -37,6 +37,7 @@ import (
 	switchserver "thingfabric.dev/go-fabric/cluster/switch"
 	"thingfabric.dev/go-fabric/cluster/thermo"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // TestSelfHeldDefaults: every cluster of the kit's list of self-held
@@ -47,7 +48,7 @@ import (
 func TestSelfHeldDefaults(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
-		cluster uint32
+		cluster datatype.ClusterID
 		build   func() (*Device, error)
 		want    any
 	}{
@@ -115,7 +116,7 @@ func TestSelfHeldDefaults(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			var got []uint32 // a server without a lister accepts no command
+			var got []datatype.CommandID // a server without a lister accepts no command
 			if l, ok := srv.(contract.ClusterCommandLister); ok {
 				got = l.MatterAcceptedCommands()
 			}
@@ -125,10 +126,10 @@ func TestSelfHeldDefaults(t *testing.T) {
 				}
 			}
 		})
-		covered[tc.cluster] = true
+		covered[uint32(tc.cluster)] = true
 	}
 	for id := range selfHeldDefaults {
-		if !covered[id] {
+		if !covered[uint32(id)] {
 			t.Errorf("self-held default 0x%04X has no case", id)
 		}
 	}
@@ -190,7 +191,7 @@ func TestADefaultSelectionKeepsTheGeneratedServer(t *testing.T) {
 // DimmableLightDevice's LevelControlServer and OnOffServer do.
 func TestDimmableLightCouplesItsServers(t *testing.T) {
 	t.Parallel()
-	d, err := NewDimmableLight(testOptions("dim"), withInitial(0x0008, map[uint32]any{0x0011: uint8(80)}))
+	d, err := NewDimmableLight(testOptions("dim"), withInitial(0x0008, map[datatype.AttributeID]any{0x0011: uint8(80)}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -255,5 +256,5 @@ func levelcontrolMoveWithOnOff(level uint8) levelcontroldef.MoveToLevelWithOnOff
 
 // optIn builds a device of type t with the optional cluster id opted in.
 func optIn(t *Type, id uint32) func() (*Device, error) {
-	return func() (*Device, error) { return newWith(t, testOptions("opt"), withOptional(id)) }
+	return func() (*Device, error) { return newWith(t, testOptions("opt"), withOptional(datatype.ClusterID(id))) }
 }

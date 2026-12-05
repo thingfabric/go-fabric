@@ -9,6 +9,7 @@ import (
 
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/cluster/onoff"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/node"
@@ -32,16 +33,16 @@ func TestEndpointServesItsServers(t *testing.T) {
 	}
 	ctx := testContext(t)
 	cmd := func(id uint32) im.ConcreteCommandPath {
-		return im.ConcreteCommandPath{Endpoint: ep, Cluster: onoff.ClusterID, Command: id}
+		return im.ConcreteCommandPath{Endpoint: ep, Cluster: onoff.ClusterID, Command: datatype.CommandID(id)}
 	}
 	srv.Set(true)
-	if _, err := fabrictest.Invoke(ctx, p, cmd(onoff.CmdOff), nil); err != nil {
+	if _, err := fabrictest.Invoke(ctx, p, cmd(uint32(onoff.CmdOff)), nil); err != nil {
 		t.Fatalf("Off: %v", err)
 	}
 	if srv.OnOff() {
 		t.Fatal("OnOff still true after Off")
 	}
-	_, err = fabrictest.Invoke(ctx, p, cmd(onoff.CmdOn), nil)
+	_, err = fabrictest.Invoke(ctx, p, cmd(uint32(onoff.CmdOn)), nil)
 	var se *interaction.StatusError
 	if !errors.As(err, &se) || se.Status != im.StatusUnsupportedCommand {
 		t.Fatalf("On on an OffOnly server: %v, want UNSUPPORTED_COMMAND", err)

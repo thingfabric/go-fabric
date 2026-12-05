@@ -10,6 +10,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/boolcfg"
 	def "thingfabric.dev/go-fabric/cluster/spec/booleanstateconfiguration"
 	"thingfabric.dev/go-fabric/cluster/specserver"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // TestTypedSetRules: every rule of the host's Set — the served attributes,
@@ -20,7 +21,7 @@ func TestTypedSetRules(t *testing.T) {
 	t.Parallel()
 	srv, em := newServer(t, full(nil))
 	s := def.Wrap(srv)
-	if err := srv.SetAttributes(map[uint32]any{0x7F: uint8(1)}); !errors.Is(err, specserver.ErrNotServed) {
+	if err := srv.SetAttributes(map[datatype.AttributeID]any{0x7F: uint8(1)}); !errors.Is(err, specserver.ErrNotServed) {
 		t.Errorf("an unserved attribute: %v", err)
 	}
 	if err := s.Set(def.Patch{CurrentSensitivityLevel: pv(uint8(3))}); !errors.Is(err, boolcfg.ErrInvalidConfig) {
@@ -40,7 +41,7 @@ func TestTypedSetRules(t *testing.T) {
 	if st := s.Get(); st.AlarmsActive != boolcfg.AlarmVisual || st.AlarmsSuppressed != boolcfg.AlarmVisual {
 		t.Errorf("state %+v", st)
 	}
-	if evs := em.take(); len(evs) != 1 || evs[0].id != def.EventAlarmsStateChanged {
+	if evs := em.take(); len(evs) != 1 || datatype.EventID(evs[0].id) != def.EventAlarmsStateChanged {
 		t.Errorf("events %+v", evs)
 	}
 	if err := s.Set(def.Patch{AlarmsActive: pv(boolcfg.AlarmAudible)}); !errors.Is(err, boolcfg.ErrInvalidConfig) {
@@ -49,7 +50,7 @@ func TestTypedSetRules(t *testing.T) {
 	if err := s.Set(def.Patch{SensorFault: pv(def.SensorFaultBitmap(1))}); err != nil {
 		t.Fatal(err)
 	}
-	if evs := em.take(); len(evs) != 1 || evs[0].id != def.EventSensorFault {
+	if evs := em.take(); len(evs) != 1 || datatype.EventID(evs[0].id) != def.EventSensorFault {
 		t.Errorf("SensorFault events %+v", evs)
 	}
 

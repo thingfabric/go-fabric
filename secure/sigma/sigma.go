@@ -19,6 +19,7 @@ import (
 	"fmt"
 	"math/big"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/secure/sessionparams"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -123,9 +124,9 @@ type Identity struct {
 	// the process (a key file, an HSM, a KMS). PrivateKey may then be nil.
 	Signer crypto.Signer
 	// NodeID is the 64-bit operational node identifier.
-	NodeID uint64
+	NodeID datatype.NodeID
 	// FabricID is the 64-bit fabric identifier.
-	FabricID uint64
+	FabricID datatype.FabricID
 	// CompressedFabricID is the 8-byte derived fabric identifier
 	// (see fabric.New).
 	CompressedFabricID [8]byte
@@ -143,7 +144,7 @@ type Identity struct {
 	// the daemon attaches it so [Responder.SessionFabricIndex] can
 	// report which fabric the multi-fabric resolver landed on without
 	// a second FabricID-to-index lookup.
-	FabricIndex uint8
+	FabricIndex datatype.FabricIndex
 }
 
 // PeerVerifier is the trust-anchor side: given the peer's NOC bytes
@@ -171,7 +172,7 @@ type PeerVerifier interface {
 // this surface (e.g. test fixtures) leave [Responder.PeerNodeID]
 // at zero — fine for round-trip tests, broken for real CASE.
 type PeerNodeIDExtractor interface {
-	PeerNodeIDFromNOC(noc []byte) (uint64, error)
+	PeerNodeIDFromNOC(noc []byte) (datatype.NodeID, error)
 }
 
 // PeerCATsExtractor is an OPTIONAL interface a [PeerVerifier]
@@ -228,7 +229,7 @@ type IdentityResolver interface {
 // (_, _, false) means the record's fabric no longer has an installed
 // identity — the responder then falls through to Full Sigma.
 type FabricIndexResolver interface {
-	ResolveFabricIndex(fabricIndex uint8) (*Identity, PeerVerifier, bool)
+	ResolveFabricIndex(fabricIndex datatype.FabricIndex) (*Identity, PeerVerifier, bool)
 }
 
 // --- Sigma1 ---
@@ -802,13 +803,13 @@ func MarshalSigma2Resume(s Sigma2Resume) []byte {
 // Used by [IdentityResolver] implementations to match an inbound
 // Sigma1.DestinationID against every installed fabric. Mirrors
 // matter.js `Fabric.ts::destinationIdsFor` / `#generateSalt`.
-func ComputeDestinationID(opIPK [16]byte, initiatorRandom [RandomSize]byte, rootPublicKey []byte, fabricID, nodeID uint64) [32]byte {
+func ComputeDestinationID(opIPK [16]byte, initiatorRandom [RandomSize]byte, rootPublicKey []byte, fabricID datatype.FabricID, nodeID datatype.NodeID) [32]byte {
 	var (
 		fabricBytes [8]byte
 		nodeBytes   [8]byte
 	)
-	binary.LittleEndian.PutUint64(fabricBytes[:], fabricID)
-	binary.LittleEndian.PutUint64(nodeBytes[:], nodeID)
+	binary.LittleEndian.PutUint64(fabricBytes[:], uint64(fabricID))
+	binary.LittleEndian.PutUint64(nodeBytes[:], uint64(nodeID))
 
 	mac := hmac.New(sha256.New, opIPK[:])
 	mac.Write(initiatorRandom[:])

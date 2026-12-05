@@ -8,6 +8,7 @@ import (
 
 	outputdef "thingfabric.dev/go-fabric/cluster/spec/audiooutput"
 	"thingfabric.dev/go-fabric/cluster/specserver"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // OutputState is the AudioOutput attribute state (audio-output.element.ts:
@@ -15,8 +16,8 @@ import (
 // no default: nil refuses construction ([ErrMissingState]).
 type OutputState = outputdef.State
 
-func outputValues(st OutputState) map[uint32]any {
-	return map[uint32]any{
+func outputValues(st OutputState) map[datatype.AttributeID]any {
+	return map[datatype.AttributeID]any{
 		outputdef.AttrOutputList:    listOr(st.OutputList),
 		outputdef.AttrCurrentOutput: st.CurrentOutput,
 	}
@@ -80,4 +81,6 @@ func NewOutputs(cfg OutputsConfig) (*OutputsServer, error) {
 }
 
 // SetAttributes implements [specserver.AttributeSetter] ([stateful.setAttributes]).
-func (s *OutputsServer) SetAttributes(values map[uint32]any) error { return s.setAttributes(values) }
+func (s *OutputsServer) SetAttributes(values map[datatype.AttributeID]any) error {
+	return s.setAttributes(values)
+}

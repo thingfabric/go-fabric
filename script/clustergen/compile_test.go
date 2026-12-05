@@ -37,6 +37,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/tlv"
 %s)
 
@@ -48,7 +49,7 @@ func TestMatterJSFixtures(t *testing.T) {
 	var fixtures []struct {
 		Label    string ` + "`json:\"label\"`" + `
 		Kind     string ` + "`json:\"kind\"`" + `
-		Cluster  uint32 ` + "`json:\"cluster\"`" + `
+		Cluster  datatype.ClusterID ` + "`json:\"cluster\"`" + `
 		Element  string ` + "`json:\"element\"`" + `
 		BytesHex string ` + "`json:\"bytesHex\"`" + `
 	}

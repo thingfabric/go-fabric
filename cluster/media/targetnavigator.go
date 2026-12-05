@@ -9,6 +9,7 @@ import (
 
 	targetdef "thingfabric.dev/go-fabric/cluster/spec/targetnavigator"
 	"thingfabric.dev/go-fabric/cluster/specserver"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // TargetState is the TargetNavigator attribute state
@@ -19,8 +20,8 @@ import (
 // target is current.
 type TargetState = targetdef.State
 
-func targetValues(st TargetState) map[uint32]any {
-	return map[uint32]any{
+func targetValues(st TargetState) map[datatype.AttributeID]any {
+	return map[datatype.AttributeID]any{
 		targetdef.AttrTargetList:    listOr(st.TargetList),
 		targetdef.AttrCurrentTarget: st.CurrentTarget,
 	}
@@ -38,9 +39,9 @@ type TargetsConfig struct {
 	// Port carries out NavigateTarget; required.
 	Port Targets
 	// Attributes lists the optional attributes served: AttrCurrentTarget.
-	Attributes []uint32
+	Attributes []datatype.AttributeID
 	// Events lists the optional events emitted: EventTargetUpdated.
-	Events []uint32
+	Events []datatype.EventID
 	// Initial is the state the server starts with.
 	Initial TargetState
 }
@@ -78,7 +79,9 @@ func NewTargets(cfg TargetsConfig) (*TargetsServer, error) {
 }
 
 // SetAttributes implements [specserver.AttributeSetter] ([stateful.setAttributes]).
-func (s *TargetsServer) SetAttributes(values map[uint32]any) error { return s.setAttributes(values) }
+func (s *TargetsServer) SetAttributes(values map[datatype.AttributeID]any) error {
+	return s.setAttributes(values)
+}
 
 // EmitTargetUpdated emits TargetUpdated (event 0x00, info; :31-39), which
 // the server emits when cfg.Events lists it.
@@ -88,4 +91,4 @@ func (s *TargetsServer) EmitTargetUpdated(ev targetdef.TargetUpdatedEvent) error
 
 // SetEndpoint implements [contract.EndpointReceiver]: the endpoint the
 // server's events are addressed to, the store's ([specserver.Server.EmitEvent]).
-func (s *TargetsServer) SetEndpoint(endpoint uint16) { s.Server.SetEndpoint(endpoint) }
+func (s *TargetsServer) SetEndpoint(endpoint datatype.EndpointNumber) { s.Server.SetEndpoint(endpoint) }

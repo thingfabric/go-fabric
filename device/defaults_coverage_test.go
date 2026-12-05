@@ -27,6 +27,7 @@ import (
 	wcdef "thingfabric.dev/go-fabric/cluster/spec/windowcovering"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/cluster/thermo"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/store"
 )
 
@@ -79,7 +80,7 @@ func TestColorControlDefaultTakesTheDeclaration(t *testing.T) {
 
 	b := defaultBuild{
 		def: ccdef.Definition, opts: specserver.Selection{Features: uint32(ccdef.FeatureColorTemperature | ccdef.FeatureXy)},
-		sibling: noSiblings, initial: map[uint32]any{},
+		sibling: noSiblings, initial: map[datatype.AttributeID]any{},
 		ports: ccdef.Declare{ColorTemperatureWriter: portColorTemperature{}, ColorWriter: portColor{}},
 	}
 	srv, err := selfHeldDefaults[ccdef.ClusterID](b)
@@ -101,7 +102,7 @@ func TestColorControlDefaultTakesTheDeclaration(t *testing.T) {
 func TestColorConfigFromTheInitialState(t *testing.T) {
 	t.Parallel()
 
-	initial := map[uint32]any{
+	initial := map[datatype.AttributeID]any{
 		ccdef.AttrColorTempPhysicalMinMireds:       uint16(100),
 		ccdef.AttrColorTempPhysicalMaxMireds:       uint16(400),
 		ccdef.AttrColorTemperatureMireds:           uint16(250),
@@ -134,7 +135,7 @@ func TestColorConfigFromTheInitialState(t *testing.T) {
 
 	// The enhanced mode wins over ColorMode; a value beyond the width is
 	// left alone.
-	both := map[uint32]any{
+	both := map[datatype.AttributeID]any{
 		ccdef.AttrEnhancedColorMode: uint8(light.ColorModeXY), ccdef.AttrColorMode: uint8(light.ColorModeColorTemperature),
 		ccdef.AttrCurrentX: uint32(70000),
 	}
@@ -155,7 +156,7 @@ func TestWindowCoveringDefaultTakesTheDeclaration(t *testing.T) {
 		def: wcdef.Definition, sibling: noSiblings,
 		opts:  specserver.Selection{Features: uint32(wcdef.FeatureLift | wcdef.FeatureTilt | wcdef.FeaturePositionAwareLift | wcdef.FeaturePositionAwareTilt)},
 		ports: wcdef.Declare{Mover: portMover{}},
-		initial: map[uint32]any{
+		initial: map[datatype.AttributeID]any{
 			wcdef.AttrType: uint8(wcdef.TypeTiltBlindLift), wcdef.AttrEndProductType: uint8(wcdef.EndProductTypeInteriorBlind),
 			wcdef.AttrCurrentPositionLiftPercent100ths: uint16(2500), wcdef.AttrTargetPositionLiftPercent100ths: uint16(9),
 			wcdef.AttrCurrentPositionTiltPercent100ths: uint16(5000), wcdef.AttrTargetPositionTiltPercent100ths: uint16(9),
@@ -174,7 +175,7 @@ func TestWindowCoveringDefaultTakesTheDeclaration(t *testing.T) {
 	if v, _ := srv.MatterRead(wcdef.AttrCurrentPositionTiltPercent100ths); v != uint16(5000) {
 		t.Errorf("tilt %v, want 5000", v)
 	}
-	for _, id := range []uint32{wcdef.AttrTargetPositionLiftPercent100ths, wcdef.AttrTargetPositionTiltPercent100ths} {
+	for _, id := range []datatype.AttributeID{wcdef.AttrTargetPositionLiftPercent100ths, wcdef.AttrTargetPositionTiltPercent100ths} {
 		if _, ok := b.initial[id]; ok {
 			t.Errorf("the target 0x%04X is still in Initial: the position is both", id)
 		}
@@ -182,7 +183,7 @@ func TestWindowCoveringDefaultTakesTheDeclaration(t *testing.T) {
 	// Without a mover the declaration's Transitions travel the covering.
 	moving := defaultBuild{
 		def: wcdef.Definition, sibling: noSiblings, transitions: true,
-		initial: map[uint32]any{wcdef.AttrType: uint8(wcdef.TypeTiltBlindLift), wcdef.AttrEndProductType: uint8(wcdef.EndProductTypeInteriorBlind)},
+		initial: map[datatype.AttributeID]any{wcdef.AttrType: uint8(wcdef.TypeTiltBlindLift), wcdef.AttrEndProductType: uint8(wcdef.EndProductTypeInteriorBlind)},
 		opts:    specserver.Selection{Features: uint32(wcdef.FeatureLift | wcdef.FeatureTilt | wcdef.FeaturePositionAwareLift | wcdef.FeaturePositionAwareTilt)},
 	}
 	if _, err := selfHeldDefaults[wcdef.ClusterID](moving); err != nil {
@@ -211,7 +212,7 @@ func TestThermostatDefaultTakesTheDeclaration(t *testing.T) {
 		ports: thermostatdef.Declare{
 			Sink: portSink{}, PresetStore: portPresets{},
 		},
-		initial: map[uint32]any{
+		initial: map[datatype.AttributeID]any{
 			thermostatdef.AttrOccupiedHeatingSetpoint:   int16(2100),
 			thermostatdef.AttrOccupiedCoolingSetpoint:   int16(2700),
 			thermostatdef.AttrUnoccupiedHeatingSetpoint: int16(1600),
@@ -222,7 +223,7 @@ func TestThermostatDefaultTakesTheDeclaration(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for id, want := range map[uint32]int16{
+	for id, want := range map[datatype.AttributeID]int16{
 		thermostatdef.AttrOccupiedHeatingSetpoint: 2100, thermostatdef.AttrOccupiedCoolingSetpoint: 2700,
 		thermostatdef.AttrUnoccupiedHeatingSetpoint: 1600, thermostatdef.AttrUnoccupiedCoolingSetpoint: 2900,
 	} {
@@ -242,7 +243,7 @@ func TestDoorLockDefaultTakesTheDeclaration(t *testing.T) {
 	t.Parallel()
 
 	b := defaultBuild{
-		def: doorlockdef.Definition, sibling: noSiblings, key: "test:lock", initial: map[uint32]any{},
+		def: doorlockdef.Definition, sibling: noSiblings, key: "test:lock", initial: map[datatype.AttributeID]any{},
 		opts:  specserver.Selection{Features: 0},
 		ports: doorlockdef.Declare{StateSource: portLockState{}, AuthStore: portAuth{portSettings{}}},
 	}
@@ -287,7 +288,7 @@ func TestTemperatureAlarmWithoutItsThresholds(t *testing.T) {
 	t.Parallel()
 
 	_, err := selfHeldDefaults[tadef.ClusterID](defaultBuild{
-		def: tadef.Definition, sibling: noSiblings, initial: map[uint32]any{},
+		def: tadef.Definition, sibling: noSiblings, initial: map[datatype.AttributeID]any{},
 		opts:  specserver.Selection{Features: uint32(tadef.FeatureOverTemperature)},
 		ports: tadef.Declare{Delegate: portTempDelegate{}},
 	})
@@ -302,7 +303,7 @@ func TestBooleanStateConfigurationDefault(t *testing.T) {
 	t.Parallel()
 
 	b := defaultBuild{
-		def: bscdef.Definition, sibling: noSiblings, initial: map[uint32]any{},
+		def: bscdef.Definition, sibling: noSiblings, initial: map[datatype.AttributeID]any{},
 		opts:  specserver.Selection{Features: uint32(bscdef.FeatureVisual)},
 		ports: bscdef.Declare{Delegate: portBoolDelegate{}},
 	}
@@ -346,11 +347,11 @@ func TestFilterDefaultResetsAndReplacementProducts(t *testing.T) {
 		def: hepadef.Definition, sibling: noSiblings,
 		opts: specserver.Selection{
 			Features:   uint32(hepadef.FeatureCondition | hepadef.FeatureReplacementProductList),
-			Commands:   []uint32{hepadef.CmdResetCondition},
-			Attributes: []uint32{hepadef.AttrLastChangedTime},
+			Commands:   []datatype.CommandID{hepadef.CmdResetCondition},
+			Attributes: []datatype.AttributeID{hepadef.AttrLastChangedTime},
 		},
 		ports:   hepadef.Declare{Resetter: portResetter{}, LastChangedTimeWriter: portTimeWriter{}},
-		initial: map[uint32]any{hepadef.AttrReplacementProductList: products},
+		initial: map[datatype.AttributeID]any{hepadef.AttrReplacementProductList: products},
 	}
 	srv, err := selfHeldDefaults[hepadef.ClusterID](b)
 	if err != nil {
@@ -373,7 +374,7 @@ func TestLaundryWasherControlsWithoutItsRinses(t *testing.T) {
 	t.Parallel()
 
 	_, err := selfHeldDefaults[washerdef.ClusterID](defaultBuild{
-		def: washerdef.Definition, sibling: noSiblings, initial: map[uint32]any{},
+		def: washerdef.Definition, sibling: noSiblings, initial: map[datatype.AttributeID]any{},
 		opts: specserver.Selection{Features: uint32(washerdef.FeatureRinse)},
 	})
 	if !errors.Is(err, ErrSelectionNotServed) {
@@ -388,7 +389,7 @@ func TestThermostatUIDefaultTakesItsSettingStore(t *testing.T) {
 
 	for _, key := range []string{"test:ui", ""} {
 		if _, err := selfHeldDefaults[tuidef.ClusterID](defaultBuild{
-			def: tuidef.Definition, sibling: noSiblings, key: key, initial: map[uint32]any{},
+			def: tuidef.Definition, sibling: noSiblings, key: key, initial: map[datatype.AttributeID]any{},
 			ports: tuidef.Declare{SettingStore: portSettings{}},
 		}); err != nil {
 			t.Errorf("key %q: %v", key, err)
@@ -406,13 +407,13 @@ func TestWindowCoveringDefaultUnknownPosition(t *testing.T) {
 	b := defaultBuild{
 		def: wcdef.Definition, sibling: noSiblings,
 		opts:    specserver.Selection{Features: uint32(wcdef.FeatureLift | wcdef.FeatureTilt | wcdef.FeaturePositionAwareLift | wcdef.FeaturePositionAwareTilt)},
-		initial: map[uint32]any{wcdef.AttrType: uint8(wcdef.TypeTiltBlindLift), wcdef.AttrEndProductType: uint8(wcdef.EndProductTypeInteriorBlind)},
+		initial: map[datatype.AttributeID]any{wcdef.AttrType: uint8(wcdef.TypeTiltBlindLift), wcdef.AttrEndProductType: uint8(wcdef.EndProductTypeInteriorBlind)},
 	}
 	srv, err := selfHeldDefaults[wcdef.ClusterID](b)
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, id := range []uint32{
+	for _, id := range []datatype.AttributeID{
 		wcdef.AttrCurrentPositionLiftPercent100ths, wcdef.AttrCurrentPositionLiftPercentage, wcdef.AttrTargetPositionLiftPercent100ths,
 		wcdef.AttrCurrentPositionTiltPercent100ths, wcdef.AttrCurrentPositionTiltPercentage, wcdef.AttrTargetPositionTiltPercent100ths,
 	} {

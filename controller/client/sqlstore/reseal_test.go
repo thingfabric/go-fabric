@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/controller/client/sqlstore"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/store"
 )
 
@@ -38,10 +39,10 @@ func TestReseal(t *testing.T) {
 		t.Fatal(err)
 	}
 	code, key := []byte("MT:RESEALCODE0000"), bytes.Repeat([]byte{0xC3}, 16)
-	if err := s.Save("n", 0, onboardingCluster, map[uint32][]byte{0: code}, nil); err != nil {
+	if err := s.Save("n", 0, onboardingCluster, map[datatype.AttributeID][]byte{0: code}, nil); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.Save("n", 0, icdCluster, map[uint32][]byte{0: key, 2: {7}}, nil); err != nil {
+	if err := s.Save("n", 0, icdCluster, map[datatype.AttributeID][]byte{0: key, 2: {7}}, nil); err != nil {
 		t.Fatal(err)
 	}
 	var oldCode []byte
@@ -167,7 +168,7 @@ func TestResealRefusals(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := k.Save("n", 0, onboardingCluster, map[uint32][]byte{0: []byte("MT:K")}, nil); err != nil {
+	if err := k.Save("n", 0, onboardingCluster, map[datatype.AttributeID][]byte{0: []byte("MT:K")}, nil); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := kept.ExecContext(ctx, `CREATE TRIGGER keep_owed BEFORE DELETE ON matter_client_metadata

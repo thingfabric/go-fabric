@@ -13,6 +13,8 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // SettingICDKey holds the key the ICD registrations' ICDToken keys are
@@ -76,10 +78,10 @@ func (s *Store) icdAEAD(ctx context.Context, q sqlExecQuerier) (cipher.AEAD, err
 // icdAAD binds a sealed key to its registration: the fabric, the check-in
 // node and the monitored subject, so a sealed key moved to another row
 // does not open.
-func icdAAD(fabricIndex uint8, checkInNodeID, monitoredSubject uint64) []byte {
+func icdAAD(fabricIndex datatype.FabricIndex, checkInNodeID datatype.NodeID, monitoredSubject uint64) []byte {
 	b := make([]byte, 17)
-	b[0] = fabricIndex
-	binary.BigEndian.PutUint64(b[1:], checkInNodeID)
+	b[0] = byte(fabricIndex)
+	binary.BigEndian.PutUint64(b[1:], uint64(checkInNodeID))
 	binary.BigEndian.PutUint64(b[9:], monitoredSubject)
 	return b
 }
@@ -155,7 +157,7 @@ WHERE `+due, icdKeySize) //nolint:gosec // due is one of two constants
 		return fmt.Errorf("store: seal icd keys: %w", err)
 	}
 	type row struct {
-		fabric        uint8
+		fabric        datatype.FabricIndex
 		position      int
 		node, subject []byte
 		key           []byte
@@ -176,7 +178,7 @@ WHERE `+due, icdKeySize) //nolint:gosec // due is one of two constants
 		if len(r.node) != 8 || len(r.subject) != 8 {
 			return fmt.Errorf("store: seal icd keys: node id of %d, subject of %d bytes", len(r.node), len(r.subject))
 		}
-		sealed := sealICDKey(aead, r.key, icdAAD(r.fabric, binary.BigEndian.Uint64(r.node), binary.BigEndian.Uint64(r.subject)))
+		sealed := sealICDKey(aead, r.key, icdAAD(r.fabric, datatype.NodeID(binary.BigEndian.Uint64(r.node)), binary.BigEndian.Uint64(r.subject)))
 		if _, err := tx.ExecContext(ctx, `UPDATE matter_icd_registrations SET icd_key = ? WHERE fabric_index = ? AND position = ?`, sealed, r.fabric, r.position); err != nil {
 			return fmt.Errorf("store: seal icd keys: update: %w", err)
 		}

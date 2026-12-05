@@ -8,6 +8,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/measurement"
 	bsdef "thingfabric.dev/go-fabric/cluster/spec/booleanstate"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/paritytest"
 )
 
@@ -18,5 +19,5 @@ func TestHeldBooleanStateSetAttributesIsOneCommit(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	paritytest.SetIsOneCommit(t, "*measurement.HeldBooleanState", srv, map[uint32]any{bsdef.AttrStateValue: true})
+	paritytest.SetIsOneCommit(t, "*measurement.HeldBooleanState", srv, map[datatype.AttributeID]any{bsdef.AttrStateValue: true})
 }

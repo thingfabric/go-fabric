@@ -10,6 +10,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/icd"
 	"thingfabric.dev/go-fabric/transport/message"
 	"thingfabric.dev/go-fabric/transport/mrp"
@@ -123,7 +124,7 @@ func (b *Bridge) SendUnsecured(addr *net.UDPAddr, opcode uint8, payload []byte) 
 		SessionID:       0,
 		MessageCounter:  b.nextUnsecuredCounter(),
 		HasSourceNodeID: true,
-		SourceNodeID:    ephemeral,
+		SourceNodeID:    uint64(ephemeral),
 	}
 	datagram := append(hdr.Marshal(), proto.Marshal()...) //nolint:gocritic // single-allocation join
 	datagram = append(datagram, payload...)
@@ -142,7 +143,7 @@ func (b *Bridge) SendUnsecured(addr *net.UDPAddr, opcode uint8, payload []byte) 
 // those with a UDP address; a registry without either is walked in no
 // order (review II, R2-C2-par-0353; by_design
 // BD-Matter-ICD-CheckInAddressLastActive).
-func (b *Bridge) PeerSessionAddress(fabricIndex uint8, nodeID uint64) *net.UDPAddr {
+func (b *Bridge) PeerSessionAddress(fabricIndex datatype.FabricIndex, nodeID datatype.NodeID) *net.UDPAddr {
 	b.mu.RLock()
 	reg := b.sessionRegistry
 	b.mu.RUnlock()
@@ -192,7 +193,7 @@ func (b *Bridge) PeerSessionAddress(fabricIndex uint8, nodeID uint64) *net.UDPAd
 // ResolveOperationalAddress resolves a peer's operational instance through
 // the attached operational resolver (AttachOperationalResolver); nil
 // without a resolver or an answer.
-func (b *Bridge) ResolveOperationalAddress(ctx context.Context, compressedFabricID [8]byte, nodeID uint64) (*net.UDPAddr, error) {
+func (b *Bridge) ResolveOperationalAddress(ctx context.Context, compressedFabricID [8]byte, nodeID datatype.NodeID) (*net.UDPAddr, error) {
 	b.resumption.mu.Lock()
 	r := b.resumption.resolver
 	b.resumption.mu.Unlock()
@@ -210,7 +211,7 @@ func (b *Bridge) ResolveOperationalAddress(ctx context.Context, compressedFabric
 // fabricIndex that holds an active subscription, a session the bridge no
 // longer resolves left out. Mirrors matter.js IcdCheckInSuppression.ts:39-53
 // (activeSubscriptionSubjects), over the bridge's subscription targets.
-func (b *Bridge) ActiveSubscriptionSubjects(fabricIndex uint8) []icd.SubscriptionSubject {
+func (b *Bridge) ActiveSubscriptionSubjects(fabricIndex datatype.FabricIndex) []icd.SubscriptionSubject {
 	var out []icd.SubscriptionSubject
 	seen := map[uint16]bool{}
 	b.routing.subTargets.Range(func(_, v any) bool {

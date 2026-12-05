@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/secure/channel"
 )
 
@@ -107,7 +108,7 @@ func TestAllocateIDAtAFullTableEvictsInsideTheFabricHoldingTheMost(t *testing.T)
 			mono = 5 * time.Second
 		}
 		m.sessions[id] = &Entry{
-			SessionID: id, fabricIndex: fabric, Session: sess,
+			SessionID: id, fabricIndex: datatype.FabricIndex(fabric), Session: sess,
 			lastActivity: base, lastActivityMono: mono, createdAt: base,
 		}
 	}

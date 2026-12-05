@@ -11,13 +11,14 @@ import (
 	identifydef "thingfabric.dev/go-fabric/cluster/spec/identify"
 	occupancysensingdef "thingfabric.dev/go-fabric/cluster/spec/occupancysensing"
 	zonemanagementdef "thingfabric.dev/go-fabric/cluster/spec/zonemanagement"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
 
 // SnapshotCamera device type identity: 0x0145, revision 1.
 const (
-	SnapshotCameraID       schema.DeviceTypeID = 0x0145
-	SnapshotCameraRevision uint16              = 1
+	SnapshotCameraID       datatype.DeviceTypeID = 0x0145
+	SnapshotCameraRevision uint16                = 1
 )
 
 // SnapshotCameraType returns the SnapshotCamera device type, matter.js's packages/node/src/devices/snapshot-camera.ts;

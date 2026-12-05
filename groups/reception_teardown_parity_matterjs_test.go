@@ -16,10 +16,11 @@ import (
 	"slices"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/store"
 )
 
-func (s *memStore) removeKeySet(idx uint8, id uint16) {
+func (s *memStore) removeKeySet(idx datatype.FabricIndex, id uint16) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.sets[idx] = slices.DeleteFunc(s.sets[idx], func(o store.GroupKeySet) bool { return o.GroupKeySetID == id })
@@ -31,7 +32,7 @@ func TestReceptionStateTeardownParity(t *testing.T) {
 	op, sid := opKeyOf(t, 0xA1)
 	duplicate := func(t *testing.T, m *Manager, counter uint32) bool {
 		t.Helper()
-		msg, err := m.Decode(ctx, sealGroup(t, op, sid, 0x0101, 2, counter, true, imPayload([]byte("x"))))
+		msg, err := m.Decode(ctx, sealGroup(t, op, datatype.GroupID(sid), 0x0101, 2, counter, true, imPayload([]byte("x"))))
 		if err != nil {
 			t.Fatal(err)
 		}

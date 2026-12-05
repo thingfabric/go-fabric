@@ -139,12 +139,13 @@ import (
 	windowcoveringdef "thingfabric.dev/go-fabric/cluster/spec/windowcovering"
 	zonemanagementdef "thingfabric.dev/go-fabric/cluster/spec/zonemanagement"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // hostServers resolves a cluster id to its generated declaration with
 // the host's server as HostServer ([HostServer]), one entry per
 // generated cluster package.
-var hostServers = map[uint32]func(contract.ClusterServer) Declaration{
+var hostServers = map[datatype.ClusterID]func(contract.ClusterServer) Declaration{
 	identifydef.ClusterID:                  func(s contract.ClusterServer) Declaration { return identifydef.Declare{HostServer: s} },
 	groupsdef.ClusterID:                    func(s contract.ClusterServer) Declaration { return groupsdef.Declare{HostServer: s} },
 	onoffdef.ClusterID:                     func(s contract.ClusterServer) Declaration { return onoffdef.Declare{HostServer: s} },

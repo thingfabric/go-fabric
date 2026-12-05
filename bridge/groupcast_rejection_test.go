@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/groups"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/store"
@@ -19,7 +20,7 @@ import (
 
 // rejectionFabricID / rejectionCompressedID identify the second fabric
 // of TestGroupcastTestingReportsRejectionsOnTheFabricUnderTest.
-const rejectionFabricID uint64 = 0x0000_0000_0000_0FAC
+const rejectionFabricID datatype.FabricID = 0x0000_0000_0000_0FAC
 
 var rejectionCompressedID = [8]byte{0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77, 0x88}
 
@@ -35,7 +36,7 @@ func newFabricGroupSender(t *testing.T, epochKey []byte, compressed [8]byte) *gr
 	if err != nil {
 		t.Fatal(err)
 	}
-	return &groupSender{t: t, opKey: op, sessionID: sid, source: harnessControllerNodeID, counter: 0x0200_0000, exchange: 0x5000}
+	return &groupSender{t: t, opKey: op, sessionID: sid, source: uint64(harnessControllerNodeID), counter: 0x0200_0000, exchange: 0x5000}
 }
 
 // TestGroupcastTestingReportsRejectionsOnTheFabricUnderTest holds the
@@ -65,15 +66,16 @@ func TestGroupcastTestingReportsRejectionsOnTheFabricUnderTest(t *testing.T) {
 		kitchenKey := bytes.Repeat([]byte{0x5A}, 16)
 		hallKey := bytes.Repeat([]byte{0x6B}, 16)
 		for _, j := range []struct {
-			group, keySet uint16
-			key           []byte
-			policy        uint8
+			group  datatype.GroupID
+			keySet uint16
+			key    []byte
+			policy uint8
 		}{
 			{0x0101, 0x0042, kitchenKey, groups.PolicyIanaAddr},
 			{0x0202, 0x0043, hallKey, groups.PolicyPerGroup},
 			{0x0303, 0x0044, bytes.Repeat([]byte{0x7C}, 16), groups.PolicyPerGroup},
 		} {
-			if st := gh.gcStatus(t, 0x00, joinGroupFields(j.group, []uint16{lamps[0]}, j.keySet, j.key, bptr(true), nil, u8ptr(j.policy))); st != im.StatusSuccess {
+			if st := gh.gcStatus(t, 0x00, joinGroupFields(j.group, []datatype.EndpointNumber{lamps[0]}, j.keySet, j.key, bptr(true), nil, u8ptr(j.policy))); st != im.StatusSuccess {
 				t.Fatalf("fabric 1 JoinGroup 0x%04X: %v", j.group, st)
 			}
 		}
@@ -83,12 +85,12 @@ func TestGroupcastTestingReportsRejectionsOnTheFabricUnderTest(t *testing.T) {
 		// that no group is mapped to.
 		fabric2 := addHarnessFabric(t, gh.store, rejectionFabricID, rejectionCompressedID)
 		admin2 := im.WithAuthority(im.WithSubject(im.WithFabricFilter(ctx, true, fabric2), harnessControllerNodeID, nil),
-			func(uint16, uint32, uint8) im.StatusCode { return im.StatusSuccess })
+			func(datatype.EndpointNumber, datatype.ClusterID, uint8) im.StatusCode { return im.StatusSuccess })
 		keyY := bytes.Repeat([]byte{0x9E}, 16)
 		keyZ := bytes.Repeat([]byte{0xAF}, 16)
 		for _, req := range []mattercore.JoinGroupRequest{
-			{GroupID: 0x0505, Endpoints: []uint16{lamps[1]}, KeySetID: 0x0052, Key: keyY, McastAddrPolicy: u8ptr(groups.PolicyIanaAddr)},
-			{GroupID: 0x0101, Endpoints: []uint16{lamps[1]}, KeySetID: 0x0051, Key: bytes.Repeat([]byte{0x8D}, 16), McastAddrPolicy: u8ptr(groups.PolicyPerGroup)},
+			{GroupID: 0x0505, Endpoints: []datatype.EndpointNumber{lamps[1]}, KeySetID: 0x0052, Key: keyY, McastAddrPolicy: u8ptr(groups.PolicyIanaAddr)},
+			{GroupID: 0x0101, Endpoints: []datatype.EndpointNumber{lamps[1]}, KeySetID: 0x0051, Key: bytes.Repeat([]byte{0x8D}, 16), McastAddrPolicy: u8ptr(groups.PolicyPerGroup)},
 		} {
 			if _, err := gh.groupcast.MatterInvoke(admin2, 0x00, req); err != nil {
 				t.Fatalf("fabric 2 JoinGroup 0x%04X: %v", req.GroupID, err)
@@ -154,7 +156,7 @@ func TestGroupcastTestingReportsRejectionsOnTheFabricUnderTest(t *testing.T) {
 		} {
 			mark := gh.lastEventNumber()
 			gh.deliver(row.datagram)
-			evs := gh.groupcastTestingEvents(mark + 1)
+			evs := gh.groupcastTestingEvents(uint64(mark + 1))
 			if len(evs) != 1 {
 				t.Errorf("%s: GroupcastTesting events %+v, want one", row.name, evs)
 				continue

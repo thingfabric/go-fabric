@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/bdx"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/secure/operational"
 	"thingfabric.dev/go-fabric/transport/message"
 )
@@ -62,7 +63,7 @@ func newBDXSessionHarness(t *testing.T, responder BDXResponder) (*fakeController
 	// reaches its provider; the peer then opens BDX exchanges on it.
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	if _, err := connectPeerForTest(ctx, dev.br, resumeFabricIndex, resumeCtrlNode); err != nil {
+	if _, err := connectPeerForTest(ctx, dev.br, resumeFabricIndex, datatype.NodeID(resumeCtrlNode)); err != nil {
 		t.Fatalf("CASE to the peer: %v", err)
 	}
 	return peer, log
@@ -91,7 +92,7 @@ func TestBDXResponder_RoutesReceiveInit(t *testing.T) {
 		image := bytes.Repeat([]byte{0xA5, 0x5A, 0x01}, 700) // 2100 bytes
 		responder := bdx.NewResponder(nil)
 		peer, log := newBDXSessionHarness(t, responder)
-		responder.EnablePeerForScope(bdx.Peer{FabricIndex: resumeFabricIndex, NodeID: resumeCtrlNode}, "ota", memStorage{"image.bin": image},
+		responder.EnablePeerForScope(bdx.Peer{FabricIndex: resumeFabricIndex, NodeID: datatype.NodeID(resumeCtrlNode)}, "ota", memStorage{"image.bin": image},
 			bdx.ScopeConfig{PreferredDriverModes: []bdx.DriverMode{bdx.ReceiverDrive}})
 
 		const exchangeID = 0x4242
@@ -133,7 +134,7 @@ func TestBDXResponder_RoutesReceiveInit(t *testing.T) {
 			t.Fatalf("received %d bytes, served %d", len(got), len(image))
 		}
 		settle(t, "the BDX session's end after BlockAckEof", func() bool {
-			return responder.SessionFor(bdx.Peer{FabricIndex: resumeFabricIndex, NodeID: resumeCtrlNode}, "ota") == nil
+			return responder.SessionFor(bdx.Peer{FabricIndex: resumeFabricIndex, NodeID: datatype.NodeID(resumeCtrlNode)}, "ota") == nil
 		})
 	})
 }

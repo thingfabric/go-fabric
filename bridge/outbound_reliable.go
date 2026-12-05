@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/clock"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/secure/sessionparams"
 	"thingfabric.dev/go-fabric/transport/message"
 	"thingfabric.dev/go-fabric/transport/mrp"
@@ -131,7 +132,7 @@ type outboundEntry struct {
 	// handshake's initiator ([HandshakeKey]): exchange ids are the
 	// initiator's choice, so a handshake's entries are those of its
 	// initiator and its exchange. Zero on a secure session.
-	initiator  uint64
+	initiator  datatype.NodeID
 	datagram   []byte
 	dest       net.Addr
 	retries    int
@@ -663,7 +664,7 @@ func (t *outboundReliableTracker) reportSecureEvictions(evs []secureEviction) {
 	}
 }
 
-func (t *outboundReliableTracker) track(counter uint32, sessionID, exchangeID uint16, initiator uint64, datagram []byte, dest net.Addr, now time.Time, margin time.Duration, peer *handshakePeerTiming, role exchangeRole, kick *exchangeKick) error {
+func (t *outboundReliableTracker) track(counter uint32, sessionID, exchangeID uint16, initiator datatype.NodeID, datagram []byte, dest net.Addr, now time.Time, margin time.Duration, peer *handshakePeerTiming, role exchangeRole, kick *exchangeKick) error {
 	cp := make([]byte, len(datagram))
 	copy(cp, datagram)
 	// The initial wait before the first retransmit uses the full spec
@@ -1130,7 +1131,7 @@ type outboundTickResult struct {
 	ExchangeID uint16
 	// Initiator is the initiator node id of an unsecured-session entry's
 	// handshake: with ExchangeID it names the handshake ([HandshakeKey]).
-	Initiator uint64
+	Initiator datatype.NodeID
 	Counter   uint32
 	// Role is this node's role in a secure entry's exchange, when its
 	// tracker call named it: a give-up ends only the exchange of that role

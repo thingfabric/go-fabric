@@ -9,6 +9,7 @@ import (
 	"reflect"
 	"sync"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/deepcopy"
 
 	commtr "thingfabric.dev/go-fabric/cluster/spec/commoditymetering"
@@ -71,7 +72,7 @@ type CommodityMeteringServer struct {
 // (commodity-metering-server.cpp:150-158).
 func NewCommodityMetering(cfg CommodityMeteringConfig) (*CommodityMeteringServer, error) {
 	srv, err := specserver.New(commtr.Definition, specserver.Selection{}, specserver.Config{
-		Initial: map[uint32]any{
+		Initial: map[datatype.AttributeID]any{
 			commtr.AttrMeteredQuantity:          nil,
 			commtr.AttrMeteredQuantityTimestamp: nil,
 			commtr.AttrTariffUnit:               nil,
@@ -170,7 +171,7 @@ func (s *CommodityMeteringServer) MaximumMeteredQuantities() *uint16 {
 
 // MatterRead resolves an attribute; MeteredQuantity as its generated
 // list (commodityWireValue).
-func (s *CommodityMeteringServer) MatterRead(attrID uint32) (any, bool) {
+func (s *CommodityMeteringServer) MatterRead(attrID datatype.AttributeID) (any, bool) {
 	return commodityRead(s.Server.MatterRead(attrID))
 }
 

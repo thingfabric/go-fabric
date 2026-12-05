@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/core"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/facadeseam"
 	mstore "thingfabric.dev/go-fabric/store"
 )
@@ -59,7 +60,7 @@ func TestOwedFabricEventAckIsBoundToItsDeliveryA1(t *testing.T) {
 		}
 	}()
 	t.Cleanup(func() { close(worker) })
-	rollBackAnUpdate := func(nodeID uint64) {
+	rollBackAnUpdate := func(nodeID datatype.NodeID) {
 		t.Helper()
 		if err := st.UpdateFabricCredentials(ctx, idx, mstore.FabricCredentials{NodeID: nodeID, NOC: []byte{2}}); err != nil {
 			t.Fatal(err)

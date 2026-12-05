@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	bdbidef "thingfabric.dev/go-fabric/cluster/spec/bridgeddevicebasicinformation"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // TestBridgedBasicInformationDeclaration (review II, R2-P5-apidev-02,
@@ -46,7 +47,7 @@ func TestBridgedBasicInformationDeclaration(t *testing.T) {
 		want string
 	}{
 		"Features":     {testOptions("a"), bdbidef.Declare{Features: 1}, "Initial only"},
-		"OnWrite":      {testOptions("b"), bdbidef.Declare{OnWrite: func(context.Context, bdbidef.State, uint32) error { return nil }}, "Initial only"},
+		"OnWrite":      {testOptions("b"), bdbidef.Declare{OnWrite: func(context.Context, bdbidef.State, datatype.AttributeID) error { return nil }}, "Initial only"},
 		"Reachable":    {testOptions("c"), bdbidef.Declare{Initial: bdbidef.Patch{Reachable: &reach}}, "not the declaration's"},
 		"stated twice": {named, bdbidef.Declare{Initial: bdbidef.Patch{NodeLabel: &label}}, "one fact twice"},
 	} {

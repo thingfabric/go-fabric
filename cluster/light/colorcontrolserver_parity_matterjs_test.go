@@ -33,6 +33,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/onoff"
 	ccdef "thingfabric.dev/go-fabric/cluster/spec/colorcontrol"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/node"
 )
@@ -57,7 +58,7 @@ type colorNode struct {
 func setupColorNode(t *testing.T) *colorNode {
 	t.Helper()
 	site := fabrictest.NewSite(t, fabrictest.Options{})
-	onOff, err := onoff.New(onoff.Config{Features: onoff.FeatureLT, Initial: map[uint32]any{onoff.AttrOnOff: true}, Bridged: true, TimeSource: site.Clock()})
+	onOff, err := onoff.New(onoff.Config{Features: onoff.FeatureLT, Initial: map[datatype.AttributeID]any{onoff.AttrOnOff: true}, Bridged: true, TimeSource: site.Clock()})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -83,12 +84,12 @@ func setupColorNode(t *testing.T) *colorNode {
 		c.reports = append(c.reports, rt)
 		c.mu.Unlock()
 	})
-	c.dev = site.AddDevice(fabrictest.Topology{Bridged: []node.Endpoint{fabrictest.Endpoint("light:1", deviceTypeExtendedColorLight, onOff, srv)}})
+	c.dev = site.AddDevice(fabrictest.Topology{Bridged: []node.Endpoint{fabrictest.Endpoint("light:1", datatype.DeviceTypeID(deviceTypeExtendedColorLight), onOff, srv)}})
 	return c
 }
 
 // invoke is setup()'s invoke: one local command.
-func (c *colorNode) invoke(t *testing.T, cmd uint32, fields any) {
+func (c *colorNode) invoke(t *testing.T, cmd datatype.CommandID, fields any) {
 	t.Helper()
 	if err := c.dev.Act(func(*node.Node) error {
 		_, err := c.srv.MatterInvoke(context.Background(), cmd, fields)
@@ -107,7 +108,7 @@ func (c *colorNode) wantReports(t *testing.T, want ...uint16) {
 	}
 }
 
-func (c *colorNode) read(t *testing.T, attr uint32) any {
+func (c *colorNode) read(t *testing.T, attr datatype.AttributeID) any {
 	t.Helper()
 	v, ok := c.srv.MatterRead(attr)
 	if !ok {

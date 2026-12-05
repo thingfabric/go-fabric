@@ -12,6 +12,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/alarm"
 	smokedef "thingfabric.dev/go-fabric/cluster/spec/smokecoalarm"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // gatedSource answers SmokeCOState; when armed, the next caller takes the
@@ -47,9 +48,9 @@ type orderedEvents struct {
 	ids []uint32
 }
 
-func (p *orderedEvents) MatterEmitEvent(_ uint16, _, event uint32, _ any, _ contract.EventPriority) {
+func (p *orderedEvents) MatterEmitEvent(_ datatype.EndpointNumber, _ datatype.ClusterID, event datatype.EventID, _ any, _ contract.EventPriority) {
 	p.mu.Lock()
-	p.ids = append(p.ids, event)
+	p.ids = append(p.ids, uint32(event))
 	p.mu.Unlock()
 }
 
@@ -87,7 +88,7 @@ func TestOverlappingRefreshesKeepTheNewestBaseline(t *testing.T) {
 		close(src.release)
 		<-first
 		<-second
-		want := []uint32{alarm.EventSmokeAlarm, alarm.EventAllClear}
+		want := []uint32{uint32(alarm.EventSmokeAlarm), uint32(alarm.EventAllClear)}
 		if got := ev.seen(); !slices.Equal(got, want) {
 			t.Fatalf("events %v after both refreshes, want %v (SmokeAlarm, then AllClear)", got, want)
 		}

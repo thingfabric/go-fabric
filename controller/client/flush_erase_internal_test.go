@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // TestFlushDoesNotWriteAnErasedClusterBack (review II, R2-P6-store-2307):
@@ -22,7 +23,7 @@ func TestFlushDoesNotWriteAnErasedClusterBack(t *testing.T) {
 	p, image := newTestPersister(st, 5*time.Second, newManualClock())
 	image.Lock()
 	c := newCache(p, 1, 6, nil, nil)
-	c.externalSet(map[uint32]*spec.Node{0: ptr(boolNode(true))}, nil)
+	c.externalSet(map[datatype.AttributeID]*spec.Node{0: ptr(boolNode(true))}, nil)
 	image.Unlock()
 	flushed := make(chan struct{})
 	go func() {

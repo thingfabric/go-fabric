@@ -14,6 +14,7 @@ import (
 	provdef "thingfabric.dev/go-fabric/cluster/spec/otasoftwareupdateprovider"
 	"thingfabric.dev/go-fabric/controller/client"
 	"thingfabric.dev/go-fabric/controller/softwareupdate"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // OTAConfig turns on the controller's OTA push — matter.js's
@@ -139,7 +140,7 @@ func (c *Controller) startOTA(ctx context.Context) error {
 	return nil
 }
 
-func (c *Controller) fabricIndex() uint8 { return c.fabric.AddressOf(0).FabricIndex }
+func (c *Controller) fabricIndex() datatype.FabricIndex { return c.fabric.AddressOf(0).FabricIndex }
 
 // SoftwareUpdates is the update manager — matter.js's SoftwareUpdateManager
 // (docs/OTA.md "Triggering an Update", "Monitoring Update Progress" at
@@ -331,7 +332,7 @@ func (c *Controller) otaHooks(user func(id string) client.Hooks) func(id string)
 				inner.Deleted()
 			}
 		}
-		h.Event = func(endpoint uint16, cluster, event uint32, e client.EventData, value any) {
+		h.Event = func(endpoint datatype.EndpointNumber, cluster datatype.ClusterID, event datatype.EventID, e client.EventData, value any) {
 			if m, n := c.ota.Load(), nodeOf(); m != nil && n != nil {
 				seen(n)
 				m.NodeEvent(n, endpoint, cluster, event, value)

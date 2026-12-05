@@ -15,6 +15,9 @@ import (
 	"fmt"
 	"strings"
 
+	"thingfabric.dev/go-fabric/internal/idvalue"
+
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/sealseam"
 )
 
@@ -207,7 +210,7 @@ func sealAAD(table, column string, key ...any) ([]byte, error) {
 	add('t', []byte(table))
 	add('c', []byte(column))
 	for _, k := range key {
-		switch v := k.(type) {
+		switch v := idvalue.Plain(k).(type) {
 		case int64:
 			add('i', binary.BigEndian.AppendUint64(nil, uint64(v))) //nolint:gosec // a bit pattern, not a value
 		case uint8:
@@ -997,7 +1000,7 @@ WHERE sealed = 0`)
 		return 0, err
 	}
 	type row struct {
-		fabric        uint8
+		fabric        datatype.FabricIndex
 		position      int64
 		node, subject []byte
 		key           []byte
@@ -1033,7 +1036,7 @@ WHERE sealed = 0`)
 					return 0, err
 				}
 			}
-			if key, err = openICDKey(aead, key, icdAAD(r.fabric, binary.BigEndian.Uint64(r.node), binary.BigEndian.Uint64(r.subject))); err != nil {
+			if key, err = openICDKey(aead, key, icdAAD(r.fabric, datatype.NodeID(binary.BigEndian.Uint64(r.node)), binary.BigEndian.Uint64(r.subject))); err != nil {
 				return 0, fmt.Errorf("store: icd registration of fabric %d at %d: %w", r.fabric, r.position, err)
 			}
 		}

@@ -17,6 +17,7 @@ import (
 	wpdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportprovider"
 	zmdef "thingfabric.dev/go-fabric/cluster/spec/zonemanagement"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -92,7 +93,7 @@ type gatedPush struct {
 	entered, gate chan struct{}
 }
 
-func (g gatedPush) AllocatePushTransport(ctx context.Context, id uint16, fabric uint8, o padef.TransportOptionsStruct, c camera.TLSCredentials) error {
+func (g gatedPush) AllocatePushTransport(ctx context.Context, id uint16, fabric datatype.FabricIndex, o padef.TransportOptionsStruct, c camera.TLSCredentials) error {
 	select {
 	case g.entered <- struct{}{}:
 	default:

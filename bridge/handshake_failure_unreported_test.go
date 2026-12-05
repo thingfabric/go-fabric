@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/secure/sigma"
 	"thingfabric.dev/go-fabric/transport/message"
@@ -287,7 +288,7 @@ func TestInitiatedHandshakeFailureUnreportedWhileSigma1IsUnacknowledged(t *testi
 			t.Fatalf("the handshake ended (%v) on a Sigma2 refused on receive", err)
 		default:
 		}
-		r.wantUnreportedRetransmitting(t, HandshakeKey{InitiatorNodeID: sigma1Hdr.SourceNodeID, ExchangeID: sigma1.ExchangeID}, mrp.SCOpcodeSigma1)
+		r.wantUnreportedRetransmitting(t, HandshakeKey{InitiatorNodeID: datatype.NodeID(sigma1Hdr.SourceNodeID), ExchangeID: sigma1.ExchangeID}, mrp.SCOpcodeSigma1)
 	})
 }
 

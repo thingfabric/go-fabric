@@ -18,18 +18,19 @@ import (
 	"strings"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
 // clientPathJSON is an AttributePathIB / EventPathIB / ClusterPathIB of
 // a fixture; ListIndex is raw so null and absent differ.
 type clientPathJSON struct {
-	NodeID      *uint64         `json:"nodeId"`
-	EndpointID  *uint16         `json:"endpointId"`
-	ClusterID   *uint32         `json:"clusterId"`
-	AttributeID *uint32         `json:"attributeId"`
-	EventID     *uint32         `json:"eventId"`
-	ListIndex   json.RawMessage `json:"listIndex"`
+	NodeID      *datatype.NodeID         `json:"nodeId"`
+	EndpointID  *datatype.EndpointNumber `json:"endpointId"`
+	ClusterID   *datatype.ClusterID      `json:"clusterId"`
+	AttributeID *datatype.AttributeID    `json:"attributeId"`
+	EventID     *datatype.EventID        `json:"eventId"`
+	ListIndex   json.RawMessage          `json:"listIndex"`
 }
 
 func (p clientPathJSON) attribute() ConcreteAttributePath {
@@ -81,13 +82,13 @@ type readingRequestJSON struct {
 	AttributeRequests  []clientPathJSON `json:"attributeRequests"`
 	EventRequests      []clientPathJSON `json:"eventRequests"`
 	EventFilters       []struct {
-		NodeID   *uint64 `json:"nodeId"`
-		EventMin uint64  `json:"eventMin"`
+		NodeID   *datatype.NodeID `json:"nodeId"`
+		EventMin uint64           `json:"eventMin"`
 	} `json:"eventFilters"`
 	IsFabricFiltered   bool `json:"isFabricFiltered"`
 	DataVersionFilters []struct {
-		Path        clientPathJSON `json:"path"`
-		DataVersion uint32         `json:"dataVersion"`
+		Path        clientPathJSON       `json:"path"`
+		DataVersion datatype.DataVersion `json:"dataVersion"`
 	} `json:"dataVersionFilters"`
 }
 
@@ -99,7 +100,7 @@ func (f readingRequestJSON) parts() (attrs []ConcreteAttributePath, events []Con
 		events = append(events, p.event())
 	}
 	for _, e := range f.EventFilters {
-		m := EventMinimumNumber{EventMin: e.EventMin}
+		m := EventMinimumNumber{EventMin: datatype.EventNumber(e.EventMin)}
 		if e.NodeID != nil {
 			m.NodeID, m.HasNodeID = *e.NodeID, true
 		}
@@ -164,9 +165,9 @@ type writeRequestJSON struct {
 	TimedRequest        bool `json:"timedRequest"`
 	MoreChunkedMessages bool `json:"moreChunkedMessages"`
 	WriteRequests       []struct {
-		DataVersion *uint32         `json:"dataVersion"`
-		Path        clientPathJSON  `json:"path"`
-		Data        []tlvStreamJSON `json:"data"`
+		DataVersion *datatype.DataVersion `json:"dataVersion"`
+		Path        clientPathJSON        `json:"path"`
+		Data        []tlvStreamJSON       `json:"data"`
 	} `json:"writeRequests"`
 }
 
@@ -224,9 +225,9 @@ func encodeClientRequest(t *testing.T, rec fixtureRecord) (got []byte, ok bool) 
 			TimedRequest     bool `json:"timedRequest"`
 			InvokeRequests   []struct {
 				CommandPath struct {
-					EndpointID uint16 `json:"endpointId"`
-					ClusterID  uint32 `json:"clusterId"`
-					CommandID  uint32 `json:"commandId"`
+					EndpointID datatype.EndpointNumber `json:"endpointId"`
+					ClusterID  datatype.ClusterID      `json:"clusterId"`
+					CommandID  datatype.CommandID      `json:"commandId"`
 				} `json:"commandPath"`
 			} `json:"invokeRequests"`
 		}

@@ -21,6 +21,7 @@ import (
 
 	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/controller/commissioner"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/internal/fabrictestseam"
 )
@@ -46,7 +47,7 @@ func TestCommissioningPaseLifetimeParity(t *testing.T) {
 		claimed := false
 		var during map[uint16]*exchange.Session
 		_, err := u.Controller.Commission(parityCtx(t), u.Device, fabrictest.CommissionOptions{Edit: func(o *commissioner.Options) {
-			o.ClaimNodeIDAfterPASE = func() (uint64, bool) {
+			o.ClaimNodeIDAfterPASE = func() (datatype.NodeID, bool) {
 				claimed, during = true, openSessions(fabrictestseam.Exchanges(u.Controller))
 				return 0, false
 			}

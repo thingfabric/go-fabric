@@ -20,6 +20,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/transport/message"
@@ -630,16 +631,16 @@ type noopCluster struct {
 	id uint32
 }
 
-func (n *noopCluster) MatterClusterID() uint32 { return n.id }
-func (n *noopCluster) MatterRead(_ uint32) (any, bool) {
+func (n *noopCluster) MatterClusterID() datatype.ClusterID { return datatype.ClusterID(n.id) }
+func (n *noopCluster) MatterRead(_ datatype.AttributeID) (any, bool) {
 	return nil, false
 }
 
-func (n *noopCluster) MatterWrite(_ context.Context, _ uint32, _ any) error {
+func (n *noopCluster) MatterWrite(_ context.Context, _ datatype.AttributeID, _ any) error {
 	return nil
 }
 
-func (n *noopCluster) MatterInvoke(_ context.Context, _ uint32, _ any) (any, error) {
+func (n *noopCluster) MatterInvoke(_ context.Context, _ datatype.CommandID, _ any) (any, error) {
 	return nil, nil
 }
-func (n *noopCluster) MatterReportable() []uint32 { return nil }
+func (n *noopCluster) MatterReportable() []datatype.AttributeID { return nil }

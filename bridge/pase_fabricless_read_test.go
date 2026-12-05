@@ -9,6 +9,7 @@ import (
 
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/store"
 )
@@ -37,7 +38,7 @@ func TestFabriclessPASESessionReadsNoFabricSensitiveData(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		var acl *mattercore.AccessControl
-		h := newSecureHarness(t, nil, func(st *store.Store, _ uint8) []contract.ClusterServer {
+		h := newSecureHarness(t, nil, func(st *store.Store, _ datatype.FabricIndex) []contract.ClusterServer {
 			var err error
 			if acl, err = mattercore.NewAccessControlWith(context.Background(), mattercore.AccessControlConfig{Store: st}); err != nil {
 				t.Fatal(err)
@@ -75,10 +76,10 @@ func TestFabriclessPASESessionReadsNoFabricSensitiveData(t *testing.T) {
 		h.asPASE()
 
 		for _, attr := range []uint32{0x0000, 0x0001} { // Acl, Extension
-			if filtered := aclRead(t, h, attr, true); len(filtered.Children) != 0 {
+			if filtered := aclRead(t, h, datatype.AttributeID(attr), true); len(filtered.Children) != 0 {
 				t.Errorf("PASE fabric-filtered read of AccessControl 0x%04X carries %d entries, want none", attr, len(filtered.Children))
 			}
-			all := aclRead(t, h, attr, false)
+			all := aclRead(t, h, datatype.AttributeID(attr), false)
 			if len(all.Children) != 1 {
 				t.Fatalf("PASE unfiltered read of AccessControl 0x%04X carries %d entries, want 1", attr, len(all.Children))
 			}
@@ -88,21 +89,21 @@ func TestFabriclessPASESessionReadsNoFabricSensitiveData(t *testing.T) {
 		}
 
 		const opcreds, gkmCluster uint32 = 0x003E, 0x003F
-		if data, _, isStatus := h.readAttribute(0, opcreds, 0x0005); isStatus || data.El.Uint != 0 {
+		if data, _, isStatus := h.readAttribute(0, datatype.ClusterID(opcreds), 0x0005); isStatus || data.El.Uint != 0 {
 			t.Errorf("PASE CurrentFabricIndex = %+v (status %v), want 0", data, isStatus)
 		}
 		for _, attr := range []uint32{0x0000, 0x0001} { // NOCs, Fabrics
-			if l := h.readAttributeData(t, 0, opcreds, attr, true); len(l.Children) != 0 {
+			if l := h.readAttributeData(t, 0, datatype.ClusterID(opcreds), datatype.AttributeID(attr), true); len(l.Children) != 0 {
 				t.Errorf("PASE fabric-filtered read of OperationalCredentials 0x%04X carries %d entries, want none", attr, len(l.Children))
 			}
-			if l := h.readAttributeData(t, 0, opcreds, attr, false); len(l.Children) != 1 {
+			if l := h.readAttributeData(t, 0, datatype.ClusterID(opcreds), datatype.AttributeID(attr), false); len(l.Children) != 1 {
 				t.Errorf("PASE unfiltered read of OperationalCredentials 0x%04X carries %d entries, want 1", attr, len(l.Children))
 			}
 		}
-		if l := h.readAttributeData(t, 0, gkmCluster, 0x0000, true); len(l.Children) != 0 {
+		if l := h.readAttributeData(t, 0, datatype.ClusterID(gkmCluster), 0x0000, true); len(l.Children) != 0 {
 			t.Errorf("PASE fabric-filtered GroupKeyMap carries %d entries, want none", len(l.Children))
 		}
-		if l := h.readAttributeData(t, 0, gkmCluster, 0x0000, false); len(l.Children) != 1 {
+		if l := h.readAttributeData(t, 0, datatype.ClusterID(gkmCluster), 0x0000, false); len(l.Children) != 1 {
 			t.Errorf("PASE unfiltered GroupKeyMap carries %d entries, want 1", len(l.Children))
 		}
 	})

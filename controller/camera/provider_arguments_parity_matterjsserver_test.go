@@ -14,6 +14,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	wpdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportprovider"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // The cases of matterjs-server's
@@ -56,7 +57,7 @@ func providerRequest(t *testing.T, name providerCommandName, payload string) spe
 	if err != nil {
 		t.Fatalf("%s %s: %v", name, payload, err)
 	}
-	req, err := fields.request(requestorEndpoint)
+	req, err := fields.request(datatype.EndpointNumber(requestorEndpoint))
 	if err != nil {
 		t.Fatalf("%s %s: request: %v", name, payload, err)
 	}
@@ -122,7 +123,7 @@ func TestProviderArgumentsGatedFieldsParityMatterjsServer(t *testing.T) {
 	t.Run("forwards a re-offer's stream lists as stated and says so", func(t *testing.T) {
 		payload := `{"webRtcSessionId":7,"sdp":"v=0","videoStreams":[1],"audioStreams":[2]}`
 		got := providerRequest(t, cmdProvideOffer, payload)
-		want := wpdef.ProvideOfferRequest{WebRtcSessionId: spec.ValueOf[uint16](7), Sdp: "v=0", OriginatingEndpointId: ptr(requestorEndpoint), VideoStreams: &[]uint16{1}, AudioStreams: &[]uint16{2}}
+		want := wpdef.ProvideOfferRequest{WebRtcSessionId: spec.ValueOf[uint16](7), Sdp: "v=0", OriginatingEndpointId: new(datatype.EndpointNumber(requestorEndpoint)), VideoStreams: &[]uint16{1}, AudioStreams: &[]uint16{2}}
 		if !reflect.DeepEqual(got, want) {
 			t.Errorf("request = %+v, want %+v", got, want)
 		}
@@ -149,7 +150,7 @@ func TestProviderArgumentsGatedFieldsParityMatterjsServer(t *testing.T) {
 	t.Run("reports metadataEnabled on a re-offer", func(t *testing.T) {
 		payload := `{"webRtcSessionId":7,"sdp":"v=0","metadataEnabled":true}`
 		got := providerRequest(t, cmdProvideOffer, payload)
-		want := wpdef.ProvideOfferRequest{WebRtcSessionId: spec.ValueOf[uint16](7), Sdp: "v=0", OriginatingEndpointId: ptr(requestorEndpoint), MetadataEnabled: ptr(true)}
+		want := wpdef.ProvideOfferRequest{WebRtcSessionId: spec.ValueOf[uint16](7), Sdp: "v=0", OriginatingEndpointId: new(datatype.EndpointNumber(requestorEndpoint)), MetadataEnabled: ptr(true)}
 		if !reflect.DeepEqual(got, want) {
 			t.Errorf("request = %+v, want %+v", got, want)
 		}
@@ -272,7 +273,7 @@ func TestProviderArgumentsFieldsParityMatterjsServer(t *testing.T) {
 	}
 	t.Run("resolves the Python Matter Server spelling to the field it names", func(t *testing.T) {
 		got := providerRequest(t, cmdProvideOffer, `{"WebRTCSessionID":12,"SDP":"v=0"}`)
-		want := wpdef.ProvideOfferRequest{WebRtcSessionId: spec.ValueOf[uint16](12), Sdp: "v=0", OriginatingEndpointId: ptr(requestorEndpoint)}
+		want := wpdef.ProvideOfferRequest{WebRtcSessionId: spec.ValueOf[uint16](12), Sdp: "v=0", OriginatingEndpointId: new(datatype.EndpointNumber(requestorEndpoint))}
 		if !reflect.DeepEqual(got, want) {
 			t.Errorf("request = %+v, want %+v", got, want)
 		}
@@ -289,7 +290,7 @@ func TestProviderArgumentsFieldsParityMatterjsServer(t *testing.T) {
 	})
 	t.Run("drops a client-supplied originatingEndpointId", func(t *testing.T) {
 		got := providerRequest(t, cmdSolicitOffer, `{"streamUsage":3,"originatingEndpointId":99}`)
-		want := wpdef.SolicitOfferRequest{StreamUsage: 3, OriginatingEndpointId: requestorEndpoint}
+		want := wpdef.SolicitOfferRequest{StreamUsage: 3, OriginatingEndpointId: datatype.EndpointNumber(requestorEndpoint)}
 		if !reflect.DeepEqual(got, want) {
 			t.Errorf("request = %+v, want %+v", got, want)
 		}
@@ -304,7 +305,7 @@ func TestProviderArgumentsFieldsParityMatterjsServer(t *testing.T) {
 	})
 	t.Run("keeps null for a nullable field and drops it for an optional one", func(t *testing.T) {
 		got := providerRequest(t, cmdProvideOffer, `{"webRtcSessionId":null,"sdp":"v=0","metadataEnabled":null}`)
-		want := wpdef.ProvideOfferRequest{WebRtcSessionId: spec.NullOf[uint16](), Sdp: "v=0", OriginatingEndpointId: ptr(requestorEndpoint)}
+		want := wpdef.ProvideOfferRequest{WebRtcSessionId: spec.NullOf[uint16](), Sdp: "v=0", OriginatingEndpointId: new(datatype.EndpointNumber(requestorEndpoint))}
 		if !reflect.DeepEqual(got, want) {
 			t.Errorf("request = %+v, want %+v", got, want)
 		}

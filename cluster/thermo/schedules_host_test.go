@@ -15,6 +15,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/cluster/thermo"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -80,7 +81,7 @@ func TestSchedulesFromTheDevice(t *testing.T) {
 	if got := srv.Schedules(); len(got) != 1 || !bytes.Equal(got[0].ScheduleHandle.Value, []byte{0x03}) || !got[0].BuiltIn.Value {
 		t.Errorf("schedules %+v, want the host's built-in schedule 03", got)
 	}
-	want := []uint32{tdef.AttrActiveScheduleHandle, tdef.AttrSchedules, tdef.AttrActiveScheduleHandle}
+	want := []datatype.AttributeID{tdef.AttrActiveScheduleHandle, tdef.AttrSchedules, tdef.AttrActiveScheduleHandle}
 	if got := rec.attrs(contract.OriginHostSet); !slices.Equal(got, want) {
 		t.Errorf("reported %v, want %v", got, want)
 	}

@@ -12,6 +12,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/pump"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/paritytest"
 	"thingfabric.dev/go-fabric/schema"
 )
@@ -41,19 +42,19 @@ func TestParityMatterJS_PumpRevisionIDsAndAccess(t *testing.T) {
 		t.Errorf("Revision = %d, want %d", pump.Revision(), js.Revision)
 	}
 	attrs := map[string]uint32{
-		"MaxPressure": pump.AttrMaxPressure, "MaxSpeed": pump.AttrMaxSpeed, "MaxFlow": pump.AttrMaxFlow,
-		"MinConstPressure": pump.AttrMinConstPressure, "MaxConstPressure": pump.AttrMaxConstPressure,
-		"MinCompPressure": pump.AttrMinCompPressure, "MaxCompPressure": pump.AttrMaxCompPressure,
-		"MinConstSpeed": pump.AttrMinConstSpeed, "MaxConstSpeed": pump.AttrMaxConstSpeed,
-		"MinConstFlow": pump.AttrMinConstFlow, "MaxConstFlow": pump.AttrMaxConstFlow,
-		"MinConstTemp": pump.AttrMinConstTemp, "MaxConstTemp": pump.AttrMaxConstTemp,
-		"PumpStatus": pump.AttrPumpStatus, "EffectiveOperationMode": pump.AttrEffectiveOperationMode,
-		"EffectiveControlMode": pump.AttrEffectiveControlMode, "Capacity": pump.AttrCapacity, "Speed": pump.AttrSpeed,
-		"LifetimeRunningHours": pump.AttrLifetimeRunningHours, "Power": pump.AttrPower,
-		"LifetimeEnergyConsumed": pump.AttrLifetimeEnergyConsumed, "OperationMode": pump.AttrOperationMode,
-		"ControlMode": pump.AttrControlMode,
+		"MaxPressure": uint32(pump.AttrMaxPressure), "MaxSpeed": uint32(pump.AttrMaxSpeed), "MaxFlow": uint32(pump.AttrMaxFlow),
+		"MinConstPressure": uint32(pump.AttrMinConstPressure), "MaxConstPressure": uint32(pump.AttrMaxConstPressure),
+		"MinCompPressure": uint32(pump.AttrMinCompPressure), "MaxCompPressure": uint32(pump.AttrMaxCompPressure),
+		"MinConstSpeed": uint32(pump.AttrMinConstSpeed), "MaxConstSpeed": uint32(pump.AttrMaxConstSpeed),
+		"MinConstFlow": uint32(pump.AttrMinConstFlow), "MaxConstFlow": uint32(pump.AttrMaxConstFlow),
+		"MinConstTemp": uint32(pump.AttrMinConstTemp), "MaxConstTemp": uint32(pump.AttrMaxConstTemp),
+		"PumpStatus": uint32(pump.AttrPumpStatus), "EffectiveOperationMode": uint32(pump.AttrEffectiveOperationMode),
+		"EffectiveControlMode": uint32(pump.AttrEffectiveControlMode), "Capacity": uint32(pump.AttrCapacity), "Speed": uint32(pump.AttrSpeed),
+		"LifetimeRunningHours": uint32(pump.AttrLifetimeRunningHours), "Power": uint32(pump.AttrPower),
+		"LifetimeEnergyConsumed": uint32(pump.AttrLifetimeEnergyConsumed), "OperationMode": uint32(pump.AttrOperationMode),
+		"ControlMode": uint32(pump.AttrControlMode),
 	}
-	writable := []uint32{pump.AttrLifetimeRunningHours, pump.AttrLifetimeEnergyConsumed, pump.AttrOperationMode, pump.AttrControlMode}
+	writable := []datatype.AttributeID{pump.AttrLifetimeRunningHours, pump.AttrLifetimeEnergyConsumed, pump.AttrOperationMode, pump.AttrControlMode}
 	srv := newFull(t, &device{})
 	for _, a := range js.Attributes {
 		if a.ID >= 0xFFF0 || a.Name == "AlarmMask" {
@@ -62,10 +63,10 @@ func TestParityMatterJS_PumpRevisionIDsAndAccess(t *testing.T) {
 		if id, ok := attrs[a.Name]; !ok || id != a.ID {
 			t.Errorf("attribute %s (0x%04X) has constant 0x%04X (known %v)", a.Name, a.ID, id, ok)
 		}
-		if strings.HasPrefix(a.Access, "RW") != slices.Contains(writable, a.ID) {
+		if strings.HasPrefix(a.Access, "RW") != slices.Contains(writable, datatype.AttributeID(a.ID)) {
 			t.Errorf("%s access %q disagrees with the server's writable set", a.Name, a.Access)
 		}
-		if strings.HasPrefix(a.Access, "RW") && (!strings.Contains(a.Access, "VM") || srv.MinWritePrivilege(a.ID) != 4) {
+		if strings.HasPrefix(a.Access, "RW") && (!strings.Contains(a.Access, "VM") || srv.MinWritePrivilege(datatype.AttributeID(a.ID)) != 4) {
 			t.Errorf("%s access %q: the server asks for Manage", a.Name, a.Access)
 		}
 	}
@@ -102,10 +103,10 @@ func TestParityMatterJS_PumpWireTypes(t *testing.T) {
 		"OperationModeEnum": "uint8", "ControlModeEnum": "uint8", "PumpStatusBitmap": "uint16",
 	}
 	for _, a := range js.Attributes {
-		if !slices.Contains(srv.MatterAttributes(), a.ID) {
+		if !slices.Contains(srv.MatterAttributes(), datatype.AttributeID(a.ID)) {
 			continue
 		}
-		v, ok := srv.MatterRead(a.ID)
+		v, ok := srv.MatterRead(datatype.AttributeID(a.ID))
 		if !ok {
 			t.Errorf("%s not readable", a.Name)
 			continue
@@ -139,7 +140,7 @@ func TestParityMatterJS_PumpConformance(t *testing.T) {
 					continue
 				}
 				required, allowed := conformance(t, a.Conformance, names)
-				has := slices.Contains(srv.MatterAttributes(), a.ID)
+				has := slices.Contains(srv.MatterAttributes(), datatype.AttributeID(a.ID))
 				if required && !has {
 					t.Errorf("features 0x%02X opt 0x%X: mandatory %s (%q) missing", f, opt, a.Name, a.Conformance)
 				}
@@ -166,13 +167,13 @@ func TestParityMatterJS_PumpConformance(t *testing.T) {
 func TestParityMatterJS_PumpEventsAndPriorities(t *testing.T) {
 	t.Parallel()
 	js := pumpSnapshot(t)
-	all := make([]uint32, 0, len(js.Events))
+	all := make([]datatype.EventID, 0, len(js.Events))
 	want := map[uint32]contract.EventPriority{}
 	for _, e := range js.Events {
 		if e.Conformance != "O" {
 			t.Errorf("event %s conformance %q; the server treats every event as optional", e.Name, e.Conformance)
 		}
-		all = append(all, e.ID)
+		all = append(all, datatype.EventID(e.ID))
 		want[e.ID] = contract.EventPriorityInfo
 		if e.Priority == "critical" {
 			want[e.ID] = contract.EventPriorityCritical
@@ -194,8 +195,8 @@ func TestParityMatterJS_PumpEventsAndPriorities(t *testing.T) {
 		}
 	}
 	for _, e := range rec.events {
-		if e.priority != want[e.event] {
-			t.Errorf("event 0x%02X priority %d, want %d", e.event, e.priority, want[e.event])
+		if e.priority != want[uint32(e.event)] {
+			t.Errorf("event 0x%02X priority %d, want %d", e.event, e.priority, want[uint32(e.event)])
 		}
 	}
 }
@@ -204,11 +205,11 @@ func TestParityMatterJS_PumpEventsAndPriorities(t *testing.T) {
 // cluster and OnOff.
 func TestParityMatterJS_PumpDeviceType(t *testing.T) {
 	t.Parallel()
-	if name, _ := schema.DeviceTypeName(schema.DeviceTypeID(pump.DeviceTypePump)); name != "Pump" {
+	if name, _ := schema.DeviceTypeName(pump.DeviceTypePump); name != "Pump" {
 		t.Errorf("device type 0x%04X is %q", pump.DeviceTypePump, name)
 	}
-	for _, c := range []uint32{pump.ClusterID, 0x0006} {
-		if !schema.DeviceTypeRequiresServerCluster(schema.DeviceTypeID(pump.DeviceTypePump), c) {
+	for _, c := range []uint32{uint32(pump.ClusterID), 0x0006} {
+		if !schema.DeviceTypeRequiresServerCluster(pump.DeviceTypePump, datatype.ClusterID(c)) {
 			t.Errorf("Pump does not mandate 0x%04X in the snapshot", c)
 		}
 	}

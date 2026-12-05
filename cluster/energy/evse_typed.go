@@ -9,6 +9,7 @@ import (
 	evse "thingfabric.dev/go-fabric/cluster/spec/energyevse"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/specseam"
 )
 
@@ -27,7 +28,7 @@ var (
 // [EvseServer.SetFault] and the commands, the enable deadlines from the
 // Enable / Disable commands, the charge limits from the hardware, circuit,
 // cable and user limits, the session from the charging state.
-var evseDerived = map[uint32]bool{
+var evseDerived = map[datatype.AttributeID]bool{
 	evse.AttrState: true, evse.AttrSupplyState: true, evse.AttrFaultState: true,
 	evse.AttrChargingEnabledUntil: true, evse.AttrDischargingEnabledUntil: true,
 	evse.AttrMinimumChargeCurrent: true, evse.AttrMaximumChargeCurrent: true, evse.AttrMaximumDischargeCurrent: true,
@@ -45,7 +46,7 @@ var evseDerived = map[uint32]bool{
 // are. The attributes the state machine computes are refused
 // ([specserver.ErrNotHeld]): its inputs are [EvseServer.SetHardwareState],
 // [EvseServer.SetFault] and the commands.
-func (s *EvseServer) SetAttributes(values map[uint32]any) error {
+func (s *EvseServer) SetAttributes(values map[datatype.AttributeID]any) error {
 	ids, checked, err := checkedSet(s.Elements, values)
 	if err != nil {
 		return err

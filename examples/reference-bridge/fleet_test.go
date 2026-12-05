@@ -33,6 +33,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/modeselect"
 	bcdef "thingfabric.dev/go-fabric/cluster/spec/booleanstateconfiguration"
 	"thingfabric.dev/go-fabric/cluster/valve"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
@@ -55,8 +56,8 @@ func TestDeviceSideChangeReachesASubscriberThroughTheMountedEndpoint(t *testing.
 		// deviceAddress is how the endpoint is found in the assembled
 		// topology, so the test never assumes an endpoint number.
 		deviceAddress string
-		clusterID     uint32
-		attributeID   uint32
+		clusterID     datatype.ClusterID
+		attributeID   datatype.AttributeID
 		before        any
 		after         any
 		// change happens at the device, not through a Matter command.
@@ -280,7 +281,7 @@ func mountedEndpoint(t *testing.T, br *matterbridge.Bridge, deviceAddress string
 
 // readMounted reads one attribute off the cluster server the assembler
 // mounted on ep — not off a server the test constructed.
-func readMounted(t *testing.T, ep *endpoint.Endpoint, clusterID, attrID uint32) any {
+func readMounted(t *testing.T, ep *endpoint.Endpoint, clusterID datatype.ClusterID, attrID datatype.AttributeID) any {
 	t.Helper()
 	for _, srv := range endpoint.ClusterServers(ep) {
 		if srv == nil || srv.MatterClusterID() != clusterID {
@@ -348,7 +349,7 @@ func TestSmokeAlarmHasItsPowerSourcePart(t *testing.T) {
 	if alarm == nil || len(alarm.PartIDs) != 1 {
 		t.Fatalf("smoke alarm %+v: want one part", alarm)
 	}
-	if part := topo.FindByID(alarm.PartIDs[0]); part == nil || part.DeviceType != deviceTypePowerSource {
+	if part := topo.FindByID(alarm.PartIDs[0]); part == nil || part.DeviceType != datatype.DeviceTypeID(deviceTypePowerSource) {
 		t.Fatalf("the alarm's part is %+v, want a PowerSource endpoint", part)
 	}
 	for _, v := range endpoint.ValidateDeviceTypes(topo) {
@@ -365,16 +366,16 @@ func TestAirQualitySensorMountsEveryConcentrationCluster(t *testing.T) {
 	_, br := startFleetBridge(t)
 	ep := mountedEndpoint(t, br, "demo-airquality-1")
 	want := []uint32{
-		measurement.ClusterAirQuality,
-		measurement.ClusterCO2Concentration, measurement.ClusterCOConcentration,
-		measurement.ClusterNO2Concentration, measurement.ClusterOzoneConcentration,
-		measurement.ClusterPM25Concentration, measurement.ClusterFormaldehydeConcentration,
-		measurement.ClusterPM1Concentration, measurement.ClusterPM10Concentration,
-		measurement.ClusterTVOCConcentration, measurement.ClusterRadonConcentration,
+		uint32(measurement.ClusterAirQuality),
+		uint32(measurement.ClusterCO2Concentration), uint32(measurement.ClusterCOConcentration),
+		uint32(measurement.ClusterNO2Concentration), uint32(measurement.ClusterOzoneConcentration),
+		uint32(measurement.ClusterPM25Concentration), uint32(measurement.ClusterFormaldehydeConcentration),
+		uint32(measurement.ClusterPM1Concentration), uint32(measurement.ClusterPM10Concentration),
+		uint32(measurement.ClusterTVOCConcentration), uint32(measurement.ClusterRadonConcentration),
 	}
 	seen := map[uint32]int{}
 	for _, srv := range endpoint.ClusterServers(ep) {
-		seen[srv.MatterClusterID()]++
+		seen[uint32(srv.MatterClusterID())]++
 	}
 	for _, id := range want {
 		if seen[id] != 1 {

@@ -15,33 +15,34 @@ package channel
 
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
 // Cluster identity.
 const (
-	ClusterID uint32 = 0x0504
-	Name             = "Channel"
-	Revision  uint16 = 2
+	ClusterID datatype.ClusterID = 0x0504
+	Name                         = "Channel"
+	Revision  uint16             = 2
 )
 
 // Attribute ids.
 const (
-	AttrChannelList    uint32 = 0x0000 // list[ChannelInfoStruct], CL, R V
-	AttrLineup         uint32 = 0x0001 // LineupInfoStruct, LI, R V, X
-	AttrCurrentChannel uint32 = 0x0002 // ChannelInfoStruct, O, R V, X
+	AttrChannelList    datatype.AttributeID = 0x0000 // list[ChannelInfoStruct], CL, R V
+	AttrLineup         datatype.AttributeID = 0x0001 // LineupInfoStruct, LI, R V, X
+	AttrCurrentChannel datatype.AttributeID = 0x0002 // ChannelInfoStruct, O, R V, X
 )
 
 // Command ids.
 const (
-	CmdChangeChannel         uint32 = 0x00 // request → ChangeChannelResponse, CL | LI
-	CmdChangeChannelResponse uint32 = 0x01 // response, CL | LI
-	CmdChangeChannelByNumber uint32 = 0x02 // request → status, M
-	CmdSkipChannel           uint32 = 0x03 // request → status, M
-	CmdGetProgramGuide       uint32 = 0x04 // request → ProgramGuideResponse, EG
-	CmdProgramGuideResponse  uint32 = 0x05 // response, EG
-	CmdRecordProgram         uint32 = 0x06 // request → status, RP & EG
-	CmdCancelRecordProgram   uint32 = 0x07 // request → status, RP & EG
+	CmdChangeChannel         datatype.CommandID = 0x00 // request → ChangeChannelResponse, CL | LI
+	CmdChangeChannelResponse datatype.CommandID = 0x01 // response, CL | LI
+	CmdChangeChannelByNumber datatype.CommandID = 0x02 // request → status, M
+	CmdSkipChannel           datatype.CommandID = 0x03 // request → status, M
+	CmdGetProgramGuide       datatype.CommandID = 0x04 // request → ProgramGuideResponse, EG
+	CmdProgramGuideResponse  datatype.CommandID = 0x05 // response, EG
+	CmdRecordProgram         datatype.CommandID = 0x06 // request → status, RP & EG
+	CmdCancelRecordProgram   datatype.CommandID = 0x07 // request → status, RP & EG
 )
 
 // Feature is a Channel FeatureMap bit.
@@ -805,7 +806,7 @@ func (v ChangeChannelResponse) Clone() ChangeChannelResponse {
 }
 
 // ResponseCommand implements spec.ResponsePayload.
-func (ChangeChannelResponse) ResponseCommand() (clusterID, commandID uint32) {
+func (ChangeChannelResponse) ResponseCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
 	return ClusterID, CmdChangeChannelResponse
 }
 
@@ -995,7 +996,7 @@ func (v ProgramGuideResponse) Clone() ProgramGuideResponse {
 }
 
 // ResponseCommand implements spec.ResponsePayload.
-func (ProgramGuideResponse) ResponseCommand() (clusterID, commandID uint32) {
+func (ProgramGuideResponse) ResponseCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
 	return ClusterID, CmdProgramGuideResponse
 }
 

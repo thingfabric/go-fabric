@@ -11,6 +11,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/secure/channel"
 )
@@ -22,7 +23,7 @@ type largeMessageFactServer struct {
 	fact atomic.Int32
 }
 
-func (s *largeMessageFactServer) MatterInvoke(ctx context.Context, cmd uint32, fields any) (any, error) {
+func (s *largeMessageFactServer) MatterInvoke(ctx context.Context, cmd datatype.CommandID, fields any) (any, error) {
 	switch large, known := im.LargeMessageSessionFromContext(ctx); {
 	case !known:
 		s.fact.Store(-1)
@@ -118,7 +119,7 @@ type sessionIdentityServer struct {
 	id  atomic.Uint32
 }
 
-func (s *sessionIdentityServer) MatterInvoke(ctx context.Context, cmd uint32, fields any) (any, error) {
+func (s *sessionIdentityServer) MatterInvoke(ctx context.Context, cmd datatype.CommandID, fields any) (any, error) {
 	if sess, ok := core.InvokeSessionFromContext(ctx).(*channel.Session); ok {
 		s.got.Store(sess)
 	}

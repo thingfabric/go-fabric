@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/clock"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/secure/sessionparams"
 
 	"thingfabric.dev/go-fabric/cluster"
@@ -1338,7 +1339,7 @@ func statedSigma1Params(payload []byte) *sessionparams.Parameters {
 // pendingOnFabric reports whether the adapter's handshake resolved
 // fabricIndex and has not established its session
 // ([Bridge.abortFabricHandshakes]).
-func (a *CaseAdapter) pendingOnFabric(fabricIndex uint8) bool {
+func (a *CaseAdapter) pendingOnFabric(fabricIndex datatype.FabricIndex) bool {
 	r := a.snapshotResponder()
 	if r == nil {
 		return false
@@ -1562,8 +1563,8 @@ func (a *CaseAdapter) ProcessSigma2Resume(_ []byte) (opcode uint8, respPayload [
 // fabric-scoped logic can then resolve `(sessionID → fabricIndex)`.
 type OperationalSessionLookup struct {
 	get           func(sessionID uint16) (*channel.Session, bool)
-	fabricFor     func(sessionID uint16) (uint8, bool)
-	subjectFor    func(sessionID uint16) (uint64, []uint32, bool)
+	fabricFor     func(sessionID uint16) (datatype.FabricIndex, bool)
+	subjectFor    func(sessionID uint16) (datatype.NodeID, []uint32, bool)
 	paseFor       func(sessionID uint16) (bool, bool)
 	intervalFor   func(sessionID uint16, now time.Time) (time.Duration, bool)
 	transportsFor func(sessionID uint16) (uint16, uint32, bool)
@@ -1581,7 +1582,7 @@ type OperationalSessionLookup struct {
 // Returning (_, false) signals "session not known" — callers that
 // need a fabric usually fall back to 0 (pre-fabric semantics).
 type SessionFabricResolver interface {
-	FabricFor(sessionID uint16) (uint8, bool)
+	FabricFor(sessionID uint16) (datatype.FabricIndex, bool)
 }
 
 // SessionRetransmitIntervalResolver is an optional capability a
@@ -1621,7 +1622,7 @@ type SessionActivityMarker interface {
 // "session not known" — the ACL gate then matches only ACEs whose
 // Subjects list is empty (the fabric-wide wildcard).
 type SessionSubjectResolver interface {
-	SubjectFor(sessionID uint16) (nodeID uint64, cats []uint32, ok bool)
+	SubjectFor(sessionID uint16) (nodeID datatype.NodeID, cats []uint32, ok bool)
 }
 
 // SessionPASEResolver is an optional capability a [SessionLookup] can
@@ -1657,7 +1658,7 @@ func NewOperationalSessionLookup(get func(sessionID uint16) (*channel.Session, b
 // adapter. Pass a closure returning `(entry.FabricIndex, true)` for
 // known sessions and `(0, false)` for unknown ones. Returns the
 // receiver so callers can chain.
-func (l *OperationalSessionLookup) WithFabricResolver(fabricFor func(sessionID uint16) (uint8, bool)) *OperationalSessionLookup {
+func (l *OperationalSessionLookup) WithFabricResolver(fabricFor func(sessionID uint16) (datatype.FabricIndex, bool)) *OperationalSessionLookup {
 	if l == nil {
 		return nil
 	}
@@ -1689,7 +1690,7 @@ func (l *OperationalSessionLookup) FabricResolutionWired() bool {
 
 // FabricFor implements [SessionFabricResolver]. Returns (0, false)
 // when the adapter was built without a fabric resolver closure.
-func (l *OperationalSessionLookup) FabricFor(sessionID uint16) (uint8, bool) {
+func (l *OperationalSessionLookup) FabricFor(sessionID uint16) (datatype.FabricIndex, bool) {
 	if l == nil || l.fabricFor == nil {
 		return 0, false
 	}
@@ -1700,7 +1701,7 @@ func (l *OperationalSessionLookup) FabricFor(sessionID uint16) (uint8, bool) {
 // adapter. Pass a closure returning `(peerNodeID, peerCATs, true)`
 // for known CASE sessions and `(0, nil, false)` for unknown ones.
 // Returns the receiver so callers can chain.
-func (l *OperationalSessionLookup) WithSubjectResolver(subjectFor func(sessionID uint16) (uint64, []uint32, bool)) *OperationalSessionLookup {
+func (l *OperationalSessionLookup) WithSubjectResolver(subjectFor func(sessionID uint16) (datatype.NodeID, []uint32, bool)) *OperationalSessionLookup {
 	if l == nil {
 		return nil
 	}
@@ -1792,7 +1793,7 @@ func (l *OperationalSessionLookup) RetransmitBaseInterval(sessionID uint16, now 
 // SubjectFor implements [SessionSubjectResolver]. Returns (0, nil,
 // false) when the adapter was built without a subject resolver
 // closure or the session is unknown.
-func (l *OperationalSessionLookup) SubjectFor(sessionID uint16) (nodeID uint64, cats []uint32, ok bool) {
+func (l *OperationalSessionLookup) SubjectFor(sessionID uint16) (nodeID datatype.NodeID, cats []uint32, ok bool) {
 	if l == nil || l.subjectFor == nil {
 		return 0, nil, false
 	}

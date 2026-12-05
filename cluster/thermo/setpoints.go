@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // setpointState is the part of the Thermostat state the setpoint and
@@ -69,7 +71,7 @@ func (s *ThermostatServer) setpointState() setpointState {
 }
 
 // assign sets the setpoint or user limit attrID to v.
-func (st *setpointState) assign(attrID uint32, v int) {
+func (st *setpointState) assign(attrID datatype.AttributeID, v int) {
 	switch attrID {
 	case thermoAttrOccupiedHeatingSetpoint:
 		st.occupHeat = v
@@ -92,7 +94,7 @@ func (st *setpointState) assign(attrID uint32, v int) {
 
 // value is the setpoint attrID (Occupied or Unoccupied, Heating or
 // Cooling).
-func (st *setpointState) value(attrID uint32) int {
+func (st *setpointState) value(attrID datatype.AttributeID) int {
 	switch attrID {
 	case thermoAttrOccupiedHeatingSetpoint:
 		return st.occupHeat
@@ -118,7 +120,7 @@ func (st *setpointState) setSetpoint(heat, unoccupied bool, v int) {
 
 // setpointAttr is the attribute of the heating or cooling setpoint of the
 // occupied or the unoccupied pair.
-func setpointAttr(heat, unoccupied bool) uint32 {
+func setpointAttr(heat, unoccupied bool) datatype.AttributeID {
 	switch {
 	case heat && unoccupied:
 		return thermoAttrUnoccupiedHeatingSetpoint
@@ -133,7 +135,7 @@ func setpointAttr(heat, unoccupied bool) uint32 {
 // assignMoved is st with every setpoint of set that next moves against
 // cur assigned next's value, reconciled with those setpoints as the
 // changed ones, in set's order.
-func (st setpointState) assignMoved(cur, next setpointState, set []uint32) (setpointState, error) {
+func (st setpointState) assignMoved(cur, next setpointState, set []datatype.AttributeID) (setpointState, error) {
 	var keys []string
 	for _, id := range set {
 		if v := next.value(id); v != cur.value(id) {
@@ -150,7 +152,7 @@ func (st setpointState) assignMoved(cur, next setpointState, set []uint32) (setp
 }
 
 // setpointKeyOf is the reconcile key of the setpoint attrID.
-func setpointKeyOf(attrID uint32) string {
+func setpointKeyOf(attrID datatype.AttributeID) string {
 	switch attrID {
 	case thermoAttrOccupiedHeatingSetpoint:
 		return spOccupiedHeating
@@ -177,9 +179,9 @@ func setpointKey(heat, unoccupied bool) string {
 }
 
 // commit stores st and returns the attributes whose value it changed.
-func (s *ThermostatServer) commitSetpoints(st setpointState) []uint32 {
-	var changed []uint32
-	set := func(dst *int16, v int, id uint32) {
+func (s *ThermostatServer) commitSetpoints(st setpointState) []datatype.AttributeID {
+	var changed []datatype.AttributeID
+	set := func(dst *int16, v int, id datatype.AttributeID) {
 		if int(*dst) != v {
 			s.queueSetpointEventLocked(id, *dst, int16(v)) //nolint:gosec // reconciled values stay within the int16 absolute limits
 			*dst = int16(v)                                //nolint:gosec // reconciled values stay within the int16 absolute limits
@@ -201,7 +203,7 @@ func (s *ThermostatServer) commitSetpoints(st setpointState) []uint32 {
 // order.
 func setpointDiff(cur, next setpointState) []SetpointChange {
 	var out []SetpointChange
-	add := func(was, is int, id uint32) {
+	add := func(was, is int, id datatype.AttributeID) {
 		if was != is {
 			out = append(out, SetpointChange{AttrID: id, Value: int16(is)}) //nolint:gosec // reconciled values stay within the int16 absolute limits
 		}

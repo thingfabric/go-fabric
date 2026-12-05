@@ -43,6 +43,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/cluster/wire"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/changetx"
 )
@@ -212,7 +213,7 @@ type ControlServer struct {
 	// emitter and endpoint address the events (closurecontrol_events.go);
 	// the bridge wires both at reassembly.
 	emitter  contract.EventEmitter
-	endpoint uint16
+	endpoint datatype.EndpointNumber
 }
 
 // DerivedFeatureMap is the FeatureMap the server advertises for cfg: what
@@ -278,19 +279,19 @@ func New(cfg Config) (*ControlServer, error) {
 // Handle implements [specserver.CommandRegistrar] ([specserver.SelfHeld.Handle]): the
 // host's handler of cmdID replaces the server's own handling of it; nil
 // hands it back.
-func (s *ControlServer) Handle(cmdID uint32, fn specserver.CommandHandler) error {
+func (s *ControlServer) Handle(cmdID datatype.CommandID, fn specserver.CommandHandler) error {
 	return s.held.Handle(cmdID, fn)
 }
 
 // EmitEvent emits eventID with data on the endpoint the server is mounted
 // on ([specserver.Events.EmitEvent]): the call the typed Record<Event> makes.
-func (s *ControlServer) EmitEvent(eventID uint32, data any) error {
+func (s *ControlServer) EmitEvent(eventID datatype.EventID, data any) error {
 	return s.events.EmitEvent(s.inst, eventID, data)
 }
 
 // SetBeforeWrite implements [specserver.BeforeWriteSetter] ([specserver.WriteVeto]).
 // Every ClosureControl attribute is read-only, so no write reaches it.
-func (s *ControlServer) SetBeforeWrite(fn func(ctx context.Context, attrID uint32, value any) error) {
+func (s *ControlServer) SetBeforeWrite(fn func(ctx context.Context, attrID datatype.AttributeID, value any) error) {
 	s.veto.Set(fn)
 }
 
@@ -309,14 +310,14 @@ func NewControlServer(cfg Config) *ControlServer {
 }
 
 // MatterClusterID returns the ClosureControl cluster ID (0x0104).
-func (s *ControlServer) MatterClusterID() uint32 { return closuredef.ClusterID }
+func (s *ControlServer) MatterClusterID() datatype.ClusterID { return closuredef.ClusterID }
 
 // MatterRead resolves the mandatory ClosureControl attributes and the two
 // globals.
 //
 // CountdownTime (conformance "[PS & !IS]") is optional and not served;
 // LatchControlModes (conformance "LT") is answered with MotionLatching.
-func (s *ControlServer) MatterRead(attrID uint32) (value any, ok bool) {
+func (s *ControlServer) MatterRead(attrID datatype.AttributeID) (value any, ok bool) {
 	// FeatureMap and ClusterRevision: every cluster server answers the two
 	// universal globals itself; nothing upstream fills them in. Without
 	// FeatureMap a controller cannot see the Ventilation feature, which is
@@ -356,7 +357,7 @@ func (s *ControlServer) MatterRead(attrID uint32) (value any, ok bool) {
 // AttributeWriteResponse — a plain error read as FAILURE, which TC-ACE-2.2's
 // write-access checker refuses) and any other UNSUPPORTED_ATTRIBUTE. State
 // changes travel through MoveTo and Stop.
-func (s *ControlServer) MatterWrite(ctx context.Context, attrID uint32, value any) error {
+func (s *ControlServer) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) error {
 	v, err := s.inst.ValidateWrite(attrID, value, nil)
 	if err != nil {
 		return err
@@ -366,7 +367,7 @@ func (s *ControlServer) MatterWrite(ctx context.Context, attrID uint32, value an
 
 // MatterWriteChanged implements [contract.ChangeReportingWriter]: every
 // attribute is read-only, so no write changes the server.
-func (s *ControlServer) MatterWriteChanged(ctx context.Context, attrID uint32, value any) (bool, error) {
+func (s *ControlServer) MatterWriteChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
 	return false, s.MatterWrite(ctx, attrID, value)
 }
 
@@ -398,7 +399,7 @@ var (
 // HandleStop and HandleCalibrate do (ClosureControlCluster.cpp:535, :644
 // at 6170af84).
 func (s *ControlServer) MatterInvoke(
-	ctx context.Context, cmdID uint32, fields any,
+	ctx context.Context, cmdID datatype.CommandID, fields any,
 ) (response any, err error) {
 	return specserver.InvokeHeld(ctx, &s.held, cmdID, fields)
 }
@@ -407,7 +408,7 @@ func (s *ControlServer) MatterInvoke(
 // [specserver.InvokeHeld] runs when the host registered no handler with
 // [ControlServer.Handle]; the commands run one at a time (op); the
 // request's model check is the endpoint dispatcher's ([specserver.CheckRequest]).
-func (s *ControlServer) invoke(ctx context.Context, cmdID uint32, fields any) (response any, err error) {
+func (s *ControlServer) invoke(ctx context.Context, cmdID datatype.CommandID, fields any) (response any, err error) {
 	s.op <- struct{}{}
 	defer func() { <-s.op }()
 	// [specserver.InvokeHeld] hands over an accepted command only: MoveTo,
@@ -559,10 +560,10 @@ func (s *ControlServer) recordMove(target *wire.ClosureTargetPosition, latch *bo
 	if s.currentReports != currentReports {
 		s.clearFulfilledTargetsLocked(true, true)
 	}
-	attrs := []uint32{wire.ClosureControlAttrOverallTargetState}
+	attrs := []datatype.AttributeID{wire.ClosureControlAttrOverallTargetState}
 	if s.stateReports == stateReports {
 		s.mainState = wire.ClosureMainStateMoving
-		attrs = []uint32{wire.ClosureControlAttrMainState, wire.ClosureControlAttrOverallTargetState}
+		attrs = []datatype.AttributeID{wire.ClosureControlAttrMainState, wire.ClosureControlAttrOverallTargetState}
 	}
 	s.mu.Unlock()
 	s.NotifyFrom(contract.OriginCommand, attrs...)
@@ -796,14 +797,14 @@ func moveToRequestFromTagMap(m map[uint8]any) (closuredef.MoveToRequest, error) 
 // MatterReportable lists the served attributes (none is fixed). The
 // dispatcher reports CurrentErrorList like the others now: it moves with
 // [ControlServer.SetErrorList] and [ControlServer.ReportError].
-func (s *ControlServer) MatterReportable() []uint32 { return s.inst.MatterReportable() }
+func (s *ControlServer) MatterReportable() []datatype.AttributeID { return s.inst.MatterReportable() }
 
 // MatterAttributes implements [contract.ClusterAttributeLister]: the
 // attributes the derived feature set makes mandatory. The dispatcher adds
 // the globals, FeatureMap and ClusterRevision among them, to AttributeList
 // (Core §7.13; matter.js lists them as every cluster's), and answers a
 // write to one with UNSUPPORTED_WRITE before it reaches the server.
-func (s *ControlServer) MatterAttributes() []uint32 { return s.inst.MatterAttributes() }
+func (s *ControlServer) MatterAttributes() []datatype.AttributeID { return s.inst.MatterAttributes() }
 
 // FeatureMap reports the advertised (derived) feature set.
 func (s *ControlServer) FeatureMap() uint32 { return s.inst.FeatureMap() }

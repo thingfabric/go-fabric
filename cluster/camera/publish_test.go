@@ -14,6 +14,7 @@ import (
 	avdef "thingfabric.dev/go-fabric/cluster/spec/cameraavsettingsuserlevelmanagement"
 	wpdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportprovider"
 	"thingfabric.dev/go-fabric/cluster/specserver"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -27,7 +28,7 @@ func TestAvSettingsPresetsHeldToMaxPresets(t *testing.T) {
 	a := newAvSettings(t, func(c *camera.AvSettingsConfig) { c.MaxPresets = 2 })
 	at := camera.MPTZ{Pan: ptr(int16(0)), Tilt: ptr(int16(0)), Zoom: ptr(uint8(1))}
 	three := []camera.MPTZPreset{{PresetId: 1, Name: "a", Settings: at}, {PresetId: 2, Name: "b", Settings: at}, {PresetId: 3, Name: "c", Settings: at}}
-	if err := a.SetAttributes(map[uint32]any{avdef.AttrMptzPresets: three}); !errors.Is(err, specserver.ErrInvalidValue) {
+	if err := a.SetAttributes(map[datatype.AttributeID]any{avdef.AttrMptzPresets: three}); !errors.Is(err, specserver.ErrInvalidValue) {
 		t.Errorf("3 presets with MaxPresets 2: %v, want ErrInvalidValue", err)
 	}
 	if n := len(a.Presets()); n != 0 {
@@ -38,7 +39,7 @@ func TestAvSettingsPresetsHeldToMaxPresets(t *testing.T) {
 	}
 	// Full is full: with MaxPresets presets held a save under a new id
 	// is RESOURCE_EXHAUSTED.
-	if err := a.SetAttributes(map[uint32]any{avdef.AttrMptzPresets: three[:2]}); err != nil {
+	if err := a.SetAttributes(map[datatype.AttributeID]any{avdef.AttrMptzPresets: three[:2]}); err != nil {
 		t.Fatal(err)
 	}
 	if err := invokeAv(a, avdef.CmdMptzSavePreset, avdef.MptzSavePresetRequest{Name: "c"}); statusOf(err) != im.StatusResourceExhausted {
@@ -74,7 +75,7 @@ func TestCameraTablesAreHandedOutAsDeepCopies(t *testing.T) {
 
 	a := newAvSettings(t)
 	pan := int16(5)
-	if err := a.SetAttributes(map[uint32]any{avdef.AttrMptzPresets: []camera.MPTZPreset{{PresetId: 1, Name: "a", Settings: camera.MPTZ{Pan: &pan, Tilt: ptr(int16(0)), Zoom: ptr(uint8(1))}}}}); err != nil {
+	if err := a.SetAttributes(map[datatype.AttributeID]any{avdef.AttrMptzPresets: []camera.MPTZPreset{{PresetId: 1, Name: "a", Settings: camera.MPTZ{Pan: &pan, Tilt: ptr(int16(0)), Zoom: ptr(uint8(1))}}}}); err != nil {
 		t.Fatal(err)
 	}
 	pan = 6
@@ -99,7 +100,7 @@ func TestAvSettingsHostChangesAreAllOrNothing(t *testing.T) {
 	a := newAvSettings(t)
 	panMin := readAv[int16](t, a, avdef.AttrPanMin)
 	bad := []camera.MPTZPreset{{PresetId: 1, Name: "door", Settings: camera.MPTZ{Pan: ptr(int16(5))}}}
-	if err := a.SetAttributes(map[uint32]any{avdef.AttrPanMin: int16(-10), avdef.AttrMptzPresets: bad}); err == nil {
+	if err := a.SetAttributes(map[datatype.AttributeID]any{avdef.AttrPanMin: int16(-10), avdef.AttrMptzPresets: bad}); err == nil {
 		t.Fatal("a preset without Tilt stored under MTILT")
 	}
 	if got := readAv[int16](t, a, avdef.AttrPanMin); got != panMin {
@@ -157,9 +158,9 @@ func TestProviderStoresNoStreamlessSession(t *testing.T) {
 // table does not hold.
 func TestProviderEndsTheSessionItCouldNotStore(t *testing.T) {
 	t.Parallel()
-	u, ep := wpdef.StreamUsageLiveView, uint16(1)
+	u, ep := wpdef.StreamUsageLiveView, datatype.EndpointNumber(1)
 	for name, call := range map[string]struct {
-		cmd    uint32
+		cmd    datatype.CommandID
 		fields any
 	}{
 		"SolicitOffer": {wpdef.CmdSolicitOffer, solicit(wpdef.StreamUsageLiveView)},
@@ -185,7 +186,10 @@ func TestProviderEndsTheSessionItCouldNotStore(t *testing.T) {
 	}
 }
 
-func readList[T spec.Encodable](t *testing.T, srv interface{ MatterRead(uint32) (any, bool) }, attrID uint32) spec.List[T] {
+func readList[T spec.Encodable](t *testing.T, srv interface {
+	MatterRead(datatype.AttributeID) (any, bool)
+}, attrID datatype.AttributeID,
+) spec.List[T] {
 	t.Helper()
 	v, ok := srv.MatterRead(attrID)
 	if !ok {

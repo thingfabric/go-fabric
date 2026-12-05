@@ -270,7 +270,7 @@ func TestSuccessStatusReportKeepsTheHandshakeHold(t *testing.T) {
 		}
 		key := HandshakeKey{InitiatorNodeID: 0x5A5B, ExchangeID: 4}
 		b.holdHandshake(route, key, false)
-		hdr := &message.Header{SessionID: 0, MessageCounter: 9, HasSourceNodeID: true, SourceNodeID: key.InitiatorNodeID}
+		hdr := &message.Header{SessionID: 0, MessageCounter: 9, HasSourceNodeID: true, SourceNodeID: uint64(key.InitiatorNodeID)}
 		success := mrp.EncodeStatusReport(mrp.SCStatusGeneralSuccess, uint32(mrp.SecureChannelProtocolID), mrp.SCStatusProtocolSessionEstablishmentSuccess, nil)
 		if err := b.dispatchSecureChannel(route, hdr, scProto(mrp.SCOpcodeStatusReport, key.ExchangeID, false, 0), success); err != nil {
 			t.Fatal(err)

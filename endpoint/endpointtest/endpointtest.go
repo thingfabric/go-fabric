@@ -24,6 +24,7 @@ import (
 	"testing"
 
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/endpoint/memstore"
 	"thingfabric.dev/go-fabric/store"
@@ -88,7 +89,7 @@ func (s *FakeStore) GetEndpoint(ctx context.Context, key endpoint.SourceKey) (en
 }
 
 // UpsertEndpointAssigning implements [endpoint.Store].
-func (s *FakeStore) UpsertEndpointAssigning(ctx context.Context, rec endpoint.Record) (uint16, error) {
+func (s *FakeStore) UpsertEndpointAssigning(ctx context.Context, rec endpoint.Record) (datatype.EndpointNumber, error) {
 	return s.s.UpsertEndpointAssigning(ctx, rec)
 }
 
@@ -113,9 +114,9 @@ func (s *FakeStore) EraseEndpoints(ctx context.Context) error {
 // vendor / product pair and a non-empty label satisfy the assembler's
 // validation; the values carry no other meaning.
 const (
-	assemblerVendorID  uint16 = 0x1234
-	assemblerProductID uint16 = 0x5678
-	assemblerNodeLabel        = "test-bridge"
+	assemblerVendorID  datatype.VendorID = 0x1234
+	assemblerProductID uint16            = 0x5678
+	assemblerNodeLabel                   = "test-bridge"
 )
 
 // AssemblerConfig returns the [endpoint.Config] [NewEmptySnapshotter]
@@ -147,7 +148,7 @@ type everyFabric struct{}
 func (everyFabric) ListFabrics(context.Context) ([]store.FabricRecord, error) {
 	out := make([]store.FabricRecord, 0, 254)
 	for f := 1; f <= 254; f++ {
-		out = append(out, store.FabricRecord{FabricIndex: uint8(f)})
+		out = append(out, store.FabricRecord{FabricIndex: datatype.FabricIndex(f)})
 	}
 	return out, nil
 }

@@ -10,13 +10,14 @@ import (
 	thermostatdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
 	waterheatermanagementdef "thingfabric.dev/go-fabric/cluster/spec/waterheatermanagement"
 	waterheatermodedef "thingfabric.dev/go-fabric/cluster/spec/waterheatermode"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
 
 // WaterHeater device type identity: 0x050F, revision 1.
 const (
-	WaterHeaterID       schema.DeviceTypeID = 0x050F
-	WaterHeaterRevision uint16              = 1
+	WaterHeaterID       datatype.DeviceTypeID = 0x050F
+	WaterHeaterRevision uint16                = 1
 )
 
 // WaterHeaterType returns the WaterHeater device type, matter.js's packages/node/src/devices/water-heater.ts;

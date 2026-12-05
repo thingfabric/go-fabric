@@ -16,6 +16,7 @@ import (
 	lvldef "thingfabric.dev/go-fabric/cluster/spec/levelcontrol"
 	tempdef "thingfabric.dev/go-fabric/cluster/spec/temperaturemeasurement"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/endpoint/endpointtest"
 	"thingfabric.dev/go-fabric/im"
@@ -78,7 +79,7 @@ func (d *notifyingFanHost) ApplyFanSettings(ctx context.Context, p fandef.Patch)
 // write changed nothing, whatever the host's fan did.
 type unchangedVerdictFan struct{ *matterfan.Server }
 
-func (s unchangedVerdictFan) MatterWriteChanged(ctx context.Context, attrID uint32, value any) (bool, error) {
+func (s unchangedVerdictFan) MatterWriteChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
 	_, err := s.Server.MatterWriteChanged(ctx, attrID, value)
 	return false, err
 }
@@ -153,8 +154,8 @@ type hostTemperature struct {
 	value int16
 }
 
-func (*hostTemperature) MatterClusterID() uint32 { return tempdef.ClusterID }
-func (s *hostTemperature) MatterRead(attrID uint32) (any, bool) {
+func (*hostTemperature) MatterClusterID() datatype.ClusterID { return tempdef.ClusterID }
+func (s *hostTemperature) MatterRead(attrID datatype.AttributeID) (any, bool) {
 	if attrID != tempdef.AttrMeasuredValue {
 		return nil, false
 	}
@@ -163,9 +164,15 @@ func (s *hostTemperature) MatterRead(attrID uint32) (any, bool) {
 	return s.value, true
 }
 
-func (*hostTemperature) MatterWrite(context.Context, uint32, any) error         { return nil }
-func (*hostTemperature) MatterInvoke(context.Context, uint32, any) (any, error) { return nil, nil }
-func (*hostTemperature) MatterReportable() []uint32                             { return []uint32{tempdef.AttrMeasuredValue} }
+func (*hostTemperature) MatterWrite(context.Context, datatype.AttributeID, any) error { return nil }
+
+func (*hostTemperature) MatterInvoke(context.Context, datatype.CommandID, any) (any, error) {
+	return nil, nil
+}
+
+func (*hostTemperature) MatterReportable() []datatype.AttributeID {
+	return []datatype.AttributeID{tempdef.AttrMeasuredValue}
+}
 
 // move changes MeasuredValue and notifies, as a host does.
 func (s *hostTemperature) move() {
@@ -185,7 +192,7 @@ type notifyingAppDevice struct {
 
 func newNotifyingAppHarness(t *testing.T, d notifyingAppDevice) *appHarness {
 	t.Helper()
-	h := newSecureHarnessWith(t, func(*store.Store, uint8) (Snapshotter, []contract.ClusterServer) {
+	h := newSecureHarnessWith(t, func(*store.Store, datatype.FabricIndex) (Snapshotter, []contract.ClusterServer) {
 		asm, err := endpoint.New(endpointtest.NewFakeStore(), endpointtest.AssemblerConfig(), nil)
 		if err != nil {
 			t.Fatalf("endpoint.New: %v", err)
@@ -198,7 +205,7 @@ func newNotifyingAppHarness(t *testing.T, d notifyingAppDevice) *appHarness {
 	h.allowAll()
 	ah := &appHarness{secureHarness: h, endpoints: map[uint16]uint16{}}
 	for _, ep := range h.bridge.Topology().Bridged() {
-		ah.endpoints[ep.DeviceType] = ep.ID
+		ah.endpoints[uint16(ep.DeviceType)] = uint16(ep.ID)
 	}
 	return ah
 }
@@ -208,7 +215,7 @@ func newNotifyingAppHarness(t *testing.T, d notifyingAppDevice) *appHarness {
 type clusterWatch struct {
 	t       *testing.T
 	ep      *endpoint.Endpoint
-	cluster uint32
+	cluster datatype.ClusterID
 	mgr     *subscription.Manager
 	spy     *reachAttrReporterSpy
 	now     time.Time
@@ -217,7 +224,7 @@ type clusterWatch struct {
 
 // watchCluster attaches a subscription manager to h's bridge with one
 // subscription to the cluster of the endpoint.
-func watchCluster(t *testing.T, h *appHarness, epID uint16, cluster uint32) *clusterWatch {
+func watchCluster(t *testing.T, h *appHarness, epID datatype.EndpointNumber, cluster datatype.ClusterID) *clusterWatch {
 	t.Helper()
 	spy := &reachAttrReporterSpy{}
 	mgr := newSpiedManager(subscription.Config{}, spy.report, nil)
@@ -233,19 +240,19 @@ func watchCluster(t *testing.T, h *appHarness, epID uint16, cluster uint32) *clu
 		t.Fatalf("no endpoint %d", epID)
 	}
 	w := &clusterWatch{t: t, ep: ep, cluster: cluster, mgr: mgr, spy: spy, now: time.Now()}
-	w.version = ep.ClusterDataVersion(cluster)
+	w.version = uint32(ep.ClusterDataVersion(cluster))
 	return w
 }
 
 // step runs what and returns how far the cluster's DataVersion advanced
 // and how many times attr was reported meanwhile.
-func (w *clusterWatch) step(what func(), attr uint32) (advanced uint32, reports int) {
+func (w *clusterWatch) step(what func(), attr datatype.AttributeID) (advanced uint32, reports int) {
 	w.t.Helper()
 	what()
 	w.now = w.now.Add(2 * time.Second)
 	w.mgr.Tick(context.Background(), w.now)
 	v := w.ep.ClusterDataVersion(w.cluster)
-	advanced, w.version = v-w.version, v
+	advanced, w.version = uint32(v-datatype.DataVersion(w.version)), uint32(v)
 	w.spy.mu.Lock()
 	defer w.spy.mu.Unlock()
 	for _, call := range w.spy.calls {
@@ -261,7 +268,7 @@ func (w *clusterWatch) step(what func(), attr uint32) (advanced uint32, reports 
 
 // expect fails unless step(what, attr) advanced want versions and
 // reported attr wantReports times.
-func (w *clusterWatch) expect(name string, what func(), attr, want uint32, wantReports int) {
+func (w *clusterWatch) expect(name string, what func(), attr datatype.AttributeID, want uint32, wantReports int) {
 	w.t.Helper()
 	advanced, reports := w.step(what, attr)
 	if advanced != want || reports != wantReports {
@@ -287,7 +294,7 @@ func uintValue(v uint64) func(enc *tlv.Encoder, tag tlv.Tag) {
 // db021da0).
 func TestControllerWriteAdvancesOnceBesideAHostNotifier(t *testing.T) {
 	t.Parallel()
-	write := func(h *appHarness, epID uint16, cluster, attr uint32, v uint64) func() {
+	write := func(h *appHarness, epID datatype.EndpointNumber, cluster datatype.ClusterID, attr datatype.AttributeID, v uint64) func() {
 		return func() {
 			if st := h.writeAttribute(epID, cluster, attr, uintValue(v)); st != 0 {
 				t.Fatalf("write 0x%04X/0x%04X: status 0x%02X", cluster, attr, st)
@@ -302,8 +309,8 @@ func TestControllerWriteAdvancesOnceBesideAHostNotifier(t *testing.T) {
 			srv := levelcontrol.NewServer(levelcontrol.Config{Source: port})
 			h := newAppHarness(t, appDevice{deviceType: 0x0101, servers: []contract.ClusterServer{srv}})
 			epID := h.endpoints[0x0101]
-			w := watchCluster(t, h, epID, lvldef.ClusterID)
-			w.expect("the OnLevel write", write(h, epID, lvldef.ClusterID, lvldef.AttrOnLevel, 77), lvldef.AttrOnLevel, 1, 1)
+			w := watchCluster(t, h, datatype.EndpointNumber(epID), lvldef.ClusterID)
+			w.expect("the OnLevel write", write(h, datatype.EndpointNumber(epID), lvldef.ClusterID, lvldef.AttrOnLevel, 77), lvldef.AttrOnLevel, 1, 1)
 			w.expect("a later notification that moved nothing", port.fire, lvldef.AttrOnLevel, 0, 0)
 		})
 	})
@@ -313,13 +320,13 @@ func TestControllerWriteAdvancesOnceBesideAHostNotifier(t *testing.T) {
 		inBubble(t, func(t *testing.T) {
 			dev := &notifyingFanHost{}
 			h := newAppHarness(t, appDevice{deviceType: matterfan.DeviceTypeFan, servers: []contract.ClusterServer{newNotifyingFan(t, dev)}})
-			epID := h.endpoints[matterfan.DeviceTypeFan]
-			w := watchCluster(t, h, epID, matterfan.ClusterID)
-			w.expect("the PercentSetting write", write(h, epID, matterfan.ClusterID, matterfan.AttrPercentSetting, 50), matterfan.AttrPercentSetting, 1, 1)
+			epID := h.endpoints[uint16(matterfan.DeviceTypeFan)]
+			w := watchCluster(t, h, datatype.EndpointNumber(epID), matterfan.ClusterID)
+			w.expect("the PercentSetting write", write(h, datatype.EndpointNumber(epID), matterfan.ClusterID, matterfan.AttrPercentSetting, 50), matterfan.AttrPercentSetting, 1, 1)
 			w.expect("a later notification that moved nothing", dev.fire, matterfan.AttrPercentSetting, 0, 0)
 			// FanMode Auto moves PercentSetting (to null) with it: one commit, one
 			// advance, and the attribute the host moved is reported.
-			w.expect("the FanMode write, PercentSetting moved with it", write(h, epID, matterfan.ClusterID, matterfan.AttrFanMode, uint64(matterfan.FanModeAuto)), matterfan.AttrPercentSetting, 1, 1)
+			w.expect("the FanMode write, PercentSetting moved with it", write(h, datatype.EndpointNumber(epID), matterfan.ClusterID, matterfan.AttrFanMode, uint64(matterfan.FanModeAuto)), matterfan.AttrPercentSetting, 1, 1)
 		})
 	})
 
@@ -329,12 +336,12 @@ func TestControllerWriteAdvancesOnceBesideAHostNotifier(t *testing.T) {
 			temp := &hostTemperature{hostNotifier: &hostNotifier{}}
 			dev := &notifyingFanHost{also: temp.move}
 			h := newAppHarness(t, appDevice{deviceType: matterfan.DeviceTypeFan, servers: []contract.ClusterServer{newNotifyingFan(t, dev), temp}})
-			epID := h.endpoints[matterfan.DeviceTypeFan]
-			w := watchCluster(t, h, epID, tempdef.ClusterID)
-			fan := h.bridge.Topology().FindByID(epID)
+			epID := h.endpoints[uint16(matterfan.DeviceTypeFan)]
+			w := watchCluster(t, h, datatype.EndpointNumber(epID), tempdef.ClusterID)
+			fan := h.bridge.Topology().FindByID(datatype.EndpointNumber(epID))
 			w.expect("a host change outside a write", temp.move, tempdef.AttrMeasuredValue, 1, 1)
 			fanV := fan.ClusterDataVersion(matterfan.ClusterID)
-			w.expect("the PercentSetting write, MeasuredValue moved by the host", write(h, epID, matterfan.ClusterID, matterfan.AttrPercentSetting, 50), tempdef.AttrMeasuredValue, 1, 1)
+			w.expect("the PercentSetting write, MeasuredValue moved by the host", write(h, datatype.EndpointNumber(epID), matterfan.ClusterID, matterfan.AttrPercentSetting, 50), tempdef.AttrMeasuredValue, 1, 1)
 			if d := fan.ClusterDataVersion(matterfan.ClusterID) - fanV; d != 1 {
 				t.Errorf("FanControl DataVersion advanced %d, want 1", d)
 			}
@@ -346,9 +353,9 @@ func TestControllerWriteAdvancesOnceBesideAHostNotifier(t *testing.T) {
 		inBubble(t, func(t *testing.T) {
 			dev := &notifyingFanHost{}
 			h := newAppHarness(t, appDevice{deviceType: matterfan.DeviceTypeFan, servers: []contract.ClusterServer{unchangedVerdictFan{newNotifyingFan(t, dev)}}})
-			epID := h.endpoints[matterfan.DeviceTypeFan]
-			w := watchCluster(t, h, epID, matterfan.ClusterID)
-			w.expect("the PercentSetting write", write(h, epID, matterfan.ClusterID, matterfan.AttrPercentSetting, 50), matterfan.AttrPercentSetting, 1, 1)
+			epID := h.endpoints[uint16(matterfan.DeviceTypeFan)]
+			w := watchCluster(t, h, datatype.EndpointNumber(epID), matterfan.ClusterID)
+			w.expect("the PercentSetting write", write(h, datatype.EndpointNumber(epID), matterfan.ClusterID, matterfan.AttrPercentSetting, 50), matterfan.AttrPercentSetting, 1, 1)
 			w.expect("a later notification that moved nothing", dev.fire, matterfan.AttrPercentSetting, 0, 0)
 		})
 	})
@@ -363,9 +370,9 @@ func TestControllerWriteAdvancesOnceBesideAHostNotifier(t *testing.T) {
 			n := &hostNotifier{}
 			h := newNotifyingAppHarness(t, notifyingAppDevice{appDevice{deviceType: 0x0100, servers: []contract.ClusterServer{srv}}, n})
 			epID := h.endpoints[0x0100]
-			w := watchCluster(t, h, epID, onoff.ClusterID)
+			w := watchCluster(t, h, datatype.EndpointNumber(epID), onoff.ClusterID)
 			w.expect("a notification before any write", n.fire, onoff.AttrOnTime, 0, 0)
-			w.expect("the OnTime write", write(h, epID, onoff.ClusterID, onoff.AttrOnTime, 50), onoff.AttrOnTime, 1, 1)
+			w.expect("the OnTime write", write(h, datatype.EndpointNumber(epID), onoff.ClusterID, onoff.AttrOnTime, 50), onoff.AttrOnTime, 1, 1)
 			w.expect("the next notification, which moved nothing", n.fire, onoff.AttrOnTime, 0, 0)
 			w.expect("a second notification", n.fire, onoff.AttrOnTime, 0, 0)
 		})
@@ -379,7 +386,7 @@ func TestControllerWriteAdvancesOnceBesideAHostNotifier(t *testing.T) {
 func TestWriteHoldScope(t *testing.T) {
 	t.Parallel()
 	ep2, ep3 := &endpoint.Endpoint{ID: 2}, &endpoint.Endpoint{ID: 3}
-	path := func(ep uint16) []im.ConcreteAttributePath {
+	path := func(ep datatype.EndpointNumber) []im.ConcreteAttributePath {
 		return []im.ConcreteAttributePath{{Endpoint: ep, Cluster: 6, Attribute: 0, HasEndpoint: true, HasCluster: true, HasAttribute: true}}
 	}
 	var tbl writeHoldTable
@@ -435,8 +442,8 @@ func TestOverlappingWritesSettleTheHoldOnce(t *testing.T) {
 		t.Fatal(err)
 	}
 	b := &Bridge{}
-	first := writeScope{endpoints: []uint16{3}}
-	second := writeScope{endpoints: []uint16{3}}
+	first := writeScope{endpoints: []datatype.EndpointNumber{3}}
+	second := writeScope{endpoints: []datatype.EndpointNumber{3}}
 	b.writeHolds.begin(first)
 	b.writeHolds.begin(second)
 	if left := b.writeHolds.holdPaths(ep, mgr, []im.ConcreteAttributePath{p}); len(left) != 0 {
@@ -444,10 +451,10 @@ func TestOverlappingWritesSettleTheHoldOnce(t *testing.T) {
 	}
 	before := ep.ClusterDataVersion(onoff.ClusterID)
 	// The first write changed nothing of the endpoint.
-	b.settleWrite(first, recordOf([]im.WriteResult{{Path: p, Status: im.StatusSuccess, Commit: &im.WriteCommit{Changed: []uint32{}}}}))
+	b.settleWrite(first, recordOf([]im.WriteResult{{Path: p, Status: im.StatusSuccess, Commit: &im.WriteCommit{Changed: []datatype.AttributeID{}}}}))
 	// The second changed OnTime; its dispatcher advanced the cluster.
 	ep.BumpClusterDataVersion(onoff.ClusterID)
-	b.settleWrite(second, recordOf([]im.WriteResult{{Path: p, Status: im.StatusSuccess, Commit: &im.WriteCommit{Changed: []uint32{onoff.AttrOnTime}}}}))
+	b.settleWrite(second, recordOf([]im.WriteResult{{Path: p, Status: im.StatusSuccess, Commit: &im.WriteCommit{Changed: []datatype.AttributeID{onoff.AttrOnTime}}}}))
 	if got := ep.ClusterDataVersion(onoff.ClusterID) - before; got != 1 {
 		t.Errorf("DataVersion advanced %d times, want once", got)
 	}

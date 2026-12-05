@@ -15,6 +15,7 @@ import (
 	tma "thingfabric.dev/go-fabric/cluster/spec/temperaturealarm"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -22,14 +23,14 @@ import (
 type emitter struct{ events []emitted }
 
 type emitted struct {
-	endpoint uint16
-	cluster  uint32
-	event    uint32
+	endpoint datatype.EndpointNumber
+	cluster  datatype.ClusterID
+	event    datatype.EventID
 	data     any
 	priority contract.EventPriority
 }
 
-func (e *emitter) MatterEmitEvent(endpoint uint16, cluster, event uint32, data any, priority contract.EventPriority) {
+func (e *emitter) MatterEmitEvent(endpoint datatype.EndpointNumber, cluster datatype.ClusterID, event datatype.EventID, data any, priority contract.EventPriority) {
 	e.events = append(e.events, emitted{endpoint, cluster, event, data, priority})
 }
 
@@ -79,7 +80,7 @@ func status(t *testing.T, err error) im.StatusCode {
 func TestInitialValues(t *testing.T) {
 	t.Parallel()
 	srv, _ := newDishwasher(t, alarmbase.Config{Features: alarmbase.FeatureReset, Supported: inflow | drain | door, Latch: drain, Mask: inflow | drain, State: drain})
-	for id, want := range map[uint32]uint32{
+	for id, want := range map[datatype.AttributeID]uint32{
 		alarmbase.AttrSupported: inflow | drain | door,
 		alarmbase.AttrLatch:     drain,
 		alarmbase.AttrMask:      inflow | drain,
@@ -298,16 +299,16 @@ func TestTemperatureThresholds(t *testing.T) {
 	if len(got) != 2 || got[tma.AttrCriticalOverTemperatureThreshold] != 9000 || got[tma.AttrMajorOverTemperatureThreshold] != 7000 {
 		t.Errorf("thresholds %v", got)
 	}
-	if err := srv.SetThresholds(map[uint32]int16{tma.AttrMajorOverTemperatureThreshold: 6500}); err != nil {
+	if err := srv.SetThresholds(map[datatype.AttributeID]int16{tma.AttrMajorOverTemperatureThreshold: 6500}); err != nil {
 		t.Fatal(err)
 	}
 	if v, _ := srv.MatterRead(tma.AttrMajorOverTemperatureThreshold); v != int16(6500) {
 		t.Errorf("MajorOver = %v", v)
 	}
-	if err := srv.SetThresholds(map[uint32]int16{tma.AttrMinorOverTemperatureThreshold: 1}); !errors.Is(err, alarmbase.ErrThresholds) {
+	if err := srv.SetThresholds(map[datatype.AttributeID]int16{tma.AttrMinorOverTemperatureThreshold: 1}); !errors.Is(err, alarmbase.ErrThresholds) {
 		t.Errorf("unserved threshold: %v", err)
 	}
-	if err := srv.SetThresholds(map[uint32]int16{alarmbase.AttrMask: 1}); !errors.Is(err, alarmbase.ErrThresholds) {
+	if err := srv.SetThresholds(map[datatype.AttributeID]int16{alarmbase.AttrMask: 1}); !errors.Is(err, alarmbase.ErrThresholds) {
 		t.Errorf("not a threshold: %v", err)
 	}
 }
@@ -318,14 +319,14 @@ func TestReadOnly(t *testing.T) {
 	if err := srv.MatterWrite(context.Background(), alarmbase.AttrMask, uint32(0)); status(t, err) != im.StatusUnsupportedWrite {
 		t.Errorf("write Mask: %v", err)
 	}
-	var seen []uint32
+	var seen []datatype.AttributeID
 	stop := srv.OnAttributeChange(func(change contract.Change) { ids := change.Attributes; seen = append(seen, ids...) })
 	defer stop()
 	before := srv.MatterDataVersion()
 	if err := srv.SetMask(inflow); err != nil {
 		t.Fatal(err)
 	}
-	if !slices.Equal(seen, []uint32{alarmbase.AttrMask}) || srv.MatterDataVersion() == before {
+	if !slices.Equal(seen, []datatype.AttributeID{alarmbase.AttrMask}) || srv.MatterDataVersion() == before {
 		t.Errorf("notified %v, data version %d → %d", seen, before, srv.MatterDataVersion())
 	}
 }
@@ -361,7 +362,7 @@ func TestTemperatureThresholdSet(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := srv.SetThresholds(map[uint32]int16{tma.AttrCriticalUnderTemperatureThreshold: -2000}); err != nil {
+	if err := srv.SetThresholds(map[datatype.AttributeID]int16{tma.AttrCriticalUnderTemperatureThreshold: -2000}); err != nil {
 		t.Error(err)
 	}
 	if got := srv.Thresholds(); got[tma.AttrCriticalUnderTemperatureThreshold] != -2000 {

@@ -46,6 +46,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	provdef "thingfabric.dev/go-fabric/cluster/spec/otasoftwareupdateprovider"
 	otadef "thingfabric.dev/go-fabric/cluster/spec/otasoftwareupdaterequestor"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/node"
@@ -174,7 +175,7 @@ type otaSite struct {
 	prov, req  *fabrictest.Device
 	reqPair    *fabrictest.Pair
 	provEP     uint16
-	provNodeID uint64
+	provNodeID datatype.NodeID
 	reqFabric  uint8
 	src        *otaSource
 	applier    *otaRecApplier
@@ -254,16 +255,16 @@ func newOTASite(t *testing.T, o otaSiteOptions) *otaSite {
 	if ep == nil {
 		t.Fatal("the provider device has no provider endpoint")
 	}
-	s.provEP = ep.ID
+	s.provEP = uint16(ep.ID)
 	fabrics, err := s.req.Node().FabricInfos(parityCtx(t))
 	if err != nil || len(fabrics) != 1 {
 		t.Fatalf("requestor fabrics %v, %v", fabrics, err)
 	}
-	s.reqFabric = fabrics[0].FabricIndex
+	s.reqFabric = uint8(fabrics[0].FabricIndex)
 	// announceAsDefaultProvider: the provider in DefaultOTAProviders.
 	if err := fabrictest.Write(parityCtx(t), s.reqPair, im.ConcreteAttributePath{
 		Endpoint: 0, Cluster: otadef.ClusterID, Attribute: otadef.AttrDefaultOtaProviders, HasEndpoint: true, HasCluster: true, HasAttribute: true,
-	}, spec.List[otadef.ProviderLocation]{{ProviderNodeId: s.provNodeID, Endpoint: s.provEP, FabricIndex: s.reqFabric}}); err != nil {
+	}, spec.List[otadef.ProviderLocation]{{ProviderNodeId: s.provNodeID, Endpoint: datatype.EndpointNumber(s.provEP), FabricIndex: datatype.FabricIndex(s.reqFabric)}}); err != nil {
 		t.Fatalf("DefaultOTAProviders: %v", err)
 	}
 	return s
@@ -279,7 +280,7 @@ func (s *otaSite) requestor() *mattercore.OTASoftwareUpdateRequestor {
 func (s *otaSite) announce(t *testing.T, reason otadef.AnnouncementReasonEnum) error {
 	t.Helper()
 	_, err := fabrictest.Invoke(parityCtx(t), s.reqPair, im.ConcreteCommandPath{Endpoint: 0, Cluster: otadef.ClusterID, Command: otadef.CmdAnnounceOtaProvider},
-		otadef.AnnounceOtaProviderRequest{ProviderNodeId: s.provNodeID, VendorId: 0xFFF1, AnnouncementReason: reason, Endpoint: s.provEP})
+		otadef.AnnounceOtaProviderRequest{ProviderNodeId: s.provNodeID, VendorId: 0xFFF1, AnnouncementReason: reason, Endpoint: datatype.EndpointNumber(s.provEP)})
 	return err
 }
 

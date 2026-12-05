@@ -19,6 +19,7 @@ import (
 	"thingfabric.dev/go-fabric/bridge"
 	"thingfabric.dev/go-fabric/bridge/bridgetest"
 	"thingfabric.dev/go-fabric/clock"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/fabrictest"
@@ -53,7 +54,7 @@ func TestObserveAfterStart(t *testing.T) {
 	removed := make(chan node.FabricInfo, 1)
 	unsubscribe := n.Observe(node.Observers{
 		OnFabricAdded:           func(node.FabricInfo) { record("first:added") },
-		OnCommissioningComplete: func(uint8) { record("first:complete") },
+		OnCommissioningComplete: func(datatype.FabricIndex) { record("first:complete") },
 		OnFabricRemoved:         func(info node.FabricInfo) { record("first:removed"); removed <- info },
 	})
 	defer unsubscribe()
@@ -220,12 +221,12 @@ func TestTopologyClusters(t *testing.T) {
 	}
 	check := func(bd node.BridgedDevice, mustHave ...uint32) {
 		t.Helper()
-		if want, _ := schema.DeviceTypeRevision(schema.DeviceTypeID(bd.DeviceType)); bd.DeviceTypeRevision == 0 || bd.DeviceTypeRevision != want {
+		if want, _ := schema.DeviceTypeRevision(bd.DeviceType); bd.DeviceTypeRevision == 0 || bd.DeviceTypeRevision != want {
 			t.Errorf("endpoint %d device type 0x%04X revision %d, want %d", bd.Endpoint, bd.DeviceType, bd.DeviceTypeRevision, want)
 		}
 		ids := make([]uint32, 0, len(bd.Clusters))
 		for _, c := range bd.Clusters {
-			ids = append(ids, c.ID)
+			ids = append(ids, uint32(c.ID))
 			name, _ := schema.ClusterName(c.ID)
 			rev, _ := schema.ClusterRevision(c.ID)
 			if c.Name == "" || c.Name != name || c.Revision != rev {

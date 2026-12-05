@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/memnet"
 	"thingfabric.dev/go-fabric/tlv"
@@ -105,19 +106,19 @@ func writeRequestBytes(t *testing.T, req im.WriteRequest) []byte {
 type storeServer struct {
 	id    uint32
 	mu    sync.Mutex
-	vals  map[uint32]any
+	vals  map[datatype.AttributeID]any
 	write int
 }
 
-func (s *storeServer) MatterClusterID() uint32 { return s.id }
-func (s *storeServer) MatterRead(a uint32) (any, bool) {
+func (s *storeServer) MatterClusterID() datatype.ClusterID { return datatype.ClusterID(s.id) }
+func (s *storeServer) MatterRead(a datatype.AttributeID) (any, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	v, ok := s.vals[a]
 	return v, ok
 }
 
-func (s *storeServer) MatterWrite(_ context.Context, a uint32, v any) error {
+func (s *storeServer) MatterWrite(_ context.Context, a datatype.AttributeID, v any) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.write++
@@ -125,8 +126,11 @@ func (s *storeServer) MatterWrite(_ context.Context, a uint32, v any) error {
 	return nil
 }
 
-func (s *storeServer) MatterInvoke(context.Context, uint32, any) (any, error) { return nil, nil }
-func (s *storeServer) MatterReportable() []uint32                             { return nil }
+func (s *storeServer) MatterInvoke(context.Context, datatype.CommandID, any) (any, error) {
+	return nil, nil
+}
+
+func (s *storeServer) MatterReportable() []datatype.AttributeID { return nil }
 
 func (s *storeServer) writes() int {
 	s.mu.Lock()
@@ -139,7 +143,7 @@ func (s *storeServer) writes() int {
 func onTimeBridge(t *testing.T) (*Bridge, *storeServer, *memnet.Network) {
 	t.Helper()
 	b, nw := newStartedBridgeNet(t)
-	srv := &storeServer{id: 0x0006, vals: map[uint32]any{0x4001: uint16(0)}}
+	srv := &storeServer{id: 0x0006, vals: map[datatype.AttributeID]any{0x4001: uint16(0)}}
 	b.AttachRootClusters([]contract.ClusterServer{srv})
 	return b, srv, nw
 }
@@ -444,12 +448,17 @@ type countingInvokeServer struct {
 	invokes atomic.Int32
 }
 
-func (s *countingInvokeServer) MatterClusterID() uint32                        { return s.id }
-func (s *countingInvokeServer) MatterRead(uint32) (any, bool)                  { return nil, false }
-func (s *countingInvokeServer) MatterWrite(context.Context, uint32, any) error { return nil }
-func (s *countingInvokeServer) MatterReportable() []uint32                     { return nil }
+func (s *countingInvokeServer) MatterClusterID() datatype.ClusterID { return datatype.ClusterID(s.id) }
 
-func (s *countingInvokeServer) MatterInvoke(context.Context, uint32, any) (any, error) {
+func (s *countingInvokeServer) MatterRead(datatype.AttributeID) (any, bool) { return nil, false }
+
+func (s *countingInvokeServer) MatterWrite(context.Context, datatype.AttributeID, any) error {
+	return nil
+}
+
+func (s *countingInvokeServer) MatterReportable() []datatype.AttributeID { return nil }
+
+func (s *countingInvokeServer) MatterInvoke(context.Context, datatype.CommandID, any) (any, error) {
 	s.invokes.Add(1)
 	return nil, nil
 }

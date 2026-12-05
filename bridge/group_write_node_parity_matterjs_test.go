@@ -8,6 +8,7 @@ import (
 	"context"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/tlv"
@@ -15,7 +16,7 @@ import (
 
 // groupWriteIdentifyTimeAt is groupWriteIdentifyTime with the path naming
 // node.
-func groupWriteIdentifyTimeAt(t *testing.T, node, seconds uint64) []byte {
+func groupWriteIdentifyTimeAt(t *testing.T, node datatype.NodeID, seconds uint64) []byte {
 	t.Helper()
 	enc := tlv.NewEncoder()
 	enc.StartStruct(tlv.AnonymousTag())
@@ -24,7 +25,7 @@ func groupWriteIdentifyTimeAt(t *testing.T, node, seconds uint64) []byte {
 	enc.StartArray(tlv.ContextTag(2))
 	enc.StartStruct(tlv.AnonymousTag())
 	enc.StartList(tlv.ContextTag(1))
-	enc.PutUint(tlv.ContextTag(1), node)
+	enc.PutUint(tlv.ContextTag(1), uint64(node))
 	enc.PutUint(tlv.ContextTag(3), 0x0003)
 	enc.PutUint(tlv.ContextTag(4), 0x0000)
 	_ = enc.EndContainer()
@@ -58,7 +59,7 @@ func TestGroupWriteNamingAnotherNodeParity(t *testing.T) {
 		key := bytes.Repeat([]byte{0xA1}, 16)
 		gh.provisionGroup(t, 0x01A1, key, 0x0101, "Kitchen", lamps[0], lamps[1])
 		if err := gh.store.ReplaceACL(context.Background(), gh.fabric, []store.ACLEntry{
-			{FabricIndex: gh.fabric, Privilege: store.PrivilegeAdminister, AuthMode: store.AuthModeCASE, Subjects: []uint64{harnessControllerNodeID}},
+			{FabricIndex: gh.fabric, Privilege: store.PrivilegeAdminister, AuthMode: store.AuthModeCASE, Subjects: []uint64{uint64(harnessControllerNodeID)}},
 			{FabricIndex: gh.fabric, Privilege: store.PrivilegeOperate, AuthMode: store.AuthModeGroup, Subjects: []uint64{0x0101}},
 		}); err != nil {
 			t.Fatal(err)

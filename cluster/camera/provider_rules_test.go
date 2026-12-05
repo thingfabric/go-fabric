@@ -17,6 +17,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	csdef "thingfabric.dev/go-fabric/cluster/spec/cameraavstreammanagement"
 	wpdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportprovider"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -171,7 +172,7 @@ func TestProvideOfferRules(t *testing.T) {
 	ctx := peer(1, 0x55)
 	usage := wpdef.StreamUsageLiveView
 	newOffer := func(edit ...func(*wpdef.ProvideOfferRequest)) wpdef.ProvideOfferRequest {
-		u, ep := usage, uint16(1)
+		u, ep := usage, datatype.EndpointNumber(1)
 		r := wpdef.ProvideOfferRequest{WebRtcSessionId: spec.NullOf[uint16](), Sdp: "v=0", StreamUsage: &u, OriginatingEndpointId: &ep, VideoStreamId: nnull()}
 		for _, e := range edit {
 			e(&r)

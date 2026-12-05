@@ -14,6 +14,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	clusterwire "thingfabric.dev/go-fabric/cluster/wire"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -82,8 +83,8 @@ func TestTypedFanServer(t *testing.T) {
 	// OnWrite vetoes a controller write before the StateSource sees it.
 	refusal := spec.Errorf(im.StatusConstraintError, "the host says no")
 	var seen []uint32
-	if err := s.OnWrite(func(_ context.Context, next fandef.State, attrID uint32) error {
-		seen = append(seen, attrID)
+	if err := s.OnWrite(func(_ context.Context, next fandef.State, attrID datatype.AttributeID) error {
+		seen = append(seen, uint32(attrID))
 		if next.PercentSetting != nil && *next.PercentSetting == 90 {
 			return refusal
 		}
@@ -101,7 +102,7 @@ func TestTypedFanServer(t *testing.T) {
 	if err := srv.MatterWrite(ctx, fan.AttrPercentSetting, uint64(40)); err != nil || len(d.applied) != applied+1 {
 		t.Errorf("an accepted write: %v, %d applied", err, len(d.applied)-applied)
 	}
-	if len(seen) != 2 || seen[0] != fan.AttrPercentSetting {
+	if len(seen) != 2 || datatype.AttributeID(seen[0]) != fan.AttrPercentSetting {
 		t.Errorf("the veto saw %v", seen)
 	}
 

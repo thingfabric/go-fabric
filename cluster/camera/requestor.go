@@ -11,6 +11,7 @@ import (
 	"sync"
 	"time"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/deepcopy"
 
 	"thingfabric.dev/go-fabric/clock"
@@ -137,8 +138,8 @@ type signalWaiter struct {
 // without its id (matter.js PeerAddress, :107 — signals name no provider
 // endpoint).
 type signalHold struct {
-	fabricIndex uint8
-	peerNodeID  uint64
+	fabricIndex datatype.FabricIndex
+	peerNodeID  datatype.NodeID
 }
 
 // Compile-time assertions.
@@ -159,7 +160,7 @@ var (
 // NewRequestor builds a WebRtcTransportRequestor server with no session.
 func NewRequestor(cfg RequestorConfig) (*Requestor, error) {
 	r := &Requestor{port: cfg.Port, clock: clock.Or(cfg.Clock), holds: map[*signalHold]struct{}{}, waiters: map[*signalWaiter]struct{}{}, recheck: make(chan struct{})}
-	handlers := map[uint32]specserver.CommandHandler{
+	handlers := map[datatype.CommandID]specserver.CommandHandler{
 		wrdef.CmdOffer:         r.offer,
 		wrdef.CmdAnswer:        r.answer,
 		wrdef.CmdIceCandidates: r.iceCandidates,
@@ -170,7 +171,7 @@ func NewRequestor(cfg RequestorConfig) (*Requestor, error) {
 		return nil, fmt.Errorf("camera: %w", err)
 	}
 	r.srv, r.Elements, r.SelfHeld = srv, srv.Elements, specserver.NewSelfHeld(srv)
-	if err := srv.SetAttributes(map[uint32]any{wrdef.AttrCurrentSessions: spec.List[WebRTCSession]{}}); err != nil {
+	if err := srv.SetAttributes(map[datatype.AttributeID]any{wrdef.AttrCurrentSessions: spec.List[WebRTCSession]{}}); err != nil {
 		return nil, fmt.Errorf("camera: %w", err)
 	}
 	return r, nil
@@ -260,7 +261,7 @@ func removeKey(sessions []WebRTCSession, key wrdef.SessionKey) ([]WebRTCSession,
 // #endHolds :138-141. A method of the server rather than a function over
 // an endpoint, so matter.js's ImplementationError for an endpoint without
 // the behavior (:103-105) has no Go counterpart.
-func (r *Requestor) HoldUnknownSignals(fabricIndex uint8, peerNodeID uint64) (release func()) {
+func (r *Requestor) HoldUnknownSignals(fabricIndex datatype.FabricIndex, peerNodeID datatype.NodeID) (release func()) {
 	h := &signalHold{fabricIndex: fabricIndex, peerNodeID: peerNodeID}
 	r.mu.Lock()
 	r.holds[h] = struct{}{}
@@ -361,7 +362,7 @@ func (r *Requestor) change(origin contract.Origin, edit func([]WebRTCSession) ([
 		r.recheckLocked()
 		r.mu.Unlock()
 	}
-	if err := specseam.SetAttributesStored(r.srv, origin, map[uint32]any{wrdef.AttrCurrentSessions: spec.List[WebRTCSession](next)}, keep); err != nil {
+	if err := specseam.SetAttributesStored(r.srv, origin, map[datatype.AttributeID]any{wrdef.AttrCurrentSessions: spec.List[WebRTCSession](next)}, keep); err != nil {
 		return fmt.Errorf("camera: CurrentSessions: %w", err)
 	}
 	return nil
@@ -369,7 +370,7 @@ func (r *Requestor) change(origin contract.Origin, edit func([]WebRTCSession) ([
 
 // SetAttributes implements [specserver.AttributeSetter]: CurrentSessions
 // replaces the table, each session as [Requestor.UpsertSession] stores it.
-func (r *Requestor) SetAttributes(values map[uint32]any) error {
+func (r *Requestor) SetAttributes(values map[datatype.AttributeID]any) error {
 	for _, id := range slices.Sorted(maps.Keys(values)) {
 		if id != wrdef.AttrCurrentSessions {
 			return fmt.Errorf("%w: camera: WebRtcTransportRequestor attribute 0x%04X", specserver.ErrNotHeld, id)
@@ -398,7 +399,7 @@ func (r *Requestor) SetAttributes(values map[uint32]any) error {
 }
 
 // MatterDataVersion implements [contract.ClusterDataVersion].
-func (r *Requestor) MatterDataVersion() uint32 { return r.srv.MatterDataVersion() }
+func (r *Requestor) MatterDataVersion() datatype.DataVersion { return r.srv.MatterDataVersion() }
 
 // OnAttributeChange implements [contract.AttributeChangeNotifier].
 func (r *Requestor) OnAttributeChange(cb func(change contract.Change)) (unsubscribe func()) {
@@ -407,7 +408,9 @@ func (r *Requestor) OnAttributeChange(cb func(change contract.Change)) (unsubscr
 
 // MatterRead resolves an attribute for a local caller: CurrentSessions
 // holds every fabric's sessions.
-func (r *Requestor) MatterRead(attrID uint32) (any, bool) { return r.srv.MatterRead(attrID) }
+func (r *Requestor) MatterRead(attrID datatype.AttributeID) (any, bool) {
+	return r.srv.MatterRead(attrID)
+}
 
 // MatterReadFiltered implements [contract.FabricScopedReader].
 // CurrentSessions is a fabric-sensitive list ("R S A"): a peer's read sees
@@ -416,7 +419,7 @@ func (r *Requestor) MatterRead(attrID uint32) (any, bool) { return r.srv.MatterR
 // packages/node/src/behavior/state/managed/values/ListManager.ts:461-478
 // (createProxy: a fabric-sensitive list is filtered for every read of a
 // remote actor).
-func (r *Requestor) MatterReadFiltered(ctx context.Context, attrID uint32) (any, bool) {
+func (r *Requestor) MatterReadFiltered(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	_, fabric, request := im.LookupFabricFilter(ctx)
 	if attrID != wrdef.AttrCurrentSessions || !request {
 		return r.MatterRead(attrID) //nolint:contextcheck // MatterRead is the unfiltered cluster-interface read
@@ -432,19 +435,19 @@ func (r *Requestor) MatterReadFiltered(ctx context.Context, attrID uint32) (any,
 
 // MatterWrite answers every write by the definition: the cluster has no
 // writable attribute.
-func (r *Requestor) MatterWrite(ctx context.Context, attrID uint32, value any) error {
+func (r *Requestor) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) error {
 	return r.srv.MatterWrite(ctx, attrID, value)
 }
 
 // MatterWriteChanged implements [contract.ChangeReportingWriter]: the
 // generated server's write and its verdict.
-func (r *Requestor) MatterWriteChanged(ctx context.Context, attrID uint32, value any) (bool, error) {
+func (r *Requestor) MatterWriteChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
 	return r.srv.MatterWriteChanged(ctx, attrID, value)
 }
 
 // MatterInvoke dispatches a signalling command; a host's handler runs in
 // its place ([specserver.SelfHeld.Handle]).
-func (r *Requestor) MatterInvoke(ctx context.Context, cmdID uint32, fields any) (any, error) {
+func (r *Requestor) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, fields any) (any, error) {
 	return specserver.InvokeHeld(ctx, &r.SelfHeld, cmdID, fields)
 }
 

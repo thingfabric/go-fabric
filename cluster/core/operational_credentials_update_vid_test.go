@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/core"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	mstore "thingfabric.dev/go-fabric/store"
 )
@@ -20,7 +21,7 @@ type midUpdateStore struct {
 	during atomic.Pointer[func()]
 }
 
-func (s *midUpdateStore) GetIdentity(ctx context.Context, fabricIndex uint8) (mstore.IdentityRecord, error) {
+func (s *midUpdateStore) GetIdentity(ctx context.Context, fabricIndex datatype.FabricIndex) (mstore.IdentityRecord, error) {
 	if f := s.during.Swap(nil); f != nil {
 		(*f)()
 	}

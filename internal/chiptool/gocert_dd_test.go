@@ -21,6 +21,7 @@ import (
 	gocontroller "thingfabric.dev/go-fabric/controller"
 	"thingfabric.dev/go-fabric/controller/attestation"
 	"thingfabric.dev/go-fabric/controller/client"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/secure/setup"
 )
 
@@ -355,10 +356,10 @@ func caseDD321() goCertCase {
 					return errors.New("the TH implements the On/Off Light device type on no endpoint")
 				}
 				for _, ep := range eps {
-					if _, err := th.invoke(n, cmdPath(ep, onoff.ClusterID, onoff.CmdOn), emptyFields, false, client.InvokeOptions{}); err != nil {
+					if _, err := th.invoke(n, cmdPath(datatype.EndpointNumber(ep), onoff.ClusterID, onoff.CmdOn), emptyFields, false, client.InvokeOptions{}); err != nil {
 						return err
 					}
-					v, err := th.readValue(n, attrPath(ep, onoff.ClusterID, onoff.AttrOnOff))
+					v, err := th.readValue(n, attrPath(datatype.EndpointNumber(ep), onoff.ClusterID, onoff.AttrOnOff))
 					if err != nil {
 						return err
 					}
@@ -383,7 +384,7 @@ func onOffLightEndpoints(th *goTH, n *client.Node) ([]uint16, error) {
 	var out []uint16
 	for _, p := range parts.Children {
 		ep := uint16(p.El.Uint) //nolint:gosec // an endpoint number
-		dts, err := th.readValue(n, attrPath(ep, descriptor.ClusterID, descriptor.AttrDeviceTypeList))
+		dts, err := th.readValue(n, attrPath(datatype.EndpointNumber(ep), descriptor.ClusterID, descriptor.AttrDeviceTypeList))
 		if err != nil {
 			return nil, err
 		}

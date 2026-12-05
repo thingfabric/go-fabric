@@ -10,6 +10,7 @@ import (
 
 	swdef "thingfabric.dev/go-fabric/cluster/spec/switchcluster"
 	"thingfabric.dev/go-fabric/cluster/specserver"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // The typed server's optional interfaces: Handle, Emit and SetBeforeWrite
@@ -27,7 +28,7 @@ var (
 // state.currentPosition, which the press logic and its events follow,
 // SwitchServer.ts:177-190); NumberOfPositions and MultiPressMax are the
 // configuration's ([specserver.ErrNotHeld]).
-func (s *Server) SetAttributes(values map[uint32]any) error {
+func (s *Server) SetAttributes(values map[datatype.AttributeID]any) error {
 	var position uint8
 	set := false
 	for _, id := range slices.Sorted(maps.Keys(values)) {

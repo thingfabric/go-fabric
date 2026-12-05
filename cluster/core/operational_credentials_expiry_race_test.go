@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/core"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	mstore "thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/store/memstore"
@@ -40,12 +41,12 @@ func (s *stallingStore) stall(kind string) {
 	}
 }
 
-func (s *stallingStore) AddFabric(ctx context.Context, rec mstore.FabricRecord) (uint8, error) {
+func (s *stallingStore) AddFabric(ctx context.Context, rec mstore.FabricRecord) (datatype.FabricIndex, error) {
 	s.stall("AddFabric")
 	return s.restartStore.AddFabric(ctx, rec)
 }
 
-func (s *stallingStore) UpdateFabricCredentials(ctx context.Context, fabricIndex uint8, c mstore.FabricCredentials) error {
+func (s *stallingStore) UpdateFabricCredentials(ctx context.Context, fabricIndex datatype.FabricIndex, c mstore.FabricCredentials) error {
 	s.stall("UpdateFabricCredentials")
 	return s.restartStore.UpdateFabricCredentials(ctx, fabricIndex, c)
 }

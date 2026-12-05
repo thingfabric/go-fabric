@@ -57,6 +57,7 @@ import (
 
 	fixedlabeldef "thingfabric.dev/go-fabric/cluster/spec/fixedlabel"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/internal/nodeseam"
 	"thingfabric.dev/go-fabric/node"
@@ -70,8 +71,8 @@ import (
 // lets this example pair with no vendor-supplied attestation material. It is
 // also why nothing built on it may ship — see the README.
 const (
-	testVendorID  uint16 = 0xFFF1
-	testProductID uint16 = 0x8001
+	testVendorID  datatype.VendorID = 0xFFF1
+	testProductID uint16            = 0x8001
 )
 
 // serialNumber only has to be stable across restarts; it seeds the rotating
@@ -698,7 +699,7 @@ func topologyBlock(endpoints []node.EndpointInfo) string {
 	b.WriteString("  topology\n")
 	for i := range endpoints {
 		ep := &endpoints[i]
-		var deviceType uint32
+		var deviceType datatype.DeviceTypeID
 		if len(ep.DeviceTypes) > 0 {
 			deviceType = ep.DeviceTypes[0].ID
 		}
@@ -712,11 +713,9 @@ func topologyBlock(endpoints []node.EndpointInfo) string {
 // matter.js snapshot instead of restating it, so a schema regeneration
 // propagates here without an edit. A device type absent from the snapshot is
 // a programming error in this file, not a runtime condition.
-func deviceTypeRevision(id uint32) uint16 {
-	if dt, ok := schema.DeviceTypeIDOf(id); ok {
-		if rev, ok := schema.DeviceTypeRevision(dt); ok {
-			return rev
-		}
+func deviceTypeRevision(id datatype.DeviceTypeID) uint16 {
+	if rev, ok := schema.DeviceTypeRevision(id); ok {
+		return rev
 	}
 	panic(fmt.Sprintf("device type %#06x is not in the matter.js schema snapshot", id))
 }

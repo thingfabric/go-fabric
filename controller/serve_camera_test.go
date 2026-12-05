@@ -21,6 +21,7 @@ import (
 	"thingfabric.dev/go-fabric/controller"
 	"thingfabric.dev/go-fabric/controller/attestation"
 	"thingfabric.dev/go-fabric/controller/client"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/node"
@@ -79,7 +80,7 @@ func TestControllerServesTheCameraRequestor(t *testing.T) {
 	if !ok {
 		t.Fatal("the camera endpoint is not on the device")
 	}
-	var cameraNodeID uint64
+	var cameraNodeID datatype.NodeID
 	run(func(ctx context.Context) error {
 		infos, err := dev.Node().FabricInfos(ctx)
 		if err != nil || len(infos) != 1 {

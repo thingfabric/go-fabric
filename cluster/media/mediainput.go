@@ -9,6 +9,7 @@ import (
 
 	inputdef "thingfabric.dev/go-fabric/cluster/spec/mediainput"
 	"thingfabric.dev/go-fabric/cluster/specserver"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // InputState is the MediaInput attribute state (media-input.element.ts:
@@ -16,8 +17,8 @@ import (
 // default: nil refuses construction ([ErrMissingState]).
 type InputState = inputdef.State
 
-func inputValues(st InputState) map[uint32]any {
-	return map[uint32]any{
+func inputValues(st InputState) map[datatype.AttributeID]any {
+	return map[datatype.AttributeID]any{
 		inputdef.AttrInputList:    listOr(st.InputList),
 		inputdef.AttrCurrentInput: st.CurrentInput,
 	}
@@ -92,4 +93,6 @@ func NewInputs(cfg InputsConfig) (*InputsServer, error) {
 }
 
 // SetAttributes implements [specserver.AttributeSetter] ([stateful.setAttributes]).
-func (s *InputsServer) SetAttributes(values map[uint32]any) error { return s.setAttributes(values) }
+func (s *InputsServer) SetAttributes(values map[datatype.AttributeID]any) error {
+	return s.setAttributes(values)
+}

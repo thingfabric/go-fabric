@@ -16,6 +16,7 @@ import (
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
 	psdef "thingfabric.dev/go-fabric/cluster/spec/powersource"
 	tmdef "thingfabric.dev/go-fabric/cluster/spec/temperaturemeasurement"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/endpoint"
 )
@@ -61,7 +62,7 @@ func TestBridgeSimFlag(t *testing.T) {
 		t.Fatal(err)
 	}
 	br := n.Bridge()
-	byID := func(id uint16) *endpoint.Endpoint {
+	byID := func(id datatype.EndpointNumber) *endpoint.Endpoint {
 		for _, ep := range br.Topology().Endpoints {
 			if ep != nil && ep.ID == id {
 				return ep
@@ -69,7 +70,7 @@ func TestBridgeSimFlag(t *testing.T) {
 		}
 		return nil
 	}
-	number := func(d *device.Device) uint16 {
+	number := func(d *device.Device) datatype.EndpointNumber {
 		t.Helper()
 		no, ok := d.EndpointNumber()
 		if !ok {
@@ -86,7 +87,7 @@ func TestBridgeSimFlag(t *testing.T) {
 		}
 	}
 	composed := byID(number(sim.composed.Device))
-	partNos := []uint16{number(sim.sensors[2].Device), number(sim.sensors[3].Device)}
+	partNos := []datatype.EndpointNumber{number(sim.sensors[2].Device), number(sim.sensors[3].Device)}
 	for _, v := range endpoint.ValidateDeviceTypes(br.Topology()) {
 		if v.Endpoint < light1.ID {
 			continue
@@ -96,17 +97,17 @@ func TestBridgeSimFlag(t *testing.T) {
 	types := readMounted(t, composed, descriptordef.ClusterID, descriptordef.AttrDeviceTypeList).([]mattercore.DeviceTypeStruct)
 	ids := make([]uint32, 0, len(types))
 	for _, dt := range types {
-		ids = append(ids, dt.DeviceType)
+		ids = append(ids, uint32(dt.DeviceType))
 	}
 	if !slices.Equal(ids, []uint32{uint32(device.BridgedNodeID), uint32(device.PowerSourceID)}) || types[0].Revision != 3 || types[1].Revision != 1 {
 		t.Errorf("composed DeviceTypeList %+v, want Bridged Node 0x0013 rev 3 and Power Source 0x0011 rev 1 (:330-335)", types)
 	}
-	if parts := readMounted(t, composed, descriptordef.ClusterID, descriptordef.AttrPartsList); !slices.Equal(parts.([]uint16), partNos) {
+	if parts := readMounted(t, composed, descriptordef.ClusterID, descriptordef.AttrPartsList); !slices.Equal(parts.([]datatype.EndpointNumber), partNos) {
 		t.Errorf("composed PartsList %v, want its two sensors %v", parts, partNos)
 	}
 	for _, no := range partNos {
 		part := byID(no)
-		if !part.Part || part.DeviceType != uint16(device.TemperatureSensorID) {
+		if !part.Part || part.DeviceType != device.TemperatureSensorID {
 			t.Errorf("composed part %d: part %v, device type 0x%04X", no, part.Part, part.DeviceType)
 		}
 		for _, srv := range endpoint.ClusterServers(part) {
@@ -121,7 +122,7 @@ func TestBridgeSimFlag(t *testing.T) {
 			t.Errorf("composed part %d TagList %+v, want CommonNumberTag %d (:306-317)", no, tags, i+1)
 		}
 	}
-	if got := readMounted(t, composed, psdef.ClusterID, psdef.AttrEndpointList); !slices.Equal(got.([]uint16), append([]uint16{composed.ID}, partNos...)) {
+	if got := readMounted(t, composed, psdef.ClusterID, psdef.AttrEndpointList); !slices.Equal(got.([]datatype.EndpointNumber), append([]datatype.EndpointNumber{composed.ID}, partNos...)) {
 		t.Errorf("composed EndpointList %v, want %d and its parts %v (:344-348)", got, composed.ID, partNos)
 	}
 	if got := sim.composed.PowerSource().Get(); got.BatChargeLevel != psdef.BatChargeLevelOk || got.Description != "Battery" {
@@ -177,8 +178,8 @@ func TestBridgeSimFlag(t *testing.T) {
 			t.Errorf("Light 2 at %d, but endpoint %d exists: the added light takes a number no device had", light2, ep.ID)
 		}
 	}
-	for _, at := range []uint16{0, 1} {
-		if parts := readMounted(t, byID(at), descriptordef.ClusterID, descriptordef.AttrPartsList).([]uint16); !slices.Contains(parts, light2) {
+	for _, at := range []datatype.EndpointNumber{0, 1} {
+		if parts := readMounted(t, byID(at), descriptordef.ClusterID, descriptordef.AttrPartsList).([]datatype.EndpointNumber); !slices.Contains(parts, light2) {
 			t.Errorf("endpoint %d PartsList %v lacks the added light %d", at, parts, light2)
 		}
 	}
@@ -193,8 +194,8 @@ func TestBridgeSimFlag(t *testing.T) {
 	if byID(light1.ID) != nil {
 		t.Errorf("Light 1 (%d) still in the topology after the remove", light1.ID)
 	}
-	for _, at := range []uint16{0, 1} {
-		if parts := readMounted(t, byID(at), descriptordef.ClusterID, descriptordef.AttrPartsList).([]uint16); slices.Contains(parts, light1.ID) || !slices.Contains(parts, light2) {
+	for _, at := range []datatype.EndpointNumber{0, 1} {
+		if parts := readMounted(t, byID(at), descriptordef.ClusterID, descriptordef.AttrPartsList).([]datatype.EndpointNumber); slices.Contains(parts, light1.ID) || !slices.Contains(parts, light2) {
 			t.Errorf("endpoint %d PartsList %v after the remove: want %d gone, %d kept", at, parts, light1.ID, light2)
 		}
 	}

@@ -8,6 +8,7 @@ import (
 
 	fandef "thingfabric.dev/go-fabric/cluster/spec/fancontrol"
 	clusterwire "thingfabric.dev/go-fabric/cluster/wire"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // portSource is the host port in the generated types — fandef.StateSource
@@ -53,7 +54,7 @@ func (s portSource) FanState() fanState {
 // null setting in Null.
 func (s portSource) ApplyFanSettings(ctx context.Context, set settings) error {
 	p := fandef.Patch{FanMode: set.FanMode}
-	setting := func(v *setting, attr uint32) *uint8 {
+	setting := func(v *setting, attr datatype.AttributeID) *uint8 {
 		switch {
 		case v == nil:
 			return nil

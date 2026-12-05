@@ -13,6 +13,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster"
 	tbrm "thingfabric.dev/go-fabric/cluster/spec/threadborderroutermanagement"
 	"thingfabric.dev/go-fabric/cluster/threadbr"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -29,7 +30,7 @@ const waitFor = 5 * time.Second
 
 func newManagement(t *testing.T, br *fakeBorderRouter, features tbrm.Feature, armed bool, bc *breadcrumbs) *threadbr.ManagementServer {
 	t.Helper()
-	cfg := threadbr.ManagementConfig{BorderRouter: br, Features: features, FailSafe: func() (uint8, bool) { return 1, armed }}
+	cfg := threadbr.ManagementConfig{BorderRouter: br, Features: features, FailSafe: func() (datatype.FabricIndex, bool) { return 1, armed }}
 	if bc != nil {
 		cfg.SetBreadcrumb = bc.set
 	}
@@ -39,13 +40,13 @@ func newManagement(t *testing.T, br *fakeBorderRouter, features tbrm.Feature, ar
 }
 
 // invoke runs a command on a CASE session.
-func invoke(s *threadbr.ManagementServer, cmd uint32, req any) (any, im.StatusCode) {
+func invoke(s *threadbr.ManagementServer, cmd datatype.CommandID, req any) (any, im.StatusCode) {
 	resp, err := s.MatterInvoke(caseCtx(), cmd, req)
 	return resp, statusOf(err)
 }
 
 // invokeAsync starts a command that waits for its activation.
-func invokeAsync(s *threadbr.ManagementServer, cmd uint32, req any) <-chan im.StatusCode {
+func invokeAsync(s *threadbr.ManagementServer, cmd datatype.CommandID, req any) <-chan im.StatusCode {
 	out := make(chan im.StatusCode, 1)
 	go func() {
 		_, st := invoke(s, cmd, req)
@@ -89,7 +90,7 @@ func TestThreadBorderRouterManagementCluster_TestReadClusterRevision(t *testing.
 func TestThreadBorderRouterManagementCluster_TestAttributesList(t *testing.T) {
 	t.Parallel()
 	s := newManagement(t, newFake(), tbrm.FeaturePanChange, false, nil)
-	want := []uint32{
+	want := []datatype.AttributeID{
 		tbrm.AttrBorderRouterName, tbrm.AttrBorderAgentId, tbrm.AttrThreadVersion,
 		tbrm.AttrInterfaceEnabled, tbrm.AttrActiveDatasetTimestamp, tbrm.AttrPendingDatasetTimestamp,
 	}
@@ -104,7 +105,7 @@ func TestThreadBorderRouterManagementCluster_TestAttributesList(t *testing.T) {
 func TestThreadBorderRouterManagementCluster_TestGeneratedCommandsList(t *testing.T) {
 	t.Parallel()
 	s := newManagement(t, newFake(), tbrm.FeaturePanChange, false, nil)
-	if got := s.MatterGeneratedCommands(); !slices.Equal(got, []uint32{tbrm.CmdDatasetResponse}) {
+	if got := s.MatterGeneratedCommands(); !slices.Equal(got, []datatype.CommandID{tbrm.CmdDatasetResponse}) {
 		t.Errorf("GeneratedCommandList = %v", got)
 	}
 }
@@ -113,7 +114,7 @@ func TestThreadBorderRouterManagementCluster_TestGeneratedCommandsList(t *testin
 func TestThreadBorderRouterManagementCluster_TestReadAttributes(t *testing.T) {
 	t.Parallel()
 	s := newManagement(t, newFake(), tbrm.FeaturePanChange, false, nil)
-	for id, want := range map[uint32]any{
+	for id, want := range map[datatype.AttributeID]any{
 		tbrm.AttrBorderRouterName:       "MockBR",
 		tbrm.AttrThreadVersion:          uint16(1),
 		tbrm.AttrInterfaceEnabled:       true,
@@ -235,7 +236,7 @@ func TestThreadBorderRouterManagementCluster_TestSetPendingDatasetRequest(t *tes
 func TestThreadBorderRouterManagementCluster_TestAcceptedCommandsList_PanChangeSupported(t *testing.T) {
 	t.Parallel()
 	s := newManagement(t, newFake(), tbrm.FeaturePanChange, false, nil)
-	want := []uint32{tbrm.CmdGetActiveDatasetRequest, tbrm.CmdGetPendingDatasetRequest, tbrm.CmdSetActiveDatasetRequest, tbrm.CmdSetPendingDatasetRequest}
+	want := []datatype.CommandID{tbrm.CmdGetActiveDatasetRequest, tbrm.CmdGetPendingDatasetRequest, tbrm.CmdSetActiveDatasetRequest, tbrm.CmdSetPendingDatasetRequest}
 	if got := s.MatterAcceptedCommands(); !slices.Equal(got, want) {
 		t.Errorf("AcceptedCommandList = %v, want %v", got, want)
 	}
@@ -245,7 +246,7 @@ func TestThreadBorderRouterManagementCluster_TestAcceptedCommandsList_PanChangeS
 func TestThreadBorderRouterManagementCluster_TestAcceptedCommandsList_PanChangeNotSupported(t *testing.T) {
 	t.Parallel()
 	s := newManagement(t, newFake(), 0, false, nil)
-	want := []uint32{tbrm.CmdGetActiveDatasetRequest, tbrm.CmdGetPendingDatasetRequest, tbrm.CmdSetActiveDatasetRequest}
+	want := []datatype.CommandID{tbrm.CmdGetActiveDatasetRequest, tbrm.CmdGetPendingDatasetRequest, tbrm.CmdSetActiveDatasetRequest}
 	if got := s.MatterAcceptedCommands(); !slices.Equal(got, want) {
 		t.Errorf("AcceptedCommandList = %v, want %v", got, want)
 	}
@@ -318,7 +319,7 @@ func TestThreadBorderRouterManagementCluster_TestGetActiveDatasetRequestRequires
 	t.Parallel()
 	s := newManagement(t, newFake(), tbrm.FeaturePanChange, true, nil)
 	for name, ctx := range map[string]context.Context{"none": context.Background(), "PASE": paseCtx(), "group": groupCtx()} {
-		for _, cmd := range []uint32{tbrm.CmdGetActiveDatasetRequest, tbrm.CmdGetPendingDatasetRequest, tbrm.CmdSetActiveDatasetRequest, tbrm.CmdSetPendingDatasetRequest} {
+		for _, cmd := range []datatype.CommandID{tbrm.CmdGetActiveDatasetRequest, tbrm.CmdGetPendingDatasetRequest, tbrm.CmdSetActiveDatasetRequest, tbrm.CmdSetPendingDatasetRequest} {
 			if _, err := s.MatterInvoke(ctx, cmd, nil); statusOf(err) != im.StatusUnsupportedAccess {
 				t.Errorf("%s: command 0x%02X = %v, want UNSUPPORTED_ACCESS", name, cmd, err)
 			}
@@ -368,7 +369,7 @@ func TestThreadBorderRouterManagementCluster_TestCommissioningComplete(t *testin
 func TestThreadBorderRouterManagementCluster_FailsafeOfAnotherFabric(t *testing.T) {
 	t.Parallel()
 	s := newManagement(t, newFake(), 0, false, nil)
-	s.AttachFailSafe(func() (uint8, bool) { return 2, true }, nil) // caseCtx is fabric 1
+	s.AttachFailSafe(func() (datatype.FabricIndex, bool) { return 2, true }, nil) // caseCtx is fabric 1
 	one := uint64(1)
 	if _, st := invoke(s, tbrm.CmdSetActiveDatasetRequest, tbrm.SetActiveDatasetRequestRequest{Breadcrumb: &one}); st != im.StatusFailsafeRequired {
 		t.Errorf("SetActiveDatasetRequest under fabric 2's fail-safe = %v, want FAILSAFE_REQUIRED", st)

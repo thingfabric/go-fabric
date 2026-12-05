@@ -7,12 +7,14 @@
 
 package schema
 
+import "thingfabric.dev/go-fabric/datatype"
+
 // deviceTypeDefinitions holds every device type of the snapshot as
 // matter.js's device type validation reads it: its requirement tree in
 // declaration order, the conditions it declares, its composition and the
 // device type it derives from. Generated from the device types'
 // "effective" layer in parity/schema.json.
-var deviceTypeDefinitions = map[DeviceTypeID]*DeviceTypeDefinition{
+var deviceTypeDefinitions = map[datatype.DeviceTypeID]*DeviceTypeDefinition{
 	0x000A: {
 		ID: 0x000A, Name: "DoorLock", Classification: "simple", Revision: 4, Composition: "tree",
 		Requirements: []DeviceTypeRequirement{
@@ -2370,7 +2372,7 @@ var baseDeviceTypeDefinitions = []*DeviceTypeDefinition{
 
 // clusterFeatures lists every cluster's features in bit order. Generated
 // from the clusters' features in parity/schema.json.
-var clusterFeatures = map[uint32][]ClusterFeature{
+var clusterFeatures = map[datatype.ClusterID][]ClusterFeature{
 	0x0004: {{Name: "GN", Bit: 0, Title: "GroupNames"}},                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              // Groups
 	0x0006: {{Name: "LT", Bit: 0, Title: "Lighting"}, {Name: "DF", Bit: 1, Title: "DeadFrontBehavior"}, {Name: "OFFONLY", Bit: 2, Title: "OffOnly"}},                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 // OnOff
 	0x0008: {{Name: "OO", Bit: 0, Title: "OnOff"}, {Name: "LT", Bit: 1, Title: "Lighting"}, {Name: "FQ", Bit: 2, Title: "Frequency"}},                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                // LevelControl
@@ -2472,7 +2474,7 @@ var clusterFeatures = map[uint32][]ClusterFeature{
 // clusterClassifications maps every cluster to its effective classification
 // (matter.js ClusterModel.effectiveClassification). Generated from
 // parity/schema.json.
-var clusterClassifications = map[uint32]string{
+var clusterClassifications = map[datatype.ClusterID]string{
 	0x0003: "endpoint",    // Identify
 	0x0004: "endpoint",    // Groups
 	0x0006: "application", // OnOff
@@ -2613,7 +2615,7 @@ var clusterClassifications = map[uint32]string{
 // unbindableClusters lists the clusters a Binding entry never directs
 // (matter.js ClusterModel.effectiveBindable false). Generated from
 // parity/schema.json.
-var unbindableClusters = map[uint32]struct{}{
+var unbindableClusters = map[datatype.ClusterID]struct{}{
 	0x0029: {}, // OtaSoftwareUpdateProvider
 	0x0553: {}, // WebRtcTransportProvider
 	0x0554: {}, // WebRtcTransportRequestor

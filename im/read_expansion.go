@@ -8,6 +8,7 @@ import (
 	"context"
 	"slices"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
 
@@ -22,12 +23,12 @@ import (
 type EndpointExpander interface {
 	// ExpansionEndpoints returns the endpoints Read visits for path, a
 	// path whose endpoint is a wildcard, in the order Read visits them.
-	ExpansionEndpoints(path ConcreteAttributePath) []uint16
+	ExpansionEndpoints(path ConcreteAttributePath) []datatype.EndpointNumber
 	// ReadAtEndpoint returns the results Read returns for path at
 	// endpoint alone, with path's wildcard semantics kept: a cluster or
 	// attribute the endpoint lacks is skipped, not reported. An endpoint
 	// that is gone returns nothing.
-	ReadAtEndpoint(ctx context.Context, path ConcreteAttributePath, endpoint uint16) []ReadResult
+	ReadAtEndpoint(ctx context.Context, path ConcreteAttributePath, endpoint datatype.EndpointNumber) []ReadResult
 }
 
 // AttributePathChecker is the optional [Dispatcher] capability an
@@ -93,13 +94,13 @@ type AttributeExpansion struct {
 	nextPath  int
 	ascending bool
 
-	localNodeID    uint64
+	localNodeID    datatype.NodeID
 	hasLocalNodeID bool
 
 	path         ConcreteAttributePath
 	flags        uint32
 	qualities    ElementQualities
-	endpoints    []uint16
+	endpoints    []datatype.EndpointNumber
 	nextEndpoint int
 	batch        []ReadResult
 	pos          int
@@ -363,7 +364,7 @@ func compareReadResultPaths(a, b ReadResult) int {
 // packages/model/src/logic/Scope.ts:287-333 at db91886c), in the order the
 // extension defines them; that order is not known here, so ascending id
 // among them is this module's rule.
-func CompareAttributeIDs(cluster, a, b uint32) int {
+func CompareAttributeIDs(cluster datatype.ClusterID, a, b datatype.AttributeID) int {
 	rankA, listedA := schema.AttributeOrder(cluster, a)
 	rankB, listedB := schema.AttributeOrder(cluster, b)
 	switch {
@@ -388,8 +389,8 @@ type ReadReports struct {
 	ctx context.Context
 
 	filters       []DataVersionFilter
-	fabricIndex   uint8
-	subjectNodeID uint64
+	fabricIndex   datatype.FabricIndex
+	subjectNodeID datatype.NodeID
 	subjectCATs   []uint32
 	pase          bool
 	aclChecker    ACLChecker
@@ -420,7 +421,7 @@ func NewReadReports(ctx context.Context, d Dispatcher, req ReadRequest) *ReadRep
 	// stays the gate of what is reported.
 	if r.hasACL && !r.pase {
 		base := ctx
-		ctx = WithAuthority(ctx, func(endpoint uint16, clusterID uint32, privilege uint8) StatusCode {
+		ctx = WithAuthority(ctx, func(endpoint datatype.EndpointNumber, clusterID datatype.ClusterID, privilege uint8) StatusCode {
 			return checkSubjectACL(base, r.aclChecker, r.fabricIndex, r.subjectNodeID, r.subjectCATs, endpoint, clusterID, privilege)
 		})
 	}
@@ -445,7 +446,7 @@ func NewReadReports(ctx context.Context, d Dispatcher, req ReadRequest) *ReadRep
 // (endpoint, cluster, attribute) triplet. Falls back to View (1) when no
 // AttributeReadPrivilegeProvider is wired or the attribute has no
 // elevated requirement.
-func (r *ReadReports) readPrivilege(endpoint uint16, clusterID, attrID uint32) uint8 {
+func (r *ReadReports) readPrivilege(endpoint datatype.EndpointNumber, clusterID datatype.ClusterID, attrID datatype.AttributeID) uint8 {
 	if r.hasPriv {
 		return r.privProvider.MinReadPrivilege(endpoint, clusterID, attrID)
 	}

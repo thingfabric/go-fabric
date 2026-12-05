@@ -18,6 +18,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	wpdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportprovider"
 	wrdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportrequestor"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -69,7 +70,7 @@ func (p *racePort) IceCandidates(context.Context, clustercamera.WebRTCSession, [
 
 func (p *racePort) End(context.Context, clustercamera.WebRTCSession, uint8) {}
 
-func (p *racePort) Refused(_ context.Context, _ clustercamera.Signal, id uint16, _ uint8, _ uint64) {
+func (p *racePort) Refused(_ context.Context, _ clustercamera.Signal, id uint16, _ datatype.FabricIndex, _ datatype.NodeID) {
 	p.mu.Lock()
 	p.refused = append(p.refused, id)
 	p.mu.Unlock()
@@ -84,7 +85,7 @@ func (p *racePort) refusals() []uint16 {
 // cameraAnswers invokes the camera's Answer on the requestor, as its CASE
 // session to this controller does (psCamera on psFabric).
 func cameraAnswers(r *clustercamera.Requestor, id uint16) error {
-	ctx := im.WithSubject(im.WithFabricFilter(context.Background(), false, psFabric), psCamera, nil)
+	ctx := im.WithSubject(im.WithFabricFilter(context.Background(), false, datatype.FabricIndex(psFabric)), datatype.NodeID(psCamera), nil)
 	_, err := r.MatterInvoke(ctx, wrdef.CmdAnswer, wrdef.AnswerRequest{WebRtcSessionId: id, Sdp: psAnswer})
 	return err
 }
@@ -109,7 +110,7 @@ func startEstablishing(f *psFixture, sess *Session) func(uint16) {
 	return func(id uint16) {
 		sess.ID = id
 		f.svc.mu.Lock()
-		f.svc.sessions[sessionKey{psCamera, psEndpoint, id}] = sess
+		f.svc.sessions[sessionKey{datatype.NodeID(psCamera), datatype.EndpointNumber(psEndpoint), id}] = sess
 		f.svc.mu.Unlock()
 	}
 }
@@ -141,7 +142,7 @@ func TestCameraAnswerAtEstablishing(t *testing.T) {
 			answered = true
 			answerErr = cameraAnswers(r, s.Id)
 		}
-		if _, err := f.svc.ps.establish(context.Background(), target{psCamera, psEndpoint}, psOfferRequest(nil), startEstablishing(f, sess)); err != nil {
+		if _, err := f.svc.ps.establish(context.Background(), target{datatype.NodeID(psCamera), datatype.EndpointNumber(psEndpoint)}, psOfferRequest(nil), startEstablishing(f, sess)); err != nil {
 			t.Fatal(err)
 		}
 		if !answered || answerErr != nil {
@@ -158,18 +159,18 @@ func TestCameraAnswerAtEstablishing(t *testing.T) {
 		f, _, _, rr := raceFixture(t)
 		var steps []string
 		rr.afterUpsert = func(s wrdef.WebRTCSessionStruct) {
-			if _, ok := f.svc.ps.offerOf(f.svc.ps.key(target{psCamera, psEndpoint}, s.Id)); ok {
+			if _, ok := f.svc.ps.offerOf(f.svc.ps.key(target{datatype.NodeID(psCamera), datatype.EndpointNumber(psEndpoint)}, s.Id)); ok {
 				steps = append(steps, "offer")
 			}
 			steps = append(steps, "upsert")
 		}
 		establishing := func(id uint16) {
-			if f.svc.ps.tracks(f.svc.ps.key(target{psCamera, psEndpoint}, id)) {
+			if f.svc.ps.tracks(f.svc.ps.key(target{datatype.NodeID(psCamera), datatype.EndpointNumber(psEndpoint)}, id)) {
 				steps = append(steps, "held-before-establishing")
 			}
 			steps = append(steps, "establishing")
 		}
-		if _, err := f.svc.ps.establish(context.Background(), target{psCamera, psEndpoint}, psOfferRequest(nil), establishing); err != nil {
+		if _, err := f.svc.ps.establish(context.Background(), target{datatype.NodeID(psCamera), datatype.EndpointNumber(psEndpoint)}, psOfferRequest(nil), establishing); err != nil {
 			t.Fatal(err)
 		}
 		if !slices.Equal(steps, []string{"establishing", "offer", "upsert"}) {
@@ -183,7 +184,7 @@ func TestCameraAnswerAtEstablishing(t *testing.T) {
 		f, port, r, _ := raceFixture(t)
 		var answerErr error
 		establishing := func(id uint16) { answerErr = cameraAnswers(r, id) }
-		if _, err := f.svc.ps.establish(context.Background(), target{psCamera, psEndpoint}, psOfferRequest(nil), establishing); err != nil {
+		if _, err := f.svc.ps.establish(context.Background(), target{datatype.NodeID(psCamera), datatype.EndpointNumber(psEndpoint)}, psOfferRequest(nil), establishing); err != nil {
 			t.Fatal(err)
 		}
 		var status *spec.StatusError
@@ -201,7 +202,7 @@ func TestCameraAnswerAtEstablishing(t *testing.T) {
 // result (issue 464, the queue notifier of client.InvokeOptions
 // .ResponseArrived).
 func TestCameraAnswerAtArrival(t *testing.T) {
-	at := target{psCamera, psEndpoint}
+	at := target{datatype.NodeID(psCamera), datatype.EndpointNumber(psEndpoint)}
 	t.Run("an Answer served between the response's arrival and newSession's result reaches the session's signals", func(t *testing.T) {
 		f, port, r, _ := raceFixture(t)
 		sess := &Session{box: newMailbox(t.Context(), nil)}
@@ -306,10 +307,10 @@ func raceEnded(f *psFixture, id uint16) bool {
 func TestCameraRefusalReachesTheObserver(t *testing.T) {
 	s := sigService()
 	sess := &Session{box: newMailbox(t.Context(), nil)}
-	s.sessions[sessionKey{psCamera, psEndpoint, 9}] = sess
+	s.sessions[sessionKey{datatype.NodeID(psCamera), datatype.EndpointNumber(psEndpoint), 9}] = sess
 	var observed []Signal
 	s.cfg.Observer.Signal = func(sig Signal) { observed = append(observed, sig) }
-	refused := Signal{Kind: SignalRefused, Refused: clustercamera.Signal("answer"), Session: wrdef.WebRTCSessionStruct{Id: 9, PeerNodeId: psCamera, FabricIndex: psFabric}}
+	refused := Signal{Kind: SignalRefused, Refused: clustercamera.Signal("answer"), Session: wrdef.WebRTCSessionStruct{Id: 9, PeerNodeId: datatype.NodeID(psCamera), FabricIndex: datatype.FabricIndex(psFabric)}}
 	s.onSignal(refused)
 	if len(observed) != 1 || observed[0].Kind != SignalRefused || observed[0].Refused != "answer" || observed[0].Session.Id != 9 {
 		t.Fatalf("observed %+v", observed)

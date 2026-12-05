@@ -6,6 +6,7 @@ package bridge
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	lvldef "thingfabric.dev/go-fabric/cluster/spec/levelcontrol"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -60,7 +61,7 @@ func decodeByDefinition(path im.ConcreteCommandPath, dec *tlv.Decoder, el tlv.El
 // definitions (controller/client does, for its typed JSON route). A
 // command of theirs no hand-written reader decodes is salvaged as a tag
 // map, as before the definitions existed.
-var handWrittenServers = map[uint32]bool{0x001F: true, 0x003E: true, 0x003F: true}
+var handWrittenServers = map[datatype.ClusterID]bool{0x001F: true, 0x003E: true, 0x003F: true}
 
 // fallback is the value an omitted mandatory request field decodes as:
 // TLV null for a nullable field, an unsigned 0 otherwise.
@@ -79,7 +80,7 @@ type fallback struct {
 // Google Home omits the mandatory-but-nullable TransitionTime (and Rate)
 // entirely, and an omitted OptionsMask / OptionsOverride reads as 0, as
 // the lenient decoders before read them.
-var requestFallbacks = map[[2]uint32][]fallback{
+var requestFallbacks = map[commandKey][]fallback{
 	{lvldef.ClusterID, lvldef.CmdMoveToLevel}:          {{1, true}, {2, false}, {3, false}},
 	{lvldef.ClusterID, lvldef.CmdMoveToLevelWithOnOff}: {{1, true}, {2, false}, {3, false}},
 	{lvldef.ClusterID, lvldef.CmdMove}:                 {{1, true}, {2, false}, {3, false}},
@@ -90,10 +91,16 @@ var requestFallbacks = map[[2]uint32][]fallback{
 	{lvldef.ClusterID, lvldef.CmdStopWithOnOff}:        {{0, false}, {1, false}},
 }
 
+// commandKey names a command of a cluster.
+type commandKey struct {
+	cluster datatype.ClusterID
+	command datatype.CommandID
+}
+
 // withFallbacks is n with every omitted field of [requestFallbacks] for
 // the command added as its fallback value; n itself is not changed.
 func withFallbacks(path im.ConcreteCommandPath, n spec.Node) spec.Node {
-	fbs := requestFallbacks[[2]uint32{path.Cluster, path.Command}]
+	fbs := requestFallbacks[commandKey{path.Cluster, path.Command}]
 	if len(fbs) == 0 || n.El.Type != tlv.TypeStructure {
 		return n
 	}

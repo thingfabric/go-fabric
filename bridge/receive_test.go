@@ -16,6 +16,7 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/memnet"
@@ -187,8 +188,8 @@ func newPASETestSessions(t *testing.T) (paseTestLookup, *channel.Session) {
 	bridgeKey := []byte("go-fabric-bridge")
 	peerKey := []byte("go-fabric-peer-k")
 	const (
-		bridgeNodeID uint64 = 0xAAAA5555
-		peerNodeID   uint64 = 0xBBBB6666
+		bridgeNodeID datatype.NodeID = 0xAAAA5555
+		peerNodeID   datatype.NodeID = 0xBBBB6666
 	)
 	bridgeSess, err := channel.New(channel.Config{EncryptKey: bridgeKey, DecryptKey: peerKey, LocalNodeID: bridgeNodeID, PeerNodeID: peerNodeID, InitialCounter: 900})
 	if err != nil {

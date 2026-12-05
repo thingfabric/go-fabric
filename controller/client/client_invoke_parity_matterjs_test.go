@@ -17,6 +17,7 @@ import (
 
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/cluster/onoff"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -27,7 +28,7 @@ func TestClientInvokeParity(t *testing.T) {
 		cp := newClientPair(t, clientPairOptions{})
 		path := cp.lightPath(onoff.ClusterID, onoff.AttrOnOff)
 		for _, c := range []struct {
-			cmd  uint32
+			cmd  datatype.CommandID
 			want bool
 		}{{onoff.CmdOff, false}, {onoff.CmdOn, true}, {onoff.CmdToggle, false}} {
 			cp.run(t, func(ctx context.Context) error {
@@ -41,15 +42,15 @@ func TestClientInvokeParity(t *testing.T) {
 	})
 	for _, row := range []struct {
 		name string
-		cmds []uint32
+		cmds []datatype.CommandID
 		want bool
 	}{
 		// ClientInvokeTest.ts:382-415: on and toggle share a batch, the
 		// second on goes into one of its own.
-		{"batches different commands together while splitting duplicates", []uint32{onoff.CmdOn, onoff.CmdToggle, onoff.CmdOn}, true},
+		{"batches different commands together while splitting duplicates", []datatype.CommandID{onoff.CmdOn, onoff.CmdToggle, onoff.CmdOn}, true},
 		// :973-1003: two toggles of one tick — one path twice — leave the
 		// light as it was.
-		{"splits duplicate command paths into separate batches", []uint32{onoff.CmdToggle, onoff.CmdToggle}, false},
+		{"splits duplicate command paths into separate batches", []datatype.CommandID{onoff.CmdToggle, onoff.CmdToggle}, false},
 	} {
 		t.Run(row.name, func(t *testing.T) {
 			t.Parallel()

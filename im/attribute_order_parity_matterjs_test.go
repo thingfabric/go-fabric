@@ -8,6 +8,7 @@ import (
 	"slices"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/parity"
 )
 
@@ -25,9 +26,11 @@ import (
 // served for a wildcard read of OnOff on a Dimmable Light endpoint.
 
 // sortedByCluster returns ids sorted with [CompareAttributeIDs] for cluster.
-func sortedByCluster(cluster uint32, ids []uint32) []uint32 {
+func sortedByCluster(cluster datatype.ClusterID, ids []uint32) []uint32 {
 	out := slices.Clone(ids)
-	slices.SortFunc(out, func(a, b uint32) int { return CompareAttributeIDs(cluster, a, b) })
+	slices.SortFunc(out, func(a, b uint32) int {
+		return CompareAttributeIDs(cluster, datatype.AttributeID(a), datatype.AttributeID(b))
+	})
 	return out
 }
 
@@ -72,7 +75,7 @@ func TestCompareAttributeIDsFollowsTheSnapshotOrder(t *testing.T) {
 		reversed := slices.Clone(c.AttributeOrder)
 		slices.Reverse(reversed)
 		for _, start := range [][]uint32{reversed, slices.Sorted(slices.Values(c.AttributeOrder))} {
-			if got := sortedByCluster(c.ID, start); !slices.Equal(got, c.AttributeOrder) {
+			if got := sortedByCluster(datatype.ClusterID(c.ID), start); !slices.Equal(got, c.AttributeOrder) {
 				t.Errorf("%s: order %#04x, want the snapshot's %#04x", c.Name, got, c.AttributeOrder)
 			}
 		}

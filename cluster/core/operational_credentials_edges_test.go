@@ -15,6 +15,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/cluster/specserver"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	mstore "thingfabric.dev/go-fabric/store"
 )
@@ -39,7 +40,7 @@ func (s *listRefusingStore) ListFabrics(ctx context.Context) ([]mstore.FabricRec
 // addFailingStore is the fake store with AddFabric failing.
 type addFailingStore struct{ *fakeStore }
 
-func (addFailingStore) AddFabric(context.Context, mstore.FabricRecord) (uint8, error) {
+func (addFailingStore) AddFabric(context.Context, mstore.FabricRecord) (datatype.FabricIndex, error) {
 	return 0, errors.New("store full")
 }
 
@@ -66,7 +67,7 @@ func TestOpcredsReadsFailWithTheStore(t *testing.T) {
 	}
 	st.down.Store(true)
 	for _, attr := range []uint32{0x0000, 0x0004} { // NOCs, TrustedRootCertificates
-		if v, ok := oc.MatterRead(attr); ok {
+		if v, ok := oc.MatterRead(datatype.AttributeID(attr)); ok {
 			t.Errorf("MatterRead(0x%04X) with a failing store = %v, want unreadable", attr, v)
 		}
 	}
@@ -82,7 +83,7 @@ func TestOpcredsCommandsRefuseTheWrongRequestType(t *testing.T) {
 	t.Parallel()
 	for _, cmd := range []uint32{0x00, 0x02, 0x04, 0x06, 0x07, 0x09, 0x0A, 0x0B} {
 		oc := newOpcreds(t)
-		_, err := oc.MatterInvoke(sessionChallengeCtx(im.WithFabricFilter(context.Background(), true, 1)), cmd, "wrong")
+		_, err := oc.MatterInvoke(sessionChallengeCtx(im.WithFabricFilter(context.Background(), true, 1)), datatype.CommandID(cmd), "wrong")
 		if specserver.StatusOf(err) != im.StatusInvalidCommand || !strings.Contains(err.Error(), "got string") {
 			t.Errorf("command 0x%02X with a string: %v (status %v), want INVALID_COMMAND naming the type", cmd, err, specserver.StatusOf(err))
 		}
@@ -314,7 +315,7 @@ func TestOpcredsUpdateFabricLabelEdges(t *testing.T) {
 		t.Fatal(err)
 	}
 	var changed []uint8
-	oc.SetOnFabricChanged(func(_ context.Context, idx uint8) { changed = append(changed, idx) })
+	oc.SetOnFabricChanged(func(_ context.Context, idx datatype.FabricIndex) { changed = append(changed, uint8(idx)) })
 	fab := im.WithFabricFilter(ctx, true, idx1)
 	for _, tc := range []struct {
 		label   string
@@ -377,7 +378,7 @@ func TestOpcredsLocalReadOfCurrentFabricIndex(t *testing.T) {
 	if got, ok := oc.MatterReadFiltered(ctx, 0x0005); !ok || got != want {
 		t.Fatalf("local CurrentFabricIndex = %v (%v), want MatterRead's %v", got, ok, want)
 	}
-	if want == uint8(0) {
+	if want == datatype.FabricIndex(0) {
 		t.Fatal("MatterRead's CurrentFabricIndex is 0 after AddNOC: the case shows nothing")
 	}
 }

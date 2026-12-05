@@ -15,35 +15,36 @@ package commodityprice
 
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
 // Cluster identity.
 const (
-	ClusterID uint32 = 0x0095
-	Name             = "CommodityPrice"
-	Revision  uint16 = 4
+	ClusterID datatype.ClusterID = 0x0095
+	Name                         = "CommodityPrice"
+	Revision  uint16             = 4
 )
 
 // Attribute ids.
 const (
-	AttrTariffUnit    uint32 = 0x0000 // TariffUnitEnum, M, R V
-	AttrCurrency      uint32 = 0x0001 // currency, M, R V, X
-	AttrCurrentPrice  uint32 = 0x0002 // CommodityPriceStruct, M, R V, X
-	AttrPriceForecast uint32 = 0x0003 // list[CommodityPriceStruct], FORE, R V
+	AttrTariffUnit    datatype.AttributeID = 0x0000 // TariffUnitEnum, M, R V
+	AttrCurrency      datatype.AttributeID = 0x0001 // currency, M, R V, X
+	AttrCurrentPrice  datatype.AttributeID = 0x0002 // CommodityPriceStruct, M, R V, X
+	AttrPriceForecast datatype.AttributeID = 0x0003 // list[CommodityPriceStruct], FORE, R V
 )
 
 // Command ids.
 const (
-	CmdGetDetailedPriceRequest     uint32 = 0x00 // request → GetDetailedPriceResponse, O
-	CmdGetDetailedPriceResponse    uint32 = 0x01 // response, GetDetailedPriceRequest
-	CmdGetDetailedForecastRequest  uint32 = 0x02 // request → GetDetailedForecastResponse, [FORE]
-	CmdGetDetailedForecastResponse uint32 = 0x03 // response, GetDetailedForecastRequest
+	CmdGetDetailedPriceRequest     datatype.CommandID = 0x00 // request → GetDetailedPriceResponse, O
+	CmdGetDetailedPriceResponse    datatype.CommandID = 0x01 // response, GetDetailedPriceRequest
+	CmdGetDetailedForecastRequest  datatype.CommandID = 0x02 // request → GetDetailedForecastResponse, [FORE]
+	CmdGetDetailedForecastResponse datatype.CommandID = 0x03 // response, GetDetailedForecastRequest
 )
 
 // Event ids.
 const (
-	EventPriceChange uint32 = 0x00 // info, O
+	EventPriceChange datatype.EventID = 0x00 // info, O
 )
 
 // Feature is a CommodityPrice FeatureMap bit.
@@ -328,7 +329,7 @@ func (v GetDetailedPriceResponse) Clone() GetDetailedPriceResponse {
 }
 
 // ResponseCommand implements spec.ResponsePayload.
-func (GetDetailedPriceResponse) ResponseCommand() (clusterID, commandID uint32) {
+func (GetDetailedPriceResponse) ResponseCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
 	return ClusterID, CmdGetDetailedPriceResponse
 }
 
@@ -389,7 +390,7 @@ func (v GetDetailedForecastResponse) Clone() GetDetailedForecastResponse {
 }
 
 // ResponseCommand implements spec.ResponsePayload.
-func (GetDetailedForecastResponse) ResponseCommand() (clusterID, commandID uint32) {
+func (GetDetailedForecastResponse) ResponseCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
 	return ClusterID, CmdGetDetailedForecastResponse
 }
 

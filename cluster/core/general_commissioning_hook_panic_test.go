@@ -10,6 +10,7 @@ import (
 
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/cluster/core"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -59,10 +60,10 @@ func TestGencomm_HookPanicLeavesTheLockFree(t *testing.T) {
 				if err := gc.ArmFailSafeFor(ctx, 60, fabric); err != nil {
 					t.Fatalf("ArmFailSafeFor: %v", err)
 				}
-				gc.SetOnFailSafeExpiredForTest(func(context.Context, uint8) { panic("expiry hook") })
+				gc.SetOnFailSafeExpiredForTest(func(context.Context, datatype.FabricIndex) { panic("expiry hook") })
 				clk.StepWall(61 * time.Second)
 			} else {
-				gc.SetOnFailSafeStarting(func(context.Context) []uint8 { panic("starting hook") })
+				gc.SetOnFailSafeStarting(func(context.Context) []datatype.FabricIndex { panic("starting hook") })
 			}
 			recovered := func() (p any) {
 				defer func() { p = recover() }()

@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	smokedef "thingfabric.dev/go-fabric/cluster/spec/smokecoalarm"
+	"thingfabric.dev/go-fabric/datatype"
 
 	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/alarm"
@@ -70,9 +71,9 @@ func (r readOnlyDevice) SmokeCOState() smokedef.State { return r.st }
 
 // emitted is one recorded event.
 type emitted struct {
-	endpoint uint16
-	cluster  uint32
-	event    uint32
+	endpoint datatype.EndpointNumber
+	cluster  datatype.ClusterID
+	event    datatype.EventID
 	data     any
 	priority contract.EventPriority
 }
@@ -82,7 +83,7 @@ type recorder struct {
 	events []emitted
 }
 
-func (r *recorder) MatterEmitEvent(endpoint uint16, clusterID, event uint32, data any, priority contract.EventPriority) {
+func (r *recorder) MatterEmitEvent(endpoint datatype.EndpointNumber, clusterID datatype.ClusterID, event datatype.EventID, data any, priority contract.EventPriority) {
 	r.mu.Lock()
 	r.events = append(r.events, emitted{endpoint, clusterID, event, data, priority})
 	r.mu.Unlock()
@@ -96,8 +97,8 @@ func (r *recorder) take() []emitted {
 	return out
 }
 
-func ids(evs []emitted) []uint32 {
-	out := make([]uint32, 0, len(evs))
+func ids(evs []emitted) []datatype.EventID {
+	out := make([]datatype.EventID, 0, len(evs))
 	for _, e := range evs {
 		out = append(out, e.event)
 	}
@@ -161,7 +162,7 @@ func TestAttributeListFollowsFeaturesAndOptionals(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := []uint32{0x0, 0x1, 0x3, 0x5, 0x6, 0x7}
+	want := []datatype.AttributeID{0x0, 0x1, 0x3, 0x5, 0x6, 0x7}
 	if got := smokeOnly.MatterAttributes(); !slices.Equal(got, want) {
 		t.Errorf("SMOKE-only attributes = %v, want %v", got, want)
 	}
@@ -169,7 +170,7 @@ func TestAttributeListFollowsFeaturesAndOptionals(t *testing.T) {
 		t.Error("CoState readable without CO")
 	}
 	full := newFull(t, &device{})
-	want = []uint32{0x0, 0x1, 0x2, 0x3, 0x4, 0x5, 0x6, 0x7, 0x8, 0x9, 0xA, 0xB, 0xC, 0xD}
+	want = []datatype.AttributeID{0x0, 0x1, 0x2, 0x3, 0x4, 0x5, 0x6, 0x7, 0x8, 0x9, 0xA, 0xB, 0xC, 0xD}
 	if got := full.MatterAttributes(); !slices.Equal(got, want) {
 		t.Errorf("full attributes = %v, want %v", got, want)
 	}
@@ -188,7 +189,7 @@ func TestReadsProjectTheHostState(t *testing.T) {
 		SmokeSensitivityLevel: alarm.SensitivityLow, ExpiryDate: 123456, Unmounted: true,
 	}}
 	srv := newFull(t, d)
-	want := map[uint32]any{
+	want := map[datatype.AttributeID]any{
 		alarm.AttrExpressedState:          uint8(alarm.ExpressedSmokeAlarm),
 		alarm.AttrSmokeState:              uint8(1),
 		alarm.AttrCOState:                 uint8(2),
@@ -354,7 +355,7 @@ func TestSelfTestRequest(t *testing.T) {
 	srv := newFull(t, d)
 	rec := &recorder{}
 	srv.SetMatterEventEmitter(rec)
-	if got := srv.MatterAcceptedCommands(); !slices.Equal(got, []uint32{alarm.CmdSelfTestRequest}) {
+	if got := srv.MatterAcceptedCommands(); !slices.Equal(got, []datatype.CommandID{alarm.CmdSelfTestRequest}) {
 		t.Fatalf("AcceptedCommandList = %v", got)
 	}
 	if got := srv.MatterGeneratedCommands(); len(got) != 0 {
@@ -394,7 +395,7 @@ func TestSelfTestRequest(t *testing.T) {
 	// The test ends: SelfTestComplete.
 	d.set(func(s *smokedef.State) { s.TestInProgress = false })
 	srv.Refresh()
-	if got := ids(rec.take()); !slices.Equal(got, []uint32{alarm.EventSelfTestComplete}) {
+	if got := ids(rec.take()); !slices.Equal(got, []datatype.EventID{alarm.EventSelfTestComplete}) {
 		t.Errorf("events at test end = %v, want SelfTestComplete", got)
 	}
 
@@ -415,7 +416,7 @@ func TestRefreshEmitsTheSpecifiedEvents(t *testing.T) {
 	srv.SetMatterEventEmitter(rec)
 	srv.SetEndpoint(9)
 
-	step := func(name string, change func(*smokedef.State), want ...uint32) []emitted {
+	step := func(name string, change func(*smokedef.State), want ...datatype.EventID) []emitted {
 		t.Helper()
 		d.set(change)
 		srv.Refresh()
@@ -491,7 +492,7 @@ func TestEventsNotServedAreNeverEmitted(t *testing.T) {
 	if got := rec.take(); len(got) != 0 {
 		t.Errorf("events outside the configuration were emitted: %v", ids(got))
 	}
-	want := []uint32{alarm.EventCOAlarm, alarm.EventLowBattery, alarm.EventHardwareFault, alarm.EventEndOfService, alarm.EventSelfTestComplete, alarm.EventAllClear}
+	want := []datatype.EventID{alarm.EventCOAlarm, alarm.EventLowBattery, alarm.EventHardwareFault, alarm.EventEndOfService, alarm.EventSelfTestComplete, alarm.EventAllClear}
 	if got := srv.MatterEvents(); !slices.Equal(got, want) {
 		t.Errorf("EventList = %v, want %v", got, want)
 	}

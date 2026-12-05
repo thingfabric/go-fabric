@@ -7,6 +7,8 @@ import (
 	"math"
 	"reflect"
 	"strings"
+
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // StateReader is a generated State: FromAttributeValues fills each field
@@ -15,7 +17,7 @@ import (
 // specserver.Patch is.
 // fabric:reachable:reason="a constraint only: StateOf, OnChangedOf, OnChangedAsyncOf and OnWriteOf take it, and RTA records their instantiations, not the constraint interface"
 type StateReader interface {
-	FromAttributeValues(read func(attrID uint32) (any, bool))
+	FromAttributeValues(read func(attrID datatype.AttributeID) (any, bool))
 }
 
 // Assign converts the stored value v to T ([Convert]) and stores it in

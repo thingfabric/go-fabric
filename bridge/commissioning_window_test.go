@@ -12,6 +12,7 @@ import (
 
 	"thingfabric.dev/go-fabric/bridge"
 	"thingfabric.dev/go-fabric/cluster/wire"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -224,11 +225,11 @@ func TestCommissioningWindowOpener_NoPasscode_ReturnsNotConfigured(t *testing.T)
 func TestCommissioningWindowOpener_ValidPasscode_ReturnsArtifacts(t *testing.T) {
 	t.Parallel()
 	const (
-		discriminator uint16 = 0xF00
-		passcode      uint32 = 20202021
-		vendorID      uint16 = 0x1234
-		productID     uint16 = 0x5678
-		durationSec   uint16 = 600
+		discriminator uint16            = 0xF00
+		passcode      uint32            = 20202021
+		vendorID      datatype.VendorID = 0x1234
+		productID     uint16            = 0x5678
+		durationSec   uint16            = 600
 	)
 	w := bridge.NewCommissioningWindow()
 	opener := bridge.NewCommissioningWindowOpener(w, discriminator, passcode, vendorID, productID)

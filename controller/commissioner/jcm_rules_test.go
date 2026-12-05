@@ -12,6 +12,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	jfadef "thingfabric.dev/go-fabric/cluster/spec/jointfabricadministrator"
 	opcredsdef "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -27,7 +28,7 @@ func TestJCMParseRefusals(t *testing.T) {
 			tr, _ := newTrust(t, &delegate{})
 			r := f.report(t)
 			for i := range r.Attributes {
-				if r.Attributes[i].Path.Attribute == path && (path != jfadef.AttrAdministratorFabricIndex || r.Attributes[i].Path.Cluster == jfadef.ClusterID) {
+				if r.Attributes[i].Path.Attribute == datatype.AttributeID(path) && (datatype.AttributeID(path) != jfadef.AttrAdministratorFabricIndex || r.Attributes[i].Path.Cluster == jfadef.ClusterID) {
 					r.Attributes[i].Value = n(t)
 				}
 			}
@@ -36,24 +37,24 @@ func TestJCMParseRefusals(t *testing.T) {
 	}
 	f := newJFBFabric(t)
 	cases := map[string]func(t *testing.T) error{
-		"null AdministratorFabricIndex": edit(f, jfadef.AttrAdministratorFabricIndex, func(t *testing.T) spec.Node {
+		"null AdministratorFabricIndex": edit(f, uint32(jfadef.AttrAdministratorFabricIndex), func(t *testing.T) spec.Node {
 			t.Helper()
 			return nodeOf(t, func(e *tlv.Encoder) { e.PutNull(anon) })
 		}),
-		"VID Verification Statement": edit(f, opcredsdef.AttrFabrics, func(t *testing.T) spec.Node {
+		"VID Verification Statement": edit(f, uint32(opcredsdef.AttrFabrics), func(t *testing.T) spec.Node {
 			t.Helper()
 			st := make([]byte, 85)
 			return nodeOf(t, func(e *tlv.Encoder) {
-				spec.List[opcredsdef.FabricDescriptorStruct]{{RootPublicKey: f.rootPub, VendorId: f.vendorID, FabricId: f.fabricID, FabricIndex: f.index, VidVerificationStatement: &st}}.EncodeTLV(e, anon)
+				spec.List[opcredsdef.FabricDescriptorStruct]{{RootPublicKey: f.rootPub, VendorId: f.vendorID, FabricId: f.fabricID, FabricIndex: datatype.FabricIndex(f.index), VidVerificationStatement: &st}}.EncodeTLV(e, anon)
 			})
 		}),
-		"no ICAC": edit(f, opcredsdef.AttrNocs, func(t *testing.T) spec.Node {
+		"no ICAC": edit(f, uint32(opcredsdef.AttrNocs), func(t *testing.T) spec.Node {
 			t.Helper()
-			n := opcredsdef.NOCStruct{Noc: f.noc, FabricIndex: f.index}
+			n := opcredsdef.NOCStruct{Noc: f.noc, FabricIndex: datatype.FabricIndex(f.index)}
 			n.Icac.Null = true
 			return nodeOf(t, func(e *tlv.Encoder) { spec.List[opcredsdef.NOCStruct]{n}.EncodeTLV(e, anon) })
 		}),
-		"another root": edit(f, opcredsdef.AttrTrustedRootCertificates, func(t *testing.T) spec.Node {
+		"another root": edit(f, uint32(opcredsdef.AttrTrustedRootCertificates), func(t *testing.T) spec.Node {
 			t.Helper()
 			other := newJFBFabric(t)
 			return nodeOf(t, func(e *tlv.Encoder) { e.StartArray(anon); e.PutOctets(anon, other.rcac); _ = e.EndContainer() })

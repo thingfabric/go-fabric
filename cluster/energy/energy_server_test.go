@@ -14,6 +14,7 @@ import (
 	ep "thingfabric.dev/go-fabric/cluster/spec/energypreference"
 	whm "thingfabric.dev/go-fabric/cluster/spec/waterheatermanagement"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -42,8 +43,8 @@ func (b *booster) CancelBoost(context.Context) error {
 
 // event is one emitted event.
 type event struct {
-	endpoint uint16
-	cluster  uint32
+	endpoint datatype.EndpointNumber
+	cluster  datatype.ClusterID
 	id       uint32
 	data     any
 	priority contract.EventPriority
@@ -54,9 +55,9 @@ type emitter struct {
 	events []event
 }
 
-func (e *emitter) MatterEmitEvent(endpoint uint16, cluster, id uint32, data any, priority contract.EventPriority) {
+func (e *emitter) MatterEmitEvent(endpoint datatype.EndpointNumber, cluster datatype.ClusterID, id datatype.EventID, data any, priority contract.EventPriority) {
 	e.mu.Lock()
-	e.events = append(e.events, event{endpoint, cluster, id, data, priority})
+	e.events = append(e.events, event{endpoint, cluster, uint32(id), data, priority})
 	e.mu.Unlock()
 }
 
@@ -108,7 +109,7 @@ func TestBoostLifecycle(t *testing.T) {
 	em := &emitter{}
 	srv.SetMatterEventEmitter(em)
 	srv.SetEndpoint(7)
-	var changed [][]uint32
+	var changed [][]datatype.AttributeID
 	srv.OnAttributeChange(func(change contract.Change) { ids := change.Attributes; changed = append(changed, ids) })
 	ctx := context.Background()
 
@@ -121,7 +122,7 @@ func TestBoostLifecycle(t *testing.T) {
 		t.Fatalf("after Boost: state %d, host %+v", srv.BoostState(), host)
 	}
 	evs := em.take()
-	if len(evs) != 1 || evs[0].id != whm.EventBoostStarted || evs[0].endpoint != 7 || evs[0].cluster != whm.ClusterID ||
+	if len(evs) != 1 || datatype.EventID(evs[0].id) != whm.EventBoostStarted || evs[0].endpoint != 7 || evs[0].cluster != whm.ClusterID ||
 		evs[0].priority != contract.EventPriorityInfo {
 		t.Fatalf("events %+v", evs)
 	}
@@ -136,7 +137,7 @@ func TestBoostLifecycle(t *testing.T) {
 	if _, err := srv.MatterInvoke(ctx, whm.CmdBoost, &whm.BoostRequest{BoostInfo: energy.BoostInfo{Duration: 5}}); err != nil {
 		t.Fatal(err)
 	}
-	if evs := em.take(); len(evs) != 1 || evs[0].id != whm.EventBoostStarted {
+	if evs := em.take(); len(evs) != 1 || datatype.EventID(evs[0].id) != whm.EventBoostStarted {
 		t.Errorf("re-boost events %+v", evs)
 	}
 
@@ -146,7 +147,7 @@ func TestBoostLifecycle(t *testing.T) {
 	if srv.BoostState() != energy.BoostStateInactive || host.cancels != 1 {
 		t.Errorf("after CancelBoost: state %d, cancels %d", srv.BoostState(), host.cancels)
 	}
-	if evs := em.take(); len(evs) != 1 || evs[0].id != whm.EventBoostEnded {
+	if evs := em.take(); len(evs) != 1 || datatype.EventID(evs[0].id) != whm.EventBoostEnded {
 		t.Errorf("cancel events %+v", evs)
 	}
 
@@ -169,7 +170,7 @@ func TestBoostLifecycle(t *testing.T) {
 	if srv.BoostState() != energy.BoostStateInactive {
 		t.Error("EndBoost left the boost running")
 	}
-	if evs := em.take(); len(evs) != 1 || evs[0].id != whm.EventBoostEnded {
+	if evs := em.take(); len(evs) != 1 || datatype.EventID(evs[0].id) != whm.EventBoostEnded {
 		t.Errorf("EndBoost events %+v", evs)
 	}
 	if err := srv.EndBoost(); err != nil || len(em.take()) != 0 {
@@ -294,11 +295,12 @@ func TestWaterHeaterConfig(t *testing.T) {
 
 // changer records the preference writes and refuses on request.
 type changer struct {
-	attr, index []uint32
-	err         error
+	attr  []datatype.AttributeID
+	index []uint32
+	err   error
 }
 
-func (c *changer) ChangePreference(_ context.Context, attrID uint32, index uint8) error {
+func (c *changer) ChangePreference(_ context.Context, attrID datatype.AttributeID, index uint8) error {
 	if c.err != nil {
 		return c.err
 	}

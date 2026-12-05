@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/datatype"
 	endpointpkg "thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
@@ -18,7 +19,7 @@ import (
 // endpoint.TopologyDispatcher does.
 type wildcardInvoker struct {
 	invokeChangeDispatcher
-	targets []uint16
+	targets []datatype.EndpointNumber
 }
 
 func (d *wildcardInvoker) InvokeAuthorized(ctx context.Context, p im.ConcreteCommandPath, fields any, authorize im.CommandAuthorizer) []im.InvokeResult {
@@ -39,11 +40,11 @@ func (d *wildcardInvoker) InvokeAuthorized(ctx context.Context, p im.ConcreteCom
 
 // CheckACL grants every group access: the access check is not this
 // test's subject.
-func (d *wildcardInvoker) CheckACL(context.Context, uint8, uint64, []uint32, uint16, uint32, uint8) im.StatusCode {
+func (d *wildcardInvoker) CheckACL(context.Context, datatype.FabricIndex, datatype.NodeID, []uint32, datatype.EndpointNumber, datatype.ClusterID, uint8) im.StatusCode {
 	return im.StatusSuccess
 }
 
-func (d *wildcardInvoker) CommandTargets(im.ConcreteCommandPath, im.CommandAuthorizer) []uint16 {
+func (d *wildcardInvoker) CommandTargets(im.ConcreteCommandPath, im.CommandAuthorizer) []datatype.EndpointNumber {
 	return d.targets
 }
 
@@ -75,13 +76,13 @@ func TestWildcardAndGroupInvokeChangesReachASubscriber(t *testing.T) {
 					t.Fatal("endpoint 7 not in the topology")
 				}
 				v0 := topoEP.ClusterDataVersion(0x0030)
-				d := &wildcardInvoker{targets: []uint16{7}}
+				d := &wildcardInvoker{targets: []datatype.EndpointNumber{7}}
 				path := im.ConcreteCommandPath{Endpoint: 7, Cluster: 0x0030, Command: 0x00, HasEndpoint: mode == "concrete", HasCluster: true, HasCommand: true}
 				req := im.InvokeRequest{Invokes: []im.CommandInvocation{{Path: path}}}
 				ctx := im.WithAuthModePASE(im.WithSubject(im.WithFabricFilter(context.Background(), false, 1), 1, nil))
 				switch mode {
 				case "group":
-					gctx := im.WithGroupSubject(im.WithFabricFilter(ctx, false, 1), im.GroupSubject{GroupID: 1, HasValidMapping: true, Endpoints: []uint16{7}})
+					gctx := im.WithGroupSubject(im.WithFabricFilter(ctx, false, 1), im.GroupSubject{GroupID: 1, HasValidMapping: true, Endpoints: []datatype.EndpointNumber{7}})
 					_ = b.handleGroupInvoke(gctx, d, req)
 				default:
 					before := b.snapshotInvokedClusters(ctx, d, req)

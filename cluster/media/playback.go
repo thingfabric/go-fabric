@@ -9,6 +9,7 @@ import (
 
 	mpdef "thingfabric.dev/go-fabric/cluster/spec/mediaplayback"
 	"thingfabric.dev/go-fabric/cluster/specserver"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // PlaybackState is the MediaPlayback attribute state (matter.js
@@ -21,8 +22,8 @@ import (
 // ignored.
 type PlaybackState = mpdef.State
 
-func playbackValues(st PlaybackState) map[uint32]any {
-	return map[uint32]any{
+func playbackValues(st PlaybackState) map[datatype.AttributeID]any {
+	return map[datatype.AttributeID]any{
 		mpdef.AttrCurrentState:         st.CurrentState,
 		mpdef.AttrStartTime:            nullOr(st.StartTime),
 		mpdef.AttrDuration:             nullOr(st.Duration),
@@ -80,7 +81,7 @@ type PlaybackConfig struct {
 	// Features is the FeatureMap (AS, VS, TT, AT, AA).
 	Features mpdef.Feature
 	// Events lists the optional events emitted: EventStateChanged.
-	Events []uint32
+	Events []datatype.EventID
 	// Initial is the state the server starts with.
 	Initial PlaybackState
 }
@@ -125,7 +126,7 @@ func NewPlayback(cfg PlaybackConfig) (*PlaybackServer, error) {
 	h := handlers{}
 	type transport = func(ctx context.Context, st *PlaybackState) (mpdef.PlaybackResponse, error)
 	// The payload-less transport commands.
-	plain := func(cmdID uint32, fn transport) {
+	plain := func(cmdID datatype.CommandID, fn transport) {
 		handleState(h, &s.stateful, cmdID, func(ctx context.Context, st *PlaybackState, _ struct{}) (any, error) { return fn(ctx, st) })
 	}
 	plain(mpdef.CmdPlay, p.Play)
@@ -192,7 +193,9 @@ func NewPlayback(cfg PlaybackConfig) (*PlaybackServer, error) {
 }
 
 // SetAttributes implements [specserver.AttributeSetter] ([stateful.setAttributes]).
-func (s *PlaybackServer) SetAttributes(values map[uint32]any) error { return s.setAttributes(values) }
+func (s *PlaybackServer) SetAttributes(values map[datatype.AttributeID]any) error {
+	return s.setAttributes(values)
+}
 
 // EmitStateChanged emits StateChanged (event 0x00, info; :83-95), which the
 // server emits when cfg.Events lists it.
@@ -202,4 +205,6 @@ func (s *PlaybackServer) EmitStateChanged(ev mpdef.StateChangedEvent) error {
 
 // SetEndpoint implements [contract.EndpointReceiver]: the endpoint the
 // server's events are addressed to, the store's ([specserver.Server.EmitEvent]).
-func (s *PlaybackServer) SetEndpoint(endpoint uint16) { s.Server.SetEndpoint(endpoint) }
+func (s *PlaybackServer) SetEndpoint(endpoint datatype.EndpointNumber) {
+	s.Server.SetEndpoint(endpoint)
+}

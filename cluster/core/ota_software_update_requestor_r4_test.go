@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	otadef "thingfabric.dev/go-fabric/cluster/spec/otasoftwareupdaterequestor"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // r4RefusingOtaStore refuses SaveOTARequestorState while refuse is set.
@@ -85,7 +86,7 @@ func TestOTARequestorLaterSaveSettlesAnOwedDrop(t *testing.T) {
 	_ = h.r.MatterDropFabric(ctx, 2)
 	st.refuse.Store(false)
 	h.r.addActiveOtaProvider(ctx, otadef.ProviderLocation{FabricIndex: 1, ProviderNodeId: 0x66, Endpoint: 0}, nil)
-	if held := h.r.MatterHeldFabrics(); !slices.Equal(held, []uint8{1}) {
+	if held := h.r.MatterHeldFabrics(); !slices.Equal(held, []datatype.FabricIndex{1}) {
 		t.Errorf("MatterHeldFabrics = %v after a later save landed, want [1]", held)
 	}
 }

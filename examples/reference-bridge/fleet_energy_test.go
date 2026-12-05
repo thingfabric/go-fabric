@@ -11,6 +11,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/energy"
 	whmdef "thingfabric.dev/go-fabric/cluster/spec/waterheatermanagement"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // heaterStep is one expectation of a replayed certification sequence.
@@ -41,7 +42,7 @@ func trigger(code uint64) func(*testing.T, *demoWaterHeater) {
 	}
 }
 
-func invoke(cmd uint32, fields any) func(*testing.T, *demoWaterHeater) {
+func invoke(cmd datatype.CommandID, fields any) func(*testing.T, *demoWaterHeater) {
 	return func(t *testing.T, w *demoWaterHeater) {
 		t.Helper()
 		if _, err := w.whm.Underlying().MatterInvoke(context.Background(), cmd, fields); err != nil {

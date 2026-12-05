@@ -3,7 +3,11 @@
 
 package im
 
-import "context"
+import (
+	"context"
+
+	"thingfabric.dev/go-fabric/datatype"
+)
 
 // AttributeValue carries the result of a Read or the input of a Write.
 // The bridge speaks cluster-native Go types ([bool], [uint8], [int16],
@@ -32,7 +36,7 @@ type DataVersionReader interface {
 	// CurrentDataVersion returns the current DataVersion for the cluster at
 	// (endpoint, clusterID). Returns (0, false) when it has no version
 	// for the cluster; 0 with true is an ordinary version.
-	CurrentDataVersion(ctx context.Context, endpoint uint16, clusterID uint32) (uint32, bool)
+	CurrentDataVersion(ctx context.Context, endpoint datatype.EndpointNumber, clusterID datatype.ClusterID) (datatype.DataVersion, bool)
 }
 
 // ACLChecker is the interface a [Dispatcher] implementation provides to
@@ -78,7 +82,7 @@ type ACLChecker interface {
 	//
 	// requiredPrivilege is the minimum Matter privilege level required:
 	//   1=View, 3=Operate, 4=Manage, 5=Administer.
-	CheckACL(ctx context.Context, fabricIndex uint8, subjectNodeID uint64, subjectCATs []uint32, endpoint uint16, clusterID uint32, requiredPrivilege uint8) StatusCode
+	CheckACL(ctx context.Context, fabricIndex datatype.FabricIndex, subjectNodeID datatype.NodeID, subjectCATs []uint32, endpoint datatype.EndpointNumber, clusterID datatype.ClusterID, requiredPrivilege uint8) StatusCode
 }
 
 // AttributeReadPrivilegeProvider is an optional interface a [Dispatcher]
@@ -97,7 +101,7 @@ type AttributeReadPrivilegeProvider interface {
 	// required to read attrID on (endpoint, clusterID). Return 1
 	// (View) for the common case; return 5 (Administer) for
 	// fabric-security-sensitive attributes like ACL/Extension.
-	MinReadPrivilege(endpoint uint16, clusterID, attrID uint32) uint8
+	MinReadPrivilege(endpoint datatype.EndpointNumber, clusterID datatype.ClusterID, attrID datatype.AttributeID) uint8
 }
 
 // AttributeWritePrivilegeProvider is an optional interface a [Dispatcher]
@@ -114,7 +118,7 @@ type AttributeWritePrivilegeProvider interface {
 	// required to write attrID on (endpoint, clusterID). Return 3
 	// (Operate) for the common case; return 4 (Manage) / 5 (Administer)
 	// for elevated attributes.
-	MinWritePrivilege(endpoint uint16, clusterID, attrID uint32) uint8
+	MinWritePrivilege(endpoint datatype.EndpointNumber, clusterID datatype.ClusterID, attrID datatype.AttributeID) uint8
 }
 
 // WriteAuthorizer decides whether the requesting subject may write the
@@ -127,7 +131,7 @@ type AttributeWritePrivilegeProvider interface {
 // resolves. Authorizing the un-expanded request instead would check a
 // zero-value endpoint and then apply the value to every endpoint the
 // wildcard reaches.
-type WriteAuthorizer func(endpoint uint16, clusterID, attrID uint32) StatusCode
+type WriteAuthorizer func(endpoint datatype.EndpointNumber, clusterID datatype.ClusterID, attrID datatype.AttributeID) StatusCode
 
 // AuthorizingWriter is an optional interface a [Dispatcher] may implement
 // so [HandleWriteRequest] can gate every location a wildcard-endpoint
@@ -163,7 +167,7 @@ type CommandInvokePrivilegeProvider interface {
 	// required to invoke cmdID on (endpoint, clusterID). Return 3
 	// (Operate) for the common case; return 4 (Manage) / 5 (Administer)
 	// for elevated commands.
-	MinInvokePrivilege(endpoint uint16, clusterID, cmdID uint32) uint8
+	MinInvokePrivilege(endpoint datatype.EndpointNumber, clusterID datatype.ClusterID, cmdID datatype.CommandID) uint8
 }
 
 // TimedCommandProvider is the optional [Dispatcher] capability
@@ -176,7 +180,7 @@ type CommandInvokePrivilegeProvider interface {
 // packages/protocol/src/action/server/CommandInvokeResponse.ts:292-295,
 // which reads `limits.timed` from the command's model.
 type TimedCommandProvider interface {
-	IsTimedCommand(endpoint uint16, clusterID, cmdID uint32) bool
+	IsTimedCommand(endpoint datatype.EndpointNumber, clusterID datatype.ClusterID, cmdID datatype.CommandID) bool
 }
 
 // CommandPathChecker is the optional [Dispatcher] capability
@@ -244,7 +248,7 @@ type ReadResult struct {
 	// (packages/node/src/behavior/state/managed/Datasource.ts:597,
 	// :695-697). endpoint.TopologyDispatcher reports one for every
 	// cluster instance.
-	DataVersion uint32
+	DataVersion datatype.DataVersion
 	// HasDataVersion reports that DataVersion is the cluster's version.
 	// Without it the result has no version: it is never left out for a
 	// DataVersionFilter, and its AttributeDataIB carries 0.
@@ -290,7 +294,7 @@ type WriteResult struct {
 // at db021da0, a name noted only when its value differs; :1319, the list
 // handed on), carried in the result instead of an observer.
 type WriteCommit struct {
-	Changed []uint32
+	Changed []datatype.AttributeID
 }
 
 // InvokeResult is the outcome of a single command dispatch.

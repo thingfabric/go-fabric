@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"reflect"
 
+	"thingfabric.dev/go-fabric/internal/idvalue"
+
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
@@ -176,7 +178,7 @@ func encodeScalarSlice(enc *tlv.Encoder, tag tlv.Tag, rv reflect.Value) bool {
 }
 
 func putScalar(enc *tlv.Encoder, tag tlv.Tag, v any) bool {
-	switch x := v.(type) {
+	switch x := idvalue.Plain(v).(type) {
 	case bool:
 		enc.PutBool(tag, x)
 	case uint8:

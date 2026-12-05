@@ -10,6 +10,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/media"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/cluster/specserver"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // TestConstructorsRefuseAnUndefinedSelection: every media server whose
@@ -19,7 +20,8 @@ import (
 func TestConstructorsRefuseAnUndefinedSelection(t *testing.T) {
 	t.Parallel()
 	const bit = 1 << 30
-	unknown := []uint32{0xFFF0}
+	unknown := []datatype.EventID{0xFFF0}
+	unknownAttrs := []datatype.AttributeID{0xFFF0}
 	for name, c := range map[string]struct {
 		build func() error
 		want  error
@@ -29,7 +31,7 @@ func TestConstructorsRefuseAnUndefinedSelection(t *testing.T) {
 			return err
 		}, specserver.ErrUnknownElement},
 		"AppBasic": {func() error {
-			_, err := media.NewAppBasic(media.AppBasicConfig{Attributes: unknown})
+			_, err := media.NewAppBasic(media.AppBasicConfig{Attributes: unknownAttrs})
 			return err
 		}, specserver.ErrUnknownElement},
 		"AppLauncher": {func() error {
@@ -65,11 +67,11 @@ func TestConstructorsRefuseAnUndefinedSelection(t *testing.T) {
 			return err
 		}, spec.ErrUnknownFeature},
 		"Targets": {func() error {
-			_, err := media.NewTargets(media.TargetsConfig{Port: targets{}, Attributes: unknown})
+			_, err := media.NewTargets(media.TargetsConfig{Port: targets{}, Attributes: unknownAttrs})
 			return err
 		}, specserver.ErrUnknownElement},
 		"WakeOnLan": {func() error {
-			_, err := media.NewWakeOnLan(media.WakeOnLanConfig{Attributes: unknown})
+			_, err := media.NewWakeOnLan(media.WakeOnLanConfig{Attributes: unknownAttrs})
 			return err
 		}, specserver.ErrUnknownElement},
 	} {

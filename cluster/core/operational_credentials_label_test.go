@@ -35,7 +35,7 @@ func addNOCLabel(t *testing.T, cfg core.OpcredsConfig) string {
 	pendingPub := issueCSRPendingPubKey(ctx, t, oc, false)
 	nocRaw := buildCoreSignedCertForPubKey(t, pendingPub, false, rootPriv, testDefaultFabricID, testDefaultNodeID)
 	resp, err := oc.MatterInvoke(ctx, 0x06, core.AddNOCRequest{
-		NOCValue: nocRaw, IPKValue: make([]byte, 16), CaseAdminSubject: testDefaultNodeID, AdminVendorID: 0xFFF1,
+		NOCValue: nocRaw, IPKValue: make([]byte, 16), CaseAdminSubject: uint64(testDefaultNodeID), AdminVendorID: 0xFFF1,
 	})
 	if err != nil {
 		t.Fatalf("AddNOC: %v", err)

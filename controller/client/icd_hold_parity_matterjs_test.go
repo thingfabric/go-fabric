@@ -24,6 +24,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/cluster/spec/descriptor"
 	"thingfabric.dev/go-fabric/controller/client"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/icd"
 )
 
@@ -34,46 +35,46 @@ func TestIcdMultiAdminErrorParity(t *testing.T) {
 		t.Parallel()
 		t.Run("passes with a single fabric", func(t *testing.T) {
 			t.Parallel()
-			if err := client.AssertSingleAdmin([]uint16{0xfff1}, trusted, false); err != nil {
+			if err := client.AssertSingleAdmin([]datatype.VendorID{0xfff1}, trusted, false); err != nil {
 				t.Fatal(err)
 			}
 		})
 		t.Run("throws IcdMultiAdminError with two admin fabrics from different vendors", func(t *testing.T) {
 			t.Parallel()
 			var e *client.ICDMultiAdminError
-			if err := client.AssertSingleAdmin([]uint16{0xfff1, 0xfff2}, trusted, false); !errors.As(err, &e) {
+			if err := client.AssertSingleAdmin([]datatype.VendorID{0xfff1, 0xfff2}, trusted, false); !errors.As(err, &e) {
 				t.Fatal(err)
 			}
 		})
 		t.Run("the thrown error is also an ImplementationError", func(t *testing.T) {
 			t.Parallel()
-			if err := client.AssertSingleAdmin([]uint16{0xfff1, 0xfff2}, trusted, false); !errors.Is(err, client.ErrICDOperation) {
+			if err := client.AssertSingleAdmin([]datatype.VendorID{0xfff1, 0xfff2}, trusted, false); !errors.Is(err, client.ErrICDOperation) {
 				t.Fatal(err)
 			}
 		})
 		t.Run("exposes the offending vendor ids on the error", func(t *testing.T) {
 			t.Parallel()
 			var e *client.ICDMultiAdminError
-			if err := client.AssertSingleAdmin([]uint16{0xfff1, 0xfff2}, trusted, false); !errors.As(err, &e) || !slices.Equal(e.AdminVendorIDs, []uint16{0xfff1, 0xfff2}) {
+			if err := client.AssertSingleAdmin([]datatype.VendorID{0xfff1, 0xfff2}, trusted, false); !errors.As(err, &e) || !slices.Equal(e.AdminVendorIDs, []datatype.VendorID{0xfff1, 0xfff2}) {
 				t.Fatal(err)
 			}
 		})
 		t.Run("deduplicates vendor ids on the error", func(t *testing.T) {
 			t.Parallel()
 			var e *client.ICDMultiAdminError
-			if err := client.AssertSingleAdmin([]uint16{0xfff1, 0xfff1}, trusted, false); !errors.As(err, &e) || !slices.Equal(e.AdminVendorIDs, []uint16{0xfff1}) {
+			if err := client.AssertSingleAdmin([]datatype.VendorID{0xfff1, 0xfff1}, trusted, false); !errors.As(err, &e) || !slices.Equal(e.AdminVendorIDs, []datatype.VendorID{0xfff1}) {
 				t.Fatal(err)
 			}
 		})
 		t.Run("ignores a trusted ecosystem vendor", func(t *testing.T) {
 			t.Parallel()
-			if err := client.AssertSingleAdmin([]uint16{0xfff1, 0x1384}, trusted, false); err != nil {
+			if err := client.AssertSingleAdmin([]datatype.VendorID{0xfff1, 0x1384}, trusted, false); err != nil {
 				t.Fatal(err)
 			}
 		})
 		t.Run("allowMultiAdmin overrides the throw", func(t *testing.T) {
 			t.Parallel()
-			if err := client.AssertSingleAdmin([]uint16{0xfff1, 0xfff2}, trusted, true); err != nil {
+			if err := client.AssertSingleAdmin([]datatype.VendorID{0xfff1, 0xfff2}, trusted, true); err != nil {
 				t.Fatal(err)
 			}
 		})

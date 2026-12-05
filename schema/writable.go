@@ -3,6 +3,8 @@
 
 package schema
 
+import "thingfabric.dev/go-fabric/datatype"
+
 // The read-only-attribute write gate. matter.js gives every attribute its
 // limits from the model's effective access and quality
 // (packages/protocol/src/action/server/AccessControl.ts:523 at db91886c):
@@ -47,8 +49,8 @@ package schema
 // (event-list.element.ts:12) and is therefore not writable either
 // (Access.ts:44-46, `!!this.rw`).
 const (
-	globalAttributeFirst uint32 = 0xFFF8
-	globalAttributeLast  uint32 = 0xFFFD
+	globalAttributeFirst datatype.AttributeID = 0xFFF8
+	globalAttributeLast  datatype.AttributeID = 0xFFFD
 )
 
 // AttributeWritable reports the matter.js writability verdict for a cluster
@@ -66,7 +68,7 @@ const (
 // (packages/protocol/src/action/server/AccessControl.ts:523 at db021da0) as
 // AttributeWriteResponse.ts:231 (concrete write) and :331 (wildcard write)
 // consume it.
-func AttributeWritable(clusterID, attrID uint32) (writable, known bool) {
+func AttributeWritable(clusterID datatype.ClusterID, attrID datatype.AttributeID) (writable, known bool) {
 	if attrID >= globalAttributeFirst && attrID <= globalAttributeLast {
 		return false, true
 	}
@@ -82,7 +84,7 @@ func AttributeWritable(clusterID, attrID uint32) (writable, known bool) {
 // AccessControl(attribute).limits.writeLevel (matter.js
 // packages/protocol/src/action/server/AttributeWriteResponse.ts authorizes
 // the write with it).
-func AttributeWritePrivilege(clusterID, attrID uint32) uint8 {
+func AttributeWritePrivilege(clusterID datatype.ClusterID, attrID datatype.AttributeID) uint8 {
 	if p, ok := attributeWritePrivileges[clusterID][attrID]; ok {
 		return p
 	}
@@ -95,7 +97,7 @@ func AttributeWritePrivilege(clusterID, attrID uint32) uint8 {
 // AccessControl(attribute).limits.readLevel, which matter.js authorizes
 // every read against (packages/protocol/src/action/server/AttributeReadResponse.ts:272,
 // :410 at db021da0).
-func AttributeReadPrivilege(clusterID, attrID uint32) uint8 {
+func AttributeReadPrivilege(clusterID datatype.ClusterID, attrID datatype.AttributeID) uint8 {
 	if p, ok := attributeReadPrivileges[clusterID][attrID]; ok {
 		return p
 	}
@@ -108,7 +110,7 @@ func AttributeReadPrivilege(clusterID, attrID uint32) uint8 {
 // ProtocolService.addCluster, which leaves such attributes out of the
 // changed set, and ServerBehaviorBacking, which suppresses their change
 // broadcasts. Generated from parity/schema.json (changesOmittedAttributes).
-func AttributeChangesOmitted(clusterID, attrID uint32) bool {
+func AttributeChangesOmitted(clusterID datatype.ClusterID, attrID datatype.AttributeID) bool {
 	_, ok := changesOmittedAttributes[clusterID][attrID]
 	return ok
 }
@@ -119,6 +121,6 @@ func AttributeChangesOmitted(clusterID, attrID uint32) bool {
 // cluster's DataVersion filter (packages/node/src/node/client/ClientStructure.ts
 // hasChangesOmittedAttribute, :1674-1692 at 0ceb202d). The model knows every
 // snapshot cluster, so the answer does not depend on a generated definition.
-func ClusterHasChangesOmittedAttribute(clusterID uint32) bool {
+func ClusterHasChangesOmittedAttribute(clusterID datatype.ClusterID) bool {
 	return len(changesOmittedAttributes[clusterID]) > 0
 }

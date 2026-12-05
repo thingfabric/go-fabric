@@ -8,6 +8,7 @@ import (
 	"sync"
 	"sync/atomic"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/transport/mrp"
 )
 
@@ -84,7 +85,7 @@ const chunkWaitFabricThreshold = 512
 type chunkWaitClaims struct {
 	mu       sync.Mutex
 	n        map[uint16]int
-	byFabric map[uint8]int
+	byFabric map[datatype.FabricIndex]int
 	total    int
 	// fabrics counts the fabrics the node holds ([Bridge.SetFabricCounter]).
 	fabrics atomic.Pointer[func(context.Context) (int, error)]
@@ -95,7 +96,7 @@ type chunkWaitClaims struct {
 // the claims reach the threshold and the fabric already holds share
 // claims. Fabric 0 — no fabric — is held to no share. A true claim is
 // given back with [chunkWaitClaims.release].
-func (c *chunkWaitClaims) claim(sessionID uint16, fabric uint8, share int) bool {
+func (c *chunkWaitClaims) claim(sessionID uint16, fabric datatype.FabricIndex, share int) bool {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if c.n[sessionID] >= maxChunkWaitsPerSession {
@@ -105,7 +106,7 @@ func (c *chunkWaitClaims) claim(sessionID uint16, fabric uint8, share int) bool 
 		return false
 	}
 	if c.n == nil {
-		c.n, c.byFabric = map[uint16]int{}, map[uint8]int{}
+		c.n, c.byFabric = map[uint16]int{}, map[datatype.FabricIndex]int{}
 	}
 	c.n[sessionID]++
 	c.byFabric[fabric]++
@@ -114,7 +115,7 @@ func (c *chunkWaitClaims) claim(sessionID uint16, fabric uint8, share int) bool 
 }
 
 // release gives back a claim [chunkWaitClaims.claim] granted.
-func (c *chunkWaitClaims) release(sessionID uint16, fabric uint8) {
+func (c *chunkWaitClaims) release(sessionID uint16, fabric datatype.FabricIndex) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if c.n[sessionID] == 0 {
@@ -183,7 +184,7 @@ func (b *Bridge) claimChunkWait(ctx context.Context, sessionID uint16, needed bo
 	if !needed {
 		return func() {}, true
 	}
-	var fabric uint8
+	var fabric datatype.FabricIndex
 	b.mu.RLock()
 	sessions := b.sessions
 	b.mu.RUnlock()

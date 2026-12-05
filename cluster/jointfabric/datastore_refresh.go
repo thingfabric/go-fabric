@@ -10,10 +10,11 @@ import (
 	"slices"
 
 	dsdef "thingfabric.dev/go-fabric/cluster/spec/jointfabricdatastore"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // rootEndpoint is the node's root endpoint (kRootEndpointId).
-const rootEndpoint uint16 = 0
+const rootEndpoint datatype.EndpointNumber = 0
 
 // RefreshNode reconciles a node's lists with what the node holds, through
 // the [DatastoreSync]: the node goes Pending; its endpoints are fetched
@@ -36,7 +37,7 @@ const rootEndpoint uint16 = 0
 // ends it with ErrNoMemory before anything is pushed (R2-P6-bound-1113), as
 // does one that lists more than maxEndpointsPerNode endpoints, before its
 // endpoints are taken over (R2-C2-bound-1102).
-func (d *Datastore) RefreshNode(ctx context.Context, nodeID uint64) error {
+func (d *Datastore) RefreshNode(ctx context.Context, nodeID datatype.NodeID) error {
 	rctx, err := d.beginRefresh(ctx, nodeID)
 	if err != nil {
 		return err
@@ -50,7 +51,7 @@ func (d *Datastore) RefreshNode(ctx context.Context, nodeID uint64) error {
 // mRefreshingNodeId set on that path (:247-249), which refuses every
 // later refresh. The returned context carries the tables' generation the
 // refresh commits against.
-func (d *Datastore) beginRefresh(ctx context.Context, nodeID uint64) (context.Context, error) {
+func (d *Datastore) beginRefresh(ctx context.Context, nodeID datatype.NodeID) (context.Context, error) {
 	var gen uint64
 	err := d.update(ctx, func() error {
 		if d.sync == nil { // :243
@@ -81,7 +82,7 @@ func (d *Datastore) endRefresh() {
 }
 
 // runRefresh runs the refresh's states after Idle.
-func (d *Datastore) runRefresh(ctx context.Context, nodeID uint64) (err error) {
+func (d *Datastore) runRefresh(ctx context.Context, nodeID datatype.NodeID) (err error) {
 	defer d.endRefresh()
 	endpoints, err := d.sync.FetchEndpointList(ctx, nodeID) // :269-295
 	if err != nil {
@@ -90,7 +91,7 @@ func (d *Datastore) runRefresh(ctx context.Context, nodeID uint64) (err error) {
 	if len(endpoints) > maxEndpointsPerNode { // before anything changes, as the merges below (R2-C2-bound-1102)
 		return fmt.Errorf("%w: node %d lists %d endpoints", ErrNoMemory, nodeID, len(endpoints))
 	}
-	var refreshing []uint16
+	var refreshing []datatype.EndpointNumber
 	if err := d.commit(ctx, func() { refreshing = d.refreshEndpointsLocked(nodeID, endpoints) }); err != nil {
 		return err
 	}
@@ -163,8 +164,8 @@ func (d *Datastore) commitMerge(ctx context.Context, merge func() error) error {
 // refreshEndpointsLocked takes over the node's endpoints and returns the
 // ones to fetch groups and bindings of, the root endpoint added when the
 // node did not list it (:298-352).
-func (d *Datastore) refreshEndpointsLocked(nodeID uint64, endpoints []EndpointEntry) []uint16 {
-	ids := make([]uint16, 0, len(endpoints)+1)
+func (d *Datastore) refreshEndpointsLocked(nodeID datatype.NodeID, endpoints []EndpointEntry) []datatype.EndpointNumber {
+	ids := make([]datatype.EndpointNumber, 0, len(endpoints)+1)
 	for _, ep := range endpoints {
 		ids = append(ids, ep.EndpointId)
 		if !slices.ContainsFunc(d.t.Endpoints, func(e EndpointEntry) bool { return e.NodeId == nodeID && e.EndpointId == ep.EndpointId }) { // :300-314
@@ -188,12 +189,12 @@ func (d *Datastore) refreshEndpointsLocked(nodeID uint64, endpoints []EndpointEn
 // (:1684), is ErrNoMemory before anything changes; the table's total is
 // not bounded, as connectedhomeip's merge appends without one (:389)
 // (R2-P6-bound-1113, the module's per-list bound).
-func (d *Datastore) mergeGroupsLocked(nodeID uint64, ep uint16, groups []GroupEntry) error {
+func (d *Datastore) mergeGroupsLocked(nodeID datatype.NodeID, ep datatype.EndpointNumber, groups []GroupEntry) error {
 	if len(groups) > MaxGroups {
 		return fmt.Errorf("%w: node %d endpoint %d lists %d groups", ErrNoMemory, nodeID, ep, len(groups))
 	}
 	for _, g := range groups {
-		e := EndpointGroupIDEntry{NodeId: nodeID, EndpointId: ep, GroupId: uint16(g.GroupId)} //nolint:gosec // a group id (:387)
+		e := EndpointGroupIDEntry{NodeId: nodeID, EndpointId: ep, GroupId: datatype.GroupID(g.GroupId)} //nolint:gosec // a group id (:387)
 		if !slices.ContainsFunc(d.t.EndpointGroupIDs, func(x EndpointGroupIDEntry) bool { return sameEndpointGroup(x, e) }) {
 			e.StatusEntry.State = stateCommitted
 			d.t.EndpointGroupIDs = append(d.t.EndpointGroupIDs, e)
@@ -216,7 +217,7 @@ func (d *Datastore) mergeGroupsLocked(nodeID uint64, ep uint16, groups []GroupEn
 // pushed, and the removal of its DeletePending ones as a zero entry,
 // erasing each pushed; a CommitFailed one stays (:428-511). A push that
 // fails is left for the next refresh; a refused save is the error.
-func (d *Datastore) syncGroupsOfNode(ctx context.Context, nodeID uint64) error {
+func (d *Datastore) syncGroupsOfNode(ctx context.Context, nodeID datatype.NodeID) error {
 	d.mu.Lock()
 	var entries []EndpointGroupIDEntry
 	for _, e := range d.t.EndpointGroupIDs {
@@ -268,7 +269,7 @@ func isCommitError(err error) bool {
 // node; the table's total is not bounded, as connectedhomeip's merge
 // appends without one (:562) (R2-P6-bound-1113, the module's per-list
 // bound).
-func (d *Datastore) mergeBindingsLocked(nodeID uint64, ep uint16, bindings []EndpointBindingEntry) error {
+func (d *Datastore) mergeBindingsLocked(nodeID datatype.NodeID, ep datatype.EndpointNumber, bindings []EndpointBindingEntry) error {
 	if len(bindings) > MaxGroups {
 		return fmt.Errorf("%w: node %d endpoint %d lists %d bindings", ErrNoMemory, nodeID, ep, len(bindings))
 	}
@@ -309,7 +310,7 @@ func permanent(code dsdef.Status) bool {
 // erased); once pushed, each Pending or CommitFailed entry takes the
 // state the port left in the list, and the node's DeletePending bindings
 // are erased. A push that fails ends the refresh (:602-684).
-func (d *Datastore) syncBindingsOfNode(ctx context.Context, nodeID uint64) error {
+func (d *Datastore) syncBindingsOfNode(ctx context.Context, nodeID datatype.NodeID) error {
 	// The node's binding lock, from before the list is taken until it is
 	// written: a binding push in flight writes first, or after this write
 	// with the list this write left (review II, R2-P1-clu-05).
@@ -371,7 +372,7 @@ func (d *Datastore) syncBindingsOfNode(ctx context.Context, nodeID uint64) error
 // left for the next refresh; a refused save is the error.
 func (d *Datastore) syncKeySets(ctx context.Context) error {
 	type removal struct {
-		node uint64
+		node datatype.NodeID
 		id   uint16
 	}
 	var removals []removal
@@ -391,7 +392,7 @@ func (d *Datastore) syncKeySets(ctx context.Context) error {
 		}
 	}
 	type keyPush struct {
-		node uint64
+		node datatype.NodeID
 		ks   GroupKeySet
 	}
 	var pushes []keyPush
@@ -427,7 +428,7 @@ func (d *Datastore) syncKeySets(ctx context.Context) error {
 // the node; the table's total is not bounded, as connectedhomeip's merge
 // appends without one (:959) (R2-P6-bound-1113, the module's per-list
 // bound).
-func (d *Datastore) mergeACLsLocked(nodeID uint64, acls []ACLEntry) error {
+func (d *Datastore) mergeACLsLocked(nodeID datatype.NodeID, acls []ACLEntry) error {
 	if len(acls) > MaxACLs {
 		return fmt.Errorf("%w: node %d lists %d ACL entries", ErrNoMemory, nodeID, len(acls))
 	}
@@ -459,7 +460,7 @@ func (d *Datastore) mergeACLsLocked(nodeID uint64, acls []ACLEntry) error {
 // erased); once pushed, each Pending or CommitFailed entry in the list is
 // Committed, the DeletePending ones are erased and the node is Committed.
 // A push that fails ends the refresh (:1002-1126).
-func (d *Datastore) syncACLsOfNode(ctx context.Context, nodeID uint64) error {
+func (d *Datastore) syncACLsOfNode(ctx context.Context, nodeID datatype.NodeID) error {
 	var list []ACLEntry
 	if err := d.commit(ctx, func() {
 		d.t.ACLs = slices.DeleteFunc(d.t.ACLs, func(e aclEntry) bool {

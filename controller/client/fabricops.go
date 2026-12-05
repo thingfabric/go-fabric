@@ -16,6 +16,7 @@ import (
 	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/client/peer"
 	"thingfabric.dev/go-fabric/controller/commissioner"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/commissionbound"
 )
 
@@ -395,8 +396,8 @@ func (r *Registry) UpdateOperationalCertificate(ctx context.Context, n *Node, o 
 // with a warning when another one was stored; a save failure is logged by
 // the record's save. Mirrors matter.js CommissioningClient
 // .#storeReportedFabricIndex (CommissioningClient.ts:557-571 at b25ed960).
-func (r *Registry) storeReportedFabricIndex(n *Node, fabricIndex uint8) {
-	var known uint8
+func (r *Registry) storeReportedFabricIndex(n *Node, fabricIndex datatype.FabricIndex) {
+	var known datatype.FabricIndex
 	n.updateRecord(func(rec *Record) {
 		known = rec.FabricIndexOnPeer
 		rec.FabricIndexOnPeer = fabricIndex
@@ -410,7 +411,7 @@ func (r *Registry) storeReportedFabricIndex(n *Node, fabricIndex uint8) {
 // leaveLatch is the decommission's watch for the peer's leave event
 // (CommissioningClient.ts:426-437 at b25ed960).
 type leaveLatch struct {
-	fabricIndex uint8
+	fabricIndex datatype.FabricIndex
 	seen        atomic.Bool
 }
 
@@ -420,7 +421,7 @@ type leaveLatch struct {
 // report's awaited emit, so a Leave of the priming report finds the
 // subscription inactive; live — whether it was active when the report
 // arrived — gives the Go listener the same answer (onLeave).
-func (r *Registry) noteLeave(n *Node, fabricIndex uint8, live bool) {
+func (r *Registry) noteLeave(n *Node, fabricIndex datatype.FabricIndex, live bool) {
 	r.mu.Lock()
 	l := r.leaves[n]
 	r.mu.Unlock()
@@ -482,7 +483,7 @@ func (r *Registry) decommission(ctx context.Context, n *Node) (PeerAddress, erro
 		r.mu.Unlock()
 	}()
 	r.log.Debug("matter.controller.client.registry.removing_fabric", slog.String("node", n.ID()), slog.String("peer", former), slog.Int("fabric_index", int(fabricIndex)))
-	invoke := func(fabricIndex uint8) (Result, error) {
+	invoke := func(fabricIndex datatype.FabricIndex) (Result, error) {
 		return n.Invoke(ctx, opCredsCommand(opCredsCmdRemoveFabric), removeFabricRequest(fabricIndex), InvokeOptions{})
 	}
 	r.mu.Lock()

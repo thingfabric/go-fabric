@@ -7,6 +7,7 @@ import (
 	"fmt"
 
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -72,9 +73,9 @@ func walkCommandFields(dec *tlv.Decoder, cmd string, fields map[uint64]fieldDeco
 }
 
 // uint16Field decodes a uint16 field into dst.
-func uint16Field(dst *uint16) fieldDecoder {
+func uint16Field[T ~uint16](dst *T) fieldDecoder {
 	return func(el tlv.Element) error {
-		*dst = uint16(el.Uint) //nolint:gosec // the definition held the width
+		*dst = T(el.Uint) //nolint:gosec // the definition held the width
 		return nil
 	}
 }
@@ -105,9 +106,9 @@ func octetsField(dst *[]byte) fieldDecoder {
 
 // endpointListField decodes a list<endpoint-no> field into dst (never nil
 // once set).
-func endpointListField(dec *tlv.Decoder, cmd string, dst *[]uint16) fieldDecoder {
+func endpointListField(dec *tlv.Decoder, cmd string, dst *[]datatype.EndpointNumber) fieldDecoder {
 	return func(el tlv.Element) error {
-		out := []uint16{}
+		out := []datatype.EndpointNumber{}
 		for {
 			item, err := dec.Next()
 			if err != nil {
@@ -117,7 +118,7 @@ func endpointListField(dec *tlv.Decoder, cmd string, dst *[]uint16) fieldDecoder
 				*dst = out
 				return nil
 			}
-			out = append(out, uint16(item.Uint)) //nolint:gosec // the definition held the width
+			out = append(out, datatype.EndpointNumber(item.Uint)) //nolint:gosec // the definition held the width
 		}
 	}
 }

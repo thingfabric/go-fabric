@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/parity"
 	"thingfabric.dev/go-fabric/schema"
 )
@@ -18,9 +19,10 @@ import (
 func TestCommandLargeMessage(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
-		name             string
-		cluster, command uint32
-		want             bool
+		name    string
+		cluster datatype.ClusterID
+		command datatype.CommandID
+		want    bool
 	}{
 		{"CameraAvStreamManagement/CaptureSnapshot", 0x0551, 0x0C, true},
 		{"CommodityPrice/GetDetailedForecastRequest", 0x0095, 0x02, true},
@@ -90,7 +92,7 @@ func TestCommandLargeMessageMatchesSnapshot(t *testing.T) {
 		total += len(want)
 		for id := range uint32(0x100) {
 			name, wantL := want[id]
-			if got := schema.CommandLargeMessage(c.ID, id); got != wantL {
+			if got := schema.CommandLargeMessage(datatype.ClusterID(c.ID), datatype.CommandID(id)); got != wantL {
 				t.Errorf("%s (0x%04X) command 0x%02X %s: CommandLargeMessage = %v, snapshot largeMessage = %v", c.Name, c.ID, id, name, got, wantL)
 			}
 		}

@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/pump"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // TestReadServesOnlyAdmittedModes (R2-C2-wire-1553): an OperationMode,
@@ -30,7 +31,7 @@ func TestReadServesOnlyAdmittedModes(t *testing.T) {
 		d.st.ControlMode, d.st.EffectiveControlMode = ctl, ctl
 		d.mu.Unlock()
 	}
-	attrs := []uint32{pump.AttrOperationMode, pump.AttrEffectiveOperationMode, pump.AttrControlMode, pump.AttrEffectiveControlMode}
+	attrs := []datatype.AttributeID{pump.AttrOperationMode, pump.AttrEffectiveOperationMode, pump.AttrControlMode, pump.AttrEffectiveControlMode}
 	check := func(when string, op, ctl uint8) {
 		t.Helper()
 		for _, id := range attrs {

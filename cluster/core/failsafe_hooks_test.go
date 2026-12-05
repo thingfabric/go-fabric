@@ -9,6 +9,7 @@ import (
 	"testing/synctest"
 
 	"thingfabric.dev/go-fabric/cluster/core"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // rollbackInFlight expires gc's fail-safe through a session closer that
@@ -91,7 +92,7 @@ func TestFailSafeExpiryNamesTheArmingAndTheAddedFabric(t *testing.T) {
 	var got []core.FailSafeExpiry
 	var old []uint8
 	gc.SetOnFailSafeExpiry(func(_ context.Context, e core.FailSafeExpiry) { got = append(got, e) })
-	gc.SetOnFailSafeExpiredForTest(func(_ context.Context, f uint8) { old = append(old, f) })
+	gc.SetOnFailSafeExpiredForTest(func(_ context.Context, f datatype.FabricIndex) { old = append(old, uint8(f)) })
 	if err := gc.ArmOnPaseSession(t.Context(), 9); err != nil {
 		t.Fatal(err)
 	}

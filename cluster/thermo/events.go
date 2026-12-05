@@ -17,6 +17,7 @@ import (
 	tdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -60,11 +61,11 @@ const ThermostatFeatureTEVT = uint32(tdef.FeatureEvents)
 // provisional ("P, TEVT…", thermostat-cluster.element.ts:287-333 at
 // db91886c), which the definition reads as optional, so the server names
 // them: every event whose feature condition the selection meets.
-func servedEvents(features uint32) []uint32 {
+func servedEvents(features uint32) []datatype.EventID {
 	if features&ThermostatFeatureTEVT == 0 {
 		return nil
 	}
-	out := []uint32{tdef.EventSystemModeChange}
+	out := []datatype.EventID{tdef.EventSystemModeChange}
 	if features&ThermostatFeatureLTNE == 0 {
 		out = append(out, tdef.EventLocalTemperatureChange)
 	}
@@ -153,7 +154,7 @@ func occupancyBitmap(occupied bool) tdef.OccupancyBitmap {
 // setpoint reactions).
 // The caller holds s.mu; [ThermostatServer.flushSetpointEvents] emits the
 // queue once it let go.
-func (s *ThermostatServer) queueSetpointEventLocked(attrID uint32, was, is int16) {
+func (s *ThermostatServer) queueSetpointEventLocked(attrID datatype.AttributeID, was, is int16) {
 	if s.features&ThermostatFeatureTEVT == 0 {
 		return
 	}
@@ -245,13 +246,13 @@ func (s *ThermostatServer) emitActiveScheduleChange(ctx context.Context, previou
 // startupEvent is an event the construction produced, emitted at the first
 // [ThermostatServer.SetEndpoint].
 type startupEvent struct {
-	id   uint32
+	id   datatype.EventID
 	data any
 }
 
 // queueStartupEventLocked queues an event of the start; the caller owns s
 // (the constructor) or holds s.mu.
-func (s *ThermostatServer) queueStartupEventLocked(id uint32, data any) {
+func (s *ThermostatServer) queueStartupEventLocked(id datatype.EventID, data any) {
 	if s.features&ThermostatFeatureTEVT == 0 {
 		return
 	}
@@ -260,8 +261,8 @@ func (s *ThermostatServer) queueStartupEventLocked(id uint32, data any) {
 
 // emit emits one event on the invoking command's endpoint, else on the
 // endpoint the bridge stamped ([ThermostatServer.SetEndpoint]).
-func (s *ThermostatServer) emit(ctx context.Context, eventID uint32, data any) {
-	ep := uint16(s.endpoint.Load()) //nolint:gosec // SetEndpoint stores a uint16
+func (s *ThermostatServer) emit(ctx context.Context, eventID datatype.EventID, data any) {
+	ep := datatype.EndpointNumber(s.endpoint.Load()) //nolint:gosec // SetEndpoint stores a uint16
 	if path, ok := im.CommandPathFromContext(ctx); ok {
 		ep = path.Endpoint
 	}
@@ -281,7 +282,7 @@ func (s *ThermostatServer) emit(ctx context.Context, eventID uint32, data any) {
 // construction produced are emitted on the endpoint now, and a later change
 // of LocalTemperature is measured against the value it has then (the
 // configured one; localTempEvent).
-func (s *ThermostatServer) SetEndpoint(endpoint uint16) {
+func (s *ThermostatServer) SetEndpoint(endpoint datatype.EndpointNumber) {
 	s.endpoint.Store(uint32(endpoint))
 	s.events.SetEndpoint(endpoint) // EmitEvent, the typed Record<Event>
 	s.mu.Lock()

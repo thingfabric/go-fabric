@@ -13,6 +13,8 @@ import (
 	"slices"
 	"sync"
 	"testing"
+
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 const (
@@ -63,7 +65,7 @@ func supersessionOpen(t *testing.T, m *Manager, next *uint16, o supersessionOpts
 	if peer == 0 {
 		peer = establishingPeer
 	}
-	e, err := m.openFromSigma(id, nil, sessionManagerFabric, sessionManagerLocal, peer, id, o.cats, closeParityKeys(byte(id)), o.initiator, o.establishing)
+	e, err := m.openFromSigma(id, nil, sessionManagerFabric, datatype.NodeID(sessionManagerLocal), datatype.NodeID(peer), id, o.cats, closeParityKeys(byte(id)), o.initiator, o.establishing)
 	if err != nil {
 		t.Fatalf("open session %#x: %v", id, err)
 	}
@@ -136,11 +138,11 @@ func TestSessionManagerSupersession(t *testing.T) {
 		// index and node id (SessionManager.ts:1242-1244 at db91886c); the
 		// test above varies only the node id.
 		m, log, _ := setup(t)
-		older, err := m.openFromSigma(0x0100, nil, sessionManagerFabric, sessionManagerLocal, establishingPeer, 1, nil, closeParityKeys(1), false, false)
+		older, err := m.openFromSigma(0x0100, nil, sessionManagerFabric, datatype.NodeID(sessionManagerLocal), datatype.NodeID(establishingPeer), 1, nil, closeParityKeys(1), false, false)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, err := m.openFromSigma(0x0101, nil, sessionManagerFabric+1, sessionManagerLocal, establishingPeer, 2, nil, closeParityKeys(2), false, false); err != nil {
+		if _, err := m.openFromSigma(0x0101, nil, sessionManagerFabric+1, datatype.NodeID(sessionManagerLocal), datatype.NodeID(establishingPeer), 2, nil, closeParityKeys(2), false, false); err != nil {
 			t.Fatal(err)
 		}
 		expectSupersededBy(t, log.of(older))
@@ -152,12 +154,12 @@ func TestSessionManagerSupersession(t *testing.T) {
 		// PASE session nor a newer CASE session with the PASE session's
 		// peer node id supersedes it.
 		m, log, next := setup(t)
-		older, err := m.OpenFromPase(sessionManagerLocal, establishingPeer, 1, []byte("shared-secret-1"))
+		older, err := m.OpenFromPase(datatype.NodeID(sessionManagerLocal), datatype.NodeID(establishingPeer), 1, []byte("shared-secret-1"))
 		if err != nil {
 			t.Fatal(err)
 		}
 		m.AdoptFabricIndex(older.SessionID, sessionManagerFabric)
-		if _, err := m.OpenFromPase(sessionManagerLocal, establishingPeer, 2, []byte("shared-secret-2")); err != nil {
+		if _, err := m.OpenFromPase(datatype.NodeID(sessionManagerLocal), datatype.NodeID(establishingPeer), 2, []byte("shared-secret-2")); err != nil {
 			t.Fatal(err)
 		}
 		supersessionOpen(t, m, next, supersessionOpts{})

@@ -20,6 +20,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	chimedef "thingfabric.dev/go-fabric/cluster/spec/chime"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -78,7 +79,7 @@ func statusOf(err error) im.StatusCode {
 	return im.StatusFailure
 }
 
-func readChime[T any](t *testing.T, c *camera.Chime, attrID uint32) T {
+func readChime[T any](t *testing.T, c *camera.Chime, attrID datatype.AttributeID) T {
 	t.Helper()
 	v, ok := c.MatterRead(attrID)
 	if !ok {
@@ -106,7 +107,7 @@ func countChanges(c *camera.Chime) *int {
 func TestChipChime(t *testing.T) { //nolint:gocognit,funlen // one subtest per chip TEST_F
 	t.Run("TestAttributesList", func(t *testing.T) { // :99-104
 		c := newChime(t, newMockChime())
-		for _, id := range []uint32{chimedef.AttrInstalledChimeSounds, chimedef.AttrSelectedChime, chimedef.AttrEnabled} {
+		for _, id := range []datatype.AttributeID{chimedef.AttrInstalledChimeSounds, chimedef.AttrSelectedChime, chimedef.AttrEnabled} {
 			if !slices.Contains(c.MatterAttributes(), id) {
 				t.Errorf("attribute 0x%04X not listed", id)
 			}
@@ -114,7 +115,7 @@ func TestChipChime(t *testing.T) { //nolint:gocognit,funlen // one subtest per c
 	})
 	t.Run("TestAcceptedCommands", func(t *testing.T) { // :106-112
 		c := newChime(t, newMockChime())
-		if got := c.MatterAcceptedCommands(); !slices.Equal(got, []uint32{chimedef.CmdPlayChimeSound}) {
+		if got := c.MatterAcceptedCommands(); !slices.Equal(got, []datatype.CommandID{chimedef.CmdPlayChimeSound}) {
 			t.Fatalf("accepted %v", got)
 		}
 	})
@@ -135,7 +136,7 @@ func TestChipChime(t *testing.T) { //nolint:gocognit,funlen // one subtest per c
 		n := countChanges(c)
 		ctx := context.Background()
 		steps := []struct {
-			attr  uint32
+			attr  datatype.AttributeID
 			value any
 			want  int
 		}{
@@ -290,13 +291,13 @@ func TestChimePlayRules(t *testing.T) {
 }
 
 type chimeEvent struct {
-	endpoint uint16
+	endpoint datatype.EndpointNumber
 	data     any
 }
 
 type chimeEvents struct{ events []chimeEvent }
 
-func (e *chimeEvents) MatterEmitEvent(endpoint uint16, _, id uint32, data any, _ contract.EventPriority) {
+func (e *chimeEvents) MatterEmitEvent(endpoint datatype.EndpointNumber, _ datatype.ClusterID, id datatype.EventID, data any, _ contract.EventPriority) {
 	if id == chimedef.EventChimeStartedPlaying {
 		e.events = append(e.events, chimeEvent{endpoint, data})
 	}

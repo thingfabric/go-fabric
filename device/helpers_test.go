@@ -10,6 +10,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/endpoint/endpointtest"
 	"thingfabric.dev/go-fabric/groups"
@@ -26,35 +27,39 @@ func testOptions(name string) Options {
 // them.
 type nopGroupStore struct{}
 
-func (nopGroupStore) GetFabric(context.Context, uint8) (store.FabricRecord, error) {
+func (nopGroupStore) GetFabric(context.Context, datatype.FabricIndex) (store.FabricRecord, error) {
 	return store.FabricRecord{FabricIndex: 1}, nil
 }
 
 func (nopGroupStore) ListFabrics(context.Context) ([]store.FabricRecord, error) { return nil, nil }
 
-func (nopGroupStore) ListGroupKeySets(context.Context, uint8) ([]store.GroupKeySet, error) {
+func (nopGroupStore) ListGroupKeySets(context.Context, datatype.FabricIndex) ([]store.GroupKeySet, error) {
 	return nil, nil
 }
 
-func (nopGroupStore) ListGroupKeyMappings(context.Context, uint8) ([]store.GroupKeyMapping, error) {
+func (nopGroupStore) ListGroupKeyMappings(context.Context, datatype.FabricIndex) ([]store.GroupKeyMapping, error) {
 	return nil, nil
 }
 
-func (nopGroupStore) ListGroupTable(context.Context, uint8) ([]store.GroupTableEntry, error) {
+func (nopGroupStore) ListGroupTable(context.Context, datatype.FabricIndex) ([]store.GroupTableEntry, error) {
 	return nil, nil
 }
 
 func (nopGroupStore) UpsertGroupTableEntry(context.Context, store.GroupTableEntry) error { return nil }
 
-func (nopGroupStore) RemoveGroupTableEntry(context.Context, uint8, uint16) error { return nil }
+func (nopGroupStore) RemoveGroupTableEntry(context.Context, datatype.FabricIndex, datatype.GroupID) error {
+	return nil
+}
 
-func (nopGroupStore) ListGroupcastGroups(context.Context, uint8) ([]store.GroupcastGroup, error) {
+func (nopGroupStore) ListGroupcastGroups(context.Context, datatype.FabricIndex) ([]store.GroupcastGroup, error) {
 	return nil, nil
 }
 
 func (nopGroupStore) UpsertGroupcastGroup(context.Context, store.GroupcastGroup) error { return nil }
 
-func (nopGroupStore) RemoveGroupcastGroup(context.Context, uint8, uint16) error { return nil }
+func (nopGroupStore) RemoveGroupcastGroup(context.Context, datatype.FabricIndex, datatype.GroupID) error {
+	return nil
+}
 
 // assemble runs devices through the endpoint assembler, as a host's
 // snapshot does, with the node's group state configured.
@@ -102,26 +107,26 @@ func violationsOf(topo *endpoint.Topology) []endpoint.DeviceTypeViolation {
 // There is no public form of these: a host declares the cluster.
 
 // withFeatures states the FeatureMap selection of a cluster.
-func withFeatures(clusterID, features uint32) Declaration {
+func withFeatures(clusterID datatype.ClusterID, features uint32) Declaration {
 	return clusterOption{decl: specserver.ClusterDeclaration{Cluster: clusterID, Features: features, HasFeatures: true}, mount: true}
 }
 
 // withInitial states initial attribute values of a cluster.
-func withInitial(clusterID uint32, values map[uint32]any) Declaration {
+func withInitial(clusterID datatype.ClusterID, values map[datatype.AttributeID]any) Declaration {
 	initial := maps.Clone(values)
 	if initial == nil {
-		initial = map[uint32]any{}
+		initial = map[datatype.AttributeID]any{}
 	}
 	return clusterOption{decl: specserver.ClusterDeclaration{Cluster: clusterID, Initial: initial}}
 }
 
 // withElements states optional elements of a cluster.
-func withElements(clusterID uint32, opts specserver.Selection) Declaration {
+func withElements(clusterID datatype.ClusterID, opts specserver.Selection) Declaration {
 	return clusterOption{decl: specserver.ClusterDeclaration{Cluster: clusterID, Elements: opts}, mount: true}
 }
 
 // withOptional mounts an optional cluster with its default server.
-func withOptional(clusterID uint32) Declaration {
+func withOptional(clusterID datatype.ClusterID) Declaration {
 	return clusterOption{decl: specserver.ClusterDeclaration{Cluster: clusterID}, mount: true}
 }
 

@@ -27,6 +27,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	zmdef "thingfabric.dev/go-fabric/cluster/spec/zonemanagement"
 	"thingfabric.dev/go-fabric/cluster/specserver"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/node"
@@ -158,7 +159,7 @@ func TestParityMatterJS_ZoneManagementServerTest(t *testing.T) { //nolint:gocogn
 		// The application's write of Zones: here the host has none — Zones
 		// is the server's (ErrNotHeld), so no write can repeat an ID.
 		z, _ := createEndpoint(t, func(c *camera.ZonesConfig) { c.Zones = []camera.Zone{mjMfgZone} })
-		err := z.SetAttributes(map[uint32]any{zmdef.AttrZones: spec.List[camera.Zone]{mjMfgZone, userZone(1, mjPrivacy)}})
+		err := z.SetAttributes(map[datatype.AttributeID]any{zmdef.AttrZones: spec.List[camera.Zone]{mjMfgZone, userZone(1, mjPrivacy)}})
 		if !errors.Is(err, specserver.ErrNotHeld) {
 			t.Fatalf("SetAttributes(Zones): %v", err)
 		}
@@ -576,7 +577,7 @@ func TestParityMatterJS_ZoneManagementServerTestInteraction(t *testing.T) {
 	if !ok {
 		t.Fatal("no zones endpoint")
 	}
-	invoke := func(t *testing.T, cmd uint32, fields spec.Encodable) fabrictest.Result {
+	invoke := func(t *testing.T, cmd datatype.CommandID, fields spec.Encodable) fabrictest.Result {
 		t.Helper()
 		res, err := fabrictest.Invoke(wireCtx(t), pair, im.ConcreteCommandPath{Endpoint: ep, Cluster: zmdef.ClusterID, Command: cmd, HasEndpoint: true}, fields)
 		if err != nil && res.Status == im.StatusSuccess { // a refusal comes back as its status and an error

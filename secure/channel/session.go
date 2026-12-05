@@ -10,6 +10,7 @@ import (
 	"sync"
 	"sync/atomic"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/secure/aesccm"
 	"thingfabric.dev/go-fabric/transport/message"
 	"thingfabric.dev/go-fabric/transport/mrp"
@@ -47,8 +48,8 @@ type Session struct {
 	encCipher atomic.Pointer[aesccm.CCM]
 	decCipher atomic.Pointer[aesccm.CCM]
 
-	localNodeID uint64
-	peerNodeID  uint64
+	localNodeID datatype.NodeID
+	peerNodeID  datatype.NodeID
 
 	// peerCATs is the set of CASE Authenticated Tags lifted out of the
 	// peer's NOC subject during CASE establishment. Used by the IM
@@ -100,9 +101,9 @@ type Config struct {
 	DecryptKey []byte
 	// LocalNodeID is the 64-bit node identifier the local side carries
 	// in outbound nonces.
-	LocalNodeID uint64
+	LocalNodeID datatype.NodeID
 	// PeerNodeID is the 64-bit node identifier of the peer.
-	PeerNodeID uint64
+	PeerNodeID datatype.NodeID
 	// PeerCATs is the set of CASE Authenticated Tags from the peer's
 	// NOC subject. Used by the ACL gate to evaluate CAT-bearing ACE
 	// subjects (Matter §9.10.5.6). PASE leaves this nil.
@@ -299,10 +300,10 @@ func (s *Session) Decrypt(header *message.Header, secFlags uint8, ciphertext []b
 
 // LocalNodeID returns the local node identifier configured at session
 // construction.
-func (s *Session) LocalNodeID() uint64 { return s.localNodeID }
+func (s *Session) LocalNodeID() datatype.NodeID { return s.localNodeID }
 
 // PeerNodeID returns the peer node identifier.
-func (s *Session) PeerNodeID() uint64 { return s.peerNodeID }
+func (s *Session) PeerNodeID() datatype.NodeID { return s.peerNodeID }
 
 // PeerCATs returns a copy of the peer's CASE Authenticated Tags
 // captured at session establishment. Returns nil for PASE / sessions
@@ -373,10 +374,10 @@ func (s *Session) Close() {
 //	nonce[0]    = secFlags
 //	nonce[1:5]  = counter (LE)
 //	nonce[5:13] = sourceNodeID (LE)
-func buildNonce(secFlags uint8, counter uint32, sourceNodeID uint64) []byte {
+func buildNonce(secFlags uint8, counter uint32, sourceNodeID datatype.NodeID) []byte {
 	n := make([]byte, aesccm.NonceSize)
 	n[0] = secFlags
 	binary.LittleEndian.PutUint32(n[1:5], counter)
-	binary.LittleEndian.PutUint64(n[5:13], sourceNodeID)
+	binary.LittleEndian.PutUint64(n[5:13], uint64(sourceNodeID))
 	return n
 }

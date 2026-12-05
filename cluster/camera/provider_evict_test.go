@@ -20,6 +20,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	wpdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportprovider"
 	wrdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportrequestor"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -121,8 +122,8 @@ func (r *evictRig) nextEnd(t *testing.T) endCall {
 	return endCall{}
 }
 
-func fabricsOf(p *camera.Provider) map[uint8]int {
-	held := map[uint8]int{}
+func fabricsOf(p *camera.Provider) map[datatype.FabricIndex]int {
+	held := map[datatype.FabricIndex]int{}
 	for _, s := range p.Sessions() {
 		held[s.FabricIndex]++
 	}
@@ -313,7 +314,7 @@ func TestProviderEvictIdleZeroByteForByte(t *testing.T) {
 	}
 }
 
-func solicitReq(endpoint uint16) wpdef.SolicitOfferRequest {
+func solicitReq(endpoint datatype.EndpointNumber) wpdef.SolicitOfferRequest {
 	return solicit(wpdef.StreamUsageLiveView, func(r *wpdef.SolicitOfferRequest) { r.OriginatingEndpointId = endpoint })
 }
 

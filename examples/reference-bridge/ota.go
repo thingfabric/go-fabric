@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/clock"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/node"
 
 	otadef "thingfabric.dev/go-fabric/cluster/spec/otasoftwareupdaterequestor"
@@ -39,12 +40,13 @@ import (
 // OtaRequestorTestInstance.ts:43-48, 151-164); without it, it leaves
 // SoftwareVersion alone.
 type otaApplier struct {
-	vendorID, productID uint16
-	basicInfo           *node.BasicInformationServer
-	dir                 string
-	harness             bool
-	requestor           func() *node.OTARequestorServer
-	logger              *slog.Logger
+	vendorID  datatype.VendorID
+	productID uint16
+	basicInfo *node.BasicInformationServer
+	dir       string
+	harness   bool
+	requestor func() *node.OTARequestorServer
+	logger    *slog.Logger
 	// clock paces restartedWhenIdle's wait for Idle; nil is clock.System.
 	clock clock.Clock
 	// life is the daemon's lifetime (compose's ctx, which ends before the

@@ -24,6 +24,7 @@ import (
 	_ "modernc.org/sqlite"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/memnet"
 	"thingfabric.dev/go-fabric/secure/channel"
@@ -34,7 +35,7 @@ import (
 
 // harnessControllerNodeID is the operational node id of the controller the
 // harness session authenticates.
-const harnessControllerNodeID uint64 = 0x0000_0000_0001_B669
+const harnessControllerNodeID datatype.NodeID = 0x0000_0000_0001_B669
 
 // harnessLocalSessionID is the bridge-local id of the harness session.
 const harnessLocalSessionID uint16 = 0x0042
@@ -58,7 +59,7 @@ func openHarnessStore(t *testing.T) *store.Store {
 
 // addHarnessFabric installs one fabric row (plus its IPK key set 0, as
 // AddNOC does) and returns its index.
-func addHarnessFabric(t *testing.T, st *store.Store, fabricID uint64, compressed [8]byte) uint8 {
+func addHarnessFabric(t *testing.T, st *store.Store, fabricID datatype.FabricID, compressed [8]byte) datatype.FabricIndex {
 	t.Helper()
 	ctx := context.Background()
 	root := make([]byte, 65)
@@ -86,8 +87,8 @@ func addHarnessFabric(t *testing.T, st *store.Store, fabricID uint64, compressed
 type harnessLookup struct {
 	mu      sync.Mutex
 	session *channel.Session
-	fabric  uint8
-	subject uint64
+	fabric  datatype.FabricIndex
+	subject datatype.NodeID
 	// pase makes the session a PASE session (see [secureHarness.asPASE]).
 	pase bool
 }
@@ -101,7 +102,7 @@ func (h *harnessLookup) Lookup(id uint16) (*channel.Session, bool) {
 	return h.session, true
 }
 
-func (h *harnessLookup) FabricFor(id uint16) (uint8, bool) {
+func (h *harnessLookup) FabricFor(id uint16) (datatype.FabricIndex, bool) {
 	if id != harnessLocalSessionID {
 		return 0, false
 	}
@@ -110,7 +111,7 @@ func (h *harnessLookup) FabricFor(id uint16) (uint8, bool) {
 	return h.fabric, true
 }
 
-func (h *harnessLookup) SubjectFor(id uint16) (nodeID uint64, cats []uint32, ok bool) {
+func (h *harnessLookup) SubjectFor(id uint16) (nodeID datatype.NodeID, cats []uint32, ok bool) {
 	if id != harnessLocalSessionID {
 		return 0, nil, false
 	}
@@ -131,7 +132,7 @@ type secureHarness struct {
 	t      *testing.T
 	bridge *Bridge
 	store  *store.Store
-	fabric uint8
+	fabric datatype.FabricIndex
 	peer   *channel.Session
 	conn   *memnet.Conn
 	// net is the bridge's network, where further peers open.
@@ -143,16 +144,16 @@ type secureHarness struct {
 }
 
 // harnessFabricID / harnessCompressedID identify the harness fabric.
-const harnessFabricID uint64 = 0x0000_0000_0000_0FAB
+const harnessFabricID datatype.FabricID = 0x0000_0000_0000_0FAB
 
 var harnessCompressedID = [8]byte{0x87, 0xE1, 0xB0, 0x04, 0xE2, 0x35, 0xA1, 0x30}
 
 // newSecureHarness starts a bridge with root clusters built by roots (given
 // the store and the installed fabric index), wires the store as the ACL
 // lister and installs the CASE session.
-func newSecureHarness(t *testing.T, snap Snapshotter, roots func(st *store.Store, fabric uint8) []contract.ClusterServer) *secureHarness {
+func newSecureHarness(t *testing.T, snap Snapshotter, roots func(st *store.Store, fabric datatype.FabricIndex) []contract.ClusterServer) *secureHarness {
 	t.Helper()
-	return newSecureHarnessWith(t, func(st *store.Store, fabric uint8) (Snapshotter, []contract.ClusterServer) {
+	return newSecureHarnessWith(t, func(st *store.Store, fabric datatype.FabricIndex) (Snapshotter, []contract.ClusterServer) {
 		var servers []contract.ClusterServer
 		if roots != nil {
 			servers = roots(st, fabric)
@@ -163,7 +164,7 @@ func newSecureHarness(t *testing.T, snap Snapshotter, roots func(st *store.Store
 
 // newSecureHarnessWith is newSecureHarness for a setup that needs the
 // store before it can build its topology (a group state, say).
-func newSecureHarnessWith(t *testing.T, setup func(st *store.Store, fabric uint8) (Snapshotter, []contract.ClusterServer)) *secureHarness {
+func newSecureHarnessWith(t *testing.T, setup func(st *store.Store, fabric datatype.FabricIndex) (Snapshotter, []contract.ClusterServer)) *secureHarness {
 	t.Helper()
 	st := openHarnessStore(t)
 	fabric := addHarnessFabric(t, st, harnessFabricID, harnessCompressedID)
@@ -224,7 +225,7 @@ func (h *secureHarness) allowAll() {
 	h.t.Helper()
 	if err := h.store.ReplaceACL(context.Background(), h.fabric, []store.ACLEntry{{
 		FabricIndex: h.fabric, Privilege: store.PrivilegeAdminister, AuthMode: store.AuthModeCASE,
-		Subjects: []uint64{harnessControllerNodeID},
+		Subjects: []uint64{uint64(harnessControllerNodeID)},
 	}}); err != nil {
 		h.t.Fatalf("ReplaceACL: %v", err)
 	}
@@ -294,7 +295,7 @@ func (h *secureHarness) exchangeOn(xid uint16, opcode uint8, payload []byte) (re
 }
 
 // invoke sends a single-command InvokeRequest and returns the decoded reply.
-func (h *secureHarness) invoke(endpoint uint16, cluster, command uint32, fields func(enc *tlv.Encoder)) tlvNode {
+func (h *secureHarness) invoke(endpoint datatype.EndpointNumber, cluster datatype.ClusterID, command datatype.CommandID, fields func(enc *tlv.Encoder)) tlvNode {
 	h.t.Helper()
 	enc := tlv.NewEncoder()
 	enc.StartStruct(tlv.AnonymousTag())
@@ -328,7 +329,7 @@ func (h *secureHarness) invoke(endpoint uint16, cluster, command uint32, fields 
 
 // invokeResult splits a single-entry InvokeResponse into either its
 // CommandDataIB (command id + fields) or its CommandStatusIB status.
-func invokeResult(t *testing.T, resp tlvNode) (command uint32, fields tlvNode, status im.StatusCode, isStatus bool) {
+func invokeResult(t *testing.T, resp tlvNode) (command datatype.CommandID, fields tlvNode, status im.StatusCode, isStatus bool) {
 	t.Helper()
 	ib := resp.mustChild(t, 1).Children
 	if len(ib) != 1 {
@@ -337,7 +338,7 @@ func invokeResult(t *testing.T, resp tlvNode) (command uint32, fields tlvNode, s
 	entry := ib[0]
 	if data, ok := entry.child(0); ok {
 		path := data.mustChild(t, 0)
-		return uint32(path.mustChild(t, 2).El.Uint), data.mustChild(t, 1), 0, false
+		return datatype.CommandID(path.mustChild(t, 2).El.Uint), data.mustChild(t, 1), 0, false
 	}
 	st := entry.mustChild(t, 1)
 	return 0, tlvNode{}, im.StatusCode(st.mustChild(t, 1).mustChild(t, 0).El.Uint), true

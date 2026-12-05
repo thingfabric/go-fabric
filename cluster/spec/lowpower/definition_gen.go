@@ -15,19 +15,20 @@ package lowpower
 
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
 // Cluster identity.
 const (
-	ClusterID uint32 = 0x0508
-	Name             = "LowPower"
-	Revision  uint16 = 1
+	ClusterID datatype.ClusterID = 0x0508
+	Name                         = "LowPower"
+	Revision  uint16             = 1
 )
 
 // Command ids.
 const (
-	CmdSleep uint32 = 0x00 // request → status, M
+	CmdSleep datatype.CommandID = 0x00 // request → status, M
 )
 
 // SleepRequest is the Sleep command payload.

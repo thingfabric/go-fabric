@@ -14,6 +14,7 @@ import (
 
 	"github.com/miekg/dns"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/mdns"
 )
 
@@ -404,8 +405,8 @@ func TestParityDiscovery_TXTData(t *testing.T) {
 		{"VP=1+65536", func(d TXTData) string { return str(d.VP) }, "1"},
 		{"VP=01+2", func(d TXTData) string { return str(d.VP) }, "<absent>"},
 		{"VP=1+2+3", func(d TXTData) string { return str(d.VP) }, "1+2"},
-		{"DT=4294967295", func(d TXTData) string { return num(d.DT) }, time.Duration(4294967295).String()},
-		{"DT=4294967296", func(d TXTData) string { return num(d.DT) }, "<absent>"},
+		{"DT=4294967295", func(d TXTData) string { return num((*uint32)(d.DT)) }, time.Duration(4294967295).String()},
+		{"DT=4294967296", func(d TXTData) string { return num((*uint32)(d.DT)) }, "<absent>"},
 		{"PH=33", func(d TXTData) string { return num(d.PH) }, time.Duration(33).String()},
 		{"PH=0", func(d TXTData) string { return num(d.PH) }, "<absent>"},
 		{"SII=3600000", func(d TXTData) string { return dur(d.SII) }, "1h0m0s"},
@@ -502,7 +503,7 @@ func TestParityDiscovery_QueryNames(t *testing.T) {
 func TestParityDiscovery_IdentifierMatches(t *testing.T) {
 	t.Parallel()
 	vp := func(s string) *string { return &s }
-	dt := uint32(257)
+	dt := datatype.DeviceTypeID(257)
 	dev := Device{InstanceID: "ABCD", D: 0xF00, CM: 1, TXTData: TXTData{VP: vp("65521+32769"), DT: &dt}}
 	vendorOnly := Device{InstanceID: "EF", D: 0x123, CM: 0, TXTData: TXTData{VP: vp("65521")}}
 	noVP := Device{InstanceID: "01", D: 1, CM: 2}
@@ -651,7 +652,7 @@ func TestParityDiscovery_ResolutionQueries(t *testing.T) {
 	t.Parallel()
 	n, conn, _ := testNames(t)
 	deliver(t, n, 0, []dns.RR{srvRR(opQ, "ctrl.local", 5540, 120, true)})
-	s := n.Service(opCFID, opNode)
+	s := n.Service(opCFID, datatype.NodeID(opNode))
 	defer s.Close()
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()

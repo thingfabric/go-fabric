@@ -109,6 +109,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/transition"
 	"thingfabric.dev/go-fabric/cluster/wire"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -486,7 +487,7 @@ func newServer(src source, features uint32) *Server {
 	s := &Server{src: src, lighting: features&FeatureLighting != 0, featureBits: features}
 	s.inst, _ = specserver.NewElements(lvldef.Definition, specserver.Selection{
 		Features:   features,
-		Attributes: []uint32{AttrMinLevel, AttrMaxLevel},
+		Attributes: []datatype.AttributeID{AttrMinLevel, AttrMaxLevel},
 	})
 	return s
 }
@@ -620,7 +621,7 @@ func (s *Server) reconcileHost() {
 func Revision() uint16 { return lvldef.Revision }
 
 // MatterClusterID returns 0x0008.
-func (*Server) MatterClusterID() uint32 { return ClusterID }
+func (*Server) MatterClusterID() datatype.ClusterID { return ClusterID }
 
 // MatterRead resolves the three conformance-M attributes plus the two
 // universal globals every cluster server answers itself.
@@ -630,7 +631,7 @@ func (*Server) MatterClusterID() uint32 { return ClusterID }
 // on Options — but the alternative is a bitmap the host never stated,
 // and a value invented here is indistinguishable on the wire from one
 // the host confirmed.
-func (s *Server) MatterRead(attrID uint32) (value any, ok bool) {
+func (s *Server) MatterRead(attrID datatype.AttributeID) (value any, ok bool) {
 	switch attrID {
 	case AttrCurrentLevel, AttrOptions, AttrOnLevel:
 		if s.src == nil {
@@ -664,7 +665,7 @@ func (s *Server) MatterRead(attrID uint32) (value any, ok bool) {
 // readFromSource projects one host-reported value onto the wire types
 // the encoder expects: uint8 for the two level attributes and for the
 // map8 bitmap. Only reached with a non-nil port.
-func (s *Server) readFromSource(attrID uint32) (any, bool) {
+func (s *Server) readFromSource(attrID datatype.AttributeID) (any, bool) {
 	switch attrID {
 	case AttrCurrentLevel:
 		return nullableLevel(s.src.CurrentLevel())
@@ -696,7 +697,7 @@ func nullableLevel(level uint8, known bool) (any, bool) {
 // OptionsBitmap's defined bits, OnLevel's "minLevel to maxLevel", the
 // nullable uint8 range of StartUpCurrentLevel; the Options bits the
 // FeatureMap does not make conformant are the server's to refuse.
-func (s *Server) MatterWrite(ctx context.Context, attrID uint32, value any) error {
+func (s *Server) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) error {
 	_, err := s.MatterWriteChanged(ctx, attrID, value)
 	return err
 }
@@ -704,7 +705,7 @@ func (s *Server) MatterWrite(ctx context.Context, attrID uint32, value any) erro
 // MatterWriteChanged implements [contract.ChangeReportingWriter]: the
 // write of [Server.MatterWrite], changed when it moved the attribute — the
 // comparison that gives the commit its verdict and notifies.
-func (s *Server) MatterWriteChanged(ctx context.Context, attrID uint32, value any) (bool, error) {
+func (s *Server) MatterWriteChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
 	v, err := s.inst.ValidateWrite(attrID, value, s.peer)
 	if err != nil {
 		return false, err
@@ -750,7 +751,7 @@ func equalLevel(a, b *uint8) bool {
 
 // peer resolves the MinLevel and MaxLevel bounds of OnLevel's
 // "minLevel to maxLevel".
-func (s *Server) peer(attrID uint32) (any, bool) {
+func (s *Server) peer(attrID datatype.AttributeID) (any, bool) {
 	if attrID == AttrMinLevel {
 		return s.minLevel(), true
 	}
@@ -835,7 +836,9 @@ func (s *Server) writeOnLevel(ctx context.Context, level *uint8) (changed bool, 
 
 // MinWritePrivilege implements [contract.ClusterAttributeWritePrivilege]:
 // StartUpCurrentLevel is "RW VM", Options and OnLevel "RW VO".
-func (s *Server) MinWritePrivilege(attrID uint32) uint8 { return s.inst.MinWritePrivilege(attrID) }
+func (s *Server) MinWritePrivilege(attrID datatype.AttributeID) uint8 {
+	return s.inst.MinWritePrivilege(attrID)
+}
 
 // MatterInvoke dispatches the eight conformance-M commands. Forwarded,
 // each one reaches the host port; none reports Success on its own, and a
@@ -850,7 +853,7 @@ func (s *Server) MinWritePrivilege(attrID uint32) uint8 { return s.inst.MinWrite
 // A command the host replaced through [Server.Handle] is the host's
 // handler alone ([specserver.CommandRegistrar]): the server runs no gate, no
 // transition and no scene invalidation for it.
-func (s *Server) MatterInvoke(ctx context.Context, cmdID uint32, fields any) (any, error) {
+func (s *Server) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, fields any) (any, error) {
 	if resp, handled, err := s.host.Invoke(ctx, cmdID, fields); handled {
 		return resp, err
 	}
@@ -870,7 +873,7 @@ func (s *Server) MatterInvoke(ctx context.Context, cmdID uint32, fields any) (an
 
 // invokeMoveToLevel handles MoveToLevel (0x0) and MoveToLevelWithOnOff
 // (0x4), which share a payload (element :101, type "MoveToLevel").
-func (s *Server) invokeMoveToLevel(ctx context.Context, cmdID uint32, fields any) (any, error) {
+func (s *Server) invokeMoveToLevel(ctx context.Context, cmdID datatype.CommandID, fields any) (any, error) {
 	name := commandName(cmdID)
 	req, err := moveToLevelRequestFrom(name, fields)
 	if err != nil {
@@ -898,7 +901,7 @@ func (s *Server) invokeMoveToLevel(ctx context.Context, cmdID uint32, fields any
 
 // invokeMove handles Move (0x1) and MoveWithOnOff (0x5), which share a
 // payload (element :105, type "Move").
-func (s *Server) invokeMove(ctx context.Context, cmdID uint32, fields any) (any, error) {
+func (s *Server) invokeMove(ctx context.Context, cmdID datatype.CommandID, fields any) (any, error) {
 	name := commandName(cmdID)
 	req, err := moveRequestFrom(name, fields)
 	if err != nil {
@@ -929,7 +932,7 @@ func (s *Server) invokeMove(ctx context.Context, cmdID uint32, fields any) (any,
 
 // invokeStep handles Step (0x2) and StepWithOnOff (0x6), which share a
 // payload (element :109, type "Step").
-func (s *Server) invokeStep(ctx context.Context, cmdID uint32, fields any) (any, error) {
+func (s *Server) invokeStep(ctx context.Context, cmdID datatype.CommandID, fields any) (any, error) {
 	name := commandName(cmdID)
 	req, err := stepRequestFrom(name, fields)
 	if err != nil {
@@ -955,7 +958,7 @@ func (s *Server) invokeStep(ctx context.Context, cmdID uint32, fields any) (any,
 
 // invokeStop handles Stop (0x3) and StopWithOnOff (0x7), which share a
 // payload (element :113, type "Stop").
-func (s *Server) invokeStop(ctx context.Context, cmdID uint32, fields any) (any, error) {
+func (s *Server) invokeStop(ctx context.Context, cmdID datatype.CommandID, fields any) (any, error) {
 	name := commandName(cmdID)
 	req, err := stopRequestFrom(name, fields)
 	if err != nil {
@@ -1026,7 +1029,7 @@ func (s *Server) sourceLevel() (uint8, bool) {
 
 // commandName renders a command id for error messages. Only the eight
 // ids this server dispatches reach it.
-func commandName(cmdID uint32) string {
+func commandName(cmdID datatype.CommandID) string {
 	switch cmdID {
 	case CmdMoveToLevel:
 		return "MoveToLevel"
@@ -1484,25 +1487,27 @@ func errNoSource(what string) error {
 // DataVersion the dispatcher reports. Under the engine the list is
 // empty: the server reports CurrentLevel and RemainingTime itself
 // ([Server.MatterSelfReportedAttributes]).
-func (s *Server) MatterReportable() []uint32 {
+func (s *Server) MatterReportable() []datatype.AttributeID {
 	if s.engine != nil {
-		return []uint32{}
+		return []datatype.AttributeID{}
 	}
-	return []uint32{AttrCurrentLevel}
+	return []datatype.AttributeID{AttrCurrentLevel}
 }
 
 // MatterAttributes implements [contract.ClusterAttributeLister], in id
 // order and without the universal globals — the dispatcher merges those.
-func (s *Server) MatterAttributes() []uint32 { return s.inst.MatterAttributes() }
+func (s *Server) MatterAttributes() []datatype.AttributeID { return s.inst.MatterAttributes() }
 
 // MatterAcceptedCommands implements [contract.ClusterCommandLister], in
 // command-id order.
-func (s *Server) MatterAcceptedCommands() []uint32 { return s.inst.MatterAcceptedCommands() }
+func (s *Server) MatterAcceptedCommands() []datatype.CommandID {
+	return s.inst.MatterAcceptedCommands()
+}
 
 // MatterGeneratedCommands implements [contract.ClusterCommandLister].
 // All eight commands declare response "status", so the server emits no
 // command payloads.
-func (*Server) MatterGeneratedCommands() []uint32 { return nil }
+func (*Server) MatterGeneratedCommands() []datatype.CommandID { return nil }
 
 // constraintErr maps onto the Matter ConstraintError status.
 type constraintErr struct{ msg string }

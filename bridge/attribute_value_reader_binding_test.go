@@ -8,6 +8,7 @@ import (
 	"reflect"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint/endpointtest"
 
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
@@ -28,7 +29,7 @@ import (
 func TestAttributeValueReader_BindingAppend(t *testing.T) {
 	t.Parallel()
 	item := im.ConcreteAttributePath{HasCluster: true, HasAttribute: true, Cluster: bindingdef.ClusterID, Attribute: bindingdef.AttrBinding, ListAppend: true}
-	node, ep, cl := uint64(0x1122334455667788), uint16(2), uint32(6)
+	node, ep, cl := datatype.NodeID(0x1122334455667788), datatype.EndpointNumber(2), datatype.ClusterID(6)
 	enc := tlv.NewEncoder()
 	bindingdef.TargetStruct{Node: &node, Endpoint: &ep, Cluster: &cl}.EncodeTLV(enc, tlv.AnonymousTag())
 	b, err := enc.Bytes()

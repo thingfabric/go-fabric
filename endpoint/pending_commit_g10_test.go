@@ -13,6 +13,7 @@ import (
 	"thingfabric.dev/go-fabric/bridge"
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/endpoint/endpointtest"
 	"thingfabric.dev/go-fabric/mdns"
@@ -27,11 +28,16 @@ func (g10Flow) MatterFloatValue() (float64, bool)                 { return 1, tr
 // misplaced RootNode singleton, which refuses the assembly in every mode.
 type g10Singleton struct{}
 
-func (g10Singleton) MatterClusterID() uint32                                { return 0x0028 }
-func (g10Singleton) MatterRead(uint32) (any, bool)                          { return nil, false }
-func (g10Singleton) MatterWrite(context.Context, uint32, any) error         { return nil }
-func (g10Singleton) MatterInvoke(context.Context, uint32, any) (any, error) { return nil, nil }
-func (g10Singleton) MatterReportable() []uint32                             { return nil }
+func (g10Singleton) MatterClusterID() datatype.ClusterID         { return 0x0028 }
+func (g10Singleton) MatterRead(datatype.AttributeID) (any, bool) { return nil, false }
+
+func (g10Singleton) MatterWrite(context.Context, datatype.AttributeID, any) error { return nil }
+
+func (g10Singleton) MatterInvoke(context.Context, datatype.CommandID, any) (any, error) {
+	return nil, nil
+}
+
+func (g10Singleton) MatterReportable() []datatype.AttributeID { return nil }
 
 func g10EndpointA(t *testing.T, topo *endpoint.Topology) *endpoint.Endpoint {
 	t.Helper()

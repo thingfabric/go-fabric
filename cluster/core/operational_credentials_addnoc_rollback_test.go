@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/core"
+	"thingfabric.dev/go-fabric/datatype"
 	mstore "thingfabric.dev/go-fabric/store"
 )
 
@@ -23,7 +24,7 @@ type replaceACLFailStore struct {
 	replaceACLErr error
 }
 
-func (s *replaceACLFailStore) ReplaceACL(_ context.Context, _ uint8, _ []mstore.ACLEntry) error {
+func (s *replaceACLFailStore) ReplaceACL(_ context.Context, _ datatype.FabricIndex, _ []mstore.ACLEntry) error {
 	return s.replaceACLErr
 }
 
@@ -65,7 +66,7 @@ func TestAddNOC_ReplaceACLFailure_CleansUpGroupKeys(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewOperationalCredentials: %v", err)
 	}
-	oc.SetFailSafe(func() (uint8, bool) { return 0, true })
+	oc.SetFailSafe(func() (datatype.FabricIndex, bool) { return 0, true })
 
 	rootPriv, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	if err != nil {
@@ -123,7 +124,7 @@ func TestAddNOC_ReplaceACLFailure_CleansUpGroupKeys(t *testing.T) {
 	// The failed fabric index would have been 1 (first allocation); check
 	// that no key sets remain under any index in the 1..10 range.
 	for fi := uint8(1); fi <= 10; fi++ {
-		keys, err := inner.ListGroupKeySets(ctx, fi)
+		keys, err := inner.ListGroupKeySets(ctx, datatype.FabricIndex(fi))
 		if err != nil {
 			t.Fatalf("ListGroupKeySets(fi=%d): %v", fi, err)
 		}
@@ -156,7 +157,7 @@ func TestAddNOC_UpsertIdentityFailure_RevertsViaCanonicalHelper(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewOperationalCredentials: %v", err)
 	}
-	oc.SetFailSafe(func() (uint8, bool) { return 0, true })
+	oc.SetFailSafe(func() (datatype.FabricIndex, bool) { return 0, true })
 
 	rootPriv, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	if err != nil {
@@ -237,7 +238,7 @@ func TestAddNOC_InvalidCaseAdminSubject_PersistsNothing(t *testing.T) {
 			if err != nil {
 				t.Fatalf("NewOperationalCredentials: %v", err)
 			}
-			oc.SetFailSafe(func() (uint8, bool) { return 0, true })
+			oc.SetFailSafe(func() (datatype.FabricIndex, bool) { return 0, true })
 
 			rootPriv, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 			if err != nil {
@@ -277,7 +278,7 @@ func TestAddNOC_InvalidCaseAdminSubject_PersistsNothing(t *testing.T) {
 				t.Errorf("fabric table after rejected CaseAdminSubject: len=%d, want 0", len(fabrics))
 			}
 			for fi := uint8(1); fi <= 5; fi++ {
-				keys, err := store.ListGroupKeySets(ctx, fi)
+				keys, err := store.ListGroupKeySets(ctx, datatype.FabricIndex(fi))
 				if err != nil {
 					t.Fatalf("ListGroupKeySets(fi=%d): %v", fi, err)
 				}
@@ -385,7 +386,7 @@ func TestAddNOC_IPKKeySetWriteFailure_FailsAndRollsBack(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	oc.SetFailSafe(func() (uint8, bool) { return 0, true })
+	oc.SetFailSafe(func() (datatype.FabricIndex, bool) { return 0, true })
 	rootPriv, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	if err != nil {
 		t.Fatal(err)
@@ -397,7 +398,7 @@ func TestAddNOC_IPKKeySetWriteFailure_FailsAndRollsBack(t *testing.T) {
 	resp, err := oc.MatterInvoke(ctx, 0x06, core.AddNOCRequest{
 		NOCValue:         buildCoreSignedCertForPubKey(t, pendingPub, false, rootPriv, testDefaultFabricID, testDefaultNodeID),
 		IPKValue:         make([]byte, 16),
-		CaseAdminSubject: testDefaultNodeID,
+		CaseAdminSubject: uint64(testDefaultNodeID),
 		AdminVendorID:    0xFFF1,
 	})
 	if err != nil {

@@ -9,6 +9,7 @@ import (
 
 	launcherdef "thingfabric.dev/go-fabric/cluster/spec/applicationlauncher"
 	"thingfabric.dev/go-fabric/cluster/specserver"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // AppLauncherState is the ApplicationLauncher attribute state
@@ -18,9 +19,9 @@ import (
 // nullable) reads as null while nil.
 type AppLauncherState = launcherdef.State
 
-func appLauncherValues(st AppLauncherState) map[uint32]any {
-	return map[uint32]any{
-		launcherdef.AttrCatalogList: uint16sOr(st.CatalogList),
+func appLauncherValues(st AppLauncherState) map[datatype.AttributeID]any {
+	return map[datatype.AttributeID]any{
+		launcherdef.AttrCatalogList: uintsOr(st.CatalogList),
 		launcherdef.AttrCurrentApp:  nullOr(st.CurrentApp),
 	}
 }
@@ -41,7 +42,7 @@ type AppLauncherConfig struct {
 	// Features is the FeatureMap (AP).
 	Features launcherdef.Feature
 	// Attributes lists the optional attributes served: AttrCurrentApp.
-	Attributes []uint32
+	Attributes []datatype.AttributeID
 	// Initial is the state the server starts with.
 	Initial AppLauncherState
 }
@@ -85,6 +86,6 @@ func NewAppLauncher(cfg AppLauncherConfig) (*AppLauncherServer, error) {
 }
 
 // SetAttributes implements [specserver.AttributeSetter] ([stateful.setAttributes]).
-func (s *AppLauncherServer) SetAttributes(values map[uint32]any) error {
+func (s *AppLauncherServer) SetAttributes(values map[datatype.AttributeID]any) error {
 	return s.setAttributes(values)
 }

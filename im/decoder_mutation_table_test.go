@@ -13,6 +13,7 @@ import (
 	"strings"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -840,7 +841,7 @@ func TestDecodersWithoutReaders(t *testing.T) {
 func TestIsGlobalAttributeIDBounds(t *testing.T) {
 	t.Parallel()
 	for id, want := range map[uint32]bool{0xFFF7: false, 0xFFF8: true, 0xFFFB: true, 0xFFFD: true, 0xFFFE: false} {
-		if got := isGlobalAttributeID(id); got != want {
+		if got := isGlobalAttributeID(datatype.AttributeID(id)); got != want {
 			t.Errorf("isGlobalAttributeID(%#x) = %v, want %v", id, got, want)
 		}
 	}

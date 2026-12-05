@@ -9,13 +9,14 @@ import (
 	actionsdef "thingfabric.dev/go-fabric/cluster/spec/actions"
 	commissionercontroldef "thingfabric.dev/go-fabric/cluster/spec/commissionercontrol"
 	identifydef "thingfabric.dev/go-fabric/cluster/spec/identify"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
 
 // Aggregator device type identity: 0x000E, revision 2.
 const (
-	AggregatorID       schema.DeviceTypeID = 0x000E
-	AggregatorRevision uint16              = 2
+	AggregatorID       datatype.DeviceTypeID = 0x000E
+	AggregatorRevision uint16                = 2
 )
 
 // AggregatorType returns the Aggregator device type, matter.js's packages/node/src/endpoints/aggregator.ts;

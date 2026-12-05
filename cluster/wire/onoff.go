@@ -6,17 +6,18 @@ package wire
 import (
 	"errors"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
 // OnOff command IDs per Matter §1.5.6.
 const (
-	OnOffCmdOff                     uint32 = 0x00
-	OnOffCmdOn                      uint32 = 0x01
-	OnOffCmdToggle                  uint32 = 0x02
-	OnOffCmdOffWithEffect           uint32 = 0x40
-	OnOffCmdOnWithRecallGlobalScene uint32 = 0x41
-	OnOffCmdOnWithTimedOff          uint32 = 0x42
+	OnOffCmdOff                     datatype.CommandID = 0x00
+	OnOffCmdOn                      datatype.CommandID = 0x01
+	OnOffCmdToggle                  datatype.CommandID = 0x02
+	OnOffCmdOffWithEffect           datatype.CommandID = 0x40
+	OnOffCmdOnWithRecallGlobalScene datatype.CommandID = 0x41
+	OnOffCmdOnWithTimedOff          datatype.CommandID = 0x42
 )
 
 // Errors.

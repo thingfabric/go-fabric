@@ -14,6 +14,7 @@ import (
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	bdbidef "thingfabric.dev/go-fabric/cluster/spec/bridgeddevicebasicinformation"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/groups"
 )
 
@@ -65,7 +66,7 @@ type Snapshot struct {
 type Endpoint struct {
 	// ID is the Matter endpoint identifier. 0 = root, 1 = aggregator,
 	// 2..65534 = bridged.
-	ID uint16
+	ID datatype.EndpointNumber
 	// Aggregator marks the Aggregator endpoint: the one whose served
 	// clusters are the published set ([Endpoint.PublishClusterServers])
 	// and on which the bridge mounts the Aggregator's servers. The role is
@@ -81,7 +82,7 @@ type Endpoint struct {
 	// DeviceType is the Matter Device Type ID this endpoint
 	// advertises (e.g. 0x010A OnOffPlugInUnit, 0x0301 Thermostat,
 	// 0x000E AggregatorEndpoint for the root).
-	DeviceType uint16
+	DeviceType datatype.DeviceTypeID
 	// Reachable mirrors the underlying device's availability. Maps
 	// to BridgedDeviceBasicInformation.Reachable (Matter §9.13.3).
 	// Always true for the root endpoint.
@@ -137,7 +138,7 @@ type Endpoint struct {
 	// operator-supplied production VID/PID surfaces on every bridged
 	// endpoint instead of the CSA test pair (0xFFF1/0x8001). Zero
 	// values trigger the test-pair fallback for the dev workflow.
-	BridgeVendorID  uint16
+	BridgeVendorID  datatype.VendorID
 	BridgeProductID uint16
 	// BridgeVendorName is the node's own VendorName ([Config.VendorName]),
 	// stamped like BridgeVendorID: the BridgedDeviceBasicInformation
@@ -166,7 +167,7 @@ type Endpoint struct {
 	// for every bridged endpoint. We mirror chip's behaviour.
 	// Mirrors chip examples/bridge-app/linux/main.cpp:261-276
 	// AddDeviceEndpoint(..., parentEndpointId=1).
-	ParentEndpointID uint16
+	ParentEndpointID datatype.EndpointNumber
 	// HasParentEndpointID is true when ParentEndpointID carries a
 	// meaningful value (i.e. for any bridged endpoint with ID ≥ 2).
 	HasParentEndpointID bool
@@ -182,7 +183,7 @@ type Endpoint struct {
 	// full-family — and its direct parts otherwise. Mirrors matter.js
 	// packages/node/src/behaviors/descriptor/DescriptorServer.ts:227-254
 	// (#currentPartsListNumbers).
-	PartIDs []uint16
+	PartIDs []datatype.EndpointNumber
 
 	// DeviceConditions are the device-type conditions the host states for
 	// this endpoint (Core § 9.2.6), as declared ("PhysicalInputs",
@@ -203,7 +204,7 @@ type Endpoint struct {
 	// as BridgeTestInstance.ts:323-335 lists Power Source on its composed
 	// device. The device-type validator reads the composition from the
 	// same list. Carried from [Spec.DeviceTypes].
-	DeviceTypes []uint16
+	DeviceTypes []datatype.DeviceTypeID
 
 	// Tags are the semantic tags the endpoint's Descriptor serves in
 	// TagList; non-empty opts the Descriptor into the TagList feature
@@ -214,11 +215,11 @@ type Endpoint struct {
 
 	// ClientClusters are the client clusters the endpoint declares, served
 	// as its Descriptor ClientList. Carried from [Spec.ClientClusters].
-	ClientClusters []uint32
+	ClientClusters []datatype.ClusterID
 
 	// OptIn are the stack-mounted optional server clusters the endpoint
 	// opts into (Groups, ScenesManagement). Carried from [Spec.OptIn].
-	OptIn []uint32
+	OptIn []datatype.ClusterID
 
 	// attachedClusters holds the cluster servers that come from OUTSIDE
 	// the assembler: the daemon builds them and hands them to the bridge,
@@ -395,7 +396,7 @@ func (e *Endpoint) boundState() *endpointState {
 // [endpointStateRegistry] keyed by [Endpoint.SourceKey], so the version
 // survives reassembly; a bare endpoint gets a private state. Safe for
 // concurrent use.
-func (e *Endpoint) clusterTracker(clusterID uint32) *contract.DataVersionTracker {
+func (e *Endpoint) clusterTracker(clusterID datatype.ClusterID) *contract.DataVersionTracker {
 	return e.endpointState().tracker(clusterID)
 }
 
@@ -440,7 +441,7 @@ type endpointState struct {
 	assembled bool
 	// instMu guards trackers and kept.
 	instMu   sync.Mutex
-	trackers map[uint32]*contract.DataVersionTracker
+	trackers map[datatype.ClusterID]*contract.DataVersionTracker
 	// kept holds the [contract.StatefulServer] instances the endpoint's
 	// materialisers built, kept across materialisations
 	// ([Endpoint.keepStateful]); it goes with the instance.
@@ -497,7 +498,7 @@ type keyState struct {
 // hostName, configVersion), ScenesManagement (scenes) and Binding
 // (binding). TestKeyStateFieldsAreClassified holds this set to the
 // struct's fields.
-func holdsCluster(clusterID uint32) bool {
+func holdsCluster(clusterID datatype.ClusterID) bool {
 	switch clusterID {
 	case identifyClusterID, mattercore.BridgedDeviceBasicInformationClusterID,
 		mattercore.ScenesManagementClusterID, bindingClusterID:
@@ -591,7 +592,7 @@ func (s *endpointState) restoreLabel(l string) {
 }
 
 func newEndpointState(clk clock.Clock) *endpointState {
-	s := &endpointState{keyState: &keyState{clock: clk}, trackers: make(map[uint32]*contract.DataVersionTracker)}
+	s := &endpointState{keyState: &keyState{clock: clk}, trackers: make(map[datatype.ClusterID]*contract.DataVersionTracker)}
 	s.served.Store(s)
 	return s
 }
@@ -601,7 +602,7 @@ func newEndpointState(clk clock.Clock) *endpointState {
 // samples a new version per Datasource, Datasource.ts:763 at db91886c),
 // no kept servers, and s's key state.
 func (s *endpointState) renewed(instance any) *endpointState {
-	return &endpointState{keyState: s.keyState, instance: instance, assembled: true, trackers: make(map[uint32]*contract.DataVersionTracker)}
+	return &endpointState{keyState: s.keyState, instance: instance, assembled: true, trackers: make(map[datatype.ClusterID]*contract.DataVersionTracker)}
 }
 
 // bumpWritten advances s's version of clusterID after a write changed
@@ -610,7 +611,7 @@ func (s *endpointState) renewed(instance any) *endpointState {
 // instance serves what the write stored, so its version moves with it
 // (R5-conc-5107, decision 640). The superseded instance's own version
 // advances too; nothing reads it.
-func (s *endpointState) bumpWritten(clusterID uint32) {
+func (s *endpointState) bumpWritten(clusterID datatype.ClusterID) {
 	s.tracker(clusterID).Bump()
 	if !holdsCluster(clusterID) {
 		return
@@ -621,7 +622,7 @@ func (s *endpointState) bumpWritten(clusterID uint32) {
 }
 
 // tracker returns (lazily creating) the tracker for clusterID.
-func (s *endpointState) tracker(clusterID uint32) *contract.DataVersionTracker {
+func (s *endpointState) tracker(clusterID datatype.ClusterID) *contract.DataVersionTracker {
 	s.instMu.Lock()
 	defer s.instMu.Unlock()
 	t := s.trackers[clusterID]
@@ -768,7 +769,7 @@ func (r *endpointStateRegistry) retain(keep map[SourceKey]struct{}) (dropped []*
 // ClusterDataVersion returns the stable per-(endpoint, cluster)
 // DataVersion for a bridged endpoint. First access installs the
 // random initial value, 0 included (see [contract.DataVersionTracker]).
-func (e *Endpoint) ClusterDataVersion(clusterID uint32) uint32 {
+func (e *Endpoint) ClusterDataVersion(clusterID datatype.ClusterID) datatype.DataVersion {
 	return e.clusterTracker(clusterID).Current()
 }
 
@@ -779,7 +780,7 @@ func (e *Endpoint) ClusterDataVersion(clusterID uint32) uint32 {
 // changed a property calls once (:1456-1457); past 0xFFFF_FFFF it wraps to
 // 0 there (:696-698), and so does the tracker
 // ([contract.DataVersionTracker.Bump]).
-func (e *Endpoint) BumpClusterDataVersion(clusterID uint32) {
+func (e *Endpoint) BumpClusterDataVersion(clusterID datatype.ClusterID) {
 	e.clusterTracker(clusterID).Bump()
 }
 
@@ -790,7 +791,7 @@ func (e *Endpoint) BumpClusterDataVersion(clusterID uint32) {
 // ([contract.ClusterDataVersion]) — that server advances it itself, so
 // nothing is advanced twice and no cluster's version stays behind its
 // data (review II, decision 46).
-func (e *Endpoint) BumpDataVersionOf(clusterID uint32) {
+func (e *Endpoint) BumpDataVersionOf(clusterID datatype.ClusterID) {
 	if e.IsRoot() || e.IsAggregator() {
 		for _, srv := range ClusterServers(e) {
 			if srv.MatterClusterID() != clusterID {
@@ -954,7 +955,7 @@ type Topology struct {
 	Endpoints []*Endpoint
 	// VendorID is the bridge's IANA-assigned vendor identifier
 	// (BasicInformation.VendorID, Matter §11.1.5.2).
-	VendorID uint16
+	VendorID datatype.VendorID
 	// ProductID is the bridge's vendor-assigned product identifier
 	// (BasicInformation.ProductID, Matter §11.1.5.4).
 	ProductID uint16
@@ -999,7 +1000,7 @@ func (t *Topology) Commit() {
 // FindByID returns the endpoint with id ID, or nil when no such
 // endpoint exists. The lookup is linear; topologies fit in cache so
 // the cost is negligible.
-func (t *Topology) FindByID(id uint16) *Endpoint {
+func (t *Topology) FindByID(id datatype.EndpointNumber) *Endpoint {
 	for _, ep := range t.Endpoints {
 		if ep != nil && ep.ID == id {
 			return ep
@@ -1062,7 +1063,7 @@ func (e *Endpoint) scenesState() *mattercore.ScenesState {
 // ForgetFabricScenes drops a removed fabric's scenes from the endpoint's
 // scene table, if it has one: the entries are fabric-scoped state that
 // matter.js removes with the fabric.
-func (e *Endpoint) ForgetFabricScenes(fabricIndex uint8) {
+func (e *Endpoint) ForgetFabricScenes(fabricIndex datatype.FabricIndex) {
 	st := e.endpointState()
 	st.mu.Lock()
 	loaded := st.scenes != nil
@@ -1085,7 +1086,7 @@ func (e *Endpoint) ForgetFabricScenes(fabricIndex uint8) {
 // to do so: matter.js's OnOffServer invalidates only when OnOff changes
 // (OnOffServer.ts:97-100, :119-122), its LevelControlServer and
 // ColorControlServer only past the ExecuteIfOff gate.
-func (e *Endpoint) invalidateSceneOnCommand(srv contract.ClusterServer, clusterID uint32) {
+func (e *Endpoint) invalidateSceneOnCommand(srv contract.ClusterServer, clusterID datatype.ClusterID) {
 	if clusterID != 0x0006 && clusterID != 0x0008 && clusterID != 0x0300 {
 		return
 	}

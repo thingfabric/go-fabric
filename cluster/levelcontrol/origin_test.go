@@ -15,6 +15,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
 	"thingfabric.dev/go-fabric/cluster/wire"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // The origin audits of the LevelControl server (gate-2 consumer, defects 1
@@ -26,7 +27,7 @@ import (
 
 func moveTo(level uint8) spectest.OriginCase {
 	return spectest.OriginCase{
-		Name: "command", Want: contract.OriginCommand, Attributes: []uint32{levelcontrol.AttrCurrentLevel},
+		Name: "command", Want: contract.OriginCommand, Attributes: []datatype.AttributeID{levelcontrol.AttrCurrentLevel},
 		Act: func(tb testing.TB, srv contract.ClusterServer) {
 			tb.Helper()
 			ctx := contract.WithOrigin(context.Background(), contract.OriginCommand)
@@ -52,14 +53,14 @@ func TestHeldLevelControlOrigins(t *testing.T) {
 		}
 		return srv
 	},
-		spectest.OriginCase{Name: "host set", Want: contract.OriginHostSet, Attributes: []uint32{levelcontrol.AttrCurrentLevel}, Act: func(tb testing.TB, srv contract.ClusterServer) {
+		spectest.OriginCase{Name: "host set", Want: contract.OriginHostSet, Attributes: []datatype.AttributeID{levelcontrol.AttrCurrentLevel}, Act: func(tb testing.TB, srv contract.ClusterServer) {
 			tb.Helper()
 			if err := lvldef.Wrap(srv).Set(lvldef.Patch{CurrentLevel: ptr(uint8(20))}); err != nil {
 				tb.Fatal(err)
 			}
 		}},
 		moveTo(200),
-		spectest.OriginCase{Name: "OnOff turns on", Want: contract.OriginCommand, Attributes: []uint32{levelcontrol.AttrCurrentLevel}, Act: func(tb testing.TB, _ contract.ClusterServer) {
+		spectest.OriginCase{Name: "OnOff turns on", Want: contract.OriginCommand, Attributes: []datatype.AttributeID{levelcontrol.AttrCurrentLevel}, Act: func(tb testing.TB, _ contract.ClusterServer) {
 			tb.Helper()
 			// OnLevel is set before the audit listens (the server's own
 			// state); OnOff turning on by a command moves the level to it,
@@ -88,7 +89,7 @@ func TestPortLevelControlOrigins(t *testing.T) {
 		d = newDevice(10, true)
 		return levelcontrol.NewServer(levelcontrol.Config{Source: d, Lighting: true})
 	},
-		spectest.OriginCase{Name: "the device moved", Want: contract.OriginHostSet, Attributes: []uint32{levelcontrol.AttrCurrentLevel}, Act: func(tb testing.TB, _ contract.ClusterServer) {
+		spectest.OriginCase{Name: "the device moved", Want: contract.OriginHostSet, Attributes: []datatype.AttributeID{levelcontrol.AttrCurrentLevel}, Act: func(tb testing.TB, _ contract.ClusterServer) {
 			tb.Helper()
 			if err := d.MoveToLevel(context.Background(), lvldef.MoveToLevelRequest{Level: 40}); err != nil {
 				tb.Fatal(err)
@@ -111,7 +112,7 @@ func TestEngineLevelControlOrigins(t *testing.T) {
 		d = newDevice(10, true)
 		return engineServer(d, nil)
 	},
-		spectest.OriginCase{Name: "the device moved", Want: contract.OriginHostSet, Attributes: []uint32{levelcontrol.AttrCurrentLevel}, Act: func(tb testing.TB, _ contract.ClusterServer) {
+		spectest.OriginCase{Name: "the device moved", Want: contract.OriginHostSet, Attributes: []datatype.AttributeID{levelcontrol.AttrCurrentLevel}, Act: func(tb testing.TB, _ contract.ClusterServer) {
 			tb.Helper()
 			if err := d.MoveToLevel(context.Background(), lvldef.MoveToLevelRequest{Level: 40}); err != nil {
 				tb.Fatal(err)
@@ -143,7 +144,7 @@ func TestHostSeesEveryChangeTheWireThrottles(t *testing.T) {
 		})
 		onWire := listen(t, srv)
 		for _, l := range []uint8{20, 30, 40} {
-			if err := srv.SetAttributes(map[uint32]any{levelcontrol.AttrCurrentLevel: l}); err != nil {
+			if err := srv.SetAttributes(map[datatype.AttributeID]any{levelcontrol.AttrCurrentLevel: l}); err != nil {
 				t.Fatal(err)
 			}
 		}

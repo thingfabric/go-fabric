@@ -17,6 +17,7 @@ import (
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/cluster/camera"
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/secure/operational"
@@ -105,7 +106,7 @@ type PeerSessionRequirement struct {
 // newestSession (packages/protocol/src/peer/Peer.ts:440-460, :582-602 at
 // db021da0), whose peer holds every session of the fabric whoever opened it
 // (packages/protocol/src/peer/PeerSet.ts:104, :108-110, :116-125).
-func (b *Bridge) LivePeerSession(fabricIndex uint8, nodeID uint64, req PeerSessionRequirement) (*PeerSession, bool) {
+func (b *Bridge) LivePeerSession(fabricIndex datatype.FabricIndex, nodeID datatype.NodeID, req PeerSessionRequirement) (*PeerSession, bool) {
 	link, ok := b.livePeerLink(fabricIndex, nodeID, req)
 	if !ok {
 		return nil, false
@@ -172,7 +173,7 @@ func (s *PeerSession) transport() string {
 // than Success.
 type invokeStatusError struct {
 	status  im.StatusIB
-	command uint32
+	command datatype.CommandID
 }
 
 func (e *invokeStatusError) Error() string {
@@ -196,7 +197,7 @@ func (e *invokeStatusError) MatterStatusCode() im.StatusCode { return e.status.S
 // Success returns nil; any other status is an error carrying it
 // ([im.StatusCodeError]). A request larger than one message of the
 // session is [ErrPayloadTooLarge] and is not sent.
-func (s *PeerSession) Invoke(ctx context.Context, endpoint uint16, clusterID, commandID uint32, fields spec.Encodable) (*spec.Node, error) {
+func (s *PeerSession) Invoke(ctx context.Context, endpoint datatype.EndpointNumber, clusterID datatype.ClusterID, commandID datatype.CommandID, fields spec.Encodable) (*spec.Node, error) {
 	if s.req.LargeMessage && !routeCarriesLargeMessages(s.link.addr) {
 		return nil, fmt.Errorf("%w: command 0x%02x needs a session that carries large messages", ErrPayloadTooLarge, commandID)
 	}
@@ -258,7 +259,7 @@ func (s *PeerSession) Invoke(ctx context.Context, endpoint uint16, clusterID, co
 // (packages/protocol/src/action/client/ClientInteraction.ts:513, :538-539
 // at db021da0). Comparing the path would be ahead of matter.js (review
 // II, R2-P6-err-0313).
-func decodeInvokeResult(payload []byte, commandID uint32) (*spec.Node, error) {
+func decodeInvokeResult(payload []byte, commandID datatype.CommandID) (*spec.Node, error) {
 	resp, err := im.UnmarshalInvokeResponseTLV(tlv.NewDecoder(payload), func(_ im.ConcreteCommandPath, dec *tlv.Decoder, el tlv.Element) (any, error) {
 		if !el.IsContainer {
 			return nil, errors.New("bridge: command response fields are not a structure")
@@ -530,7 +531,7 @@ func (b *Bridge) openInitiatedExchange(link peerLink) (*initiatedSecureExchange,
 // loss, the peer's other sessions stay open.
 type peerLossOrder interface {
 	RegistrationCount() uint64
-	ClosePeerLostBefore(fabricIndex uint8, peerNodeID, registeredBefore uint64) int
+	ClosePeerLostBefore(fabricIndex datatype.FabricIndex, peerNodeID datatype.NodeID, registeredBefore uint64) int
 }
 
 // handleInitiatedPeerLoss is the outbound-reliable tracker giving up on a
@@ -625,7 +626,7 @@ func (b *Bridge) closeLostPeer(ex *initiatedSecureExchange, why string) {
 		return
 	}
 	peerNodeID := sess.PeerNodeID()
-	var fabricIndex uint8
+	var fabricIndex datatype.FabricIndex
 	if resolver, ok := sessions.(SessionFabricResolver); ok {
 		fabricIndex, _ = resolver.FabricFor(sessionID)
 	}
@@ -645,7 +646,7 @@ func (b *Bridge) closeLostPeer(ex *initiatedSecureExchange, why string) {
 			slog.Int("session_id", int(sessionID)),
 			slog.Int("exchange_id", int(exchangeID)),
 			slog.Int("fabric_index", int(fabricIndex)),
-			slog.Uint64("node_id", peerNodeID),
+			slog.Uint64("node_id", uint64(peerNodeID)),
 			slog.Int("closed", closed),
 			slog.String("hint", why+"; the peer's sessions are force-closed"))
 	}

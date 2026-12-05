@@ -18,6 +18,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
 	woldef "thingfabric.dev/go-fabric/cluster/spec/wakeonlan"
 	"thingfabric.dev/go-fabric/cluster/specserver"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -43,7 +44,7 @@ func (p *platform) LaunchApp(_ context.Context, st *media.AppLauncherState, req 
 	if !p.known(req.Application) {
 		return launcherdef.LauncherResponse{Status: launcherdef.StatusAppNotAvailable}, nil
 	}
-	st.CurrentApp = &launcherdef.ApplicationEPStruct{Application: *req.Application, Endpoint: spectest.Ptr(uint16(3))}
+	st.CurrentApp = &launcherdef.ApplicationEPStruct{Application: *req.Application, Endpoint: spectest.Ptr(datatype.EndpointNumber(3))}
 	p.status(basicdef.ApplicationStatusActiveVisibleFocus)
 	return launcherdef.LauncherResponse{Status: launcherdef.StatusSuccess, Data: spectest.Ptr([]byte("data"))}, nil
 }
@@ -68,12 +69,12 @@ func (p *platform) HideApp(_ context.Context, _ *media.AppLauncherState, req lau
 func newApp(t *testing.T) *media.AppBasicServer {
 	t.Helper()
 	app, err := media.NewAppBasic(media.AppBasicConfig{
-		Attributes: []uint32{basicdef.AttrVendorName, basicdef.AttrVendorId, basicdef.AttrProductId},
+		Attributes: []datatype.AttributeID{basicdef.AttrVendorName, basicdef.AttrVendorId, basicdef.AttrProductId},
 		Initial: media.AppBasicState{
 			VendorName: "Example", VendorID: 0xFFF1, ApplicationName: "Example App", ProductID: 0x8001,
 			Application:        &basicdef.ApplicationStruct{CatalogVendorId: 123, ApplicationId: "exampleid"},
 			Status:             basicdef.ApplicationStatusActiveVisibleFocus,
-			ApplicationVersion: "1.0", AllowedVendorList: []uint16{0xFFF1},
+			ApplicationVersion: "1.0", AllowedVendorList: []datatype.VendorID{0xFFF1},
 		},
 	})
 	if err != nil {
@@ -91,7 +92,7 @@ func TestApplicationLauncher(t *testing.T) {
 	srv, err := media.NewAppLauncher(media.AppLauncherConfig{
 		Port:       &platform{app: app},
 		Features:   launcherdef.FeatureApplicationPlatform,
-		Attributes: []uint32{launcherdef.AttrCurrentApp},
+		Attributes: []datatype.AttributeID{launcherdef.AttrCurrentApp},
 		Initial:    media.AppLauncherState{CatalogList: []uint16{123, 456}},
 	})
 	if err != nil {
@@ -109,7 +110,7 @@ func TestApplicationLauncher(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	wantResponse(t, launcherdef.Definition, launcherdef.CmdLauncherResponse, resp.(launcherdef.LauncherResponse),
+	wantResponse(t, launcherdef.Definition, uint32(launcherdef.CmdLauncherResponse), resp.(launcherdef.LauncherResponse),
 		launcherdef.LauncherResponse{Status: launcherdef.StatusSuccess, Data: spectest.Ptr([]byte("data"))})
 	if v := read(t, srv, launcherdef.AttrCurrentApp).(launcherdef.ApplicationEPStruct); v.Application.ApplicationId != "exampleid" {
 		t.Errorf("CurrentApp %+v", v)
@@ -161,15 +162,15 @@ func TestApplicationBasic(t *testing.T) {
 	if app.MinReadPrivilege(basicdef.AttrAllowedVendorList) != 5 {
 		t.Errorf("AllowedVendorList read privilege %d", app.MinReadPrivilege(basicdef.AttrAllowedVendorList))
 	}
-	if _, err := media.NewAppBasic(media.AppBasicConfig{Initial: media.AppBasicState{AllowedVendorList: []uint16{}}}); !errors.Is(err, media.ErrMissingState) {
+	if _, err := media.NewAppBasic(media.AppBasicConfig{Initial: media.AppBasicState{AllowedVendorList: []datatype.VendorID{}}}); !errors.Is(err, media.ErrMissingState) {
 		t.Errorf("no Application: %v", err)
 	}
 	if _, err := media.NewAppBasic(media.AppBasicConfig{Initial: media.AppBasicState{Application: &basicdef.ApplicationStruct{}}}); !errors.Is(err, media.ErrMissingState) {
 		t.Errorf("no AllowedVendorList: %v", err)
 	}
 	if _, err := media.NewAppBasic(media.AppBasicConfig{Initial: media.AppBasicState{
-		Application: &basicdef.ApplicationStruct{}, AllowedVendorList: []uint16{}, VendorName: "a name longer than thirty-two bytes",
-	}, Attributes: []uint32{basicdef.AttrVendorName}}); !errors.Is(err, specserver.ErrInvalidValue) {
+		Application: &basicdef.ApplicationStruct{}, AllowedVendorList: []datatype.VendorID{}, VendorName: "a name longer than thirty-two bytes",
+	}, Attributes: []datatype.AttributeID{basicdef.AttrVendorName}}); !errors.Is(err, specserver.ErrInvalidValue) {
 		t.Errorf("VendorName over max 32: %v", err)
 	}
 }
@@ -180,7 +181,7 @@ func TestWakeOnLan(t *testing.T) {
 	t.Parallel()
 	lla := []byte{0xfe, 0x80, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1}
 	srv, err := media.NewWakeOnLan(media.WakeOnLanConfig{
-		Attributes: []uint32{woldef.AttrMacAddress, woldef.AttrLinkLocalAddress},
+		Attributes: []datatype.AttributeID{woldef.AttrMacAddress, woldef.AttrLinkLocalAddress},
 		Initial:    media.WakeOnLanState{MacAddress: "02005E102001", LinkLocalAddress: lla},
 	})
 	if err != nil {
@@ -250,7 +251,7 @@ func TestContentLauncher(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	wantResponse(t, launchdef.Definition, launchdef.CmdLauncherResponse, resp.(launchdef.LauncherResponse),
+	wantResponse(t, launchdef.Definition, uint32(launchdef.CmdLauncherResponse), resp.(launchdef.LauncherResponse),
 		launchdef.LauncherResponse{Status: launchdef.StatusSuccess, Data: spectest.Ptr("exampleData")})
 	_, err = invoke(t, srv, launchdef.Definition, launchdef.CmdLaunchContent, launchdef.LaunchContentRequest{})
 	wantStatus(t, err, im.StatusInvalidCommand)
@@ -391,7 +392,7 @@ func TestContentControl(t *testing.T) {
 	}
 	spectest.CheckServer(t, srv, ccdef.Definition, uint32(allContentControl))
 	steps := []struct {
-		cmd uint32
+		cmd datatype.CommandID
 		req spec.Encodable
 	}{
 		{ccdef.CmdEnable, ccdef.EnableRequest{}},
@@ -424,11 +425,11 @@ func TestContentControl(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	wantResponse(t, ccdef.Definition, ccdef.CmdResetPinResponse, resp.(ccdef.ResetPinResponse), ccdef.ResetPinResponse{PinCode: "000000"})
+	wantResponse(t, ccdef.Definition, uint32(ccdef.CmdResetPinResponse), resp.(ccdef.ResetPinResponse), ccdef.ResetPinResponse{PinCode: "000000"})
 	_, err = invoke(t, srv, ccdef.Definition, ccdef.CmdUpdatePin, ccdef.UpdatePinRequest{OldPin: "999999", NewPin: "111111"})
 	wantStatus(t, err, im.StatusUnsupportedAccess)
 	for _, s := range []struct {
-		cmd uint32
+		cmd datatype.CommandID
 		req spec.Encodable
 	}{
 		{ccdef.CmdUnblockUnratedContent, ccdef.UnblockUnratedContentRequest{}},
@@ -480,7 +481,7 @@ func TestContentControlConstruction(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := srv.MatterAcceptedCommands(); !slices.Equal(got, []uint32{ccdef.CmdEnable, ccdef.CmdDisable}) {
+	if got := srv.MatterAcceptedCommands(); !slices.Equal(got, []datatype.CommandID{ccdef.CmdEnable, ccdef.CmdDisable}) {
 		t.Errorf("AcceptedCommandList %v", got)
 	}
 	if _, err := media.NewContentControl(media.ContentControlConfig{}); !errors.Is(err, media.ErrNilPort) {

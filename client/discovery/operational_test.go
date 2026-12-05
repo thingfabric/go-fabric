@@ -11,6 +11,7 @@ import (
 
 	"github.com/miekg/dns"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/mdns"
 )
 
@@ -61,7 +62,7 @@ func TestOperational_ResolveFindsTheSRVTargetsAddress(t *testing.T) {
 		}
 		return nil
 	})
-	s := n.Service(opCFID, opNode)
+	s := n.Service(opCFID, datatype.NodeID(opNode))
 	defer s.Close()
 	if s.Name().QName() != opQ {
 		t.Fatalf("qname = %s", s.Name().QName())
@@ -87,7 +88,7 @@ func TestOperational_ResolveWaitsForANewAddress(t *testing.T) {
 	t.Parallel()
 	n, conn, clk := testNames(t)
 	deliver(t, n, 0, []dns.RR{srvRR(opQ, "ctrl.local", 5540, 120, true)}, aRR("ctrl.local", "192.0.2.1", 120, true))
-	s := n.Service(opCFID, opNode)
+	s := n.Service(opCFID, datatype.NodeID(opNode))
 	defer s.Close()
 	type res struct {
 		addrs []Address
@@ -121,7 +122,7 @@ func TestOperational_ResolveFollowsSRVTargetChanges(t *testing.T) {
 	t.Parallel()
 	n, conn, clk := testNames(t)
 	deliver(t, n, 0, []dns.RR{srvRR(opQ, "old.local", 5540, 120, true)}, aRR("old.local", "192.0.2.1", 120, true))
-	s := n.Service(opCFID, opNode)
+	s := n.Service(opCFID, datatype.NodeID(opNode))
 	defer s.Close()
 	ctx, cancel := context.WithCancel(t.Context())
 	done := make(chan error, 1)
@@ -151,7 +152,7 @@ func TestOperational_ResolveFollowsSRVTargetChanges(t *testing.T) {
 func TestOperational_ResolveOnAClosedCache(t *testing.T) {
 	t.Parallel()
 	n, conn, _ := testNames(t)
-	s := n.Service(opCFID, opNode)
+	s := n.Service(opCFID, datatype.NodeID(opNode))
 	done := make(chan error, 1)
 	go func() { _, err := s.Resolve(t.Context()); done <- err }()
 	waitFor(t, func() bool { return asked(t, conn, opQ, TypeSRV) })
@@ -178,7 +179,7 @@ func TestOperational_ResolveBoundsItsHostDiscoveries(t *testing.T) {
 		srvs = append(srvs, srvRR(opQ, tg, 5540, 120, false))
 	}
 	deliver(t, n, 0, srvs, aRR("known.local", "192.0.2.1", 120, true))
-	s := n.Service(opCFID, opNode)
+	s := n.Service(opCFID, datatype.NodeID(opNode))
 	defer s.Close()
 	ctx, cancel := context.WithCancel(t.Context())
 	done := make(chan error, 1)

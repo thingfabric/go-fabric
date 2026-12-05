@@ -19,6 +19,7 @@ import (
 	wpdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportprovider"
 	wrdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportrequestor"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -190,11 +191,11 @@ type simSignals struct {
 	ends    []wrdef.EndRequest
 }
 
-func (s *simSignals) ConnectPeer(context.Context, uint8, uint64) (camera.PeerSession, error) {
+func (s *simSignals) ConnectPeer(context.Context, datatype.FabricIndex, datatype.NodeID) (camera.PeerSession, error) {
 	return s, nil
 }
 
-func (s *simSignals) Invoke(_ context.Context, _ uint16, _, command uint32, fields spec.Encodable) (*spec.Node, error) {
+func (s *simSignals) Invoke(_ context.Context, _ datatype.EndpointNumber, _ datatype.ClusterID, command datatype.CommandID, fields spec.Encodable) (*spec.Node, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	switch req := fields.(type) {
@@ -250,7 +251,7 @@ func simRefCounts(t *testing.T, c *demoCamera) (video, audio uint8) {
 // (TC_AVSM_2_17.py:268-283 at 6170af84) and returns the session id.
 func simProvideOffer(t *testing.T, c *demoCamera, video, audio uint16) uint16 {
 	t.Helper()
-	usage, origin := wpdef.StreamUsageLiveView, uint16(1)
+	usage, origin := wpdef.StreamUsageLiveView, datatype.EndpointNumber(1)
 	nv, na := spec.Nullable[uint16]{Value: video}, spec.Nullable[uint16]{Value: audio}
 	resp, status := simInvoke(c.camera.WebRtcTransportProvider().Underlying(), wpdef.CmdProvideOffer, wpdef.ProvideOfferRequest{
 		WebRtcSessionId: spec.NullOf[uint16](), Sdp: simTHOffer, StreamUsage: &usage, OriginatingEndpointId: &origin,
@@ -387,11 +388,11 @@ type simNotFound struct {
 	answers int
 }
 
-func (s *simNotFound) ConnectPeer(context.Context, uint8, uint64) (camera.PeerSession, error) {
+func (s *simNotFound) ConnectPeer(context.Context, datatype.FabricIndex, datatype.NodeID) (camera.PeerSession, error) {
 	return s, nil
 }
 
-func (s *simNotFound) Invoke(_ context.Context, _ uint16, _, command uint32, _ spec.Encodable) (*spec.Node, error) {
+func (s *simNotFound) Invoke(_ context.Context, _ datatype.EndpointNumber, _ datatype.ClusterID, command datatype.CommandID, _ spec.Encodable) (*spec.Node, error) {
 	if command != wrdef.CmdAnswer {
 		return nil, nil
 	}
@@ -421,7 +422,7 @@ func TestCameraSimAnswerReusesICECredentials(t *testing.T) {
 	id := simProvideOffer(t, c, video, audio)
 	waitFor(t, "the first Answer", func() bool { a, _ := signals.sent(); return len(a) == 1 })
 
-	usage, origin := wpdef.StreamUsageLiveView, uint16(1)
+	usage, origin := wpdef.StreamUsageLiveView, datatype.EndpointNumber(1)
 	nv, na := spec.Nullable[uint16]{Value: video}, spec.Nullable[uint16]{Value: audio}
 	if _, status := simInvoke(c.camera.WebRtcTransportProvider().Underlying(), wpdef.CmdProvideOffer, wpdef.ProvideOfferRequest{
 		WebRtcSessionId: spec.Nullable[uint16]{Value: id}, Sdp: simTHOffer, StreamUsage: &usage, OriginatingEndpointId: &origin,

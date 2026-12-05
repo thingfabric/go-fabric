@@ -9,6 +9,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/cluster/specserver"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -58,7 +59,7 @@ func TestPin_AddNOC_LengthCap(t *testing.T) {
 			}
 			// The window is armed so the request at the cap reaches the
 			// handler's in-band answer (Matter §11.18.6.8).
-			oc.SetFailSafe(func() (uint8, bool) { return 0, true })
+			oc.SetFailSafe(func() (datatype.FabricIndex, bool) { return 0, true })
 
 			resp, err := oc.MatterInvoke(context.Background(), 0x06, core.AddNOCRequest{
 				NOCValue:         tc.noc,

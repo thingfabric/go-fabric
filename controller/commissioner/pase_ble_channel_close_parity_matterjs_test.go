@@ -24,6 +24,7 @@ import (
 	"thingfabric.dev/go-fabric/client/discovery"
 	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/controller/ca"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/transport/btp"
 	"thingfabric.dev/go-fabric/transport/message"
 	"thingfabric.dev/go-fabric/transport/udp"
@@ -162,7 +163,7 @@ func commissionOverForwarding(t *testing.T, onInbound func(c *forwardingChannel,
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 	_, err := c.Commission(ctx, Options{
-		Fabric: fabric, Passcode: nodePasscode, NodeID: commissionedNode, Channel: ch, Timeout: 20 * time.Second,
+		Fabric: fabric, Passcode: nodePasscode, NodeID: datatype.NodeID(commissionedNode), Channel: ch, Timeout: 20 * time.Second,
 		Progress: func(s Step) {
 			if s.Name == StepPASE && s.Phase != StepStarted {
 				pase.Store(int32(s.Phase))

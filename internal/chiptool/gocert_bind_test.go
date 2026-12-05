@@ -27,6 +27,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec/onoff"
 	gocontroller "thingfabric.dev/go-fabric/controller"
 	"thingfabric.dev/go-fabric/controller/client"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // The BIND cases: matter.js's TC-BIND-2.1 and 2.3 run a light switch as the
@@ -72,7 +73,7 @@ type bindRun struct {
 	ctrl  *gocontroller.Controller
 	nodes map[string]*client.Node
 	devs  map[string]*bridgeProcess
-	sw    uint16
+	sw    datatype.EndpointNumber
 }
 
 func (b *bindRun) node(role string) (*client.Node, error) {
@@ -83,7 +84,7 @@ func (b *bindRun) node(role string) (*client.Node, error) {
 	return n, nil
 }
 
-func (b *bindRun) nodeID(role string) (uint64, error) {
+func (b *bindRun) nodeID(role string) (datatype.NodeID, error) {
 	n, err := b.node(role)
 	if err != nil {
 		return 0, err
@@ -104,7 +105,7 @@ func (b *bindRun) factoryReset(th *goTH) error {
 	if len(th.extraEPs) != 1 {
 		return fmt.Errorf("the --light-switch daemon serves %v beyond the committed endpoints; the switch is one", th.extraEPs)
 	}
-	b.sw = th.extraEPs[0]
+	b.sw = datatype.EndpointNumber(th.extraEPs[0])
 	names, err := th.names()
 	if err != nil {
 		return err
@@ -144,8 +145,8 @@ func (b *bindRun) commissionStep(role string, index int) func(th *goTH) error {
 // bindEntry is a BindingEntrySpec (tc-bind-support.ts:111).
 type bindEntry struct {
 	role     string
-	endpoint uint16
-	group    uint16
+	endpoint datatype.EndpointNumber
+	group    datatype.GroupID
 }
 
 // writeBinding is writeBindingStep (tc-bind-support.ts:207-252).
@@ -251,24 +252,24 @@ func (b *bindRun) appendACL(th *goTH, role string, entry accesscontrol.AccessCon
 }
 
 // onOffTarget is an ACL target: OnOff on endpoint.
-func onOffTarget(endpoint uint16) spec.Nullable[[]accesscontrol.AccessControlTargetStruct] {
+func onOffTarget(endpoint datatype.EndpointNumber) spec.Nullable[[]accesscontrol.AccessControlTargetStruct] {
 	return spec.ValueOf([]accesscontrol.AccessControlTargetStruct{{
-		Cluster: spec.ValueOf(onoff.ClusterID), Endpoint: spec.ValueOf(endpoint), DeviceType: spec.NullOf[uint32](),
+		Cluster: spec.ValueOf(onoff.ClusterID), Endpoint: spec.ValueOf(endpoint), DeviceType: spec.NullOf[datatype.DeviceTypeID](),
 	}})
 }
 
 // grantOperate is grantOperate (tc-bind-support.ts:254-270): role lets the
 // DUT operate OnOff on endpoint over CASE.
-func (b *bindRun) grantOperate(th *goTH, role string, endpoint uint16) error {
+func (b *bindRun) grantOperate(th *goTH, role string, endpoint datatype.EndpointNumber) error {
 	dut, err := b.nodeID("dut")
 	if err != nil {
 		return err
 	}
 	const authModeCASE = 2 // AUTH_MODE_CASE (:63)
 	err = b.appendACL(th, role, accesscontrol.AccessControlEntryStruct{
-		Privilege: privOperate, AuthMode: authModeCASE, Subjects: spec.ValueOf([]uint64{dut}), Targets: onOffTarget(endpoint),
+		Privilege: privOperate, AuthMode: authModeCASE, Subjects: spec.ValueOf([]uint64{uint64(dut)}), Targets: onOffTarget(endpoint),
 	}, func(e accesscontrol.AccessControlEntryStruct) bool {
-		return e.Privilege >= privOperate && e.AuthMode == authModeCASE && !e.Subjects.Null && slices.Contains(e.Subjects.Value, dut)
+		return e.Privilege >= privOperate && e.AuthMode == authModeCASE && !e.Subjects.Null && slices.Contains(e.Subjects.Value, uint64(dut))
 	})
 	if err == nil {
 		th.note("%s admits node %d to operate OnOff on endpoint %d", strings.ToUpper(role), dut, endpoint)
@@ -327,7 +328,7 @@ func firstLineOf(s string) string {
 }
 
 // onOffIs waits up to d for role's OnOff on endpoint to read want.
-func (b *bindRun) onOffIs(th *goTH, role string, endpoint uint16, want bool, d time.Duration) error {
+func (b *bindRun) onOffIs(th *goTH, role string, endpoint datatype.EndpointNumber, want bool, d time.Duration) error {
 	n, err := b.node(role)
 	if err != nil {
 		return err
@@ -349,7 +350,7 @@ func (b *bindRun) onOffIs(th *goTH, role string, endpoint uint16, want bool, d t
 
 // stays holds role's attribute at want for d: the TS's absence check over
 // its ABSENCE_WINDOW (tc-bind-support.ts:105).
-func (b *bindRun) stays(th *goTH, role string, endpoint uint16, want bool, d time.Duration) error {
+func (b *bindRun) stays(th *goTH, role string, endpoint datatype.EndpointNumber, want bool, d time.Duration) error {
 	n, err := b.node(role)
 	if err != nil {
 		return err
@@ -371,7 +372,7 @@ func (b *bindRun) stays(th *goTH, role string, endpoint uint16, want bool, d tim
 // readOnOff is readOnOffStep (tc-bind-support.ts:516-532).
 func (b *bindRun) readOnOff(role string, endpoint func() uint16, want bool) func(th *goTH) error {
 	return func(th *goTH) error {
-		if err := b.onOffIs(th, role, endpoint(), want, 0); err != nil {
+		if err := b.onOffIs(th, role, datatype.EndpointNumber(endpoint()), want, 0); err != nil {
 			return err
 		}
 		th.note("%s endpoint %d OnOff=%t", strings.ToUpper(role), endpoint(), want)
@@ -383,7 +384,7 @@ func (b *bindRun) readOnOff(role string, endpoint func() uint16, want bool) func
 func (th *goTH) onOffEndpoints() []uint16 {
 	var out []uint16
 	for _, ep := range th.pics.sorted {
-		if ok, _ := th.picsHolds("OO.S", ep); ok && ep != 0 {
+		if ok, _ := th.picsHolds("OO.S", datatype.EndpointNumber(ep)); ok && ep != 0 {
 			out = append(out, ep)
 		}
 	}
@@ -416,26 +417,26 @@ func caseBIND21() goCertCase {
 				if err := eps(th); err != nil {
 					return err
 				}
-				return b.writeBinding(bindEntry{role: "th2", endpoint: th2EP}, bindEntry{role: "th3", endpoint: th3EP})(th)
+				return b.writeBinding(bindEntry{role: "th2", endpoint: datatype.EndpointNumber(th2EP)}, bindEntry{role: "th3", endpoint: datatype.EndpointNumber(th3EP)})(th)
 			}},
 			{n: "6", line: 55, title: "TH1 enables DUT as Controller", run: func(th *goTH) error {
-				return errors.Join(b.grantOperate(th, "th2", th2EP), b.grantOperate(th, "th3", th3EP))
+				return errors.Join(b.grantOperate(th, "th2", datatype.EndpointNumber(th2EP)), b.grantOperate(th, "th3", datatype.EndpointNumber(th3EP)))
 			}},
 			{n: "7", line: 69, pics: "OO.C.C01.Tx", title: "DUT is triggered to send On to its binding entries", run: func(th *goTH) error {
 				if err := b.trigger(th, "on"); err != nil {
 					return err
 				}
-				return errors.Join(b.onOffIs(th, "th2", th2EP, true, bindLogTimeout), b.onOffIs(th, "th3", th3EP, true, bindLogTimeout))
+				return errors.Join(b.onOffIs(th, "th2", datatype.EndpointNumber(th2EP), true, bindLogTimeout), b.onOffIs(th, "th3", datatype.EndpointNumber(th3EP), true, bindLogTimeout))
 			}},
 			{n: "8", line: 92, pics: "OO.C.C01.Tx", title: "TH1 reads OnOff from TH2", run: b.readOnOff("th2", func() uint16 { return th2EP }, true)},
 			{n: "9", line: 96, title: "TH1 removes the binding entry for TH3", run: func(th *goTH) error {
-				return b.writeBinding(bindEntry{role: "th2", endpoint: th2EP})(th)
+				return b.writeBinding(bindEntry{role: "th2", endpoint: datatype.EndpointNumber(th2EP)})(th)
 			}},
 			{n: "10", line: 102, pics: "OO.C.C00.Tx", title: "DUT is triggered to send Off to its binding entries", run: func(th *goTH) error {
 				if err := b.trigger(th, "off"); err != nil {
 					return err
 				}
-				return errors.Join(b.onOffIs(th, "th2", th2EP, false, bindLogTimeout), b.stays(th, "th3", th3EP, true, bindAbsenceWindow))
+				return errors.Join(b.onOffIs(th, "th2", datatype.EndpointNumber(th2EP), false, bindLogTimeout), b.stays(th, "th3", datatype.EndpointNumber(th3EP), true, bindAbsenceWindow))
 			}},
 			{n: "11", line: 133, pics: "OO.C.C00.Tx", title: "TH1 reads OnOff from TH2", run: b.readOnOff("th2", func() uint16 { return th2EP }, false)},
 			{n: "12", line: 137, pics: "OO.C.C01.Tx", title: "TH1 reads OnOff from TH3", run: b.readOnOff("th3", func() uint16 { return th3EP }, true)},
@@ -445,8 +446,8 @@ func caseBIND21() goCertCase {
 
 // The BIND-2.3 group (TC-BIND-2.3.test.ts:32-33).
 const (
-	bindGroupID     uint16 = 1
-	bindGroupKeySet uint16 = 0x01a1
+	bindGroupID     datatype.GroupID = 1
+	bindGroupKeySet uint16           = 0x01a1
 )
 
 // caseBIND23 is TC-BIND-2.3 on the branch the daemons' roots call for: a
@@ -474,7 +475,7 @@ func caseBIND23() goCertCase {
 			return run(th)
 		}
 	}
-	join := func(role string, endpoints []uint16) func(th *goTH) error {
+	join := func(role string, endpoints []datatype.EndpointNumber) func(th *goTH) error {
 		return func(th *goTH) error {
 			n, err := b.node(role)
 			if err != nil {
@@ -523,7 +524,7 @@ func caseBIND23() goCertCase {
 		if err != nil {
 			return err
 		}
-		_, err = th.invoke(n, cmdPath(th2EP, groups.ClusterID, groups.CmdAddGroup),
+		_, err = th.invoke(n, cmdPath(datatype.EndpointNumber(th2EP), groups.ClusterID, groups.CmdAddGroup),
 			groups.AddGroupRequest{GroupId: bindGroupID, GroupName: ""}, true, client.InvokeOptions{})
 		return err
 	}
@@ -547,7 +548,7 @@ func caseBIND23() goCertCase {
 			}},
 			{n: "4a", line: 191, title: "TH2 has an ACL entry with AuthMode Group", run: func(th *goTH) error {
 				err := b.appendACL(th, "th2", accesscontrol.AccessControlEntryStruct{
-					Privilege: privOperate, AuthMode: authModeGroup, Subjects: spec.ValueOf([]uint64{uint64(bindGroupID)}), Targets: onOffTarget(th2EP),
+					Privilege: privOperate, AuthMode: authModeGroup, Subjects: spec.ValueOf([]uint64{uint64(bindGroupID)}), Targets: onOffTarget(datatype.EndpointNumber(th2EP)),
 				}, func(e accesscontrol.AccessControlEntryStruct) bool {
 					return e.AuthMode == authModeGroup && !e.Subjects.Null && slices.Contains(e.Subjects.Value, uint64(bindGroupID))
 				})
@@ -603,19 +604,19 @@ func caseBIND23() goCertCase {
 				return nil
 			})},
 			{n: "9b", line: 243, title: "Groupcast JoinGroup on TH2 with EP1 and Key1", run: on("groupcast", func(th *goTH) error {
-				return join("th2", []uint16{th2EP})(th)
+				return join("th2", []datatype.EndpointNumber{datatype.EndpointNumber(th2EP)})(th)
 			})},
 			{n: "10", line: 259, title: "TH1 writes a group Binding entry into the DUT", run: b.writeBinding(bindEntry{group: bindGroupID})},
 			{n: "11", line: 267, title: "group settings on the DUT", run: on("legacy", func(th *goTH) error {
 				return errors.Join(keySetWrite("dut")(th), groupKeyMap("dut")(th))
 			})},
-			{n: "12", line: 284, title: "Groupcast JoinGroup on the DUT with no endpoints and Key1", run: on("groupcast", join("dut", []uint16{}))},
+			{n: "12", line: 284, title: "Groupcast JoinGroup on the DUT with no endpoints and Key1", run: on("groupcast", join("dut", []datatype.EndpointNumber{}))},
 			{n: "13a", line: 296, pics: "OO.C.C00.Tx", title: "TH1 sends a unicast Off to TH2", run: func(th *goTH) error {
 				n, err := b.node("th2")
 				if err != nil {
 					return err
 				}
-				if _, err := th.invoke(n, cmdPath(th2EP, onoff.ClusterID, onoff.CmdOff), emptyFields, false, client.InvokeOptions{}); err != nil {
+				if _, err := th.invoke(n, cmdPath(datatype.EndpointNumber(th2EP), onoff.ClusterID, onoff.CmdOff), emptyFields, false, client.InvokeOptions{}); err != nil {
 					return err
 				}
 				th.note("TH2 answered Off with SUCCESS")
@@ -634,7 +635,7 @@ func caseBIND23() goCertCase {
 				if m[1] != strconv.Itoa(int(bindGroupID)) || m[2] != "ff05::fa" { // IANA_GROUPCAST_MULTICAST_ADDRESS under the Groupcast branch (:143-146)
 					return fmt.Errorf("the DUT sent group %s's command to [%s], where Groupcast's IanaAddr policy makes it ff05::fa", m[1], m[2])
 				}
-				if err := b.onOffIs(th, "th2", th2EP, true, bindLogTimeout); err != nil {
+				if err := b.onOffIs(th, "th2", datatype.EndpointNumber(th2EP), true, bindLogTimeout); err != nil {
 					return err
 				}
 				th.note("the DUT sent group %d's OnOff.on to [%s]; TH2 endpoint %d turned on", bindGroupID, m[2], th2EP)
@@ -650,7 +651,7 @@ func caseBIND23() goCertCase {
 				if strings.Contains(th.dut.snapshotStderr()[offset:], "msg=lightswitch.send command=off") {
 					return errors.New("the DUT sent Off with no binding entry")
 				}
-				return b.stays(th, "th2", th2EP, true, bindAbsenceWindow)
+				return b.stays(th, "th2", datatype.EndpointNumber(th2EP), true, bindAbsenceWindow)
 			}},
 			{n: "16b", line: 362, pics: "OO.C.C01.Tx", title: "TH1 reads OnOff from TH2", run: b.readOnOff("th2", func() uint16 { return th2EP }, true)},
 		},

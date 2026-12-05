@@ -6,6 +6,7 @@ package node_test
 import (
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/store"
 )
@@ -48,7 +49,7 @@ func TestServerNodeOrphanedFabricDataParityMatterJS(t *testing.T) {
 	}
 }
 
-func firstFabricOf(t *testing.T, p *fabrictest.Pair) uint8 {
+func firstFabricOf(t *testing.T, p *fabrictest.Pair) datatype.FabricIndex {
 	t.Helper()
 	infos, err := p.Device.Node().FabricInfos(parityCtx(t))
 	if err != nil || len(infos) != 1 {

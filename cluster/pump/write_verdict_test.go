@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/pump"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // laterPump is a host that applies a write later: its state does not
@@ -57,7 +58,7 @@ func TestPumpWriteVerdictIsTheWrittenValueAgainstTheHeldOne(t *testing.T) {
 	}
 	for _, tc := range []struct {
 		name          string
-		attr          uint32
+		attr          datatype.AttributeID
 		held, written any
 	}{
 		{"OperationMode", pump.AttrOperationMode, uint64(pump.OperationNormal), uint64(pump.OperationMaximum)},

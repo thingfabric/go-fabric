@@ -97,14 +97,14 @@ func TestSecureStatusReportDoesNotAbortPASE(t *testing.T) {
 		}
 		failure := mrp.EncodeStatusReport(mrp.SCStatusGeneralFailure, uint32(mrp.SecureChannelProtocolID), mrp.SCStatusProtocolInvalidParameter, nil)
 		proto := message.ProtocolHeader{ProtocolID: mrp.SecureChannelProtocolID, Opcode: mrp.SCOpcodeStatusReport, ExchangeID: key.ExchangeID}
-		secure := &message.Header{SessionID: 0x0901, MessageCounter: 7, HasSourceNodeID: true, SourceNodeID: key.InitiatorNodeID}
+		secure := &message.Header{SessionID: 0x0901, MessageCounter: 7, HasSourceNodeID: true, SourceNodeID: uint64(key.InitiatorNodeID)}
 		if b.abortPaseOnStatusReport(loopbackSrc(), secure, proto, failure) {
 			t.Error("a secure session's report was taken as the PASE handshake's")
 		}
 		if !inFlight() {
 			t.Fatal("a secure session's failure report ended the PASE handshake in flight")
 		}
-		unsecured := &message.Header{SessionID: 0, MessageCounter: 8, HasSourceNodeID: true, SourceNodeID: key.InitiatorNodeID}
+		unsecured := &message.Header{SessionID: 0, MessageCounter: 8, HasSourceNodeID: true, SourceNodeID: uint64(key.InitiatorNodeID)}
 		if !b.abortPaseOnStatusReport(loopbackSrc(), unsecured, proto, failure) || inFlight() {
 			t.Fatal("the unsecured failure report did not end the PASE handshake")
 		}

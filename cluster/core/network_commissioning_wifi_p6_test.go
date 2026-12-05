@@ -13,6 +13,7 @@ import (
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	netcommdef "thingfabric.dev/go-fabric/cluster/spec/networkcommissioning"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // A fail-safe that expires during a ConnectNetwork's join cancels that
@@ -25,7 +26,7 @@ func TestWiFiExpiryAbandonsTheCommandsJoinBeforeTheRejoin(t *testing.T) {
 		clk := clocktest.New(time.Unix(1_700_000_000, 0))
 		var armed atomic.Bool
 		d := newHeldDriver()
-		w, err := NewWiFiNetworkCommissioning(WiFiNetworkCommissioningConfig{Driver: d, FailSafe: func() (uint8, bool) { return 0, armed.Load() }, Clock: clk, MaxNetworks: 2})
+		w, err := NewWiFiNetworkCommissioning(WiFiNetworkCommissioningConfig{Driver: d, FailSafe: func() (datatype.FabricIndex, bool) { return 0, armed.Load() }, Clock: clk, MaxNetworks: 2})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -82,7 +83,7 @@ func TestWiFiDriverCallsAreBoundedByTheAdvertisedTimes(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		d := slowScanDriver{newHeldDriver()}
 		w, err := NewWiFiNetworkCommissioning(WiFiNetworkCommissioningConfig{
-			Driver: d, FailSafe: func() (uint8, bool) { return 0, true }, ScanMaxTimeSeconds: 1, ConnectMaxTimeSeconds: 1,
+			Driver: d, FailSafe: func() (datatype.FabricIndex, bool) { return 0, true }, ScanMaxTimeSeconds: 1, ConnectMaxTimeSeconds: 1,
 		})
 		if err != nil {
 			t.Fatal(err)

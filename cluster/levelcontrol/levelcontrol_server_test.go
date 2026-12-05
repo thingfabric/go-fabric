@@ -17,6 +17,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/cluster/wire"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
@@ -175,7 +176,7 @@ func TestAttributesReadBackWhatThePortReports(t *testing.T) {
 
 	tests := []struct {
 		name   string
-		attrID uint32
+		attrID datatype.AttributeID
 		want   any
 	}{
 		{name: "CurrentLevel is the port's level", attrID: levelcontrol.AttrCurrentLevel, want: uint8(128)},
@@ -218,7 +219,7 @@ func TestUnobservedQualityXAttributesReadAsNull(t *testing.T) {
 	t.Parallel()
 
 	srv := levelcontrol.NewServer(levelcontrol.Config{Source: &fakeHost{}})
-	for _, attrID := range []uint32{levelcontrol.AttrCurrentLevel, levelcontrol.AttrOnLevel} {
+	for _, attrID := range []datatype.AttributeID{levelcontrol.AttrCurrentLevel, levelcontrol.AttrOnLevel} {
 		got, ok := srv.MatterRead(attrID)
 		if !ok {
 			t.Fatalf("MatterRead(0x%04X) returned ok=false", attrID)
@@ -239,7 +240,7 @@ func TestUnservedAttributesAreNotResolved(t *testing.T) {
 	// DefaultMoveRate (O), StartUpCurrentLevel (LT). MinLevel / MaxLevel
 	// are served — see TestMinAndMaxLevelAreServed.
 	for _, attrID := range []uint32{0x0001, 0x0004, 0x0010, 0x0014, 0x4000} {
-		if _, ok := srv.MatterRead(attrID); ok {
+		if _, ok := srv.MatterRead(datatype.AttributeID(attrID)); ok {
 			t.Errorf("MatterRead(0x%04X) resolved, but the attribute is not conformance M here", attrID)
 		}
 	}
@@ -269,7 +270,7 @@ func TestEveryCommandReachesThePort(t *testing.T) {
 
 	tests := []struct {
 		name   string
-		cmdID  uint32
+		cmdID  datatype.CommandID
 		fields any
 		want   string
 	}{
@@ -359,7 +360,7 @@ func TestRawPayloadGoesThroughTheWireDecoders(t *testing.T) {
 
 	tests := []struct {
 		name   string
-		cmdID  uint32
+		cmdID  datatype.CommandID
 		build  func(e *tlv.Encoder)
 		verify func(t *testing.T, got any)
 	}{
@@ -470,7 +471,7 @@ func TestHostRefusalIsNotSuccess(t *testing.T) {
 
 	tests := []struct {
 		name   string
-		cmdID  uint32
+		cmdID  datatype.CommandID
 		fields any
 	}{
 		{name: "MoveToLevel", cmdID: levelcontrol.CmdMoveToLevel, fields: wire.MoveToLevelRequest{Level: 1}},
@@ -604,7 +605,7 @@ func TestHandOffCommandReportsTheMoveOnce(t *testing.T) {
 					t.Fatalf("CurrentLevel %v before the move, want 128", got)
 				}
 				if scene {
-					srv.MatterApplySceneValues(context.Background(), map[uint32]uint64{levelcontrol.AttrCurrentLevel: 60}, 0)
+					srv.MatterApplySceneValues(context.Background(), map[datatype.AttributeID]uint64{levelcontrol.AttrCurrentLevel: 60}, 0)
 				} else if _, err := srv.MatterInvoke(context.Background(), levelcontrol.CmdMoveToLevel, wire.MoveToLevelRequest{Level: 60}); err != nil {
 					t.Fatal(err)
 				}
@@ -783,7 +784,7 @@ func TestRejectedPayloadsCarryTheRightStatus(t *testing.T) {
 
 	tests := []struct {
 		name   string
-		cmdID  uint32
+		cmdID  datatype.CommandID
 		fields any
 		want   im.StatusCode
 	}{
@@ -853,7 +854,7 @@ func TestWriteStatuses(t *testing.T) {
 
 	tests := []struct {
 		name   string
-		attrID uint32
+		attrID datatype.AttributeID
 		value  any
 		want   im.StatusCode
 	}{
@@ -956,19 +957,19 @@ func TestSurfaceLists(t *testing.T) {
 
 	srv := levelcontrol.NewServer(levelcontrol.Config{Source: observedHost()})
 
-	wantAttrs := []uint32{levelcontrol.AttrCurrentLevel, levelcontrol.AttrMinLevel, levelcontrol.AttrMaxLevel, levelcontrol.AttrOptions, levelcontrol.AttrOnLevel}
+	wantAttrs := []datatype.AttributeID{levelcontrol.AttrCurrentLevel, levelcontrol.AttrMinLevel, levelcontrol.AttrMaxLevel, levelcontrol.AttrOptions, levelcontrol.AttrOnLevel}
 	if got := srv.MatterAttributes(); !reflect.DeepEqual(got, wantAttrs) {
 		t.Errorf("MatterAttributes() = %v, want %v", got, wantAttrs)
 	}
 
-	wantCmds := []uint32{0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07}
+	wantCmds := []datatype.CommandID{0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07}
 	if got := srv.MatterAcceptedCommands(); !reflect.DeepEqual(got, wantCmds) {
 		t.Errorf("MatterAcceptedCommands() = %v, want %v", got, wantCmds)
 	}
 	if got := srv.MatterGeneratedCommands(); got != nil {
 		t.Errorf("MatterGeneratedCommands() = %v, want nil — every command is status-only", got)
 	}
-	if got := srv.MatterReportable(); !reflect.DeepEqual(got, []uint32{levelcontrol.AttrCurrentLevel}) {
+	if got := srv.MatterReportable(); !reflect.DeepEqual(got, []datatype.AttributeID{levelcontrol.AttrCurrentLevel}) {
 		t.Errorf("MatterReportable() = %v, want [CurrentLevel]", got)
 	}
 	if got := srv.MatterClusterID(); got != 0x0008 {
@@ -1019,13 +1020,13 @@ func TestReportsOnlyAChange(t *testing.T) {
 			t.Errorf("%s: CurrentLevel %v and %d change reports, want %d and one", what, got, reports.count()-n, to)
 		}
 	}
-	invoke := func(cmd uint32, fields any) func() error {
+	invoke := func(cmd datatype.CommandID, fields any) func() error {
 		return func() error { _, err := srv.MatterInvoke(ctx, cmd, fields); return err }
 	}
 	// A write goes through the dispatcher and is judged by the endpoint's
 	// DataVersion, the one a controller is served ([serve]).
 	e := serve(t, srv)
-	writeUnchanged := func(what string, attr uint32, v any) {
+	writeUnchanged := func(what string, attr datatype.AttributeID, v any) {
 		t.Helper()
 		before := e.version()
 		if changed, err := e.write(ctx, attr, v); err != nil || changed {
@@ -1035,7 +1036,7 @@ func TestReportsOnlyAChange(t *testing.T) {
 			t.Errorf("%s changed nothing but advanced the endpoint's DataVersion %d -> %d", what, before, got)
 		}
 	}
-	writeAdvanced := func(what string, attr uint32, v any) {
+	writeAdvanced := func(what string, attr datatype.AttributeID, v any) {
 		t.Helper()
 		before := e.version()
 		if changed, err := e.write(ctx, attr, v); err != nil || !changed {

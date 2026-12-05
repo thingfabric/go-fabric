@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/clock"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/groups"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/schema"
@@ -36,9 +37,9 @@ type GroupMessaging interface {
 	OnMembershipChanged(fn func())
 	// OnGroupTableChanged registers a callback for a change of a
 	// fabric's group table.
-	OnGroupTableChanged(fn func(fabricIndex uint8))
+	OnGroupTableChanged(fn func(fabricIndex datatype.FabricIndex))
 	// ForgetFabric drops a removed fabric's group state.
-	ForgetFabric(fabricIndex uint8)
+	ForgetFabric(fabricIndex datatype.FabricIndex)
 	// ReportGroupMessage hands the outcome of a received group message
 	// to whoever observes it — the Groupcast server while a fabric is
 	// under GroupcastTesting ([groups.Manager.ReportGroupMessage]).
@@ -61,10 +62,10 @@ func (noopGroupMessaging) Decode(context.Context, []byte) (*groups.Message, erro
 func (noopGroupMessaging) Memberships(context.Context) ([]groups.Membership, error) {
 	return nil, nil
 }
-func (noopGroupMessaging) OnMembershipChanged(func())                  {}
-func (noopGroupMessaging) OnGroupTableChanged(func(uint8))             {}
-func (noopGroupMessaging) ForgetFabric(uint8)                          {}
-func (noopGroupMessaging) ReportGroupMessage(groups.GroupMessageEvent) {}
+func (noopGroupMessaging) OnMembershipChanged(func())                     {}
+func (noopGroupMessaging) OnGroupTableChanged(func(datatype.FabricIndex)) {}
+func (noopGroupMessaging) ForgetFabric(datatype.FabricIndex)              {}
+func (noopGroupMessaging) ReportGroupMessage(groups.GroupMessageEvent)    {}
 
 // AttachGroupMessaging wires group communication: the bridge then
 // authenticates group messages through g and routes a group Invoke or
@@ -88,7 +89,7 @@ func (b *Bridge) AttachGroupMessaging(g GroupMessaging) {
 			b.reconcileGroupMemberships()
 		}
 	})
-	g.OnGroupTableChanged(func(uint8) {
+	g.OnGroupTableChanged(func(datatype.FabricIndex) {
 		if b.groupMessagingPort() == g {
 			b.markGroupTableDirty()
 		}
@@ -295,7 +296,7 @@ func (b *Bridge) dispatchGroupMessage(ctx context.Context, buf []byte, src *net.
 	if msg.Duplicate {
 		b.logger.Debug("matter.rx.group.duplicate",
 			slog.String("src", srcString(src)), slog.Int("group_id", int(msg.GroupID)),
-			slog.Uint64("source_node_id", msg.SourceNodeID), slog.Uint64("counter", uint64(msg.Header.MessageCounter)))
+			slog.Uint64("source_node_id", uint64(msg.SourceNodeID)), slog.Uint64("counter", uint64(msg.Header.MessageCounter)))
 		// Mirrors the ExchangeManager DuplicateMessageError branch for a
 		// group session: reported as MessageReplay, then dropped.
 		port.ReportGroupMessage(groups.GroupMessageEvent{

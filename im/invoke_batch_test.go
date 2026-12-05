@@ -6,10 +6,12 @@ package im
 import (
 	"context"
 	"testing"
+
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // concretePath is a fully-qualified command path helper for the batch tests.
-func concretePath(endpoint uint16, cluster, command uint32) ConcreteCommandPath {
+func concretePath(endpoint datatype.EndpointNumber, cluster datatype.ClusterID, command datatype.CommandID) ConcreteCommandPath {
 	return ConcreteCommandPath{
 		Endpoint: endpoint, HasEndpoint: true,
 		Cluster: cluster, HasCluster: true,
@@ -105,7 +107,7 @@ func batchOfN(n int) InvokeRequest {
 	for i := range invokes {
 		//nolint:gosec // test fixture, n bounded by callers below.
 		invokes[i] = CommandInvocation{
-			Path:          concretePath(uint16(i+1), 0x0006, 0x01),
+			Path:          concretePath(datatype.EndpointNumber(i+1), 0x0006, 0x01),
 			CommandRef:    uint16(i + 1),
 			HasCommandRef: true,
 		}

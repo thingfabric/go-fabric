@@ -19,6 +19,7 @@ import (
 	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/client/handshake"
 	"thingfabric.dev/go-fabric/clock"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/secure/mattercert"
 	"thingfabric.dev/go-fabric/secure/sigma"
@@ -26,7 +27,7 @@ import (
 )
 
 // controllerNodeID is our node id on the responder tests' fabric.
-const controllerNodeID uint64 = 0x0000_0000_0001_1111
+const controllerNodeID datatype.NodeID = 0x0000_0000_0001_1111
 
 // responderRig is a CASE server on one manager (the controller) and a
 // second manager acting as the node that opens CASE to it, both holding
@@ -54,10 +55,10 @@ type responderRig struct {
 
 // fabricOf is our side of the bridgetest CA's fabric as node nodeID with
 // fabric index index.
-func fabricOf(t *testing.T, c *bridgetest.Commissioner, nodeID uint64, index uint8) handshake.Fabric {
+func fabricOf(t *testing.T, c *bridgetest.Commissioner, nodeID datatype.NodeID, index uint8) handshake.Fabric {
 	t.Helper()
 	id := c.ControllerIdentity(nodeID)
-	id.FabricIndex = index
+	id.FabricIndex = datatype.FabricIndex(index)
 	verifier, err := mattercert.NewVerifier(c.RootPublicKey(), clock.System{})
 	if err != nil {
 		t.Fatal(err)
@@ -80,7 +81,7 @@ func newResponderRig(t *testing.T) *responderRig {
 	server, err := handshake.NewCASEServer(r.serverMgr, handshake.CASEServerConfig{
 		Fabrics:    handshake.FabricList{fabricOf(t, c, controllerNodeID, 1)},
 		Resumption: savingStore{r.store, r.saved},
-		OnSession: func(s *exchange.Session, fabricIndex uint8) {
+		OnSession: func(s *exchange.Session, fabricIndex datatype.FabricIndex) {
 			if fabricIndex != 1 || s.FabricIndex() != 1 {
 				t.Errorf("OnSession fabric index %d / %d", fabricIndex, s.FabricIndex())
 			}

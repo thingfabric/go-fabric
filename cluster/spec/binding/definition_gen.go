@@ -15,49 +15,50 @@ package binding
 
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
 // Cluster identity.
 const (
-	ClusterID uint32 = 0x001E
-	Name             = "Binding"
-	Revision  uint16 = 1
+	ClusterID datatype.ClusterID = 0x001E
+	Name                         = "Binding"
+	Revision  uint16             = 1
 )
 
 // Attribute ids.
 const (
-	AttrBinding uint32 = 0x0000 // list[TargetStruct], M, RW F VM, N
+	AttrBinding datatype.AttributeID = 0x0000 // list[TargetStruct], M, RW F VM, N
 )
 
 // TargetStruct is the TargetStruct struct.
 type TargetStruct struct {
-	Node        *uint64 // 1: node-id, Endpoint
-	Group       *uint16 // 2: group-id, !Endpoint, min 1
-	Endpoint    *uint16 // 3: endpoint-no, !Group
-	Cluster     *uint32 // 4: cluster-id, O
-	FabricIndex uint8   // 254: FabricIndex, M, 1 to 254
+	Node        *datatype.NodeID         // 1: node-id, Endpoint
+	Group       *datatype.GroupID        // 2: group-id, !Endpoint, min 1
+	Endpoint    *datatype.EndpointNumber // 3: endpoint-no, !Group
+	Cluster     *datatype.ClusterID      // 4: cluster-id, O
+	FabricIndex datatype.FabricIndex     // 254: FabricIndex, M, 1 to 254
 }
 
 // EncodeTLV implements spec.Encodable.
 func (v TargetStruct) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 	enc.StartStruct(tag)
-	spec.PutOptional(enc, tlv.ContextTag(1), v.Node, spec.PutUint[uint64])
-	spec.PutOptional(enc, tlv.ContextTag(2), v.Group, spec.PutUint[uint16])
-	spec.PutOptional(enc, tlv.ContextTag(3), v.Endpoint, spec.PutUint[uint16])
-	spec.PutOptional(enc, tlv.ContextTag(4), v.Cluster, spec.PutUint[uint32])
-	spec.PutUint[uint8](enc, tlv.ContextTag(254), v.FabricIndex)
+	spec.PutOptional(enc, tlv.ContextTag(1), v.Node, spec.PutUint[datatype.NodeID])
+	spec.PutOptional(enc, tlv.ContextTag(2), v.Group, spec.PutUint[datatype.GroupID])
+	spec.PutOptional(enc, tlv.ContextTag(3), v.Endpoint, spec.PutUint[datatype.EndpointNumber])
+	spec.PutOptional(enc, tlv.ContextTag(4), v.Cluster, spec.PutUint[datatype.ClusterID])
+	spec.PutUint[datatype.FabricIndex](enc, tlv.ContextTag(254), v.FabricIndex)
 	_ = enc.EndContainer()
 }
 
 // DecodeTLV decodes the structure n into v.
 func (v *TargetStruct) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "TargetStruct",
-		spec.Bind(1, "Node", false, &v.Node, spec.DecodeOptional(spec.DecodeUint[uint64](64))),
-		spec.Bind(2, "Group", false, &v.Group, spec.DecodeOptional(spec.DecodeUintIn[uint16](16, 1, 65535))),
-		spec.Bind(3, "Endpoint", false, &v.Endpoint, spec.DecodeOptional(spec.DecodeUint[uint16](16))),
-		spec.Bind(4, "Cluster", false, &v.Cluster, spec.DecodeOptional(spec.DecodeUint[uint32](32))),
-		spec.Bind(254, "FabricIndex", true, &v.FabricIndex, spec.DecodeUintIn[uint8](8, 1, 254)),
+		spec.Bind(1, "Node", false, &v.Node, spec.DecodeOptional(spec.DecodeUint[datatype.NodeID](64))),
+		spec.Bind(2, "Group", false, &v.Group, spec.DecodeOptional(spec.DecodeUintIn[datatype.GroupID](16, 1, 65535))),
+		spec.Bind(3, "Endpoint", false, &v.Endpoint, spec.DecodeOptional(spec.DecodeUint[datatype.EndpointNumber](16))),
+		spec.Bind(4, "Cluster", false, &v.Cluster, spec.DecodeOptional(spec.DecodeUint[datatype.ClusterID](32))),
+		spec.Bind(254, "FabricIndex", true, &v.FabricIndex, spec.DecodeUintIn[datatype.FabricIndex](8, 1, 254)),
 	)
 }
 
@@ -66,28 +67,28 @@ func (v *TargetStruct) DecodeTLV(n spec.Node) error {
 // copy does not reach v. A field of type any is copied as it is.
 func (v TargetStruct) Clone() TargetStruct {
 	c := v
-	c.Node = func(p *uint64) *uint64 {
+	c.Node = func(p *datatype.NodeID) *datatype.NodeID {
 		if p == nil {
 			return nil
 		}
 		x := *p
 		return &x
 	}(v.Node)
-	c.Group = func(p *uint16) *uint16 {
+	c.Group = func(p *datatype.GroupID) *datatype.GroupID {
 		if p == nil {
 			return nil
 		}
 		x := *p
 		return &x
 	}(v.Group)
-	c.Endpoint = func(p *uint16) *uint16 {
+	c.Endpoint = func(p *datatype.EndpointNumber) *datatype.EndpointNumber {
 		if p == nil {
 			return nil
 		}
 		x := *p
 		return &x
 	}(v.Endpoint)
-	c.Cluster = func(p *uint32) *uint32 {
+	c.Cluster = func(p *datatype.ClusterID) *datatype.ClusterID {
 		if p == nil {
 			return nil
 		}

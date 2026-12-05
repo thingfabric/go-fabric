@@ -7,11 +7,12 @@ import (
 	"fmt"
 
 	"thingfabric.dev/go-fabric/cluster/wire"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
 // administratorCommissioningClusterID is AdministratorCommissioning (0x003C).
-const administratorCommissioningClusterID uint32 = 0x003C
+const administratorCommissioningClusterID datatype.ClusterID = 0x003C
 
 // decodeOpenCommissioningWindowRequest reads OpenCommissioningWindow
 // (AdministratorCommissioning 0x00) into the [wire.OpenWindowParams] the

@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/transport/message"
 	"thingfabric.dev/go-fabric/transport/mrp"
 )
@@ -25,7 +26,7 @@ func TestEvictedCASEResponderReleasesOnlyItsOwnConnectionHold(t *testing.T) {
 		b.attachSharedCaseHandler(sigma2ThenSuccessHandler{})
 		const exchange = uint16(0x0707)
 		type peer struct {
-			nodeID uint64
+			nodeID datatype.NodeID
 			route  *connRoute
 		}
 		peers := []peer{{nodeID: 0xA1}, {nodeID: 0xB2}}
@@ -35,7 +36,7 @@ func TestEvictedCASEResponderReleasesOnlyItsOwnConnectionHold(t *testing.T) {
 				t.Fatalf("route %T", route)
 			}
 			peers[i].route = route
-			hdr := &message.Header{MessageCounter: 10, HasSourceNodeID: true, SourceNodeID: peers[i].nodeID}
+			hdr := &message.Header{MessageCounter: 10, HasSourceNodeID: true, SourceNodeID: uint64(peers[i].nodeID)}
 			proto := message.ProtocolHeader{
 				Initiator: true, NeedsAck: true, Opcode: mrp.SCOpcodeSigma1, ExchangeID: exchange, ProtocolID: mrp.SecureChannelProtocolID,
 			}

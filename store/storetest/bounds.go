@@ -9,6 +9,7 @@ import (
 	"errors"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/store"
 )
 
@@ -21,9 +22,9 @@ const resumptionCap = 16
 const resumptionClientCap = 1024
 
 // resumptionRecordID is a resumption id distinct for each (fabric, peer).
-func resumptionRecordID(f uint8, peer uint64) store.ResumptionRecord {
+func resumptionRecordID(f datatype.FabricIndex, peer datatype.NodeID) store.ResumptionRecord {
 	rec := resumptionRec(f, peer, 0)
-	rec.ResumptionID[0], rec.ResumptionID[1], rec.ResumptionID[2] = f, byte(peer&0xff), byte(peer>>8&0xff)
+	rec.ResumptionID[0], rec.ResumptionID[1], rec.ResumptionID[2] = byte(f), byte(peer&0xff), byte(peer>>8&0xff)
 	return rec
 }
 
@@ -35,17 +36,17 @@ func resumptionRecordID(f uint8, peer uint64) store.ResumptionRecord {
 func resumptionCapPerFabric(ctx context.Context, t *testing.T, p store.Port) {
 	const n = resumptionCap
 	one, two := addFabric(ctx, t, p, 1), addFabric(ctx, t, p, 2)
-	for peer := range uint64(n) {
+	for peer := range datatype.NodeID(n) {
 		must(t, p.UpsertResumption(ctx, resumptionRecordID(two, peer)))
 	}
-	for peer := range uint64(n) {
+	for peer := range datatype.NodeID(n) {
 		must(t, p.UpsertResumption(ctx, resumptionRecordID(one, peer)))
 	}
 	// Peer 0 is rewritten (a resumed session), so peer 1 is now the least
 	// recently written.
 	must(t, p.UpsertResumption(ctx, resumptionRecordID(one, 0)))
 	must(t, p.UpsertResumption(ctx, resumptionRecordID(one, n)))
-	held := func(f uint8, peer uint64) bool {
+	held := func(f datatype.FabricIndex, peer datatype.NodeID) bool {
 		_, err := p.GetResumptionByPeer(ctx, f, peer)
 		if err != nil && !errors.Is(err, store.ErrResumptionNotFound) {
 			t.Fatalf("GetResumptionByPeer(%d, %d): %v", f, peer, err)
@@ -55,7 +56,7 @@ func resumptionCapPerFabric(ctx context.Context, t *testing.T, p store.Port) {
 	if held(one, 1) {
 		t.Errorf("fabric %d holds %d+1 records: the least recently written (peer 1) was not evicted", one, n)
 	}
-	for _, peer := range []uint64{0, 2, n - 1, n} {
+	for _, peer := range []datatype.NodeID{0, 2, n - 1, n} {
 		if !held(one, peer) {
 			t.Errorf("fabric %d lost peer %d's record", one, peer)
 		}
@@ -63,7 +64,7 @@ func resumptionCapPerFabric(ctx context.Context, t *testing.T, p store.Port) {
 	if _, err := p.GetResumptionByID(ctx, resumptionRecordID(one, 1).ResumptionID); !errors.Is(err, store.ErrResumptionNotFound) {
 		t.Errorf("the evicted record's resumption id still resolves: %v", err)
 	}
-	for peer := range uint64(n) {
+	for peer := range datatype.NodeID(n) {
 		if !held(two, peer) {
 			t.Errorf("a write on fabric %d evicted fabric %d's peer %d", one, two, peer)
 		}
@@ -78,23 +79,23 @@ func resumptionCapPerFabric(ctx context.Context, t *testing.T, p store.Port) {
 func resumptionCapRespondersOnly(ctx context.Context, t *testing.T, p store.Port) {
 	const clients, responders = 40, 20
 	f := addFabric(ctx, t, p, 1)
-	client := func(peer uint64) store.ResumptionRecord {
+	client := func(peer datatype.NodeID) store.ResumptionRecord {
 		rec := resumptionRecordID(f, peer)
 		rec.Initiator = true
 		return rec
 	}
 	// The client's records are written around the responder's, so the
 	// oldest and the newest records of the fabric are the client's.
-	for peer := range uint64(clients / 2) {
+	for peer := range datatype.NodeID(clients / 2) {
 		must(t, p.UpsertResumption(ctx, client(peer)))
 	}
-	for i := range uint64(responders) {
+	for i := range datatype.NodeID(responders) {
 		must(t, p.UpsertResumption(ctx, resumptionRecordID(f, clients+i)))
 	}
-	for peer := uint64(clients / 2); peer < clients; peer++ {
+	for peer := datatype.NodeID(clients / 2); peer < clients; peer++ {
 		must(t, p.UpsertResumption(ctx, client(peer)))
 	}
-	role := func(peer uint64) (initiator, held bool) {
+	role := func(peer datatype.NodeID) (initiator, held bool) {
 		rec, err := p.GetResumptionByPeer(ctx, f, peer)
 		if errors.Is(err, store.ErrResumptionNotFound) {
 			return false, false
@@ -104,13 +105,13 @@ func resumptionCapRespondersOnly(ctx context.Context, t *testing.T, p store.Port
 		}
 		return rec.Initiator, true
 	}
-	for peer := range uint64(clients) {
+	for peer := range datatype.NodeID(clients) {
 		if initiator, held := role(peer); !held || !initiator {
 			t.Errorf("the client's record of peer %d: held %v, Initiator %v; want held, true", peer, held, initiator)
 		}
 	}
 	const evicted = responders - resumptionCap
-	for i := range uint64(responders) {
+	for i := range datatype.NodeID(responders) {
 		initiator, held := role(clients + i)
 		if want := i >= evicted; held != want || initiator {
 			t.Errorf("the responder's record %d (peer %d): held %v, Initiator %v; want held %v, false", i, clients+i, held, initiator, want)
@@ -148,45 +149,45 @@ func resumptionCapRespondersOnly(ctx context.Context, t *testing.T, p store.Port
 func resumptionCapPerRole(ctx context.Context, t *testing.T, p store.Port) {
 	const over, responderBase = 6, 1 << 12
 	f := addFabric(ctx, t, p, 1)
-	client := func(peer uint64) store.ResumptionRecord {
+	client := func(peer datatype.NodeID) store.ResumptionRecord {
 		rec := resumptionRecordID(f, peer)
 		rec.Initiator = true
 		return rec
 	}
-	held := func(peer uint64) bool {
+	held := func(peer datatype.NodeID) bool {
 		_, err := p.GetResumptionByPeer(ctx, f, peer)
 		if err != nil && !errors.Is(err, store.ErrResumptionNotFound) {
 			t.Fatalf("GetResumptionByPeer(%d): %v", peer, err)
 		}
 		return err == nil
 	}
-	for i := range uint64(resumptionCap) {
+	for i := range datatype.NodeID(resumptionCap) {
 		must(t, p.UpsertResumption(ctx, resumptionRecordID(f, responderBase+i)))
 	}
-	for peer := range uint64(resumptionClientCap + over) {
+	for peer := range datatype.NodeID(resumptionClientCap + over) {
 		must(t, p.UpsertResumption(ctx, client(peer)))
 	}
-	for peer := range uint64(resumptionClientCap + over) {
+	for peer := range datatype.NodeID(resumptionClientCap + over) {
 		if want := peer >= over; held(peer) != want {
 			t.Fatalf("the client's record of peer %d after %d client writes: held %v, want %v", peer, resumptionClientCap+over, !want, want)
 		}
 	}
-	for i := range uint64(resumptionCap) {
+	for i := range datatype.NodeID(resumptionCap) {
 		if !held(responderBase + i) {
 			t.Fatalf("a client write evicted the responder's record of peer %d", responderBase+i)
 		}
 	}
 	// A full responder set rewritten by new peers: the responder's records
 	// turn over, the client's stay.
-	for i := range uint64(resumptionCap) {
+	for i := range datatype.NodeID(resumptionCap) {
 		must(t, p.UpsertResumption(ctx, resumptionRecordID(f, responderBase+resumptionCap+i)))
 	}
-	for i := range uint64(resumptionCap) {
+	for i := range datatype.NodeID(resumptionCap) {
 		if held(responderBase + i) {
 			t.Errorf("the responder's record of peer %d survived %d newer ones", responderBase+i, resumptionCap)
 		}
 	}
-	for peer := uint64(over); peer < resumptionClientCap+over; peer++ {
+	for peer := datatype.NodeID(over); peer < resumptionClientCap+over; peer++ {
 		if !held(peer) {
 			t.Fatalf("a responder write evicted the client's record of peer %d", peer)
 		}
@@ -199,10 +200,10 @@ func resumptionCapPerRole(ctx context.Context, t *testing.T, p store.Port) {
 // one it holds in its place; a removal keeps the others' order.
 func groupKeyMapOrder(ctx context.Context, t *testing.T, p store.Port) {
 	f := addFabric(ctx, t, p, 1)
-	ids := func() []uint16 {
+	ids := func() []datatype.GroupID {
 		maps, err := p.ListGroupKeyMappings(ctx, f)
 		must(t, err)
-		out := make([]uint16, 0, len(maps))
+		out := make([]datatype.GroupID, 0, len(maps))
 		for _, m := range maps {
 			out = append(out, m.GroupID)
 		}
@@ -211,13 +212,13 @@ func groupKeyMapOrder(ctx context.Context, t *testing.T, p store.Port) {
 	must(t, p.ReplaceGroupKeyMappings(ctx, f, []store.GroupKeyMapping{
 		{GroupID: 0x0300, GroupKeySetID: 1}, {GroupID: 0x0100, GroupKeySetID: 1}, {GroupID: 0x0200, GroupKeySetID: 2},
 	}))
-	wantEqual(t, "the order a replace wrote", ids(), []uint16{0x0300, 0x0100, 0x0200})
+	wantEqual(t, "the order a replace wrote", ids(), []datatype.GroupID{0x0300, 0x0100, 0x0200})
 	must(t, p.SetGroupKeyMapping(ctx, store.GroupKeyMapping{FabricIndex: f, GroupID: 0x0050, GroupKeySetID: 3}))
 	must(t, p.SetGroupKeyMapping(ctx, store.GroupKeyMapping{FabricIndex: f, GroupID: 0x0300, GroupKeySetID: 4}))
-	wantEqual(t, "the order after a set of a new and of a held GroupID", ids(), []uint16{0x0300, 0x0100, 0x0200, 0x0050})
+	wantEqual(t, "the order after a set of a new and of a held GroupID", ids(), []datatype.GroupID{0x0300, 0x0100, 0x0200, 0x0050})
 	must(t, p.RemoveGroupKeyMapping(ctx, f, 0x0100))
 	must(t, p.SetGroupKeyMapping(ctx, store.GroupKeyMapping{FabricIndex: f, GroupID: 0x0100, GroupKeySetID: 1}))
-	wantEqual(t, "the order after a removal and a set", ids(), []uint16{0x0300, 0x0200, 0x0050, 0x0100})
+	wantEqual(t, "the order after a removal and a set", ids(), []datatype.GroupID{0x0300, 0x0200, 0x0050, 0x0100})
 	must(t, p.RemoveGroupKeySet(ctx, f, 2))
-	wantEqual(t, "the order after a key set's entries went", ids(), []uint16{0x0300, 0x0050, 0x0100})
+	wantEqual(t, "the order after a key set's entries went", ids(), []datatype.GroupID{0x0300, 0x0050, 0x0100})
 }

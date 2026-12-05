@@ -3,6 +3,8 @@
 
 package contract
 
+import "thingfabric.dev/go-fabric/datatype"
+
 // FabricScope is what a request reads of a fabric-scoped list attribute.
 // Every entry of such a list carries the FabricIndex (field 254) of the
 // fabric that owns it; the endpoint dispatcher scopes the encoded value by
@@ -45,5 +47,5 @@ type FabricScope struct {
 // entries do not encode themselves takes an append only through a
 // [FabricScopedReader].
 type FabricScopeDeclarer interface {
-	MatterFabricScope(attrID uint32) (scope FabricScope, ok bool)
+	MatterFabricScope(attrID datatype.AttributeID) (scope FabricScope, ok bool)
 }

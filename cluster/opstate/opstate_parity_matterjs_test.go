@@ -10,6 +10,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/opstate"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/paritytest"
 	"thingfabric.dev/go-fabric/schema"
 )
@@ -20,7 +21,7 @@ import (
 func TestParityMatterJS_OperationalStateRevisionIDsAndAccess(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {
-		id  uint32
+		id  datatype.ClusterID
 		rev uint16
 	}{{opstate.ClusterIDOperationalState, opstate.Revision()}, {opstate.ClusterIDRvcOperationalState, opstate.RvcRevision()}} {
 		js := paritytest.ClusterSnapshot(t, c.id)
@@ -31,9 +32,9 @@ func TestParityMatterJS_OperationalStateRevisionIDsAndAccess(t *testing.T) {
 			t.Errorf("0x%04X: matter.js defines features %v; the server advertises none", c.id, js.Features)
 		}
 		attrs := map[string]uint32{
-			"PhaseList": opstate.AttrPhaseList, "CurrentPhase": opstate.AttrCurrentPhase,
-			"CountdownTime": opstate.AttrCountdownTime, "OperationalStateList": opstate.AttrOperationalStateList,
-			"OperationalState": opstate.AttrOperationalState, "OperationalError": opstate.AttrOperationalError,
+			"PhaseList": uint32(opstate.AttrPhaseList), "CurrentPhase": uint32(opstate.AttrCurrentPhase),
+			"CountdownTime": uint32(opstate.AttrCountdownTime), "OperationalStateList": uint32(opstate.AttrOperationalStateList),
+			"OperationalState": uint32(opstate.AttrOperationalState), "OperationalError": uint32(opstate.AttrOperationalError),
 		}
 		for _, a := range js.Attributes {
 			if a.ID >= 0xFFF0 {
@@ -50,8 +51,8 @@ func TestParityMatterJS_OperationalStateRevisionIDsAndAccess(t *testing.T) {
 			t.Errorf("CountdownTime quality %q; the server reports it as a quieter attribute", q)
 		}
 		cmds := map[string]uint32{
-			"Pause": opstate.CmdPause, "Stop": opstate.CmdStop, "Start": opstate.CmdStart, "Resume": opstate.CmdResume,
-			"OperationalCommandResponse": opstate.CmdOperationalCommandResponse, "GoHome": opstate.CmdGoHome,
+			"Pause": uint32(opstate.CmdPause), "Stop": uint32(opstate.CmdStop), "Start": uint32(opstate.CmdStart), "Resume": uint32(opstate.CmdResume),
+			"OperationalCommandResponse": uint32(opstate.CmdOperationalCommandResponse), "GoHome": uint32(opstate.CmdGoHome),
 		}
 		for _, cmd := range js.Commands {
 			if id, ok := cmds[cmd.Name]; !ok || id != cmd.ID {
@@ -59,7 +60,7 @@ func TestParityMatterJS_OperationalStateRevisionIDsAndAccess(t *testing.T) {
 			}
 		}
 		for _, e := range js.Events {
-			want := map[string]uint32{"OperationalError": opstate.EventOperationalError, "OperationCompletion": opstate.EventOperationCompletion}[e.Name]
+			want := map[string]uint32{"OperationalError": uint32(opstate.EventOperationalError), "OperationCompletion": uint32(opstate.EventOperationCompletion)}[e.Name]
 			if want != e.ID {
 				t.Errorf("0x%04X event %s id 0x%02X", c.id, e.Name, e.ID)
 			}
@@ -96,10 +97,10 @@ func TestParityMatterJS_OperationalStateCommandConformance(t *testing.T) {
 		build  func(opstate.Config) (*opstate.Server, error)
 		states []opstate.StateEntry
 	}{
-		{opstate.ClusterIDOperationalState, opstate.NewServer, washerStates},
-		{opstate.ClusterIDRvcOperationalState, opstate.NewRvcServer, rvcStates},
+		{uint32(opstate.ClusterIDOperationalState), opstate.NewServer, washerStates},
+		{uint32(opstate.ClusterIDRvcOperationalState), opstate.NewRvcServer, rvcStates},
 	} {
-		js := paritytest.ClusterSnapshot(t, c.id)
+		js := paritytest.ClusterSnapshot(t, datatype.ClusterID(c.id))
 		base := paritytest.ClusterSnapshot(t, opstate.ClusterIDOperationalState)
 		conformanceOf := func(name string) string {
 			// A derived command without its own conformance inherits the
@@ -134,10 +135,10 @@ func TestParityMatterJS_OperationalStateCommandConformance(t *testing.T) {
 			if err != nil {
 				continue
 			}
-			var accepted []uint32
+			var accepted []datatype.CommandID
 			for _, cmd := range js.Commands {
 				if names[cmd.Name] {
-					accepted = append(accepted, cmd.ID)
+					accepted = append(accepted, datatype.CommandID(cmd.ID))
 				}
 			}
 			slices.Sort(accepted)
@@ -169,7 +170,7 @@ func TestParityMatterJS_OperationalStateAttributeConformance(t *testing.T) {
 				continue
 			}
 			required, allowed := paritytest.Conformance(t, a.Conformance, nil)
-			has := slices.Contains(srv.MatterAttributes(), a.ID)
+			has := slices.Contains(srv.MatterAttributes(), datatype.AttributeID(a.ID))
 			if required && !has || has && !allowed {
 				t.Errorf("countdown=%v: %s (%q) served=%v", countdown, a.Name, a.Conformance, has)
 			}
@@ -191,19 +192,19 @@ func TestParityMatterJS_OperationalStateEventsAndPriorities(t *testing.T) {
 	if err := srv.EmitOperationCompletion(opstate.OperationCompletion{}); err != nil {
 		t.Fatal(err)
 	}
-	ids := make([]uint32, 0, len(js.Events))
+	ids := make([]datatype.EventID, 0, len(js.Events))
 	for _, e := range js.Events {
-		ids = append(ids, e.ID)
+		ids = append(ids, datatype.EventID(e.ID))
 		want := contract.EventPriorityInfo
 		if e.Priority == "critical" {
 			want = contract.EventPriorityCritical
 		}
 		for _, got := range rec.all() {
-			if got.event == e.ID && got.priority != want {
+			if got.event == datatype.EventID(e.ID) && got.priority != want {
 				t.Errorf("%s priority %d, matter.js %q", e.Name, got.priority, e.Priority)
 			}
 		}
-		if required, _ := paritytest.Conformance(t, e.Conformance, nil); required && !slices.Contains(newWasher(t, &device{}, nil).MatterEvents(), e.ID) {
+		if required, _ := paritytest.Conformance(t, e.Conformance, nil); required && !slices.Contains(newWasher(t, &device{}, nil).MatterEvents(), datatype.EventID(e.ID)) {
 			t.Errorf("mandatory event %s missing from EventList", e.Name)
 		}
 	}
@@ -218,9 +219,9 @@ func TestParityMatterJS_OperationalStateEventsAndPriorities(t *testing.T) {
 func TestParityMatterJS_OperationalStateDeviceTypes(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
-		dt      uint16
+		dt      datatype.DeviceTypeID
 		name    string
-		cluster uint32
+		cluster datatype.ClusterID
 	}{
 		{opstate.DeviceTypeLaundryWasher, "LaundryWasher", opstate.ClusterIDOperationalState},
 		{opstate.DeviceTypeDishwasher, "Dishwasher", opstate.ClusterIDOperationalState},
@@ -228,10 +229,10 @@ func TestParityMatterJS_OperationalStateDeviceTypes(t *testing.T) {
 		{opstate.DeviceTypeRoboticVacuumCleaner, "RoboticVacuumCleaner", opstate.ClusterIDRvcOperationalState},
 	}
 	for _, tc := range cases {
-		if name, _ := schema.DeviceTypeName(schema.DeviceTypeID(tc.dt)); name != tc.name {
+		if name, _ := schema.DeviceTypeName(tc.dt); name != tc.name {
 			t.Errorf("device type 0x%04X is %q, want %q", tc.dt, name, tc.name)
 		}
-		if !schema.DeviceTypeRequiresServerCluster(schema.DeviceTypeID(tc.dt), tc.cluster) {
+		if !schema.DeviceTypeRequiresServerCluster(tc.dt, tc.cluster) {
 			t.Errorf("%s does not mandate 0x%04X in the snapshot", tc.name, tc.cluster)
 		}
 		build := opstate.NewServer

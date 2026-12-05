@@ -10,6 +10,7 @@ import (
 
 	"thingfabric.dev/go-fabric/controller"
 	"thingfabric.dev/go-fabric/controller/client/sqlstore"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -18,8 +19,8 @@ import (
 // and :39). They are unexported there; the test in this package that runs
 // FailNodeLoad against a real restart holds them to the registry.
 const (
-	storedRecordCluster    uint32 = 0xFFFF_FFFE
-	storedCommissionedAtID uint32 = 5
+	storedRecordCluster    datatype.ClusterID = 0xFFFF_FFFE
+	storedCommissionedAtID uint32             = 5
 )
 
 // FailNodeLoad leaves the stored node nodeID in the database of cfg so that
@@ -66,7 +67,7 @@ func FailNodeLoad(tb testing.TB, cfg controller.Config, nodeID string) {
 	if err != nil {
 		tb.Fatalf("fabrictest: FailNodeLoad: %v", err)
 	}
-	if err := st.Save(nodeID, 0, storedRecordCluster, map[uint32][]byte{storedCommissionedAtID: b}, nil); err != nil {
+	if err := st.Save(nodeID, 0, storedRecordCluster, map[datatype.AttributeID][]byte{datatype.AttributeID(storedCommissionedAtID): b}, nil); err != nil {
 		tb.Fatalf("fabrictest: FailNodeLoad: %v", err)
 	}
 }

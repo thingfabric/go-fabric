@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/secure/channel"
@@ -26,7 +27,7 @@ func (l fabricSessionLookup) Lookup(id uint16) (*channel.Session, bool) {
 	return l.sess, id == l.id
 }
 
-func (l fabricSessionLookup) FabricFor(id uint16) (uint8, bool) { return 1, id == l.id }
+func (l fabricSessionLookup) FabricFor(id uint16) (datatype.FabricIndex, bool) { return 1, id == l.id }
 
 // TestSubscriptionNamingThisNodeReportsChanges: an AttributePathIB naming
 // this node's own operational node id selects this node's attributes for
@@ -40,8 +41,8 @@ func TestSubscriptionNamingThisNodeReportsChanges(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		const (
-			sessionID   uint16 = 0x0A07
-			localNodeID uint64 = 0xAAAA0707
+			sessionID   uint16          = 0x0A07
+			localNodeID datatype.NodeID = 0xAAAA0707
 		)
 		sess, err := channel.New(channel.Config{
 			EncryptKey: bytes.Repeat([]byte{0x11}, 16), DecryptKey: bytes.Repeat([]byte{0x22}, 16),
@@ -103,8 +104,8 @@ func TestSubscriptionNamingAnotherNodeReportsNoChange(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		const (
-			sessionID   uint16 = 0x0A08
-			localNodeID uint64 = 0xAAAA0808
+			sessionID   uint16          = 0x0A08
+			localNodeID datatype.NodeID = 0xAAAA0808
 		)
 		sess, err := channel.New(channel.Config{
 			EncryptKey: bytes.Repeat([]byte{0x11}, 16), DecryptKey: bytes.Repeat([]byte{0x22}, 16),

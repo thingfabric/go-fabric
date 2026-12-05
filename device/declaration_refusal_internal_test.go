@@ -12,6 +12,7 @@ import (
 	bdbidef "thingfabric.dev/go-fabric/cluster/spec/bridgeddevicebasicinformation"
 	identifydef "thingfabric.dev/go-fabric/cluster/spec/identify"
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // TestTypedNilDeclarationIsRefused (R2-P6-err-2507): a typed nil
@@ -54,7 +55,7 @@ func TestTypedHostServerOfAnotherClusterIsRefused(t *testing.T) {
 // a typed Declare's HostServer too.
 func TestTypedHostServerWithAnIllegalIDIsRefused(t *testing.T) {
 	t.Parallel()
-	srv := &attrListingServer{hostServer: hostServer{id: onoffdef.ClusterID}, attrs: []uint32{0x0000, 0xFFFF_FFFF}}
+	srv := &attrListingServer{hostServer: hostServer{id: uint32(onoffdef.ClusterID)}, attrs: []datatype.AttributeID{0x0000, 0xFFFF_FFFF}}
 	if _, err := NewOnOffLight(testOptions("illegal"), onoffdef.Declare{HostServer: srv}); !errors.Is(err, ErrConfiguration) {
 		t.Fatalf("an OnOff HostServer listing attribute 0xFFFFFFFF: %v, want ErrConfiguration", err)
 	}
@@ -75,7 +76,7 @@ func TestSecondUndeclaredHostServerIsRefused(t *testing.T) {
 // attrListingServer is a hostServer that lists its attributes.
 type attrListingServer struct {
 	hostServer
-	attrs []uint32
+	attrs []datatype.AttributeID
 }
 
-func (l *attrListingServer) MatterAttributes() []uint32 { return l.attrs }
+func (l *attrListingServer) MatterAttributes() []datatype.AttributeID { return l.attrs }

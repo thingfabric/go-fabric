@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/core"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -26,9 +27,9 @@ func TestAccessControlFailedInitialSyncEmitsOnlyTheChangedFabric(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		ev := &deferAuxEvents{got: map[uint8]*uint64{}}
+		ev := &deferAuxEvents{got: map[uint8]*datatype.NodeID{}}
 		ac.SetMatterEventEmitter(ev)
-		src := &failOnceAuxSourceA1{deferAuxSource: &deferAuxSource{fn: func(context.Context, uint8) {}}}
+		src := &failOnceAuxSourceA1{deferAuxSource: &deferAuxSource{fn: func(context.Context, datatype.FabricIndex) {}}}
 		src.add(context.Background(), 2, false) // before the registration
 		src.fail.Store(failInitial)
 		ac.RegisterAuxiliaryProvider(context.Background(), src)

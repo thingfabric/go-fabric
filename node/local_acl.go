@@ -8,6 +8,7 @@ import (
 	"errors"
 	"log/slog"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/facadeseam"
 	"thingfabric.dev/go-fabric/store"
 )
@@ -28,7 +29,7 @@ var errACLWriteLock = errors.New("node: the AccessControl server's write lock is
 // its ACL is AddNOC's until the commit, and the node's pass at the
 // fabric's CommissioningComplete adds the entry. Reports whether the entry was stored; event names
 // the log lines (<event>_list, <event>_add).
-func (n *Node) addLocalOperateEntry(ctx context.Context, fabricIndex uint8, epID uint16, cluster uint32, event string) bool {
+func (n *Node) addLocalOperateEntry(ctx context.Context, fabricIndex datatype.FabricIndex, epID datatype.EndpointNumber, cluster datatype.ClusterID, event string) bool {
 	var added bool
 	run := func() { added = n.addLocalOperateEntryLocked(ctx, fabricIndex, epID, cluster, event) }
 	if !facadeseam.WithACLWriteLock(n.root.AccessControl, run) {
@@ -42,7 +43,7 @@ func (n *Node) addLocalOperateEntry(ctx context.Context, fabricIndex uint8, epID
 
 // addLocalOperateEntryLocked is addLocalOperateEntry's body, run under the
 // AccessControl server's write lock.
-func (n *Node) addLocalOperateEntryLocked(ctx context.Context, fabricIndex uint8, epID uint16, cluster uint32, event string) bool {
+func (n *Node) addLocalOperateEntryLocked(ctx context.Context, fabricIndex datatype.FabricIndex, epID datatype.EndpointNumber, cluster datatype.ClusterID, event string) bool {
 	fabrics, err := n.st.ListFabrics(ctx)
 	if err != nil {
 		n.logger.Warn(event+"_list", slog.Any("err", err))

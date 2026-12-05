@@ -27,6 +27,7 @@ import (
 	ctldcl "thingfabric.dev/go-fabric/controller/dcl"
 	"thingfabric.dev/go-fabric/controller/dcl/snapshot"
 	"thingfabric.dev/go-fabric/controller/softwareupdate"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/dcl"
 	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/transport/udp"
@@ -304,17 +305,17 @@ func attestationPolicy(e *env) (attestation.Policy, error) {
 var errUnknownNode = errors.New("unknown node")
 
 // parseNodeID reads a node id, decimal or 0x hex.
-func parseNodeID(s string) (uint64, error) {
+func parseNodeID(s string) (datatype.NodeID, error) {
 	id, err := strconv.ParseUint(s, 0, 64)
 	if err != nil || id == 0 {
 		return 0, fmt.Errorf("node id %q", s)
 	}
-	return id, nil
+	return datatype.NodeID(id), nil
 }
 
 // node finds a paired node by its node id or the registry's local id
 // ("peer1").
-func (s *stack) node(arg string) (*client.Node, uint64, error) {
+func (s *stack) node(arg string) (*client.Node, datatype.NodeID, error) {
 	if strings.HasPrefix(arg, "peer") {
 		if n := s.reg.Get(arg); n != nil {
 			addr, _ := n.PeerAddress()

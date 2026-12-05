@@ -11,6 +11,7 @@ package bridge
 import (
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/secure/sigma"
 )
@@ -62,7 +63,7 @@ func TestOperationalSessionLookup_FabricFor_NoResolver_ReturnsZero(t *testing.T)
 
 func TestOperationalSessionLookup_WithFabricResolver_Wires(t *testing.T) {
 	t.Parallel()
-	l := NewOperationalSessionLookup(nil).WithFabricResolver(func(id uint16) (uint8, bool) {
+	l := NewOperationalSessionLookup(nil).WithFabricResolver(func(id uint16) (datatype.FabricIndex, bool) {
 		if id == 5 {
 			return 2, true
 		}

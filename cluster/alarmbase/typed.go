@@ -10,6 +10,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/specseam"
 )
 
@@ -34,13 +35,13 @@ var (
 // of Mask and State to its last store, so a command cannot move them
 // between the check and the change, and every value is checked before any
 // is stored (R2-P6-conc-1586).
-func (s *Server) SetAttributes(values map[uint32]any) error {
+func (s *Server) SetAttributes(values map[datatype.AttributeID]any) error {
 	ids := slices.Sorted(maps.Keys(values))
 	s.op.Lock()
 	defer s.op.Unlock()
 	mask, state := s.Mask(), s.State()
 	var setMask, setState bool
-	thresholds := map[uint32]int16{}
+	thresholds := map[datatype.AttributeID]int16{}
 	for _, id := range ids {
 		v, err := s.CheckSet(id, values[id], nil)
 		if err != nil {

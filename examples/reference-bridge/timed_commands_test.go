@@ -11,6 +11,7 @@ import (
 	cdim "thingfabric.dev/go-fabric/cluster/spec/closuredimension"
 	evse "thingfabric.dev/go-fabric/cluster/spec/energyevse"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/im"
 )
@@ -29,7 +30,7 @@ func TestTimedCommandsFromTheModel(t *testing.T) {
 	topo := br.Topology()
 	d := endpoint.NewTopologyDispatcher(topo)
 
-	find := func(clusterID uint32) (uint16, contract.ClusterServer) {
+	find := func(clusterID datatype.ClusterID) (datatype.EndpointNumber, contract.ClusterServer) {
 		for _, ep := range topo.Endpoints {
 			if ep == nil {
 				continue
@@ -46,8 +47,8 @@ func TestTimedCommandsFromTheModel(t *testing.T) {
 
 	cases := []struct {
 		name    string
-		cluster uint32
-		command uint32
+		cluster datatype.ClusterID
+		command datatype.CommandID
 		timed   bool
 	}{
 		{"EnergyEvse.EnableCharging", evse.ClusterID, evse.CmdEnableCharging, true},

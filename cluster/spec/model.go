@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -296,7 +297,7 @@ type Struct struct {
 
 // Attribute is a cluster attribute.
 type Attribute struct {
-	ID          uint32
+	ID          datatype.AttributeID
 	Name        string
 	Type        Type
 	Conformance Conformance
@@ -340,7 +341,7 @@ const (
 
 // Command is a cluster command, a request or a response.
 type Command struct {
-	ID        uint32
+	ID        datatype.CommandID
 	Name      string
 	Direction Direction
 	// Response names the response command of a request, or "status" for
@@ -408,7 +409,7 @@ const (
 
 // Event is a cluster event.
 type Event struct {
-	ID          uint32
+	ID          datatype.EventID
 	Name        string
 	Priority    Priority
 	Conformance Conformance
@@ -434,7 +435,7 @@ func (f Feature) Mask() uint32 { return 1 << f.Bit }
 
 // Cluster is a generated cluster definition.
 type Cluster struct {
-	ID       uint32
+	ID       datatype.ClusterID
 	Name     string
 	Revision uint16
 	// Base names the cluster this one derives from ("ModeBase"), empty
@@ -447,7 +448,7 @@ type Cluster struct {
 }
 
 // Attribute returns the attribute with id, or nil.
-func (c *Cluster) Attribute(id uint32) *Attribute {
+func (c *Cluster) Attribute(id datatype.AttributeID) *Attribute {
 	for i := range c.Attributes {
 		if c.Attributes[i].ID == id {
 			return &c.Attributes[i]
@@ -471,7 +472,7 @@ func (c *Cluster) AttributeByName(name string) *Attribute {
 }
 
 // Command returns the command with id and direction, or nil.
-func (c *Cluster) Command(id uint32, dir Direction) *Command {
+func (c *Cluster) Command(id datatype.CommandID, dir Direction) *Command {
 	for i := range c.Commands {
 		if cmd := &c.Commands[i]; cmd.ID == id && cmd.Direction == dir {
 			return cmd
@@ -491,7 +492,7 @@ func (c *Cluster) CommandByName(name string) *Command {
 }
 
 // Event returns the event with id, or nil.
-func (c *Cluster) Event(id uint32) *Event {
+func (c *Cluster) Event(id datatype.EventID) *Event {
 	for i := range c.Events {
 		if c.Events[i].ID == id {
 			return &c.Events[i]

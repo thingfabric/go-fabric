@@ -26,6 +26,7 @@ import (
 	"thingfabric.dev/go-fabric/client/peer"
 	gencomm "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
 	"thingfabric.dev/go-fabric/controller/attestation"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/secure/sessionparams"
 	"thingfabric.dev/go-fabric/transport/mrp"
@@ -124,7 +125,7 @@ type Options struct {
 	Passcode uint32
 	// NodeID is the node id to assign; 0 draws a random operational node
 	// id no peer of the fabric has (:569-582).
-	NodeID uint64
+	NodeID datatype.NodeID
 	// Addresses are the device's addresses. Required unless Channel is set.
 	Addresses []*net.UDPAddr
 	// Channel, when set, is the commissioning channel PASE runs over
@@ -148,7 +149,7 @@ type Options struct {
 	Timeout time.Duration
 	// ClaimNodeIDAfterPASE, when set, returns the node id once PASE is
 	// established; false cancels the commissioning (:283-292).
-	ClaimNodeIDAfterPASE func() (uint64, bool)
+	ClaimNodeIDAfterPASE func() (datatype.NodeID, bool)
 	// RegulatoryLocation is used when the device is IndoorOutdoor; nil is
 	// [DefaultRegulatoryLocation].
 	RegulatoryLocation *gencomm.RegulatoryLocationTypeEnum
@@ -212,7 +213,7 @@ type Result struct {
 	Address handshake.PeerAddress
 	// FabricIndexOnPeer is the fabric index the node assigned us, 0 when
 	// unknown.
-	FabricIndexOnPeer uint8
+	FabricIndexOnPeer datatype.FabricIndex
 	// AttestedVendorID and AttestedProductID are the node's
 	// BasicInformation VendorID and ProductID when device attestation
 	// validated them — [attestation.Validate] returned no error, so the
@@ -229,7 +230,8 @@ type Result struct {
 	// names the reason
 	// (matter.controller.commissioning.attested_identity_not_recorded).
 	// client.Record keeps them (review II decisions 105, 119, 192, 214).
-	AttestedVendorID, AttestedProductID *uint16
+	AttestedVendorID  *datatype.VendorID
+	AttestedProductID *uint16
 }
 
 // PASEOptions configures [Commissioner.EstablishPASE] — matter.js
@@ -298,7 +300,7 @@ func New(c Context) (*Commissioner, error) {
 		server, err := handshake.NewCASEServer(c.Exchanges, handshake.CASEServerConfig{
 			Fabrics:    fabrics,
 			Resumption: c.Resumption,
-			OnSession:  func(s *exchange.Session, _ uint8) { c.Peers.Adopt(s) },
+			OnSession:  func(s *exchange.Session, _ datatype.FabricIndex) { c.Peers.Adopt(s) },
 			Logger:     c.Logger,
 		})
 		if err != nil {
@@ -711,7 +713,7 @@ func addressesToCandidates(addrs []*net.UDPAddr, dd *discovery.Device) []*candid
 // the caller, who releases it ([Commissioner.releaseAddress]) when its
 // commissioning returns; a second claim is ErrNodeIDConflict
 // (R2-P6-conc-1810).
-func (c *Commissioner) determineAddress(f *Fabric, nodeID uint64) (handshake.PeerAddress, error) {
+func (c *Commissioner) determineAddress(f *Fabric, nodeID datatype.NodeID) (handshake.PeerAddress, error) {
 	for {
 		id := nodeID
 		if id == 0 {
@@ -719,7 +721,7 @@ func (c *Commissioner) determineAddress(f *Fabric, nodeID uint64) (handshake.Pee
 			if _, err := io.ReadFull(c.ctx.Rand, b[:]); err != nil {
 				return handshake.PeerAddress{}, err
 			}
-			if id = binary.BigEndian.Uint64(b[:]); !isOperationalNodeID(id) {
+			if id = datatype.NodeID(binary.BigEndian.Uint64(b[:])); !isOperationalNodeID(id) {
 				continue
 			}
 		}
@@ -756,7 +758,7 @@ func (c *Commissioner) commissionConnectedNode(ctx context.Context, pase *exchan
 		return Result{}, err
 	}
 	defer c.releaseAddress(address)
-	c.log.Info("matter.controller.commissioning.start", slog.Uint64("node_id", address.NodeID), slog.Uint64("fabric_id", opts.Fabric.FabricID))
+	c.log.Info("matter.controller.commissioning.start", slog.Uint64("node_id", uint64(address.NodeID)), slog.Uint64("fabric_id", uint64(opts.Fabric.FabricID)))
 	mgr := c.ctx.Exchanges
 	if opts.Channel != nil {
 		mgr = opts.Channel.Exchanges()
@@ -783,7 +785,7 @@ func (c *Commissioner) commissionConnectedNode(ctx context.Context, pase *exchan
 	c.forgetCommissioned(opts)
 	res := Result{Address: address, FabricIndexOnPeer: f.data.fabricIndex}
 	if a := f.attested; a != nil {
-		vid, pid := a[0], a[1]
+		vid, pid := datatype.VendorID(a[0]), a[1]
 		res.AttestedVendorID, res.AttestedProductID = &vid, &pid
 	}
 	return res, nil

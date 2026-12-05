@@ -20,13 +20,14 @@ import (
 	relativehumiditymeasurementdef "thingfabric.dev/go-fabric/cluster/spec/relativehumiditymeasurement"
 	temperaturemeasurementdef "thingfabric.dev/go-fabric/cluster/spec/temperaturemeasurement"
 	totalvolatileorganiccompoundsconcentrationmeasurementdef "thingfabric.dev/go-fabric/cluster/spec/totalvolatileorganiccompoundsconcentrationmeasurement"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
 
 // AirQualitySensor device type identity: 0x002C, revision 1.
 const (
-	AirQualitySensorID       schema.DeviceTypeID = 0x002C
-	AirQualitySensorRevision uint16              = 1
+	AirQualitySensorID       datatype.DeviceTypeID = 0x002C
+	AirQualitySensorRevision uint16                = 1
 )
 
 // AirQualitySensorType returns the AirQualitySensor device type, matter.js's packages/node/src/devices/air-quality-sensor.ts;

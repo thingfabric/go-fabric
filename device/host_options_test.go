@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // TestWithServerMountsAClusterTheTypeDoesNotList: a host server for a
@@ -26,7 +27,7 @@ func TestWithServerMountsAClusterTheTypeDoesNotList(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got, want := serverIDs(d.Servers()), []uint32{0x0006, 0x0008, 0x0750, 0x0045}; !slices.Equal(got, want) {
+	if got, want := serverIDs(d.Servers()), []datatype.ClusterID{0x0006, 0x0008, 0x0750, 0x0045}; !slices.Equal(got, want) {
 		t.Fatalf("servers %#04x, want %#04x (the type's clusters, then the unlisted ones in call order)", got, want)
 	}
 	if d.Server(0x0045) != fixed || d.Server(0x0750) != eco {
@@ -39,12 +40,12 @@ func TestWithServerMountsAClusterTheTypeDoesNotList(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := serverIDs(d.Servers()); !slices.Equal(got, []uint32{0x0006, 0x0750, 0x0045}) || d.Server(0x0750) != other {
+	if got := serverIDs(d.Servers()); !slices.Equal(got, []datatype.ClusterID{0x0006, 0x0750, 0x0045}) || d.Server(0x0750) != other {
 		t.Errorf("servers %#04x after a replacing WithServer", got)
 	}
 	for name, with := range map[string][]Declaration{
 		"opt-in":      {withServer(fixed), withOptional(0x0045)},
-		"initial":     {withServer(fixed), withInitial(0x0045, map[uint32]any{0: true})},
+		"initial":     {withServer(fixed), withInitial(0x0045, map[datatype.AttributeID]any{0: true})},
 		"no server":   {withOptional(0x0045)},
 		"assembler's": {withServer(&hostServer{id: 0x0039})},
 	} {
@@ -101,7 +102,7 @@ func TestWithChangeNotifier(t *testing.T) {
 	if fired != 1 {
 		t.Errorf("fired %d times, want 1", fired)
 	}
-	if spec.Source.MatterDeviceType() != uint16(OnOffLightID) || len(spec.Source.MatterClusterServers()) != 1 {
+	if spec.Source.MatterDeviceType() != OnOffLightID || len(spec.Source.MatterClusterServers()) != 1 {
 		t.Errorf("source serves type 0x%04X, %d servers; want the device's", spec.Source.MatterDeviceType(), len(spec.Source.MatterClusterServers()))
 	}
 	if d.Spec().Source != spec.Source {

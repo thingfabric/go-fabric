@@ -19,6 +19,7 @@ import (
 	basicinfo "thingfabric.dev/go-fabric/cluster/spec/basicinformation"
 	swdef "thingfabric.dev/go-fabric/cluster/spec/switchcluster"
 	"thingfabric.dev/go-fabric/controller/client"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/fabrictest"
@@ -53,7 +54,7 @@ func TestClientStructureOffloadParity(t *testing.T) {
 		p := site.UncommissionedPair(fabrictest.PairOptions{
 			Device: fabrictest.Topology{Bridged: []node.Endpoint{sw}},
 			Controller: fabrictest.ControllerOptions{Registry: func(rc *client.RegistryConfig) {
-				rc.Node.Hooks.Event = func(_ uint16, cluster, event uint32, _ interaction.EventData, v any) {
+				rc.Node.Hooks.Event = func(_ datatype.EndpointNumber, cluster datatype.ClusterID, event datatype.EventID, _ interaction.EventData, v any) {
 					if cluster == swdef.ClusterID && event == swdef.EventInitialPress {
 						mu.Lock()
 						presses = append(presses, v)

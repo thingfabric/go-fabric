@@ -15,31 +15,32 @@ package commissionercontrol
 
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
 // Cluster identity.
 const (
-	ClusterID uint32 = 0x0751
-	Name             = "CommissionerControl"
-	Revision  uint16 = 1
+	ClusterID datatype.ClusterID = 0x0751
+	Name                         = "CommissionerControl"
+	Revision  uint16             = 1
 )
 
 // Attribute ids.
 const (
-	AttrSupportedDeviceCategories uint32 = 0x0000 // SupportedDeviceCategoryBitmap, M, R M
+	AttrSupportedDeviceCategories datatype.AttributeID = 0x0000 // SupportedDeviceCategoryBitmap, M, R M
 )
 
 // Command ids.
 const (
-	CmdRequestCommissioningApproval   uint32 = 0x00 // request → status, M
-	CmdCommissionNode                 uint32 = 0x01 // request → ReverseOpenCommissioningWindow, M
-	CmdReverseOpenCommissioningWindow uint32 = 0x02 // response, M
+	CmdRequestCommissioningApproval   datatype.CommandID = 0x00 // request → status, M
+	CmdCommissionNode                 datatype.CommandID = 0x01 // request → ReverseOpenCommissioningWindow, M
+	CmdReverseOpenCommissioningWindow datatype.CommandID = 0x02 // response, M
 )
 
 // Event ids.
 const (
-	EventCommissioningRequestResult uint32 = 0x00 // info, M
+	EventCommissioningRequestResult datatype.EventID = 0x00 // info, M
 )
 
 // SupportedDeviceCategoryBitmap is the SupportedDeviceCategoryBitmap map32.
@@ -134,17 +135,17 @@ var StatusDef = &spec.Enum{Name: "status", Bits: 8, Values: []spec.EnumValue{
 
 // RequestCommissioningApprovalRequest is the RequestCommissioningApproval command payload.
 type RequestCommissioningApprovalRequest struct {
-	RequestId uint64  // 0: uint64, M
-	VendorId  uint16  // 1: vendor-id, M
-	ProductId uint16  // 2: uint16, M
-	Label     *string // 3: string, O, max 64
+	RequestId uint64            // 0: uint64, M
+	VendorId  datatype.VendorID // 1: vendor-id, M
+	ProductId uint16            // 2: uint16, M
+	Label     *string           // 3: string, O, max 64
 }
 
 // EncodeTLV implements spec.Encodable.
 func (v RequestCommissioningApprovalRequest) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 	enc.StartStruct(tag)
 	spec.PutUint[uint64](enc, tlv.ContextTag(0), v.RequestId)
-	spec.PutUint[uint16](enc, tlv.ContextTag(1), v.VendorId)
+	spec.PutUint[datatype.VendorID](enc, tlv.ContextTag(1), v.VendorId)
 	spec.PutUint[uint16](enc, tlv.ContextTag(2), v.ProductId)
 	spec.PutOptional(enc, tlv.ContextTag(3), v.Label, spec.PutString)
 	_ = enc.EndContainer()
@@ -154,7 +155,7 @@ func (v RequestCommissioningApprovalRequest) EncodeTLV(enc *tlv.Encoder, tag tlv
 func (v *RequestCommissioningApprovalRequest) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "RequestCommissioningApproval",
 		spec.Bind(0, "RequestId", true, &v.RequestId, spec.DecodeUint[uint64](64)),
-		spec.Bind(1, "VendorId", true, &v.VendorId, spec.DecodeUint[uint16](16)),
+		spec.Bind(1, "VendorId", true, &v.VendorId, spec.DecodeUint[datatype.VendorID](16)),
 		spec.Bind(2, "ProductId", true, &v.ProductId, spec.DecodeUint[uint16](16)),
 		spec.Bind(3, "Label", false, &v.Label, spec.DecodeOptional(spec.DecodeStringIn(0, 64))),
 	)
@@ -253,25 +254,25 @@ func (v ReverseOpenCommissioningWindowResponse) Clone() ReverseOpenCommissioning
 }
 
 // ResponseCommand implements spec.ResponsePayload.
-func (ReverseOpenCommissioningWindowResponse) ResponseCommand() (clusterID, commandID uint32) {
+func (ReverseOpenCommissioningWindowResponse) ResponseCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
 	return ClusterID, CmdReverseOpenCommissioningWindow
 }
 
 // CommissioningRequestResultEvent is the CommissioningRequestResult event payload.
 type CommissioningRequestResultEvent struct {
-	RequestId    uint64 // 0: uint64, M
-	ClientNodeId uint64 // 1: node-id, M
-	StatusCode   Status // 2: status, M, desc
-	FabricIndex  uint8  // 254: FabricIndex, M, 1 to 254
+	RequestId    uint64               // 0: uint64, M
+	ClientNodeId datatype.NodeID      // 1: node-id, M
+	StatusCode   Status               // 2: status, M, desc
+	FabricIndex  datatype.FabricIndex // 254: FabricIndex, M, 1 to 254
 }
 
 // EncodeTLV implements spec.Encodable.
 func (v CommissioningRequestResultEvent) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 	enc.StartStruct(tag)
 	spec.PutUint[uint64](enc, tlv.ContextTag(0), v.RequestId)
-	spec.PutUint[uint64](enc, tlv.ContextTag(1), v.ClientNodeId)
+	spec.PutUint[datatype.NodeID](enc, tlv.ContextTag(1), v.ClientNodeId)
 	spec.PutUint[Status](enc, tlv.ContextTag(2), v.StatusCode)
-	spec.PutUint[uint8](enc, tlv.ContextTag(254), v.FabricIndex)
+	spec.PutUint[datatype.FabricIndex](enc, tlv.ContextTag(254), v.FabricIndex)
 	_ = enc.EndContainer()
 }
 
@@ -279,9 +280,9 @@ func (v CommissioningRequestResultEvent) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag
 func (v *CommissioningRequestResultEvent) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "CommissioningRequestResult",
 		spec.Bind(0, "RequestId", true, &v.RequestId, spec.DecodeUint[uint64](64)),
-		spec.Bind(1, "ClientNodeId", true, &v.ClientNodeId, spec.DecodeUint[uint64](64)),
+		spec.Bind(1, "ClientNodeId", true, &v.ClientNodeId, spec.DecodeUint[datatype.NodeID](64)),
 		spec.Bind(2, "StatusCode", true, &v.StatusCode, spec.DecodeUint[Status](8)),
-		spec.Bind(254, "FabricIndex", true, &v.FabricIndex, spec.DecodeUintIn[uint8](8, 1, 254)),
+		spec.Bind(254, "FabricIndex", true, &v.FabricIndex, spec.DecodeUintIn[datatype.FabricIndex](8, 1, 254)),
 	)
 }
 

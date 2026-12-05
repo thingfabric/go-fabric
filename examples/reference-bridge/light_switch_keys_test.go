@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint/endpointtest"
 
 	"thingfabric.dev/go-fabric/binding"
@@ -24,8 +25,8 @@ import (
 // generated entry and the node's resolved entry key alike.
 func TestLightSwitchEntryKeys(t *testing.T) {
 	t.Parallel()
-	node, ep, cl := uint64(5), uint16(0), uint32(6)
-	group := uint16(0x1234)
+	node, ep, cl := datatype.NodeID(5), datatype.EndpointNumber(0), datatype.ClusterID(6)
+	group := datatype.GroupID(0x1234)
 	cases := []struct {
 		name string
 		res  mattercore.TargetStruct

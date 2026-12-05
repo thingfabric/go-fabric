@@ -18,6 +18,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	commctrldef "thingfabric.dev/go-fabric/cluster/spec/commissionercontrol"
 	"thingfabric.dev/go-fabric/cluster/specserver"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/secure/setup"
 	"thingfabric.dev/go-fabric/secure/spake2"
@@ -42,10 +43,10 @@ const (
 // the CASE subject and fabric it came from.
 type CommissioningApprovalRequest struct {
 	RequestID    uint64
-	VendorID     uint16
+	VendorID     datatype.VendorID
 	ProductID    uint16
-	ClientNodeID uint64
-	FabricIndex  uint8
+	ClientNodeID datatype.NodeID
+	FabricIndex  datatype.FabricIndex
 	// Label is the request's optional label, at most 64 bytes.
 	Label *string
 }
@@ -58,7 +59,7 @@ type CommissioningApprovalRequest struct {
 // commissioner applies to the request's vendor and product
 // (examples/fabric-sync/admin/FabricAdmin.cpp:88-113): an id absent on
 // either side does not filter.
-func (r CommissioningApprovalRequest) Matches(vendorID, productID uint16) bool {
+func (r CommissioningApprovalRequest) Matches(vendorID datatype.VendorID, productID uint16) bool {
 	const notAvailable = 0 // SetUpCodePairer.h:278-279 kNotAvailable
 	if r.VendorID != notAvailable && vendorID != notAvailable && r.VendorID != vendorID {
 		return false
@@ -186,7 +187,7 @@ type CommissionerControl struct {
 
 	// mu guards approvedAt, closed, endpoint, request, step and wg.
 	mu         sync.Mutex
-	endpoint   uint16
+	endpoint   datatype.EndpointNumber
 	step       ccStep
 	request    CommissioningApprovalRequest
 	approvedAt time.Time
@@ -217,15 +218,15 @@ func NewCommissionerControl(cfg CommissionerControlConfig) (*CommissionerControl
 		c.rand = rand.Reader
 	}
 	c.ctx, c.cancel = context.WithCancel(context.Background())
-	handlers := map[uint32]specserver.CommandHandler{
+	handlers := map[datatype.CommandID]specserver.CommandHandler{
 		commctrldef.CmdRequestCommissioningApproval: c.requestCommissioningApproval,
 		commctrldef.CmdCommissionNode:               c.commissionNode,
 	}
 	srv, err := specserver.New(commctrldef.Definition, specserver.Selection{
-		Commands: []uint32{commctrldef.CmdRequestCommissioningApproval, commctrldef.CmdCommissionNode},
+		Commands: []datatype.CommandID{commctrldef.CmdRequestCommissioningApproval, commctrldef.CmdCommissionNode},
 	}, specserver.Config{
 		Handlers: handlers,
-		Initial:  map[uint32]any{commctrldef.AttrSupportedDeviceCategories: cfg.SupportedDeviceCategories},
+		Initial:  map[datatype.AttributeID]any{commctrldef.AttrSupportedDeviceCategories: cfg.SupportedDeviceCategories},
 	})
 	if err != nil {
 		return nil, fmt.Errorf("core: CommissionerControl: %w", err)
@@ -236,7 +237,7 @@ func NewCommissionerControl(cfg CommissionerControlConfig) (*CommissionerControl
 
 // SetEndpoint stamps the endpoint the events are addressed to; the bridge
 // calls it when it mounts the server.
-func (c *CommissionerControl) SetEndpoint(endpoint uint16) {
+func (c *CommissionerControl) SetEndpoint(endpoint datatype.EndpointNumber) {
 	c.mu.Lock()
 	c.endpoint = endpoint
 	c.mu.Unlock()
@@ -254,7 +255,7 @@ func (c *CommissionerControl) Close() {
 
 // caseSubject is CCC GetNodeId (:30-39): the CASE subject of the request,
 // 0 for PASE or a group.
-func caseSubject(ctx context.Context) uint64 {
+func caseSubject(ctx context.Context) datatype.NodeID {
 	if im.IsPASEFromContext(ctx) {
 		return 0
 	}
@@ -305,7 +306,7 @@ func (c *CommissionerControl) requestCommissioningApproval(ctx context.Context, 
 	c.wg.Add(1)
 	c.mu.Unlock()
 	c.log.Info("matter.commissioner_control.approval_requested", slog.Uint64("request_id", request.RequestID),
-		slog.Uint64("client_node_id", request.ClientNodeID), slog.Int("fabric_index", int(request.FabricIndex)),
+		slog.Uint64("client_node_id", uint64(request.ClientNodeID)), slog.Int("fabric_index", int(request.FabricIndex)),
 		slog.Int("vendor_id", int(request.VendorID)), slog.Int("product_id", int(request.ProductID)))
 	go c.approve(request) //nolint:contextcheck // the approval outlives the request; the server's own context bounds it
 	return nil, nil
@@ -411,7 +412,7 @@ func (c *CommissionerControl) commissionNode(ctx context.Context, fields any) (a
 // id alone and marks the move to a ScopedNodeId as TODO(#35627)
 // (CommissionerControlDelegate.h:40). A request past ApprovalValidity is
 // dropped.
-func (c *CommissionerControl) validateCommissionNode(clientNodeID uint64, fabricIndex uint8, requestID uint64) (CommissioningApprovalRequest, error) {
+func (c *CommissionerControl) validateCommissionNode(clientNodeID datatype.NodeID, fabricIndex datatype.FabricIndex, requestID uint64) (CommissioningApprovalRequest, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if c.step != ccWaitCommissionNode {

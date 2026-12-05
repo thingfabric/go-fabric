@@ -10,6 +10,7 @@ import (
 	lvldef "thingfabric.dev/go-fabric/cluster/spec/levelcontrol"
 	"thingfabric.dev/go-fabric/cluster/wire"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // scenesRef boxes the scenes port for the atomic pointer.
@@ -95,7 +96,7 @@ func (s *Server) handOffExecutes(withOnOff bool, mask, override uint8) bool {
 // the recalled scene current afterwards. On the hand-off path the level
 // reaches the port as such a MoveToLevel, its TransitionTime in whole
 // tenths.
-func (s *Server) MatterApplySceneValues(ctx context.Context, values map[uint32]uint64, transitionMs uint32) {
+func (s *Server) MatterApplySceneValues(ctx context.Context, values map[datatype.AttributeID]uint64, transitionMs uint32) {
 	v, ok := values[AttrCurrentLevel]
 	if !ok || s.src == nil || v < uint64(s.minLevel()) || v > uint64(lvldef.LevelMax) {
 		return

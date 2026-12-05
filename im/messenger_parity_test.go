@@ -16,6 +16,7 @@ package im
 import (
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -121,7 +122,7 @@ func TestMessengerParity_ReadRequestWithManyDataVersionFilters(t *testing.T) {
 	}
 	// Spot-check last filter.
 	last := out.DataVersionFilters[n-1]
-	if last.Endpoint != uint16(n-1) { //nolint:gosec // test
+	if last.Endpoint != datatype.EndpointNumber(n-1) { //nolint:gosec // test
 		t.Fatalf("last filter endpoint=%d, want %d", last.Endpoint, n-1)
 	}
 }

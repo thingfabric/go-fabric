@@ -11,6 +11,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/fan"
 	fandef "thingfabric.dev/go-fabric/cluster/spec/fancontrol"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // laterFan is a host that applies a write later: its state does not show
@@ -53,7 +54,7 @@ func TestFanWriteVerdictIsTheWrittenValueAgainstTheHeldOne(t *testing.T) {
 	}
 	for _, tc := range []struct {
 		name          string
-		attr          uint32
+		attr          datatype.AttributeID
 		held, written any
 	}{
 		{"FanMode", fan.AttrFanMode, uint64(fan.FanModeLow), uint64(fan.FanModeHigh)},
@@ -98,33 +99,33 @@ func TestFanWriteCommitNamesTheSiblings(t *testing.T) {
 	for _, tc := range []struct {
 		name    string
 		held    fandef.State
-		attr    uint32
+		attr    datatype.AttributeID
 		written any
-		want    []uint32
+		want    []datatype.AttributeID
 	}{
 		{
 			"FanMode Off moves both settings",
 			fandef.State{FanMode: fan.FanModeLow, PercentSetting: u8(40), SpeedSetting: u8(4)},
 			fan.AttrFanMode, uint64(fan.FanModeOff),
-			[]uint32{fan.AttrFanMode, fan.AttrPercentSetting, fan.AttrSpeedSetting},
+			[]datatype.AttributeID{fan.AttrFanMode, fan.AttrPercentSetting, fan.AttrSpeedSetting},
 		},
 		{
 			"PercentSetting moves SpeedSetting",
 			fandef.State{FanMode: fan.FanModeLow, PercentSetting: u8(40), SpeedSetting: u8(4)},
 			fan.AttrPercentSetting, uint64(60),
-			[]uint32{fan.AttrPercentSetting, fan.AttrSpeedSetting},
+			[]datatype.AttributeID{fan.AttrPercentSetting, fan.AttrSpeedSetting},
 		},
 		{
 			"a sibling already there is not named",
 			fandef.State{FanMode: fan.FanModeLow, PercentSetting: u8(40), SpeedSetting: u8(6)},
 			fan.AttrPercentSetting, uint64(60),
-			[]uint32{fan.AttrPercentSetting},
+			[]datatype.AttributeID{fan.AttrPercentSetting},
 		},
 		{
 			"SpeedSetting 0 moves FanMode and PercentSetting",
 			fandef.State{FanMode: fan.FanModeLow, PercentSetting: u8(40), SpeedSetting: u8(4)},
 			fan.AttrSpeedSetting, uint64(0),
-			[]uint32{fan.AttrSpeedSetting, fan.AttrFanMode, fan.AttrPercentSetting},
+			[]datatype.AttributeID{fan.AttrSpeedSetting, fan.AttrFanMode, fan.AttrPercentSetting},
 		},
 		{
 			"the held value",
@@ -153,7 +154,7 @@ func TestFanWriteCommitNamesTheSiblings(t *testing.T) {
 			if len(tc.want) > 0 {
 				advance = 1
 			}
-			if srv.MatterDataVersion() != v0+advance {
+			if srv.MatterDataVersion() != v0+datatype.DataVersion(advance) {
 				t.Errorf("version %d → %d, want +%d", v0, srv.MatterDataVersion(), advance)
 			}
 		})

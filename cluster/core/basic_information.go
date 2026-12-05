@@ -21,6 +21,7 @@ import (
 	bidef "thingfabric.dev/go-fabric/cluster/spec/basicinformation"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -60,7 +61,7 @@ type BasicInformation struct {
 	dataModelRevision uint16
 	specVersion       uint32
 	vendorName        string
-	vendorID          uint16
+	vendorID          datatype.VendorID
 	productName       string
 	productID         uint16
 	productLabel      string
@@ -105,7 +106,7 @@ type BasicInformation struct {
 	// Event emitter + endpoint; wired by the bridge topology assembler
 	// via [SetMatterEventEmitter] + [SetEndpoint] so [EmitStartUp],
 	// [EmitShutDown], and [EmitLeave] can fire their respective events.
-	endpoint uint16
+	endpoint datatype.EndpointNumber
 	emitter  contract.EventEmitter
 
 	// dataVersion tracks the per-cluster monotonic counter (Matter
@@ -209,7 +210,7 @@ var errBasicInfoUnknown = spec.Errorf(im.StatusUnsupportedWrite, "core: BasicInf
 type Config struct {
 	DataModelRevision  uint16 // Matter §11.1.5.1 — 0 selects 21, the 1.6.x value (matter.js HEAD Specification.ts DATA_MODEL_REVISION)
 	VendorName         string
-	VendorID           uint16
+	VendorID           datatype.VendorID
 	ProductName        string
 	ProductID          uint16
 	ProductLabel       string
@@ -392,15 +393,15 @@ func (b *BasicInformation) instanceOptions() specserver.Selection {
 		// ("Rev >= v6") are mandatory at the revision served, which
 		// cluster/spec resolves; they are declared as well, to keep the
 		// list explicit.
-		Attributes: []uint32{
+		Attributes: []datatype.AttributeID{
 			basicInfoAttrReachable, basicInfoAttrUniqueID,
 			basicInfoAttrSpecificationVersion, basicInfoAttrMaxPathsPerInvoke, basicInfoAttrConfigurationVersion,
 		},
-		Events: []uint32{basicInfoEventShutDown, basicInfoEventLeave, basicInfoEventReachableChanged},
+		Events: []datatype.EventID{basicInfoEventShutDown, basicInfoEventLeave, basicInfoEventReachableChanged},
 	}
 	for _, o := range []struct {
 		set  bool
-		attr uint32
+		attr datatype.AttributeID
 	}{
 		{b.serialNumber != "", basicInfoAttrSerialNumber},
 		{b.manufacturingDate != "", basicInfoAttrManufacturingDate},
@@ -621,17 +622,17 @@ var (
 )
 
 // MatterClusterID implements [contract.ClusterServer].
-func (b *BasicInformation) MatterClusterID() uint32 { return basicInfoClusterID }
+func (b *BasicInformation) MatterClusterID() datatype.ClusterID { return basicInfoClusterID }
 
 // MinWritePrivilege implements [contract.ClusterAttributeWritePrivilege]:
 // the definition's — NodeLabel and LocalConfigDisabled "RW VM" (Manage),
 // Location "RW VA" (Administer).
-func (b *BasicInformation) MinWritePrivilege(attrID uint32) uint8 {
+func (b *BasicInformation) MinWritePrivilege(attrID datatype.AttributeID) uint8 {
 	return b.inst().MinWritePrivilege(attrID)
 }
 
 // MatterRead implements [contract.ClusterServer].
-func (b *BasicInformation) MatterRead(attrID uint32) (any, bool) { //nolint:gocyclo,funlen // wire/dispatch table over many attribute/opcode cases
+func (b *BasicInformation) MatterRead(attrID datatype.AttributeID) (any, bool) { //nolint:gocyclo,funlen // wire/dispatch table over many attribute/opcode cases
 	b.mu.RLock()
 	defer b.mu.RUnlock()
 	switch attrID {
@@ -752,7 +753,7 @@ func (b *BasicInformation) MatterRead(attrID uint32) (any, bool) { //nolint:gocy
 // ([Config.UniqueID]) can seed the store with the value the same
 // identity produced before, instead of letting the attribute change
 // underneath a controller that has already cached it.
-func DeriveUniqueID(vendorID, productID uint16, label, serialNumber string) string {
+func DeriveUniqueID(vendorID datatype.VendorID, productID uint16, label, serialNumber string) string {
 	salt := bootid.Salt()
 	h := sha256.Sum256(fmt.Appendf(nil, "%s|%04X|%04X|%s|%s",
 		hex.EncodeToString(salt[:]), vendorID, productID, label, serialNumber))
@@ -792,7 +793,7 @@ func (b *BasicInformation) uniqueID() string {
 // (:1427-1466) collects the changed store fields (:1446-1454) and calls
 // advanceVersion (:1456-1466), commit1 (:1232, store.set :1261) writes
 // the store fields, and postCommit (:1286) emits the change events.
-func (b *BasicInformation) MatterWrite(ctx context.Context, attrID uint32, value any) error {
+func (b *BasicInformation) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) error {
 	_, err := b.MatterWriteChanged(ctx, attrID, value)
 	return err
 }
@@ -801,7 +802,7 @@ func (b *BasicInformation) MatterWrite(ctx context.Context, attrID uint32, value
 // write of [BasicInformation.MatterWrite], changed when it committed a new
 // NodeLabel or Location ([BasicInformation.commitLabel], whose comparison
 // advances the server's own version).
-func (b *BasicInformation) MatterWriteChanged(ctx context.Context, attrID uint32, value any) (bool, error) {
+func (b *BasicInformation) MatterWriteChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
 	switch attrID {
 	case basicInfoAttrNodeLabel:
 		if err := b.checkLabelWrite(attrID, value); err != nil {
@@ -854,7 +855,7 @@ func (b *BasicInformation) MatterWriteChanged(ctx context.Context, attrID uint32
 // the order of two writers' reports does not matter, and an inline
 // observer that writes the label from OnAttributeChanged does not
 // deadlock on its own write.
-func (b *BasicInformation) commitLabel(ctx context.Context, attrID uint32, s string) (changed bool, err error) {
+func (b *BasicInformation) commitLabel(ctx context.Context, attrID datatype.AttributeID, s string) (changed bool, err error) {
 	b.writeMu.Lock()
 	b.mu.RLock()
 	label, loc, persist := b.nodeLabel, b.location, b.onPersistentWrite
@@ -898,7 +899,7 @@ func (b *BasicInformation) commitLabel(ctx context.Context, attrID uint32, s str
 // bridge's stand-in for a string its schema refused, one too long before
 // its IS1 among them — is CONSTRAINT_ERROR as well, the definition's
 // verdict on a value of the wrong Go type.
-func (b *BasicInformation) checkLabelWrite(attrID uint32, value any) error {
+func (b *BasicInformation) checkLabelWrite(attrID datatype.AttributeID, value any) error {
 	if _, err := b.inst().CheckValue(attrID, value, nil); err != nil {
 		return refusedWrite{sentinel: fmt.Errorf("core: BasicInformation 0x%04X write of a %T", attrID, value), status: err}
 	}
@@ -906,13 +907,13 @@ func (b *BasicInformation) checkLabelWrite(attrID uint32, value any) error {
 }
 
 // MatterInvoke always rejects — BasicInformation has no commands.
-func (b *BasicInformation) MatterInvoke(_ context.Context, cmdID uint32, _ any) (any, error) {
+func (b *BasicInformation) MatterInvoke(_ context.Context, cmdID datatype.CommandID, _ any) (any, error) {
 	return nil, im.UnsupportedCommandf("core: BasicInformation has no commands (got 0x%02X)", cmdID)
 }
 
 // MatterReportable lists the subscribe-able attributes.
-func (b *BasicInformation) MatterReportable() []uint32 {
-	return []uint32{
+func (b *BasicInformation) MatterReportable() []datatype.AttributeID {
+	return []datatype.AttributeID{
 		basicInfoAttrNodeLabel,
 		basicInfoAttrLocation,
 		basicInfoAttrReachable,
@@ -927,7 +928,9 @@ func (b *BasicInformation) MatterReportable() []uint32 {
 // HMMTRAccessoryPairingStep_BuildingHAPServicesAndCharacteristicsFromCHIP
 // with HAPErrorDomain Code 24. Globals (FeatureMap + ClusterRevision)
 // are merged in by the dispatcher.
-func (b *BasicInformation) MatterAttributes() []uint32 { return b.inst().MatterAttributes() }
+func (b *BasicInformation) MatterAttributes() []datatype.AttributeID {
+	return b.inst().MatterAttributes()
+}
 
 // SetNodeLabel is the host's write of NodeLabel at run time — a rename
 // that reaches controllers without a restart. It has a controller's write
@@ -987,7 +990,7 @@ func (b *BasicInformation) RestoreNodeLabel(s string) error {
 // maximum leaves the value, :150-153). NodeLabel and Location are not
 // secret in the model, so the warning shows both values, as matter.js's
 // does for a value outside a secret container.
-func (b *BasicInformation) shortenStored(attrID uint32, s string) string {
+func (b *BasicInformation) shortenStored(attrID datatype.AttributeID, s string) string {
 	a := bidef.Definition.Attribute(attrID)
 	if a == nil || !a.Constraint.Max.IsInt() {
 		return s
@@ -1033,7 +1036,7 @@ func (b *BasicInformation) SetSoftwareVersion(version uint32, versionString stri
 	if versionString == "" || len(versionString) > 64 {
 		return fmt.Errorf("core: SoftwareVersionString must be 1 to 64 bytes (got %d)", len(versionString))
 	}
-	var changed []uint32
+	var changed []datatype.AttributeID
 	b.mu.Lock()
 	if b.softwareVersion != version {
 		b.softwareVersion = version
@@ -1090,7 +1093,7 @@ func (b *BasicInformation) SetOnPersistentWrite(fn func(nodeLabel, location stri
 // attribute is always exposed on Root BasicInformation and BDBI, and the
 // event's conformance is "Reachable" — present exactly when the attribute
 // is present.
-func (b *BasicInformation) MatterEvents() []uint32 { return b.inst().MatterEvents() }
+func (b *BasicInformation) MatterEvents() []datatype.EventID { return b.inst().MatterEvents() }
 
 // OnAttributeChange implements [contract.AttributeChangeNotifier]: a
 // NodeLabel or Location write, a controller's or the host's
@@ -1106,7 +1109,7 @@ func (b *BasicInformation) OnAttributeChange(cb func(change contract.Change)) (u
 // DataVersionFilter evaluation correctly detects the cluster
 // changed; controllers cache via this counter and skip the cluster on
 // re-reads when it stays unchanged.
-func (b *BasicInformation) MatterDataVersion() uint32 {
+func (b *BasicInformation) MatterDataVersion() datatype.DataVersion {
 	return b.dataVersion.Current()
 }
 
@@ -1126,7 +1129,7 @@ func (b *BasicInformation) SetMatterEventEmitter(emitter contract.EventEmitter) 
 // so the commissioner can fan them out to the right subscription path.
 // The root endpoint is always 0 in standard topologies, but the bridge
 // injects the real value here so the cluster does not hard-code it.
-func (b *BasicInformation) SetEndpoint(endpoint uint16) {
+func (b *BasicInformation) SetEndpoint(endpoint datatype.EndpointNumber) {
 	b.mu.Lock()
 	b.endpoint = endpoint
 	b.mu.Unlock()
@@ -1177,7 +1180,7 @@ func (b *BasicInformation) EmitShutDown() {
 // Info) with the given fabricIndex. Called by the OperationalCredentials
 // cluster's RemoveFabric handler so subscribers learn which fabric
 // departed. No-op when the emitter has not been wired yet.
-func (b *BasicInformation) EmitLeave(fabricIndex uint8) {
+func (b *BasicInformation) EmitLeave(fabricIndex datatype.FabricIndex) {
 	b.mu.RLock()
 	emitter := b.emitter
 	endpoint := b.endpoint

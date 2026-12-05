@@ -16,6 +16,7 @@ import (
 	"thingfabric.dev/go-fabric/client/discovery"
 	"thingfabric.dev/go-fabric/client/peer"
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/secure/sessionparams"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -25,38 +26,38 @@ import (
 // at db021da0) — is stored with the image like the settings, on endpoint
 // 0 under a second cluster id no cluster has, one attribute id per field.
 const (
-	recordCluster uint32 = 0xFFFF_FFFE
+	recordCluster datatype.ClusterID = 0xFFFF_FFFE
 
-	recPeerAddress uint32 = 0 // :931-932
+	recPeerAddress datatype.AttributeID = 0 // :931-932
 	// recRetiredCATs held the configured CATs (:939-940) until the
 	// db021da0 lift: a CASE session's CATs are the peer's NOC's since
 	// (CaseClient.ts:396-404 at db021da0), so a stored value is read and
 	// ignored, and the next save clears it.
-	recRetiredCATs               uint32 = 1
-	recAddresses                 uint32 = 2  // :946-947
-	recHostname                  uint32 = 3  // :958-959
-	recDiscoveredAt              uint32 = 4  // :964-965
-	recCommissionedAt            uint32 = 5  // :982-983
-	recFabricIndexOnPeer         uint32 = 6  // :992-993
-	recTTL                       uint32 = 7  // :998-999
-	recDeviceIdentifier          uint32 = 8  // :1004-1005
-	recDiscriminator             uint32 = 9  // :1010-1011
-	recCommissioningMode         uint32 = 10 // :1016-1017
-	recVendorID                  uint32 = 11 // :1022-1023
-	recProductID                 uint32 = 12 // :1028-1029
-	recDeviceType                uint32 = 13 // :1034-1035
-	recDeviceName                uint32 = 14 // :1040-1041
-	recReportedSessionParameters uint32 = 15 // :1064-1065
-	recTCPUnsupported            uint32 = 16 // :1077-1078
-	recRotatingIdentifier        uint32 = 17 // :1046-1047
-	recPairingHint               uint32 = 18 // :1052-1053
-	recPairingInstructions       uint32 = 19 // :1058-1059
-	recAdvertisedIntervals       uint32 = 20 // :1070-1071
-	recTCPSupport                uint32 = 21 // :1083-1084
-	recLongIdleTimeOperatingMode uint32 = 22 // :1089-1090
-	recOperationalHost           uint32 = 23 // this module's (issue 478): peer.Descriptor.OperationalHost; matter.js has no such field
-	recAttestedProduct           uint32 = 24 // review II decision 105: Record.AttestedVendorID/AttestedProductID
-	recordFields                        = 25
+	recRetiredCATs               datatype.AttributeID = 1
+	recAddresses                 datatype.AttributeID = 2  // :946-947
+	recHostname                  datatype.AttributeID = 3  // :958-959
+	recDiscoveredAt              datatype.AttributeID = 4  // :964-965
+	recCommissionedAt            datatype.AttributeID = 5  // :982-983
+	recFabricIndexOnPeer         datatype.AttributeID = 6  // :992-993
+	recTTL                       datatype.AttributeID = 7  // :998-999
+	recDeviceIdentifier          datatype.AttributeID = 8  // :1004-1005
+	recDiscriminator             datatype.AttributeID = 9  // :1010-1011
+	recCommissioningMode         datatype.AttributeID = 10 // :1016-1017
+	recVendorID                  datatype.AttributeID = 11 // :1022-1023
+	recProductID                 datatype.AttributeID = 12 // :1028-1029
+	recDeviceType                datatype.AttributeID = 13 // :1034-1035
+	recDeviceName                datatype.AttributeID = 14 // :1040-1041
+	recReportedSessionParameters datatype.AttributeID = 15 // :1064-1065
+	recTCPUnsupported            datatype.AttributeID = 16 // :1077-1078
+	recRotatingIdentifier        datatype.AttributeID = 17 // :1046-1047
+	recPairingHint               datatype.AttributeID = 18 // :1052-1053
+	recPairingInstructions       datatype.AttributeID = 19 // :1058-1059
+	recAdvertisedIntervals       datatype.AttributeID = 20 // :1070-1071
+	recTCPSupport                datatype.AttributeID = 21 // :1083-1084
+	recLongIdleTimeOperatingMode datatype.AttributeID = 22 // :1089-1090
+	recOperationalHost           datatype.AttributeID = 23 // this module's (issue 478): peer.Descriptor.OperationalHost; matter.js has no such field
+	recAttestedProduct           datatype.AttributeID = 24 // review II decision 105: Record.AttestedVendorID/AttestedProductID
+	recordFields                                      = 25
 )
 
 // Record is a node's commissioning record: who the node is on our fabric,
@@ -89,7 +90,7 @@ type Record struct {
 	CommissionedAt time.Time
 	// FabricIndexOnPeer is the fabric index the node assigned us, 0 when
 	// unknown (:985-993) — not PeerAddress.FabricIndex, which is ours.
-	FabricIndexOnPeer uint8
+	FabricIndexOnPeer datatype.FabricIndex
 	// TTL is the discovery record's time to live, 0 when unknown
 	// (:995-999); stored in seconds. An unknown TTL expires after
 	// [DefaultTTL] (Peers.ts:959-966).
@@ -103,7 +104,8 @@ type Record struct {
 	CommissioningMode uint8
 	// VendorID and ProductID are the announced ids, nil when unknown or
 	// announced as 0 (:1019-1029, RemoteDescriptor.ts:214-221).
-	VendorID, ProductID *uint16
+	VendorID  *datatype.VendorID
+	ProductID *uint16
 	// AttestedVendorID and AttestedProductID are the attested ids: the
 	// BasicInformation VendorID and ProductID the node reported when it
 	// was commissioned, which device attestation validated against the
@@ -119,10 +121,11 @@ type Record struct {
 	// declaration may name as dac_origin_vendor_id/product_id instead.
 	// Added by review II decision 105, for the OTA provider's identity
 	// check (controller/softwareupdate).
-	AttestedVendorID, AttestedProductID *uint16
+	AttestedVendorID  *datatype.VendorID
+	AttestedProductID *uint16
 	// DeviceType is the announced device type, nil when unknown
 	// (:1031-1035).
-	DeviceType *uint32
+	DeviceType *datatype.DeviceTypeID
 	// DeviceName is the announced device name (:1037-1041).
 	DeviceName string
 	// RotatingIdentifier is the announced rotating id (:1043-1047).
@@ -217,10 +220,10 @@ func clonePtr[T any](p *T) *T {
 
 // encode is the record's stored form: every field's id, nil for an
 // absent one so a Save deletes what the record no longer holds.
-func (r Record) encode() (map[uint32][]byte, error) {
-	out := make(map[uint32][]byte, recordFields)
+func (r Record) encode() (map[datatype.AttributeID][]byte, error) {
+	out := make(map[datatype.AttributeID][]byte, recordFields)
 	for id := range uint32(recordFields) {
-		out[id] = nil
+		out[datatype.AttributeID(id)] = nil
 	}
 	put := func(id uint32, f func(e *tlv.Encoder)) error {
 		e := tlv.NewEncoder()
@@ -229,7 +232,7 @@ func (r Record) encode() (map[uint32][]byte, error) {
 		if err != nil {
 			return fmt.Errorf("record field %d: %w", id, err)
 		}
-		out[id] = b
+		out[datatype.AttributeID(id)] = b
 		return nil
 	}
 	anon := tlv.AnonymousTag()
@@ -239,13 +242,13 @@ func (r Record) encode() (map[uint32][]byte, error) {
 			puts = append(puts, func() error { return put(id, f) })
 		}
 	}
-	add(r.PeerAddress != nil, recPeerAddress, func(e *tlv.Encoder) {
+	add(r.PeerAddress != nil, uint32(recPeerAddress), func(e *tlv.Encoder) {
 		e.StartStruct(anon)
 		e.PutUint(tlv.ContextTag(0), uint64(r.PeerAddress.FabricIndex))
-		e.PutUint(tlv.ContextTag(1), r.PeerAddress.NodeID)
+		e.PutUint(tlv.ContextTag(1), uint64(r.PeerAddress.NodeID))
 		_ = e.EndContainer()
 	})
-	add(r.Addresses != nil, recAddresses, func(e *tlv.Encoder) {
+	add(r.Addresses != nil, uint32(recAddresses), func(e *tlv.Encoder) {
 		e.StartArray(anon)
 		for _, a := range r.Addresses {
 			e.StartStruct(anon)
@@ -267,31 +270,31 @@ func (r Record) encode() (map[uint32][]byte, error) {
 	millis := func(id uint32, t time.Time) {
 		add(!t.IsZero(), id, func(e *tlv.Encoder) { e.PutUint(anon, uint64(t.UnixMilli())) }) //nolint:gosec // a record time is after the epoch
 	}
-	str(recHostname, r.Hostname)
-	str(recOperationalHost, r.OperationalHost)
-	millis(recDiscoveredAt, r.DiscoveredAt)
-	millis(recCommissionedAt, r.CommissionedAt)
-	add(r.FabricIndexOnPeer != 0, recFabricIndexOnPeer, func(e *tlv.Encoder) { e.PutUint(anon, uint64(r.FabricIndexOnPeer)) })
-	add(r.TTL > 0, recTTL, func(e *tlv.Encoder) { e.PutUint(anon, uint64(r.TTL/time.Second)) }) //nolint:gosec // a positive TTL
-	str(recDeviceIdentifier, r.DeviceIdentifier)
-	add(r.Discriminator != nil, recDiscriminator, func(e *tlv.Encoder) { e.PutUint(anon, uint64(*r.Discriminator)) })
-	add(r.CommissioningMode != 0, recCommissioningMode, func(e *tlv.Encoder) { e.PutUint(anon, uint64(r.CommissioningMode)) })
-	add(r.VendorID != nil, recVendorID, func(e *tlv.Encoder) { e.PutUint(anon, uint64(*r.VendorID)) })
-	add(r.ProductID != nil, recProductID, func(e *tlv.Encoder) { e.PutUint(anon, uint64(*r.ProductID)) })
-	add(r.AttestedVendorID != nil && r.AttestedProductID != nil, recAttestedProduct, func(e *tlv.Encoder) {
+	str(uint32(recHostname), r.Hostname)
+	str(uint32(recOperationalHost), r.OperationalHost)
+	millis(uint32(recDiscoveredAt), r.DiscoveredAt)
+	millis(uint32(recCommissionedAt), r.CommissionedAt)
+	add(r.FabricIndexOnPeer != 0, uint32(recFabricIndexOnPeer), func(e *tlv.Encoder) { e.PutUint(anon, uint64(r.FabricIndexOnPeer)) })
+	add(r.TTL > 0, uint32(recTTL), func(e *tlv.Encoder) { e.PutUint(anon, uint64(r.TTL/time.Second)) }) //nolint:gosec // a positive TTL
+	str(uint32(recDeviceIdentifier), r.DeviceIdentifier)
+	add(r.Discriminator != nil, uint32(recDiscriminator), func(e *tlv.Encoder) { e.PutUint(anon, uint64(*r.Discriminator)) })
+	add(r.CommissioningMode != 0, uint32(recCommissioningMode), func(e *tlv.Encoder) { e.PutUint(anon, uint64(r.CommissioningMode)) })
+	add(r.VendorID != nil, uint32(recVendorID), func(e *tlv.Encoder) { e.PutUint(anon, uint64(*r.VendorID)) })
+	add(r.ProductID != nil, uint32(recProductID), func(e *tlv.Encoder) { e.PutUint(anon, uint64(*r.ProductID)) })
+	add(r.AttestedVendorID != nil && r.AttestedProductID != nil, uint32(recAttestedProduct), func(e *tlv.Encoder) {
 		e.StartStruct(anon)
 		e.PutUint(tlv.ContextTag(0), uint64(*r.AttestedVendorID))
 		e.PutUint(tlv.ContextTag(1), uint64(*r.AttestedProductID))
 		_ = e.EndContainer()
 	})
-	add(r.DeviceType != nil, recDeviceType, func(e *tlv.Encoder) { e.PutUint(anon, uint64(*r.DeviceType)) })
-	str(recDeviceName, r.DeviceName)
-	add(r.ReportedSessionParameters != nil, recReportedSessionParameters, func(e *tlv.Encoder) { r.ReportedSessionParameters.Encode(e, anon) })
-	add(r.TCPUnsupported, recTCPUnsupported, func(e *tlv.Encoder) { e.PutBool(anon, true) })
-	str(recRotatingIdentifier, r.RotatingIdentifier)
-	add(r.PairingHint != nil, recPairingHint, func(e *tlv.Encoder) { e.PutUint(anon, uint64(*r.PairingHint)) })
-	str(recPairingInstructions, r.PairingInstructions)
-	add(r.AdvertisedIntervals != nil, recAdvertisedIntervals, func(e *tlv.Encoder) {
+	add(r.DeviceType != nil, uint32(recDeviceType), func(e *tlv.Encoder) { e.PutUint(anon, uint64(*r.DeviceType)) })
+	str(uint32(recDeviceName), r.DeviceName)
+	add(r.ReportedSessionParameters != nil, uint32(recReportedSessionParameters), func(e *tlv.Encoder) { r.ReportedSessionParameters.Encode(e, anon) })
+	add(r.TCPUnsupported, uint32(recTCPUnsupported), func(e *tlv.Encoder) { e.PutBool(anon, true) })
+	str(uint32(recRotatingIdentifier), r.RotatingIdentifier)
+	add(r.PairingHint != nil, uint32(recPairingHint), func(e *tlv.Encoder) { e.PutUint(anon, uint64(*r.PairingHint)) })
+	str(uint32(recPairingInstructions), r.PairingInstructions)
+	add(r.AdvertisedIntervals != nil, uint32(recAdvertisedIntervals), func(e *tlv.Encoder) {
 		e.StartStruct(anon)
 		for i, d := range []*time.Duration{r.AdvertisedIntervals.IdleInterval, r.AdvertisedIntervals.ActiveInterval, r.AdvertisedIntervals.ActiveThreshold} {
 			if d != nil {
@@ -300,8 +303,8 @@ func (r Record) encode() (map[uint32][]byte, error) {
 		}
 		_ = e.EndContainer()
 	})
-	add(r.TCPSupport != nil, recTCPSupport, func(e *tlv.Encoder) { e.PutUint(anon, uint64(encodeTransports(*r.TCPSupport))) })
-	add(r.LongIdleTimeOperatingMode != nil, recLongIdleTimeOperatingMode, func(e *tlv.Encoder) { e.PutBool(anon, *r.LongIdleTimeOperatingMode) })
+	add(r.TCPSupport != nil, uint32(recTCPSupport), func(e *tlv.Encoder) { e.PutUint(anon, uint64(encodeTransports(*r.TCPSupport))) })
+	add(r.LongIdleTimeOperatingMode != nil, uint32(recLongIdleTimeOperatingMode), func(e *tlv.Encoder) { e.PutBool(anon, *r.LongIdleTimeOperatingMode) })
 	for _, p := range puts {
 		if err := p(); err != nil {
 			return nil, err
@@ -325,7 +328,7 @@ func encodeTransports(t SupportedTransports) uint8 {
 
 // decodeRecord reads a stored record; an absent field keeps its zero
 // value.
-func decodeRecord(values map[uint32][]byte) (Record, error) {
+func decodeRecord(values map[datatype.AttributeID][]byte) (Record, error) {
 	var r Record
 	for id, b := range values {
 		if b == nil {
@@ -351,7 +354,7 @@ func decodeRecord(values map[uint32][]byte) (Record, error) {
 }
 
 // stringField is the record's string field of id, nil for another id.
-func (r *Record) stringField(id uint32) *string {
+func (r *Record) stringField(id datatype.AttributeID) *string {
 	switch id {
 	case recHostname:
 		return &r.Hostname
@@ -369,7 +372,7 @@ func (r *Record) stringField(id uint32) *string {
 	return nil
 }
 
-func (r *Record) decodeField(id uint32, n spec.Node) error {
+func (r *Record) decodeField(id datatype.AttributeID, n spec.Node) error {
 	if dst := r.stringField(id); dst != nil {
 		v, err := spec.DecodeString(n)
 		*dst = v
@@ -386,8 +389,8 @@ func (r *Record) decodeField(id uint32, n spec.Node) error {
 	case recPeerAddress:
 		var a PeerAddress
 		err = spec.DecodeFields(n, "peerAddress",
-			spec.Bind(0, "fabricIndex", true, &a.FabricIndex, spec.DecodeUint[uint8](8)),
-			spec.Bind(1, "nodeId", true, &a.NodeID, spec.DecodeUint[uint64](64)))
+			spec.Bind(0, "fabricIndex", true, &a.FabricIndex, spec.DecodeUint[datatype.FabricIndex](8)),
+			spec.Bind(1, "nodeId", true, &a.NodeID, spec.DecodeUint[datatype.NodeID](64)))
 		r.PeerAddress = &a
 	case recRetiredCATs:
 		// A record stored before the db021da0 lift: the field is ignored.
@@ -401,7 +404,7 @@ func (r *Record) decodeField(id uint32, n spec.Node) error {
 	case recCommissionedAt:
 		millis(&r.CommissionedAt)
 	case recFabricIndexOnPeer:
-		r.FabricIndexOnPeer, err = spec.DecodeUint[uint8](8)(n)
+		r.FabricIndexOnPeer, err = spec.DecodeUint[datatype.FabricIndex](8)(n)
 	case recTTL:
 		var s uint64
 		s, err = spec.DecodeUint[uint64](32)(n)
@@ -411,15 +414,18 @@ func (r *Record) decodeField(id uint32, n spec.Node) error {
 	case recCommissioningMode:
 		r.CommissioningMode, err = spec.DecodeUint[uint8](8)(n)
 	case recVendorID:
-		r.VendorID, err = decodePtr(n, spec.DecodeUint[uint16](16))
+		r.VendorID, err = decodePtr(n, spec.DecodeUint[datatype.VendorID](16))
 	case recProductID:
 		r.ProductID, err = decodePtr(n, spec.DecodeUint[uint16](16))
 	case recDeviceType:
-		r.DeviceType, err = decodePtr(n, spec.DecodeUint[uint32](32))
+		r.DeviceType, err = decodePtr(n, spec.DecodeUint[datatype.DeviceTypeID](32))
 	case recAttestedProduct:
-		var vid, pid uint16
+		var (
+			vid datatype.VendorID
+			pid uint16
+		)
 		err = spec.DecodeFields(n, "attestedProduct",
-			spec.Bind(0, "vendorId", true, &vid, spec.DecodeUint[uint16](16)),
+			spec.Bind(0, "vendorId", true, &vid, spec.DecodeUint[datatype.VendorID](16)),
 			spec.Bind(1, "productId", true, &pid, spec.DecodeUint[uint16](16)))
 		if err == nil {
 			r.AttestedVendorID, r.AttestedProductID = &vid, &pid
@@ -498,7 +504,7 @@ func decodeSessionParameters(b []byte) (SessionParameters, error) {
 func (r *Record) applyTXT(t discovery.TXTData) {
 	if t.VP != nil {
 		vendor, product, _ := strings.Cut(*t.VP, "+")
-		r.VendorID, r.ProductID = nonZeroID(vendor), nonZeroID(product)
+		r.VendorID, r.ProductID = nonZeroID[datatype.VendorID](vendor), nonZeroID[uint16](product)
 	}
 	r.AdvertisedIntervals = advertisable(AdvertisedIntervals{IdleInterval: t.SII, ActiveInterval: t.SAI, ActiveThreshold: t.SAT})
 	r.DeviceType = clonePtr(t.DT)
@@ -672,12 +678,12 @@ func (r Record) knownDescriptor() peer.Descriptor {
 	return d
 }
 
-func nonZeroID(s string) *uint16 {
+func nonZeroID[T ~uint16](s string) *T {
 	v, err := strconv.ParseUint(s, 10, 16)
 	if err != nil || v == 0 {
 		return nil
 	}
-	id := uint16(v)
+	id := T(v)
 	return &id
 }
 
@@ -808,5 +814,5 @@ func (n *Node) saveRecordLocked() {
 // prints it (protocol/src/peer/PeerAddress.ts:59-62): "@<fabric index>:<node
 // id>", both in hex.
 func peerAddressString(a PeerAddress) string {
-	return "@" + strconv.FormatUint(uint64(a.FabricIndex), 16) + ":" + strconv.FormatUint(a.NodeID, 16)
+	return "@" + strconv.FormatUint(uint64(a.FabricIndex), 16) + ":" + strconv.FormatUint(uint64(a.NodeID), 16)
 }

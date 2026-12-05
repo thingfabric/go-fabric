@@ -11,6 +11,7 @@ import (
 	ldc "thingfabric.dev/go-fabric/cluster/spec/laundrydryercontrols"
 	lwc "thingfabric.dev/go-fabric/cluster/spec/laundrywashercontrols"
 	"thingfabric.dev/go-fabric/cluster/specserver"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -25,7 +26,7 @@ func TestTypedLaundrySetRefusals(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := washer.SetAttributes(map[uint32]any{lwc.AttrNumberOfRinses: uint8(1)}); !errors.Is(err, specserver.ErrNotServed) {
+	if err := washer.SetAttributes(map[datatype.AttributeID]any{lwc.AttrNumberOfRinses: uint8(1)}); !errors.Is(err, specserver.ErrNotServed) {
 		t.Errorf("NumberOfRinses without RINSE: %v", err)
 	}
 
@@ -33,7 +34,7 @@ func TestTypedLaundrySetRefusals(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := dryer.SetAttributes(map[uint32]any{0x7F: uint8(1)}); !errors.Is(err, specserver.ErrNotServed) {
+	if err := dryer.SetAttributes(map[datatype.AttributeID]any{0x7F: uint8(1)}); !errors.Is(err, specserver.ErrNotServed) {
 		t.Errorf("an unserved attribute: %v", err)
 	}
 	s := ldc.Wrap(dryer)
@@ -72,7 +73,7 @@ func TestTypedWasherConfiguredLists(t *testing.T) {
 	}
 	// The stored list form compares as the configured list too.
 	stored, _ := washer.MatterRead(lwc.AttrSupportedRinses)
-	if err := washer.SetAttributes(map[uint32]any{lwc.AttrSupportedRinses: stored}); err != nil {
+	if err := washer.SetAttributes(map[datatype.AttributeID]any{lwc.AttrSupportedRinses: stored}); err != nil {
 		t.Errorf("the stored SupportedRinses: %v", err)
 	}
 }

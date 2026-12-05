@@ -14,6 +14,7 @@ import (
 	"fmt"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/store"
 )
@@ -84,7 +85,7 @@ func (o *OperationalCredentials) handleSetVidVerificationStatement(ctx context.C
 // an UpdateNOC that replaces the ICAC does not land between the check and
 // the write. matter.js runs the handler on one thread
 // (OperationalCredentialsServer.ts:505-524 at db91886c).
-func (o *OperationalCredentials) storeVIDData(ctx context.Context, fabricIndex uint8, req *SetVidVerificationStatementRequest) error {
+func (o *OperationalCredentials) storeVIDData(ctx context.Context, fabricIndex datatype.FabricIndex, req *SetVidVerificationStatementRequest) error {
 	o.nocMu.Lock()
 	defer o.nocMu.Unlock()
 	if req.HasVvsc {
@@ -190,15 +191,15 @@ func (o *OperationalCredentials) handleSignVidVerificationRequest(ctx context.Co
 // endian): version || clientChallenge || attestationChallenge ||
 // fabricIndex || the fabric binding message (version || root public key
 // || fabric id || vendor id) || the statement, when set.
-func vidVerificationTBS(clientChallenge, attChallenge []byte, fabricIndex uint8, rootPublicKey []byte, fabricID uint64, vendorID uint16, statement []byte) []byte {
+func vidVerificationTBS(clientChallenge, attChallenge []byte, fabricIndex datatype.FabricIndex, rootPublicKey []byte, fabricID datatype.FabricID, vendorID datatype.VendorID, statement []byte) []byte {
 	out := make([]byte, 0, 1+len(clientChallenge)+len(attChallenge)+1+1+len(rootPublicKey)+8+2+len(statement))
 	out = append(out, fabricBindingVersion)
 	out = append(out, clientChallenge...)
 	out = append(out, attChallenge...)
-	out = append(out, fabricIndex, fabricBindingVersion)
+	out = append(out, byte(fabricIndex), fabricBindingVersion)
 	out = append(out, rootPublicKey...)
-	out = binary.BigEndian.AppendUint64(out, fabricID)
-	out = binary.BigEndian.AppendUint16(out, vendorID)
+	out = binary.BigEndian.AppendUint64(out, uint64(fabricID))
+	out = binary.BigEndian.AppendUint16(out, uint16(vendorID))
 	return append(out, statement...)
 }
 

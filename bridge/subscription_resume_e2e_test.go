@@ -28,6 +28,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/internal/memnet"
@@ -50,8 +51,8 @@ type memSubscriptionStore struct {
 }
 
 type memRow struct {
-	fabric  uint8
-	node    uint64
+	fabric  datatype.FabricIndex
+	node    datatype.NodeID
 	payload []byte
 }
 
@@ -59,7 +60,7 @@ func newMemSubscriptionStore() *memSubscriptionStore {
 	return &memSubscriptionStore{rows: make(map[uint32]memRow)}
 }
 
-func (s *memSubscriptionStore) SaveServerSubscription(_ context.Context, id uint32, fabric uint8, node uint64, payload []byte) error {
+func (s *memSubscriptionStore) SaveServerSubscription(_ context.Context, id uint32, fabric datatype.FabricIndex, node datatype.NodeID, payload []byte) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.rows[id] = memRow{fabric: fabric, node: node, payload: append([]byte(nil), payload...)}
@@ -73,7 +74,7 @@ func (s *memSubscriptionStore) DeleteServerSubscription(_ context.Context, id ui
 	return nil
 }
 
-func (s *memSubscriptionStore) DeleteServerSubscriptionsByFabric(_ context.Context, fabric uint8) error {
+func (s *memSubscriptionStore) DeleteServerSubscriptionsByFabric(_ context.Context, fabric datatype.FabricIndex) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for id, r := range s.rows {
@@ -119,21 +120,21 @@ func (resumeVerifier) VerifyAndExtractPubKey(noc, _ []byte) (*ecdsa.PublicKey, e
 	return caseTestVerifier{}.VerifyAndExtractPubKey(noc, nil)
 }
 
-func (v resumeVerifier) PeerNodeIDFromNOC(noc []byte) (uint64, error) {
+func (v resumeVerifier) PeerNodeIDFromNOC(noc []byte) (datatype.NodeID, error) {
 	id, ok := v.nodes[string(noc)]
 	if !ok {
 		return 0, errors.New("unknown noc")
 	}
-	return id, nil
+	return datatype.NodeID(id), nil
 }
 
 // PeerFabricIDFromNOC places every known NOC on the test fabric, so the
 // initiator's fail-closed fabric binding has something to check.
-func (v resumeVerifier) PeerFabricIDFromNOC(noc []byte) (uint64, error) {
+func (v resumeVerifier) PeerFabricIDFromNOC(noc []byte) (datatype.FabricID, error) {
 	if _, ok := v.nodes[string(noc)]; !ok {
 		return 0, errors.New("unknown noc")
 	}
-	return resumeFabricID, nil
+	return datatype.FabricID(resumeFabricID), nil
 }
 
 // resumeFabric is the shared fabric of device and controller.
@@ -171,8 +172,8 @@ func newResumeFabric(t *testing.T) resumeFabric {
 		ipk:        ipk,
 		root:       root,
 		cfid:       [8]byte{1, 2, 3, 4, 5, 6, 7, 8},
-		device:     newCaseTestIdentity(t, resumeDeviceNode, resumeFabricID, ipk),
-		controller: newCaseTestIdentity(t, resumeCtrlNode, resumeFabricID, ipk),
+		device:     newCaseTestIdentity(t, datatype.NodeID(resumeDeviceNode), datatype.FabricID(resumeFabricID), ipk),
+		controller: newCaseTestIdentity(t, datatype.NodeID(resumeCtrlNode), datatype.FabricID(resumeFabricID), ipk),
 	}
 	f.verifier = resumeVerifier{nodes: map[string]uint64{
 		string(f.device.NOC):     resumeDeviceNode,
@@ -426,7 +427,7 @@ func (c *fakeController) handleUnsecured(hdr *message.Header, body []byte) {
 		sess, err := channel.New(channel.Config{
 			EncryptKey:    keys.R2IKey[:],
 			DecryptKey:    keys.I2RKey[:],
-			LocalNodeID:   resumeCtrlNode,
+			LocalNodeID:   datatype.NodeID(resumeCtrlNode),
 			PeerNodeID:    resp.PeerNodeID(),
 			PeerSessionID: resp.PeerSessionID(),
 		})
@@ -554,11 +555,13 @@ func (nopResumptionStore) GetResumptionByID(context.Context, []byte) (store.Resu
 	return store.ResumptionRecord{}, errors.New("none")
 }
 
-func (nopResumptionStore) GetResumptionByPeer(context.Context, uint8, uint64) (store.ResumptionRecord, error) {
+func (nopResumptionStore) GetResumptionByPeer(context.Context, datatype.FabricIndex, datatype.NodeID) (store.ResumptionRecord, error) {
 	return store.ResumptionRecord{}, errors.New("none")
 }
 
-func (nopResumptionStore) RemoveResumption(context.Context, uint8, uint64) error { return nil }
+func (nopResumptionStore) RemoveResumption(context.Context, datatype.FabricIndex, datatype.NodeID) error {
+	return nil
+}
 
 // startResumeDevice starts a device serving n; a test whose controller
 // and devices share one network opens it first.
@@ -589,13 +592,13 @@ func startResumeDeviceWith(t *testing.T, n *memnet.Network, st SubscriptionStore
 			return nil, false
 		}
 		return e.Session, true
-	}).WithFabricResolver(func(id uint16) (uint8, bool) {
+	}).WithFabricResolver(func(id uint16) (datatype.FabricIndex, bool) {
 		e, err := sessions.Get(id)
 		if err != nil || e == nil {
 			return 0, false
 		}
 		return e.FabricIndex(), true
-	}).WithSubjectResolver(func(id uint16) (uint64, []uint32, bool) {
+	}).WithSubjectResolver(func(id uint16) (datatype.NodeID, []uint32, bool) {
 		e, err := sessions.Get(id)
 		if err != nil || e == nil || e.Session == nil {
 			return 0, nil, false
@@ -646,7 +649,7 @@ type staticResolver struct {
 	calls chan [8]byte
 }
 
-func (r staticResolver) ResolveOperational(_ context.Context, cfid [8]byte, _ uint64) ([]*net.UDPAddr, error) {
+func (r staticResolver) ResolveOperational(_ context.Context, cfid [8]byte, _ datatype.NodeID) ([]*net.UDPAddr, error) {
 	if r.calls != nil {
 		r.calls <- cfid
 	}
@@ -654,7 +657,7 @@ func (r staticResolver) ResolveOperational(_ context.Context, cfid [8]byte, _ ui
 }
 
 func resumeInitiatorProvider(fab resumeFabric, sessions *operational.Manager) CaseInitiatorProvider {
-	return func(_ context.Context, fabricIndex uint8, peerNodeID uint64) (*CaseInitiation, error) {
+	return func(_ context.Context, fabricIndex datatype.FabricIndex, peerNodeID datatype.NodeID) (*CaseInitiation, error) {
 		stake, err := sessions.AllocateStake()
 		if err != nil {
 			return nil, err
@@ -670,7 +673,7 @@ func resumeInitiatorProvider(fab resumeFabric, sessions *operational.Manager) Ca
 			Initiator:          ini,
 			CompressedFabricID: fab.cfid,
 			OnEstablished: func(_ context.Context, res sigma.InitiatorResult) error {
-				_, err := sessions.OpenFromSigmaAsInitiatorWithStake(stake, fabricIndex, resumeDeviceNode, res.PeerNodeID, res.PeerSessionID, res.PeerCATs, res.Keys)
+				_, err := sessions.OpenFromSigmaAsInitiatorWithStake(stake, fabricIndex, datatype.NodeID(resumeDeviceNode), res.PeerNodeID, res.PeerSessionID, res.PeerCATs, res.Keys)
 				return err
 			},
 			OnAbandoned: func() { sessions.ReleaseStake(stake) },
@@ -698,12 +701,12 @@ func subscribeOverCASEWith(t *testing.T, dev *resumeDevice, ctrl *fakeController
 	var keys sigma.SessionKeys
 	_, _ = rand.Read(keys.I2RKey[:])
 	_, _ = rand.Read(keys.R2IKey[:])
-	if _, err := sessionseam.OpenAt(dev.sessions, resumeDeviceSIDRun, false, resumeFabricIndex, resumeDeviceNode, resumeCtrlNode, resumeCtrlSIDRun1, nil, keys); err != nil {
+	if _, err := sessionseam.OpenAt(dev.sessions, resumeDeviceSIDRun, false, resumeFabricIndex, datatype.NodeID(resumeDeviceNode), datatype.NodeID(resumeCtrlNode), resumeCtrlSIDRun1, nil, keys); err != nil {
 		t.Fatal(err)
 	}
 	sess, err := channel.New(channel.Config{
 		EncryptKey: keys.I2RKey[:], DecryptKey: keys.R2IKey[:],
-		LocalNodeID: resumeCtrlNode, PeerNodeID: resumeDeviceNode, PeerSessionID: resumeDeviceSIDRun,
+		LocalNodeID: datatype.NodeID(resumeCtrlNode), PeerNodeID: datatype.NodeID(resumeDeviceNode), PeerSessionID: resumeDeviceSIDRun,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -900,7 +903,7 @@ func TestSubscriptionResumption_PeerThatSubscribesIsSkipped(t *testing.T) {
 		ctrl := newFakeController(t, nw, fab)
 		dialled := make(chan struct{}, 1)
 		dev := startResumeDevice(t, nw, st, func(br *Bridge, _ *operational.Manager) {
-			br.AttachCaseInitiatorProvider(func(context.Context, uint8, uint64) (*CaseInitiation, error) {
+			br.AttachCaseInitiatorProvider(func(context.Context, datatype.FabricIndex, datatype.NodeID) (*CaseInitiation, error) {
 				dialled <- struct{}{}
 				return nil, errors.New("must not be reached")
 			})
@@ -915,14 +918,14 @@ func TestSubscriptionResumption_PeerThatSubscribesIsSkipped(t *testing.T) {
 		dev.br.resumption.block = block
 		dev.br.resumption.mu.Unlock()
 		_ = subscribeOverCASE(t, dev, ctrl)
-		peer := peerKey{fabricIndex: resumeFabricIndex, nodeID: resumeCtrlNode}
+		peer := peerKey{fabricIndex: resumeFabricIndex, nodeID: datatype.NodeID(resumeCtrlNode)}
 		if !block.has(peer) {
 			t.Fatal("a SubscribeRequest from the peer did not block its re-establishment")
 		}
 
 		// Half 2: a blocked peer is skipped without being dialled.
 		recs := []subscription.PeerSubscription{{
-			SubscriptionID: 0x77, FabricIndex: resumeFabricIndex, PeerNodeID: resumeCtrlNode,
+			SubscriptionID: 0x77, FabricIndex: resumeFabricIndex, PeerNodeID: datatype.NodeID(resumeCtrlNode),
 			AttributeRequests: []im.ConcreteAttributePath{accessControlACLPath()}, MinIntervalFloor: 1, MaxIntervalCeiling: 60, MaxInterval: 60,
 		}}
 		if ids := dev.br.reestablishPeer(context.Background(), peer, recs, block); len(ids) != 0 {
@@ -1022,7 +1025,7 @@ func TestSubscriptionResumption_SilentPeerStopsThatPeersLoop(t *testing.T) {
 		st := newMemSubscriptionStore()
 		for _, id := range []uint32{0x101, 0x102} {
 			rec := subscription.PeerSubscription{
-				SubscriptionID: id, FabricIndex: resumeFabricIndex, PeerNodeID: resumeCtrlNode,
+				SubscriptionID: id, FabricIndex: resumeFabricIndex, PeerNodeID: datatype.NodeID(resumeCtrlNode),
 				AttributeRequests: []im.ConcreteAttributePath{accessControlACLPath()},
 				MinIntervalFloor:  1, MaxIntervalCeiling: 60, MaxInterval: 60, SendInterval: 48 * time.Second,
 			}
@@ -1030,7 +1033,7 @@ func TestSubscriptionResumption_SilentPeerStopsThatPeersLoop(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			_ = st.SaveServerSubscription(context.Background(), id, resumeFabricIndex, resumeCtrlNode, payload)
+			_ = st.SaveServerSubscription(context.Background(), id, resumeFabricIndex, datatype.NodeID(resumeCtrlNode), payload)
 		}
 		nw := newTestNet()
 		ctrl := newFakeController(t, nw, fab)

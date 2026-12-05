@@ -14,6 +14,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	clusterwire "thingfabric.dev/go-fabric/cluster/wire"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -60,7 +61,7 @@ func TestTypedPumpServer(t *testing.T) {
 
 	refusal := spec.Errorf(im.StatusConstraintError, "the pump is locked")
 	var seen []pumpdef.State
-	if err := s.OnWrite(func(_ context.Context, next pumpdef.State, attrID uint32) error {
+	if err := s.OnWrite(func(_ context.Context, next pumpdef.State, attrID datatype.AttributeID) error {
 		seen = append(seen, next)
 		if attrID == pump.AttrOperationMode && next.OperationMode == pumpdef.OperationModeMaximum {
 			return refusal

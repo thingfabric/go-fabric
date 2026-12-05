@@ -7,6 +7,7 @@ import (
 	"slices"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
 
@@ -26,7 +27,7 @@ import (
 // definitions (ClusterRequirement.Definition).
 type Type struct {
 	// ID is the device type id (DimmableLight 0x0101).
-	ID schema.DeviceTypeID
+	ID datatype.DeviceTypeID
 	// Name is the device type's name as matter.js states it.
 	Name string
 	// Revision is the device type revision the Descriptor's DeviceTypeList
@@ -50,7 +51,7 @@ type Type struct {
 	// components are a composite's mandatory component device types, in
 	// the order its constructor takes them ([FromSpec] finds them among
 	// a Spec's Parts); nil for a type that is not a composite.
-	components []schema.DeviceTypeID
+	components []datatype.DeviceTypeID
 }
 
 // ClusterRequirement is one server or client cluster a device type
@@ -59,7 +60,7 @@ type Type struct {
 // RequirementGenerator.ts:141-205, ClusterRequirements.ts:65-208).
 type ClusterRequirement struct {
 	// ID is the cluster id.
-	ID uint32
+	ID datatype.ClusterID
 	// Name is the cluster's name.
 	Name string
 	// Conformance is the requirement's conformance as matter.js prints it;
@@ -129,7 +130,7 @@ type ElementRequirement struct {
 }
 
 // Server returns the type's server requirement for clusterID.
-func (t *Type) Server(clusterID uint32) (ClusterRequirement, bool) {
+func (t *Type) Server(clusterID datatype.ClusterID) (ClusterRequirement, bool) {
 	i := slices.IndexFunc(t.Servers, func(r ClusterRequirement) bool { return r.ID == clusterID })
 	if i < 0 {
 		return ClusterRequirement{}, false
@@ -195,7 +196,7 @@ func cloneRequirements(rs []ClusterRequirement) []ClusterRequirement {
 // matter.js's ClientStructure resolves it through the model
 // (packages/node/src/node/client/ClientStructure.ts:1007 at db021da0,
 // this.#node.matter.deviceTypes(dt.deviceType)).
-func Lookup(id uint32) (*Type, bool) {
+func Lookup(id datatype.DeviceTypeID) (*Type, bool) {
 	t, ok := typesByID[id]
 	if !ok {
 		return nil, false
@@ -204,10 +205,10 @@ func Lookup(id uint32) (*Type, bool) {
 }
 
 // typesByID indexes the generated registry for [Lookup].
-var typesByID = func() map[uint32]*Type {
-	m := make(map[uint32]*Type, len(committedTypes))
+var typesByID = func() map[datatype.DeviceTypeID]*Type {
+	m := make(map[datatype.DeviceTypeID]*Type, len(committedTypes))
 	for _, t := range committedTypes {
-		m[uint32(t.ID)] = t
+		m[t.ID] = t
 	}
 	return m
 }()

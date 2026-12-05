@@ -15,6 +15,7 @@ import (
 	"testing"
 
 	core "thingfabric.dev/go-fabric/cluster/core"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/store"
 )
@@ -31,7 +32,7 @@ func acEntryChangedReport(recordFabric uint8) im.EventReport {
 		},
 		Number:   3,
 		Priority: im.EventPriority(1),
-		Data:     im.AttributeValue{Value: core.AccessControlEntryChangedEvent{FabricIndex: recordFabric}},
+		Data:     im.AttributeValue{Value: core.AccessControlEntryChangedEvent{FabricIndex: datatype.FabricIndex(recordFabric)}},
 	}
 }
 

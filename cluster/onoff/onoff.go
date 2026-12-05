@@ -25,6 +25,7 @@ package onoff
 import (
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
 	"thingfabric.dev/go-fabric/cluster/specserver"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // ClusterID is the OnOff cluster id.
@@ -33,12 +34,12 @@ const ClusterID = onoffdef.ClusterID
 // Device types whose projections carry this cluster.
 const (
 	// DeviceTypeOnOffLight is the OnOffLight device type (0x0100).
-	DeviceTypeOnOffLight uint16 = 0x0100
+	DeviceTypeOnOffLight datatype.DeviceTypeID = 0x0100
 	// DeviceTypeOnOffPlugInUnit is the OnOffPlugInUnit device type (0x010A).
 	// It marks the LT feature mandatory on this cluster
 	// (matter.js on-off-plug-in-unit.element.ts), which is why the LT-gated
 	// attributes and commands below are not optional for it.
-	DeviceTypeOnOffPlugInUnit uint16 = 0x010A
+	DeviceTypeOnOffPlugInUnit datatype.DeviceTypeID = 0x010A
 )
 
 // Attribute ids. The four 0x40xx attributes carry conformance "LT"
@@ -81,8 +82,8 @@ var lighting, _ = specserver.NewElements(onoffdef.Definition, specserver.Selecti
 
 // LightingAttributes returns the attribute ids an OnOff cluster advertising
 // [FeatureLighting] must expose, in id order.
-func LightingAttributes() []uint32 { return lighting.MatterAttributes() }
+func LightingAttributes() []datatype.AttributeID { return lighting.MatterAttributes() }
 
 // LightingCommands returns the accepted command ids for an OnOff cluster
 // advertising [FeatureLighting] and not OffOnly, in id order.
-func LightingCommands() []uint32 { return lighting.MatterAcceptedCommands() }
+func LightingCommands() []datatype.CommandID { return lighting.MatterAcceptedCommands() }

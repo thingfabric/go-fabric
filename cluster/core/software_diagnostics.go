@@ -9,6 +9,7 @@ import (
 
 	swdiagdef "thingfabric.dev/go-fabric/cluster/spec/softwarediagnostics"
 	"thingfabric.dev/go-fabric/cluster/specserver"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // HeapReporter is the host port for SoftwareDiagnostics' heap attributes,
@@ -61,7 +62,7 @@ type SoftwareDiagnosticsConfig struct {
 func NewSoftwareDiagnostics(cfg SoftwareDiagnosticsConfig) (*specserver.Server, error) {
 	var opts specserver.Selection
 	if cfg.Heap != nil {
-		opts.Attributes = []uint32{swdiagdef.AttrCurrentHeapFree, swdiagdef.AttrCurrentHeapUsed}
+		opts.Attributes = []datatype.AttributeID{swdiagdef.AttrCurrentHeapFree, swdiagdef.AttrCurrentHeapUsed}
 	}
 	if cfg.Watermarks != nil {
 		opts.Features = uint32(swdiagdef.FeatureWatermarks)
@@ -69,7 +70,7 @@ func NewSoftwareDiagnostics(cfg SoftwareDiagnosticsConfig) (*specserver.Server, 
 	src := softwareDiagnosticsSource{heap: cfg.Heap, marks: cfg.Watermarks}
 	sc := specserver.Config{Source: src}
 	if cfg.Watermarks != nil {
-		sc.Handlers = map[uint32]specserver.CommandHandler{swdiagdef.CmdResetWatermarks: func(ctx context.Context, _ any) (any, error) {
+		sc.Handlers = map[datatype.CommandID]specserver.CommandHandler{swdiagdef.CmdResetWatermarks: func(ctx context.Context, _ any) (any, error) {
 			if err := cfg.Watermarks.ResetWatermarks(ctx); err != nil {
 				return nil, fmt.Errorf("core: SoftwareDiagnostics: ResetWatermarks: %w", err)
 			}
@@ -91,7 +92,7 @@ type softwareDiagnosticsSource struct {
 
 // MatterAttribute implements [specserver.Source]; the server asks only for the
 // attributes it serves.
-func (s softwareDiagnosticsSource) MatterAttribute(attrID uint32) (any, bool) {
+func (s softwareDiagnosticsSource) MatterAttribute(attrID datatype.AttributeID) (any, bool) {
 	var (
 		v  uint64
 		ok bool

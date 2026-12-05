@@ -33,6 +33,7 @@ import (
 	"thingfabric.dev/go-fabric/client/interaction"
 	gencomm "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
 	"thingfabric.dev/go-fabric/controller/attestation"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/secure/sessionparams"
 )
@@ -91,7 +92,7 @@ func (d *cancelDevice) handle(req imRequest) (opcode uint8, payload []byte, ok b
 // isRead and isCommand name what a device withholds.
 func isRead(req imRequest) bool { return req.opcode == im.OpcodeReadRequest }
 
-func isCommand(command uint32) func(imRequest) bool {
+func isCommand(command datatype.CommandID) func(imRequest) bool {
 	return func(req imRequest) bool {
 		if req.opcode != im.OpcodeInvokeRequest {
 			return false

@@ -12,6 +12,7 @@ import (
 	"strconv"
 	"time"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/diagevent"
 	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/secure/sigma"
@@ -64,7 +65,7 @@ type handshakeHold struct {
 	// initiator is the handshake's initiator node id ([HandshakeKey]): an
 	// eviction of another initiator's handshake on the same exchange id
 	// leaves this hold ([Bridge.releaseCASEHandshakeEverywhere]).
-	initiator uint64
+	initiator datatype.NodeID
 	since     time.Time
 }
 

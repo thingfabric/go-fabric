@@ -9,6 +9,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/im"
 )
@@ -16,7 +17,7 @@ import (
 // oneServer is a bridged endpoint's source holding one server.
 type oneServer struct{ srv contract.ClusterServer }
 
-func (o oneServer) MatterDeviceType() uint16 { return 0x0013 } // BridgedNode
+func (o oneServer) MatterDeviceType() datatype.DeviceTypeID { return 0x0013 } // BridgedNode
 func (o oneServer) MatterClusterServers() []contract.ClusterServer {
 	return []contract.ClusterServer{o.srv}
 }
@@ -25,7 +26,7 @@ func (o oneServer) MatterClusterServers() []contract.ClusterServer {
 // on srv through the endpoint dispatcher, the path a controller's request
 // takes: the status is the one the dispatcher reads from the server's
 // error by type (endpoint/dispatcher.go classifyError).
-func dispatched(t *testing.T, srv contract.ClusterServer, attrID, cmdID uint32) (write, invoke im.StatusCode) {
+func dispatched(t *testing.T, srv contract.ClusterServer, attrID datatype.AttributeID, cmdID datatype.CommandID) (write, invoke im.StatusCode) {
 	t.Helper()
 	topo := &endpoint.Topology{Endpoints: []*endpoint.Endpoint{
 		{ID: 0}, {ID: 1, Aggregator: true, DeviceType: 0x000E}, {ID: 2, Source: oneServer{srv}},
@@ -64,7 +65,7 @@ func TestRefusalsAnswerTheirStatus(t *testing.T) {
 	for _, tc := range []struct {
 		name   string
 		srv    contract.ClusterServer
-		attrID uint32
+		attrID datatype.AttributeID
 	}{
 		{"ICDManagement", icd, 0x0000},
 		{"NetworkCommissioning", core.NewNetworkCommissioning(core.NetworkCommissioningConfig{}), 0x0000},

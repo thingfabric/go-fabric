@@ -21,7 +21,11 @@
 // facade's slot is not a consumer-visible surface.
 package facadeseam
 
-import "context"
+import (
+	"context"
+
+	"thingfabric.dev/go-fabric/datatype"
+)
 
 // The setters report false when the value handed in is not the server or
 // window they serve (each type-asserts it back). nil fn empties the
@@ -30,13 +34,13 @@ import "context"
 var (
 	// SetOnCommissioningComplete sets the facade's slot of a
 	// *core.GeneralCommissioning's commissioning-complete hook.
-	SetOnCommissioningComplete func(server any, fn func(ctx context.Context, fabricIndex uint8)) bool
+	SetOnCommissioningComplete func(server any, fn func(ctx context.Context, fabricIndex datatype.FabricIndex)) bool
 	// SetOnFabricRemoved sets the facade's slot of a
 	// *core.OperationalCredentials' fabric-removed hook.
-	SetOnFabricRemoved func(server any, fn func(ctx context.Context, fabricIndex uint8)) bool
+	SetOnFabricRemoved func(server any, fn func(ctx context.Context, fabricIndex datatype.FabricIndex)) bool
 	// SetOnFabricUpdated sets the facade's slot of a
 	// *core.OperationalCredentials' fabric-updated hook.
-	SetOnFabricUpdated func(server any, fn func(ctx context.Context, fabricIndex uint8)) bool
+	SetOnFabricUpdated func(server any, fn func(ctx context.Context, fabricIndex datatype.FabricIndex)) bool
 	// SetOwedFabricEvent sets the facade's slot through which a
 	// *core.OperationalCredentials delivers an owed fabric event at run
 	// time — the rollback a fail-safe's end lands: fn runs hooks (the

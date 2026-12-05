@@ -15,6 +15,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	otareq "thingfabric.dev/go-fabric/cluster/spec/otasoftwareupdaterequestor"
 	"thingfabric.dev/go-fabric/controller/client"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // The announcements: matter.js OtaAnnouncements
@@ -221,7 +222,7 @@ func (a *announcements) announceDefaultProvider(ctx context.Context, p Peer) err
 //
 // Mirrors matter.js packages/node/src/behavior/system/software-update/OtaAnnouncements.ts:252-272 at db91886c
 // (announceOtaProvider).
-func (a *announcements) announceOtaProvider(ctx context.Context, n *client.Node, endpoint uint16, reason otareq.AnnouncementReasonEnum) error {
+func (a *announcements) announceOtaProvider(ctx context.Context, n *client.Node, endpoint datatype.EndpointNumber, reason otareq.AnnouncementReasonEnum) error {
 	providerNodeID, providerEndpoint := a.m.provider()
 	req := otareq.AnnounceOtaProviderRequest{
 		ProviderNodeId: providerNodeID, VendorId: a.m.cfg.VendorID, AnnouncementReason: reason, Endpoint: providerEndpoint,
@@ -244,7 +245,7 @@ func (a *announcements) close() {
 
 // otaTarget is peerApplicableForUpdate's result.
 type otaTarget struct {
-	endpoint uint16
+	endpoint datatype.EndpointNumber
 	peer     Peer
 }
 

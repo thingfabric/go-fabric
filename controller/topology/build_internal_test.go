@@ -15,6 +15,7 @@ import (
 	generaldiagdef "thingfabric.dev/go-fabric/cluster/spec/generaldiagnostics"
 	netcommdef "thingfabric.dev/go-fabric/cluster/spec/networkcommissioning"
 	threaddiagdef "thingfabric.dev/go-fabric/cluster/spec/threadnetworkdiagnostics"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/thread/brdiscovery"
 )
 
@@ -79,7 +80,7 @@ type threadOpts struct {
 // mkThread is the test's mkThread (:59-70): the Thread feature and the
 // extended PAN id always, the rest when given.
 func mkThread(id uint64, o threadOpts) Image {
-	img := Image{NodeID: id, Available: !o.offline, IsBridge: o.bridge, NetworkFeatures: netcommdef.FeatureThreadNetworkInterface}
+	img := Image{NodeID: datatype.NodeID(id), Available: !o.offline, IsBridge: o.bridge, NetworkFeatures: netcommdef.FeatureThreadNetworkInterface}
 	td := &img.ThreadNetworkDiagnostics
 	td.ExtendedPanId = ptr(extPan)
 	td.RoutingRole, td.Rloc16, td.NeighborTable, td.NetworkName = o.role, o.rloc16, o.neighbours, o.networkName
@@ -92,7 +93,7 @@ func mkThread(id uint64, o threadOpts) Image {
 // mkWifi is the test's mkWifi (:72-87): SSID "MyWiFi" unless noSSID, the
 // BSSID 11:22:33:44:55:66, the RSSI given (nil is null).
 func mkWifi(id uint64, rssi *int8, noSSID bool) Image {
-	img := Image{NodeID: id, Available: true, NetworkFeatures: netcommdef.FeatureWiFiNetworkInterface}
+	img := Image{NodeID: datatype.NodeID(id), Available: true, NetworkFeatures: netcommdef.FeatureWiFiNetworkInterface}
 	if !noSSID {
 		img.NetworkCommissioning.Networks = []netcommdef.NetworkInfoStruct{{NetworkId: []byte("MyWiFi"), Connected: true}}
 	}

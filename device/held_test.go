@@ -9,6 +9,7 @@ import (
 
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
 	thermostatdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // nullSink is a Thermostat Sink that takes every change.
@@ -16,7 +17,7 @@ type nullSink struct{}
 
 func (nullSink) SetSystemMode(context.Context, uint8) error { return nil }
 
-func (nullSink) SetSetpoint(context.Context, uint32, int16, []thermostatdef.SetpointChange) error {
+func (nullSink) SetSetpoint(context.Context, datatype.AttributeID, int16, []thermostatdef.SetpointChange) error {
 	return nil
 }
 
@@ -39,14 +40,14 @@ func TestHoldsAttribute(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	hosted, err := NewOnOffLight(testOptions("hosted"), HostServer(&hostServer{id: onoffdef.ClusterID}))
+	hosted, err := NewOnOffLight(testOptions("hosted"), HostServer(&hostServer{id: uint32(onoffdef.ClusterID)}))
 	if err != nil {
 		t.Fatal(err)
 	}
 	for name, tc := range map[string]struct {
 		d       *Device
-		cluster uint32
-		attr    uint32
+		cluster datatype.ClusterID
+		attr    datatype.AttributeID
 		want    bool
 	}{
 		"setpoint without a Sink":   {held.Device, thermostatdef.ClusterID, thermostatdef.AttrOccupiedHeatingSetpoint, true},

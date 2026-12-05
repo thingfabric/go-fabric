@@ -25,6 +25,7 @@ import (
 	basicinfo "thingfabric.dev/go-fabric/cluster/spec/basicinformation"
 	provdef "thingfabric.dev/go-fabric/cluster/spec/otasoftwareupdateprovider"
 	"thingfabric.dev/go-fabric/controller/client"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // Peer is a node's address on our fabric.
@@ -82,7 +83,7 @@ var ErrTransferOptions = errors.New("softwareupdate: invalid transfer options")
 // SoftwareUpdateManager.UpdateTarget (SoftwareUpdateManager.ts:2191-2208 at
 // db91886c).
 type Target struct {
-	VendorID              uint16
+	VendorID              datatype.VendorID
 	ProductID             uint16
 	TargetSoftwareVersion uint32
 	// MaxBDXBlockSize caps the block size of this transfer over
@@ -115,7 +116,7 @@ type TransferOptions struct {
 // SoftwareUpdateInfo is an update found for a node — matter.js
 // SoftwareUpdateInfo (SoftwareUpdateManager.ts:170-191 at db91886c).
 type SoftwareUpdateInfo struct { //nolint:revive // matter.js's name (SoftwareUpdateInfo); UpdateInfo is the store's
-	VendorID              uint16
+	VendorID              datatype.VendorID
 	ProductID             uint16
 	SoftwareVersion       uint32
 	SoftwareVersionString string
@@ -150,7 +151,7 @@ const (
 // (SoftwareUpdateManager.ts:193-216 at db91886c).
 type PendingUpdate struct {
 	Peer                  Peer
-	VendorID              uint16
+	VendorID              datatype.VendorID
 	ProductID             uint16
 	TargetSoftwareVersion uint32
 	Status                PendingStatus
@@ -190,12 +191,12 @@ type Config struct {
 	// carry them (OtaAnnouncements.ts:34-39 at db91886c, the record
 	// OtaAnnouncements.ts:157-161 at db91886c, the command
 	// OtaAnnouncements.ts:263-270 at db91886c).
-	FabricIndex      uint8
-	ProviderNodeID   uint64
-	ProviderEndpoint uint16
+	FabricIndex      datatype.FabricIndex
+	ProviderNodeID   datatype.NodeID
+	ProviderEndpoint datatype.EndpointNumber
 	// VendorID is our fabric's vendor, the announcement's
 	// (OtaAnnouncements.ts:263-270 at db91886c).
-	VendorID uint16
+	VendorID datatype.VendorID
 	// BDX is the provider's BDX responder: the manager reads a transfer's
 	// liveness and closes a stale one (#bdxSessionFor,
 	// SoftwareUpdateManager.ts:432-438 at db91886c); nil
@@ -443,7 +444,7 @@ type queueEntry struct {
 	// the events only: a transfer takes the consent's ([TransferOptionsFor]).
 	Target
 	peer     Peer
-	endpoint uint16
+	endpoint datatype.EndpointNumber
 	phase    *updatePhase
 	// announcement aborts the announcement still running for the entry,
 	// also after an attempt moved it past announcing.
@@ -545,7 +546,7 @@ type Manager struct {
 	// replaces announceOtaProvider (OtaTest.ts:3482-3499 at db91886c);
 	// ctx is the announcement's abort. Set before the manager runs, nil in
 	// production.
-	announce func(ctx context.Context, p Peer, endpoint uint16) error
+	announce func(ctx context.Context, p Peer, endpoint datatype.EndpointNumber) error
 	// presenceOf, when set, stands in for presence's one read of the
 	// registry — a test seam that answers from a snapshot, as the registry
 	// read does. Set before the manager runs, nil in production.
@@ -557,7 +558,7 @@ type Manager struct {
 // while the node is applicable for updates (nil while it is not).
 type nodeView struct {
 	basic    *basicinfo.State
-	endpoint *uint16
+	endpoint *datatype.EndpointNumber
 }
 
 // admissionTransfer is what the admission of a query reads of a node's
@@ -781,8 +782,11 @@ func (m *Manager) softwareVersionOf(p Peer) (uint32, bool) {
 //
 // Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:1569-1588 at db91886c
 // (#otaEndpointFor).
-func (m *Manager) otaEndpointFor(p Peer, t Target) (endpoint uint16, applicable bool, err error) {
-	var vid, pid uint16
+func (m *Manager) otaEndpointFor(p Peer, t Target) (endpoint datatype.EndpointNumber, applicable bool, err error) {
+	var (
+		vid datatype.VendorID
+		pid uint16
+	)
 	if m.node != nil {
 		v, ok := m.node(p)
 		if !ok {
@@ -801,7 +805,7 @@ func (m *Manager) otaEndpointFor(p Peer, t Target) (endpoint uint16, applicable 
 		if !ok {
 			return 0, false, nil
 		}
-		endpoint, vid, pid = d.endpoint, d.vendorID, d.productID
+		endpoint, vid, pid = d.endpoint, datatype.VendorID(d.vendorID), d.productID
 	}
 	if vid != t.VendorID || pid != t.ProductID {
 		return 0, false, fmt.Errorf("%w: %s", ErrMismatch, peerString(p))
@@ -811,7 +815,7 @@ func (m *Manager) otaEndpointFor(p Peer, t Target) (endpoint uint16, applicable 
 
 // announceTo sends AnnounceOTAProvider with reason UpdateAvailable to the
 // node's requestor endpoint under ctx, the announcement's abort.
-func (m *Manager) announceTo(ctx context.Context, a *announcements, p Peer, endpoint uint16) error {
+func (m *Manager) announceTo(ctx context.Context, a *announcements, p Peer, endpoint datatype.EndpointNumber) error {
 	if m.announce != nil {
 		return m.announce(ctx, p, endpoint)
 	}
@@ -839,7 +843,7 @@ func basicInformation(n *client.Node) (basicinfo.State, bool) {
 
 // prepared is #preparePeerForUpdate's result.
 type prepared struct {
-	endpoint              uint16
+	endpoint              datatype.EndpointNumber
 	peer                  Peer
 	vendorID, productID   uint16
 	softwareVersion       uint32
@@ -857,7 +861,7 @@ func (m *Manager) preparePeerForUpdate(n *client.Node) (prepared, bool) {
 	}
 	st, _ := basicInformation(n)
 	p := prepared{
-		endpoint: ota.endpoint, peer: ota.peer, vendorID: st.VendorId, productID: st.ProductId,
+		endpoint: ota.endpoint, peer: ota.peer, vendorID: uint16(st.VendorId), productID: st.ProductId,
 		softwareVersion: st.SoftwareVersion, softwareVersionString: st.SoftwareVersionString,
 	}
 	m.mu.Lock()
@@ -879,7 +883,7 @@ func (m *Manager) preparePeerForUpdate(n *client.Node) (prepared, bool) {
 func (m *Manager) NodeChanged(n *client.Node) { m.versionMaybeChanged(n) }
 
 // NodeEvent takes an event the node reported.
-func (m *Manager) NodeEvent(n *client.Node, endpoint uint16, cluster, event uint32, value any) {
+func (m *Manager) NodeEvent(n *client.Node, endpoint datatype.EndpointNumber, cluster datatype.ClusterID, event datatype.EventID, value any) {
 	if endpoint != 0 || cluster != basicinfo.ClusterID || event != basicinfo.EventStartUp {
 		return
 	}
@@ -906,14 +910,14 @@ func (m *Manager) NodeSubscription(n *client.Node, active bool) {
 // controller has built its provider (controller/ota.go openOTA). It may
 // be called at any time; the announcements read the values it set under
 // the manager's lock (review II, R2-P6-conc-1913).
-func (m *Manager) SetProvider(nodeID uint64, endpoint uint16) {
+func (m *Manager) SetProvider(nodeID datatype.NodeID, endpoint datatype.EndpointNumber) {
 	m.mu.Lock()
 	m.cfg.ProviderNodeID, m.cfg.ProviderEndpoint = nodeID, endpoint
 	m.mu.Unlock()
 }
 
 // provider is the provider's node id and endpoint SetProvider set.
-func (m *Manager) provider() (nodeID uint64, endpoint uint16) {
+func (m *Manager) provider() (nodeID datatype.NodeID, endpoint datatype.EndpointNumber) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	return m.cfg.ProviderNodeID, m.cfg.ProviderEndpoint
@@ -1248,7 +1252,7 @@ func (m *Manager) isFailedLocked(e *queueEntry) bool {
 //
 // Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:517-523 at db91886c
 // (#targetOf).
-func (m *Manager) targetOfLocked(p Peer, vid, pid uint16) (uint32, bool) {
+func (m *Manager) targetOfLocked(p Peer, vid datatype.VendorID, pid uint16) (uint32, bool) {
 	if c := m.consents[p]; c != nil && c.VendorID == vid && c.ProductID == pid {
 		return c.TargetSoftwareVersion, true
 	}
@@ -1607,7 +1611,7 @@ func (m *Manager) QueuedUpdates() []PendingUpdate {
 // (SoftwareUpdateManager.ts:615-629 at db91886c). Beside it, a
 // query whose ids are not the node's attested ones is logged
 // ([Manager.noteAttestedIdentity]); the answer does not depend on it.
-func (m *Manager) validatePeerDetails(p Peer, version uint32, vid, pid uint16) bool {
+func (m *Manager) validatePeerDetails(p Peer, version uint32, vid datatype.VendorID, pid uint16) bool {
 	if n := m.nodeAt(p); n != nil {
 		m.noteAttestedIdentity(p, n.Record(), vid, pid)
 	}
@@ -1627,7 +1631,7 @@ func (m *Manager) validatePeerDetails(p Peer, version uint32, vid, pid uint16) b
 // declaration lists. A product id the same declaration also lists, other
 // than the attested one, is flagged: the declaration's product list is not
 // kept.
-func (m *Manager) noteAttestedIdentity(p Peer, rec client.Record, vid, pid uint16) {
+func (m *Manager) noteAttestedIdentity(p Peer, rec client.Record, vid datatype.VendorID, pid uint16) {
 	av, ap := rec.AttestedVendorID, rec.AttestedProductID
 	if av == nil || ap == nil || (*av == vid && *ap == pid) {
 		return
@@ -1679,7 +1683,7 @@ func (m *Manager) UpdateExistsFor(ctx context.Context, p Peer, req provdef.Query
 //
 // Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:698-701 at db91886c
 // (the consented candidate, else the delegated one).
-func (m *Manager) offerOfLocked(p Peer, candidates []StoredImage, vid, pid uint16, delegate bool) (*StoredImage, bool) {
+func (m *Manager) offerOfLocked(p Peer, candidates []StoredImage, vid datatype.VendorID, pid uint16, delegate bool) (*StoredImage, bool) {
 	if v, ok := m.targetOfLocked(p, vid, pid); ok {
 		for i := range candidates {
 			if candidates[i].SoftwareVersion == v {
@@ -1716,7 +1720,7 @@ func (m *Manager) mayDelegateConsentTo(p Peer, req provdef.QueryImageRequest) bo
 // Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:685-690 at db91886c
 // (updateExistsFor's findApplicable call; #includeNonProductionImages at
 // SoftwareUpdateManager.ts:653-655 at db91886c).
-func (m *Manager) storedCandidates(ctx context.Context, vid, pid uint16, version uint32) []StoredImage {
+func (m *Manager) storedCandidates(ctx context.Context, vid datatype.VendorID, pid uint16, version uint32) []StoredImage {
 	return m.cfg.Images.applicable(ctx, vid, pid, version, m.cfg.AllowTestImages)
 }
 
@@ -1745,7 +1749,10 @@ func (m *Manager) checkForUpdates(ctx context.Context) error {
 // so does every test image while test images are not allowed; local
 // images stay.
 func (m *Manager) cleanupObsoleteUpdates(ctx context.Context) {
-	type key struct{ vid, pid uint16 }
+	type key struct {
+		vid datatype.VendorID
+		pid uint16
+	}
 	versions := map[key]uint32{}
 	for _, n := range m.cfg.Registry.Nodes() {
 		st, ok := basicInformation(n)
@@ -1825,9 +1832,10 @@ func (m *Manager) queryUpdatesAndReport(ctx context.Context, only *client.Node, 
 // products whose check failed and was passed over.
 func (m *Manager) queryUpdates(ctx context.Context, only *client.Node, includeStored bool) (_ []PeerUpdate, ran bool, failed error) {
 	type group struct {
-		vid, pid uint16
-		version  uint32
-		targets  []prepared
+		vid     datatype.VendorID
+		pid     uint16
+		version uint32
+		targets []prepared
 	}
 	var order []string
 	groups := map[string]*group{}
@@ -1849,7 +1857,7 @@ func (m *Manager) queryUpdates(ctx context.Context, only *client.Node, includeSt
 		k := strconv.Itoa(int(d.vendorID)) + "-" + strconv.Itoa(int(d.productID)) + "-" + strconv.FormatUint(uint64(d.softwareVersion), 10)
 		g := groups[k]
 		if g == nil {
-			g = &group{vid: d.vendorID, pid: d.productID, version: d.softwareVersion}
+			g = &group{vid: datatype.VendorID(d.vendorID), pid: d.productID, version: d.softwareVersion}
 			groups[k] = g
 			order = append(order, k)
 		}
@@ -1928,7 +1936,7 @@ func (m *Manager) suppressed() bool {
 // product's update is found and made available in the store; a node the
 // manager holds a consent for exactly that version is queued, every other
 // one reported as needing consent.
-func (m *Manager) checkProductForUpdates(ctx context.Context, vid, pid uint16, version uint32, targets []prepared, includeStored bool) ([]Peer, error) {
+func (m *Manager) checkProductForUpdates(ctx context.Context, vid datatype.VendorID, pid uint16, version uint32, targets []prepared, includeStored bool) ([]Peer, error) {
 	opts := CheckOptions{IncludeStored: includeStored}
 	if !m.cfg.AllowTestImages {
 		yes := true
@@ -1942,7 +1950,7 @@ func (m *Manager) checkProductForUpdates(ctx context.Context, vid, pid uint16, v
 		return nil, err
 	}
 	details := SoftwareUpdateInfo{
-		VendorID: info.VendorID, ProductID: info.ProductID, SoftwareVersion: info.SoftwareVersion,
+		VendorID: datatype.VendorID(info.VendorID), ProductID: info.ProductID, SoftwareVersion: info.SoftwareVersion,
 		SoftwareVersionString: info.SoftwareVersionString, ReleaseNotesURL: info.ReleaseNotesURL,
 		SpecificationVersion: info.SpecificationVersion, Source: info.Source,
 	}
@@ -1984,7 +1992,7 @@ func (m *Manager) checkProductForUpdates(ctx context.Context, vid, pid uint16, v
 //
 // Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:1261-1293 at db91886c
 // (#queueUpdate).
-func (m *Manager) queueUpdateLocked(p Peer, endpoint, vid, pid uint16) *queueEntry {
+func (m *Manager) queueUpdateLocked(p Peer, endpoint datatype.EndpointNumber, vid datatype.VendorID, pid uint16) *queueEntry {
 	if e := m.entryOfLocked(p); e != nil {
 		e.endpoint = endpoint
 		m.retargetLocked(e)
@@ -2148,7 +2156,7 @@ func (m *Manager) startAnnouncementLocked(e *queueEntry, gone func(Peer) bool) {
 // (#runAnnouncement).
 //
 //nolint:contextcheck // the announcement runs on the manager's lifetime (m.life), as matter.js's on its own abort, not on a caller's context
-func (m *Manager) runAnnouncement(a *announcements, e *queueEntry, phase *updatePhase, run *announcement, p Peer, endpoint uint16) {
+func (m *Manager) runAnnouncement(a *announcements, e *queueEntry, phase *updatePhase, run *announcement, p Peer, endpoint datatype.EndpointNumber) {
 	ctx, cancel := context.WithCancelCause(m.life)
 	run.bind(cancel)
 	err := m.announceTo(ctx, a, p, endpoint)
@@ -2344,7 +2352,7 @@ func (m *Manager) AddUpdateConsent(_ context.Context, p Peer, t Target) (bool, e
 //
 // Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:1590-1625 at db91886c
 // (#storeConsent).
-func (m *Manager) storeConsentLocked(p Peer, t Target, endpoint uint16, applicable bool, running uint32, known bool) *queueEntry {
+func (m *Manager) storeConsentLocked(p Peer, t Target, endpoint datatype.EndpointNumber, applicable bool, running uint32, known bool) *queueEntry {
 	if known && t.TargetSoftwareVersion <= running {
 		m.log.Info("ota.manager.consent_not_above_running", slog.String("node", peerString(p)),
 			slog.Uint64("running", uint64(running)), slog.Uint64("target", uint64(t.TargetSoftwareVersion)))
@@ -2564,5 +2572,5 @@ func (m *Manager) dropUndeliverableUpdate(p Peer, reported uint32) {
 }
 
 func peerString(p Peer) string {
-	return "@" + strconv.Itoa(int(p.FabricIndex)) + ":" + strconv.FormatUint(p.NodeID, 16)
+	return "@" + strconv.Itoa(int(p.FabricIndex)) + ":" + strconv.FormatUint(uint64(p.NodeID), 16)
 }

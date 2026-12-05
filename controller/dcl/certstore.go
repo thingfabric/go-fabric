@@ -21,6 +21,7 @@ import (
 
 	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/controller/attestation"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/dcl"
 )
 
@@ -74,15 +75,15 @@ type CertificateOptions struct {
 // DclCertificateService.CertificateMetadata (DclCertificateService.ts:
 // 2094-2108).
 type CertificateMetadata struct {
-	Subject       string    `json:"subject,omitempty"`
-	SubjectAsText string    `json:"subjectAsText,omitempty"`
-	SubjectKeyID  string    `json:"subjectKeyId"`
-	SerialNumber  string    `json:"serialNumber"`
-	VID           uint16    `json:"vid"`
-	IsRoot        bool      `json:"isRoot"`
-	IsProduction  bool      `json:"isProduction"`
-	Kind          Kind      `json:"kind,omitempty"`
-	FetchedAt     time.Time `json:"fetchedAt"`
+	Subject       string            `json:"subject,omitempty"`
+	SubjectAsText string            `json:"subjectAsText,omitempty"`
+	SubjectKeyID  string            `json:"subjectKeyId"`
+	SerialNumber  string            `json:"serialNumber"`
+	VID           datatype.VendorID `json:"vid"`
+	IsRoot        bool              `json:"isRoot"`
+	IsProduction  bool              `json:"isProduction"`
+	Kind          Kind              `json:"kind,omitempty"`
+	FetchedAt     time.Time         `json:"fetchedAt"`
 }
 
 func (m CertificateMetadata) kind() Kind {
@@ -654,7 +655,7 @@ func (s *CertificateStore) putCDSigner(ctx context.Context, id string, der []byt
 	}
 	s.storeCertificate(id, der, CertificateMetadata{
 		Subject: c.x509.Subject.CommonName, SubjectKeyID: id, SerialNumber: hex.EncodeToString(serialContent(c.x509.SerialNumber)),
-		VID: vidOrZero(c), IsProduction: true, Kind: KindCDSigner,
+		VID: datatype.VendorID(vidOrZero(c)), IsProduction: true, Kind: KindCDSigner,
 	}, true)
 	s.saveIndex(ctx)
 	s.log.Info("dcl.certificates.added", slog.String("kind", string(KindCDSigner)), slog.String("skid", id), slog.Bool("production", true))
@@ -684,7 +685,7 @@ func (s *CertificateStore) AddCertificate(ctx context.Context, der []byte, kind 
 	_, exists := s.index[id]
 	added := !exists && s.storeCertificateLocked(id, der, CertificateMetadata{
 		Subject: c.x509.Subject.CommonName, SubjectKeyID: id, SerialNumber: hex.EncodeToString(serialContent(c.x509.SerialNumber)),
-		VID: vidOrZero(c), IsRoot: kind == KindPAA, IsProduction: production, Kind: kind,
+		VID: datatype.VendorID(vidOrZero(c)), IsRoot: kind == KindPAA, IsProduction: production, Kind: kind,
 	}, false)
 	s.mu.Unlock()
 	if !added {
@@ -713,7 +714,7 @@ func vidOrZero(c *trustCert) uint16 {
 	if c.vendorID == nil {
 		return 0
 	}
-	return *c.vendorID
+	return uint16(*c.vendorID)
 }
 
 // loadIndex is #loadIndex (:911-947): every stored entry with its DER; an
@@ -1136,6 +1137,6 @@ func (s *CertificateStore) fetchGitHubCertificate(ctx context.Context, dir *gith
 	}
 	s.storeCertificate(id, der, CertificateMetadata{
 		Subject: strings.Replace(name, ".der", "", 1), SubjectKeyID: id, SerialNumber: hex.EncodeToString(serialContent(c.x509.SerialNumber)),
-		VID: vidOrZero(c), IsRoot: kind == KindPAA, IsProduction: false, Kind: kind,
+		VID: datatype.VendorID(vidOrZero(c)), IsRoot: kind == KindPAA, IsProduction: false, Kind: kind,
 	}, false)
 }

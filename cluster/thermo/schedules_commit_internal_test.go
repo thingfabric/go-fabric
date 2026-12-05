@@ -12,6 +12,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	tdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // withPreset2Schedule adds the unoccupied preset 02 and schedule 01, which
@@ -38,7 +39,7 @@ func TestScheduleCommitCheckRunsAfterStaging(t *testing.T) {
 	if err := s.SetActiveScheduleHandle([]byte{0x01}); err != nil {
 		t.Fatal(err)
 	}
-	both := []uint32{tdef.AttrPresets, tdef.AttrSchedules}
+	both := []datatype.AttributeID{tdef.AttrPresets, tdef.AttrSchedules}
 	atomicAs(t, s, atomicBeginWrite, both)
 	stage(t, s, tdef.AttrPresets, s.Presets()[:1])
 	stage(t, s, tdef.AttrSchedules, []Schedule{})
@@ -71,7 +72,7 @@ type scheduleEventsA4 struct {
 	events []tdef.ActiveScheduleChangeEvent
 }
 
-func (r *scheduleEventsA4) MatterEmitEvent(_ uint16, _, event uint32, data any, _ contract.EventPriority) {
+func (r *scheduleEventsA4) MatterEmitEvent(_ datatype.EndpointNumber, _ datatype.ClusterID, event datatype.EventID, data any, _ contract.EventPriority) {
 	if event != tdef.EventActiveScheduleChange {
 		return
 	}
@@ -105,7 +106,7 @@ func TestCommitClearsAHandleTheHostSetMeanwhile(t *testing.T) {
 	s.SetMatterEventEmitter(rec)
 	s.SetEndpoint(1)
 	port.s, port.handle = s, []byte{0x01}
-	schedules := []uint32{tdef.AttrSchedules}
+	schedules := []datatype.AttributeID{tdef.AttrSchedules}
 	ok := tdef.AtomicResponseAttributeStatusEntry{AttributeId: tdef.AttrSchedules, StatusCode: tdef.StatusSuccess}
 
 	// The commit drops schedule 01; the port activates it meanwhile.

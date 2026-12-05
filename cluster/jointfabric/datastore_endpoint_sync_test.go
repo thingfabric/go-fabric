@@ -12,6 +12,7 @@ import (
 	"testing/synctest"
 
 	dsdef "thingfabric.dev/go-fabric/cluster/spec/jointfabricdatastore"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -32,8 +33,8 @@ type endpointSync struct {
 }
 
 type endpointWrite struct {
-	nodeID   uint64
-	endpoint uint16
+	nodeID   datatype.NodeID
+	endpoint datatype.EndpointNumber
 	entries  []EndpointBindingEntry
 }
 
@@ -41,14 +42,14 @@ func newEndpointSync() *endpointSync {
 	return &endpointSync{trackingSync: *newTrackingSync(), device: map[uint16][]EndpointBindingEntry{}}
 }
 
-func (s *endpointSync) FetchEndpointBindingList(_ context.Context, _ uint64, ep uint16) ([]EndpointBindingEntry, error) {
+func (s *endpointSync) FetchEndpointBindingList(_ context.Context, _ datatype.NodeID, ep datatype.EndpointNumber) ([]EndpointBindingEntry, error) {
 	s.mu2.Lock()
 	defer s.mu2.Unlock()
 	s.fetchCall++
 	if s.fetchErr != nil {
 		return nil, s.fetchErr
 	}
-	list, release := slices.Clone(s.device[ep]), s.release
+	list, release := slices.Clone(s.device[uint16(ep)]), s.release
 	if release != nil {
 		s.mu2.Unlock()
 		<-release
@@ -57,14 +58,14 @@ func (s *endpointSync) FetchEndpointBindingList(_ context.Context, _ uint64, ep 
 	return list, nil
 }
 
-func (s *endpointSync) SyncEndpointBindings(_ context.Context, nodeID uint64, ep uint16, entries []EndpointBindingEntry) error {
+func (s *endpointSync) SyncEndpointBindings(_ context.Context, nodeID datatype.NodeID, ep datatype.EndpointNumber, entries []EndpointBindingEntry) error {
 	s.mu2.Lock()
 	defer s.mu2.Unlock()
 	if s.writeErr != nil {
 		return s.writeErr
 	}
 	s.writes = append(s.writes, endpointWrite{nodeID: nodeID, endpoint: ep, entries: slices.Clone(entries)})
-	s.device[ep] = slices.Clone(entries)
+	s.device[uint16(ep)] = slices.Clone(entries)
 	return nil
 }
 
@@ -92,10 +93,10 @@ func (s *endpointSync) lastWrite(t *testing.T) endpointWrite {
 // 6170af84); the entry commits.
 func TestEndpointBindingSyncAppendsToFetchedList(t *testing.T) {
 	s := newEndpointSync()
-	existing := BindingTarget{Node: ptr[uint64](0x2222), Endpoint: ptr[uint16](3)}
+	existing := BindingTarget{Node: ptr[datatype.NodeID](0x2222), Endpoint: ptr[datatype.EndpointNumber](3)}
 	s.device[1] = []EndpointBindingEntry{{EndpointId: 1, Binding: existing}}
 	d := nodeWithEndpointSync(t, s)
-	added := BindingTarget{Node: ptr[uint64](0x1111), Endpoint: ptr[uint16](2)}
+	added := BindingTarget{Node: ptr[datatype.NodeID](0x1111), Endpoint: ptr[datatype.EndpointNumber](2)}
 	mustOK(t, d.AddBindingToEndpointForNode(t.Context(), 123, 1, added))
 	w := s.lastWrite(t)
 	if w.nodeID != 123 || w.endpoint != 1 || len(w.entries) != 2 || !bindingMatches(w.entries[0].Binding, existing) || !bindingMatches(w.entries[1].Binding, added) {
@@ -118,8 +119,8 @@ func TestEndpointBindingSyncAppendsToFetchedList(t *testing.T) {
 func TestEndpointBindingSyncRemovesByTarget(t *testing.T) {
 	s := newEndpointSync()
 	d := nodeWithEndpointSync(t, s)
-	keep := BindingTarget{Group: ptr[uint16](10)}
-	gone := BindingTarget{Node: ptr[uint64](0x3333), Endpoint: ptr[uint16](1), Cluster: ptr[uint32](6)}
+	keep := BindingTarget{Group: ptr[datatype.GroupID](10)}
+	gone := BindingTarget{Node: ptr[datatype.NodeID](0x3333), Endpoint: ptr[datatype.EndpointNumber](1), Cluster: ptr[datatype.ClusterID](6)}
 	mustOK(t, d.AddBindingToEndpointForNode(t.Context(), 123, 1, keep))
 	mustOK(t, d.AddBindingToEndpointForNode(t.Context(), 123, 1, gone))
 	// The node holds the binding twice, without list ids: both go.
@@ -159,7 +160,7 @@ func TestEndpointBindingSyncFetchFailureLeavesPending(t *testing.T) {
 	s := newEndpointSync()
 	s.fetchErr = errors.New("node unreachable")
 	d := nodeWithEndpointSync(t, s)
-	err := d.AddBindingToEndpointForNode(t.Context(), 123, 1, BindingTarget{Group: ptr[uint16](10)})
+	err := d.AddBindingToEndpointForNode(t.Context(), 123, 1, BindingTarget{Group: ptr[datatype.GroupID](10)})
 	if !errors.Is(err, ErrSync) || !errors.Is(err, s.fetchErr) {
 		t.Fatalf("AddBindingToEndpointForNode = %v", err)
 	}
@@ -191,7 +192,7 @@ func TestEndpointBindingSyncFetchFailureLeavesPending(t *testing.T) {
 func TestEndpointBindingSyncCommandPushesAfterAnswer(t *testing.T) {
 	s := newEndpointSync()
 	d := nodeWithEndpointSync(t, s)
-	req := dsdef.AddBindingToEndpointForNodeRequest{NodeId: 123, EndpointId: 1, Binding: BindingTarget{Group: ptr[uint16](10)}}
+	req := dsdef.AddBindingToEndpointForNodeRequest{NodeId: 123, EndpointId: 1, Binding: BindingTarget{Group: ptr[datatype.GroupID](10)}}
 	if st := invoke(t, d, dsdef.CmdAddBindingToEndpointForNode, req); st != im.StatusSuccess {
 		t.Fatalf("AddBindingToEndpointForNode = %v", st)
 	}
@@ -210,8 +211,8 @@ func TestEndpointBindingSyncSerialisesPushesPerEndpoint(t *testing.T) {
 		s := newEndpointSync()
 		d := nodeWithEndpointSync(t, s)
 		s.release = make(chan struct{})
-		a := BindingTarget{Node: ptr[uint64](0x1111), Endpoint: ptr[uint16](2)}
-		b := BindingTarget{Group: ptr[uint16](10)}
+		a := BindingTarget{Node: ptr[datatype.NodeID](0x1111), Endpoint: ptr[datatype.EndpointNumber](2)}
+		b := BindingTarget{Group: ptr[datatype.GroupID](10)}
 		errs := make(chan error, 2)
 		for _, target := range []BindingTarget{a, b} {
 			go func() { errs <- d.AddBindingToEndpointForNode(t.Context(), 123, 1, target) }()

@@ -99,10 +99,10 @@ func TestRewiringsRunOneAfterTheOther(t *testing.T) {
 
 		v0 := r.version()
 		r.src.setPower(10)
-		r.step(t, "a change from null", v0, 1, true)
+		r.step(t, "a change from null", uint32(v0), 1, true)
 		r.clk.Advance(100 * time.Millisecond)
 		r.src.setPower(20) // held by the throttle
-		r.step(t, "a change within the second", v0, 2, false)
+		r.step(t, "a change within the second", uint32(v0), 2, false)
 
 		// The second re-wiring starts inside the first one's registration;
 		// the first goes on once the second finished or waits for it.
@@ -128,6 +128,6 @@ func TestRewiringsRunOneAfterTheOther(t *testing.T) {
 			t.Errorf("the meter holds %d registrations after two re-wirings, want one wiring's %d", got, oneWiring)
 		}
 		r.clk.Advance(900 * time.Millisecond)
-		r.step(t, "after the second, the held change", v0, 2, true)
+		r.step(t, "after the second, the held change", uint32(v0), 2, true)
 	})
 }

@@ -11,6 +11,7 @@ import (
 	"errors"
 	"fmt"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/secure/sessionparams"
 )
 
@@ -41,8 +42,8 @@ import (
 //
 // matter.js ref: packages/protocol/src/session/case/
 type ResumptionRecord struct {
-	FabricIndex       uint8
-	PeerNodeID        uint64
+	FabricIndex       datatype.FabricIndex
+	PeerNodeID        datatype.NodeID
 	ResumptionID      []byte   // 16 bytes
 	SharedSecret      []byte   // 32 bytes (HKDF input for resumed sessions)
 	CASEAuthTags      []uint32 // optional; nil == no CATs (Matter §6.6.5.1)
@@ -76,7 +77,7 @@ func (s *Store) scanResumption(r scanRow) (ResumptionRecord, error) {
 	if len(nodeBlob) != 8 {
 		return ResumptionRecord{}, fmt.Errorf("store: peer_node_id length=%d (want 8)", len(nodeBlob))
 	}
-	rec.PeerNodeID = binary.BigEndian.Uint64(nodeBlob)
+	rec.PeerNodeID = datatype.NodeID(binary.BigEndian.Uint64(nodeBlob))
 	secret, err := s.openColumn(rec.SharedSecret, sealed, "matter_resumption", "shared_secret", rec.FabricIndex, nodeBlob)
 	if err != nil {
 		return ResumptionRecord{}, err
@@ -150,7 +151,7 @@ func (s *Store) UpsertResumption(ctx context.Context, rec ResumptionRecord) erro
 		return fmt.Errorf("store: marshal case_authenticated_tags: %w", err)
 	}
 	p := rec.SessionParameters
-	peer := uint64ToBE(rec.PeerNodeID)
+	peer := uint64ToBE(uint64(rec.PeerNodeID))
 	secret, err := s.sealColumn(rec.SharedSecret, "matter_resumption", "shared_secret", rec.FabricIndex, peer)
 	if err != nil {
 		return fmt.Errorf("store: upsert resumption: %w", err)
@@ -216,11 +217,11 @@ FROM matter_resumption WHERE resumption_id = ?`, resumptionID))
 }
 
 // GetResumptionByPeer looks up by (fabric_index, peer_node_id).
-func (s *Store) GetResumptionByPeer(ctx context.Context, fabricIndex uint8, peerNodeID uint64) (ResumptionRecord, error) {
+func (s *Store) GetResumptionByPeer(ctx context.Context, fabricIndex datatype.FabricIndex, peerNodeID datatype.NodeID) (ResumptionRecord, error) {
 	rec, err := s.scanResumption(s.db.QueryRowContext(ctx, `
 SELECT `+resumptionColumns+`
 FROM matter_resumption WHERE fabric_index = ? AND peer_node_id = ?`,
-		fabricIndex, uint64ToBE(peerNodeID)))
+		fabricIndex, uint64ToBE(uint64(peerNodeID))))
 	if errors.Is(err, sql.ErrNoRows) {
 		return ResumptionRecord{}, ErrResumptionNotFound
 	}
@@ -231,10 +232,10 @@ FROM matter_resumption WHERE fabric_index = ? AND peer_node_id = ?`,
 }
 
 // RemoveResumption deletes a row. Idempotent.
-func (s *Store) RemoveResumption(ctx context.Context, fabricIndex uint8, peerNodeID uint64) error {
+func (s *Store) RemoveResumption(ctx context.Context, fabricIndex datatype.FabricIndex, peerNodeID datatype.NodeID) error {
 	if _, err := s.db.ExecContext(ctx, `
 DELETE FROM matter_resumption WHERE fabric_index = ? AND peer_node_id = ?`,
-		fabricIndex, uint64ToBE(peerNodeID)); err != nil {
+		fabricIndex, uint64ToBE(uint64(peerNodeID))); err != nil {
 		return fmt.Errorf("store: remove resumption: %w", err)
 	}
 	return nil
@@ -246,7 +247,7 @@ DELETE FROM matter_resumption WHERE fabric_index = ? AND peer_node_id = ?`,
 // mirrors chip src/credentials/FabricTable.cpp Delete() resumption
 // teardown. Independent of the matter_fabrics FK so callers don't have
 // to rely on SQLite's CASCADE behaviour for defense-in-depth.
-func (s *Store) RemoveResumptionsByFabric(ctx context.Context, fabricIndex uint8) error {
+func (s *Store) RemoveResumptionsByFabric(ctx context.Context, fabricIndex datatype.FabricIndex) error {
 	if _, err := s.db.ExecContext(ctx, `
 DELETE FROM matter_resumption WHERE fabric_index = ?`, fabricIndex); err != nil {
 		return fmt.Errorf("store: remove resumptions by fabric: %w", err)

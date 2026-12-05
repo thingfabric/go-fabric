@@ -12,6 +12,7 @@ import (
 	"thingfabric.dev/go-fabric/bdx"
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/clock/clocktest"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/sessionseam"
 	"thingfabric.dev/go-fabric/secure/channel"
@@ -53,11 +54,11 @@ func TestInitiatedPeerLossCutsByRegistrationOrder(t *testing.T) {
 			ownSID   = uint16(0x0E01)
 			laterSID = uint16(0x0E02)
 		)
-		if _, err := sessionseam.OpenAt(dev.sessions, ownSID, true, resumeFabricIndex, resumeDeviceNode, resumeCtrlNode, 0x0F01, nil, peerLossKeys(t)); err != nil {
+		if _, err := sessionseam.OpenAt(dev.sessions, ownSID, true, resumeFabricIndex, datatype.NodeID(resumeDeviceNode), datatype.NodeID(resumeCtrlNode), 0x0F01, nil, peerLossKeys(t)); err != nil {
 			t.Fatal(err)
 		}
 		dev.br.sessionPeerAddrs.Store(ownSID, silent.LocalAddr())
-		link, ok := dev.br.existingPeerSession(resumeFabricIndex, resumeCtrlNode)
+		link, ok := dev.br.existingPeerSession(resumeFabricIndex, datatype.NodeID(resumeCtrlNode))
 		if !ok {
 			t.Fatal("no session to reuse")
 		}
@@ -69,7 +70,7 @@ func TestInitiatedPeerLossCutsByRegistrationOrder(t *testing.T) {
 		if !ex.counted {
 			t.Fatal("the exchange took no registration count from the operational manager")
 		}
-		if _, err := sessionseam.OpenAt(dev.sessions, laterSID, false, resumeFabricIndex, resumeDeviceNode, resumeCtrlNode, 0x0F02, nil, peerLossKeys(t)); err != nil {
+		if _, err := sessionseam.OpenAt(dev.sessions, laterSID, false, resumeFabricIndex, datatype.NodeID(resumeDeviceNode), datatype.NodeID(resumeCtrlNode), 0x0F02, nil, peerLossKeys(t)); err != nil {
 			t.Fatal(err)
 		}
 		own, _ := dev.sessions.Get(ownSID)
@@ -99,7 +100,7 @@ type orderedRegistry struct {
 
 func (r *orderedRegistry) RegistrationCount() uint64 { return r.count }
 
-func (r *orderedRegistry) ClosePeerLostBefore(_ uint8, _, registeredBefore uint64) int {
+func (r *orderedRegistry) ClosePeerLostBefore(_ datatype.FabricIndex, _ datatype.NodeID, registeredBefore uint64) int {
 	r.before = append(r.before, registeredBefore)
 	return 1
 }

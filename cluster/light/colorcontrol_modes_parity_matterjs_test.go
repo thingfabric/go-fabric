@@ -15,6 +15,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/light"
 	ccdef "thingfabric.dev/go-fabric/cluster/spec/colorcontrol"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -54,12 +55,12 @@ type reportLog struct {
 }
 
 type report struct {
-	attr  uint32
+	attr  datatype.AttributeID
 	value uint64
 	at    time.Duration
 }
 
-func watch(srv *light.ColorControlServer, attrs ...uint32) *reportLog {
+func watch(srv *light.ColorControlServer, attrs ...datatype.AttributeID) *reportLog {
 	r := &reportLog{start: time.Now()}
 	srv.OnAttributeReport(func(change contract.Change) { // the wire's view
 		ids := change.Attributes
@@ -83,7 +84,7 @@ func watch(srv *light.ColorControlServer, attrs ...uint32) *reportLog {
 	return r
 }
 
-func (r *reportLog) values(attr uint32) []uint64 {
+func (r *reportLog) values(attr datatype.AttributeID) []uint64 {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	var out []uint64
@@ -117,14 +118,14 @@ func colorLight(t *testing.T, features light.ColorFeature, managed bool) *light.
 	return srv
 }
 
-func invoke(t *testing.T, srv *light.ColorControlServer, cmd uint32, fields any) {
+func invoke(t *testing.T, srv *light.ColorControlServer, cmd datatype.CommandID, fields any) {
 	t.Helper()
 	if _, err := srv.MatterInvoke(context.Background(), cmd, fields); err != nil {
 		t.Fatalf("command 0x%02X: %v", cmd, err)
 	}
 }
 
-func read(t *testing.T, srv *light.ColorControlServer, attr uint32) uint64 {
+func read(t *testing.T, srv *light.ColorControlServer, attr datatype.AttributeID) uint64 {
 	t.Helper()
 	v, ok := srv.MatterRead(attr)
 	if !ok {
@@ -377,7 +378,7 @@ func TestHueAndSaturationCommands(t *testing.T) {
 		t.Error("an unmanaged Move changed a value")
 	}
 	for name, tc := range map[string]struct {
-		cmd    uint32
+		cmd    datatype.CommandID
 		fields any
 		want   im.StatusCode
 	}{
@@ -581,7 +582,7 @@ func TestNewCommandsExecuteIfOff(t *testing.T) {
 	o := &onOff{}
 	srv := light.NewColorControlServer(light.ColorControlServerConfig{Features: allColorFeatures, OnOff: o})
 	before := srv.Color()
-	for cmd, fields := range map[uint32]any{
+	for cmd, fields := range map[datatype.CommandID]any{
 		ccdef.CmdMoveToHue:                      ccdef.MoveToHueRequest{Hue: 9},
 		ccdef.CmdMoveToSaturation:               ccdef.MoveToSaturationRequest{Saturation: 9},
 		ccdef.CmdMoveToHueAndSaturation:         ccdef.MoveToHueAndSaturationRequest{Hue: 9, Saturation: 9},
@@ -628,28 +629,28 @@ func TestSceneRecall(t *testing.T) {
 	t.Parallel()
 	srv := colorLight(t, allColorFeatures, false)
 	ctx := context.Background()
-	srv.MatterApplySceneValues(ctx, map[uint32]uint64{ccdef.AttrEnhancedColorMode: 1, ccdef.AttrCurrentX: 16000, ccdef.AttrCurrentY: 13000}, 0)
+	srv.MatterApplySceneValues(ctx, map[datatype.AttributeID]uint64{ccdef.AttrEnhancedColorMode: 1, ccdef.AttrCurrentX: 16000, ccdef.AttrCurrentY: 13000}, 0)
 	if c := srv.Color(); c.Mode != light.ColorModeXY || c.X != 16000 || c.Y != 13000 {
 		t.Errorf("XY scene: %+v", c)
 	}
-	srv.MatterApplySceneValues(ctx, map[uint32]uint64{ccdef.AttrEnhancedColorMode: 2, ccdef.AttrColorTemperatureMireds: 250}, 0)
+	srv.MatterApplySceneValues(ctx, map[datatype.AttributeID]uint64{ccdef.AttrEnhancedColorMode: 2, ccdef.AttrColorTemperatureMireds: 250}, 0)
 	if c := srv.Color(); c.Mode != light.ColorModeColorTemperature || c.ColorTemperatureMireds != 250 {
 		t.Errorf("CT scene: %+v", c)
 	}
-	srv.MatterApplySceneValues(ctx, map[uint32]uint64{ccdef.AttrEnhancedColorMode: 3, ccdef.AttrEnhancedCurrentHue: 12000, ccdef.AttrCurrentSaturation: 70}, 0)
+	srv.MatterApplySceneValues(ctx, map[datatype.AttributeID]uint64{ccdef.AttrEnhancedColorMode: 3, ccdef.AttrEnhancedCurrentHue: 12000, ccdef.AttrCurrentSaturation: 70}, 0)
 	if c := srv.Color(); c.Mode != light.ColorModeEnhancedHueSaturation || c.EnhancedHue != 12000 || c.Saturation != 70 {
 		t.Errorf("enhanced hue scene: %+v", c)
 	}
-	srv.MatterApplySceneValues(ctx, map[uint32]uint64{ccdef.AttrEnhancedColorMode: 0, ccdef.AttrEnhancedCurrentHue: 0xC800, ccdef.AttrCurrentSaturation: 50}, 0)
+	srv.MatterApplySceneValues(ctx, map[datatype.AttributeID]uint64{ccdef.AttrEnhancedColorMode: 0, ccdef.AttrEnhancedCurrentHue: 0xC800, ccdef.AttrCurrentSaturation: 50}, 0)
 	if c := srv.Color(); c.Mode != light.ColorModeHueSaturation || c.Hue != 0xC8 || c.Saturation != 50 {
 		t.Errorf("hue and saturation scene: %+v", c)
 	}
-	srv.MatterApplySceneValues(ctx, map[uint32]uint64{ccdef.AttrColorLoopActive: 1, ccdef.AttrColorLoopDirection: 1, ccdef.AttrColorLoopTime: 5}, 0)
+	srv.MatterApplySceneValues(ctx, map[datatype.AttributeID]uint64{ccdef.AttrColorLoopActive: 1, ccdef.AttrColorLoopDirection: 1, ccdef.AttrColorLoopTime: 5}, 0)
 	if read(t, srv, ccdef.AttrColorLoopActive) != 1 || read(t, srv, ccdef.AttrColorLoopTime) != 5 || read(t, srv, ccdef.AttrEnhancedColorMode) != 3 {
 		t.Error("loop scene did not start the colour loop")
 	}
 	ct := light.NewColorControlServer(light.DefaultColorControlServerConfig())
-	ct.MatterApplySceneValues(ctx, map[uint32]uint64{ccdef.AttrColorTemperatureMireds: 200}, 0)
+	ct.MatterApplySceneValues(ctx, map[datatype.AttributeID]uint64{ccdef.AttrColorTemperatureMireds: 200}, 0)
 	if read(t, ct, ccdef.AttrColorTemperatureMireds) != 200 {
 		t.Error("a CT-only light did not recall a scene stored without its mode")
 	}

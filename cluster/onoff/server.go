@@ -15,6 +15,7 @@ import (
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -84,11 +85,11 @@ type Scenes interface {
 	MakeAllFabricSceneInfoEntriesInvalid()
 	// StoreGlobalScene stores the endpoint's scene-able values as the
 	// fabric's global scene (OffWithEffect, :159-165).
-	StoreGlobalScene(ctx context.Context, fabricIndex uint8)
+	StoreGlobalScene(ctx context.Context, fabricIndex datatype.FabricIndex)
 	// RecallGlobalScene applies the fabric's global scene, if stored
 	// (OnWithRecallGlobalScene, :175-184). The OnOff value comes back to
 	// the server through [Server.MatterApplySceneValues] with ctx.
-	RecallGlobalScene(ctx context.Context, fabricIndex uint8)
+	RecallGlobalScene(ctx context.Context, fabricIndex datatype.FabricIndex)
 }
 
 // timerClock is the timer seam. AfterFunc runs f once after d; stop
@@ -116,7 +117,7 @@ type Config struct {
 	// (OnOff, GlobalSceneControl, OnTime and OffWaitTime; StartUpOnOff),
 	// the values matter.js's logic reads an unset attribute as
 	// (OnOffServer.ts:39, :105, :132, :159).
-	Initial map[uint32]any
+	Initial map[datatype.AttributeID]any
 	// BootReason optionally returns the node's GeneralDiagnostics
 	// BootReason; StartUpOnOff is not applied after a software update
 	// (OnOffServer.ts:36, #getBootReason :324-329, at db021da0). nil
@@ -228,7 +229,7 @@ var (
 // Bridged (OnOffServer.ts:34-50).
 func New(cfg Config) (*Server, error) {
 	s := &Server{sink: cfg.Sink, clock: portClock{clock.Or(cfg.TimeSource)}, scenes: cfg.Scenes}
-	handlers := map[uint32]specserver.CommandHandler{
+	handlers := map[datatype.CommandID]specserver.CommandHandler{
 		CmdOff:                     s.command(func(ctx context.Context, st *state, _ any) error { return s.off(ctx, st) }),
 		CmdOn:                      s.command(func(ctx context.Context, st *state, _ any) error { return s.on(ctx, st) }),
 		CmdToggle:                  s.command(s.toggle),
@@ -241,7 +242,7 @@ func New(cfg Config) (*Server, error) {
 		return nil, fmt.Errorf("%w: %w", ErrInvalidConfig, err)
 	}
 	s.Elements, s.srv, s.lighting = srv.Elements, srv, srv.HasFeature("LT")
-	initial := map[uint32]any{AttrOnOff: false}
+	initial := map[datatype.AttributeID]any{AttrOnOff: false}
 	if s.lighting {
 		initial[AttrGlobalSceneControl] = false
 		initial[AttrOnTime] = uint16(0)
@@ -310,7 +311,7 @@ func (s *Server) load() state {
 	return st
 }
 
-func (s *Server) uint16Value(attrID uint32) uint16 {
+func (s *Server) uint16Value(attrID datatype.AttributeID) uint16 {
 	v, _ := s.srv.Value(attrID)
 	u, _ := v.(uint16)
 	return u
@@ -336,7 +337,7 @@ func (s *Server) store(st state) {
 	if st.onOff != s.OnOff() {
 		s.clearSceneApply()
 	}
-	values := map[uint32]any{AttrOnOff: st.onOff}
+	values := map[datatype.AttributeID]any{AttrOnOff: st.onOff}
 	if s.lighting {
 		values[AttrGlobalSceneControl] = st.globalSceneControl
 		values[AttrOnTime] = st.onTime
@@ -459,7 +460,7 @@ func (s *Server) offWithEffect(ctx context.Context, st *state, _ any) error {
 	if st.globalSceneControl {
 		if sc := s.scenesPort(); sc != nil {
 			if fabric := accessingFabric(ctx); fabric != 0 {
-				sc.StoreGlobalScene(ctx, fabric)
+				sc.StoreGlobalScene(ctx, datatype.FabricIndex(fabric))
 			}
 		}
 		st.globalSceneControl = false
@@ -479,7 +480,7 @@ func (s *Server) onWithRecallGlobalScene(ctx context.Context, st *state, _ any) 
 	}
 	if sc := s.scenesPort(); sc != nil {
 		if fabric := accessingFabric(ctx); fabric != 0 {
-			sc.RecallGlobalScene(context.WithValue(ctx, inCommandKey{}, &inCommand{srv: s, st: st}), fabric)
+			sc.RecallGlobalScene(context.WithValue(ctx, inCommandKey{}, &inCommand{srv: s, st: st}), datatype.FabricIndex(fabric))
 		}
 	}
 	st.globalSceneControl = true
@@ -494,7 +495,7 @@ func (s *Server) onWithRecallGlobalScene(ctx context.Context, st *state, _ any) 
 // this.context.session.fabric !== undefined` (:160, :176-177).
 func accessingFabric(ctx context.Context) uint8 {
 	_, fabric := im.FabricFilterFromContext(ctx)
-	return fabric
+	return uint8(fabric)
 }
 
 // invalidateScenes is OnOffServer.ts:114-117 #invalidateScenes.
@@ -529,7 +530,7 @@ type inCommand struct {
 // otherwise after transitionMs on the server's clock
 // (#applyDelayedSceneOnOffValue, :297-308). A change of OnOff in between
 // drops the pending value (:62, :291-295).
-func (s *Server) MatterApplySceneValues(ctx context.Context, values map[uint32]uint64, transitionMs uint32) {
+func (s *Server) MatterApplySceneValues(ctx context.Context, values map[datatype.AttributeID]uint64, transitionMs uint32) {
 	if ic, ok := ctx.Value(inCommandKey{}).(*inCommand); ok && ic.srv == s {
 		s.applySceneValues(ctx, ic.st, values, transitionMs)
 		return
@@ -544,7 +545,7 @@ func (s *Server) MatterApplySceneValues(ctx context.Context, values map[uint32]u
 
 // applySceneValues is #applySceneValues on st; it reports whether st
 // changed. The caller holds s.op.
-func (s *Server) applySceneValues(ctx context.Context, st *state, values map[uint32]uint64, transitionMs uint32) bool {
+func (s *Server) applySceneValues(ctx context.Context, st *state, values map[datatype.AttributeID]uint64, transitionMs uint32) bool {
 	s.mu.Lock()
 	s.clearSceneApply()
 	s.mu.Unlock()
@@ -703,7 +704,7 @@ func (s *Server) delayedOffTick() {
 }
 
 // MatterDataVersion implements [contract.ClusterDataVersion].
-func (s *Server) MatterDataVersion() uint32 { return s.srv.MatterDataVersion() }
+func (s *Server) MatterDataVersion() datatype.DataVersion { return s.srv.MatterDataVersion() }
 
 // OnAttributeChange implements [contract.AttributeChangeNotifier].
 func (s *Server) OnAttributeChange(cb func(change contract.Change)) (unsubscribe func()) {
@@ -711,20 +712,20 @@ func (s *Server) OnAttributeChange(cb func(change contract.Change)) (unsubscribe
 }
 
 // MatterRead resolves an attribute.
-func (s *Server) MatterRead(attrID uint32) (any, bool) { return s.srv.MatterRead(attrID) }
+func (s *Server) MatterRead(attrID datatype.AttributeID) (any, bool) { return s.srv.MatterRead(attrID) }
 
 // MatterWrite applies a controller write to OnTime, OffWaitTime or
 // StartUpOnOff after the definition's checks. A write never starts a
 // countdown; one that parks the running countdown's attribute at 0 or
 // 0xFFFF stops it (OnOffServer.ts:52-58, #stopHeldTimer :71-84).
-func (s *Server) MatterWrite(ctx context.Context, attrID uint32, value any) error {
+func (s *Server) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) error {
 	_, err := s.MatterWriteChanged(ctx, attrID, value)
 	return err
 }
 
 // MatterWriteChanged implements [contract.ChangeReportingWriter]: the
 // write of [Server.MatterWrite] with the generated server's verdict.
-func (s *Server) MatterWriteChanged(ctx context.Context, attrID uint32, value any) (bool, error) {
+func (s *Server) MatterWriteChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
 	s.op.Lock()
 	defer s.op.Unlock()
 	changed, err := s.srv.MatterWriteChanged(ctx, attrID, value)
@@ -753,7 +754,7 @@ func (s *Server) stopHeldTimer() {
 // answers any other with UNSUPPORTED_COMMAND — On and Toggle with
 // OFFONLY, the three LT commands without LT, as their conformance
 // disables them (OnOffServer.ts:26).
-func (s *Server) MatterInvoke(ctx context.Context, cmdID uint32, fields any) (any, error) {
+func (s *Server) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, fields any) (any, error) {
 	if resp, handled, err := s.host.Invoke(ctx, cmdID, fields); handled {
 		return resp, err
 	}
@@ -765,13 +766,13 @@ func (s *Server) MatterInvoke(ctx context.Context, cmdID uint32, fields any) (an
 // OFFONLY, the LT commands without LT) is refused with
 // [specserver.ErrNotAccepted]. A scene recall reaches the server's own on and
 // off, never fn ([Server.MatterApplySceneValues]).
-func (s *Server) Handle(cmdID uint32, fn specserver.CommandHandler) error {
+func (s *Server) Handle(cmdID datatype.CommandID, fn specserver.CommandHandler) error {
 	return s.host.Register(s.Elements, cmdID, fn)
 }
 
 // EmitEvent implements [specserver.EventEmitting]. OnOff defines no event, so
 // every event is refused with [specserver.ErrNotEmitted].
-func (s *Server) EmitEvent(eventID uint32, data any) error {
+func (s *Server) EmitEvent(eventID datatype.EventID, data any) error {
 	return s.srv.EmitEvent(eventID, data)
 }
 
@@ -783,7 +784,7 @@ func (s *Server) SetMatterEventEmitter(emitter contract.EventEmitter) {
 // SetBeforeWrite implements [specserver.BeforeWriteSetter]: fn vetoes a
 // controller's write of OnTime, OffWaitTime or StartUpOnOff after the
 // definition's checks and before it is stored.
-func (s *Server) SetBeforeWrite(fn func(ctx context.Context, attrID uint32, value any) error) {
+func (s *Server) SetBeforeWrite(fn func(ctx context.Context, attrID datatype.AttributeID, value any) error) {
 	s.srv.SetBeforeWrite(fn)
 }
 
@@ -817,7 +818,7 @@ func (s *Server) MatterQuiesce() {
 // it: the command wins its own attribute, and the host's echo of the very
 // change carries the same value.
 func (s *Server) Set(on bool) {
-	_ = s.SetAttributes(map[uint32]any{AttrOnOff: on})
+	_ = s.SetAttributes(map[datatype.AttributeID]any{AttrOnOff: on})
 }
 
 // SetAttributes implements [specserver.AttributeSetter]: the host's own change
@@ -826,7 +827,7 @@ func (s *Server) Set(on bool) {
 // attributes. A change of OnOff drops a pending scene apply (:62,
 // onOff$Changed); no timer moves and the [Sink] is not called. It takes
 // the state lock only, as Set does.
-func (s *Server) SetAttributes(values map[uint32]any) error {
+func (s *Server) SetAttributes(values map[datatype.AttributeID]any) error {
 	return s.SetAttributesFrom(contract.OriginHostSet, values)
 }
 
@@ -836,7 +837,7 @@ func (s *Server) SetAttributes(values map[uint32]any) error {
 // `onOff.state.onOff = …` in the command's transaction
 // (LevelControlServer.ts:597-617) — is reported as
 // [contract.OriginCommand], not as the host's Set (issue #658).
-func (s *Server) SetAttributesFrom(origin contract.Origin, values map[uint32]any) error {
+func (s *Server) SetAttributesFrom(origin contract.Origin, values map[datatype.AttributeID]any) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	before := s.OnOff()

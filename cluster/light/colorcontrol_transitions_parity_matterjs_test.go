@@ -15,6 +15,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/light"
 	ccdef "thingfabric.dev/go-fabric/cluster/spec/colorcontrol"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -90,7 +91,7 @@ func (r *ctReports) reset() {
 	r.mu.Unlock()
 }
 
-func ctInvoke(t *testing.T, srv *light.ColorControlServer, cmd uint32, fields any) error {
+func ctInvoke(t *testing.T, srv *light.ColorControlServer, cmd datatype.CommandID, fields any) error {
 	t.Helper()
 	_, err := srv.MatterInvoke(context.Background(), cmd, fields)
 	return err
@@ -357,7 +358,7 @@ func TestUnmanagedCommandsApplyAtOnce(t *testing.T) {
 	if err := ctInvoke(t, srv, 0x00, nil); err == nil {
 		t.Error("MoveToHue accepted by a CT-only server")
 	}
-	for _, cmd := range []uint32{ccdef.CmdMoveToColorTemperature, ccdef.CmdMoveColorTemperature, ccdef.CmdStepColorTemperature} {
+	for _, cmd := range []datatype.CommandID{ccdef.CmdMoveToColorTemperature, ccdef.CmdMoveColorTemperature, ccdef.CmdStepColorTemperature} {
 		if err := ctInvoke(t, srv, cmd, "bogus"); !statusIs(err, im.StatusInvalidCommand) {
 			t.Errorf("command 0x%02X with a bogus payload = %v, want INVALID_COMMAND", cmd, err)
 		}
@@ -413,7 +414,7 @@ func TestColorTransitionWriterAndQuiesce(t *testing.T) {
 		if remainingCT(t, srv) != 0 || currentMireds(t, srv) != at {
 			t.Error("a refused step changed the value or left the transition running")
 		}
-		if got := srv.MatterSelfReportedAttributes(); !slices.Equal(got, []uint32{ccdef.AttrColorTemperatureMireds, ccdef.AttrRemainingTime}) {
+		if got := srv.MatterSelfReportedAttributes(); !slices.Equal(got, []datatype.AttributeID{ccdef.AttrColorTemperatureMireds, ccdef.AttrRemainingTime}) {
 			t.Errorf("self-reported %v", got)
 		}
 		if len(srv.MatterReportable()) != 0 {

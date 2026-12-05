@@ -11,6 +11,7 @@ import (
 	opdef "thingfabric.dev/go-fabric/cluster/spec/operationalstate"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // TestALabelForAStandardStateIsRefused (R2-P6-par-1567): a label belongs
@@ -41,7 +42,7 @@ func TestAnErrorBesideAnotherStateIsRefused(t *testing.T) {
 	rec := &countingEmitter{}
 	srv.SetMatterEventEmitter(rec)
 	failure := opdef.ErrorStateStruct{ErrorStateId: opdef.ErrorStateUnableToStartOrResume}
-	err = srv.SetAttributes(map[uint32]any{opdef.AttrOperationalError: failure, opdef.AttrOperationalState: uint8(opstate.StateStopped)})
+	err = srv.SetAttributes(map[datatype.AttributeID]any{opdef.AttrOperationalError: failure, opdef.AttrOperationalState: uint8(opstate.StateStopped)})
 	if !errors.Is(err, specserver.ErrInvalidValue) {
 		t.Errorf("error with Stopped: %v, want specserver.ErrInvalidValue", err)
 	}
@@ -52,11 +53,13 @@ func TestAnErrorBesideAnotherStateIsRefused(t *testing.T) {
 		t.Errorf("OperationalState %v after the refused call, want Running", v)
 	}
 	// The same error with Error is the consistent pair.
-	if err := srv.SetAttributes(map[uint32]any{opdef.AttrOperationalError: failure, opdef.AttrOperationalState: uint8(opstate.StateError)}); err != nil {
+	if err := srv.SetAttributes(map[datatype.AttributeID]any{opdef.AttrOperationalError: failure, opdef.AttrOperationalState: uint8(opstate.StateError)}); err != nil {
 		t.Errorf("error with Error: %v", err)
 	}
 }
 
 type countingEmitter struct{ n int }
 
-func (c *countingEmitter) MatterEmitEvent(uint16, uint32, uint32, any, contract.EventPriority) { c.n++ }
+func (c *countingEmitter) MatterEmitEvent(datatype.EndpointNumber, datatype.ClusterID, datatype.EventID, any, contract.EventPriority) {
+	c.n++
+}

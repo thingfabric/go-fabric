@@ -9,6 +9,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -19,7 +20,7 @@ type hookOnOff struct {
 	during func()
 }
 
-func (s *hookOnOff) MatterInvoke(ctx context.Context, cmd uint32, f any) (any, error) {
+func (s *hookOnOff) MatterInvoke(ctx context.Context, cmd datatype.CommandID, f any) (any, error) {
 	if fn := s.during; fn != nil {
 		s.during = nil
 		fn()
@@ -35,7 +36,7 @@ func (s *hookOnOff) MatterInvoke(ctx context.Context, cmd uint32, f any) (any, e
 func TestScenesRecallOfASceneRemovedDuringTheApplyLeavesItInvalid(t *testing.T) {
 	t.Parallel()
 	for name, tc := range map[string]struct {
-		group  uint16
+		group  datatype.GroupID
 		scene  uint8
 		recall func(t *testing.T, s *core.ScenesManagement)
 	}{
@@ -52,8 +53,8 @@ func TestScenesRecallOfASceneRemovedDuringTheApplyLeavesItInvalid(t *testing.T) 
 			s, err := core.NewScenesManagement(core.ScenesConfig{
 				State:       st,
 				Siblings:    func() []contract.ClusterServer { return []contract.ClusterServer{light} },
-				GroupKnown:  func(_ context.Context, _ uint8, g uint16) bool { return g == 0x0101 },
-				ListFabrics: func(context.Context) ([]uint8, error) { return []uint8{1, 2}, nil },
+				GroupKnown:  func(_ context.Context, _ datatype.FabricIndex, g datatype.GroupID) bool { return g == 0x0101 },
+				ListFabrics: func(context.Context) ([]datatype.FabricIndex, error) { return []datatype.FabricIndex{1, 2}, nil },
 			})
 			if err != nil {
 				t.Fatal(err)

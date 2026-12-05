@@ -8,13 +8,14 @@ package device
 import (
 	identifydef "thingfabric.dev/go-fabric/cluster/spec/identify"
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
 
 // Cooktop device type identity: 0x0078, revision 1.
 const (
-	CooktopID       schema.DeviceTypeID = 0x0078
-	CooktopRevision uint16              = 1
+	CooktopID       datatype.DeviceTypeID = 0x0078
+	CooktopRevision uint16                = 1
 )
 
 // CooktopType returns the Cooktop device type, matter.js's packages/node/src/devices/cooktop.ts;

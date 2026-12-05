@@ -11,6 +11,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/cluster/specserver"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -33,7 +34,7 @@ func op(o spec.ConformanceOp, args ...spec.Conformance) spec.Conformance {
 	return spec.Conformance{Op: o, Args: args}
 }
 
-func rw(id uint32, n string, t spec.Type, q spec.Quality, c spec.Constraint) spec.Attribute {
+func rw(id datatype.AttributeID, n string, t spec.Type, q spec.Quality, c spec.Constraint) spec.Attribute {
 	return spec.Attribute{
 		ID: id, Name: n, Type: t, Conformance: op(spec.ConfMandatory),
 		Access: spec.Access{RW: "RW", Read: spec.PrivilegeView, Write: spec.PrivilegeOperate}, Quality: q, Constraint: c,
@@ -82,7 +83,7 @@ func TestValidateWrite(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	peers := func(id uint32) (any, bool) {
+	peers := func(id datatype.AttributeID) (any, bool) {
 		switch id {
 		case 12:
 			return float32(0.5), true
@@ -92,7 +93,7 @@ func TestValidateWrite(t *testing.T) {
 		return nil, false
 	}
 	ok := []struct {
-		attr  uint32
+		attr  datatype.AttributeID
 		value any
 		want  any
 	}{
@@ -130,7 +131,7 @@ func TestValidateWrite(t *testing.T) {
 		}
 	}
 	bad := []struct {
-		attr   uint32
+		attr   datatype.AttributeID
 		value  any
 		status im.StatusCode
 	}{

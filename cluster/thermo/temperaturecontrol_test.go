@@ -15,6 +15,7 @@ import (
 	tc "thingfabric.dev/go-fabric/cluster/spec/temperaturecontrol"
 	"thingfabric.dev/go-fabric/cluster/thermo"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/paritytest"
 )
@@ -121,10 +122,10 @@ func TestTemperatureControlReadsAndLists(t *testing.T) {
 	if num.MatterClusterID() != thermo.ClusterIDTemperatureControl || num.Revision() != tc.Revision || num.MatterDataVersion() == 0 {
 		t.Errorf("identity")
 	}
-	if !slices.Equal(num.MatterAttributes()[:4], []uint32{tc.AttrTemperatureSetpoint, tc.AttrMinTemperature, tc.AttrMaxTemperature, tc.AttrStep}) {
+	if !slices.Equal(num.MatterAttributes()[:4], []datatype.AttributeID{tc.AttrTemperatureSetpoint, tc.AttrMinTemperature, tc.AttrMaxTemperature, tc.AttrStep}) {
 		t.Errorf("TN attributes %v", num.MatterAttributes())
 	}
-	for attr, want := range map[uint32]any{
+	for attr, want := range map[datatype.AttributeID]any{
 		tc.AttrTemperatureSetpoint: int16(-1800), tc.AttrMinTemperature: int16(-2000), tc.AttrMaxTemperature: int16(500), tc.AttrStep: int16(100),
 		cluster.AttrGlobalFeatureMap: uint32(tc.FeatureTemperatureNumber | tc.FeatureTemperatureStep),
 	} {
@@ -155,7 +156,7 @@ func TestTemperatureControlSetTemperature(t *testing.T) {
 	ctx := context.Background()
 	s := &setter{}
 	num := newTC(t, numberConfig(s))
-	var notes [][]uint32
+	var notes [][]datatype.AttributeID
 	num.OnAttributeChange(func(change contract.Change) { ids := change.Attributes; notes = append(notes, ids) })
 	for _, c := range []struct {
 		name string
@@ -297,13 +298,13 @@ func TestParityMatterJS_TemperatureControl(t *testing.T) {
 				continue
 			}
 			required, allowed := paritytest.Conformance(t, a.Conformance, sel.features)
-			has := slices.Contains(sel.srv.MatterAttributes(), a.ID)
+			has := slices.Contains(sel.srv.MatterAttributes(), datatype.AttributeID(a.ID))
 			if required && !has || has && !allowed {
 				t.Errorf("%v: %s (%q) served=%v", sel.features, a.Name, a.Conformance, has)
 			}
 		}
 		cmd := js.Command(t, "SetTemperature")
-		if !slices.Equal(sel.srv.MatterAcceptedCommands(), []uint32{cmd.ID}) || len(sel.srv.MatterGeneratedCommands()) != 0 {
+		if !slices.Equal(sel.srv.MatterAcceptedCommands(), []datatype.CommandID{datatype.CommandID(cmd.ID)}) || len(sel.srv.MatterGeneratedCommands()) != 0 {
 			t.Errorf("%v command lists", sel.features)
 		}
 	}

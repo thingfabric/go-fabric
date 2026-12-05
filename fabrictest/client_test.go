@@ -47,8 +47,8 @@ func TestDeviceClientStackOnTheSite(t *testing.T) {
 	fa := onlyFabric(ctx, t, a)
 	fb := onlyFabric(ctx, t, b)
 	if err := b.Node().Store().ReplaceACL(ctx, fb.FabricIndex, []store.ACLEntry{
-		{FabricIndex: fb.FabricIndex, Privilege: store.PrivilegeAdminister, AuthMode: store.AuthModeCASE, Subjects: []uint64{bridgetest.DefaultControllerNodeID}},
-		{FabricIndex: fb.FabricIndex, Privilege: store.PrivilegeOperate, AuthMode: store.AuthModeCASE, Subjects: []uint64{fa.NodeID}},
+		{FabricIndex: fb.FabricIndex, Privilege: store.PrivilegeAdminister, AuthMode: store.AuthModeCASE, Subjects: []uint64{uint64(bridgetest.DefaultControllerNodeID)}},
+		{FabricIndex: fb.FabricIndex, Privilege: store.PrivilegeOperate, AuthMode: store.AuthModeCASE, Subjects: []uint64{uint64(fa.NodeID)}},
 	}); err != nil {
 		t.Fatal(err)
 	}

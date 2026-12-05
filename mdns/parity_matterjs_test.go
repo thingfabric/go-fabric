@@ -28,6 +28,7 @@ import (
 	"net/netip"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/mdns"
 )
 
@@ -218,10 +219,10 @@ func TestParityMatterJS_OperationalInstanceQName(t *testing.T) {
 	cfid := [8]byte{0x87, 0xE1, 0xB0, 0x04, 0xE2, 0x35, 0xA1, 0x30}
 	const node = uint64(0x0000_0000_0000_0A0B)
 	const want = "87E1B004E235A130-0000000000000A0B._matter._tcp.local."
-	if got := mdns.OperationalInstanceQName(cfid, node); got != want {
+	if got := mdns.OperationalInstanceQName(cfid, datatype.NodeID(node)); got != want {
 		t.Fatalf("qname = %q, want %q", got, want)
 	}
-	svc := mdns.BuildOperationalService(mdns.OperationalServiceConfig{CompressedFabricID: cfid, NodeID: node, Port: 5540})
+	svc := mdns.BuildOperationalService(mdns.OperationalServiceConfig{CompressedFabricID: cfid, NodeID: datatype.NodeID(node), Port: 5540})
 	if svc.FQDN() != want {
 		t.Fatalf("advertised FQDN %q differs from the queried name %q", svc.FQDN(), want)
 	}

@@ -7,6 +7,7 @@ import (
 	"slices"
 	"sync"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/schema"
@@ -33,11 +34,11 @@ type commissionableDeviceType struct {
 	topology func() *endpoint.Topology
 	// mu guards found.
 	mu    sync.Mutex
-	found uint32 // 0 until the inference found a type
+	found datatype.DeviceTypeID // 0 until the inference found a type
 }
 
 // resolve returns the type the commissionable record carries now.
-func (c *commissionableDeviceType) resolve() uint32 {
+func (c *commissionableDeviceType) resolve() datatype.DeviceTypeID {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if c.found == 0 && c.topology != nil {
@@ -65,27 +66,27 @@ func (c *commissionableDeviceType) resolve() uint32 {
 // types of packages/node/src/endpoints/ do, the ones the snapshot
 // classifies "utility" and "node"). A device type the snapshot does not
 // hold states no class, so its endpoint is of the simple class.
-func inferDeviceType(topo *endpoint.Topology) (uint32, bool) {
+func inferDeviceType(topo *endpoint.Topology) (datatype.DeviceTypeID, bool) {
 	infos := endpointInfos(topo)
 	if len(infos) == 0 {
 		return 0, false
 	}
-	byID := make(map[uint16]int, len(infos))
+	byID := make(map[datatype.EndpointNumber]int, len(infos))
 	for i := range infos {
 		byID[infos[i].Endpoint] = i
 	}
-	var walk func(i int) (uint32, bool)
-	walk = func(i int) (uint32, bool) {
+	var walk func(i int) (datatype.DeviceTypeID, bool)
+	walk = func(i int) (datatype.DeviceTypeID, bool) {
 		info := &infos[i]
 		simple := false
 		if ep := topo.FindByID(info.Endpoint); ep != nil {
-			def, ok := schema.DeviceTypeDefinitionOf(schema.DeviceTypeID(ep.DeviceType))
+			def, ok := schema.DeviceTypeDefinitionOf(ep.DeviceType)
 			simple = !ok || def.Classification == "simple"
 		}
 		recurse := false
 		for _, dt := range info.DeviceTypes {
 			switch dt.ID {
-			case deviceTypeRootNode, uint32(device.BridgedNodeID), deviceTypeAggregator:
+			case deviceTypeRootNode, device.BridgedNodeID, deviceTypeAggregator:
 				recurse = true
 			default:
 				if simple {

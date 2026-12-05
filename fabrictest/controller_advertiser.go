@@ -10,6 +10,7 @@ import (
 	"strings"
 	"sync"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/mdns"
 )
 
@@ -93,7 +94,7 @@ func (a *controllerAdvertiser) address(svc *mdns.Service) *net.UDPAddr {
 // answersOperational returns the address of the controller when it
 // published the operational record of nodeID on compressedFabricID, nil
 // when it did not.
-func (a *controllerAdvertiser) answersOperational(compressedFabricID [8]byte, nodeID uint64) *net.UDPAddr {
+func (a *controllerAdvertiser) answersOperational(compressedFabricID [8]byte, nodeID datatype.NodeID) *net.UDPAddr {
 	want := fmt.Sprintf("%016X-%016X", compressedFabricID, nodeID)
 	services := a.Active()
 	for i := range services {

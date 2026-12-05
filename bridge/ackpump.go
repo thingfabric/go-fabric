@@ -14,6 +14,7 @@ import (
 
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	endpointpkg "thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/mdns"
@@ -137,7 +138,7 @@ func (b *Bridge) outboundBaseInterval(sessionID uint16, now time.Time) time.Dura
 type exchangeReplyTarget struct {
 	src                 net.Addr
 	hasPeerSourceNodeID bool
-	peerSourceNodeID    uint64
+	peerSourceNodeID    datatype.NodeID
 	// hasPeerDestNodeID / peerDestNodeID is the node id the peer
 	// addressed us by on an unsecured message — the responder's
 	// messages of a CASE the bridge initiated carry only a destination
@@ -146,7 +147,7 @@ type exchangeReplyTarget struct {
 	// the two node ids (matter.js MessageCodec.ts:234-239 at db021da0,
 	// "The CHIP SDK drops these too").
 	hasPeerDestNodeID bool
-	peerDestNodeID    uint64
+	peerDestNodeID    datatype.NodeID
 	// sessionID is the SessionID of the inbound message that owed the
 	// ACK. 0 means "unsecured" (PASE pre-fabric); non-zero means the
 	// synthesised StandaloneAck must encrypt under that session.
@@ -165,7 +166,7 @@ type exchangeReplyTarget struct {
 // initiator is the node id of the initiator of the unsecured exchange the
 // route belongs to, as [handshakeKeyOf] reads it off the message: the
 // destination node id it named, else its source node id.
-func (t exchangeReplyTarget) initiator() uint64 {
+func (t exchangeReplyTarget) initiator() datatype.NodeID {
 	switch {
 	case t.hasPeerDestNodeID:
 		return t.peerDestNodeID
@@ -212,9 +213,9 @@ func (b *Bridge) owedInboundAck(src net.Addr, hdr *message.Header, proto message
 		target := exchangeReplyTarget{
 			src:                 src,
 			hasPeerSourceNodeID: hdr.HasSourceNodeID,
-			peerSourceNodeID:    hdr.SourceNodeID,
+			peerSourceNodeID:    datatype.NodeID(hdr.SourceNodeID),
 			hasPeerDestNodeID:   hdr.DestSize == message.DestNodeID,
-			peerDestNodeID:      hdr.DestNodeID,
+			peerDestNodeID:      datatype.NodeID(hdr.DestNodeID),
 			sessionID:           hdr.SessionID,
 			owedCounter:         hdr.MessageCounter,
 		}
@@ -685,8 +686,8 @@ func (b *Bridge) tickOutboundReliable(outbound *outboundReliableTracker, now tim
 	results := outbound.Tick(now, func(dest net.Addr, datagram []byte) error {
 		return sendVia(listener, dest, datagram)
 	})
-	var retransmitted []uint8 // the distinct fabrics of the re-sent sessions
-	var gaveUpOn []uint16     // the sessions of the messages given up
+	var retransmitted []datatype.FabricIndex // the distinct fabrics of the re-sent sessions
+	var gaveUpOn []uint16                    // the sessions of the messages given up
 	defer func() {
 		for _, sid := range gaveUpOn {
 			b.recheckPASEClose(sid)
@@ -756,7 +757,7 @@ func (b *Bridge) tickOutboundReliable(outbound *outboundReliableTracker, now tim
 // service takes the event once, a fabric without one is skipped. An
 // advertiser without the event (mdns.Noop, a custom Advertiser) is left
 // alone.
-func (b *Bridge) retransmissionBroadcast(fabrics []uint8) {
+func (b *Bridge) retransmissionBroadcast(fabrics []datatype.FabricIndex) {
 	b.mu.RLock()
 	advertiser := b.advertiser
 	b.mu.RUnlock()
@@ -863,13 +864,13 @@ func (b *Bridge) emitStandaloneAck(obl mrp.AckObligation, target exchangeReplyTa
 	// chip-tool's secure-receive validator does not expect it there.
 	if target.sessionID == 0 && target.hasPeerSourceNodeID {
 		hdr.DestSize = message.DestNodeID
-		hdr.DestNodeID = target.peerSourceNodeID
+		hdr.DestNodeID = uint64(target.peerSourceNodeID)
 	}
 	if target.sessionID == 0 && !target.hasPeerSourceNodeID && target.hasPeerDestNodeID {
 		// The peer addressed us by node id and named no source: the ack
 		// goes out as that node, so it carries exactly one node id.
 		hdr.HasSourceNodeID = true
-		hdr.SourceNodeID = target.peerDestNodeID
+		hdr.SourceNodeID = uint64(target.peerDestNodeID)
 	}
 
 	var datagram []byte

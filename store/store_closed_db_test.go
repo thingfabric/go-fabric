@@ -12,6 +12,7 @@ import (
 	"context"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	mstore "thingfabric.dev/go-fabric/store"
 )
 
@@ -237,7 +238,7 @@ func TestPortGrowth_ClosedDB(t *testing.T) {
 	t.Parallel()
 	s := closedStore(t)
 	ctx := context.Background()
-	vendor := uint16(1)
+	vendor := datatype.VendorID(1)
 	_, owedErr := s.OwedFabricEvents(ctx)
 	for name, err := range map[string]error{
 		"DeleteSettings":                 s.DeleteSettings(ctx, "a"),

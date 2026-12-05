@@ -13,6 +13,8 @@ import (
 	"time"
 
 	"github.com/miekg/dns"
+
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // fakeQueryConn answers queries through a scripted responder.
@@ -87,7 +89,7 @@ func aRR(host, ip string) dns.RR {
 
 func TestOperationalResolver_ResolvesFromOneResponseInPreferenceOrder(t *testing.T) {
 	t.Parallel()
-	instance := OperationalInstanceQName(testCFID, testNodeID)
+	instance := OperationalInstanceQName(testCFID, datatype.NodeID(testNodeID))
 	conn := newFakeQueryConn(func(q *dns.Msg, _ int) []QueryResponse {
 		// Noise first: a foreign query and a goodbye for our instance.
 		noise := new(dns.Msg)
@@ -109,7 +111,7 @@ func TestOperationalResolver_ResolvesFromOneResponseInPreferenceOrder(t *testing
 	})
 	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Second)
 	defer cancel()
-	addrs, err := resolverOver(conn).ResolveOperational(ctx, testCFID, testNodeID)
+	addrs, err := resolverOver(conn).ResolveOperational(ctx, testCFID, datatype.NodeID(testNodeID))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -133,7 +135,7 @@ func TestOperationalResolver_ResolvesFromOneResponseInPreferenceOrder(t *testing
 // query for it at once.
 func TestOperationalResolver_AsksForHostAddressesAfterBareSRV(t *testing.T) {
 	t.Parallel()
-	instance := OperationalInstanceQName(testCFID, testNodeID)
+	instance := OperationalInstanceQName(testCFID, datatype.NodeID(testNodeID))
 	conn := newFakeQueryConn(func(q *dns.Msg, n int) []QueryResponse {
 		if n == 1 {
 			return []QueryResponse{{Msg: packResponse(t, srvRR(instance, "ctrl.local.", 5540))}}
@@ -147,7 +149,7 @@ func TestOperationalResolver_AsksForHostAddressesAfterBareSRV(t *testing.T) {
 	})
 	ctx, cancel := context.WithTimeout(t.Context(), 500*time.Millisecond)
 	defer cancel()
-	addrs, err := resolverOver(conn).ResolveOperational(ctx, testCFID, testNodeID)
+	addrs, err := resolverOver(conn).ResolveOperational(ctx, testCFID, datatype.NodeID(testNodeID))
 	if err != nil {
 		t.Fatalf("resolve: %v (queries %d)", err, len(conn.sent()))
 	}
@@ -161,7 +163,7 @@ func TestOperationalResolver_RetriesThenGivesUp(t *testing.T) {
 	conn := newFakeQueryConn(func(*dns.Msg, int) []QueryResponse { return nil })
 	ctx, cancel := context.WithTimeout(t.Context(), 1500*time.Millisecond)
 	defer cancel()
-	_, err := resolverOver(conn).ResolveOperational(ctx, testCFID, testNodeID)
+	_, err := resolverOver(conn).ResolveOperational(ctx, testCFID, datatype.NodeID(testNodeID))
 	if !errors.Is(err, ErrOperationalNotResolved) {
 		t.Fatalf("err = %v, want ErrOperationalNotResolved", err)
 	}
@@ -173,7 +175,7 @@ func TestOperationalResolver_RetriesThenGivesUp(t *testing.T) {
 
 func TestOperationalResolver_DropsLinkLocalWithoutZone(t *testing.T) {
 	t.Parallel()
-	instance := OperationalInstanceQName(testCFID, testNodeID)
+	instance := OperationalInstanceQName(testCFID, datatype.NodeID(testNodeID))
 	conn := newFakeQueryConn(func(*dns.Msg, int) []QueryResponse {
 		return []QueryResponse{{Msg: packResponse(
 			t,
@@ -182,7 +184,7 @@ func TestOperationalResolver_DropsLinkLocalWithoutZone(t *testing.T) {
 			aRR("ctrl.local.", "10.0.0.2"),
 		)}}
 	})
-	addrs, err := resolverOver(conn).ResolveOperational(t.Context(), testCFID, testNodeID)
+	addrs, err := resolverOver(conn).ResolveOperational(t.Context(), testCFID, datatype.NodeID(testNodeID))
 	if err != nil {
 		t.Fatal(err)
 	}

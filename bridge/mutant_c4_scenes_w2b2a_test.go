@@ -9,6 +9,7 @@ import (
 
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/cluster/specserver"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -23,7 +24,7 @@ func TestScenesHandFormCarriesTheRequestW2B2a(t *testing.T) {
 	tt := uint32(25)
 	for _, tc := range []struct {
 		name   string
-		cmd    uint32
+		cmd    datatype.CommandID
 		encode func(enc *tlv.Encoder)
 		want   any
 	}{
@@ -119,7 +120,7 @@ func TestScenesHandFormCarriesTheRequestW2B2a(t *testing.T) {
 }
 
 // sceneRefW2B2a encodes a (group, scene) request body.
-func sceneRefW2B2a(group uint16, scene uint8) func(enc *tlv.Encoder) {
+func sceneRefW2B2a(group datatype.GroupID, scene uint8) func(enc *tlv.Encoder) {
 	return func(enc *tlv.Encoder) {
 		enc.PutUint(tlv.ContextTag(0), uint64(group))
 		enc.PutUint(tlv.ContextTag(1), uint64(scene))

@@ -8,13 +8,14 @@ package device
 import (
 	levelcontroldef "thingfabric.dev/go-fabric/cluster/spec/levelcontrol"
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
 
 // Speaker device type identity: 0x0022, revision 1.
 const (
-	SpeakerID       schema.DeviceTypeID = 0x0022
-	SpeakerRevision uint16              = 1
+	SpeakerID       datatype.DeviceTypeID = 0x0022
+	SpeakerRevision uint16                = 1
 )
 
 // SpeakerType returns the Speaker device type, matter.js's packages/node/src/devices/speaker.ts;

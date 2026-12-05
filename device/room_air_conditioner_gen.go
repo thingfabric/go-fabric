@@ -17,13 +17,14 @@ import (
 	temperaturemeasurementdef "thingfabric.dev/go-fabric/cluster/spec/temperaturemeasurement"
 	thermostatdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
 	thermostatuserinterfaceconfigurationdef "thingfabric.dev/go-fabric/cluster/spec/thermostatuserinterfaceconfiguration"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
 
 // RoomAirConditioner device type identity: 0x0072, revision 4.
 const (
-	RoomAirConditionerID       schema.DeviceTypeID = 0x0072
-	RoomAirConditionerRevision uint16              = 4
+	RoomAirConditionerID       datatype.DeviceTypeID = 0x0072
+	RoomAirConditionerRevision uint16                = 4
 )
 
 // RoomAirConditionerType returns the RoomAirConditioner device type, matter.js's packages/node/src/devices/room-air-conditioner.ts;

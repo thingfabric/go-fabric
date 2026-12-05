@@ -16,6 +16,7 @@ import (
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
 	wcdef "thingfabric.dev/go-fabric/cluster/spec/windowcovering"
 	"thingfabric.dev/go-fabric/cluster/specserver"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/fabrictest"
@@ -48,7 +49,7 @@ type uintValue uint64
 
 func (v uintValue) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) { enc.PutUint(tag, uint64(v)) }
 
-func attrPath(ep uint16, cluster, attr uint32) im.ConcreteAttributePath {
+func attrPath(ep datatype.EndpointNumber, cluster datatype.ClusterID, attr datatype.AttributeID) im.ConcreteAttributePath {
 	return im.ConcreteAttributePath{Endpoint: ep, Cluster: cluster, Attribute: attr, HasEndpoint: true, HasCluster: true, HasAttribute: true}
 }
 
@@ -68,7 +69,7 @@ func TestDeclareOverTheWire(t *testing.T) {
 		onoffdef.Declare{
 			Initial: onoffdef.Patch{OnOff: new(true), OnTime: new(uint16(7))},
 			Sink:    sink,
-			OnWrite: func(_ context.Context, next onoffdef.State, attrID uint32) error {
+			OnWrite: func(_ context.Context, next onoffdef.State, attrID datatype.AttributeID) error {
 				if attrID == onoffdef.AttrOnTime && next.OnTime > 100 {
 					return spec.Errorf(im.StatusConstraintError, "OnTime %d above the device's 100", next.OnTime)
 				}

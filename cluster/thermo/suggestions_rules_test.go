@@ -22,6 +22,7 @@ import (
 	tdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/cluster/thermo"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -202,8 +203,8 @@ func TestSetpointOfTheOtherOccupancyIsNoOverride(t *testing.T) {
 		occupied := true
 		cfg.Occupied = &occupied
 	}
-	holdOffAnd := func(attr uint32) map[uint32]any {
-		return map[uint32]any{
+	holdOffAnd := func(attr datatype.AttributeID) map[datatype.AttributeID]any {
+		return map[datatype.AttributeID]any{
 			tdef.AttrTemperatureSetpointHold: uint8(tdef.TemperatureSetpointHoldSetpointHoldOff),
 			attr:                             int16(1900),
 		}
@@ -236,7 +237,7 @@ func TestDeviceReasonsKeepTheThermostatOffTheSuggestion(t *testing.T) {
 	clk := newSuggestClock()
 	srv := newTSUGGEST(t, tsuggestConfig(clk))
 	schedule := tdef.ThermostatSuggestionNotFollowingReasonSchedule
-	if err := srv.SetAttributes(map[uint32]any{tdef.AttrThermostatSuggestionNotFollowingReason: schedule}); err != nil {
+	if err := srv.SetAttributes(map[datatype.AttributeID]any{tdef.AttrThermostatSuggestionNotFollowingReason: schedule}); err != nil {
 		t.Fatal(err)
 	}
 	clk.Advance(0)
@@ -257,7 +258,7 @@ func TestDeviceReasonsKeepTheThermostatOffTheSuggestion(t *testing.T) {
 	if r := readReason(t, srv); r == nil || *r != uint16(schedule|tdef.ThermostatSuggestionNotFollowingReasonOngoingHold) {
 		t.Errorf("reason %v, want Schedule and OngoingHold", r)
 	}
-	if err := srv.SetAttributes(map[uint32]any{tdef.AttrThermostatSuggestionNotFollowingReason: nil}); err != nil {
+	if err := srv.SetAttributes(map[datatype.AttributeID]any{tdef.AttrThermostatSuggestionNotFollowingReason: nil}); err != nil {
 		t.Fatal(err)
 	}
 	clk.Advance(0)
@@ -314,12 +315,12 @@ func TestSuggestionConfiguration(t *testing.T) {
 	if v, _ := srv.MatterRead(tdef.AttrMaxThermostatSuggestions); v != uint8(7) {
 		t.Errorf("MaxThermostatSuggestions %v, want 7", v)
 	}
-	for _, id := range []uint32{tdef.AttrMaxThermostatSuggestions, tdef.AttrCurrentThermostatSuggestion} {
+	for _, id := range []datatype.AttributeID{tdef.AttrMaxThermostatSuggestions, tdef.AttrCurrentThermostatSuggestion} {
 		var v any
 		if id == tdef.AttrMaxThermostatSuggestions {
 			v = uint8(7)
 		}
-		if err := srv.SetAttributes(map[uint32]any{id: v}); !errors.Is(err, specserver.ErrNotHeld) {
+		if err := srv.SetAttributes(map[datatype.AttributeID]any{id: v}); !errors.Is(err, specserver.ErrNotHeld) {
 			t.Errorf("SetAttributes 0x%04X: %v, want ErrNotHeld", id, err)
 		}
 	}
@@ -519,11 +520,11 @@ func TestSuggestionsSetAttributes(t *testing.T) {
 	for id := range uint8(6) {
 		six = append(six, entry(id, handleB))
 	}
-	if err := srv.SetAttributes(map[uint32]any{tdef.AttrThermostatSuggestions: six}); !errors.Is(err, specserver.ErrInvalidValue) {
+	if err := srv.SetAttributes(map[datatype.AttributeID]any{tdef.AttrThermostatSuggestions: six}); !errors.Is(err, specserver.ErrInvalidValue) {
 		t.Errorf("six entries over MaxThermostatSuggestions 5: %v, want ErrInvalidValue", err)
 	}
 	long := spec.List[thermo.Suggestion]{entry(1, make([]byte, 17))}
-	if err := srv.SetAttributes(map[uint32]any{tdef.AttrThermostatSuggestions: long}); !errors.Is(err, specserver.ErrInvalidValue) {
+	if err := srv.SetAttributes(map[datatype.AttributeID]any{tdef.AttrThermostatSuggestions: long}); !errors.Is(err, specserver.ErrInvalidValue) {
 		t.Errorf("a PresetHandle of 17 bytes: %v, want ErrInvalidValue", err)
 	}
 	if got := srv.Suggestions(); len(got) != 0 {
@@ -532,7 +533,7 @@ func TestSuggestionsSetAttributes(t *testing.T) {
 
 	changes := recordChanges(srv)
 	unknown := spec.List[thermo.Suggestion]{entry(3, []byte{9})}
-	if err := srv.SetAttributes(map[uint32]any{tdef.AttrThermostatSuggestions: unknown}); err != nil {
+	if err := srv.SetAttributes(map[datatype.AttributeID]any{tdef.AttrThermostatSuggestions: unknown}); err != nil {
 		t.Fatalf("an entry naming no preset: %v, want accepted", err)
 	}
 	clk.Advance(0)
@@ -542,7 +543,7 @@ func TestSuggestionsSetAttributes(t *testing.T) {
 	if got := changes(); !slices.Contains(got, tdef.AttrThermostatSuggestions) {
 		t.Errorf("changes %v, want ThermostatSuggestions", got)
 	}
-	if err := srv.SetAttributes(map[uint32]any{tdef.AttrThermostatSuggestions: unknown}); err != nil {
+	if err := srv.SetAttributes(map[datatype.AttributeID]any{tdef.AttrThermostatSuggestions: unknown}); err != nil {
 		t.Fatal(err)
 	}
 	clk.Advance(0)
@@ -628,12 +629,12 @@ func TestSuggestionsSetAttributesAnnouncesCurrentOnce(t *testing.T) {
 	now := clk.epoch()
 	first := thermo.Suggestion{UniqueId: 1, PresetHandle: handleB, EffectiveTime: now, ExpirationTime: now + 1800}
 	next := thermo.Suggestion{UniqueId: 2, PresetHandle: handleB, EffectiveTime: now, ExpirationTime: now + 1800}
-	if err := srv.SetAttributes(map[uint32]any{tdef.AttrThermostatSuggestions: spec.List[thermo.Suggestion]{first}}); err != nil {
+	if err := srv.SetAttributes(map[datatype.AttributeID]any{tdef.AttrThermostatSuggestions: spec.List[thermo.Suggestion]{first}}); err != nil {
 		t.Fatal(err)
 	}
 	clk.Advance(0)
 	changes := recordChanges(srv)
-	if err := srv.SetAttributes(map[uint32]any{tdef.AttrThermostatSuggestions: spec.List[thermo.Suggestion]{next}}); err != nil {
+	if err := srv.SetAttributes(map[datatype.AttributeID]any{tdef.AttrThermostatSuggestions: spec.List[thermo.Suggestion]{next}}); err != nil {
 		t.Fatal(err)
 	}
 	if got := changes(); slices.Contains(got, tdef.AttrCurrentThermostatSuggestion) {

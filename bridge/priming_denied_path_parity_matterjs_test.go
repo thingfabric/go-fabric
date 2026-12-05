@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -18,7 +19,7 @@ type endpointZeroDenied struct {
 	status im.StatusCode
 }
 
-func (d *endpointZeroDenied) CheckACL(_ context.Context, _ uint8, _ uint64, _ []uint32, ep uint16, _ uint32, _ uint8) im.StatusCode {
+func (d *endpointZeroDenied) CheckACL(_ context.Context, _ datatype.FabricIndex, _ datatype.NodeID, _ []uint32, ep datatype.EndpointNumber, _ datatype.ClusterID, _ uint8) im.StatusCode {
 	if ep == 0 {
 		return d.status
 	}
@@ -105,7 +106,7 @@ func TestPrimingMatchesStopsAtTheFirstMatch(t *testing.T) {
 	b := &Bridge{logger: slog.New(slog.DiscardHandler)}
 	paths := make([]im.ConcreteAttributePath, 5)
 	for i := range paths {
-		paths[i] = im.ConcreteAttributePath{Endpoint: 1, HasEndpoint: true, Cluster: 6, HasCluster: true, Attribute: uint32(i), HasAttribute: true}
+		paths[i] = im.ConcreteAttributePath{Endpoint: 1, HasEndpoint: true, Cluster: 6, HasCluster: true, Attribute: datatype.AttributeID(i), HasAttribute: true}
 	}
 	d := &countingReads{endpointZeroDenied: endpointZeroDenied{status: im.StatusUnsupportedAccess}}
 	if !b.primingMatches(ctx, d, im.SubscribeRequest{AttributeRequests: paths}) {

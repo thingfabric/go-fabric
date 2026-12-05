@@ -3,7 +3,11 @@
 
 package client
 
-import "sync"
+import (
+	"sync"
+
+	"thingfabric.dev/go-fabric/datatype"
+)
 
 // DefaultEventHistory is the number of events a node keeps
 // ([Node.EventHistory]) when [Config].EventHistory is 0.
@@ -78,7 +82,7 @@ func (h *eventHistory) clear() {
 
 // query returns the events numbered since or later, oldest first; with
 // limit > 0 only the newest limit of them.
-func (h *eventHistory) query(since uint64, limit int) []RecordedEvent {
+func (h *eventHistory) query(since datatype.EventNumber, limit int) []RecordedEvent {
 	if h == nil {
 		return nil
 	}
@@ -110,6 +114,6 @@ func (h *eventHistory) query(since uint64, limit int) []RecordedEvent {
 // at db91886c): this is the module's (by_design.md
 // BD-Matter-ClientNodeEventHistory), so a UI's event log and a server's
 // diagnostics read one source.
-func (n *Node) EventHistory(since uint64, limit int) []RecordedEvent {
+func (n *Node) EventHistory(since datatype.EventNumber, limit int) []RecordedEvent {
 	return n.events.query(since, limit)
 }

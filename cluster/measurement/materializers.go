@@ -35,6 +35,7 @@ import (
 	switchserver "thingfabric.dev/go-fabric/cluster/switch"
 	"thingfabric.dev/go-fabric/cluster/wire"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 func init() {
@@ -200,7 +201,7 @@ func genericSwitchServers(src any, mc contract.MeasurementContext) []contract.Cl
 // with AS, which makes it mandatory ("AS, [MS & MSR]", matter.js
 // switch.element.ts). Two positions at the least ("min 2"); the start
 // position is the source's live one, when it has one in range.
-func switchConfig(endpoint uint16, s wire.GenericSwitchSource) switchserver.Config {
+func switchConfig(endpoint datatype.EndpointNumber, s wire.GenericSwitchSource) switchserver.Config {
 	features := switchserver.FeatureMS
 	action := false
 	if a, ok := s.(wire.GenericSwitchActionSource); ok && a.MatterSwitchActionSwitch() {

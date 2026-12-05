@@ -25,6 +25,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	groupsdef "thingfabric.dev/go-fabric/cluster/spec/groups"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/fabrictest"
@@ -61,7 +62,7 @@ func encodeNode(t *testing.T, v spec.Encodable) spec.Node {
 // on the light's endpoint over a commissioned pair; it returns the
 // response's Status and GroupId, failing when the device answered with a
 // bare status instead of a command response.
-func invokeAddGroup(t *testing.T, groupID uint16, groupName string) (status im.StatusCode, respGroupID uint16) {
+func invokeAddGroup(t *testing.T, groupID datatype.GroupID, groupName string) (status im.StatusCode, respGroupID datatype.GroupID) {
 	t.Helper()
 	site := fabrictest.NewSite(t, fabrictest.Options{})
 	light, err := device.NewOnOffLight(device.Options{StableKey: endpoint.StringKey("light"), Name: "light"})
@@ -87,7 +88,7 @@ func invokeAddGroup(t *testing.T, groupID uint16, groupName string) (status im.S
 	var st groupsdef.Status
 	if err := spec.DecodeFields(res.Fields, "AddGroupResponse",
 		spec.Bind(0, "Status", true, &st, spec.DecodeUint[groupsdef.Status](8)),
-		spec.Bind(1, "GroupId", true, &respGroupID, spec.DecodeUint[uint16](16)),
+		spec.Bind(1, "GroupId", true, &respGroupID, spec.DecodeUint[datatype.GroupID](16)),
 	); err != nil {
 		t.Fatalf("AddGroupResponse: %v", err)
 	}

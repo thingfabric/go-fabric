@@ -33,6 +33,7 @@ import (
 	mwo "thingfabric.dev/go-fabric/cluster/spec/microwaveovencontrol"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -128,10 +129,10 @@ func NewMicrowaveOvenControl(cfg MicrowaveConfig) (*MicrowaveServer, error) {
 	}
 	opts := specserver.Selection{Features: cfg.Features}
 	if cfg.AddMoreTime {
-		opts.Commands = []uint32{mwo.CmdAddMoreTime}
+		opts.Commands = []datatype.CommandID{mwo.CmdAddMoreTime}
 	}
 	if cfg.WattRating != nil {
-		opts.Attributes = []uint32{mwo.AttrWattRating}
+		opts.Attributes = []datatype.AttributeID{mwo.AttrWattRating}
 	}
 	if cfg.Features&MicrowaveFeaturePowerInWatts != 0 {
 		// SupportedWatts and SelectedWattIndex are "P, WATTS": provisional,
@@ -140,7 +141,7 @@ func NewMicrowaveOvenControl(cfg MicrowaveConfig) (*MicrowaveServer, error) {
 		opts.Attributes = append(opts.Attributes, mwo.AttrSupportedWatts, mwo.AttrSelectedWattIndex)
 	}
 	s := &MicrowaveServer{oven: cfg.Oven}
-	handlers := map[uint32]specserver.CommandHandler{
+	handlers := map[datatype.CommandID]specserver.CommandHandler{
 		mwo.CmdSetCookingParameters: s.setCookingParameters,
 		mwo.CmdAddMoreTime:          s.addMoreTime,
 	}
@@ -157,7 +158,7 @@ func NewMicrowaveOvenControl(cfg MicrowaveConfig) (*MicrowaveServer, error) {
 	if cookTime > cfg.MaxCookTime {
 		return nil, fmt.Errorf("%w: CookTime %d above MaxCookTime %d", ErrMicrowaveValue, cookTime, cfg.MaxCookTime)
 	}
-	values := map[uint32]any{mwo.AttrMaxCookTime: cfg.MaxCookTime, mwo.AttrCookTime: cookTime}
+	values := map[datatype.AttributeID]any{mwo.AttrMaxCookTime: cfg.MaxCookTime, mwo.AttrCookTime: cookTime}
 	if s.HasFeature("PWRLMTS") {
 		values[mwo.AttrMinPower], values[mwo.AttrMaxPower], values[mwo.AttrPowerStep] = cfg.MinPower, cfg.MaxPower, cfg.PowerStep
 	}
@@ -197,7 +198,7 @@ func NewMicrowaveOvenControl(cfg MicrowaveConfig) (*MicrowaveServer, error) {
 }
 
 // MatterDataVersion implements [contract.ClusterDataVersion].
-func (s *MicrowaveServer) MatterDataVersion() uint32 { return s.srv.MatterDataVersion() }
+func (s *MicrowaveServer) MatterDataVersion() datatype.DataVersion { return s.srv.MatterDataVersion() }
 
 // OnAttributeChange implements [contract.AttributeChangeNotifier].
 func (s *MicrowaveServer) OnAttributeChange(cb func(change contract.Change)) (unsubscribe func()) {
@@ -205,22 +206,24 @@ func (s *MicrowaveServer) OnAttributeChange(cb func(change contract.Change)) (un
 }
 
 // MatterRead resolves an attribute.
-func (s *MicrowaveServer) MatterRead(attrID uint32) (any, bool) { return s.srv.MatterRead(attrID) }
+func (s *MicrowaveServer) MatterRead(attrID datatype.AttributeID) (any, bool) {
+	return s.srv.MatterRead(attrID)
+}
 
 // MatterWrite answers every write: every attribute is read-only.
-func (s *MicrowaveServer) MatterWrite(ctx context.Context, attrID uint32, value any) error {
+func (s *MicrowaveServer) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) error {
 	return s.srv.MatterWrite(ctx, attrID, value)
 }
 
 // MatterWriteChanged implements [contract.ChangeReportingWriter]: the
 // generated server's write and its verdict.
-func (s *MicrowaveServer) MatterWriteChanged(ctx context.Context, attrID uint32, value any) (bool, error) {
+func (s *MicrowaveServer) MatterWriteChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
 	return s.srv.MatterWriteChanged(ctx, attrID, value)
 }
 
 // MatterInvoke dispatches an accepted command: the host's handler where
 // it registered one ([specserver.SelfHeld]), the server's own otherwise.
-func (s *MicrowaveServer) MatterInvoke(ctx context.Context, cmdID uint32, fields any) (any, error) {
+func (s *MicrowaveServer) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, fields any) (any, error) {
 	return specserver.InvokeHeld(ctx, &s.SelfHeld, cmdID, fields)
 }
 
@@ -230,13 +233,13 @@ func (s *MicrowaveServer) CookTime() uint32 { return s.uint32Value(mwo.AttrCookT
 // MaxCookTime returns the fixed MaxCookTime.
 func (s *MicrowaveServer) MaxCookTime() uint32 { return s.uint32Value(mwo.AttrMaxCookTime) }
 
-func (s *MicrowaveServer) uint32Value(id uint32) uint32 {
+func (s *MicrowaveServer) uint32Value(id datatype.AttributeID) uint32 {
 	v, _ := s.srv.Value(id)
 	n, _ := v.(uint32)
 	return n
 }
 
-func (s *MicrowaveServer) uint8Value(id uint32) uint8 {
+func (s *MicrowaveServer) uint8Value(id datatype.AttributeID) uint8 {
 	v, _ := s.srv.Value(id)
 	n, _ := v.(uint8)
 	return n
@@ -342,7 +345,7 @@ func (s *MicrowaveServer) setCookingParameters(ctx context.Context, fields any) 
 		return nil, spec.Errorf(im.StatusConstraintError, "appliance: CookTime %d outside 1..%d", cookTime, s.MaxCookTime())
 	}
 	var power, watt *uint8
-	values := map[uint32]any{mwo.AttrCookTime: cookTime}
+	values := map[datatype.AttributeID]any{mwo.AttrCookTime: cookTime}
 	if s.HasFeature("PWRNUM") {
 		// No WattSettingIndex (:239-242); PowerSetting defaults to the
 		// maximum and is checked against the limits (:251-260).
@@ -405,7 +408,7 @@ func (s *MicrowaveServer) addMoreTime(ctx context.Context, fields any) (any, err
 	if err := s.oven.ModifyCookTime(ctx, final); err != nil {
 		return nil, hostError("AddMoreTime", err)
 	}
-	return nil, s.srv.SetAttributesFrom(contract.OriginCommand, map[uint32]any{mwo.AttrCookTime: final})
+	return nil, s.srv.SetAttributesFrom(contract.OriginCommand, map[datatype.AttributeID]any{mwo.AttrCookTime: final})
 }
 
 // hostError is the answer to the host's refusal of cmd: the status a

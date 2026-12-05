@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/core"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	mstore "thingfabric.dev/go-fabric/store"
 )
@@ -73,7 +74,7 @@ func TestACLExtensionWriteRefusedWhileItsLoadFailed(t *testing.T) {
 	ctx := context.Background()
 	fs := newFakeStore()
 	for _, id := range []uint64{1, 2} {
-		if _, err := fs.AddFabric(ctx, mstore.FabricRecord{FabricID: id}); err != nil {
+		if _, err := fs.AddFabric(ctx, mstore.FabricRecord{FabricID: datatype.FabricID(id)}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -87,7 +88,7 @@ func TestACLExtensionWriteRefusedWhileItsLoadFailed(t *testing.T) {
 		t.Fatal(err)
 	}
 	ext := func(f uint8) []core.AccessControlExtensionEntry {
-		return []core.AccessControlExtensionEntry{{Data: encodeExtensionTLV(t), FabricIndex: f}}
+		return []core.AccessControlExtensionEntry{{Data: encodeExtensionTLV(t), FabricIndex: datatype.FabricIndex(f)}}
 	}
 	if err := ac.MatterWrite(im.WithFabricFilter(ctx, true, 1), 0x0001, ext(1)); statusOf(err) != im.StatusFailure {
 		t.Errorf("Extension write over an unread stored value: %v, want FAILURE", err)
@@ -121,7 +122,7 @@ func TestACLUnfilteredExtensionReadWithoutAFabricListing(t *testing.T) {
 	}
 	ctx := context.Background()
 	for _, f := range []uint8{1, 2} {
-		if err := ac.MatterWrite(im.WithFabricFilter(ctx, true, f), 0x0001, []core.AccessControlExtensionEntry{{Data: encodeExtensionTLV(t), FabricIndex: f}}); err != nil {
+		if err := ac.MatterWrite(im.WithFabricFilter(ctx, true, datatype.FabricIndex(f)), 0x0001, []core.AccessControlExtensionEntry{{Data: encodeExtensionTLV(t), FabricIndex: datatype.FabricIndex(f)}}); err != nil {
 			t.Fatal(err)
 		}
 	}

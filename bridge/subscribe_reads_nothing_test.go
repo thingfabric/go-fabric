@@ -20,6 +20,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/store"
@@ -32,9 +33,9 @@ const readsNothingSubject uint64 = 0x1111
 // reads of its OnOff attribute.
 type countingOnOff struct{ reads atomic.Int64 }
 
-func (*countingOnOff) MatterClusterID() uint32 { return 0x0006 }
+func (*countingOnOff) MatterClusterID() datatype.ClusterID { return 0x0006 }
 
-func (c *countingOnOff) MatterRead(attrID uint32) (any, bool) {
+func (c *countingOnOff) MatterRead(attrID datatype.AttributeID) (any, bool) {
 	if attrID != 0 {
 		return nil, false
 	}
@@ -42,9 +43,13 @@ func (c *countingOnOff) MatterRead(attrID uint32) (any, bool) {
 	return false, true
 }
 
-func (*countingOnOff) MatterReportable() []uint32                             { return []uint32{0} }
-func (*countingOnOff) MatterWrite(context.Context, uint32, any) error         { return nil }
-func (*countingOnOff) MatterInvoke(context.Context, uint32, any) (any, error) { return nil, nil }
+func (*countingOnOff) MatterReportable() []datatype.AttributeID { return []datatype.AttributeID{0} }
+
+func (*countingOnOff) MatterWrite(context.Context, datatype.AttributeID, any) error { return nil }
+
+func (*countingOnOff) MatterInvoke(context.Context, datatype.CommandID, any) (any, error) {
+	return nil, nil
+}
 
 // switchableACL is an ACL source whose entries the test replaces and
 // whose reads fail once failAfter reads were answered (0: never).
@@ -61,7 +66,7 @@ func (s *switchableACL) set(entries ...store.ACLEntry) {
 	s.entries = entries
 }
 
-func (s *switchableACL) ListACL(_ context.Context, fabricIndex uint8) ([]store.ACLEntry, error) {
+func (s *switchableACL) ListACL(_ context.Context, fabricIndex datatype.FabricIndex) ([]store.ACLEntry, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.reads++
@@ -109,7 +114,7 @@ func readsNothingBridge(t *testing.T, acl *switchableACL, srv contract.ClusterSe
 // readsNothingSubscription is a CASE subscription of the test's subject on
 // fabric 1 to paths.
 func readsNothingSubscription(paths ...im.ConcreteAttributePath) (subTarget, *subscription.Subscription) {
-	target := subTarget{fabricIndex: 1, subjectNodeID: readsNothingSubject, fabricFiltered: true}
+	target := subTarget{fabricIndex: 1, subjectNodeID: datatype.NodeID(readsNothingSubject), fabricFiltered: true}
 	return target, &subscription.Subscription{ID: 7, FabricIndex: 1, AttributePaths: paths}
 }
 
@@ -149,7 +154,7 @@ func TestSubjectReadsNothingTakesTwoObservationsOfOneACL(t *testing.T) {
 func TestSubjectReadsNothingCountsNoPathThatIsGone(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
-		deviceType := uint32(0x0100)
+		deviceType := datatype.DeviceTypeID(0x0100)
 		acl := &switchableACL{}
 		acl.set(viewEntry(store.ACLTarget{DeviceType: &deviceType}))
 		b := readsNothingBridge(t, acl, &countingOnOff{})
@@ -219,7 +224,7 @@ func TestSubjectReadsNothingWalksOnlyAfterAChange(t *testing.T) {
 // countingLevel is countingOnOff served as LevelControl.
 type countingLevel struct{ countingOnOff }
 
-func (*countingLevel) MatterClusterID() uint32 { return 0x0008 }
+func (*countingLevel) MatterClusterID() datatype.ClusterID { return 0x0008 }
 
 // TestSubjectReadsNothingIsDecidedAcrossAnUnchangedReassembly: what the
 // refusal is judged by is the fabric's ACL and which of the subscription's
@@ -282,7 +287,7 @@ type closingACL struct {
 	close func()
 }
 
-func (c *closingACL) ListACL(ctx context.Context, fabricIndex uint8) ([]store.ACLEntry, error) {
+func (c *closingACL) ListACL(ctx context.Context, fabricIndex datatype.FabricIndex) ([]store.ACLEntry, error) {
 	if c.close != nil {
 		c.close()
 	}
@@ -307,13 +312,13 @@ func TestSubjectReadsNothingLeavesNoEntryForAClosedSubscription(t *testing.T) {
 		m := subscription.NewManager(subscription.Config{}, nil)
 		b.AttachSubscriptionManager(m)
 		sub, err := m.Subscribe(subscription.SubscribeArgs{
-			FabricIndex: 1, PeerNodeID: readsNothingSubject, SessionID: 0x20, MinIntervalFloor: 1, MaxIntervalCeiling: 60,
+			FabricIndex: 1, PeerNodeID: datatype.NodeID(readsNothingSubject), SessionID: 0x20, MinIntervalFloor: 1, MaxIntervalCeiling: 60,
 			AttributePaths: []im.ConcreteAttributePath{rootOnOffPath()},
 		})
 		if err != nil {
 			t.Fatal(err)
 		}
-		target := subTarget{fabricIndex: 1, subjectNodeID: readsNothingSubject, fabricFiltered: true}
+		target := subTarget{fabricIndex: 1, subjectNodeID: datatype.NodeID(readsNothingSubject), fabricFiltered: true}
 		acl.close = func() { _ = m.Close(sub.ID) }
 		_ = b.subjectReadsNothing(t.Context(), b.Dispatcher(), target, sub)
 		if _, ok := b.subAccess.Load(sub.ID); ok {

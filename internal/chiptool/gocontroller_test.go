@@ -24,6 +24,7 @@ import (
 	"thingfabric.dev/go-fabric/controller/attestation"
 	"thingfabric.dev/go-fabric/controller/ca"
 	"thingfabric.dev/go-fabric/controller/commissioner"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/tlv"
@@ -33,8 +34,8 @@ import (
 // goControllerFabricID and goControllerNodeID are the fabric and node id
 // of the module's own commissioner here, apart from chip-tool's.
 const (
-	goControllerFabricID uint64 = 0x0000_0000_0000_0A11
-	goControllerNodeID   uint64 = 0x0000_0000_0001_B669
+	goControllerFabricID datatype.FabricID = 0x0000_0000_0000_0A11
+	goControllerNodeID   datatype.NodeID   = 0x0000_0000_0001_B669
 )
 
 // TestGoControllerCommissionsReferenceBridge: the module's own
@@ -378,14 +379,14 @@ func TestGoControllerSubscribesReferenceBridge(t *testing.T) {
 	if light == 0 {
 		t.Fatal("the daemon has no OnOffLight")
 	}
-	onOff := im.ConcreteAttributePath{Endpoint: light, Cluster: 0x0006, Attribute: 0x0000, HasEndpoint: true, HasCluster: true, HasAttribute: true}
+	onOff := im.ConcreteAttributePath{Endpoint: datatype.EndpointNumber(light), Cluster: 0x0006, Attribute: 0x0000, HasEndpoint: true, HasCluster: true, HasAttribute: true}
 	reports := make(chan bool, 32)
 	start := time.Now()
 	sub, err := c.Subscribe(ctx, interaction.SubscribeRequest{
 		Attributes: []im.ConcreteAttributePath{onOff}, Sustain: true,
 		MinIntervalFloor: interaction.Interval(0), MaxIntervalCeiling: interaction.Interval(time.Minute),
 		Updated: func(r *interaction.Report) error {
-			if v, ok := r.Value(light, 0x0006, 0x0000); ok {
+			if v, ok := r.Value(datatype.EndpointNumber(light), 0x0006, 0x0000); ok {
 				reports <- v.El.Bool
 			}
 			return nil
@@ -415,7 +416,7 @@ func TestGoControllerSubscribesReferenceBridge(t *testing.T) {
 	t.Logf("priming report: OnOff = %v", first)
 	toggle := func() {
 		t.Helper()
-		if _, err := c.Invoke(ctx, im.ConcreteCommandPath{Endpoint: light, Cluster: 0x0006, Command: 0x02}, nil, interaction.InvokeOptions{}); err != nil {
+		if _, err := c.Invoke(ctx, im.ConcreteCommandPath{Endpoint: datatype.EndpointNumber(light), Cluster: 0x0006, Command: 0x02}, nil, interaction.InvokeOptions{}); err != nil {
 			br.dump(t)
 			t.Fatalf("Toggle: %v", err)
 		}

@@ -13,6 +13,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/cluster/specserver"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -48,7 +49,7 @@ func TestCheckRequestHoldsAHandWrittenDefinition(t *testing.T) {
 	def := handCluster()
 	calls := 0
 	h := func(context.Context, any) (any, error) { calls++; return nil, nil }
-	srv, err := specserver.New(def, specserver.Selection{}, specserver.Config{Handlers: map[uint32]specserver.CommandHandler{0: h, 1: h}})
+	srv, err := specserver.New(def, specserver.Selection{}, specserver.Config{Handlers: map[datatype.CommandID]specserver.CommandHandler{0: h, 1: h}})
 	if err != nil {
 		t.Fatal(err)
 	}

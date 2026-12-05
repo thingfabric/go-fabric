@@ -15,32 +15,33 @@ package softwarediagnostics
 
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
 // Cluster identity.
 const (
-	ClusterID uint32 = 0x0034
-	Name             = "SoftwareDiagnostics"
-	Revision  uint16 = 1
+	ClusterID datatype.ClusterID = 0x0034
+	Name                         = "SoftwareDiagnostics"
+	Revision  uint16             = 1
 )
 
 // Attribute ids.
 const (
-	AttrThreadMetrics            uint32 = 0x0000 // list[ThreadMetricsStruct], O, R V, C
-	AttrCurrentHeapFree          uint32 = 0x0001 // uint64, O, R V, C
-	AttrCurrentHeapUsed          uint32 = 0x0002 // uint64, O, R V, C
-	AttrCurrentHeapHighWatermark uint32 = 0x0003 // uint64, WTRMRK, R V, C
+	AttrThreadMetrics            datatype.AttributeID = 0x0000 // list[ThreadMetricsStruct], O, R V, C
+	AttrCurrentHeapFree          datatype.AttributeID = 0x0001 // uint64, O, R V, C
+	AttrCurrentHeapUsed          datatype.AttributeID = 0x0002 // uint64, O, R V, C
+	AttrCurrentHeapHighWatermark datatype.AttributeID = 0x0003 // uint64, WTRMRK, R V, C
 )
 
 // Command ids.
 const (
-	CmdResetWatermarks uint32 = 0x00 // request → status, WTRMRK
+	CmdResetWatermarks datatype.CommandID = 0x00 // request → status, WTRMRK
 )
 
 // Event ids.
 const (
-	EventSoftwareFault uint32 = 0x00 // info, O
+	EventSoftwareFault datatype.EventID = 0x00 // info, O
 )
 
 // Feature is a SoftwareDiagnostics FeatureMap bit.

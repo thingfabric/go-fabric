@@ -20,6 +20,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	tsdef "thingfabric.dev/go-fabric/cluster/spec/timesynchronization"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -33,7 +34,7 @@ func name(s string) *string { return &s }
 func TestTimeSyncCommandLists(t *testing.T) {
 	t.Parallel()
 	srv, _, _ := tsServer(t, core.TimeSynchronizationConfig{})
-	if got := srv.MatterAcceptedCommands(); !slices.Equal(got, []uint32{tsdef.CmdSetUtcTime}) {
+	if got := srv.MatterAcceptedCommands(); !slices.Equal(got, []datatype.CommandID{tsdef.CmdSetUtcTime}) {
 		t.Errorf("accepted %v without features", got)
 	}
 	if _, err := srv.MatterInvoke(context.Background(), tsdef.CmdSetTimeZone, tsdef.SetTimeZoneRequest{}); tsStatus(err) != im.StatusUnsupportedCommand {
@@ -42,15 +43,15 @@ func TestTimeSyncCommandLists(t *testing.T) {
 	all, _, _ := tsServer(t, core.TimeSynchronizationConfig{Features: tzAll})
 	got := all.MatterAcceptedCommands()
 	slices.Sort(got)
-	if want := []uint32{tsdef.CmdSetUtcTime, tsdef.CmdSetTrustedTimeSource, tsdef.CmdSetTimeZone, tsdef.CmdSetDstOffset, tsdef.CmdSetDefaultNtp}; !slices.Equal(got, want) {
+	if want := []datatype.CommandID{tsdef.CmdSetUtcTime, tsdef.CmdSetTrustedTimeSource, tsdef.CmdSetTimeZone, tsdef.CmdSetDstOffset, tsdef.CmdSetDefaultNtp}; !slices.Equal(got, want) {
 		t.Errorf("accepted %v, want %v", got, want)
 	}
-	if got := all.MatterGeneratedCommands(); !slices.Equal(got, []uint32{tsdef.CmdSetTimeZoneResponse}) {
+	if got := all.MatterGeneratedCommands(); !slices.Equal(got, []datatype.CommandID{tsdef.CmdSetTimeZoneResponse}) {
 		t.Errorf("generated %v", got)
 	}
 	ev := all.MatterEvents()
 	slices.Sort(ev)
-	if want := []uint32{0, 1, 2, 3, 4}; !slices.Equal(ev, want) {
+	if want := []datatype.EventID{0, 1, 2, 3, 4}; !slices.Equal(ev, want) {
 		t.Errorf("events %v, want %v", ev, want)
 	}
 }
@@ -293,7 +294,7 @@ func TestTimeSyncFabricRemoved(t *testing.T) {
 	if _, ok := srv.TrustedTimeSource(); ok {
 		t.Fatal("the source's fabric was removed and it stayed")
 	}
-	if ids, _ := rec.take(); !slices.Equal(ids, []uint32{tsdef.EventMissingTrustedTimeSource}) {
+	if ids, _ := rec.take(); !slices.Equal(ids, []datatype.EventID{tsdef.EventMissingTrustedTimeSource}) {
 		t.Errorf("events %v", ids)
 	}
 }
@@ -306,7 +307,7 @@ func TestTimeSyncPersistsAcrossRestart(t *testing.T) {
 	cfg := core.TimeSynchronizationConfig{Features: tzAll, Store: st, NTPServerAvailable: true}
 	srv, _, _ := tsServer(t, cfg)
 	ctx := im.WithFabricFilter(context.Background(), false, 1)
-	for cmd, fields := range map[uint32]any{
+	for cmd, fields := range map[datatype.CommandID]any{
 		tsdef.CmdSetTrustedTimeSource: tsdef.SetTrustedTimeSourceRequest{TrustedTimeSource: spec.ValueOf(tsdef.FabricScopedTrustedTimeSourceStruct{NodeId: 9, Endpoint: 1})},
 		tsdef.CmdSetDefaultNtp:        tsdef.SetDefaultNtpRequest{DefaultNtp: spec.ValueOf("fd00::7")},
 	} {

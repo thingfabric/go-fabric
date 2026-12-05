@@ -15,6 +15,7 @@ import (
 
 	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/clock/clocktest"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/secure/sessionparams"
 	"thingfabric.dev/go-fabric/transport/message"
@@ -114,7 +115,7 @@ func newScriptedWith(t *testing.T, reported *sessionparams.Parameters) *scripted
 
 // newScriptedOn is newScriptedWith on a session of fabricIndex — 0 for a
 // session that is not CASE, as a PASE session with a commissionee is.
-func newScriptedOn(t *testing.T, reported *sessionparams.Parameters, fabricIndex uint8) *scripted {
+func newScriptedOn(t *testing.T, reported *sessionparams.Parameters, fabricIndex datatype.FabricIndex) *scripted {
 	t.Helper()
 	conn := &fakeConn{ch: make(chan []byte, 1024)}
 	clock := newFakeClock()

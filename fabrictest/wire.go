@@ -12,6 +12,7 @@ import (
 	"thingfabric.dev/go-fabric/client/peer"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/controller/client"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -104,7 +105,7 @@ func ReadWith(ctx context.Context, p *Pair, req ReadRequest) (*Report, error) {
 // so a cluster the endpoint does not serve answers nothing (a wildcard's
 // expansion leaves out the paths that do not exist): the values are empty and StateFrom reports every attribute
 // absent. A status the device does send is an *StatusError with its path.
-func ReadCluster(ctx context.Context, p *Pair, endpoint uint16, cluster uint32) (spec.AttributeValues, error) {
+func ReadCluster(ctx context.Context, p *Pair, endpoint datatype.EndpointNumber, cluster datatype.ClusterID) (spec.AttributeValues, error) {
 	path := client.ClusterAt(endpoint, cluster)
 	r, err := ReadWith(ctx, p, ReadRequest{Attributes: []AttributePath{path}})
 	if err != nil {

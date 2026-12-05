@@ -12,6 +12,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/cluster/specserver"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -45,7 +46,7 @@ func TestEveryHandReadRequestIsJudgedInItsGeneratedForm(t *testing.T) {
 	t.Parallel()
 	var got []string
 	for _, cluster := range []uint32{0x0030, 0x003E, 0x003C, 0x0004, 0x003F, 0x0065, 0x0062} {
-		def, _ := handReader(im.ConcreteCommandPath{Cluster: cluster})
+		def, _ := handReader(im.ConcreteCommandPath{Cluster: datatype.ClusterID(cluster)})
 		if def == nil {
 			t.Fatalf("cluster 0x%04X has no hand reader", cluster)
 		}
@@ -65,7 +66,7 @@ func TestEveryHandReadRequestIsJudgedInItsGeneratedForm(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			path := im.ConcreteCommandPath{Endpoint: 1, HasEndpoint: true, Cluster: cluster, Command: cmd.ID}
+			path := im.ConcreteCommandPath{Endpoint: 1, HasEndpoint: true, Cluster: datatype.ClusterID(cluster), Command: cmd.ID}
 			fields, err := commandFieldsReader(path, dec, el)
 			name := def.Name + "." + cmd.Name
 			if err != nil {

@@ -19,6 +19,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec/descriptor"
 	"thingfabric.dev/go-fabric/cluster/spec/levelcontrol"
 	"thingfabric.dev/go-fabric/cluster/spec/timesynchronization"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -29,21 +30,21 @@ func peerImage(t *testing.T, st Store) (*Node, *recorder, *logRecorder) {
 	t.Helper()
 	n, rec, logs := testNode(t, st)
 	b := &report{}
-	b.endpoint(0, []uint64{dtRootNode}, []uint32{descriptor.ClusterID, clBasicInfo}, 1)
+	b.endpoint(0, []uint64{dtRootNode}, []uint32{uint32(descriptor.ClusterID), clBasicInfo}, 1)
 	b.endpoint(1, []uint64{dtOnOffLight}, ep1ServerList)
 	n.apply(wildcard, &b.r, true)
 	rec.take()
 	return n, rec, logs
 }
 
-var ep1ServerList = []uint32{3, 4, 6, 0x62, descriptor.ClusterID}
+var ep1ServerList = []uint32{3, 4, 6, 0x62, uint32(descriptor.ClusterID)}
 
 // filteredOn is ClientNodeTest.ts filteredClusters: the clusters of
 // endpoint ep a wildcard read's injected filters name.
-func filteredOn(n *Node, ep uint16, refreshChangesOmitted bool) []uint32 {
+func filteredOn(n *Node, ep datatype.EndpointNumber, refreshChangesOmitted bool) []datatype.ClusterID {
 	n.mu.RLock()
 	defer n.mu.RUnlock()
-	var out []uint32
+	var out []datatype.ClusterID
 	for _, f := range n.s.injectVersionFilters(wildcard, refreshChangesOmitted) {
 		if f.Endpoint == ep {
 			out = append(out, f.Cluster)
@@ -59,7 +60,7 @@ func TestClientNodeChangesOmittedVersionFiltersParity(t *testing.T) {
 		n, _, _ := testNode(t, &MemoryStore{})
 		const timeSync = timesynchronization.ClusterID
 		b := &report{}
-		b.cluster(0, descriptor.ClusterID, 0, map[uint32]spec.Node{
+		b.cluster(0, descriptor.ClusterID, 0, map[datatype.AttributeID]spec.Node{
 			descriptor.AttrDeviceTypeList: deviceTypes(dtRootNode),
 			descriptor.AttrServerList:     listNode(uint64(descriptor.ClusterID), uint64(timeSync)),
 			descriptor.AttrClientList:     listNode(),
@@ -88,8 +89,8 @@ func TestClientNodeChangesOmittedVersionFiltersParity(t *testing.T) {
 // the three transition times.
 func levelControlList(without ...uint32) []uint64 {
 	ids := []uint32{
-		0x0000, levelcontrol.AttrOnOffTransitionTime, levelcontrol.AttrOnLevel, levelcontrol.AttrOnTransitionTime, levelcontrol.AttrOffTransitionTime,
-		spec.AttrGeneratedCommandList, spec.AttrAcceptedCommandList, spec.AttrAttributeList, spec.AttrFeatureMap, spec.AttrClusterRevision,
+		0x0000, uint32(levelcontrol.AttrOnOffTransitionTime), uint32(levelcontrol.AttrOnLevel), uint32(levelcontrol.AttrOnTransitionTime), uint32(levelcontrol.AttrOffTransitionTime),
+		uint32(spec.AttrGeneratedCommandList), uint32(spec.AttrAcceptedCommandList), uint32(spec.AttrAttributeList), uint32(spec.AttrFeatureMap), uint32(spec.AttrClusterRevision),
 	}
 	var out []uint64
 	for _, id := range ids {
@@ -110,14 +111,14 @@ func levelControlImage(t *testing.T, st Store, withOnOffTransition bool) (*Node,
 	t.Helper()
 	n, rec, _ := testNode(t, st)
 	b := &report{}
-	b.endpoint(0, []uint64{dtRootNode}, []uint32{descriptor.ClusterID, clBasicInfo}, 1)
-	b.endpoint(1, []uint64{dtOnOffLight}, []uint32{descriptor.ClusterID, 6})
+	b.endpoint(0, []uint64{dtRootNode}, []uint32{uint32(descriptor.ClusterID), clBasicInfo}, 1)
+	b.endpoint(1, []uint64{dtOnOffLight}, []uint32{uint32(descriptor.ClusterID), 6})
 	n.apply(wildcard, &b.r, true)
 	b = &report{}
 	b.attr(1, descriptor.ClusterID, descriptor.AttrServerList, listNode(uint64(descriptor.ClusterID), 6, uint64(levelcontrol.ClusterID)), 2)
 	list := levelControlList()
 	if !withOnOffTransition {
-		list = levelControlList(levelcontrol.AttrOnOffTransitionTime)
+		list = levelControlList(uint32(levelcontrol.AttrOnOffTransitionTime))
 	}
 	lc := levelcontrol.ClusterID
 	b.attr(1, lc, spec.AttrClusterRevision, uintNode(6), 1)
@@ -138,7 +139,7 @@ func levelControlImage(t *testing.T, st Store, withOnOffTransition bool) (*Node,
 }
 
 // levelValue is the image's value of a LevelControl attribute of the light.
-func levelValue(n *Node, attr uint32) (uint64, bool) {
+func levelValue(n *Node, attr datatype.AttributeID) (uint64, bool) {
 	c := n.Endpoint(1).Cluster(levelcontrol.ClusterID)
 	if c == nil {
 		return 0, false
@@ -150,7 +151,7 @@ func levelValue(n *Node, attr uint32) (uint64, bool) {
 // reportLevelControl is ClientNodeTest.ts:3783-3808 reportLevelControl: one
 // report of the light's LevelControl AttributeList and values, version
 // 0x1234.
-func reportLevelControl(n *Node, list []uint64, values map[uint32]uint64) {
+func reportLevelControl(n *Node, list []uint64, values map[datatype.AttributeID]uint64) {
 	b := &report{}
 	b.attr(1, levelcontrol.ClusterID, spec.AttrAttributeList, listNode(list...), 0x1234)
 	for id, v := range values {
@@ -203,8 +204,8 @@ func TestClientNodeDropsOptionalAttributeParity(t *testing.T) {
 	t.Run("but keeps a value the peer reports alongside a list that omits it", func(t *testing.T) {
 		t.Parallel()
 		n, _ := levelControlImage(t, &MemoryStore{}, true)
-		reportLevelControl(n, levelControlList(levelcontrol.AttrOnOffTransitionTime, levelcontrol.AttrOnTransitionTime),
-			map[uint32]uint64{levelcontrol.AttrOnOffTransitionTime: 7})
+		reportLevelControl(n, levelControlList(uint32(levelcontrol.AttrOnOffTransitionTime), uint32(levelcontrol.AttrOnTransitionTime)),
+			map[datatype.AttributeID]uint64{levelcontrol.AttrOnOffTransitionTime: 7})
 		if v, ok := levelValue(n, levelcontrol.AttrOnOffTransitionTime); !ok || v != 7 {
 			t.Fatalf("OnOffTransitionTime %d %v, want 7", v, ok)
 		}
@@ -230,7 +231,7 @@ func TestClientNodeDropsOptionalAttributeParity(t *testing.T) {
 	t.Run("but keeps a global attribute a non-compliant list omits", func(t *testing.T) {
 		t.Parallel()
 		n, _ := levelControlImage(t, &MemoryStore{}, true)
-		reportLevelControl(n, levelControlList(spec.AttrFeatureMap), nil)
+		reportLevelControl(n, levelControlList(uint32(spec.AttrFeatureMap)), nil)
 		if f := n.Endpoint(1).Cluster(levelcontrol.ClusterID).Features(); !slices.Contains(f, "LT") {
 			t.Fatalf("features %v, want Lighting", f)
 		}
@@ -249,14 +250,14 @@ func neoReports(b *report, version uint32, revision uint64, extraAttr bool, acce
 	if extraAttr {
 		list = slices.Insert(list, 1, 2)
 	}
-	b.attr(1, neo, spec.AttrClusterRevision, uintNode(revision), version)
-	b.attr(1, neo, spec.AttrFeatureMap, uintNode(0), version)
-	b.attr(1, neo, spec.AttrAttributeList, listNode(list...), version)
-	b.attr(1, neo, spec.AttrAcceptedCommandList, listNode(accepted...), version)
-	b.attr(1, neo, spec.AttrGeneratedCommandList, listNode(), version)
-	b.attr(1, neo, 0, spec.Node{El: uint16El(1234)}, version)
+	b.attr(1, datatype.ClusterID(neo), spec.AttrClusterRevision, uintNode(revision), version)
+	b.attr(1, datatype.ClusterID(neo), spec.AttrFeatureMap, uintNode(0), version)
+	b.attr(1, datatype.ClusterID(neo), spec.AttrAttributeList, listNode(list...), version)
+	b.attr(1, datatype.ClusterID(neo), spec.AttrAcceptedCommandList, listNode(accepted...), version)
+	b.attr(1, datatype.ClusterID(neo), spec.AttrGeneratedCommandList, listNode(), version)
+	b.attr(1, datatype.ClusterID(neo), 0, spec.Node{El: uint16El(1234)}, version)
 	if extraAttr {
-		b.attr(1, neo, 2, spec.Node{El: uint16El(5678)}, version)
+		b.attr(1, datatype.ClusterID(neo), 2, spec.Node{El: uint16El(5678)}, version)
 	}
 	return b
 }
@@ -275,7 +276,7 @@ func serverList(b *report, version uint32, withNeo bool) *report {
 	return b
 }
 
-func neoCluster(n *Node) *Cluster { return n.Endpoint(1).Cluster(neo) }
+func neoCluster(n *Node) *Cluster { return n.Endpoint(1).Cluster(datatype.ClusterID(neo)) }
 
 func TestClientNodeSchrodingersClusterParity(t *testing.T) {
 	t.Parallel()
@@ -298,14 +299,14 @@ func TestClientNodeSchrodingersClusterParity(t *testing.T) {
 		st := &MemoryStore{}
 		n, _, _ := peerImage(t, st)
 		n.apply(wildcard, &serverList(neoReports(&report{}, 10, 1, false), 10, false).r, true)
-		if _, _, ok := stored(t, st, 1, neo); neoCluster(n) == nil || !ok {
+		if _, _, ok := stored(t, st, 1, datatype.ClusterID(neo)); neoCluster(n) == nil || !ok {
 			t.Fatalf("NEO active %v, stored %v", neoCluster(n) != nil, ok)
 		}
 		n.apply(wildcard, &serverList(&report{}, 11, false).r, true)
 		if neoCluster(n) != nil {
 			t.Fatal("NEO kept though the descriptor alone dropped it")
 		}
-		if _, _, ok := stored(t, st, 1, neo); ok {
+		if _, _, ok := stored(t, st, 1, datatype.ClusterID(neo)); ok {
 			t.Fatal("NEO's storage survived its removal")
 		}
 	})

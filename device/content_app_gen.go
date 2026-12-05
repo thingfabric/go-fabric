@@ -14,13 +14,14 @@ import (
 	keypadinputdef "thingfabric.dev/go-fabric/cluster/spec/keypadinput"
 	mediaplaybackdef "thingfabric.dev/go-fabric/cluster/spec/mediaplayback"
 	targetnavigatordef "thingfabric.dev/go-fabric/cluster/spec/targetnavigator"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
 
 // ContentApp device type identity: 0x0024, revision 2.
 const (
-	ContentAppID       schema.DeviceTypeID = 0x0024
-	ContentAppRevision uint16              = 2
+	ContentAppID       datatype.DeviceTypeID = 0x0024
+	ContentAppRevision uint16                = 2
 )
 
 // ContentAppType returns the ContentApp device type, matter.js's packages/node/src/devices/content-app.ts;

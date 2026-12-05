@@ -20,6 +20,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/clock"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/inflight"
 	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/secure/sessionparams"
@@ -155,7 +156,7 @@ type Manager struct {
 	handlers  map[uint16]ProtocolHandler
 	checkIn   CheckInReceiver
 	sessions  map[uint16]*Session
-	unsecured map[uint64]*Session
+	unsecured map[datatype.NodeID]*Session
 	// registrations counts the secure sessions registered so far: the
 	// next one's registration position ([Session].position). Written
 	// under mu with the session table, read without it by an exchange
@@ -215,7 +216,7 @@ func NewManager(conn Conn, cfg Config) (*Manager, error) {
 		sessions:        make(map[uint16]*Session),
 		// unsecured is keyed by our ephemeral initiator node id
 		// (SessionManager.ts:446-454).
-		unsecured:    make(map[uint64]*Session),
+		unsecured:    make(map[datatype.NodeID]*Session),
 		exchanges:    make(map[exchangeKey]*Exchange),
 		handlers:     make(map[uint16]ProtocolHandler),
 		channels:     make(map[*net.UDPAddr]Channel),
@@ -385,14 +386,14 @@ func (m *Manager) NewUnsecuredSession(addr *net.UDPAddr, peer *sessionparams.Par
 }
 
 // randomOperationalNodeID draws a node id in the operational range.
-func randomOperationalNodeID() (uint64, error) {
+func randomOperationalNodeID() (datatype.NodeID, error) {
 	var b [8]byte
 	for {
 		if _, err := rand.Read(b[:]); err != nil {
 			return 0, fmt.Errorf("exchange: random node id: %w", err)
 		}
 		if id := binary.LittleEndian.Uint64(b[:]); id >= operationalNodeMin && id <= operationalNodeMax {
-			return id, nil
+			return datatype.NodeID(id), nil
 		}
 	}
 }
@@ -470,7 +471,7 @@ type SecureSessionConfig struct {
 	// FabricIndex is our fabric index of a CASE session, 0 for PASE: with
 	// the channel's peer node id it is the session's peer address
 	// (NodeSession.ts:408-413), the key of [Manager.HandlePeerLoss].
-	FabricIndex uint8
+	FabricIndex datatype.FabricIndex
 	// Responder marks a CASE session the peer established with us (we
 	// were the responder). Such sessions are capped per peer: registering
 	// one beyond [maxSessionsPerPeer] closes the peer's least recently used
@@ -602,7 +603,7 @@ func (m *Manager) evict(victims []*Session) {
 	for _, v := range victims {
 		m.log.Info("matter.controller.session_evicted",
 			slog.Int("session_id", int(v.id)), slog.Int("fabric_index", int(v.fabricIndex)),
-			slog.Uint64("node_id", v.secure.PeerNodeID()), slog.Int("max", maxSessionsPerPeer))
+			slog.Uint64("node_id", uint64(v.secure.PeerNodeID())), slog.Int("max", maxSessionsPerPeer))
 		// Closed without a CloseSession: the graceful path would wait on a
 		// peer the eviction typically cannot reach (SessionManager.ts:806-808
 		// at db91886c).
@@ -990,13 +991,13 @@ func (m *Manager) openSession(hdr *message.Header, body *[]byte, src *net.UDPAdd
 		// A response names our ephemeral node id as destination; a
 		// request names the peer's as source (ExchangeManager.ts:305-311
 		// at db91886c).
-		var initiator uint64
+		var initiator datatype.NodeID
 		hasDest := hdr.DestSize == message.DestNodeID
 		switch {
 		case hasDest:
-			initiator = hdr.DestNodeID
+			initiator = datatype.NodeID(hdr.DestNodeID)
 		case hdr.HasSourceNodeID:
-			initiator = hdr.SourceNodeID
+			initiator = datatype.NodeID(hdr.SourceNodeID)
 		}
 		m.mu.Lock()
 		s = m.unsecured[initiator]
@@ -1051,7 +1052,7 @@ func (m *Manager) newInboundSession(hdr *message.Header, src *net.UDPAddr) *Sess
 		m:         m,
 		addr:      src,
 		channel:   m.channelOf(src),
-		nodeID:    hdr.SourceNodeID,
+		nodeID:    datatype.NodeID(hdr.SourceNodeID),
 		inbound:   true,
 		window:    mrp.NewWindow(),
 		params:    PeerParameters(nil),
@@ -1079,7 +1080,7 @@ func (m *Manager) newInboundSession(hdr *message.Header, src *net.UDPAddr) *Sess
 	s.lifetime = m.clock.AfterFunc(inboundUnsecuredLifetime, s.Close)
 	m.mu.Unlock()
 	if evicted != nil {
-		m.log.Warn("matter.controller.unsecured_session_evicted", slog.Uint64("node_id", evicted.nodeID),
+		m.log.Warn("matter.controller.unsecured_session_evicted", slog.Uint64("node_id", uint64(evicted.nodeID)),
 			slog.String("reason", "too many sessions opened by unauthenticated peers"))
 		evicted.Close()
 	}
@@ -1169,7 +1170,7 @@ func (m *Manager) holdAckWait(x *Exchange, p *pending) (release func()) {
 	}
 	m.mu.Unlock()
 	for _, e := range evicted {
-		m.log.Warn("matter.controller.unsecured_ack_wait_evicted", slog.Uint64("node_id", e.x.session.nodeID), slog.Int("exchange_id", int(e.x.id)),
+		m.log.Warn("matter.controller.unsecured_ack_wait_evicted", slog.Uint64("node_id", uint64(e.x.session.nodeID)), slog.Int("exchange_id", int(e.x.id)),
 			slog.String("reason", "too many messages to unauthenticated peers wait for an acknowledgement"))
 		e.x.dropPending(e.p)
 	}
@@ -1364,7 +1365,7 @@ func (m *Manager) dispatch(s *Session, msg *Message, h ProtocolHandler) (release
 	if x == nil {
 		// The running handshake continues; this Sigma1 is answered Busy
 		// with a minimum wait time ([Manager.answerBusy]).
-		m.log.Warn("matter.controller.unsecured_handshake_refused", slog.Uint64("node_id", s.nodeID), slog.Int("exchange_id", int(msg.ExchangeID)),
+		m.log.Warn("matter.controller.unsecured_handshake_refused", slog.Uint64("node_id", uint64(s.nodeID)), slog.Int("exchange_id", int(msg.ExchangeID)),
 			slog.String("reason", "the session of an unauthenticated peer holds a handshake already"))
 		return m.answerBusy(s, msg, running)
 	}
@@ -1517,9 +1518,9 @@ func (m *Manager) seal(s *Session, proto message.ProtocolHeader, payload []byte,
 		case s.inbound:
 			// Our messages on a session the peer opened name the peer's
 			// ephemeral node id as destination (ExchangeManager.ts:244-247).
-			hdr.DestSize, hdr.DestNodeID = message.DestNodeID, s.nodeID
+			hdr.DestSize, hdr.DestNodeID = message.DestNodeID, uint64(s.nodeID)
 		case s.nodeID != 0:
-			hdr.HasSourceNodeID, hdr.SourceNodeID = true, s.nodeID
+			hdr.HasSourceNodeID, hdr.SourceNodeID = true, uint64(s.nodeID)
 		}
 		return append(hdr.Marshal(), plain...), hdr.MessageCounter, nil
 	}
@@ -1597,8 +1598,8 @@ func (m *Manager) exchangePeerLost(x *Exchange, cause error) {
 // (packages/protocol/src/peer/PeerAddress.ts); handshake.PeerAddress and
 // the peer package use this type.
 type PeerAddress struct {
-	FabricIndex uint8
-	NodeID      uint64
+	FabricIndex datatype.FabricIndex
+	NodeID      datatype.NodeID
 }
 
 // SessionsFor returns the open secure sessions with peer, in the order

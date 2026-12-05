@@ -8,12 +8,13 @@ import (
 
 	tmdef "thingfabric.dev/go-fabric/cluster/spec/temperaturemeasurement"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 )
 
 // clusterIDs are the cluster ids of servers, in order.
-func clusterIDs(servers []contract.ClusterServer) []uint32 {
-	out := make([]uint32, 0, len(servers))
+func clusterIDs(servers []contract.ClusterServer) []datatype.ClusterID {
+	out := make([]datatype.ClusterID, 0, len(servers))
 	for _, srv := range servers {
 		out = append(out, srv.MatterClusterID())
 	}

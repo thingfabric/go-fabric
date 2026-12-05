@@ -38,6 +38,7 @@ import (
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	swdef "thingfabric.dev/go-fabric/cluster/spec/switchcluster"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -55,7 +56,7 @@ type recorder struct {
 	events []string
 }
 
-func (r *recorder) MatterEmitEvent(_ uint16, _, _ uint32, data any, _ contract.EventPriority) {
+func (r *recorder) MatterEmitEvent(_ datatype.EndpointNumber, _ datatype.ClusterID, _ datatype.EventID, data any, _ contract.EventPriority) {
 	if !r.on {
 		return
 	}

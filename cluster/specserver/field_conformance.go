@@ -13,6 +13,7 @@ import (
 	"strings"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/datatype"
 
 	"thingfabric.dev/go-fabric/im"
 )
@@ -920,7 +921,7 @@ func (i *Elements) checkFields(where string, s *spec.Struct, rv reflect.Value, s
 // (createStructValidator) over conformance.ts:19-55
 // (createConformanceValidator) and conformance-compiler.ts:87-220
 // (astToFunction), :763-868 (addEnumMemberValidation) at db021da0.
-func (i *Elements) CheckConformance(attrID uint32, value any, peers Siblings) error {
+func (i *Elements) CheckConformance(attrID datatype.AttributeID, value any, peers Siblings) error {
 	a := i.def.Attribute(attrID)
 	if a == nil || value == nil {
 		return nil
@@ -954,7 +955,7 @@ func (i *Elements) CheckConformance(attrID uint32, value any, peers Siblings) er
 // at b25ed960, completeResponse; F-b25ed960-30). A payload in neither the
 // definition's generated form nor a declared one ([payloadValue]) is not
 // judged.
-func (i *Elements) checkResponse(cmdID uint32, request, response any, peers Siblings, write im.CommandFieldsWriter) error {
+func (i *Elements) checkResponse(cmdID datatype.CommandID, request, response any, peers Siblings, write im.CommandFieldsWriter) error {
 	req := i.def.Command(cmdID, spec.Request)
 	if req == nil {
 		return nil

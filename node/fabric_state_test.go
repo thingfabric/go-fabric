@@ -16,6 +16,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/cluster/onoff"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/node"
@@ -27,8 +28,8 @@ import (
 type scopedOnOff struct {
 	*onoff.Server
 	mu      sync.Mutex
-	held    []uint8
-	dropped []uint8
+	held    []datatype.FabricIndex
+	dropped []datatype.FabricIndex
 	// refuseDrops refuses that many drops, keeping the state, as a server
 	// whose store refused the removal does.
 	refuseDrops int
@@ -36,7 +37,7 @@ type scopedOnOff struct {
 
 var _ contract.FabricScopedState = (*scopedOnOff)(nil)
 
-func (s *scopedOnOff) MatterDropFabric(_ context.Context, fabricIndex uint8) error {
+func (s *scopedOnOff) MatterDropFabric(_ context.Context, fabricIndex datatype.FabricIndex) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.refuseDrops > 0 {
@@ -44,17 +45,17 @@ func (s *scopedOnOff) MatterDropFabric(_ context.Context, fabricIndex uint8) err
 		return errors.New("test: drop refused")
 	}
 	s.dropped = append(s.dropped, fabricIndex)
-	s.held = slices.DeleteFunc(s.held, func(f uint8) bool { return f == fabricIndex })
+	s.held = slices.DeleteFunc(s.held, func(f datatype.FabricIndex) bool { return f == fabricIndex })
 	return nil
 }
 
-func (s *scopedOnOff) MatterHeldFabrics() []uint8 {
+func (s *scopedOnOff) MatterHeldFabrics() []datatype.FabricIndex {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return slices.Clone(s.held)
 }
 
-func (s *scopedOnOff) drops() []uint8 {
+func (s *scopedOnOff) drops() []datatype.FabricIndex {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return slices.Clone(s.dropped)
@@ -67,7 +68,7 @@ type scopedPlug struct {
 	srv *scopedOnOff
 }
 
-func newScopedPlug(t *testing.T, key string, held ...uint8) *scopedPlug {
+func newScopedPlug(t *testing.T, key string, held ...datatype.FabricIndex) *scopedPlug {
 	t.Helper()
 	srv, err := onoff.New(onoff.Config{Features: onoff.FeatureLT})
 	if err != nil {
@@ -83,7 +84,7 @@ func (p *scopedPlug) Spec() endpoint.Spec {
 	}
 }
 
-func (p *scopedPlug) MatterDeviceType() uint16 { return onoff.DeviceTypeOnOffPlugInUnit }
+func (p *scopedPlug) MatterDeviceType() datatype.DeviceTypeID { return onoff.DeviceTypeOnOffPlugInUnit }
 
 func (p *scopedPlug) MatterClusterServers() []contract.ClusterServer {
 	return []contract.ClusterServer{p.srv}
@@ -176,10 +177,10 @@ func TestStartReconcilesFabricStateAgainstTheTable(t *testing.T) {
 	if err := n.Start(ctx); err != nil {
 		t.Fatalf("Start: %v", err)
 	}
-	if got := atStart.srv.drops(); !slices.Equal(got, []uint8{stale}) {
+	if got := atStart.srv.drops(); !slices.Equal(got, []datatype.FabricIndex{stale}) {
 		t.Errorf("drops at start %v, want [%d]", got, stale)
 	}
-	if held := atStart.srv.MatterHeldFabrics(); !slices.Equal(held, []uint8{fi}) {
+	if held := atStart.srv.MatterHeldFabrics(); !slices.Equal(held, []datatype.FabricIndex{fi}) {
 		t.Errorf("held after start %v, want [%d]", held, fi)
 	}
 
@@ -187,7 +188,7 @@ func TestStartReconcilesFabricStateAgainstTheTable(t *testing.T) {
 	if err := n.Aggregator().Add(ctx, joining); err != nil {
 		t.Fatal(err)
 	}
-	if got := joining.srv.drops(); !slices.Equal(got, []uint8{stale}) {
+	if got := joining.srv.drops(); !slices.Equal(got, []datatype.FabricIndex{stale}) {
 		t.Errorf("drops when the endpoint joined %v, want [%d]", got, stale)
 	}
 }
@@ -211,7 +212,7 @@ func TestStartDropsAnExtensionWhoseFabricIsGone(t *testing.T) {
 	}
 
 	n := newNode(t, minimalConfig(openDB(t, path)))
-	if held := n.Root().AccessControl.MatterHeldFabrics(); !slices.Equal(held, []uint8{7}) {
+	if held := n.Root().AccessControl.MatterHeldFabrics(); !slices.Equal(held, []datatype.FabricIndex{7}) {
 		t.Fatalf("restored Extension fabrics %v, want [7]", held)
 	}
 	if err := n.Start(ctx); err != nil {
@@ -237,20 +238,20 @@ func TestRemoveFabricReachesTheAggregatorsServers(t *testing.T) {
 		t.Fatal(err)
 	}
 	const stale = 200
-	agg := &scopedOnOff{Server: srv, held: []uint8{stale}}
+	agg := &scopedOnOff{Server: srv, held: []datatype.FabricIndex{stale}}
 	cfg := minimalConfig(openDB(t, filepath.Join(t.TempDir(), "node.db")))
 	cfg.AggregatorServers = []contract.ClusterServer{agg}
 	n, c, _ := commissioned(t, cfg)
 	fi := c.FabricIndex()
 	// The start's reconcile, then the commissioned fabric's add, which
 	// clears its index before announcing it (R2-P5-port-13).
-	if got := agg.drops(); !slices.Equal(got, []uint8{stale, fi}) {
+	if got := agg.drops(); !slices.Equal(got, []datatype.FabricIndex{stale, fi}) {
 		t.Fatalf("drops at start and add %v, want [%d %d]", got, stale, fi)
 	}
 	if err := n.RemoveFabric(ctx, fi); err != nil {
 		t.Fatalf("RemoveFabric: %v", err)
 	}
-	if got := agg.drops(); !slices.Equal(got, []uint8{stale, fi, fi}) {
+	if got := agg.drops(); !slices.Equal(got, []datatype.FabricIndex{stale, fi, fi}) {
 		t.Errorf("drops after RemoveFabric(%d) %v, want [%d %d %d]", fi, got, stale, fi, fi)
 	}
 }
@@ -280,13 +281,13 @@ func TestReusedFabricIndexStartsWithoutTheRemovedFabricsState(t *testing.T) {
 	}
 	fi := c.FabricIndex()
 	p.srv.mu.Lock()
-	p.srv.held = []uint8{fi}
+	p.srv.held = []datatype.FabricIndex{fi}
 	p.srv.refuseDrops = 1
 	p.srv.mu.Unlock()
 	if err := n.RemoveFabric(ctx, fi); err != nil {
 		t.Fatalf("RemoveFabric: %v", err)
 	}
-	if held := p.srv.MatterHeldFabrics(); !slices.Equal(held, []uint8{fi}) {
+	if held := p.srv.MatterHeldFabrics(); !slices.Equal(held, []datatype.FabricIndex{fi}) {
 		t.Fatalf("held after the refused drop %v, want [%d]", held, fi)
 	}
 	// The counter hands out the removed fabric's index again.
@@ -295,7 +296,7 @@ func TestReusedFabricIndexStartsWithoutTheRemovedFabricsState(t *testing.T) {
 	}
 	var (
 		mu      sync.Mutex
-		atAdded [][]uint8
+		atAdded [][]datatype.FabricIndex
 	)
 	n.Observe(node.Observers{OnFabricAdded: func(info node.FabricInfo) {
 		mu.Lock()

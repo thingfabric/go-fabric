@@ -12,6 +12,7 @@ import (
 	ccdef "thingfabric.dev/go-fabric/cluster/spec/colorcontrol"
 	"thingfabric.dev/go-fabric/cluster/transition"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/changetx"
 )
 
@@ -27,7 +28,7 @@ const (
 )
 
 // propAttribute maps a property to its attribute.
-var propAttribute = map[string]uint32{
+var propAttribute = map[string]datatype.AttributeID{
 	propHue:              ccdef.AttrCurrentHue,
 	propEnhancedHue:      ccdef.AttrEnhancedCurrentHue,
 	propSaturation:       ccdef.AttrCurrentSaturation,
@@ -39,7 +40,7 @@ var propAttribute = map[string]uint32{
 // quietAttributes are the attributes with the "Q" quality the server
 // changes (color-control.element.ts): reported at most once a second
 // while they change, the end of a transition flushing the last value.
-var quietAttributes = []uint32{
+var quietAttributes = []datatype.AttributeID{
 	ccdef.AttrCurrentHue, ccdef.AttrCurrentSaturation, ccdef.AttrCurrentX, ccdef.AttrCurrentY,
 	ccdef.AttrColorTemperatureMireds, ccdef.AttrEnhancedCurrentHue,
 }
@@ -218,8 +219,8 @@ func (s *ColorControlServer) write(ctx context.Context, ct ColorTemperatureWrite
 // throttles after it.
 func (s *ColorControlServer) report(tx *changetx.Tx, origin contract.Origin, prev, next colorState) {
 	s.cause.Store(uint32(origin))
-	var all, quiet, plain []uint32
-	add := func(id uint32, changed, isQuiet bool) {
+	var all, quiet, plain []datatype.AttributeID
+	add := func(id datatype.AttributeID, changed, isQuiet bool) {
 		if !changed || !s.inst.Serves(id) {
 			return
 		}
@@ -276,7 +277,7 @@ func (s *ColorControlServer) OnAttributeReport(cb func(change contract.Change)) 
 // [contract.SelfReportedAttributeLister]: every attribute the server
 // changes is reported by the server — the "Q" ones, RemainingTime, the
 // colour modes where the server has more than one, and the colour loop's.
-func (s *ColorControlServer) MatterSelfReportedAttributes() []uint32 {
+func (s *ColorControlServer) MatterSelfReportedAttributes() []datatype.AttributeID {
 	ids := append(slices.Clone(quietAttributes), ccdef.AttrRemainingTime)
 	modes := 0
 	for _, m := range []ColorMode{ColorModeHueSaturation, ColorModeXY, ColorModeColorTemperature, ColorModeEnhancedHueSaturation} {
@@ -289,7 +290,7 @@ func (s *ColorControlServer) MatterSelfReportedAttributes() []uint32 {
 	}
 	ids = append(ids, ccdef.AttrColorLoopActive, ccdef.AttrColorLoopDirection, ccdef.AttrColorLoopTime,
 		ccdef.AttrColorLoopStartEnhancedHue, ccdef.AttrColorLoopStoredEnhancedHue)
-	out := []uint32{}
+	out := []datatype.AttributeID{}
 	for _, id := range ids {
 		if s.inst.Serves(id) {
 			out = append(out, id)

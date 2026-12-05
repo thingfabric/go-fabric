@@ -11,6 +11,7 @@ import (
 	def "thingfabric.dev/go-fabric/cluster/spec/booleanstateconfiguration"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/specseam"
 )
 
@@ -41,9 +42,9 @@ var (
 // A change of the alarm state emits AlarmsStateChanged. SupportedSensitivityLevels,
 // DefaultSensitivityLevel and AlarmsSupported are the configuration's: a
 // different value is refused ([specserver.ErrNotHeld]).
-func (s *Server) SetAttributes(values map[uint32]any) error {
+func (s *Server) SetAttributes(values map[datatype.AttributeID]any) error {
 	ids := slices.Sorted(maps.Keys(values))
-	checked := make(map[uint32]any, len(ids))
+	checked := make(map[datatype.AttributeID]any, len(ids))
 	for _, id := range ids {
 		v, err := s.CheckSet(id, values[id], nil)
 		if err != nil {
@@ -94,7 +95,7 @@ func (s *Server) SetAttributes(values map[uint32]any) error {
 	s.current, s.enabled, s.active, s.suppressed = level, enabled, active, suppressed
 	s.mu.Unlock()
 	// Only what the call named, and the alarms an AlarmsEnabled moves.
-	stored := map[uint32]any{
+	stored := map[datatype.AttributeID]any{
 		def.AttrCurrentSensitivityLevel: level,
 		def.AttrAlarmsEnabled:           enabled,
 		def.AttrAlarmsActive:            active,
@@ -125,7 +126,7 @@ func (s *Server) SetAttributes(values map[uint32]any) error {
 // checkAlarms applies the AlarmsEnabled rule to the alarm values of a
 // SetAttributes and checks the three against each other; the caller holds
 // s.mu.
-func (s *Server) checkAlarms(checked map[uint32]any, enabled, active, suppressed *AlarmMode) error {
+func (s *Server) checkAlarms(checked map[datatype.AttributeID]any, enabled, active, suppressed *AlarmMode) error {
 	if _, set := checked[def.AttrAlarmsEnabled]; set {
 		if *enabled&^s.alarmsSup != 0 {
 			return fmt.Errorf("%w: AlarmsEnabled 0x%02X outside AlarmsSupported 0x%02X", ErrInvalidConfig, *enabled, s.alarmsSup)

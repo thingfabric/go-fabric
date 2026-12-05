@@ -16,6 +16,7 @@ import (
 	closuredef "thingfabric.dev/go-fabric/cluster/spec/closurecontrol"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	clusterwire "thingfabric.dev/go-fabric/cluster/wire"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -87,7 +88,7 @@ func newFeatured(t *testing.T, fm uint32, m *fullMover) *closure.ControlServer {
 	return ready(s)
 }
 
-func invokeStatus(t *testing.T, s *closure.ControlServer, cmd uint32, fields any) im.StatusCode {
+func invokeStatus(t *testing.T, s *closure.ControlServer, cmd datatype.CommandID, fields any) im.StatusCode {
 	t.Helper()
 	_, err := s.MatterInvoke(context.Background(), cmd, fields)
 	if err == nil {
@@ -136,11 +137,11 @@ func TestClosureControlCapabilityRefusalNamesTheInterface(t *testing.T) {
 func TestClosureControlFeatureLists(t *testing.T) {
 	t.Parallel()
 	cl := newFeatured(t, fPS|fCL, &fullMover{})
-	if got := cl.MatterAcceptedCommands(); !slices.Equal(got, []uint32{0x00, 0x01, 0x02}) {
+	if got := cl.MatterAcceptedCommands(); !slices.Equal(got, []datatype.CommandID{0x00, 0x01, 0x02}) {
 		t.Errorf("PS|CL accepted = %v, want Stop, MoveTo, Calibrate", got)
 	}
 	is := newFeatured(t, fPS|fIS, &fullMover{})
-	if got := is.MatterAcceptedCommands(); !slices.Equal(got, []uint32{0x01}) {
+	if got := is.MatterAcceptedCommands(); !slices.Equal(got, []datatype.CommandID{0x01}) {
 		t.Errorf("PS|IS accepted = %v, want MoveTo alone", got)
 	}
 	if slices.Contains(is.MatterEvents(), clusterwire.ClosureControlEventMovementCompleted) {
@@ -364,7 +365,7 @@ func TestClosureControlSetAttributesLatchSpeedChip(t *testing.T) {
 		{Latch: &spec.Nullable[bool]{Value: true}},
 		{Speed: ptr(closuredef.ThreeLevelAutoLow)},
 	} {
-		if err := ps.SetAttributes(map[uint32]any{clusterwire.ClosureControlAttrOverallCurrentState: st}); !errors.Is(err, specserver.ErrInvalidValue) {
+		if err := ps.SetAttributes(map[datatype.AttributeID]any{clusterwire.ClosureControlAttrOverallCurrentState: st}); !errors.Is(err, specserver.ErrInvalidValue) {
 			t.Errorf("PS-only report %+v: %v, want ErrInvalidValue", st, err)
 		}
 	}
@@ -373,7 +374,7 @@ func TestClosureControlSetAttributesLatchSpeedChip(t *testing.T) {
 	if got := invokeStatus(t, s, clusterwire.ClosureControlCmdMoveTo, moveTo(nil, ptr(true), nil)); got != im.StatusSuccess {
 		t.Fatalf("MoveTo latch = %v", got)
 	}
-	err := s.SetAttributes(map[uint32]any{clusterwire.ClosureControlAttrOverallCurrentState: closuredef.OverallCurrentStateStruct{
+	err := s.SetAttributes(map[datatype.AttributeID]any{clusterwire.ClosureControlAttrOverallCurrentState: closuredef.OverallCurrentStateStruct{
 		Position: &spec.Nullable[closuredef.CurrentPositionEnum]{Value: closuredef.CurrentPositionFullyClosed},
 		Latch:    &spec.Nullable[bool]{Value: true},
 		Speed:    ptr(closuredef.ThreeLevelAutoHigh),

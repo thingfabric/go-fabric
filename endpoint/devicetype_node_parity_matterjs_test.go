@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
 
@@ -49,7 +50,7 @@ func rainSensor(f *fakeTree, parent *fakeEP, name string, withStateChange bool) 
 
 // lightSwitch is an OnOffLightSwitch carrying Descriptor, the given
 // servers and clients (validation/DeviceTypeConformanceTest.ts:91-98 switchWith).
-func lightSwitch(f *fakeTree, parent *fakeEP, name string, servers, clients []uint32) *fakeEP {
+func lightSwitch(f *fakeTree, parent *fakeEP, name string, servers, clients []datatype.ClusterID) *fakeEP {
 	ep := f.add(name, parent, dtOnOffLightSwch).server(clDescriptor)
 	for _, s := range servers {
 		ep.server(s)
@@ -242,21 +243,21 @@ func TestDeviceTypeConformanceNodeParityMatterJS(t *testing.T) {
 	t.Run("accepts mandatory client clusters in the client list", func(t *testing.T) {
 		t.Parallel()
 		f, root := standardTree()
-		wantKinds(t, f.check(std, lightSwitch(f, root, "switch", []uint32{clIdentify, clBinding}, []uint32{clIdentify, clOnOff})))
+		wantKinds(t, f.check(std, lightSwitch(f, root, "switch", []datatype.ClusterID{clIdentify, clBinding}, []datatype.ClusterID{clIdentify, clOnOff})))
 	})
 
 	// validation/DeviceTypeConformanceTest.ts:453-460: switchWithoutOnOffClient (:103).
 	t.Run("reports a mandatory client cluster missing from the client list", func(t *testing.T) {
 		t.Parallel()
 		f, root := standardTree()
-		wantKinds(t, f.check(std, lightSwitch(f, root, "switch", []uint32{clIdentify, clBinding}, []uint32{clIdentify})), "missing client:OnOff")
+		wantKinds(t, f.check(std, lightSwitch(f, root, "switch", []datatype.ClusterID{clIdentify, clBinding}, []datatype.ClusterID{clIdentify})), "missing client:OnOff")
 	})
 
 	// validation/DeviceTypeConformanceTest.ts:462-472: switchWithoutIdentify (:105-111).
 	t.Run("reports a cluster missing on both sides once per side", func(t *testing.T) {
 		t.Parallel()
 		f, root := standardTree()
-		wantKinds(t, f.check(std, lightSwitch(f, root, "switch", []uint32{clBinding}, []uint32{clOnOff})), "missing Identify", "missing client:Identify")
+		wantKinds(t, f.check(std, lightSwitch(f, root, "switch", []datatype.ClusterID{clBinding}, []datatype.ClusterID{clOnOff})), "missing Identify", "missing client:Identify")
 	})
 
 	// validation/DeviceTypeConformanceTest.ts:474-486: a light lacking Identify whose
@@ -265,7 +266,7 @@ func TestDeviceTypeConformanceNodeParityMatterJS(t *testing.T) {
 		t.Parallel()
 		f, root := standardTree()
 		ep := lightWithoutIdentify(f, root, "custom")
-		ep.deviceTypes = []uint32{unknownDeviceTypeID}
+		ep.deviceTypes = []datatype.DeviceTypeID{unknownDeviceTypeID}
 		wantKinds(t, f.check(std, ep))
 	})
 
@@ -327,7 +328,7 @@ func TestDeviceTypeConformanceNodeParityMatterJS(t *testing.T) {
 		composed := []*fakeEP{light(f, parent, "first"), light(f, parent, "second")}
 		pass := newDTPass(f, std)
 		tagList := func(ep *fakeEP) []string {
-			named := requirementsNamed(pass.check(ep.id), "Descriptor.TAGLIST")
+			named := requirementsNamed(pass.check(datatype.EndpointNumber(ep.id)), "Descriptor.TAGLIST")
 			out := make([]string, 0, len(named))
 			for i := range named {
 				out = append(out, named[i].DeviceType)
@@ -335,7 +336,7 @@ func TestDeviceTypeConformanceNodeParityMatterJS(t *testing.T) {
 			return out
 		}
 		for _, ep := range bridged {
-			if !pass.isDuplicate(ep.id) {
+			if !pass.isDuplicate(datatype.EndpointNumber(ep.id)) {
 				t.Errorf("%s: not a duplicate", ep.name)
 			}
 			if got := tagList(ep); len(got) != 0 {
@@ -368,7 +369,7 @@ func TestDeviceTypeConformanceNodeParityMatterJS(t *testing.T) {
 	t.Run("requires neither Binding nor TagList of the node endpoint", func(t *testing.T) {
 		t.Parallel()
 		f, root := nodeTree()
-		lightSwitch(f, root, "switch", []uint32{clIdentify, clBinding}, []uint32{clIdentify, clOnOff})
+		lightSwitch(f, root, "switch", []datatype.ClusterID{clIdentify, clBinding}, []datatype.ClusterID{clIdentify, clOnOff})
 		for _, v := range f.check(std, root) {
 			if v.Requirement == "Binding" || v.Requirement == "Descriptor.TAGLIST" {
 				t.Errorf("node endpoint owes %v", v)
@@ -504,7 +505,7 @@ func TestDeviceTypeConformanceNodeParityMatterJS(t *testing.T) {
 		)
 		f, root := syntheticNode()
 		asserter := lightWithoutIdentify(f, root, "asserter")
-		asserter.deviceTypes = []uint32{nodeAsserterID}
+		asserter.deviceTypes = []datatype.DeviceTypeID{nodeAsserterID}
 		wantKinds(t, f.check(l, asserter))
 	})
 
@@ -541,7 +542,7 @@ func TestDeviceTypeConformanceNodeParityMatterJS(t *testing.T) {
 			t.Fatalf("violations = %v", refusal.Violations)
 		}
 		v := refusal.Violations[0]
-		if v.Endpoint != ep.id || v.DeviceType != "OnOffLight" || v.Requirement != "Identify" || v.Kind != ViolationMissing || v.Detail != "Mandatory server cluster Identify is missing" {
+		if v.Endpoint != datatype.EndpointNumber(ep.id) || v.DeviceType != "OnOffLight" || v.Requirement != "Identify" || v.Kind != ViolationMissing || v.Detail != "Mandatory server cluster Identify is missing" {
 			t.Errorf("violation = %+v", v)
 		}
 		if want := "OnOffLight Identify: Mandatory server cluster Identify is missing"; !strings.Contains(err.Error(), want) {

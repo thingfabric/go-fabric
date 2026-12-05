@@ -16,12 +16,13 @@ import (
 	sa "thingfabric.dev/go-fabric/cluster/spec/servicearea"
 	tsuic "thingfabric.dev/go-fabric/cluster/spec/thermostatuserinterfaceconfiguration"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/schema"
 )
 
 // mountedServer returns the server of clusterID on ep.
-func mountedServer(t *testing.T, ep *endpoint.Endpoint, clusterID uint32) contract.ClusterServer {
+func mountedServer(t *testing.T, ep *endpoint.Endpoint, clusterID datatype.ClusterID) contract.ClusterServer {
 	t.Helper()
 	for _, srv := range endpoint.ClusterServers(ep) {
 		if srv != nil && srv.MatterClusterID() == clusterID {
@@ -96,7 +97,7 @@ func TestVacuumServesItsAreas(t *testing.T) {
 // ClosureDimension; a SetTarget that unlatches and moves arrives at the
 // target, a tick at a time.
 func TestPanelUnlatchesAndMoves(t *testing.T) {
-	if name, _ := schema.DeviceTypeName(schema.DeviceTypeID(closure.DeviceTypeClosurePanel)); name != "ClosurePanel" {
+	if name, _ := schema.DeviceTypeName(closure.DeviceTypeClosurePanel); name != "ClosurePanel" {
 		t.Fatalf("device type 0x0231 is %q", name)
 	}
 	_, br := startFleetBridge(t)

@@ -7,13 +7,14 @@ package device
 
 import (
 	"fmt"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
 
 // VideoDoorbell device type identity: 0x0143, revision 1.
 const (
-	VideoDoorbellID       schema.DeviceTypeID = 0x0143
-	VideoDoorbellRevision uint16              = 1
+	VideoDoorbellID       datatype.DeviceTypeID = 0x0143
+	VideoDoorbellRevision uint16                = 1
 )
 
 // VideoDoorbellType returns the VideoDoorbell device type, matter.js's packages/node/src/devices/video-doorbell.ts;
@@ -25,7 +26,7 @@ func VideoDoorbellType() *Type { return typeVideoDoorbell.clone() }
 var typeVideoDoorbell = Type{
 	ID: VideoDoorbellID, Name: "VideoDoorbell", Revision: VideoDoorbellRevision,
 	Classification: "simple", Composition: schema.CompositionTree,
-	components: []schema.DeviceTypeID{CameraID, DoorbellID},
+	components: []datatype.DeviceTypeID{CameraID, DoorbellID},
 }
 
 // VideoDoorbell is an endpoint of the VideoDoorbell device type, a composite: its

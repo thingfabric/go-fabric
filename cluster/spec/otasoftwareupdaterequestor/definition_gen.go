@@ -17,34 +17,35 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
 // Cluster identity.
 const (
-	ClusterID uint32 = 0x002A
-	Name             = "OtaSoftwareUpdateRequestor"
-	Revision  uint16 = 1
+	ClusterID datatype.ClusterID = 0x002A
+	Name                         = "OtaSoftwareUpdateRequestor"
+	Revision  uint16             = 1
 )
 
 // Attribute ids.
 const (
-	AttrDefaultOtaProviders uint32 = 0x0000 // list[ProviderLocation], M, RW F VA, N
-	AttrUpdatePossible      uint32 = 0x0001 // bool, M, R V
-	AttrUpdateState         uint32 = 0x0002 // UpdateStateEnum, M, R V
-	AttrUpdateStateProgress uint32 = 0x0003 // uint8, M, R V, X Q
+	AttrDefaultOtaProviders datatype.AttributeID = 0x0000 // list[ProviderLocation], M, RW F VA, N
+	AttrUpdatePossible      datatype.AttributeID = 0x0001 // bool, M, R V
+	AttrUpdateState         datatype.AttributeID = 0x0002 // UpdateStateEnum, M, R V
+	AttrUpdateStateProgress datatype.AttributeID = 0x0003 // uint8, M, R V, X Q
 )
 
 // Command ids.
 const (
-	CmdAnnounceOtaProvider uint32 = 0x00 // request → status, O
+	CmdAnnounceOtaProvider datatype.CommandID = 0x00 // request → status, O
 )
 
 // Event ids.
 const (
-	EventStateTransition uint32 = 0x00 // info, M
-	EventVersionApplied  uint32 = 0x01 // critical, M
-	EventDownloadError   uint32 = 0x02 // info, M
+	EventStateTransition datatype.EventID = 0x00 // info, M
+	EventVersionApplied  datatype.EventID = 0x01 // critical, M
+	EventDownloadError   datatype.EventID = 0x02 // info, M
 )
 
 // AnnouncementReasonEnum is the AnnouncementReasonEnum enum8.
@@ -87,26 +88,26 @@ var ChangeReasonEnumDef = &spec.Enum{Name: "ChangeReasonEnum", Bits: 8, Values: 
 
 // ProviderLocation is the ProviderLocation struct.
 type ProviderLocation struct {
-	ProviderNodeId uint64 // 1: node-id, M
-	Endpoint       uint16 // 2: endpoint-no, M
-	FabricIndex    uint8  // 254: FabricIndex, M, 1 to 254
+	ProviderNodeId datatype.NodeID         // 1: node-id, M
+	Endpoint       datatype.EndpointNumber // 2: endpoint-no, M
+	FabricIndex    datatype.FabricIndex    // 254: FabricIndex, M, 1 to 254
 }
 
 // EncodeTLV implements spec.Encodable.
 func (v ProviderLocation) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 	enc.StartStruct(tag)
-	spec.PutUint[uint64](enc, tlv.ContextTag(1), v.ProviderNodeId)
-	spec.PutUint[uint16](enc, tlv.ContextTag(2), v.Endpoint)
-	spec.PutUint[uint8](enc, tlv.ContextTag(254), v.FabricIndex)
+	spec.PutUint[datatype.NodeID](enc, tlv.ContextTag(1), v.ProviderNodeId)
+	spec.PutUint[datatype.EndpointNumber](enc, tlv.ContextTag(2), v.Endpoint)
+	spec.PutUint[datatype.FabricIndex](enc, tlv.ContextTag(254), v.FabricIndex)
 	_ = enc.EndContainer()
 }
 
 // DecodeTLV decodes the structure n into v.
 func (v *ProviderLocation) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "ProviderLocation",
-		spec.Bind(1, "ProviderNodeId", true, &v.ProviderNodeId, spec.DecodeUint[uint64](64)),
-		spec.Bind(2, "Endpoint", true, &v.Endpoint, spec.DecodeUint[uint16](16)),
-		spec.Bind(254, "FabricIndex", true, &v.FabricIndex, spec.DecodeUintIn[uint8](8, 1, 254)),
+		spec.Bind(1, "ProviderNodeId", true, &v.ProviderNodeId, spec.DecodeUint[datatype.NodeID](64)),
+		spec.Bind(2, "Endpoint", true, &v.Endpoint, spec.DecodeUint[datatype.EndpointNumber](16)),
+		spec.Bind(254, "FabricIndex", true, &v.FabricIndex, spec.DecodeUintIn[datatype.FabricIndex](8, 1, 254)),
 	)
 }
 
@@ -148,32 +149,32 @@ var UpdateStateEnumDef = &spec.Enum{Name: "UpdateStateEnum", Bits: 8, Values: []
 
 // AnnounceOtaProviderRequest is the AnnounceOtaProvider command payload.
 type AnnounceOtaProviderRequest struct {
-	ProviderNodeId     uint64                 // 0: node-id, M
-	VendorId           uint16                 // 1: vendor-id, M
-	AnnouncementReason AnnouncementReasonEnum // 2: AnnouncementReasonEnum, M
-	MetadataForNode    *[]byte                // 3: octstr, O, max 512
-	Endpoint           uint16                 // 4: endpoint-no, M
+	ProviderNodeId     datatype.NodeID         // 0: node-id, M
+	VendorId           datatype.VendorID       // 1: vendor-id, M
+	AnnouncementReason AnnouncementReasonEnum  // 2: AnnouncementReasonEnum, M
+	MetadataForNode    *[]byte                 // 3: octstr, O, max 512
+	Endpoint           datatype.EndpointNumber // 4: endpoint-no, M
 }
 
 // EncodeTLV implements spec.Encodable.
 func (v AnnounceOtaProviderRequest) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 	enc.StartStruct(tag)
-	spec.PutUint[uint64](enc, tlv.ContextTag(0), v.ProviderNodeId)
-	spec.PutUint[uint16](enc, tlv.ContextTag(1), v.VendorId)
+	spec.PutUint[datatype.NodeID](enc, tlv.ContextTag(0), v.ProviderNodeId)
+	spec.PutUint[datatype.VendorID](enc, tlv.ContextTag(1), v.VendorId)
 	spec.PutUint[AnnouncementReasonEnum](enc, tlv.ContextTag(2), v.AnnouncementReason)
 	spec.PutOptional(enc, tlv.ContextTag(3), v.MetadataForNode, spec.PutBytes)
-	spec.PutUint[uint16](enc, tlv.ContextTag(4), v.Endpoint)
+	spec.PutUint[datatype.EndpointNumber](enc, tlv.ContextTag(4), v.Endpoint)
 	_ = enc.EndContainer()
 }
 
 // DecodeTLV decodes the structure n into v.
 func (v *AnnounceOtaProviderRequest) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "AnnounceOtaProvider",
-		spec.Bind(0, "ProviderNodeId", true, &v.ProviderNodeId, spec.DecodeUint[uint64](64)),
-		spec.Bind(1, "VendorId", true, &v.VendorId, spec.DecodeUint[uint16](16)),
+		spec.Bind(0, "ProviderNodeId", true, &v.ProviderNodeId, spec.DecodeUint[datatype.NodeID](64)),
+		spec.Bind(1, "VendorId", true, &v.VendorId, spec.DecodeUint[datatype.VendorID](16)),
 		spec.Bind(2, "AnnouncementReason", true, &v.AnnouncementReason, spec.DecodeUint[AnnouncementReasonEnum](8)),
 		spec.Bind(3, "MetadataForNode", false, &v.MetadataForNode, spec.DecodeOptional(spec.DecodeBytesIn(0, 512))),
-		spec.Bind(4, "Endpoint", true, &v.Endpoint, spec.DecodeUint[uint16](16)),
+		spec.Bind(4, "Endpoint", true, &v.Endpoint, spec.DecodeUint[datatype.EndpointNumber](16)),
 	)
 }
 

@@ -17,6 +17,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/core"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/groups"
 	"thingfabric.dev/go-fabric/im"
 	mstore "thingfabric.dev/go-fabric/store"
@@ -73,14 +74,14 @@ func (f *groupsFixture) mapGroups(t *testing.T, first, last uint16) {
 	t.Helper()
 	var keyMap []core.GroupKeyMapStruct
 	for gid := first; gid <= last; gid++ {
-		keyMap = append(keyMap, core.GroupKeyMapStruct{GroupID: gid, GroupKeySetID: 0x10})
+		keyMap = append(keyMap, core.GroupKeyMapStruct{GroupID: datatype.GroupID(gid), GroupKeySetID: 0x10})
 	}
 	if err := f.gkm.MatterWrite(f.ctx, 0x0000, keyMap); err != nil {
 		t.Fatal(err)
 	}
 }
 
-func (f *groupsFixture) invoke(t *testing.T, srv *core.Groups, cmd uint32, fields any) (any, im.StatusCode) {
+func (f *groupsFixture) invoke(t *testing.T, srv *core.Groups, cmd datatype.CommandID, fields any) (any, im.StatusCode) {
 	t.Helper()
 	resp, err := srv.MatterInvoke(f.ctx, cmd, fields)
 	if err == nil {
@@ -95,12 +96,12 @@ func (f *groupsFixture) invoke(t *testing.T, srv *core.Groups, cmd uint32, field
 
 func (f *groupsFixture) addGroup(t *testing.T, srv *core.Groups, gid uint16, name string) im.StatusCode {
 	t.Helper()
-	resp, status := f.invoke(t, srv, 0x00, core.AddGroupRequest{GroupID: gid, GroupName: name})
+	resp, status := f.invoke(t, srv, 0x00, core.AddGroupRequest{GroupID: datatype.GroupID(gid), GroupName: name})
 	if status != im.StatusSuccess {
 		t.Fatalf("AddGroup(%d) failed: %v", gid, status)
 	}
 	r := resp.(core.AddGroupResponse)
-	if r.GroupID != gid {
+	if r.GroupID != datatype.GroupID(gid) {
 		t.Fatalf("AddGroupResponse.GroupID = %d, want %d", r.GroupID, gid)
 	}
 	return r.Status
@@ -190,14 +191,14 @@ func TestGroupsParityMatterJS(t *testing.T) {
 		f.addGroup(t, f.ep4, 3, "")
 		resp, _ := f.invoke(t, f.ep3, 0x02, core.GetGroupMembershipRequest{})
 		r := resp.(core.GetGroupMembershipResponse)
-		if r.Capacity != 0xFE-2 || !slices.Equal(r.GroupList, []uint16{1, 2}) {
+		if r.Capacity != 0xFE-2 || !slices.Equal(r.GroupList, []datatype.GroupID{1, 2}) {
 			t.Errorf("all groups = %+v, want capacity 0xFC and [1 2]", r)
 		}
-		resp, _ = f.invoke(t, f.ep3, 0x02, core.GetGroupMembershipRequest{GroupList: []uint16{3, 2, 9}})
-		if r := resp.(core.GetGroupMembershipResponse); !slices.Equal(r.GroupList, []uint16{2}) || r.Capacity != 0xFC {
+		resp, _ = f.invoke(t, f.ep3, 0x02, core.GetGroupMembershipRequest{GroupList: []datatype.GroupID{3, 2, 9}})
+		if r := resp.(core.GetGroupMembershipResponse); !slices.Equal(r.GroupList, []datatype.GroupID{2}) || r.Capacity != 0xFC {
 			t.Errorf("filtered = %+v, want [2]", r)
 		}
-		if _, status := f.invoke(t, f.ep3, 0x02, core.GetGroupMembershipRequest{GroupList: []uint16{0}}); status != im.StatusConstraintError {
+		if _, status := f.invoke(t, f.ep3, 0x02, core.GetGroupMembershipRequest{GroupList: []datatype.GroupID{0}}); status != im.StatusConstraintError {
 			t.Errorf("GroupList entry 0: %v, want ConstraintError (all[min 1])", status)
 		}
 	})
@@ -225,7 +226,7 @@ func TestGroupsParityMatterJS(t *testing.T) {
 		}
 		table, _ := f.gkm.MatterReadFiltered(f.ctx, 0x0001)
 		got := table.([]core.GroupInfoMapStruct)
-		if len(got) != 1 || got[0].GroupID != 2 || !slices.Equal(got[0].Endpoints, []uint16{4}) {
+		if len(got) != 1 || got[0].GroupID != 2 || !slices.Equal(got[0].Endpoints, []datatype.EndpointNumber{4}) {
 			t.Errorf("GroupTable after RemoveAllGroups on ep 3 = %+v, want only group 2 on ep 4", got)
 		}
 	})
@@ -262,7 +263,7 @@ func TestGroupsParityMatterJS(t *testing.T) {
 		}
 		table, _ := f.gkm.MatterReadFiltered(f.ctx, 0x0001)
 		got := table.([]core.GroupInfoMapStruct)
-		if len(got) != 1 || got[0].GroupName != "Kitchen" || !slices.Equal(got[0].Endpoints, []uint16{3, 4}) || got[0].FabricIndex != 1 {
+		if len(got) != 1 || got[0].GroupName != "Kitchen" || !slices.Equal(got[0].Endpoints, []datatype.EndpointNumber{3, 4}) || got[0].FabricIndex != 1 {
 			t.Errorf("GroupTable = %+v", got)
 		}
 		// Another fabric sees nothing.
@@ -287,7 +288,7 @@ func TestGroupsRejectsWrongFieldsAndUnknownCommands(t *testing.T) {
 	t.Parallel()
 	f := newGroupsFixture(t, 0)
 	for _, cmd := range []uint32{0x00, 0x01, 0x02, 0x03, 0x05} {
-		if _, status := f.invoke(t, f.ep3, cmd, map[uint8]any{}); status != im.StatusInvalidCommand {
+		if _, status := f.invoke(t, f.ep3, datatype.CommandID(cmd), map[uint8]any{}); status != im.StatusInvalidCommand {
 			t.Errorf("command 0x%02X with the wrong fields: %v, want InvalidCommand", cmd, status)
 		}
 	}
@@ -309,18 +310,18 @@ func TestGroupsServerSurface(t *testing.T) {
 	if s.MatterClusterID() != core.GroupsClusterID {
 		t.Fatal("cluster id")
 	}
-	if !slices.Equal(s.MatterAcceptedCommands(), []uint32{0, 1, 2, 3, 4, 5}) || !slices.Equal(s.MatterGeneratedCommands(), []uint32{0, 1, 2, 3}) {
+	if !slices.Equal(s.MatterAcceptedCommands(), []datatype.CommandID{0, 1, 2, 3, 4, 5}) || !slices.Equal(s.MatterGeneratedCommands(), []datatype.CommandID{0, 1, 2, 3}) {
 		t.Fatal("command lists")
 	}
 	for cmd, want := range map[uint32]uint8{0: 4, 1: 3, 2: 3, 3: 4, 4: 4, 5: 4} {
-		if got := s.MinInvokePrivilege(cmd); got != want {
+		if got := s.MinInvokePrivilege(datatype.CommandID(cmd)); got != want {
 			t.Errorf("MinInvokePrivilege(0x%02X) = %d, want %d (groups.element.ts access)", cmd, got, want)
 		}
 	}
-	if !slices.Equal(s.MatterReportable(), []uint32{0}) || !slices.Equal(s.MatterAttributes(), []uint32{0}) {
+	if !slices.Equal(s.MatterReportable(), []datatype.AttributeID{0}) || !slices.Equal(s.MatterAttributes(), []datatype.AttributeID{0}) {
 		t.Fatal("attribute lists")
 	}
-	for _, attr := range []uint32{cluster.AttrGlobalAcceptedCommandList, cluster.AttrGlobalGeneratedCommandList, cluster.AttrGlobalAttributeList} {
+	for _, attr := range []datatype.AttributeID{cluster.AttrGlobalAcceptedCommandList, cluster.AttrGlobalGeneratedCommandList, cluster.AttrGlobalAttributeList} {
 		if _, ok := s.MatterRead(attr); !ok {
 			t.Errorf("global 0x%04X not served", attr)
 		}

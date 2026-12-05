@@ -12,6 +12,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec/identify"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -20,10 +21,10 @@ import (
 func identifyWithRule(t *testing.T, ruleCalls *int, snk *sink) *specserver.Server {
 	t.Helper()
 	srv, err := specserver.New(identify.Definition, specserver.Selection{}, specserver.Config{
-		Initial:  map[uint32]any{identify.AttrIdentifyTime: uint16(5)},
-		Handlers: map[uint32]specserver.CommandHandler{identify.CmdIdentify: func(context.Context, any) (any, error) { return nil, nil }},
+		Initial:  map[datatype.AttributeID]any{identify.AttrIdentifyTime: uint16(5)},
+		Handlers: map[datatype.CommandID]specserver.CommandHandler{identify.CmdIdentify: func(context.Context, any) (any, error) { return nil, nil }},
 		Sink:     snk,
-		WriteRule: func(_ context.Context, _ uint32, v any) error {
+		WriteRule: func(_ context.Context, _ datatype.AttributeID, v any) error {
 			*ruleCalls++
 			if v == uint16(7) {
 				return spec.Errorf(im.StatusConstraintError, "the author's rule refuses 7")
@@ -51,7 +52,7 @@ func TestWriteRuleAndVetoOrderParityMatterJS(t *testing.T) {
 	snk := &sink{}
 	srv := identifyWithRule(t, &ruleCalls, snk)
 	refuse := errors.New("host refuses")
-	srv.SetBeforeWrite(func(context.Context, uint32, any) error { vetoCalls++; return refuse })
+	srv.SetBeforeWrite(func(context.Context, datatype.AttributeID, any) error { vetoCalls++; return refuse })
 	notified := 0
 	defer srv.OnAttributeChange(func(contract.Change) { notified++ })()
 	before := srv.MatterDataVersion()
@@ -74,8 +75,8 @@ func TestWriteRuleAndVetoOrderParityMatterJS(t *testing.T) {
 		t.Fatalf("a change: veto %d, want 1", vetoCalls)
 	}
 
-	for _, host := range []func(context.Context, uint32, any) error{
-		func(context.Context, uint32, any) error { return nil },
+	for _, host := range []func(context.Context, datatype.AttributeID, any) error{
+		func(context.Context, datatype.AttributeID, any) error { return nil },
 		nil,
 	} {
 		srv.SetBeforeWrite(host)

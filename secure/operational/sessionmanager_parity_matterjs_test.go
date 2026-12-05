@@ -15,18 +15,19 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/clock/clocktest"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 const (
-	sessionManagerFabric uint8  = 1
-	sessionManagerLocal  uint64 = 0xB0B
+	sessionManagerFabric datatype.FabricIndex = 1
+	sessionManagerLocal  uint64               = 0xB0B
 )
 
 // sessionManagerOpen is createSecureSession for a CASE session with peer:
 // isInitiator picks who established it.
 func sessionManagerOpen(t *testing.T, m *Manager, id uint16, peer uint64, peerSessionID uint16, isInitiator bool) *Entry {
 	t.Helper()
-	e, err := m.openFromSigma(id, nil, sessionManagerFabric, sessionManagerLocal, peer, peerSessionID, nil, closeParityKeys(byte(id)), isInitiator, false)
+	e, err := m.openFromSigma(id, nil, sessionManagerFabric, datatype.NodeID(sessionManagerLocal), datatype.NodeID(peer), peerSessionID, nil, closeParityKeys(byte(id)), isInitiator, false)
 	if err != nil {
 		t.Fatalf("open session %#x: %v", id, err)
 	}

@@ -29,6 +29,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/bdx/otaimage"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // dclOtaMock is one MockFetch response (MockFetch.ts:68-80).
@@ -121,7 +122,7 @@ func dclOtaDownloadUpdate(ctx context.Context, o *OTAVersions, u SoftwareVersion
 }
 
 // dclOtaImage is createOtaImage (dcl-ota-test-helpers.ts:15-32).
-func dclOtaImage(t *testing.T, vid, pid uint16, version uint32) []byte {
+func dclOtaImage(t *testing.T, vid datatype.VendorID, pid uint16, version uint32) []byte {
 	t.Helper()
 	lo := version - 1
 	img, err := otaimage.Create(otaimage.CreateOptions{
@@ -417,10 +418,11 @@ func TestDclOtaUpdateServiceDownloadUpdate(t *testing.T) {
 	})
 
 	for _, tc := range []struct {
-		name     string
-		vid, pid uint16
-		version  uint32
-		want     string
+		name    string
+		vid     datatype.VendorID
+		pid     uint16
+		version uint32
+		want    string
 	}{
 		{"throws error on vendor ID mismatch", 0xfff2, 0x8000, 3, "vendor ID mismatch"},
 		{"throws error on product ID mismatch", 0xfff1, 0x8001, 3, "product ID mismatch"},

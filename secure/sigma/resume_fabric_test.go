@@ -3,7 +3,11 @@
 
 package sigma
 
-import "testing"
+import (
+	"testing"
+
+	"thingfabric.dev/go-fabric/datatype"
+)
 
 // TestSigma_Resume_RecordOfAnotherFabricWithoutFabricLookupIsAMiss: when
 // the identity is not resolved by the record's fabric index — no
@@ -33,10 +37,10 @@ func TestSigma_Resume_RecordOfAnotherFabricWithoutFabricLookupIsAMiss(t *testing
 			t.Run(resolver+"/"+tc.name, func(t *testing.T) {
 				sigma1Bytes, sharedSecret, rid := buildValidSigma1WithResume(t)
 				store := newStubStore()
-				store.put(&ResumptionRecord{SharedSecret: sharedSecret, ResumptionID: rid, FabricIndex: tc.record})
+				store.put(&ResumptionRecord{SharedSecret: sharedSecret, ResumptionID: rid, FabricIndex: datatype.FabricIndex(tc.record)})
 
 				respID := newTestIdentity(t, 0xBBBB, 1, fabricIPK())
-				respID.FabricIndex = baseline
+				respID.FabricIndex = datatype.FabricIndex(baseline)
 				v := testVerifier{}
 				responder := NewResponder(respID, v, 0x2001)
 				responder.SetResumptionStore(store)
@@ -55,7 +59,7 @@ func TestSigma_Resume_RecordOfAnotherFabricWithoutFabricLookupIsAMiss(t *testing
 					t.Fatal("the miss must fall through to Full Sigma (Sigma2)")
 				}
 				if tc.wantResume {
-					if fi, _, ok := responder.SessionIdentity(); !ok || fi != baseline {
+					if fi, _, ok := responder.SessionIdentity(); !ok || fi != datatype.FabricIndex(baseline) {
 						t.Fatalf("SessionIdentity() fabricIndex=%d ok=%v, want %d", fi, ok, baseline)
 					}
 				}

@@ -15,28 +15,29 @@ package dishwashermode
 
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
 // Cluster identity.
 const (
-	ClusterID uint32 = 0x0059
-	Name             = "DishwasherMode"
-	Revision  uint16 = 3
+	ClusterID datatype.ClusterID = 0x0059
+	Name                         = "DishwasherMode"
+	Revision  uint16             = 3
 )
 
 // Attribute ids.
 const (
-	AttrSupportedModes uint32 = 0x0000 // list[ModeOptionStruct], M, R V, F
-	AttrCurrentMode    uint32 = 0x0001 // uint8, M, R V, N
-	AttrStartUpMode    uint32 = 0x0002 // uint8, X, RW VO, X N
-	AttrOnMode         uint32 = 0x0003 // uint8, X, RW VO, X N
+	AttrSupportedModes datatype.AttributeID = 0x0000 // list[ModeOptionStruct], M, R V, F
+	AttrCurrentMode    datatype.AttributeID = 0x0001 // uint8, M, R V, N
+	AttrStartUpMode    datatype.AttributeID = 0x0002 // uint8, X, RW VO, X N
+	AttrOnMode         datatype.AttributeID = 0x0003 // uint8, X, RW VO, X N
 )
 
 // Command ids.
 const (
-	CmdChangeToMode         uint32 = 0x00 // request → ChangeToModeResponse, M
-	CmdChangeToModeResponse uint32 = 0x01 // response, M
+	CmdChangeToMode         datatype.CommandID = 0x00 // request → ChangeToModeResponse, M
+	CmdChangeToModeResponse datatype.CommandID = 0x01 // response, M
 )
 
 // Feature is a DishwasherMode FeatureMap bit.
@@ -120,14 +121,14 @@ var ModeOptionStructDef = &spec.Struct{Name: "ModeOptionStruct", Fields: []spec.
 
 // ModeTagStruct is the ModeTagStruct struct.
 type ModeTagStruct struct {
-	MfgCode *uint16 // 0: vendor-id, O, desc
-	Value   ModeTag // 1: ModeTag, M
+	MfgCode *datatype.VendorID // 0: vendor-id, O, desc
+	Value   ModeTag            // 1: ModeTag, M
 }
 
 // EncodeTLV implements spec.Encodable.
 func (v ModeTagStruct) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 	enc.StartStruct(tag)
-	spec.PutOptional(enc, tlv.ContextTag(0), v.MfgCode, spec.PutUint[uint16])
+	spec.PutOptional(enc, tlv.ContextTag(0), v.MfgCode, spec.PutUint[datatype.VendorID])
 	spec.PutUint[ModeTag](enc, tlv.ContextTag(1), v.Value)
 	_ = enc.EndContainer()
 }
@@ -135,7 +136,7 @@ func (v ModeTagStruct) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 // DecodeTLV decodes the structure n into v.
 func (v *ModeTagStruct) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "ModeTagStruct",
-		spec.Bind(0, "MfgCode", false, &v.MfgCode, spec.DecodeOptional(spec.DecodeUint[uint16](16))),
+		spec.Bind(0, "MfgCode", false, &v.MfgCode, spec.DecodeOptional(spec.DecodeUint[datatype.VendorID](16))),
 		spec.Bind(1, "Value", true, &v.Value, spec.DecodeUint[ModeTag](16)),
 	)
 }
@@ -145,7 +146,7 @@ func (v *ModeTagStruct) DecodeTLV(n spec.Node) error {
 // copy does not reach v. A field of type any is copied as it is.
 func (v ModeTagStruct) Clone() ModeTagStruct {
 	c := v
-	c.MfgCode = func(p *uint16) *uint16 {
+	c.MfgCode = func(p *datatype.VendorID) *datatype.VendorID {
 		if p == nil {
 			return nil
 		}
@@ -242,7 +243,7 @@ func (v *ChangeToModeResponse) DecodeTLV(n spec.Node) error {
 }
 
 // ResponseCommand implements spec.ResponsePayload.
-func (ChangeToModeResponse) ResponseCommand() (clusterID, commandID uint32) {
+func (ChangeToModeResponse) ResponseCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) {
 	return ClusterID, CmdChangeToModeResponse
 }
 

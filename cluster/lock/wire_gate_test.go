@@ -10,6 +10,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // wireInvoke invokes cmd on srv as a command over the wire reaches it: the
@@ -18,7 +19,7 @@ import (
 // every wire command before MatterInvoke), then the server, then its
 // response ([specserver.CheckResponse]). A direct MatterInvoke is a local call
 // and is validated by neither.
-func wireInvoke(ctx context.Context, srv contract.ClusterServer, cmd uint32, fields any) (any, error) {
+func wireInvoke(ctx context.Context, srv contract.ClusterServer, cmd datatype.CommandID, fields any) (any, error) {
 	var features uint32
 	if v, ok := srv.MatterRead(cluster.AttrGlobalFeatureMap); ok {
 		features, _ = v.(uint32)

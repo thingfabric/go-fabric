@@ -12,6 +12,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/camera"
 	wrdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportrequestor"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -56,7 +57,7 @@ func TestRequestorSignalOverUDPIsNeverHeld(t *testing.T) {
 		defer release()
 
 		start := time.Now()
-		resp := h.invoke(h.endpoints[deviceTypeCameraController], wrdef.ClusterID, wrdef.CmdOffer, func(enc *tlv.Encoder) {
+		resp := h.invoke(datatype.EndpointNumber(h.endpoints[deviceTypeCameraController]), wrdef.ClusterID, wrdef.CmdOffer, func(enc *tlv.Encoder) {
 			enc.PutUint(tlv.ContextTag(0), 7)
 			enc.PutUTF8(tlv.ContextTag(1), "offer")
 		})

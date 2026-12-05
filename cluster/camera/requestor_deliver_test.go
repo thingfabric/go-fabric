@@ -14,6 +14,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/camera"
 	wrdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportrequestor"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -59,14 +60,16 @@ func (p *gatedPort) End(context.Context, camera.WebRTCSession, uint8) { p.add("e
 
 func TestRequestorEndWaitsForSignalAtPort(t *testing.T) {
 	session := func(id uint16) camera.WebRTCSession {
-		return makeSession(withID(id), withPeer(peerNode), withFabric(fabric1))
+		return makeSession(withID(id), withPeer(datatype.NodeID(peerNode)), withFabric(fabric1))
 	}
 	t.Run("an end leaves the table unchanged while an offer for its session is at the port", func(t *testing.T) {
 		port := newGatedPort()
 		r := newRequestor(t, port)
 		upsert(t, r, session(7))
 		offered := make(chan error, 1)
-		go func() { offered <- commandCases[0].invoke(peer(fabric1, peerNode), r, 7) }()
+		go func() {
+			offered <- commandCases[0].invoke(peer(datatype.FabricIndex(fabric1), datatype.NodeID(peerNode)), r, 7)
+		}()
 		wait(t, port.entered)
 		ended := goEnd(r, 7)
 		pending(t, ended)
@@ -102,7 +105,9 @@ func TestRequestorEndWaitsForSignalAtPort(t *testing.T) {
 		}
 		upsert(t, r, session(7))
 		offered := make(chan error, 1)
-		go func() { offered <- commandCases[0].invoke(peer(fabric1, peerNode), r, 7) }()
+		go func() {
+			offered <- commandCases[0].invoke(peer(datatype.FabricIndex(fabric1), datatype.NodeID(peerNode)), r, 7)
+		}()
 		wait(t, port.entered)
 		ended := goEnd(r, 7)
 		pending(t, ended)
@@ -126,12 +131,14 @@ func TestRequestorEndWaitsForSignalAtPort(t *testing.T) {
 func TestRequestorDropFabricWaitsForSignalAtPort(t *testing.T) {
 	port := newGatedPort()
 	r := newRequestor(t, port)
-	upsert(t, r, makeSession(withID(7), withPeer(peerNode), withFabric(fabric1)))
+	upsert(t, r, makeSession(withID(7), withPeer(datatype.NodeID(peerNode)), withFabric(fabric1)))
 	offered := make(chan error, 1)
-	go func() { offered <- commandCases[0].invoke(peer(fabric1, peerNode), r, 7) }()
+	go func() {
+		offered <- commandCases[0].invoke(peer(datatype.FabricIndex(fabric1), datatype.NodeID(peerNode)), r, 7)
+	}()
 	wait(t, port.entered)
 	dropped := make(chan error, 1)
-	go func() { dropped <- r.MatterDropFabric(context.Background(), fabric1) }()
+	go func() { dropped <- r.MatterDropFabric(context.Background(), datatype.FabricIndex(fabric1)) }()
 	pending(t, dropped)
 	if got := ids(r.Sessions()); !slices.Equal(got, []uint16{7}) {
 		t.Fatalf("sessions %v while the offer is at the port", got)
@@ -159,7 +166,7 @@ func TestRequestorDropFabricWaitsForSignalAtPort(t *testing.T) {
 // advanced).
 func TestRequestorHeldSignalAfterRegisterAndRemove(t *testing.T) {
 	f := newHoldFixture(t)
-	release := f.r.HoldUnknownSignals(fabric1, peerNode)
+	release := f.r.HoldUnknownSignals(datatype.FabricIndex(fabric1), datatype.NodeID(peerNode))
 	defer release()
 	out := f.held(t, 7)
 
@@ -168,7 +175,7 @@ func TestRequestorHeldSignalAfterRegisterAndRemove(t *testing.T) {
 	// removal.
 	unlock := camera.LockDeliver(f.r)
 	f.register(t, 7)
-	f.r.RemoveSession(wrdef.KeyOf(makeSession(withID(7), withPeer(peerNode), withFabric(fabric1))))
+	f.r.RemoveSession(wrdef.KeyOf(makeSession(withID(7), withPeer(datatype.NodeID(peerNode)), withFabric(fabric1))))
 	unlock()
 
 	wantStatus(t, settled(t, out), im.StatusNotFound)
@@ -189,17 +196,19 @@ func TestRequestorDropFabricWithoutStateDoesNotWait(t *testing.T) {
 	const fabric9, fabric5 = uint8(9), uint8(5)
 	port := newGatedPort()
 	r := newRequestor(t, port)
-	upsert(t, r, makeSession(withID(7), withPeer(peerNode), withFabric(fabric1)))
-	release := r.HoldUnknownSignals(fabric5, peerNode)
+	upsert(t, r, makeSession(withID(7), withPeer(datatype.NodeID(peerNode)), withFabric(fabric1)))
+	release := r.HoldUnknownSignals(datatype.FabricIndex(fabric5), datatype.NodeID(peerNode))
 	defer release()
 	offered := make(chan error, 1)
-	go func() { offered <- commandCases[0].invoke(peer(fabric1, peerNode), r, 7) }()
+	go func() {
+		offered <- commandCases[0].invoke(peer(datatype.FabricIndex(fabric1), datatype.NodeID(peerNode)), r, 7)
+	}()
 	wait(t, port.entered)
 
-	if err := settled(t, goDrop(r, fabric9)); err != nil {
+	if err := settled(t, goDrop(r, datatype.FabricIndex(fabric9))); err != nil {
 		t.Fatalf("drop of a fabric without session or hold: %v", err)
 	}
-	held := goDrop(r, fabric5)
+	held := goDrop(r, datatype.FabricIndex(fabric5))
 	pending(t, held)
 
 	close(port.gate)
@@ -217,7 +226,7 @@ func TestRequestorDropFabricWithoutStateDoesNotWait(t *testing.T) {
 	}
 }
 
-func goDrop(r *camera.Requestor, fabric uint8) <-chan error {
+func goDrop(r *camera.Requestor, fabric datatype.FabricIndex) <-chan error {
 	out := make(chan error, 1)
 	go func() { out <- r.MatterDropFabric(context.Background(), fabric) }()
 	return out

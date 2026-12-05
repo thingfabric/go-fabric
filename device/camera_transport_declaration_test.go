@@ -14,6 +14,7 @@ import (
 	padef "thingfabric.dev/go-fabric/cluster/spec/pushavstreamtransport"
 	wpdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportprovider"
 	zmdef "thingfabric.dev/go-fabric/cluster/spec/zonemanagement"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/im"
 )
@@ -33,7 +34,7 @@ func (transportPorts) ProvideIceCandidates(context.Context, uint16, []wpdef.ICEC
 }
 func (transportPorts) EndSession(context.Context, uint16, uint8) error { return nil }
 
-func (transportPorts) AllocatePushTransport(context.Context, uint16, uint8, padef.TransportOptionsStruct, padef.TLSCredentials) error {
+func (transportPorts) AllocatePushTransport(context.Context, uint16, datatype.FabricIndex, padef.TransportOptionsStruct, padef.TLSCredentials) error {
 	return nil
 }
 func (transportPorts) DeallocatePushTransport(context.Context, uint16) error { return nil }

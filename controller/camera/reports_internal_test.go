@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/controller"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // countingImage counts the image reads of the service's report path.
@@ -18,7 +19,7 @@ type countingImage struct {
 	reads *atomic.Int32
 }
 
-func (c countingImage) providerEndpoints(nodeID uint64) []uint16 {
+func (c countingImage) providerEndpoints(nodeID datatype.NodeID) []datatype.EndpointNumber {
 	c.reads.Add(1)
 	return c.imageReader.providerEndpoints(nodeID)
 }
@@ -42,7 +43,7 @@ func reportsOn(t *testing.T, n int) (*Reports, controller.Config, *atomic.Int32,
 	}
 	r.attach(f.svc)
 	r.mu.Lock()
-	r.known["n"] = psCamera
+	r.known["n"] = datatype.NodeID(psCamera)
 	r.mu.Unlock()
 	return r, cfg, reads, f.svc
 }

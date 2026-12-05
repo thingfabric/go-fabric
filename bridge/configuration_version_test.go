@@ -8,6 +8,7 @@ import (
 
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // TestIncreaseConfigurationVersionRaisesTheDeviceAndTheNode pins matter.js
@@ -105,7 +106,7 @@ func TestIncreaseEndpointConfigurationVersionRaisesOneEndpoint(t *testing.T) {
 				t.Errorf("endpoint %d: %d, %v; want 2, true", target.ID, v, ok)
 			}
 			for _, id := range []uint16{0, 1, 0xFFFE} {
-				if _, ok := c.IncreaseEndpointConfigurationVersion(id); ok {
+				if _, ok := c.IncreaseEndpointConfigurationVersion(datatype.EndpointNumber(id)); ok {
 					t.Errorf("endpoint %d raised", id)
 				}
 			}
@@ -118,7 +119,7 @@ func TestIncreaseEndpointConfigurationVersionRaisesOneEndpoint(t *testing.T) {
 				t.Errorf("endpoint %d serves %d, want 1", ep.ID, ep.ConfigurationVersion())
 			}
 		}
-		empty := &ConfigurationChange{b: &Bridge{}, bridged: map[uint16]uint32{}}
+		empty := &ConfigurationChange{b: &Bridge{}, bridged: map[datatype.EndpointNumber]uint32{}}
 		if _, ok := empty.IncreaseEndpointConfigurationVersion(2); ok {
 			t.Error("a bridge without a topology raised an endpoint")
 		}

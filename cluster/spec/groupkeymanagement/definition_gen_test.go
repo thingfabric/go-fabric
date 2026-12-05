@@ -10,6 +10,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 var _ = spec.Register
@@ -34,19 +35,19 @@ func TestConstantsMatchTheDefinition(t *testing.T) {
 // struct and payload and decodes it back.
 func TestCodecsRoundTrip(t *testing.T) {
 	t.Parallel()
-	spectest.RoundTrip(t, GroupcastAdoptionStruct{GroupcastAdopted: true, FabricIndex: uint8(1)}, spec.DecodeStruct[GroupcastAdoptionStruct])
-	spectest.RoundTrip(t, GroupInfoMapStruct{GroupId: uint16(1), Endpoints: []uint16{uint16(1)}, GroupName: spectest.Ptr("x"), FabricIndex: uint8(1)}, spec.DecodeStruct[GroupInfoMapStruct])
-	spectest.RoundTrip(t, GroupKeyMapStruct{GroupId: uint16(1), GroupKeySetId: uint16(1), FabricIndex: uint8(1)}, spec.DecodeStruct[GroupKeyMapStruct])
-	spectest.RoundTrip(t, GroupKeySetStruct{GroupKeySetId: uint16(1), GroupKeySecurityPolicy: GroupKeySecurityPolicyEnum(0), EpochKey0: spec.ValueOf([]byte{1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1}), EpochStartTime0: spec.ValueOf(uint64(1)), EpochKey1: spec.ValueOf([]byte{1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1}), EpochStartTime1: spec.ValueOf(uint64(1)), EpochKey2: spec.ValueOf([]byte{1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1}), EpochStartTime2: spec.ValueOf(uint64(1)), GroupKeyMulticastPolicy: spectest.Ptr(GroupKeyMulticastPolicyEnum(0)), FabricIndex: spectest.Ptr(uint8(1))}, spec.DecodeStruct[GroupKeySetStruct])
-	spectest.RoundTripCommand(t, Definition, CmdKeySetWrite, spec.Request, KeySetWriteRequest{GroupKeySet: GroupKeySetStruct{GroupKeySetId: uint16(1), GroupKeySecurityPolicy: GroupKeySecurityPolicyEnum(0), EpochKey0: spec.ValueOf([]byte{1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1}), EpochStartTime0: spec.ValueOf(uint64(1)), EpochKey1: spec.ValueOf([]byte{1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1}), EpochStartTime1: spec.ValueOf(uint64(1)), EpochKey2: spec.ValueOf([]byte{1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1}), EpochStartTime2: spec.ValueOf(uint64(1)), GroupKeyMulticastPolicy: spectest.Ptr(GroupKeyMulticastPolicyEnum(0)), FabricIndex: spectest.Ptr(uint8(1))}})
+	spectest.RoundTrip(t, GroupcastAdoptionStruct{GroupcastAdopted: true, FabricIndex: datatype.FabricIndex(1)}, spec.DecodeStruct[GroupcastAdoptionStruct])
+	spectest.RoundTrip(t, GroupInfoMapStruct{GroupId: datatype.GroupID(1), Endpoints: []datatype.EndpointNumber{datatype.EndpointNumber(1)}, GroupName: spectest.Ptr("x"), FabricIndex: datatype.FabricIndex(1)}, spec.DecodeStruct[GroupInfoMapStruct])
+	spectest.RoundTrip(t, GroupKeyMapStruct{GroupId: datatype.GroupID(1), GroupKeySetId: uint16(1), FabricIndex: datatype.FabricIndex(1)}, spec.DecodeStruct[GroupKeyMapStruct])
+	spectest.RoundTrip(t, GroupKeySetStruct{GroupKeySetId: uint16(1), GroupKeySecurityPolicy: GroupKeySecurityPolicyEnum(0), EpochKey0: spec.ValueOf([]byte{1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1}), EpochStartTime0: spec.ValueOf(uint64(1)), EpochKey1: spec.ValueOf([]byte{1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1}), EpochStartTime1: spec.ValueOf(uint64(1)), EpochKey2: spec.ValueOf([]byte{1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1}), EpochStartTime2: spec.ValueOf(uint64(1)), GroupKeyMulticastPolicy: spectest.Ptr(GroupKeyMulticastPolicyEnum(0)), FabricIndex: spectest.Ptr(datatype.FabricIndex(1))}, spec.DecodeStruct[GroupKeySetStruct])
+	spectest.RoundTripCommand(t, Definition, CmdKeySetWrite, spec.Request, KeySetWriteRequest{GroupKeySet: GroupKeySetStruct{GroupKeySetId: uint16(1), GroupKeySecurityPolicy: GroupKeySecurityPolicyEnum(0), EpochKey0: spec.ValueOf([]byte{1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1}), EpochStartTime0: spec.ValueOf(uint64(1)), EpochKey1: spec.ValueOf([]byte{1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1}), EpochStartTime1: spec.ValueOf(uint64(1)), EpochKey2: spec.ValueOf([]byte{1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1}), EpochStartTime2: spec.ValueOf(uint64(1)), GroupKeyMulticastPolicy: spectest.Ptr(GroupKeyMulticastPolicyEnum(0)), FabricIndex: spectest.Ptr(datatype.FabricIndex(1))}})
 	spectest.RoundTripCommand(t, Definition, CmdKeySetRead, spec.Request, KeySetReadRequest{GroupKeySetId: uint16(1)})
-	spectest.RoundTripCommand(t, Definition, CmdKeySetReadResponse, spec.Response, KeySetReadResponse{GroupKeySet: GroupKeySetStruct{GroupKeySetId: uint16(1), GroupKeySecurityPolicy: GroupKeySecurityPolicyEnum(0), EpochKey0: spec.ValueOf([]byte{1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1}), EpochStartTime0: spec.ValueOf(uint64(1)), EpochKey1: spec.ValueOf([]byte{1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1}), EpochStartTime1: spec.ValueOf(uint64(1)), EpochKey2: spec.ValueOf([]byte{1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1}), EpochStartTime2: spec.ValueOf(uint64(1)), GroupKeyMulticastPolicy: spectest.Ptr(GroupKeyMulticastPolicyEnum(0)), FabricIndex: spectest.Ptr(uint8(1))}})
+	spectest.RoundTripCommand(t, Definition, CmdKeySetReadResponse, spec.Response, KeySetReadResponse{GroupKeySet: GroupKeySetStruct{GroupKeySetId: uint16(1), GroupKeySecurityPolicy: GroupKeySecurityPolicyEnum(0), EpochKey0: spec.ValueOf([]byte{1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1}), EpochStartTime0: spec.ValueOf(uint64(1)), EpochKey1: spec.ValueOf([]byte{1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1}), EpochStartTime1: spec.ValueOf(uint64(1)), EpochKey2: spec.ValueOf([]byte{1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1}), EpochStartTime2: spec.ValueOf(uint64(1)), GroupKeyMulticastPolicy: spectest.Ptr(GroupKeyMulticastPolicyEnum(0)), FabricIndex: spectest.Ptr(datatype.FabricIndex(1))}})
 	spectest.RoundTripCommand(t, Definition, CmdKeySetRemove, spec.Request, KeySetRemoveRequest{GroupKeySetId: uint16(1)})
 	spectest.RoundTripCommand(t, Definition, CmdKeySetReadAllIndices, spec.Request, KeySetReadAllIndicesRequest{})
 	spectest.RoundTripCommand(t, Definition, CmdKeySetReadAllIndicesResponse, spec.Response, KeySetReadAllIndicesResponse{GroupKeySetIds: []uint16{uint16(1)}})
-	spectest.RoundTripAttribute(t, Definition, AttrGroupKeyMap, spec.List[GroupKeyMapStruct]([]GroupKeyMapStruct{GroupKeyMapStruct{GroupId: uint16(1), GroupKeySetId: uint16(1), FabricIndex: uint8(1)}}))
-	spectest.RoundTripAttribute(t, Definition, AttrGroupTable, spec.List[GroupInfoMapStruct]([]GroupInfoMapStruct{GroupInfoMapStruct{GroupId: uint16(1), Endpoints: []uint16{uint16(1)}, GroupName: spectest.Ptr("x"), FabricIndex: uint8(1)}}))
-	spectest.RoundTripAttribute(t, Definition, AttrGroupcastAdoption, spec.List[GroupcastAdoptionStruct]([]GroupcastAdoptionStruct{GroupcastAdoptionStruct{GroupcastAdopted: true, FabricIndex: uint8(1)}}))
+	spectest.RoundTripAttribute(t, Definition, AttrGroupKeyMap, spec.List[GroupKeyMapStruct]([]GroupKeyMapStruct{GroupKeyMapStruct{GroupId: datatype.GroupID(1), GroupKeySetId: uint16(1), FabricIndex: datatype.FabricIndex(1)}}))
+	spectest.RoundTripAttribute(t, Definition, AttrGroupTable, spec.List[GroupInfoMapStruct]([]GroupInfoMapStruct{GroupInfoMapStruct{GroupId: datatype.GroupID(1), Endpoints: []datatype.EndpointNumber{datatype.EndpointNumber(1)}, GroupName: spectest.Ptr("x"), FabricIndex: datatype.FabricIndex(1)}}))
+	spectest.RoundTripAttribute(t, Definition, AttrGroupcastAdoption, spec.List[GroupcastAdoptionStruct]([]GroupcastAdoptionStruct{GroupcastAdoptionStruct{GroupcastAdopted: true, FabricIndex: datatype.FabricIndex(1)}}))
 }
 
 // TestCloneIsDeep holds every generated Clone to a deep copy
@@ -76,7 +77,7 @@ func TestTypedState(t *testing.T) {
 	values := full.AttributeValues()
 	// The stored values read back into a State, field by field.
 	var back State
-	back.FromAttributeValues(func(id uint32) (any, bool) { v, ok := values[id]; return v, ok })
+	back.FromAttributeValues(func(id datatype.AttributeID) (any, bool) { v, ok := values[id]; return v, ok })
 	// A populated value of every attribute over the wire, decoded by the
 	// definition: the controller's typed read equals the State the
 	// device reads from the same stored values.
@@ -86,7 +87,7 @@ func TestTypedState(t *testing.T) {
 	}
 	stored := sample.AttributeValues()
 	var device State
-	device.FromAttributeValues(func(id uint32) (any, bool) { v, ok := stored[id]; return v, ok })
+	device.FromAttributeValues(func(id datatype.AttributeID) (any, bool) { v, ok := stored[id]; return v, ok })
 	peer, absent := StateFrom(spectest.WireValues(t, stored))
 	spectest.EqualState(t, peer, device)
 	// Each State holds the patch it was read from, so a value

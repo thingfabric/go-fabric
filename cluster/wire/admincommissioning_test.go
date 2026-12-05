@@ -11,22 +11,23 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/cluster/wire"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
 // ---- attribute ID constants ----
 
 const (
-	admCommClusterID   uint32 = 0x003C
-	admCommAttrWindow  uint32 = 0x0000
-	admCommAttrFabric  uint32 = 0x0001
-	admCommAttrVendor  uint32 = 0x0002
-	admCommAttrFeatMap uint32 = 0xFFFC
-	admCommAttrRev     uint32 = 0xFFFD
+	admCommClusterID   datatype.ClusterID   = 0x003C
+	admCommAttrWindow  datatype.AttributeID = 0x0000
+	admCommAttrFabric  datatype.AttributeID = 0x0001
+	admCommAttrVendor  datatype.AttributeID = 0x0002
+	admCommAttrFeatMap datatype.AttributeID = 0xFFFC
+	admCommAttrRev     datatype.AttributeID = 0xFFFD
 
-	admCommCmdOpenWindow      uint32 = 0x00
-	admCommCmdOpenBasicWindow uint32 = 0x01
-	admCommCmdRevoke          uint32 = 0x02
+	admCommCmdOpenWindow      datatype.CommandID = 0x00
+	admCommCmdOpenBasicWindow datatype.CommandID = 0x01
+	admCommCmdRevoke          datatype.CommandID = 0x02
 )
 
 // ---- fakeWindowController ----
@@ -178,7 +179,7 @@ func TestAdmComm_Read_AdminFabricIndex_NotNull_ReturnsFabricIndex(t *testing.T) 
 	if !ok {
 		t.Fatal("MatterRead(AdminFabricIndex) returned ok=false")
 	}
-	if idx, _ := v.(uint8); idx != 7 {
+	if idx, _ := v.(datatype.FabricIndex); idx != 7 {
 		t.Errorf("AdminFabricIndex = %v, want 7", v)
 	}
 }
@@ -200,7 +201,7 @@ func TestAdmComm_Read_AdminVendorID_NotNull_ReturnsVendorID(t *testing.T) {
 	if !ok {
 		t.Fatal("MatterRead(AdminVendorID) returned ok=false")
 	}
-	if vid, _ := v.(uint16); vid != 0x1234 {
+	if vid, _ := v.(datatype.VendorID); vid != 0x1234 {
 		t.Errorf("AdminVendorID = 0x%04X, want 0x1234", vid)
 	}
 }
@@ -211,13 +212,13 @@ func TestAdmComm_Write_ReturnsErrorForEveryAttr(t *testing.T) {
 	// The three served attributes are read-only; FeatureMap and
 	// ClusterRevision are the dispatcher's, not served by the definition.
 	for attrID, want := range map[uint32]im.StatusCode{
-		admCommAttrWindow: im.StatusUnsupportedWrite, admCommAttrFabric: im.StatusUnsupportedWrite,
-		admCommAttrVendor:  im.StatusUnsupportedWrite,
-		admCommAttrFeatMap: im.StatusUnsupportedAttribute, admCommAttrRev: im.StatusUnsupportedAttribute,
+		uint32(admCommAttrWindow): im.StatusUnsupportedWrite, uint32(admCommAttrFabric): im.StatusUnsupportedWrite,
+		uint32(admCommAttrVendor):  im.StatusUnsupportedWrite,
+		uint32(admCommAttrFeatMap): im.StatusUnsupportedAttribute, uint32(admCommAttrRev): im.StatusUnsupportedAttribute,
 	} {
 		t.Run("", func(t *testing.T) {
 			t.Parallel()
-			err := ac.MatterWrite(context.Background(), attrID, uint8(0))
+			err := ac.MatterWrite(context.Background(), datatype.AttributeID(attrID), uint8(0))
 			if specserver.StatusOf(err) != want {
 				t.Errorf("MatterWrite(0x%04X): status %v (%v), want %v", attrID, specserver.StatusOf(err), err, want)
 			}
@@ -380,9 +381,9 @@ func TestAdmComm_Invoke_OpenWindow_ResolvesAdminVendorIDFromFabricStore(t *testi
 
 	var resolverCalls int
 	var resolverFabric uint8
-	ac.SetVendorIDResolver(func(_ context.Context, fabricIndex uint8) uint16 {
+	ac.SetVendorIDResolver(func(_ context.Context, fabricIndex datatype.FabricIndex) datatype.VendorID {
 		resolverCalls++
-		resolverFabric = fabricIndex
+		resolverFabric = uint8(fabricIndex)
 		return 0x1349 // matter.js test vendor
 	})
 
@@ -419,7 +420,7 @@ func TestAdmComm_Invoke_OpenWindow_PASEReturnsPakeParameterError(t *testing.T) {
 	ac.SetController(ctrl)
 
 	var resolverCalls int
-	ac.SetVendorIDResolver(func(_ context.Context, _ uint8) uint16 {
+	ac.SetVendorIDResolver(func(_ context.Context, _ datatype.FabricIndex) datatype.VendorID {
 		resolverCalls++
 		return 0xBEEF
 	})
@@ -452,7 +453,7 @@ func TestAdmComm_Invoke_OpenWindow_CallerProvidedVendorIDWins(t *testing.T) {
 	ctrl := &fakeWindowController{}
 	ac.SetController(ctrl)
 
-	ac.SetVendorIDResolver(func(_ context.Context, _ uint8) uint16 {
+	ac.SetVendorIDResolver(func(_ context.Context, _ datatype.FabricIndex) datatype.VendorID {
 		return 0x1349
 	})
 
@@ -511,9 +512,9 @@ func TestAdmComm_Reportable_ContainsRequiredAttributes(t *testing.T) {
 	ac := newAdmComm()
 	reportable := ac.MatterReportable()
 
-	want := []uint32{admCommAttrWindow, admCommAttrFabric, admCommAttrVendor}
+	want := []uint32{uint32(admCommAttrWindow), uint32(admCommAttrFabric), uint32(admCommAttrVendor)}
 	for _, id := range want {
-		found := slices.Contains(reportable, id)
+		found := slices.Contains(reportable, datatype.AttributeID(id))
 		if !found {
 			t.Errorf("MatterReportable() = %v; missing attr 0x%04X", reportable, id)
 		}

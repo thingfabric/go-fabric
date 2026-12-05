@@ -8,6 +8,7 @@ import (
 	"slices"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	matterparity "thingfabric.dev/go-fabric/parity"
 )
 
@@ -107,9 +108,9 @@ func mandatoryAttrIDs(c matterCluster) []uint32 {
 // TestServedClusterRevisionAndFeatureMap (W6-test-10).
 type parityCase struct {
 	jsID             uint32
-	codeClusterID    uint32
-	codeAttrIDs      []uint32 // attribute IDs implemented in MatterRead
-	skipMandatoryIDs []uint32 // matter.js IDs we explicitly do not expose
+	codeClusterID    datatype.ClusterID
+	codeAttrIDs      []datatype.AttributeID // attribute IDs implemented in MatterRead
+	skipMandatoryIDs []uint32               // matter.js IDs we explicitly do not expose
 	rationale        string
 }
 
@@ -121,9 +122,9 @@ type parityCase struct {
 func parityCases() []parityCase {
 	return []parityCase{
 		{
-			jsID:          basicInfoClusterID, // 0x0028
+			jsID:          uint32(basicInfoClusterID), // 0x0028
 			codeClusterID: basicInfoClusterID,
-			codeAttrIDs: []uint32{
+			codeAttrIDs: []datatype.AttributeID{
 				basicInfoAttrDataModelRevision, basicInfoAttrVendorName, basicInfoAttrVendorID,
 				basicInfoAttrProductName, basicInfoAttrProductID, basicInfoAttrNodeLabel,
 				basicInfoAttrLocation, basicInfoAttrHardwareVersion, basicInfoAttrHardwareVersionStr,
@@ -137,14 +138,14 @@ func parityCases() []parityCase {
 			},
 		},
 		{
-			jsID:          bridgedBasicInfoClusterID, // 0x0039
+			jsID:          uint32(bridgedBasicInfoClusterID), // 0x0039
 			codeClusterID: bridgedBasicInfoClusterID,
 			// bridgedBasicInfoAttrConfigurationVersion (0x0018) verifies
 			// parity with matter.js
 			// bridged-device-basic-information.element.ts:48 (conformance
 			// "P, [Rev >= v5]"). Production code in MatterRead and
 			// MatterAttributes already serves uint32(1) for this attribute.
-			codeAttrIDs: []uint32{
+			codeAttrIDs: []datatype.AttributeID{
 				bridgedBasicInfoAttrVendorName, bridgedBasicInfoAttrVendorID,
 				bridgedBasicInfoAttrProductName, bridgedBasicInfoAttrProductID,
 				bridgedBasicInfoAttrNodeLabel,
@@ -157,9 +158,9 @@ func parityCases() []parityCase {
 			},
 		},
 		{
-			jsID:          descriptorClusterID, // 0x001D
+			jsID:          uint32(descriptorClusterID), // 0x001D
 			codeClusterID: descriptorClusterID,
-			codeAttrIDs: []uint32{
+			codeAttrIDs: []datatype.AttributeID{
 				descriptorAttrDeviceTypeList, descriptorAttrServerList,
 				descriptorAttrClientList, descriptorAttrPartsList,
 			},
@@ -173,27 +174,27 @@ func parityCases() []parityCase {
 			rationale: "Descriptor.TagList — only required for tag-based composition; not used by the bridge.",
 		},
 		{
-			jsID:          gencommClusterID, // 0x0030
+			jsID:          uint32(gencommClusterID), // 0x0030
 			codeClusterID: gencommClusterID,
-			codeAttrIDs: []uint32{
+			codeAttrIDs: []datatype.AttributeID{
 				gencommAttrBreadcrumb, gencommAttrBasicCommissioningInfo,
 				gencommAttrRegulatoryConfig, gencommAttrLocationCapability,
 				gencommAttrSupportsConcurrentConnection,
 			},
 		},
 		{
-			jsID:          opcredsClusterID, // 0x003E
+			jsID:          uint32(opcredsClusterID), // 0x003E
 			codeClusterID: opcredsClusterID,
-			codeAttrIDs: []uint32{
+			codeAttrIDs: []datatype.AttributeID{
 				opcredsAttrNOCs, opcredsAttrFabrics, opcredsAttrSupportedFabrics,
 				opcredsAttrCommissionedFabrics, opcredsAttrTrustedRootCertificates,
 				opcredsAttrCurrentFabricIndex,
 			},
 		},
 		{
-			jsID:          accessControlClusterID, // 0x001F
+			jsID:          uint32(accessControlClusterID), // 0x001F
 			codeClusterID: accessControlClusterID,
-			codeAttrIDs: []uint32{
+			codeAttrIDs: []datatype.AttributeID{
 				accessControlAttrACL, accessControlAttrExtension,
 				accessControlAttrSubjectsPerAccessControl,
 				accessControlAttrTargetsPerAccessControl,
@@ -202,47 +203,47 @@ func parityCases() []parityCase {
 			},
 		},
 		{
-			jsID:          GroupcastClusterID, // 0x0065
+			jsID:          uint32(GroupcastClusterID), // 0x0065
 			codeClusterID: GroupcastClusterID,
-			codeAttrIDs: []uint32{
+			codeAttrIDs: []datatype.AttributeID{
 				groupcastAttrMembership, groupcastAttrMaxMembershipCount, groupcastAttrMaxMcastAddrCount,
 				groupcastAttrUsedMcastAddrCount, groupcastAttrFabricUnderTest,
 			},
 		},
 		{
-			jsID:          identifyClusterID, // 0x0003
+			jsID:          uint32(identifyClusterID), // 0x0003
 			codeClusterID: identifyClusterID,
-			codeAttrIDs: []uint32{
+			codeAttrIDs: []datatype.AttributeID{
 				identifyAttrTime, identifyAttrType,
 			},
 		},
 		{
-			jsID:          groupKeyMgmtClusterID, // 0x003F
+			jsID:          uint32(groupKeyMgmtClusterID), // 0x003F
 			codeClusterID: groupKeyMgmtClusterID,
-			codeAttrIDs: []uint32{
+			codeAttrIDs: []datatype.AttributeID{
 				groupKeyMgmtAttrGroupKeyMap, groupKeyMgmtAttrGroupTable,
 				groupKeyMgmtAttrMaxGroupsPerFabric, groupKeyMgmtAttrMaxGroupKeysPerFabric,
 			},
 		},
 		{
-			jsID:          netcommClusterID, // 0x0031
+			jsID:          uint32(netcommClusterID), // 0x0031
 			codeClusterID: netcommClusterID,
 			// ScanMaxTimeSeconds (0x0002) and ConnectMaxTimeSeconds (0x0003) have
 			// conformance "WI | TH" — feature-conditional; bridge is Ethernet-only.
-			codeAttrIDs: []uint32{
+			codeAttrIDs: []datatype.AttributeID{
 				netcommAttrMaxNetworks, netcommAttrNetworks,
 				netcommAttrInterfaceEnabled,
 				netcommAttrLastNetworkingStatus, netcommAttrLastNetworkID, netcommAttrLastConnectErrorValue,
 			},
 		},
 		{
-			jsID:          gendiagClusterID, // 0x0033
+			jsID:          uint32(gendiagClusterID), // 0x0033
 			codeClusterID: gendiagClusterID,
 			// TotalOperationalHours (0x0003), BootReason (0x0004) and fault
 			// list attrs (0x0005–0x0007) are conformance "O" in matter.js HEAD;
 			// only NetworkInterfaces, RebootCount, UpTime and
 			// TestEventTriggersEnabled carry conformance "M".
-			codeAttrIDs: []uint32{
+			codeAttrIDs: []datatype.AttributeID{
 				gendiagAttrNetworkInterfaces, gendiagAttrRebootCount,
 				gendiagAttrUpTime, gendiagAttrTestEventTriggersEnabled,
 			},
@@ -253,41 +254,41 @@ func parityCases() []parityCase {
 			// exposes no readable attributes beyond the globals (FeatureMap +
 			// ClusterRevision). skipMandatoryIDs is intentionally empty; the
 			// non-nil codeAttrIDs signals "checked, no mandatory cluster attrs".
-			jsID:             diaglogsClusterID, // 0x0032
+			jsID:             uint32(diaglogsClusterID), // 0x0032
 			codeClusterID:    diaglogsClusterID,
 			skipMandatoryIDs: []uint32{},
 			rationale:        "DiagnosticLogs has no cluster-specific mandatory attributes; all are commands only.",
 		},
 		{
-			jsID:          timeSyncClusterID, // 0x0038
+			jsID:          uint32(timeSyncClusterID), // 0x0038
 			codeClusterID: timeSyncClusterID,
 			// All other attrs (TimeSource, TrustedTimeSource, DefaultNtp, etc.)
 			// are conformance "O", "TSC", "NTPC", "TZ" or "NTPS" — feature-conditional.
-			codeAttrIDs: []uint32{
+			codeAttrIDs: []datatype.AttributeID{
 				timeSyncAttrUTCTime, timeSyncAttrGranularity,
 			},
 		},
 		{
-			jsID:          ICDManagementClusterID, // 0x0046
+			jsID:          uint32(ICDManagementClusterID), // 0x0046
 			codeClusterID: ICDManagementClusterID,
 			// All other attrs (RegisteredClients, IcdCounter, etc.) are
 			// conformance "CIP", "UAT" or "LITS" — feature-conditional.
-			codeAttrIDs: []uint32{
+			codeAttrIDs: []datatype.AttributeID{
 				0x0000, 0x0001, 0x0002, // IdleModeDuration, ActiveModeDuration, ActiveModeThreshold
 			},
 		},
 		{
-			jsID:          otaRequestorClusterID, // 0x002A — matter.js HEAD ota-software-update-requestor.element.ts:20
+			jsID:          uint32(otaRequestorClusterID), // 0x002A — matter.js HEAD ota-software-update-requestor.element.ts:20
 			codeClusterID: otaRequestorClusterID,
-			codeAttrIDs: []uint32{
+			codeAttrIDs: []datatype.AttributeID{
 				otaRequestorAttrDefaultOTAProviders, otaRequestorAttrUpdatePossible,
 				otaRequestorAttrUpdateState, otaRequestorAttrUpdateStateProgress,
 			},
 		},
 		{
-			jsID:          bindingClusterID, // 0x001E
+			jsID:          uint32(bindingClusterID), // 0x001E
 			codeClusterID: bindingClusterID,
-			codeAttrIDs: []uint32{
+			codeAttrIDs: []datatype.AttributeID{
 				bindingAttrBinding,
 			},
 		},
@@ -311,7 +312,7 @@ func TestParityMatterJS_ClusterIDs(t *testing.T) {
 		}
 		t.Run(js.Name, func(t *testing.T) {
 			t.Parallel()
-			if p.codeClusterID != p.jsID {
+			if p.codeClusterID != datatype.ClusterID(p.jsID) {
 				t.Errorf("code cluster ID 0x%04X != matter.js 0x%04X", p.codeClusterID, p.jsID)
 			}
 		})
@@ -344,7 +345,7 @@ func TestParityMatterJS_MandatoryAttributeCoverage(t *testing.T) {
 			t.Parallel()
 			impl := make(map[uint32]bool, len(p.codeAttrIDs))
 			for _, id := range p.codeAttrIDs {
-				impl[id] = true
+				impl[uint32(id)] = true
 			}
 			skip := make(map[uint32]bool, len(p.skipMandatoryIDs))
 			for _, id := range p.skipMandatoryIDs {
@@ -389,9 +390,9 @@ func TestParityMatterJS_NoSpuriousAttributes(t *testing.T) {
 		}
 		t.Run(js.Name, func(t *testing.T) {
 			t.Parallel()
-			known := make(map[uint32]bool, len(js.Attributes))
+			known := make(map[datatype.AttributeID]bool, len(js.Attributes))
 			for _, a := range js.Attributes {
-				known[a.ID] = true
+				known[datatype.AttributeID(a.ID)] = true
 			}
 			for _, id := range p.codeAttrIDs {
 				if id >= 0xFFF8 {

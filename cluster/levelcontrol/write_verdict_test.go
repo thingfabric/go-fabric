@@ -9,6 +9,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/levelcontrol"
 	lvldef "thingfabric.dev/go-fabric/cluster/spec/levelcontrol"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // laterHost is a host that applies an Options or OnLevel write later: its
@@ -45,7 +46,7 @@ func TestLevelWriteVerdictIsTheWrittenValueAgainstTheHeldOne(t *testing.T) {
 	ctx := context.Background()
 	for _, tc := range []struct {
 		name          string
-		attr          uint32
+		attr          datatype.AttributeID
 		held, written any
 	}{
 		{"Options", levelcontrol.AttrOptions, uint64(0), uint64(1)},

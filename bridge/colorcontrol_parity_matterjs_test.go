@@ -14,6 +14,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/light"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	ccdef "thingfabric.dev/go-fabric/cluster/spec/colorcontrol"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -66,7 +67,7 @@ func TestColorControlPayloadsMatchMatterJS(t *testing.T) {
 			srv := newFullColorServer(t)
 			switch f.Kind {
 			case "commands":
-				got := decodeCommandFields(t, ccdef.ClusterID, f.ID, f.BytesHex)
+				got := decodeCommandFields(t, ccdef.ClusterID, datatype.CommandID(f.ID), f.BytesHex)
 				enc := tlv.NewEncoder()
 				canonicalColorRequest(t, got).EncodeTLV(enc, tlv.AnonymousTag())
 				b, err := enc.Bytes()
@@ -76,14 +77,14 @@ func TestColorControlPayloadsMatchMatterJS(t *testing.T) {
 				if hex.EncodeToString(b) != f.BytesHex {
 					t.Fatalf("%s: decoded %+v re-encodes to %x, matter.js %s", f.Element, got, b, f.BytesHex)
 				}
-				if _, err := srv.MatterInvoke(context.Background(), f.ID, got); err != nil {
+				if _, err := srv.MatterInvoke(context.Background(), datatype.CommandID(f.ID), got); err != nil {
 					t.Fatalf("%s: MatterInvoke(%+v): %v", f.Element, got, err)
 				}
 			case "attributes":
 				id := map[string]uint32{
-					"CurrentX": ccdef.AttrCurrentX, "CurrentHue": ccdef.AttrCurrentHue,
-					"EnhancedCurrentHue": ccdef.AttrEnhancedCurrentHue, "EnhancedColorMode": ccdef.AttrEnhancedColorMode,
-					"ColorLoopActive": ccdef.AttrColorLoopActive, "ColorCapabilities": ccdef.AttrColorCapabilities,
+					"CurrentX": uint32(ccdef.AttrCurrentX), "CurrentHue": uint32(ccdef.AttrCurrentHue),
+					"EnhancedCurrentHue": uint32(ccdef.AttrEnhancedCurrentHue), "EnhancedColorMode": uint32(ccdef.AttrEnhancedColorMode),
+					"ColorLoopActive": uint32(ccdef.AttrColorLoopActive), "ColorCapabilities": uint32(ccdef.AttrColorCapabilities),
 				}[f.Element]
 				if f.Element == "ColorLoopActive" {
 					if _, err := srv.MatterInvoke(context.Background(), ccdef.CmdColorLoopSet, ccdef.ColorLoopSetRequest{
@@ -93,7 +94,7 @@ func TestColorControlPayloadsMatchMatterJS(t *testing.T) {
 						t.Fatal(err)
 					}
 				}
-				v, ok := srv.MatterRead(id)
+				v, ok := srv.MatterRead(datatype.AttributeID(id))
 				if !ok {
 					t.Fatalf("%s not served", f.Element)
 				}
@@ -153,7 +154,7 @@ func TestColorControlRequestsRefusedAsMatterJS(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
 		name   string
-		cmd    uint32
+		cmd    datatype.CommandID
 		fields func(enc *tlv.Encoder)
 		want   im.StatusCode
 	}{

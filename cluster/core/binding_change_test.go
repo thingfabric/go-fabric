@@ -13,12 +13,13 @@ import (
 	"thingfabric.dev/go-fabric/cluster/core"
 	bindingdef "thingfabric.dev/go-fabric/cluster/spec/binding"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
 // bindingChange is one OnChange call.
 type bindingChange struct {
-	fabric         uint8
+	fabric         datatype.FabricIndex
 	added, removed []string
 }
 
@@ -27,7 +28,7 @@ type changeRecorder struct {
 	got []bindingChange
 }
 
-func (r *changeRecorder) fn(fabric uint8, added, removed []bindingdef.TargetStruct) {
+func (r *changeRecorder) fn(fabric datatype.FabricIndex, added, removed []bindingdef.TargetStruct) {
 	keys := func(l []bindingdef.TargetStruct) []string {
 		out := make([]string, 0, len(l))
 		for _, t := range l {
@@ -50,7 +51,7 @@ func (r *changeRecorder) take() []bindingChange {
 
 // fabricCtx is the context the bridge gives a write on a session of
 // fabric (bridge/receive_dispatch.go writeFabricIndex).
-func fabricCtx(fabric uint8) context.Context {
+func fabricCtx(fabric datatype.FabricIndex) context.Context {
 	return im.WithFabricFilter(context.Background(), false, fabric)
 }
 
@@ -203,14 +204,14 @@ func TestBindingFabricScopedWrite(t *testing.T) {
 func TestBindingGeneratedValue(t *testing.T) {
 	t.Parallel()
 	b := sourcedBinding()
-	node, ep, cl := uint64(2), uint16(1), uint32(6)
+	node, ep, cl := datatype.NodeID(2), datatype.EndpointNumber(1), datatype.ClusterID(6)
 	if err := b.MatterWrite(fabricCtx(4), 0, []bindingdef.TargetStruct{{Node: &node, Endpoint: &ep, Cluster: &cl}}); err != nil {
 		t.Fatal(err)
 	}
 	if got := coreEntries(b); len(got) != 1 || got[0] != (core.TargetStruct{Node: 2, Endpoint: 1, Cluster: 6, FabricIndex: 4}) {
 		t.Fatalf("entries %+v", got)
 	}
-	zero := uint16(0)
+	zero := datatype.GroupID(0)
 	var sce im.StatusCodeError
 	err := b.MatterWrite(fabricCtx(4), 0, []bindingdef.TargetStruct{{Group: &zero}})
 	if !errors.As(err, &sce) || sce.MatterStatusCode() != im.StatusConstraintError {
@@ -271,7 +272,7 @@ func TestBindingOrigins(t *testing.T) {
 	}
 	want := func(step string, origin contract.Origin) {
 		t.Helper()
-		if c := take(); len(c) != 1 || c[0].Origin != origin || !slices.Equal(c[0].Attributes, []uint32{bindingdef.AttrBinding}) {
+		if c := take(); len(c) != 1 || c[0].Origin != origin || !slices.Equal(c[0].Attributes, []datatype.AttributeID{bindingdef.AttrBinding}) {
 			t.Errorf("%s: changes %+v, want one of Binding from %v", step, c, origin)
 		}
 	}
@@ -283,7 +284,7 @@ func TestBindingOrigins(t *testing.T) {
 		t.Errorf("the same list again: %+v", c)
 	}
 	e2 := core.TargetStruct{Node: 3, Endpoint: 2, Cluster: 6, FabricIndex: 2}
-	if err := b.SetAttributes(map[uint32]any{bindingdef.AttrBinding: []core.TargetStruct{{Node: 2, Endpoint: 1, Cluster: 6, FabricIndex: 1}, e2}}); err != nil {
+	if err := b.SetAttributes(map[datatype.AttributeID]any{bindingdef.AttrBinding: []core.TargetStruct{{Node: 2, Endpoint: 1, Cluster: 6, FabricIndex: 1}, e2}}); err != nil {
 		t.Fatal(err)
 	}
 	want("host set", contract.OriginHostSet)

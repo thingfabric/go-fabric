@@ -10,6 +10,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/closure"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	cd "thingfabric.dev/go-fabric/cluster/spec/closuredimension"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // latchingPanel records, while it takes a SetTarget or Step, a Latch
@@ -41,7 +42,7 @@ func TestACommandKeepsATargetFieldTheHostSetMeanwhile(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
 		name string
-		cmd  uint32
+		cmd  datatype.CommandID
 		req  any
 	}{
 		{"SetTarget", cd.CmdSetTarget, cd.SetTargetRequest{Position: ptrTo(uint16(5000))}},

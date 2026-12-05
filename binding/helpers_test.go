@@ -15,6 +15,7 @@ import (
 	"thingfabric.dev/go-fabric/client/handshake"
 	"thingfabric.dev/go-fabric/client/peer"
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -68,61 +69,61 @@ func (s *logSink) reasons(level slog.Level) []string {
 type fakeTopology struct {
 	mu      sync.Mutex
 	nodeIDs map[uint8]uint64
-	servers map[uint16][]uint32
-	clients map[uint16][]uint32
+	servers map[uint16][]datatype.ClusterID
+	clients map[uint16][]datatype.ClusterID
 	keys    map[[2]uint16]bool
 }
 
 func newFakeTopology() *fakeTopology {
 	return &fakeTopology{
 		nodeIDs: map[uint8]uint64{1: 100},
-		servers: map[uint16][]uint32{1: {0x0003, 0x001E}, 2: {0x0006}},
-		clients: map[uint16][]uint32{1: {0x0003, 0x0006}},
+		servers: map[uint16][]datatype.ClusterID{1: {0x0003, 0x001E}, 2: {0x0006}},
+		clients: map[uint16][]datatype.ClusterID{1: {0x0003, 0x0006}},
 		keys:    map[[2]uint16]bool{},
 	}
 }
 
-func (f *fakeTopology) NodeID(fabricIndex uint8) (uint64, bool) {
+func (f *fakeTopology) NodeID(fabricIndex datatype.FabricIndex) (datatype.NodeID, bool) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	id, ok := f.nodeIDs[fabricIndex]
-	return id, ok
+	id, ok := f.nodeIDs[uint8(fabricIndex)]
+	return datatype.NodeID(id), ok
 }
 
-func (f *fakeTopology) HasEndpoint(ep uint16) bool {
+func (f *fakeTopology) HasEndpoint(ep datatype.EndpointNumber) bool {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	_, ok := f.servers[ep]
+	_, ok := f.servers[uint16(ep)]
 	return ok
 }
 
-func (f *fakeTopology) HasServer(ep uint16, cluster uint32) bool {
+func (f *fakeTopology) HasServer(ep datatype.EndpointNumber, cluster datatype.ClusterID) bool {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	return slices.Contains(f.servers[ep], cluster)
+	return slices.Contains(f.servers[uint16(ep)], cluster)
 }
 
-func (f *fakeTopology) ClientClusters(ep uint16) []uint32 {
+func (f *fakeTopology) ClientClusters(ep datatype.EndpointNumber) []datatype.ClusterID {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	return slices.Clone(f.clients[ep])
+	return slices.Clone(f.clients[uint16(ep)])
 }
 
-func (f *fakeTopology) HasGroupKey(fabricIndex uint8, group uint16) bool {
+func (f *fakeTopology) HasGroupKey(fabricIndex datatype.FabricIndex, group datatype.GroupID) bool {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	return f.keys[[2]uint16{uint16(fabricIndex), group}]
+	return f.keys[[2]uint16{uint16(fabricIndex), uint16(group)}]
 }
 
-func (f *fakeTopology) setKey(fabricIndex uint8, group uint16, held bool) {
+func (f *fakeTopology) setKey(fabricIndex datatype.FabricIndex, group datatype.GroupID, held bool) {
 	f.mu.Lock()
-	f.keys[[2]uint16{uint16(fabricIndex), group}] = held
+	f.keys[[2]uint16{uint16(fabricIndex), uint16(group)}] = held
 	f.mu.Unlock()
 }
 
-func (f *fakeTopology) setClients(ep uint16, clients ...uint32) {
+func (f *fakeTopology) setClients(ep datatype.EndpointNumber, clients ...datatype.ClusterID) {
 	f.mu.Lock()
-	f.clients[ep] = clients
+	f.clients[uint16(ep)] = clients
 	f.mu.Unlock()
 }
 
@@ -281,8 +282,8 @@ func (l *fakeLink) connected(p *peer.Peer) int {
 
 // fakeGroupTarget records what is sent to the group.
 type fakeGroupTarget struct {
-	fabricIndex uint8
-	group       uint16
+	fabricIndex datatype.FabricIndex
+	group       datatype.GroupID
 }
 
 func (fakeGroupTarget) Invoke(context.Context, im.ConcreteCommandPath, spec.Encodable) error {
@@ -296,7 +297,7 @@ type fakeGroups struct {
 	err   error
 }
 
-func (g *fakeGroups) Sender(_ context.Context, fabricIndex uint8, group uint16) (GroupTarget, error) {
+func (g *fakeGroups) Sender(_ context.Context, fabricIndex datatype.FabricIndex, group datatype.GroupID) (GroupTarget, error) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	g.calls++
@@ -383,7 +384,7 @@ func (h *harness) takeRemoved() []Resolution {
 
 var errNoPeer = errors.New("no such peer")
 
-func peerAddr(fabricIndex uint8, node uint64) handshake.PeerAddress {
+func peerAddr(fabricIndex datatype.FabricIndex, node datatype.NodeID) handshake.PeerAddress {
 	return handshake.PeerAddress{FabricIndex: fabricIndex, NodeID: node}
 }
 

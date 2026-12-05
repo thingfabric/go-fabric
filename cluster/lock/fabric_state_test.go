@@ -12,6 +12,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	lockdef "thingfabric.dev/go-fabric/cluster/spec/doorlock"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/store"
 )
@@ -28,8 +29,8 @@ func lockUser(index uint16, creator, modifier uint8, creds ...store.DoorLockCred
 		UserType:                uint8(lockdef.UserTypeUnrestrictedUser),
 		CredentialRule:          uint8(lockdef.CredentialRuleSingle),
 		Credentials:             append([]store.DoorLockCredentialRef{}, creds...),
-		CreatorFabricIndex:      creator,
-		LastModifiedFabricIndex: modifier,
+		CreatorFabricIndex:      datatype.FabricIndex(creator),
+		LastModifiedFabricIndex: datatype.FabricIndex(modifier),
 		CreatedThroughMatter:    true,
 		ModifiedThroughMatter:   true,
 	}
@@ -83,13 +84,13 @@ func TestDropFabricClearsTheRemovedFabricFromUsersAndCredentials(t *testing.T) {
 	if !ok {
 		t.Fatal("DoorLockServer does not implement contract.FabricScopedState: a removed fabric's index stays in its users and credentials")
 	}
-	if got := fs.MatterHeldFabrics(); !slices.Equal(sorted(got), []uint8{pairFabric, removedFabric}) {
+	if got := fs.MatterHeldFabrics(); !slices.Equal(sorted(got), []datatype.FabricIndex{pairFabric, removedFabric}) {
 		t.Fatalf("held %v, want [1 2]", got)
 	}
 	if err := fs.MatterDropFabric(context.Background(), removedFabric); err != nil {
 		t.Fatal(err)
 	}
-	if got := fs.MatterHeldFabrics(); !slices.Equal(got, []uint8{pairFabric}) {
+	if got := fs.MatterHeldFabrics(); !slices.Equal(got, []datatype.FabricIndex{pairFabric}) {
 		t.Errorf("held after the drop %v, want [1]", got)
 	}
 
@@ -99,7 +100,7 @@ func TestDropFabricClearsTheRemovedFabricFromUsersAndCredentials(t *testing.T) {
 		t.Fatalf("users %+v, want %d: a removal deletes no user", users, len(want))
 	}
 	for _, u := range users {
-		if got := [2]uint8{u.CreatorFabricIndex, u.LastModifiedFabricIndex}; got != want[u.UserIndex] {
+		if got := [2]uint8{uint8(u.CreatorFabricIndex), uint8(u.LastModifiedFabricIndex)}; got != want[u.UserIndex] {
 			t.Errorf("user %d creator/last modified %v, want %v", u.UserIndex, got, want[u.UserIndex])
 		}
 	}
@@ -109,16 +110,16 @@ func TestDropFabricClearsTheRemovedFabricFromUsersAndCredentials(t *testing.T) {
 
 	res, _ := invokeStatus(t, srv, ctx, lockdef.CmdGetUser, lockdef.GetUserRequest{UserIndex: 2})
 	got := res.(lockdef.GetUserResponse)
-	if got.CreatorFabricIndex != spec.ValueOf[uint8](0) || got.LastModifiedFabricIndex != spec.ValueOf[uint8](0) {
+	if got.CreatorFabricIndex != spec.ValueOf[datatype.FabricIndex](0) || got.LastModifiedFabricIndex != spec.ValueOf[datatype.FabricIndex](0) {
 		t.Errorf("GetUser 2 creator %+v last modified %+v, want the value 0", got.CreatorFabricIndex, got.LastModifiedFabricIndex)
 	}
 	cres, _ := invokeStatus(t, srv, ctx, lockdef.CmdGetCredentialStatus, lockdef.GetCredentialStatusRequest{Credential: credential(lockdef.CredentialTypePin, 2)})
 	cs := cres.(lockdef.GetCredentialStatusResponse)
-	if !cs.CredentialExists || cs.CreatorFabricIndex != spec.ValueOf[uint8](0) || cs.LastModifiedFabricIndex != spec.ValueOf[uint8](0) {
+	if !cs.CredentialExists || cs.CreatorFabricIndex != spec.ValueOf[datatype.FabricIndex](0) || cs.LastModifiedFabricIndex != spec.ValueOf[datatype.FabricIndex](0) {
 		t.Errorf("GetCredentialStatus PIN 2 = %+v, want the credential with creator and last modified 0", cs)
 	}
 	cres, _ = invokeStatus(t, srv, ctx, lockdef.CmdGetCredentialStatus, lockdef.GetCredentialStatusRequest{Credential: credential(lockdef.CredentialTypePin, 1)})
-	if cs := cres.(lockdef.GetCredentialStatusResponse); cs.CreatorFabricIndex != spec.ValueOf[uint8](pairFabric) {
+	if cs := cres.(lockdef.GetCredentialStatusResponse); cs.CreatorFabricIndex != spec.ValueOf[datatype.FabricIndex](pairFabric) {
 		t.Errorf("GetCredentialStatus PIN 1 creator %+v, want the pair's fabric kept", cs.CreatorFabricIndex)
 	}
 
@@ -134,7 +135,7 @@ func TestDropFabricClearsTheRemovedFabricFromUsersAndCredentials(t *testing.T) {
 		t.Fatal("the cleared records were not persisted")
 	}
 	for _, u := range saved.Users {
-		if got := [2]uint8{u.CreatorFabricIndex, u.LastModifiedFabricIndex}; got != want[u.UserIndex] {
+		if got := [2]uint8{uint8(u.CreatorFabricIndex), uint8(u.LastModifiedFabricIndex)}; got != want[u.UserIndex] {
 			t.Errorf("persisted user %d creator/last modified %v, want %v", u.UserIndex, got, want[u.UserIndex])
 		}
 	}
@@ -161,7 +162,7 @@ func TestDropFabricHoldingNothingChangesNothing(t *testing.T) {
 	}
 	before := srv.Users()
 	for _, f := range []uint8{0, 3} {
-		if err := fs.MatterDropFabric(context.Background(), f); err != nil {
+		if err := fs.MatterDropFabric(context.Background(), datatype.FabricIndex(f)); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -185,7 +186,7 @@ func TestDropFabricHoldingNothingChangesNothing(t *testing.T) {
 	}
 }
 
-func sorted(s []uint8) []uint8 {
+func sorted[T ~uint8](s []T) []T {
 	out := slices.Clone(s)
 	slices.Sort(out)
 	return out

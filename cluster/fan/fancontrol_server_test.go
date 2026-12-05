@@ -15,6 +15,7 @@ import (
 	fandef "thingfabric.dev/go-fabric/cluster/spec/fancontrol"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	clusterwire "thingfabric.dev/go-fabric/cluster/wire"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -50,7 +51,7 @@ func (d *device) FanState() fandef.State {
 	return d.st
 }
 
-func settingOf(v *uint8, attr uint32, null []uint32) *fanSetting {
+func settingOf(v *uint8, attr datatype.AttributeID, null []datatype.AttributeID) *fanSetting {
 	switch {
 	case slices.Contains(null, attr):
 		return &fanSetting{Null: true}
@@ -205,23 +206,23 @@ func TestAttributeSurfaceFollowsFeatures(t *testing.T) {
 	t.Parallel()
 	d := &device{}
 	basic := newBasic(t, d, fan.SequenceOffLowHigh, 0)
-	if got := basic.MatterAttributes(); !slices.Equal(got, []uint32{0, 1, 2, 3}) {
+	if got := basic.MatterAttributes(); !slices.Equal(got, []datatype.AttributeID{0, 1, 2, 3}) {
 		t.Errorf("basic attributes = %v", got)
 	}
-	if got := basic.MatterReportable(); !slices.Equal(got, []uint32{0, 2, 3}) {
+	if got := basic.MatterReportable(); !slices.Equal(got, []datatype.AttributeID{0, 2, 3}) {
 		t.Errorf("basic reportable = %v", got)
 	}
 	if got := basic.MatterAcceptedCommands(); len(got) != 0 {
 		t.Errorf("basic accepted commands = %v", got)
 	}
 	full := newFull(t, d)
-	if got := full.MatterAttributes(); !slices.Equal(got, []uint32{0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11}) {
+	if got := full.MatterAttributes(); !slices.Equal(got, []datatype.AttributeID{0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11}) {
 		t.Errorf("full attributes = %v", got)
 	}
-	if got := full.MatterReportable(); !slices.Equal(got, []uint32{0, 2, 3, 5, 6, 8, 10, 11}) {
+	if got := full.MatterReportable(); !slices.Equal(got, []datatype.AttributeID{0, 2, 3, 5, 6, 8, 10, 11}) {
 		t.Errorf("full reportable = %v", got)
 	}
-	if got := full.MatterAcceptedCommands(); !slices.Equal(got, []uint32{fan.CmdStep}) {
+	if got := full.MatterAcceptedCommands(); !slices.Equal(got, []datatype.CommandID{fan.CmdStep}) {
 		t.Errorf("full accepted commands = %v", got)
 	}
 	if got := full.MatterGeneratedCommands(); len(got) != 0 {
@@ -243,7 +244,7 @@ func TestReadsProjectAndClampTheHostState(t *testing.T) {
 		WindSetting: fan.WindNatural | fan.WindSleep, AirflowDirection: fan.AirflowReverse,
 	}}
 	srv := newFull(t, d)
-	want := map[uint32]any{
+	want := map[datatype.AttributeID]any{
 		fan.AttrFanMode:                   uint8(fan.FanModeMedium),
 		fan.AttrFanModeSequence:           uint8(fan.SequenceOffLowMedHighAuto),
 		fan.AttrPercentSetting:            uint8(100),
@@ -265,7 +266,7 @@ func TestReadsProjectAndClampTheHostState(t *testing.T) {
 		}
 	}
 	d.st.PercentSetting, d.st.SpeedSetting = nil, nil
-	for _, id := range []uint32{fan.AttrPercentSetting, fan.AttrSpeedSetting} {
+	for _, id := range []datatype.AttributeID{fan.AttrPercentSetting, fan.AttrSpeedSetting} {
 		if got, ok := srv.MatterRead(id); !ok || got != nil {
 			t.Errorf("null setting 0x%04X read (%v, %v)", id, got, ok)
 		}
@@ -400,7 +401,7 @@ func TestPercentAndSpeedWrites(t *testing.T) {
 
 	// Null writes leave the attributes unchanged and succeed.
 	n := len(d.applied)
-	for _, id := range []uint32{fan.AttrPercentSetting, fan.AttrSpeedSetting} {
+	for _, id := range []datatype.AttributeID{fan.AttrPercentSetting, fan.AttrSpeedSetting} {
 		if err := srv.MatterWrite(ctx, id, nil); err != nil {
 			t.Errorf("null write 0x%04X: %v", id, err)
 		}
@@ -564,7 +565,7 @@ func TestWriteAdvancesTheDataVersionOnlyOnAChange(t *testing.T) {
 	srv := newFull(t, d)
 	for _, w := range []struct {
 		name string
-		attr uint32
+		attr datatype.AttributeID
 		v    any
 		want uint32
 	}{
@@ -583,7 +584,7 @@ func TestWriteAdvancesTheDataVersionOnlyOnAChange(t *testing.T) {
 		if err := srv.MatterWrite(ctx, w.attr, w.v); err != nil {
 			t.Fatalf("%s: %v", w.name, err)
 		}
-		if got := srv.MatterDataVersion() - before; got != w.want {
+		if got := srv.MatterDataVersion() - before; got != datatype.DataVersion(w.want) {
 			t.Errorf("%s moved the DataVersion by %d, want %d", w.name, got, w.want)
 		}
 	}

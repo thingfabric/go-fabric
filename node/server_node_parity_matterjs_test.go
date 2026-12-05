@@ -33,6 +33,7 @@ import (
 	basicinfo "thingfabric.dev/go-fabric/cluster/spec/basicinformation"
 	"thingfabric.dev/go-fabric/cluster/spec/descriptor"
 	"thingfabric.dev/go-fabric/controller/commissioner"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/fabrictestseam"
@@ -42,7 +43,7 @@ import (
 )
 
 // removeFabricFields is OperationalCredentials.RemoveFabric's request.
-type removeFabricFields struct{ fabricIndex uint8 }
+type removeFabricFields struct{ fabricIndex datatype.FabricIndex }
 
 func (r removeFabricFields) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 	enc.StartStruct(tag)
@@ -64,13 +65,13 @@ func (a armFailSafeFields) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 }
 
 const (
-	gencommClusterID       uint32 = 0x0030
-	opCredsClusterID       uint32 = 0x003E
-	opCredsCmdRemoveFabric uint32 = 0x0A
+	gencommClusterID       datatype.ClusterID = 0x0030
+	opCredsClusterID       datatype.ClusterID = 0x003E
+	opCredsCmdRemoveFabric datatype.CommandID = 0x0A
 )
 
 // fabricIndexOf is the device's index of the pair's fabric.
-func fabricIndexOf(t *testing.T, p *fabrictest.Pair) uint8 {
+func fabricIndexOf(t *testing.T, p *fabrictest.Pair) datatype.FabricIndex {
 	t.Helper()
 	fabrics, err := p.Device.Node().FabricInfos(parityCtx(t))
 	if err != nil {
@@ -101,7 +102,7 @@ func secondFabric(t *testing.T, site *fabrictest.Site, p *fabrictest.Pair) *fabr
 
 // eventsOfFabric counts the device's events whose payload carries the
 // fabric index, matter.js's occurrencesPerFabric.
-func eventsOfFabric(n *node.Node, fabricIndex uint8, skip func(cluster, event uint32) bool) int {
+func eventsOfFabric(n *node.Node, fabricIndex datatype.FabricIndex, skip func(cluster datatype.ClusterID, event datatype.EventID) bool) int {
 	count := 0
 	for _, rec := range n.Bridge().EventLog().Query(0xFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0) {
 		if skip != nil && skip(rec.Cluster, rec.EventID) {
@@ -241,17 +242,17 @@ func TestServerNodeParity(t *testing.T) {
 		ctx := parityCtx(t)
 		n := p.Device.Node()
 		aclOf := func(idx uint8) int {
-			acl, err := n.Store().ListACL(ctx, idx)
+			acl, err := n.Store().ListACL(ctx, datatype.FabricIndex(idx))
 			if err != nil {
 				t.Fatal(err)
 			}
 			return len(acl)
 		}
 		first, second := fabricIndexOf(t, p), fabricIndexOf(t, p2)
-		if aclOf(first) != 1 || aclOf(second) != 1 {
-			t.Fatalf("ACL entries %d, %d, want 1 each", aclOf(first), aclOf(second))
+		if aclOf(uint8(first)) != 1 || aclOf(uint8(second)) != 1 {
+			t.Fatalf("ACL entries %d, %d, want 1 each", aclOf(uint8(first)), aclOf(uint8(second)))
 		}
-		leave := func(cluster, event uint32) bool {
+		leave := func(cluster datatype.ClusterID, event datatype.EventID) bool {
 			return cluster == basicinfo.ClusterID && event == basicinfo.EventLeave
 		}
 		if a, b := eventsOfFabric(n, first, leave), eventsOfFabric(n, second, leave); a != 1 || b != 1 {
@@ -266,8 +267,8 @@ func TestServerNodeParity(t *testing.T) {
 		}); err != nil {
 			t.Fatal(err)
 		}
-		if aclOf(first) != 0 || aclOf(second) != 1 {
-			t.Fatalf("ACL entries %d, %d after the removal, want 0 and 1", aclOf(first), aclOf(second))
+		if aclOf(uint8(first)) != 0 || aclOf(uint8(second)) != 1 {
+			t.Fatalf("ACL entries %d, %d after the removal, want 0 and 1", aclOf(uint8(first)), aclOf(uint8(second)))
 		}
 		if a, b := eventsOfFabric(n, first, leave), eventsOfFabric(n, second, leave); a != 0 || b != 1 {
 			t.Fatalf("fabric-scoped events %d, %d after the removal, want 0 and 1", a, b)
@@ -331,7 +332,7 @@ func TestServerNodeParity(t *testing.T) {
 		p := site.CommissionedPair(fabrictest.PairOptions{Device: fabrictest.Topology{Bridged: []node.Endpoint{light}}})
 		ctx := parityCtx(t)
 		lightEP, _ := p.Device.EndpointOf("light:1")
-		parts := func(ep uint16) []uint64 {
+		parts := func(ep datatype.EndpointNumber) []uint64 {
 			d, err := fabrictest.Read(ctx, p, attrPath(ep, descriptor.ClusterID, descriptor.AttrPartsList))
 			if err != nil {
 				t.Fatal(err)

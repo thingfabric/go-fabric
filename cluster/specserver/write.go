@@ -13,7 +13,10 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"thingfabric.dev/go-fabric/internal/idvalue"
+
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/datatype"
 
 	"thingfabric.dev/go-fabric/im"
 )
@@ -24,7 +27,7 @@ import (
 // resolve admits every value, as matter.js's does (Constraint.ts:193-205
 // at db91886c); one computed from literals alone ("max 2^62 - 1") always
 // holds.
-type Siblings func(attrID uint32) (any, bool)
+type Siblings func(attrID datatype.AttributeID) (any, bool)
 
 // ValidateWrite checks a write the way matter.js answers one
 // (packages/protocol/src/action/server/AttributeWriteResponse.ts, then the
@@ -42,7 +45,7 @@ type Siblings func(attrID uint32) (any, bool)
 // CONSTRAINT_ERROR. A value of the wrong Go type is CONSTRAINT_ERROR as
 // well — the convention every server in this module follows for a value
 // the bridge decoded into a type the attribute does not hold.
-func (i *Elements) ValidateWrite(attrID uint32, value any, peers Siblings) (any, error) {
+func (i *Elements) ValidateWrite(attrID datatype.AttributeID, value any, peers Siblings) (any, error) {
 	a := i.def.Attribute(attrID)
 	if a == nil || !i.Serves(attrID) {
 		return nil, spec.Errorf(im.StatusUnsupportedAttribute, "%s: attribute 0x%04X is not served", i.def.Name, attrID)
@@ -110,7 +113,7 @@ func (i *Elements) inPeer(in string, v any, peers Siblings) bool {
 // value to the conformance of the bits it sets ([Elements.ValidateWrite]
 // does not). A refusal is a [spec.StatusError] with CONSTRAINT_ERROR,
 // UNSUPPORTED_ATTRIBUTE for an attribute the cluster does not define.
-func (i *Elements) CheckValue(attrID uint32, value any, peers Siblings) (any, error) {
+func (i *Elements) CheckValue(attrID datatype.AttributeID, value any, peers Siblings) (any, error) {
 	a := i.def.Attribute(attrID)
 	if a == nil {
 		return nil, spec.Errorf(im.StatusUnsupportedAttribute, "%s: attribute 0x%04X is not defined", i.def.Name, attrID)
@@ -701,7 +704,7 @@ func structField(v any, name string) (any, bool) {
 }
 
 func asUint(v any) (uint64, bool) {
-	switch x := v.(type) {
+	switch x := idvalue.Plain(v).(type) {
 	case uint8:
 		return uint64(x), true
 	case uint16:
@@ -723,7 +726,7 @@ func asUint(v any) (uint64, bool) {
 }
 
 func asInt(v any) (int64, bool) {
-	switch x := v.(type) {
+	switch x := idvalue.Plain(v).(type) {
 	case int8:
 		return int64(x), true
 	case int16:

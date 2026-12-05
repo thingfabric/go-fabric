@@ -450,8 +450,8 @@ func caseSC86() goCertCase {
 			endpoints, clusters := map[uint16]bool{}, map[[2]uint32]bool{}
 			for i := range rep.Attributes {
 				p := &rep.Attributes[i].Path
-				endpoints[p.Endpoint] = true
-				clusters[[2]uint32{uint32(p.Endpoint), p.Cluster}] = true
+				endpoints[uint16(p.Endpoint)] = true
+				clusters[[2]uint32{uint32(p.Endpoint), uint32(p.Cluster)}] = true
 			}
 			if len(rep.Attributes) <= tcpMinAttributes || len(clusters) <= tcpMinClusters {
 				return fmt.Errorf("the TH received %d attributes of %d clusters on %d endpoints", len(rep.Attributes), len(clusters), len(endpoints))

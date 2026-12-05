@@ -10,6 +10,7 @@ import (
 
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/store"
 )
@@ -19,7 +20,7 @@ type fakeACLLister struct {
 	err     error
 }
 
-func (f fakeACLLister) ListACL(_ context.Context, fabricIndex uint8) ([]store.ACLEntry, error) {
+func (f fakeACLLister) ListACL(_ context.Context, fabricIndex datatype.FabricIndex) ([]store.ACLEntry, error) {
 	if f.err != nil {
 		return nil, f.err
 	}
@@ -35,7 +36,7 @@ func (f fakeACLLister) ListACL(_ context.Context, fabricIndex uint8) ([]store.AC
 // caseEntry is a CASE ACL entry on fabric f granting priv over the given
 // targets (nil targets = all) without restricting subjects (wildcard).
 func caseEntry(f uint8, priv store.Privilege, targets []store.ACLTarget) store.ACLEntry {
-	return store.ACLEntry{FabricIndex: f, Privilege: priv, AuthMode: store.AuthModeCASE, Targets: targets}
+	return store.ACLEntry{FabricIndex: datatype.FabricIndex(f), Privilege: priv, AuthMode: store.AuthModeCASE, Targets: targets}
 }
 
 // caseEntryWithSubjects is caseEntry plus a non-wildcard Subjects list.
@@ -44,7 +45,7 @@ func caseEntry(f uint8, priv store.Privilege, targets []store.ACLTarget) store.A
 // src/access/AccessControl.cpp:463-509.
 func caseEntryWithSubjects(f uint8, priv store.Privilege, subjects []uint64, targets []store.ACLTarget) store.ACLEntry {
 	return store.ACLEntry{
-		FabricIndex: f,
+		FabricIndex: datatype.FabricIndex(f),
 		Privilege:   priv,
 		AuthMode:    store.AuthModeCASE,
 		Subjects:    subjects,
@@ -61,9 +62,9 @@ const (
 func TestTopologyDispatcher_CheckACL(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	const ep uint16 = 1
-	const onOff uint32 = 0x0006
-	const otherCluster uint32 = 0x0008
+	const ep datatype.EndpointNumber = 1
+	const onOff datatype.ClusterID = 0x0006
+	const otherCluster datatype.ClusterID = 0x0008
 	const peerA uint64 = 0x00000000_0001B669 // commissioner's operational NodeID
 	const peerB uint64 = 0x00000000_0002CCCC // foreign resident on same fabric
 
@@ -80,10 +81,10 @@ func TestTopologyDispatcher_CheckACL(t *testing.T) {
 	tests := []struct {
 		name       string
 		lister     ACLLister
-		fabric     uint8
-		subjNodeID uint64
+		fabric     datatype.FabricIndex
+		subjNodeID datatype.NodeID
 		subjCATs   []uint32
-		cluster    uint32
+		cluster    datatype.ClusterID
 		required   uint8
 		want       im.StatusCode
 	}{
@@ -91,117 +92,117 @@ func TestTopologyDispatcher_CheckACL(t *testing.T) {
 		// controller from any other node that completed CASE, so it must
 		// deny. Granting instead made the whole gate hang off one wiring
 		// line in the composition root whose removal nothing observed.
-		{"nil lister denies operational access", nil, 1, peerA, nil, onOff, privManage, im.StatusUnsupportedAccess},
-		{"nil lister denies even a view read", nil, 1, peerA, nil, onOff, privView, im.StatusUnsupportedAccess},
+		{"nil lister denies operational access", nil, 1, datatype.NodeID(peerA), nil, onOff, privManage, im.StatusUnsupportedAccess},
+		{"nil lister denies even a view read", nil, 1, datatype.NodeID(peerA), nil, onOff, privView, im.StatusUnsupportedAccess},
 		// Fabric 0 is no grant: the implicit Administer is keyed on the
 		// PASE auth mode (TestPASEStillPassesTheAccessCheck), not on a
 		// missing fabric (review 2026-11 W2-sec-03).
 		{"nil lister denies fabric 0 without the PASE auth mode", nil, 0, 0, nil, onOff, privManage, im.StatusUnsupportedAccess},
 		// The deliberate opt-out: a setup that runs without stored entries
 		// says so, and then behaves as an all-granting fabric.
-		{"unenforced lister grants", UnenforcedACL{}, 1, peerA, nil, onOff, privManage, im.StatusSuccess},
+		{"unenforced lister grants", UnenforcedACL{}, 1, datatype.NodeID(peerA), nil, onOff, privManage, im.StatusSuccess},
 		{"fabric 0 without the PASE auth mode is denied", fakeACLLister{}, 0, 0, nil, onOff, privManage, im.StatusUnsupportedAccess},
 		{
 			"administer wildcard subjects grants operate",
 			fakeACLLister{entries: []store.ACLEntry{caseEntry(1, store.PrivilegeAdminister, nil)}},
-			1, peerA, nil, onOff, privOperate, im.StatusSuccess,
+			1, datatype.NodeID(peerA), nil, onOff, privOperate, im.StatusSuccess,
 		},
 		{
 			"view wildcard subjects denies operate",
 			fakeACLLister{entries: []store.ACLEntry{caseEntry(1, store.PrivilegeView, nil)}},
-			1, peerA, nil, onOff, privOperate, im.StatusUnsupportedAccess,
+			1, datatype.NodeID(peerA), nil, onOff, privOperate, im.StatusUnsupportedAccess,
 		},
 		{
 			"view wildcard subjects grants view",
 			fakeACLLister{entries: []store.ACLEntry{caseEntry(1, store.PrivilegeView, nil)}},
-			1, peerA, nil, onOff, privView, im.StatusSuccess,
+			1, datatype.NodeID(peerA), nil, onOff, privView, im.StatusSuccess,
 		},
 		{
 			"cluster-scoped operate matches target cluster",
 			fakeACLLister{entries: []store.ACLEntry{caseEntry(1, store.PrivilegeOperate, []store.ACLTarget{{Cluster: new(onOff)}})}},
-			1, peerA, nil, onOff, privOperate, im.StatusSuccess,
+			1, datatype.NodeID(peerA), nil, onOff, privOperate, im.StatusSuccess,
 		},
 		{
 			"cluster-scoped operate denies other cluster",
 			fakeACLLister{entries: []store.ACLEntry{caseEntry(1, store.PrivilegeOperate, []store.ACLTarget{{Cluster: new(onOff)}})}},
-			1, peerA, nil, otherCluster, privOperate, im.StatusUnsupportedAccess,
+			1, datatype.NodeID(peerA), nil, otherCluster, privOperate, im.StatusUnsupportedAccess,
 		},
 		{
 			"foreign fabric with no entry is denied",
 			fakeACLLister{entries: []store.ACLEntry{caseEntry(1, store.PrivilegeAdminister, nil)}},
-			2, peerA, nil, onOff, privView, im.StatusUnsupportedAccess,
+			2, datatype.NodeID(peerA), nil, onOff, privView, im.StatusUnsupportedAccess,
 		},
 		{
 			"non-CASE (group) entry does not grant CASE access",
 			fakeACLLister{entries: []store.ACLEntry{{FabricIndex: 1, Privilege: store.PrivilegeAdminister, AuthMode: store.AuthModeGroup}}},
-			1, peerA, nil, onOff, privView, im.StatusUnsupportedAccess,
+			1, datatype.NodeID(peerA), nil, onOff, privView, im.StatusUnsupportedAccess,
 		},
 		{
 			"store error fails closed",
 			fakeACLLister{err: errors.New("db down")},
-			1, peerA, nil, onOff, privView, im.StatusUnsupportedAccess,
+			1, datatype.NodeID(peerA), nil, onOff, privView, im.StatusUnsupportedAccess,
 		},
 
 		// Subject matching (Matter §9.10.5.6 + chip AccessControl.cpp:463-509).
 		{
 			"explicit subject node id matches",
 			fakeACLLister{entries: []store.ACLEntry{caseEntryWithSubjects(1, store.PrivilegeAdminister, []uint64{peerA}, nil)}},
-			1, peerA, nil, onOff, privOperate, im.StatusSuccess,
+			1, datatype.NodeID(peerA), nil, onOff, privOperate, im.StatusSuccess,
 		},
 		{
 			"explicit subject node id mismatch denies",
 			fakeACLLister{entries: []store.ACLEntry{caseEntryWithSubjects(1, store.PrivilegeAdminister, []uint64{peerA}, nil)}},
-			1, peerB, nil, onOff, privOperate, im.StatusUnsupportedAccess,
+			1, datatype.NodeID(peerB), nil, onOff, privOperate, im.StatusUnsupportedAccess,
 		},
 		{
 			"multi-subject list grants on any match",
 			fakeACLLister{entries: []store.ACLEntry{caseEntryWithSubjects(1, store.PrivilegeOperate, []uint64{peerA, peerB}, nil)}},
-			1, peerB, nil, onOff, privOperate, im.StatusSuccess,
+			1, datatype.NodeID(peerB), nil, onOff, privOperate, im.StatusSuccess,
 		},
 		{
 			"explicit subject list with no match denies even with wildcard target",
 			fakeACLLister{entries: []store.ACLEntry{caseEntryWithSubjects(1, store.PrivilegeAdminister, []uint64{peerA}, nil)}},
-			1, peerB, nil, otherCluster, privView, im.StatusUnsupportedAccess,
+			1, datatype.NodeID(peerB), nil, otherCluster, privView, im.StatusUnsupportedAccess,
 		},
 
 		// CAT subject matching (chip CASEAuthTag.h:174-190).
 		{
 			"CAT subject grants when peer holds same identifier+version",
 			fakeACLLister{entries: []store.ACLEntry{caseEntryWithSubjects(1, store.PrivilegeAdminister, []uint64{catSubjectAdminV1}, nil)}},
-			1, peerA,
+			1, datatype.NodeID(peerA),
 			[]uint32{catNocAdminV1},
 			onOff, privManage, im.StatusSuccess,
 		},
 		{
 			"CAT subject grants when peer holds higher version than entry",
 			fakeACLLister{entries: []store.ACLEntry{caseEntryWithSubjects(1, store.PrivilegeAdminister, []uint64{catSubjectAdminV1}, nil)}},
-			1, peerA,
+			1, datatype.NodeID(peerA),
 			[]uint32{catNocAdminV2},
 			onOff, privManage, im.StatusSuccess,
 		},
 		{
 			"CAT subject denies when peer holds lower version than entry",
 			fakeACLLister{entries: []store.ACLEntry{caseEntryWithSubjects(1, store.PrivilegeAdminister, []uint64{catSubjectAdminV2}, nil)}},
-			1, peerA,
+			1, datatype.NodeID(peerA),
 			[]uint32{catNocAdminV1},
 			onOff, privView, im.StatusUnsupportedAccess,
 		},
 		{
 			"CAT subject denies when identifier differs",
 			fakeACLLister{entries: []store.ACLEntry{caseEntryWithSubjects(1, store.PrivilegeAdminister, []uint64{catSubjectAdminV1}, nil)}},
-			1, peerA,
+			1, datatype.NodeID(peerA),
 			[]uint32{catNocOpsV1},
 			onOff, privView, im.StatusUnsupportedAccess,
 		},
 		{
 			"CAT subject denies when peer has no CATs",
 			fakeACLLister{entries: []store.ACLEntry{caseEntryWithSubjects(1, store.PrivilegeAdminister, []uint64{catSubjectAdminV1}, nil)}},
-			1, peerA, nil, onOff, privView, im.StatusUnsupportedAccess,
+			1, datatype.NodeID(peerA), nil, onOff, privView, im.StatusUnsupportedAccess,
 		},
 		{
 			"mixed subjects: CAT match wins even when node id mismatches",
 			fakeACLLister{entries: []store.ACLEntry{caseEntryWithSubjects(1, store.PrivilegeAdminister, []uint64{peerA, catSubjectOpsV1}, nil)}},
-			1, peerB,
+			1, datatype.NodeID(peerB),
 			[]uint32{catNocOpsV1},
 			onOff, privOperate, im.StatusSuccess,
 		},
@@ -258,8 +259,8 @@ func TestEndpointHasDeviceType(t *testing.T) {
 	// R2-P6-acl-0443: a composed endpoint lists further device types in
 	// its Descriptor (here Power Source, 0x0011); a target naming one of
 	// them matches, as both references match the endpoint's whole list.
-	composed := &Endpoint{ID: 6, DeviceType: 0x0100, DeviceTypes: []uint16{0x0011}}
-	part := &Endpoint{ID: 7, Part: true, DeviceType: 0x0100, DeviceTypes: []uint16{0x0011}}
+	composed := &Endpoint{ID: 6, DeviceType: 0x0100, DeviceTypes: []datatype.DeviceTypeID{0x0011}}
+	part := &Endpoint{ID: 7, Part: true, DeviceType: 0x0100, DeviceTypes: []datatype.DeviceTypeID{0x0011}}
 	// A root whose attached Descriptor lists more than RootNode (OTA
 	// Requestor, 0x0012): the ACL answers from that list.
 	rootDesc, err := mattercore.NewDescriptor([]mattercore.DeviceTypeStruct{
@@ -274,7 +275,7 @@ func TestEndpointHasDeviceType(t *testing.T) {
 	cases := []struct {
 		name       string
 		ep         *Endpoint
-		deviceType uint32
+		deviceType datatype.DeviceTypeID
 		want       bool
 	}{
 		{"root matches RootNode", root, deviceTypeRootNode, true},
@@ -313,10 +314,10 @@ func TestEndpointHasDeviceType(t *testing.T) {
 // non-hosted type and an unresolved (nil) endpoint.
 func TestAclTargetMatches_DeviceTypeOnly(t *testing.T) {
 	t.Parallel()
-	const hostedType uint32 = 0x0100 // OnOffLight — the fixture endpoint's primary type
-	const otherType uint32 = 0x0102  // not hosted by the fixture endpoint
-	const ep uint16 = 5
-	const anyCluster uint32 = 0x0006
+	const hostedType datatype.DeviceTypeID = 0x0100 // OnOffLight — the fixture endpoint's primary type
+	const otherType datatype.DeviceTypeID = 0x0102  // not hosted by the fixture endpoint
+	const ep datatype.EndpointNumber = 5
+	const anyCluster datatype.ClusterID = 0x0006
 
 	bridged := &Endpoint{ID: ep, DeviceType: 0x0100}
 

@@ -18,6 +18,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/camera"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	wpdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportprovider"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // mockProvider is the ProviderPort: it builds the session the server
@@ -111,11 +112,11 @@ func TestProviderAttributes(t *testing.T) {
 // generated.
 func TestProviderCommands(t *testing.T) {
 	p, _ := newProvider(t, nil)
-	want := []uint32{wpdef.CmdSolicitOffer, wpdef.CmdProvideOffer, wpdef.CmdProvideAnswer, wpdef.CmdProvideIceCandidates, wpdef.CmdEndSession}
+	want := []datatype.CommandID{wpdef.CmdSolicitOffer, wpdef.CmdProvideOffer, wpdef.CmdProvideAnswer, wpdef.CmdProvideIceCandidates, wpdef.CmdEndSession}
 	if got := slices.Sorted(slices.Values(p.MatterAcceptedCommands())); !slices.Equal(got, want) {
 		t.Fatalf("AcceptedCommandList %v", got)
 	}
-	if got := slices.Sorted(slices.Values(p.MatterGeneratedCommands())); !slices.Equal(got, []uint32{wpdef.CmdSolicitOfferResponse, wpdef.CmdProvideOfferResponse}) {
+	if got := slices.Sorted(slices.Values(p.MatterGeneratedCommands())); !slices.Equal(got, []datatype.CommandID{wpdef.CmdSolicitOfferResponse, wpdef.CmdProvideOfferResponse}) {
 		t.Fatalf("GeneratedCommandList %v", got)
 	}
 }

@@ -20,6 +20,7 @@ import (
 	lvldef "thingfabric.dev/go-fabric/cluster/spec/levelcontrol"
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/internal/deviceseam"
 )
@@ -49,11 +50,11 @@ func (h *fakeHost) Running() bool {
 	return h.running
 }
 
-func (h *fakeHost) EndpointNumber(key endpoint.SourceKey) (uint16, bool) {
+func (h *fakeHost) EndpointNumber(key endpoint.SourceKey) (datatype.EndpointNumber, bool) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	n, ok := h.numbers[key.String()]
-	return n, ok
+	return datatype.EndpointNumber(n), ok
 }
 
 func (h *fakeHost) NotifyReachable(_ context.Context, _ endpoint.SourceKey, reachable bool) {
@@ -195,16 +196,16 @@ func TestKitOptionsAndPorts(t *testing.T) {
 	if hasPorts(nil) || hasPorts(3) {
 		t.Error("a non-struct carries a port")
 	}
-	if v, ok := consume(map[uint32]any{1: int64(5)}, 1); !ok || v != 5 {
+	if v, ok := consume(map[datatype.AttributeID]any{1: int64(5)}, 1); !ok || v != 5 {
 		t.Errorf("consume int64: %d, %v", v, ok)
 	}
-	if _, ok := consume(map[uint32]any{1: int64(-1), 2: "x"}, 1); ok {
+	if _, ok := consume(map[datatype.AttributeID]any{1: int64(-1), 2: "x"}, 1); ok {
 		t.Error("consume took a negative value")
 	}
-	if _, ok := consume(map[uint32]any{2: "x"}, 2); ok {
+	if _, ok := consume(map[datatype.AttributeID]any{2: "x"}, 2); ok {
 		t.Error("consume took a string")
 	}
-	if _, ok := consume8(map[uint32]any{1: uint64(300)}, 1); ok {
+	if _, ok := consume8(map[datatype.AttributeID]any{1: uint64(300)}, 1); ok {
 		t.Error("consume8 took 300")
 	}
 	d, err := NewDimmableLight(testOptions("port"), lvldef.Declare{LevelSource: &levelPort{}, Transitions: true})
@@ -251,7 +252,7 @@ func TestPortConfigurationAndHookRefusal(t *testing.T) {
 	if v, _ := d.Server(fandef.ClusterID).MatterRead(fandef.AttrSpeedMax); v != uint8(10) && v != uint64(10) {
 		t.Errorf("SpeedMax %v, want the declared 10", v)
 	}
-	host := &hostServer{id: onoffdef.ClusterID}
+	host := &hostServer{id: uint32(onoffdef.ClusterID)}
 	if _, err := NewOnOffLight(testOptions("refused"), onoffdef.Declare{
 		HostServer: host,
 		HandleOn:   func(context.Context, onoffdef.OnRequest) (struct{}, error) { return struct{}{}, nil },

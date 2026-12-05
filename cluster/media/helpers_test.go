@@ -12,13 +12,14 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
 // invoke sends the request payload req through the wire: encoded with the
 // generated codec, decoded with the definition's decoder — the path the
 // bridge takes — and handed to the server.
-func invoke(t *testing.T, srv contract.ClusterServer, def *spec.Cluster, cmdID uint32, req spec.Encodable) (any, error) {
+func invoke(t *testing.T, srv contract.ClusterServer, def *spec.Cluster, cmdID datatype.CommandID, req spec.Encodable) (any, error) {
 	t.Helper()
 	cmd := def.Command(cmdID, spec.Request)
 	if cmd == nil {
@@ -47,11 +48,11 @@ func wantResponse(t *testing.T, def *spec.Cluster, respID uint32, resp, want spe
 	if !reflect.DeepEqual(resp, want) {
 		t.Fatalf("response %+v, want %+v", resp, want)
 	}
-	spectest.RoundTripCommand(t, def, respID, spec.Response, resp)
+	spectest.RoundTripCommand(t, def, datatype.CommandID(respID), spec.Response, resp)
 }
 
 // read reads attrID or fails.
-func read(t *testing.T, srv contract.ClusterServer, attrID uint32) any {
+func read(t *testing.T, srv contract.ClusterServer, attrID datatype.AttributeID) any {
 	t.Helper()
 	v, ok := srv.MatterRead(attrID)
 	if !ok {
@@ -61,13 +62,13 @@ func read(t *testing.T, srv contract.ClusterServer, attrID uint32) any {
 }
 
 // changes records the attribute-change reports of srv.
-func changes(t *testing.T, srv contract.ClusterServer) *[]uint32 {
+func changes(t *testing.T, srv contract.ClusterServer) *[]datatype.AttributeID {
 	t.Helper()
 	n, ok := srv.(contract.AttributeChangeNotifier)
 	if !ok {
 		t.Fatalf("%T reports no attribute changes", srv)
 	}
-	var got []uint32
+	var got []datatype.AttributeID
 	stop := n.OnAttributeChange(func(change contract.Change) { ids := change.Attributes; got = append(got, ids...) })
 	t.Cleanup(stop)
 	return &got
@@ -82,13 +83,13 @@ type emitted struct {
 }
 
 type emittedEvent struct {
-	endpoint uint16
-	cluster  uint32
-	event    uint32
+	endpoint datatype.EndpointNumber
+	cluster  datatype.ClusterID
+	event    datatype.EventID
 	data     any
 	priority contract.EventPriority
 }
 
-func (e *emitted) MatterEmitEvent(endpoint uint16, cluster, event uint32, data any, priority contract.EventPriority) {
+func (e *emitted) MatterEmitEvent(endpoint datatype.EndpointNumber, cluster datatype.ClusterID, event datatype.EventID, data any, priority contract.EventPriority) {
 	e.events = append(e.events, emittedEvent{endpoint, cluster, event, data, priority})
 }

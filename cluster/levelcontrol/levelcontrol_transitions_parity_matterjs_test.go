@@ -18,6 +18,7 @@ import (
 	lvldef "thingfabric.dev/go-fabric/cluster/spec/levelcontrol"
 	"thingfabric.dev/go-fabric/cluster/wire"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -208,7 +209,7 @@ func engineServer(d *device, ct levelcontrol.ColorTemperatureCoupling) *levelcon
 	})
 }
 
-func invoke(t *testing.T, srv *levelcontrol.Server, cmd uint32, fields any) error {
+func invoke(t *testing.T, srv *levelcontrol.Server, cmd datatype.CommandID, fields any) error {
 	t.Helper()
 	_, err := srv.MatterInvoke(context.Background(), cmd, fields)
 	return err
@@ -532,7 +533,7 @@ func TestOnOffCoupling(t *testing.T) {
 	for name, tc := range map[string]struct {
 		level  uint8
 		on     bool
-		cmd    uint32
+		cmd    datatype.CommandID
 		fields any
 		after  time.Duration
 		wantOn bool
@@ -666,7 +667,7 @@ func TestColorTemperatureCoupling(t *testing.T) {
 	couple := levelcontrol.OptionCoupleColorTempToLevel
 	for name, tc := range map[string]struct {
 		options, mask, override uint8
-		cmd                     uint32
+		cmd                     datatype.CommandID
 		fields                  any
 		want                    uint16
 	}{
@@ -770,7 +771,7 @@ func TestLightingSurface(t *testing.T) {
 	if err := srv.MatterWrite(ctx, levelcontrol.AttrOnLevel, uint8(0)); err == nil {
 		t.Error("OnLevel 0 accepted under LT (constraint minLevel to maxLevel)")
 	}
-	if len(srv.MatterSelfReportedAttributes()) != 0 || !slices.Equal(srv.MatterReportable(), []uint32{levelcontrol.AttrCurrentLevel}) {
+	if len(srv.MatterSelfReportedAttributes()) != 0 || !slices.Equal(srv.MatterReportable(), []datatype.AttributeID{levelcontrol.AttrCurrentLevel}) {
 		t.Error("the hand-off path reports CurrentLevel through the host notifier")
 	}
 
@@ -783,7 +784,7 @@ func TestLightingSurface(t *testing.T) {
 	}
 
 	eng := engineServer(d, nil)
-	if !slices.Equal(eng.MatterSelfReportedAttributes(), []uint32{levelcontrol.AttrCurrentLevel, levelcontrol.AttrRemainingTime}) || len(eng.MatterReportable()) != 0 {
+	if !slices.Equal(eng.MatterSelfReportedAttributes(), []datatype.AttributeID{levelcontrol.AttrCurrentLevel, levelcontrol.AttrRemainingTime}) || len(eng.MatterReportable()) != 0 {
 		t.Errorf("under the engine the server reports CurrentLevel and RemainingTime itself: %v / %v",
 			eng.MatterSelfReportedAttributes(), eng.MatterReportable())
 	}

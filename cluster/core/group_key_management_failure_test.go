@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/core"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	mstore "thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/store/memstore"
@@ -45,7 +46,7 @@ func (s *brokenGroupStore) UpsertGroupKeySet(context.Context, mstore.GroupKeySet
 	return nil
 }
 
-func (s *brokenGroupStore) GetGroupKeySet(_ context.Context, _ uint8, id uint16) (mstore.GroupKeySet, error) {
+func (s *brokenGroupStore) GetGroupKeySet(_ context.Context, _ datatype.FabricIndex, id uint16) (mstore.GroupKeySet, error) {
 	if s.failGet {
 		return mstore.GroupKeySet{}, errStoreDown
 	}
@@ -57,14 +58,14 @@ func (s *brokenGroupStore) GetGroupKeySet(_ context.Context, _ uint8, id uint16)
 	return mstore.GroupKeySet{}, mstore.ErrGroupKeySetNotFound
 }
 
-func (s *brokenGroupStore) ListGroupKeySets(context.Context, uint8) ([]mstore.GroupKeySet, error) {
+func (s *brokenGroupStore) ListGroupKeySets(context.Context, datatype.FabricIndex) ([]mstore.GroupKeySet, error) {
 	if s.failList {
 		return nil, errStoreDown
 	}
 	return s.sets, nil
 }
 
-func (s *brokenGroupStore) RemoveGroupKeySet(context.Context, uint8, uint16) error {
+func (s *brokenGroupStore) RemoveGroupKeySet(context.Context, datatype.FabricIndex, uint16) error {
 	if s.failRemoveSet {
 		return errStoreDown
 	}
@@ -78,21 +79,21 @@ func (s *brokenGroupStore) SetGroupKeyMapping(context.Context, mstore.GroupKeyMa
 	return nil
 }
 
-func (s *brokenGroupStore) RemoveGroupKeyMapping(context.Context, uint8, uint16) error {
+func (s *brokenGroupStore) RemoveGroupKeyMapping(context.Context, datatype.FabricIndex, datatype.GroupID) error {
 	if s.failRemoveMap {
 		return errStoreDown
 	}
 	return nil
 }
 
-func (s *brokenGroupStore) ReplaceGroupKeyMappings(context.Context, uint8, []mstore.GroupKeyMapping) error {
+func (s *brokenGroupStore) ReplaceGroupKeyMappings(context.Context, datatype.FabricIndex, []mstore.GroupKeyMapping) error {
 	if s.failReplaceMap {
 		return errStoreDown
 	}
 	return nil
 }
 
-func (s *brokenGroupStore) ListGroupKeyMappings(context.Context, uint8) ([]mstore.GroupKeyMapping, error) {
+func (s *brokenGroupStore) ListGroupKeyMappings(context.Context, datatype.FabricIndex) ([]mstore.GroupKeyMapping, error) {
 	if s.failListMappings {
 		return nil, errStoreDown
 	}
@@ -136,7 +137,7 @@ func TestGKMPrivilegesMatchTheElementAccessTags(t *testing.T) {
 
 	const administer, manage, operate uint8 = 5, 4, 3
 	for _, cmdID := range []uint32{0x00, 0x01, 0x03, 0x04} {
-		if got := gkm.MinInvokePrivilege(cmdID); got != administer {
+		if got := gkm.MinInvokePrivilege(datatype.CommandID(cmdID)); got != administer {
 			t.Errorf("MinInvokePrivilege(0x%02X) = %d, want %d (Administer, access \"F A\")", cmdID, got, administer)
 		}
 	}
@@ -190,7 +191,7 @@ func TestGKMCommandsRejectTheWrongRequestType(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			gkm := newGKM(t)
-			_, err := gkm.MatterInvoke(fabricCtx(1), cmdID, "not a request")
+			_, err := gkm.MatterInvoke(fabricCtx(1), datatype.CommandID(cmdID), "not a request")
 			var sce im.StatusCodeError
 			if !errors.As(err, &sce) || sce.MatterStatusCode() != im.StatusInvalidCommand {
 				t.Fatalf("%s with a payload of the wrong type: %v, want INVALID_COMMAND (W6-test-17, R2-P6-err-3112)", name, err)
@@ -298,11 +299,11 @@ type midReplaceStore struct {
 	*memstore.Store
 }
 
-func (midReplaceStore) RemoveGroupKeyMapping(context.Context, uint8, uint16) error {
+func (midReplaceStore) RemoveGroupKeyMapping(context.Context, datatype.FabricIndex, datatype.GroupID) error {
 	return errStoreDown
 }
 
-func (midReplaceStore) ReplaceGroupKeyMappings(context.Context, uint8, []mstore.GroupKeyMapping) error {
+func (midReplaceStore) ReplaceGroupKeyMappings(context.Context, datatype.FabricIndex, []mstore.GroupKeyMapping) error {
 	return errStoreDown
 }
 

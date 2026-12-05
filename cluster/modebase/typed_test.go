@@ -13,6 +13,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // TestTheChangesOrigin is the origin audit of the ModeBase server: a
@@ -80,7 +81,7 @@ func TestTypedServer(t *testing.T) {
 	if len(c.asked) != 0 {
 		t.Errorf("the changer was asked %v, want nothing", c.asked)
 	}
-	if err := typed.OnWrite(func(context.Context, rvcrunmode.State, uint32) error { return nil }); err != nil {
+	if err := typed.OnWrite(func(context.Context, rvcrunmode.State, datatype.AttributeID) error { return nil }); err != nil {
 		t.Errorf("OnWrite: %v", err)
 	}
 	if err := srv.Emit(1, 0, nil); !errors.Is(err, specserver.ErrNotEmitted) {

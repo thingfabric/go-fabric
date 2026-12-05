@@ -28,6 +28,7 @@ package eligibility
 
 import (
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // Verdict is a re-export of [contract.EligibilityVerdict] for
@@ -108,14 +109,14 @@ func DeriveMatterEligibility(src any) Verdict {
 		return Verdict{
 			State:      StateMappable,
 			DeviceType: dt, // 0 for measurements that ride on a host endpoint
-			Clusters:   []uint32{cl},
+			Clusters:   []datatype.ClusterID{cl},
 		}
 	}
 	return Verdict{State: StateUnmappable, Reason: ReasonNoProjection}
 }
 
-func clusterIDs(servers []contract.ClusterServer) []uint32 {
-	out := make([]uint32, 0, len(servers))
+func clusterIDs(servers []contract.ClusterServer) []datatype.ClusterID {
+	out := make([]datatype.ClusterID, 0, len(servers))
 	for _, s := range servers {
 		if s == nil {
 			continue

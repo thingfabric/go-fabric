@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	netcommdef "thingfabric.dev/go-fabric/cluster/spec/networkcommissioning"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // TestThreadExpiryWithNoNetworkLeftClearsLast (R4-par-4002): the fail-safe's
@@ -21,7 +22,7 @@ import (
 func TestThreadExpiryWithNoNetworkLeftClearsLast(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	last := []uint32{netcommAttrLastNetworkingStatus, netcommAttrLastNetworkID, netcommAttrLastConnectErrorValue}
+	last := []datatype.AttributeID{netcommAttrLastNetworkingStatus, netcommAttrLastNetworkID, netcommAttrLastConnectErrorValue}
 
 	t.Run("scan only", func(t *testing.T) {
 		t.Parallel()
@@ -54,7 +55,7 @@ func TestThreadExpiryWithNoNetworkLeftClearsLast(t *testing.T) {
 		n := newThreadNC(t, br, &armed, &crumbs)
 		heard := threadChangeListener(t, n)
 		n.OnFailSafeExpired(ctx)
-		if got := heard.take(); slices.ContainsFunc(got, func(a uint32) bool { return slices.Contains(last, a) }) {
+		if got := heard.take(); slices.ContainsFunc(got, func(a datatype.AttributeID) bool { return slices.Contains(last, a) }) {
 			t.Errorf("an expiry over three null Last… attributes reported %v", got)
 		}
 	})

@@ -12,6 +12,7 @@ import (
 	"sync"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/store"
 
 	"thingfabric.dev/go-fabric/bdx"
@@ -98,12 +99,12 @@ func TestOTAProviderEndpoint(t *testing.T) {
 		t.Fatalf("DeviceTypeList %+v", got)
 	}
 	servers, _ := d.MatterRead(0x0001)
-	if got := servers.([]uint32); !slices.Contains(got, 0x0029) || !slices.Contains(got, 0x001D) || slices.Contains(got, 0x0039) {
+	if got := servers.([]datatype.ClusterID); !slices.Contains(got, 0x0029) || !slices.Contains(got, 0x001D) || slices.Contains(got, 0x0039) {
 		t.Fatalf("ServerList %v", got)
 	}
 	topo := n.Bridge().Topology()
-	rootParts := readAttr(t, topo, 0, 0x001D, 0x0003).([]uint16)
-	aggParts := readAttr(t, topo, 1, 0x001D, 0x0003).([]uint16)
+	rootParts := readAttr(t, topo, 0, 0x001D, 0x0003).([]datatype.EndpointNumber)
+	aggParts := readAttr(t, topo, 1, 0x001D, 0x0003).([]datatype.EndpointNumber)
 	plugEP, _ := endpointOf(t, n, "plug-1")
 	if !slices.Contains(rootParts, ep.ID) || !slices.Contains(rootParts, plugEP) {
 		t.Fatalf("root PartsList %v lacks %d or %d", rootParts, ep.ID, plugEP)
@@ -163,11 +164,11 @@ func otaProviderACLFabrics(t *testing.T, adjust func(*node.OTAProviderConfig)) (
 	}
 	st := store.New(db)
 	for i := range 2 {
-		idx, err := st.AddFabric(ctx, store.FabricRecord{FabricID: uint64(0x0A00 + i), NodeID: uint64(0x0B00 + i), VendorID: 0xFFF1, RootPublicKey: make([]byte, 65), CompressedID: [8]byte{byte(i + 1)}})
+		idx, err := st.AddFabric(ctx, store.FabricRecord{FabricID: datatype.FabricID(0x0A00 + i), NodeID: datatype.NodeID(0x0B00 + i), VendorID: 0xFFF1, RootPublicKey: make([]byte, 65), CompressedID: [8]byte{byte(i + 1)}})
 		if err != nil {
 			t.Fatal(err)
 		}
-		all = append(all, idx)
+		all = append(all, uint8(idx))
 	}
 	cfg := minimalConfig(db)
 	cfg.OTAProvider = &node.OTAProviderConfig{ImageSource: &oneImage{img: mattercore.OTAImage{FileDesignator: bdx.FileDesignator("img.ota"), SoftwareVersion: 2, SoftwareVersionString: "2"}}}
@@ -179,7 +180,7 @@ func otaProviderACLFabrics(t *testing.T, adjust func(*node.OTAProviderConfig)) (
 		t.Fatal(err)
 	}
 	for _, idx := range all {
-		acl, err := st.ListACL(ctx, idx)
+		acl, err := st.ListACL(ctx, datatype.FabricIndex(idx))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -211,7 +212,7 @@ func TestOTAProviderACLOnGrantedFabrics(t *testing.T) {
 	var asked []uint8
 	all, granted := otaProviderACLFabrics(t, func(c *node.OTAProviderConfig) {
 		c.GrantFabric = func(f node.FabricInfo) bool {
-			asked = append(asked, f.FabricIndex)
+			asked = append(asked, uint8(f.FabricIndex))
 			return f.FabricID == 0x0A01
 		}
 	})
@@ -240,11 +241,11 @@ func TestOTAProviderACLWithdrawnGrantKeepsTheEntry(t *testing.T) {
 	st := store.New(db)
 	all := make([]uint8, 0, 2)
 	for i := range 2 {
-		idx, err := st.AddFabric(ctx, store.FabricRecord{FabricID: uint64(0x0A00 + i), NodeID: uint64(0x0B00 + i), VendorID: 0xFFF1, RootPublicKey: make([]byte, 65), CompressedID: [8]byte{byte(i + 1)}})
+		idx, err := st.AddFabric(ctx, store.FabricRecord{FabricID: datatype.FabricID(0x0A00 + i), NodeID: datatype.NodeID(0x0B00 + i), VendorID: 0xFFF1, RootPublicKey: make([]byte, 65), CompressedID: [8]byte{byte(i + 1)}})
 		if err != nil {
 			t.Fatal(err)
 		}
-		all = append(all, idx)
+		all = append(all, uint8(idx))
 	}
 	start := func(grant func(node.FabricInfo) bool) *node.Node {
 		t.Helper()
@@ -262,7 +263,7 @@ func TestOTAProviderACLWithdrawnGrantKeepsTheEntry(t *testing.T) {
 	holding := func() (out []uint8) {
 		t.Helper()
 		for _, idx := range all {
-			acl, err := st.ListACL(ctx, idx)
+			acl, err := st.ListACL(ctx, datatype.FabricIndex(idx))
 			if err != nil {
 				t.Fatal(err)
 			}

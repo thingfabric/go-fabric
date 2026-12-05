@@ -23,6 +23,7 @@ import (
 	"sync"
 	"testing"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/secure/aesccm"
 	"thingfabric.dev/go-fabric/secure/sigma"
 	"thingfabric.dev/go-fabric/tlv"
@@ -49,33 +50,33 @@ func (caseTestVerifier) VerifyAndExtractPubKey(noc, _ []byte) (*ecdsa.PublicKey,
 // W1-sec-01).
 var caseTestSubjects sync.Map // string(noc) → [2]uint64{nodeID, fabricID}
 
-func (caseTestVerifier) PeerNodeIDFromNOC(noc []byte) (uint64, error) {
+func (caseTestVerifier) PeerNodeIDFromNOC(noc []byte) (datatype.NodeID, error) {
 	s, ok := caseTestSubjects.Load(string(noc))
 	if !ok {
 		return 0, errors.New("caseTestVerifier: no subject for noc fixture")
 	}
-	return s.([2]uint64)[0], nil
+	return datatype.NodeID(s.([2]uint64)[0]), nil
 }
 
-func (caseTestVerifier) PeerFabricIDFromNOC(noc []byte) (uint64, error) {
+func (caseTestVerifier) PeerFabricIDFromNOC(noc []byte) (datatype.FabricID, error) {
 	s, ok := caseTestSubjects.Load(string(noc))
 	if !ok {
 		return 0, errors.New("caseTestVerifier: no subject for noc fixture")
 	}
-	return s.([2]uint64)[1], nil
+	return datatype.FabricID(s.([2]uint64)[1]), nil
 }
 
 // newCaseTestIdentity returns a fresh sigma.Identity whose NOC is the
 // raw uncompressed public key — paired with caseTestVerifier this lets
 // the protocol layer run without certificate parsing.
-func newCaseTestIdentity(t *testing.T, nodeID, fabricID uint64, ipk [16]byte) *sigma.Identity {
+func newCaseTestIdentity(t *testing.T, nodeID datatype.NodeID, fabricID datatype.FabricID, ipk [16]byte) *sigma.Identity {
 	t.Helper()
 	priv, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	if err != nil {
 		t.Fatalf("ecdsa.GenerateKey: %v", err)
 	}
 	noc := elliptic.Marshal(elliptic.P256(), priv.X, priv.Y) //nolint:staticcheck // SA1019: test fixture
-	caseTestSubjects.Store(string(noc), [2]uint64{nodeID, fabricID})
+	caseTestSubjects.Store(string(noc), [2]uint64{uint64(nodeID), uint64(fabricID)})
 	return &sigma.Identity{
 		NOC:        noc,
 		PrivateKey: priv,

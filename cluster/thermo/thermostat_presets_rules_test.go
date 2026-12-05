@@ -13,6 +13,7 @@ import (
 	tsuic "thingfabric.dev/go-fabric/cluster/spec/thermostatuserinterfaceconfiguration"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/cluster/thermo"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -102,7 +103,7 @@ func TestPresetAPIsWithoutTheirFeature(t *testing.T) {
 		_, err := srv.MatterInvoke(remoteCtx(1, 5), tdef.CmdAtomicRequest, fields)
 		wantStatusCode(t, err, im.StatusInvalidCommand, "")
 	}
-	if _, err := srv.MatterInvoke(remoteCtx(1, 5), tdef.CmdAtomicRequest, &tdef.AtomicRequestRequest{RequestType: rollbackWrite, AttributeRequests: []uint32{presetsAttribute}}); specserver.StatusOf(err) != im.StatusInvalidInState {
+	if _, err := srv.MatterInvoke(remoteCtx(1, 5), tdef.CmdAtomicRequest, &tdef.AtomicRequestRequest{RequestType: rollbackWrite, AttributeRequests: []datatype.AttributeID{presetsAttribute}}); specserver.StatusOf(err) != im.StatusInvalidInState {
 		t.Errorf("a RollbackWrite without a BeginWrite: status %v (%v), want %v", specserver.StatusOf(err), err, im.StatusInvalidInState)
 	}
 	if err := srv.MatterWrite(remoteCtx(1, 5), presetsAttribute, "not a list"); err == nil {
@@ -122,7 +123,7 @@ func TestSetAbsoluteSetpointLimit(t *testing.T) {
 	if err := srv.SetAbsoluteSetpointLimit(tdef.AttrOccupiedHeatingSetpoint, 1); err == nil {
 		t.Error("a setpoint taken for an absolute limit")
 	}
-	for attr, v := range map[uint32]int16{
+	for attr, v := range map[datatype.AttributeID]int16{
 		tdef.AttrAbsMinHeatSetpointLimit: 600, tdef.AttrAbsMaxHeatSetpointLimit: 3100,
 		tdef.AttrAbsMinCoolSetpointLimit: 1500, tdef.AttrAbsMaxCoolSetpointLimit: 3300,
 	} {
@@ -155,16 +156,16 @@ type sinkRecorder struct {
 
 func (s *sinkRecorder) SetSystemMode(context.Context, uint8) error { return s.err }
 
-func (s *sinkRecorder) SetSetpoint(_ context.Context, attrID uint32, _ int16, companions []thermo.SetpointChange) error {
-	s.calls = append(s.calls, attrID)
+func (s *sinkRecorder) SetSetpoint(_ context.Context, attrID datatype.AttributeID, _ int16, companions []thermo.SetpointChange) error {
+	s.calls = append(s.calls, uint32(attrID))
 	for _, c := range companions {
-		s.calls = append(s.calls, c.AttrID)
+		s.calls = append(s.calls, uint32(c.AttrID))
 	}
 	return s.err
 }
 
 func (s *sinkRecorder) SetTemperatureSetpointHold(context.Context, uint8) error {
-	s.calls = append(s.calls, tdef.AttrTemperatureSetpointHold)
+	s.calls = append(s.calls, uint32(tdef.AttrTemperatureSetpointHold))
 	return s.err
 }
 
@@ -180,7 +181,7 @@ func TestSetActivePresetRequestGoesThroughTheSink(t *testing.T) {
 	if err := activate(t, srv, []byte{1}); err != nil {
 		t.Fatal(err)
 	}
-	if len(sink.calls) != 2 || sink.calls[0] != tdef.AttrOccupiedHeatingSetpoint || sink.calls[1] != tdef.AttrOccupiedCoolingSetpoint {
+	if len(sink.calls) != 2 || datatype.AttributeID(sink.calls[0]) != tdef.AttrOccupiedHeatingSetpoint || datatype.AttributeID(sink.calls[1]) != tdef.AttrOccupiedCoolingSetpoint {
 		t.Errorf("Sink calls %v, want heating then cooling", sink.calls)
 	}
 	if err := activate(t, srv, nil); err != nil {

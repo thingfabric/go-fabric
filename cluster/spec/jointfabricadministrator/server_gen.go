@@ -13,6 +13,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // State is the typed state of the JointFabricAdministrator cluster: one field per attribute
@@ -20,7 +21,7 @@ import (
 // slice. [Server.Get] fills it from the stored values; an attribute the
 // server does not serve stays at its zero value.
 type State struct {
-	AdministratorFabricIndex *uint8 // attribute 0x0000: fabric-idx, M, R A, X
+	AdministratorFabricIndex *datatype.FabricIndex // attribute 0x0000: fabric-idx, M, R A, X
 }
 
 // Clone returns a deep copy of st: every list, octet string, nullable
@@ -28,7 +29,7 @@ type State struct {
 // the copy does not reach st.
 func (st State) Clone() State {
 	c := st
-	c.AdministratorFabricIndex = func(p *uint8) *uint8 {
+	c.AdministratorFabricIndex = func(p *datatype.FabricIndex) *datatype.FabricIndex {
 		if p == nil {
 			return nil
 		}
@@ -42,15 +43,15 @@ func (st State) Clone() State {
 // others are left as they are.
 // Null lists the nullable attributes the patch sets to null.
 type Patch struct {
-	AdministratorFabricIndex *uint8   // attribute 0x0000
-	Null                     []uint32 // attribute ids set to null
+	AdministratorFabricIndex *datatype.FabricIndex  // attribute 0x0000
+	Null                     []datatype.AttributeID // attribute ids set to null
 }
 
 // FromAttributeValues implements spec.StateReader: each field the value
 // read answers for its attribute, converted to the field's type; an
 // attribute read does not answer, or answers with a value the field
 // cannot hold, leaves the field as it is.
-func (st *State) FromAttributeValues(read func(attrID uint32) (any, bool)) {
+func (st *State) FromAttributeValues(read func(attrID datatype.AttributeID) (any, bool)) {
 	if v, ok := read(AttrAdministratorFabricIndex); ok {
 		spec.Assign(&st.AdministratorFabricIndex, v)
 	}
@@ -62,15 +63,15 @@ func (st *State) FromAttributeValues(read func(attrID uint32) (any, bool)) {
 // [Definition] and converted to its field's type as [Server.Get]
 // converts a stored one (spec.StateFrom). absent lists the attributes
 // of State the values do not hold; their fields stay at the zero value.
-func StateFrom(values spec.Values) (state State, absent []uint32) {
+func StateFrom(values spec.Values) (state State, absent []datatype.AttributeID) {
 	return spec.StateFrom[State](Definition, values)
 }
 
 // AttributeValues implements specserver.Patch: the attributes p sets,
 // by id, in their stored form — a list of a structure as its
 // spec.List — and nil for each id in Null.
-func (p Patch) AttributeValues() map[uint32]any {
-	v := map[uint32]any{}
+func (p Patch) AttributeValues() map[datatype.AttributeID]any {
+	v := map[datatype.AttributeID]any{}
 	if p.AdministratorFabricIndex != nil {
 		v[AttrAdministratorFabricIndex] = *p.AdministratorFabricIndex
 	}
@@ -125,7 +126,7 @@ func (s *Server) OnChanged(fn func(state State, change contract.Change)) (unsubs
 // and the change is reported (specserver.Server.MarkChanged, which refuses an
 // empty list, an attribute not served and a changes-omitted or quieter
 // one); specserver.ErrNoMarkChanged for a server that is no specserver.ChangeMarker.
-func (s *Server) MarkChanged(attrIDs ...uint32) error {
+func (s *Server) MarkChanged(attrIDs ...datatype.AttributeID) error {
 	return specserver.MarkChanged(s.Underlying(), attrIDs...)
 }
 
@@ -148,7 +149,7 @@ func (s *Server) OnChangedAsync(fn func(state State, change contract.Change)) (u
 // is stored. nil removes the veto, never the server's own rule;
 // specserver.ErrNoWriteVeto for a server that takes none. Declare.OnWrite is
 // the veto at construction; this setter changes it at run time.
-func (s *Server) OnWrite(fn func(ctx context.Context, next State, attrID uint32) error) error {
+func (s *Server) OnWrite(fn func(ctx context.Context, next State, attrID datatype.AttributeID) error) error {
 	return specserver.OnWrite(s.Underlying(), fn)
 }
 
@@ -211,10 +212,10 @@ func (s *Server) HandleAnnounceJointFabricAdministrator(fn func(ctx context.Cont
 type Host interface {
 	// PeerAdministratorEndpoint is the announcing commissioner's
 	// JointFabricAdministrator endpoint, 0xFFFF when none.
-	PeerAdministratorEndpoint() uint16
+	PeerAdministratorEndpoint() datatype.EndpointNumber
 	// VIDVerifiedFabric is the fabric whose VID verification
 	// succeeded, 0 when none.
-	VIDVerifiedFabric() uint8
+	VIDVerifiedFabric() datatype.FabricIndex
 }
 
 // Host returns the mounted server's host methods when it implements
@@ -229,8 +230,8 @@ func (s *Server) Host() Host {
 // index and the node id of the session that invoked
 // AnnounceJointFabricAdministrator.
 type Peer struct {
-	FabricIndex uint8
-	NodeID      uint64
+	FabricIndex datatype.FabricIndex
+	NodeID      datatype.NodeID
 }
 
 // AdministratorPort is the administrator application's key: IcacCsr
@@ -253,11 +254,11 @@ type AdministratorPort interface {
 // AnnounceJointFabricAdministrator fails; a node mounts its own
 // (node.Node's client stack) when the declaration has none.
 type CommissionerReach interface {
-	ReadAdministratorFabricIndex(ctx context.Context, peer Peer, endpointID uint16) (fabricIndex uint8, null bool, err error)
+	ReadAdministratorFabricIndex(ctx context.Context, peer Peer, endpointID datatype.EndpointNumber) (fabricIndex datatype.FabricIndex, null bool, err error)
 	ReadFabrics(ctx context.Context, peer Peer) ([]operationalcredentials.FabricDescriptorStruct, error)
 	ReadTrustedRootCertificates(ctx context.Context, peer Peer) ([][]byte, error)
 	ReadNOCs(ctx context.Context, peer Peer) ([]operationalcredentials.NOCStruct, error)
-	SignVIDVerification(ctx context.Context, peer Peer, fabricIndex uint8, clientChallenge []byte) (resp operationalcredentials.SignVidVerificationResponse, attestationChallenge []byte, err error)
+	SignVIDVerification(ctx context.Context, peer Peer, fabricIndex datatype.FabricIndex, clientChallenge []byte) (resp operationalcredentials.SignVidVerificationResponse, attestationChallenge []byte, err error)
 }
 
 // TrustAnchors finds the globally trusted root of a vendor (the DCL's
@@ -271,7 +272,7 @@ type CommissionerReach interface {
 // it, for tests or a self-minted fabric, implements this port by
 // calling it with the ctx it is given.
 type TrustAnchors interface {
-	LookupTrustAnchor(ctx context.Context, vendorID uint16, subjectKeyID []byte) (globallyTrustedRoot []byte, err error)
+	LookupTrustAnchor(ctx context.Context, vendorID datatype.VendorID, subjectKeyID []byte) (globallyTrustedRoot []byte, err error)
 }
 
 // Declare is the declaration of the JointFabricAdministrator cluster on a device:
@@ -290,10 +291,10 @@ type Declare struct {
 	// (no kit server for the selection), a command declared here
 	// without its Handle field is refused when the device is built
 	// (device.New), not left out of AcceptedCommandList unannounced.
-	Commands []uint32
+	Commands []datatype.CommandID
 	// OnWrite vetoes a controller's write before it is stored
 	// (Server.OnWrite); it runs inline.
-	OnWrite func(ctx context.Context, next State, attrID uint32) error
+	OnWrite func(ctx context.Context, next State, attrID datatype.AttributeID) error
 	// HandleIcaccsrRequest handles the IcaccsrRequest command in place of the server
 	// (Server.HandleIcaccsrRequest), inline; an optional command it handles is accepted.
 	HandleIcaccsrRequest func(ctx context.Context, req IcaccsrRequestRequest) (IcaccsrResponse, error)
@@ -326,7 +327,7 @@ type Declare struct {
 }
 
 // ClusterID implements device.Declaration: the cluster declared.
-func (Declare) ClusterID() uint32 { return ClusterID }
+func (Declare) ClusterID() datatype.ClusterID { return ClusterID }
 
 // ClusterDeclaration implements device.Declaration: the declaration in
 // the form the device kit applies it.

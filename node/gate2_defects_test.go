@@ -16,6 +16,7 @@ import (
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
 	thermostatdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/fabrictest"
@@ -229,7 +230,7 @@ func (r *reportedLevels) get() []uint64 {
 
 // subscribeLevel subscribes the pair's controller to the light's
 // CurrentLevel.
-func subscribeLevel(t *testing.T, pair *fabrictest.Pair, ep uint16) *reportedLevels {
+func subscribeLevel(t *testing.T, pair *fabrictest.Pair, ep datatype.EndpointNumber) *reportedLevels {
 	t.Helper()
 	r := &reportedLevels{}
 	sub, err := fabrictest.Subscribe(parityCtx(t), pair, interaction.SubscribeRequest{
@@ -366,7 +367,7 @@ func (h *heating) SetSystemMode(context.Context, uint8) error { return nil }
 
 func (*heating) SetTemperatureSetpointHold(context.Context, uint8) error { return nil }
 
-func (h *heating) SetSetpoint(_ context.Context, attrID uint32, value int16, _ []thermostatdef.SetpointChange) error {
+func (h *heating) SetSetpoint(_ context.Context, attrID datatype.AttributeID, value int16, _ []thermostatdef.SetpointChange) error {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	if attrID == thermostatdef.AttrOccupiedHeatingSetpoint {

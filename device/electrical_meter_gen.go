@@ -9,13 +9,14 @@ import (
 	commoditymeteringdef "thingfabric.dev/go-fabric/cluster/spec/commoditymetering"
 	electricalenergymeasurementdef "thingfabric.dev/go-fabric/cluster/spec/electricalenergymeasurement"
 	electricalpowermeasurementdef "thingfabric.dev/go-fabric/cluster/spec/electricalpowermeasurement"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
 
 // ElectricalMeter device type identity: 0x0514, revision 1.
 const (
-	ElectricalMeterID       schema.DeviceTypeID = 0x0514
-	ElectricalMeterRevision uint16              = 1
+	ElectricalMeterID       datatype.DeviceTypeID = 0x0514
+	ElectricalMeterRevision uint16                = 1
 )
 
 // ElectricalMeterType returns the ElectricalMeter device type, matter.js's packages/node/src/devices/electrical-meter.ts;

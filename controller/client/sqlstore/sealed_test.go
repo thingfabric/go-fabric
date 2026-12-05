@@ -14,12 +14,13 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/controller/client/sqlstore"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/store"
 )
 
 const (
-	onboardingCluster uint32 = 0xFFFF_FFFC // controller/client onboarding.go
-	icdCluster        uint32 = 0xFFFF_FFFD // controller/client icd.go
+	onboardingCluster datatype.ClusterID = 0xFFFF_FFFC // controller/client onboarding.go
+	icdCluster        datatype.ClusterID = 0xFFFF_FFFD // controller/client icd.go
 )
 
 func sealerOf(t *testing.T, b byte) store.Sealer {
@@ -33,7 +34,7 @@ func sealerOf(t *testing.T, b byte) store.Sealer {
 
 // value is the value Load returns for the node's endpoint 0 cluster's
 // attribute.
-func value(t *testing.T, s *sqlstore.Store, cluster, attr uint32) []byte {
+func value(t *testing.T, s *sqlstore.Store, cluster datatype.ClusterID, attr datatype.AttributeID) []byte {
 	t.Helper()
 	eps, err := s.Load("n")
 	if err != nil {
@@ -65,13 +66,13 @@ func TestSealedStoreSealsTheSecretValues(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := s.Save("n", 0, onboardingCluster, map[uint32][]byte{0: code, 1: {0x04, 0x01}}, nil); err != nil {
+	if err := s.Save("n", 0, onboardingCluster, map[datatype.AttributeID][]byte{0: code, 1: {0x04, 0x01}}, nil); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.Save("n", 0, icdCluster, map[uint32][]byte{0: key, 1: pending, 2: {0x07}}, nil); err != nil {
+	if err := s.Save("n", 0, icdCluster, map[datatype.AttributeID][]byte{0: key, 1: pending, 2: {0x07}}, nil); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.Save("n", 0, 0x0006, map[uint32][]byte{0: {0x08}}, nil); err != nil { // an attribute value
+	if err := s.Save("n", 0, 0x0006, map[datatype.AttributeID][]byte{0: {0x08}}, nil); err != nil { // an attribute value
 		t.Fatal(err)
 	}
 	rows, err := db.QueryContext(ctx, `SELECT cluster, attribute, value, sealed FROM matter_client_values`)
@@ -79,7 +80,10 @@ func TestSealedStoreSealsTheSecretValues(t *testing.T) {
 		t.Fatal(err)
 	}
 	for rows.Next() {
-		var cluster, attr uint32
+		var (
+			cluster datatype.ClusterID
+			attr    datatype.AttributeID
+		)
 		var v []byte
 		var sealed bool
 		if err := rows.Scan(&cluster, &attr, &v, &sealed); err != nil {
@@ -116,7 +120,7 @@ func TestSealedStoreSealsTheSecretValues(t *testing.T) {
 	if _, err := plain.Load("n"); !errors.Is(err, store.ErrNoSealer) {
 		t.Errorf("Load without the sealer: %v, want store.ErrNoSealer", err)
 	}
-	if err := plain.Save("n", 0, onboardingCluster, map[uint32][]byte{0: []byte("MT:CLEAR")}, nil); !errors.Is(err, store.ErrNoSealer) {
+	if err := plain.Save("n", 0, onboardingCluster, map[datatype.AttributeID][]byte{0: []byte("MT:CLEAR")}, nil); !errors.Is(err, store.ErrNoSealer) {
 		t.Errorf("a clear overwrite of a sealed value: %v, want store.ErrNoSealer", err)
 	}
 	if _, err := sqlstore.NewSealed(ctx, db, sealerOf(t, 8)); !errors.Is(err, store.ErrUnseal) {
@@ -196,8 +200,8 @@ func TestNewSealedSealsAClearRegistry(t *testing.T) {
 func TestSealedValuesNameTheirSource(t *testing.T) {
 	t.Parallel()
 	for file, decls := range map[string][]string{
-		"onboarding.go": {"onboardingCluster uint32 = 0xFFFF_FFFC", "onbCode     uint32 = 0"},
-		"icd.go":        {"icdCluster uint32 = 0xFFFF_FFFD", "icdFieldKey              uint32 = 0", "icdFieldPendingKey       uint32 = 1"},
+		"onboarding.go": {"onboardingCluster datatype.ClusterID = 0xFFFF_FFFC", "onbCode     datatype.AttributeID = 0"},
+		"icd.go":        {"icdCluster datatype.ClusterID = 0xFFFF_FFFD", "icdFieldKey              datatype.AttributeID = 0", "icdFieldPendingKey       datatype.AttributeID = 1"},
 	} {
 		b, err := os.ReadFile(filepath.Join("..", file))
 		if err != nil {
@@ -245,7 +249,7 @@ func TestSealedStoreErrors(t *testing.T) {
 	}
 
 	db := openTestDB(t)
-	if err := sqlstore.New(db).Save("n", 0, icdCluster, map[uint32][]byte{0: {1, 2}, 4: {3}}, nil); err != nil {
+	if err := sqlstore.New(db).Save("n", 0, icdCluster, map[datatype.AttributeID][]byte{0: {1, 2}, 4: {3}}, nil); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := sqlstore.NewSealed(ctx, db, refusingSealer{}); !errors.Is(err, errRefused) {
@@ -259,7 +263,7 @@ func TestSealedStoreErrors(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := s.Save("n", 0, onboardingCluster, map[uint32][]byte{0: []byte("MT:X")}, nil); err != nil {
+	if err := s.Save("n", 0, onboardingCluster, map[datatype.AttributeID][]byte{0: []byte("MT:X")}, nil); err != nil {
 		t.Fatal(err)
 	}
 	// A Seal that fails once the store is open (NewSealed seals the canary).
@@ -269,7 +273,7 @@ func TestSealedStoreErrors(t *testing.T) {
 		t.Fatal(err)
 	}
 	down.refuse = true
-	if err := failing.Save("n", 0, onboardingCluster, map[uint32][]byte{0: []byte("MT:X"), 1: {4}}, nil); !errors.Is(err, errRefused) {
+	if err := failing.Save("n", 0, onboardingCluster, map[datatype.AttributeID][]byte{0: []byte("MT:X"), 1: {4}}, nil); !errors.Is(err, errRefused) {
 		t.Errorf("Save whose Seal fails: %v, want the sealer's error", err)
 	}
 	if eps, err := failing.Load("n"); err != nil || len(eps) != 0 {
@@ -279,7 +283,7 @@ func TestSealedStoreErrors(t *testing.T) {
 	// Without the metadata table the sealing cannot record its scrub, and
 	// is refused before anything is sealed.
 	noMeta := openTestDB(t)
-	if err := sqlstore.New(noMeta).Save("n", 0, onboardingCluster, map[uint32][]byte{0: []byte("MT:X")}, nil); err != nil {
+	if err := sqlstore.New(noMeta).Save("n", 0, onboardingCluster, map[datatype.AttributeID][]byte{0: []byte("MT:X")}, nil); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := noMeta.ExecContext(ctx, `DROP TABLE matter_client_metadata`); err != nil {
@@ -299,7 +303,7 @@ func TestSealedStoreErrors(t *testing.T) {
 		{"the owed-scrub mark", `CREATE TRIGGER refuse BEFORE INSERT ON matter_client_metadata BEGIN SELECT RAISE(ABORT, 'refused'); END`},
 	} {
 		refusing := openTestDB(t)
-		if err := sqlstore.New(refusing).Save("n", 0, onboardingCluster, map[uint32][]byte{0: []byte("MT:X")}, nil); err != nil {
+		if err := sqlstore.New(refusing).Save("n", 0, onboardingCluster, map[datatype.AttributeID][]byte{0: []byte("MT:X")}, nil); err != nil {
 			t.Fatal(err)
 		}
 		if _, err := refusing.ExecContext(ctx, c.trigger); err != nil {
@@ -313,7 +317,7 @@ func TestSealedStoreErrors(t *testing.T) {
 	// owed for the next NewSealed, as an unfinished scrub does, and opens
 	// the store (decision 132).
 	kept := openTestDB(t)
-	if err := sqlstore.New(kept).Save("n", 0, onboardingCluster, map[uint32][]byte{0: []byte("MT:X")}, nil); err != nil {
+	if err := sqlstore.New(kept).Save("n", 0, onboardingCluster, map[datatype.AttributeID][]byte{0: []byte("MT:X")}, nil); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := kept.ExecContext(ctx, `CREATE TRIGGER refuse BEFORE DELETE ON matter_client_metadata BEGIN SELECT RAISE(ABORT, 'refused'); END`); err != nil {
@@ -356,11 +360,11 @@ func clearRegistry(t *testing.T, code []byte) (db *sql.DB, path string) {
 		t.Fatal(err)
 	}
 	plain := sqlstore.New(db)
-	if err := plain.Save("n", 0, onboardingCluster, map[uint32][]byte{0: code}, nil); err != nil {
+	if err := plain.Save("n", 0, onboardingCluster, map[datatype.AttributeID][]byte{0: code}, nil); err != nil {
 		t.Fatal(err)
 	}
 	for i := range 50 {
-		if err := plain.Save(fmt.Sprintf("filler-%02d", i), 1, 0x0006, map[uint32][]byte{0: bytes.Repeat([]byte{byte(i)}, 64)}, nil); err != nil {
+		if err := plain.Save(fmt.Sprintf("filler-%02d", i), 1, 0x0006, map[datatype.AttributeID][]byte{0: bytes.Repeat([]byte{byte(i)}, 64)}, nil); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -459,7 +463,7 @@ func TestNewSealedScrubsAScrubItOwes(t *testing.T) {
 		if got := value(t, s, onboardingCluster, 0); !bytes.Equal(got, code) {
 			t.Errorf("the code under the owed scrub reads %q", got)
 		}
-		if err := sqlstore.New(db).Save("n", 0, onboardingCluster, map[uint32][]byte{0: []byte("MT:CLEAR")}, nil); !errors.Is(err, store.ErrNoSealer) {
+		if err := sqlstore.New(db).Save("n", 0, onboardingCluster, map[datatype.AttributeID][]byte{0: []byte("MT:CLEAR")}, nil); !errors.Is(err, store.ErrNoSealer) {
 			t.Errorf("a clear code written while the scrub is owed = %v, want store.ErrNoSealer", err)
 		}
 		_ = tx.Rollback()

@@ -16,6 +16,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 func TestValidateProductRefusesWhatItCannotRead(t *testing.T) {
@@ -44,16 +46,17 @@ func TestValidateProductRefusesWhatItCannotRead(t *testing.T) {
 func TestProductIDsOfReadsTheOIDsElseTheCommonName(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
-		name     string
-		dn       pkix.Name
-		vid, pid *uint16
+		name string
+		dn   pkix.Name
+		vid  *datatype.VendorID
+		pid  *uint16
 	}{
-		{"both OIDs", dnOf(attr(oidMatterVendorID, "FFF1"), attr(oidMatterProductID, "8000")), id(0xfff1), id(0x8000)},
-		{"OID wins over the commonName", dnOf(attr(oidCommonName, "Mvid:0001 Mpid:0002"), attr(oidMatterVendorID, "FFF1")), id(0xfff1), nil},
+		{"both OIDs", dnOf(attr(oidMatterVendorID, "FFF1"), attr(oidMatterProductID, "8000")), new(datatype.VendorID(0xfff1)), id(0x8000)},
+		{"OID wins over the commonName", dnOf(attr(oidCommonName, "Mvid:0001 Mpid:0002"), attr(oidMatterVendorID, "FFF1")), new(datatype.VendorID(0xfff1)), nil},
 		{"a non-string value is not an id", dnOf(attr(oidMatterVendorID, 5), attr(oidMatterProductID, "8000")), nil, id(0x8000)},
 		{"a non-hex value is not an id", dnOf(attr(oidMatterVendorID, "zz"), attr(oidMatterProductID, "FFFFF")), nil, nil},
-		{"commonName fallback", dnOf(attr(oidCommonName, "Mvid:FFF1 Mpid:8000")), id(0xfff1), id(0x8000)},
-		{"commonName with the vendor only", dnOf(attr(oidCommonName, "ACME Mvid:FFF1")), id(0xfff1), nil},
+		{"commonName fallback", dnOf(attr(oidCommonName, "Mvid:FFF1 Mpid:8000")), new(datatype.VendorID(0xfff1)), id(0x8000)},
+		{"commonName with the vendor only", dnOf(attr(oidCommonName, "ACME Mvid:FFF1")), new(datatype.VendorID(0xfff1)), nil},
 		{"nothing", dnOf(attr(oidCommonName, "ACME")), nil, nil},
 	}
 	for _, tc := range cases {
@@ -81,17 +84,18 @@ func TestProductIDsAcceptMalformed(t *testing.T) {
 	t.Parallel()
 	cn, vid, pid := attr(oidCommonName, "Matter Test DAC"), attr(oidMatterVendorID, "FFF1"), attr(oidMatterProductID, "8000")
 	cases := []struct {
-		name         string
-		dn           pkix.Name
-		wantV, wantP *uint16
+		name  string
+		dn    pkix.Name
+		wantV *datatype.VendorID
+		wantP *uint16
 	}{
 		// "parses a DAC with a ${name} when accepting a malformed VendorID
 		// or ProductID, without the value" (:442-446).
 		{"lowercase VendorID", dnOf(cn, attr(oidMatterVendorID, "fff1"), pid), nil, id(0x8000)},
 		{"VendorID of the wrong length", dnOf(cn, attr(oidMatterVendorID, "FFF"), pid), nil, id(0x8000)},
-		{"non-hexadecimal ProductID", dnOf(cn, vid, attr(oidMatterProductID, "80G0")), id(0xfff1), nil},
+		{"non-hexadecimal ProductID", dnOf(cn, vid, attr(oidMatterProductID, "80G0")), new(datatype.VendorID(0xfff1)), nil},
 		{"repeated VendorID", dnOf(cn, vid, pid, vid), nil, id(0x8000)},
-		{"repeated ProductID", dnOf(cn, vid, pid, pid), id(0xfff1), nil},
+		{"repeated ProductID", dnOf(cn, vid, pid, pid), new(datatype.VendorID(0xfff1)), nil},
 		// "keeps the valid one of the two values when only the other is
 		// malformed" (:454-459).
 		{"keeps the valid one of the two values", dnOf(cn, attr(oidMatterVendorID, "fff1"), pid), nil, id(0x8000)},
@@ -106,7 +110,7 @@ func TestProductIDsAcceptMalformed(t *testing.T) {
 		// malformed" (:481-487).
 		{"no commonName fallback over a malformed VendorID", dnOf(attr(oidCommonName, "Mvid:FFF2"), attr(oidMatterVendorID, "fff1")), nil, nil},
 		// The fallback's own rule (DistinguishedName.ts:345-374).
-		{"the first commonName with a value", dnOf(attr(oidCommonName, "Mvid:FFF1"), attr(oidCommonName, "Mvid:FFF2 Mpid:8000")), id(0xfff1), nil},
+		{"the first commonName with a value", dnOf(attr(oidCommonName, "Mvid:FFF1"), attr(oidCommonName, "Mvid:FFF2 Mpid:8000")), new(datatype.VendorID(0xfff1)), nil},
 		{"the first 64 bytes of a commonName", dnOf(attr(oidCommonName, strings.Repeat("x", 60)+"Mvid:FFF1")), nil, nil},
 	}
 	for _, tc := range cases {
@@ -188,18 +192,18 @@ func dnOf(attrs ...pkix.AttributeTypeAndValue) pkix.Name {
 
 func id(v uint16) *uint16 { return &v }
 
-func sameID(a, b *uint16) bool {
+func sameID[T ~uint16](a, b *T) bool {
 	if a == nil || b == nil {
 		return a == nil && b == nil
 	}
 	return *a == *b
 }
 
-func fmtID(v *uint16) string {
+func fmtID[T ~uint16](v *T) string {
 	if v == nil {
 		return "nil"
 	}
-	return strings.ToUpper(strings.TrimPrefix(asHex(*v), "0x"))
+	return strings.ToUpper(strings.TrimPrefix(asHex(uint16(*v)), "0x"))
 }
 
 func asHex(v uint16) string {

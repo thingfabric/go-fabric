@@ -16,6 +16,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // certificatesSet is one entry of TestCertificates.ts CERTIFICATE_SETS; an
@@ -419,7 +421,7 @@ func TestCertificatesRootFabricIDParityMatterJS(t *testing.T) {
 			t.Parallel()
 			noc := certificatesDecode(t, set.nocTLV)
 			icac, nocRaw := certificatesHex(t, set.icacTLV), certificatesHex(t, set.nocTLV)
-			verifyWithRoot := func(fabricID uint64) error {
+			verifyWithRoot := func(fabricID datatype.FabricID) error {
 				root := certificatesDecode(t, set.rootTLV)
 				root.Subject.MatterFabricID, root.Subject.HasFabricID = fabricID, true
 				v, err := NewVerifierFromCertificate(root, certificatesNow)

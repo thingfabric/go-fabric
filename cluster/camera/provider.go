@@ -13,6 +13,7 @@ import (
 	"sync"
 	"time"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/deepcopy"
 
 	"thingfabric.dev/go-fabric/clock"
@@ -197,7 +198,7 @@ type Provider struct {
 	// spent holds, per fabric, when its offer failed after it took
 	// another fabric's entry: until EvictIdle has passed or an offer of
 	// it succeeds, it takes only its own (decision 713, provider_cap.go).
-	spent map[uint8]time.Time
+	spent map[datatype.FabricIndex]time.Time
 	// beforeEvictForTests, nil in production, runs between the admission
 	// and the eviction's removal, so a test can race the removal.
 	beforeEvictForTests func(victim ProviderSession)
@@ -241,9 +242,9 @@ func NewProvider(cfg ProviderConfig) (*Provider, error) {
 	}
 	p := &Provider{port: cfg.Port, cfg: cfg, view: streamView{cfg.Streams}, clock: clock.Or(cfg.Clock)}
 	if p.evicting() {
-		p.activity, p.spent = map[uint16]time.Time{}, map[uint8]time.Time{}
+		p.activity, p.spent = map[uint16]time.Time{}, map[datatype.FabricIndex]time.Time{}
 	}
-	handlers := map[uint32]specserver.CommandHandler{
+	handlers := map[datatype.CommandID]specserver.CommandHandler{
 		wpdef.CmdSolicitOffer:         serial(&p.op, p.solicitOffer),
 		wpdef.CmdProvideOffer:         serial(&p.op, p.provideOffer),
 		wpdef.CmdProvideAnswer:        serial(&p.op, p.provideAnswer),
@@ -255,7 +256,7 @@ func NewProvider(cfg ProviderConfig) (*Provider, error) {
 		return nil, fmt.Errorf("camera: %w", err)
 	}
 	p.srv, p.Elements, p.SelfHeld = srv, srv.Elements, specserver.NewSelfHeld(srv)
-	if err := srv.SetAttributes(map[uint32]any{wpdef.AttrCurrentSessions: spec.List[ProviderSession]{}}); err != nil {
+	if err := srv.SetAttributes(map[datatype.AttributeID]any{wpdef.AttrCurrentSessions: spec.List[ProviderSession]{}}); err != nil {
 		return nil, fmt.Errorf("camera: %w", err)
 	}
 	return p, nil
@@ -352,7 +353,7 @@ func (p *Provider) change(origin contract.Origin, edit func([]ProviderSession) (
 		p.stampLocked(now)
 		p.mu.Unlock()
 	}
-	if err := specseam.SetAttributesStored(p.srv, origin, map[uint32]any{wpdef.AttrCurrentSessions: spec.List[ProviderSession](next)}, keep); err != nil {
+	if err := specseam.SetAttributesStored(p.srv, origin, map[datatype.AttributeID]any{wpdef.AttrCurrentSessions: spec.List[ProviderSession](next)}, keep); err != nil {
 		return fmt.Errorf("camera: CurrentSessions: %w", err)
 	}
 	return nil
@@ -379,7 +380,7 @@ func (p *Provider) generateSessionID() (uint16, error) {
 
 // peerOf is the invoker's node (chip's GetNodeIdFromCtx, :54-62: 0, the
 // undefined node, without a CASE session) and fabric.
-func peerOf(ctx context.Context) (node uint64, fabric uint8) {
+func peerOf(ctx context.Context) (node datatype.NodeID, fabric datatype.FabricIndex) {
 	_, fabric, _ = im.LookupFabricFilter(ctx)
 	if !im.IsPASEFromContext(ctx) {
 		node, _ = im.SubjectFromContext(ctx)
@@ -849,7 +850,7 @@ func (p *Provider) endSession(ctx context.Context, fields any) (any, error) {
 }
 
 // MatterDataVersion implements [contract.ClusterDataVersion].
-func (p *Provider) MatterDataVersion() uint32 { return p.srv.MatterDataVersion() }
+func (p *Provider) MatterDataVersion() datatype.DataVersion { return p.srv.MatterDataVersion() }
 
 // OnAttributeChange implements [contract.AttributeChangeNotifier].
 func (p *Provider) OnAttributeChange(cb func(change contract.Change)) (unsubscribe func()) {
@@ -858,13 +859,15 @@ func (p *Provider) OnAttributeChange(cb func(change contract.Change)) (unsubscri
 
 // MatterRead resolves an attribute for a local caller: CurrentSessions
 // holds every fabric's sessions.
-func (p *Provider) MatterRead(attrID uint32) (any, bool) { return p.srv.MatterRead(attrID) }
+func (p *Provider) MatterRead(attrID datatype.AttributeID) (any, bool) {
+	return p.srv.MatterRead(attrID)
+}
 
 // MatterReadFiltered implements [contract.FabricScopedReader]:
 // CurrentSessions is fabric-sensitive ("R S M"), so a peer's read sees its
 // own fabric's sessions only (matter.js ListManager.ts:461-478, as the
 // requestor's).
-func (p *Provider) MatterReadFiltered(ctx context.Context, attrID uint32) (any, bool) {
+func (p *Provider) MatterReadFiltered(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	_, fabric, remote := im.LookupFabricFilter(ctx)
 	if attrID != wpdef.AttrCurrentSessions || !remote {
 		return p.MatterRead(attrID) //nolint:contextcheck // MatterRead is the unfiltered cluster-interface read
@@ -880,18 +883,18 @@ func (p *Provider) MatterReadFiltered(ctx context.Context, attrID uint32) (any, 
 
 // MatterWrite answers every write by the definition: the cluster has no
 // writable attribute.
-func (p *Provider) MatterWrite(ctx context.Context, attrID uint32, value any) error {
+func (p *Provider) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) error {
 	return p.srv.MatterWrite(ctx, attrID, value)
 }
 
 // MatterWriteChanged implements [contract.ChangeReportingWriter]: the
 // generated server's write and its verdict.
-func (p *Provider) MatterWriteChanged(ctx context.Context, attrID uint32, value any) (bool, error) {
+func (p *Provider) MatterWriteChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
 	return p.srv.MatterWriteChanged(ctx, attrID, value)
 }
 
 // MatterInvoke dispatches an accepted command; a host's handler runs in
 // its place ([specserver.SelfHeld.Handle]).
-func (p *Provider) MatterInvoke(ctx context.Context, cmdID uint32, fields any) (any, error) {
+func (p *Provider) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, fields any) (any, error) {
 	return specserver.InvokeHeld(ctx, &p.SelfHeld, cmdID, fields)
 }

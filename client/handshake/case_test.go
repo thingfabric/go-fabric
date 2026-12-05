@@ -18,6 +18,7 @@ import (
 	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/client/handshake"
 	"thingfabric.dev/go-fabric/clock"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/node"
 	"thingfabric.dev/go-fabric/secure/mattercert"
@@ -25,8 +26,8 @@ import (
 )
 
 const (
-	testFabricID uint64 = 0x0000_0000_0000_0F0B
-	testNodeID   uint64 = 0x0000_0000_0000_1234
+	testFabricID datatype.FabricID = 0x0000_0000_0000_0F0B
+	testNodeID   datatype.NodeID   = 0x0000_0000_0000_1234
 )
 
 // commissionedFabric starts a node, commissions it with the test

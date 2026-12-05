@@ -7,15 +7,15 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"math"
 
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
 // matchDataVersionFilter searches filters for a matching (endpoint, cluster)
 // pair and returns (cachedVersion, true) on hit.
 // Returns (0, false) when no filter covers the (endpoint, cluster).
-func matchDataVersionFilter(filters []DataVersionFilter, endpoint uint16, cluster uint32) (uint32, bool) {
+func matchDataVersionFilter(filters []DataVersionFilter, endpoint datatype.EndpointNumber, cluster datatype.ClusterID) (datatype.DataVersion, bool) {
 	return MatchDataVersionFilter(filters, endpoint, cluster)
 }
 
@@ -32,7 +32,7 @@ func dataVersionFiltersForContext(ctx context.Context, filters []DataVersionFilt
 // MatchDataVersionFilter is the exported form of [matchDataVersionFilter]
 // used by the bridge's Subscribe path (bridge/subscribe.go) to apply
 // the same filter evaluation logic as HandleReadRequest.
-func MatchDataVersionFilter(filters []DataVersionFilter, endpoint uint16, cluster uint32) (uint32, bool) {
+func MatchDataVersionFilter(filters []DataVersionFilter, endpoint datatype.EndpointNumber, cluster datatype.ClusterID) (datatype.DataVersion, bool) {
 	for _, f := range filters {
 		if f.Endpoint == endpoint && f.Cluster == cluster {
 			return f.DataVersion, true
@@ -132,7 +132,7 @@ func readDataVersionFilterFields(dec *tlv.Decoder) (DataVersionFilter, error) {
 			}
 			hasPath = true
 		case 1: // DataVersion (uint32)
-			v, err := uint32Field(el)
+			v, err := idField[datatype.DataVersion](el)
 			if err := later.keep(err); err != nil {
 				return DataVersionFilter{}, err
 			}
@@ -152,7 +152,7 @@ func readDataVersionFilterFields(dec *tlv.Decoder) (DataVersionFilter, error) {
 // packages/types/src/protocol/types/TlvClusterPath.ts:16-17; review
 // 2026-11 W2-wire-03, W2-wire-04); the optional node (tag 0) is returned
 // with hasNode. Other fields are skipped.
-func readClusterPathFields(dec *tlv.Decoder) (node uint64, hasNode bool, endpoint uint16, cluster uint32, err error) {
+func readClusterPathFields(dec *tlv.Decoder) (node datatype.NodeID, hasNode bool, endpoint datatype.EndpointNumber, cluster datatype.ClusterID, err error) {
 	var hasEndpoint, hasCluster bool
 	var later laterErrors
 	for {
@@ -179,13 +179,13 @@ func readClusterPathFields(dec *tlv.Decoder) (node uint64, hasNode bool, endpoin
 		}
 		switch uint8(inner.Tag.Number & 0xFF) {
 		case 0: // NodeID
-			node, err = uintField(inner, math.MaxUint64)
+			node, err = idField[datatype.NodeID](inner)
 			hasNode = true
 		case 1: // EndpointID
-			endpoint, err = uint16Field(inner)
+			endpoint, err = idField[datatype.EndpointNumber](inner)
 			hasEndpoint = true
 		case 2: // ClusterID
-			cluster, err = uint32Field(inner)
+			cluster, err = idField[datatype.ClusterID](inner)
 			hasCluster = true
 		default:
 			err = skipField(dec, inner)
@@ -272,13 +272,13 @@ func readEventFilterFields(dec *tlv.Decoder) (EventMinimumNumber, error) {
 		}
 		switch uint8(el.Tag.Number & 0xFF) {
 		case tagEventFilterNodeID:
-			f.NodeID, err = uint64Field(el)
+			f.NodeID, err = idField[datatype.NodeID](el)
 			if err := later.keep(err); err != nil {
 				return EventMinimumNumber{}, err
 			}
 			f.HasNodeID = true
 		case tagEventFilterEventMin:
-			f.EventMin, err = uint64Field(el)
+			f.EventMin, err = idField[datatype.EventNumber](el)
 			if err := later.keep(err); err != nil {
 				return EventMinimumNumber{}, err
 			}
