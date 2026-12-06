@@ -854,9 +854,11 @@ func signedDataBytes(noc, icac, selfEph, peerEph []byte) []byte {
 
 // checkSigner refuses a missing signer and one whose Public is not a
 // P-256 ECDSA key — the only operational key Matter has (§3.5.1,
-// ECDSA with P-256 and SHA-256).
+// ECDSA with P-256 and SHA-256). A nil *ecdsa.PrivateKey is a missing
+// signer too: it is not a nil interface, and its Public would
+// dereference the nil key.
 func checkSigner(key crypto.Signer) error {
-	if key == nil {
+	if k, ok := key.(*ecdsa.PrivateKey); key == nil || (ok && k == nil) {
 		return errors.New("sigma: no operational signing key")
 	}
 	pub, ok := key.Public().(*ecdsa.PublicKey)

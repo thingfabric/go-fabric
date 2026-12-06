@@ -188,6 +188,7 @@ pseudo-version of `main`.
 - `cluster/core`: a GeneralCommissioning `OnCommissioningComplete` hook that panics no longer skips the commissioning window's end and the clearing of the PASE sessions after a successful CommissioningComplete; both still run, in that order, and the panic goes on to the caller (review of the wave, Fable's read, low 2).
 - `cluster/lock`: a lock command handed as a typed nil pointer of its generated request is refused INVALID_COMMAND instead of panicking; the server reads the request by value or pointer through `specserver.RequestOf`.
 - `bridge`: an initial Secure Channel StatusReport with general code Success and protocol code CloseSession closes the session it rides on whatever its vendor and protocol id, as matter.js (`SecureChannelProtocol.ts:67-70`) and connectedhomeip (`UnsolicitedStatusHandler.cpp:52`) read it; before, a report naming another vendor or protocol was ignored and the session lived until it expired. The initiator's handshake report keeps its check of the whole protocol id, as connectedhomeip's (`PairingSession.h:196`).
+- `secure/sigma`, `secure/attestation`: a `crypto.Signer` that holds a nil `*ecdsa.PrivateKey` is refused as a missing signer by the operational signer check and by `attestation.CheckSigner` / `Sign` instead of panicking in its `Public` (review of wave 1, Fable's read, L1).
 
 ## [0.35.0] — 2026-12-06
 

@@ -102,3 +102,32 @@ func TestSign_RefusesWrongCurveAndMalformedSignatures(t *testing.T) {
 		}
 	}
 }
+
+// TestCheckSigner_TypedNilAndNilPublicAreErrors: a crypto.Signer that
+// holds a nil *ecdsa.PrivateKey is not a nil interface, and its Public
+// dereferences the nil key; it, and a signer whose Public is nil or a nil
+// *ecdsa.PublicKey, is refused with an error instead of a panic, by
+// CheckSigner and by Sign (L1).
+func TestCheckSigner_TypedNilAndNilPublicAreErrors(t *testing.T) {
+	t.Parallel()
+	var typedNil *ecdsa.PrivateKey
+	for name, s := range map[string]crypto.Signer{
+		"typed nil *ecdsa.PrivateKey":         typedNil,
+		"Public returns nil":                  fixedSigner{},
+		"Public returns nil *ecdsa.PublicKey": fixedSigner{pub: (*ecdsa.PublicKey)(nil)},
+	} {
+		func() {
+			defer func() {
+				if r := recover(); r != nil {
+					t.Errorf("%s: panicked: %v", name, r)
+				}
+			}()
+			if err := CheckSigner(s); err == nil {
+				t.Errorf("%s: CheckSigner accepted", name)
+			}
+			if _, err := Sign(s, []byte("m")); err == nil {
+				t.Errorf("%s: Sign accepted", name)
+			}
+		}()
+	}
+}

@@ -529,3 +529,35 @@ func TestSignTranscript_ChecksSignerAndSignature(t *testing.T) {
 		}
 	}
 }
+
+// nilPublicSigner names no public key at all.
+type nilPublicSigner struct{}
+
+func (nilPublicSigner) Public() crypto.PublicKey { return nil }
+
+func (nilPublicSigner) Sign(io.Reader, []byte, crypto.SignerOpts) ([]byte, error) { return nil, nil }
+
+// TestCheckSigner_TypedNilAndNilPublicAreErrors: a crypto.Signer that
+// holds a nil *ecdsa.PrivateKey is not a nil interface, and its Public
+// dereferences the nil key; it, and a signer whose Public is nil or a nil
+// *ecdsa.PublicKey, is refused with an error instead of a panic (L1).
+func TestCheckSigner_TypedNilAndNilPublicAreErrors(t *testing.T) {
+	t.Parallel()
+	var typedNil *ecdsa.PrivateKey
+	for name, s := range map[string]crypto.Signer{
+		"typed nil *ecdsa.PrivateKey":         typedNil,
+		"Public returns nil":                  nilPublicSigner{},
+		"Public returns nil *ecdsa.PublicKey": shapeSigner{pub: (*ecdsa.PublicKey)(nil)},
+	} {
+		func() {
+			defer func() {
+				if r := recover(); r != nil {
+					t.Errorf("%s: checkSigner panicked: %v", name, r)
+				}
+			}()
+			if err := checkSigner(s); err == nil {
+				t.Errorf("%s: checkSigner accepted", name)
+			}
+		}()
+	}
+}

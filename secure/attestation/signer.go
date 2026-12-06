@@ -20,12 +20,13 @@ import (
 // Attestation Certificate carries (Matter §6.2.2).
 var ErrSignerNotP256 = errors.New("attestation: the signer's public key is not a P-256 ECDSA key")
 
-// CheckSigner refuses a nil signer and one whose Public is not a P-256
-// *ecdsa.PublicKey. It reads only the public half: a signer whose private
-// key lives outside the process (a key file, an HSM, a KMS) passes as
-// an *ecdsa.PrivateKey does.
+// CheckSigner refuses a nil signer — a nil *ecdsa.PrivateKey included,
+// whose Public would dereference the nil key — and one whose Public is
+// not a P-256 *ecdsa.PublicKey. It reads only the public half: a signer
+// whose private key lives outside the process (a key file, an HSM, a
+// KMS) passes as an *ecdsa.PrivateKey does.
 func CheckSigner(s crypto.Signer) error {
-	if s == nil {
+	if k, ok := s.(*ecdsa.PrivateKey); s == nil || (ok && k == nil) {
 		return errors.New("attestation: no signer")
 	}
 	pub, ok := s.Public().(*ecdsa.PublicKey)
