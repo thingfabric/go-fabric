@@ -35,6 +35,12 @@ import (
 // into its fabric; a database of that time is migrated on its next start
 // (retireOwnNode), with or without OTAConfig. The provider is one implementation, the device-side
 // one.
+//
+// The manager's consents are kept in [Config].DB under the settings key
+// "controller.ota.consents" and restored when the controller comes back
+// on it ([softwareupdate.ConsentStore], ahead of matter.js, which keeps
+// them in memory: BD-Matter-OTAManager-ConsentsPersist); [Controller.Erase]
+// removes them.
 type OTAConfig struct {
 	// Images is the image store and the ledger lookups; nil is an
 	// in-memory store without ledgers, which offers local images only.
@@ -109,7 +115,8 @@ func (c *Controller) openOTA(ctx context.Context, cfg Config) error {
 		RequestConsent:             o.RequestConsent, OnUpdateAvailable: o.OnUpdateAvailable, OnUpdateApplying: o.OnUpdateApplying,
 		OnUpdateDone: o.OnUpdateDone, OnUpdateFailed: o.OnUpdateFailed, OnStatus: c.traceOTAStatus(o.OnStatus),
 		ScriptQueryImage: o.ScriptQueryImage, ScriptApplyUpdate: o.ScriptApplyUpdate, OnProviderExchange: o.OnProviderExchange,
-		Clock: c.clock, Logger: c.log,
+		Consents: otaConsents{st: c.st},
+		Clock:    c.clock, Logger: c.log,
 	})
 	if err != nil {
 		return err

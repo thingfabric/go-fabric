@@ -292,6 +292,15 @@ type Config struct {
 	ScriptApplyUpdate  func(p Peer, req provdef.ApplyUpdateRequestRequest) (ApplyUpdateScript, bool)
 	OnProviderExchange func(x ProviderExchange)
 
+	// Consents keeps the consents across a restart: [Manager.Start] loads
+	// them, and every change of the consents — one given, replaced or
+	// removed, a failure that starts the 24-hour retention, its expiry, an
+	// update done, a node deleted or gone — saves them all once the change
+	// released the manager's lock. nil keeps them in memory only, as
+	// matter.js does (BD-Matter-OTAManager-ConsentsPersist). The controller
+	// sets it to its own database.
+	Consents ConsentStore
+
 	// Clock runs the timers; nil is the system clock.
 	Clock clock.Clock
 	// Rand draws the timers' jitter in [0, 1); nil is math/rand/v2.
@@ -485,8 +494,24 @@ type Manager struct {
 	suppress bool
 	// consents are internal.consents, one per peer.
 	consents map[Peer]*consent
-	queue    []*queueEntry
-	known    map[Peer]SoftwareUpdateInfo
+	// consentsDirty marks a change of the consents that is not saved yet;
+	// consentsLoaded is set once Start loaded the stored ones — nothing is
+	// saved before, so a consent given before Start does not overwrite
+	// them. consentSeq numbers the snapshots unlock takes for a save.
+	consentsDirty, consentsLoaded bool
+	consentSeq                    uint64
+	// saveMu serialises the saves; savedSeq is the newest snapshot a save
+	// was attempted for, so an older one never overwrites it. saves are
+	// the saves under way, which Close waits for.
+	saveMu   sync.Mutex
+	savedSeq uint64
+	saves    sync.WaitGroup
+	// saveCtx is the saves' context: life's values, not cancelled by
+	// Close, which waits for the saves instead, so a change that took
+	// effect before Close is saved.
+	saveCtx context.Context
+	queue   []*queueEntry
+	known   map[Peer]SoftwareUpdateInfo
 	// startUpSuppress is internal.pendingStartUpSuppress
 	// (SoftwareUpdateManager.ts:2266 at db91886c).
 	startUpSuppress map[Peer]uint16
@@ -609,6 +634,7 @@ func New(cfg Config) (*Manager, error) {
 		attempts: mattercore.NewOTAUpdateAttempts(cfg.Clock),
 	}
 	m.life, m.stopLife = context.WithCancel(context.Background())
+	m.saveCtx = context.WithoutCancel(m.life)
 	if m.rand == nil {
 		m.rand = rand.Float64
 	}
@@ -626,11 +652,13 @@ func New(cfg Config) (*Manager, error) {
 // announcements start per [Config].AnnounceAsDefaultProvider and the first
 // update check is scheduled 5 to 10 minutes later, then periodically, as
 // [Config].UpdateCheck says; under [CheckOnRequestOnly] no check is
-// scheduled.
+// scheduled. With [Config].Consents the stored consents are restored
+// first ([ConsentStore]).
 func (m *Manager) Start() {
+	restored, loaded := m.loadConsents()
 	m.mu.Lock()
-	defer m.mu.Unlock()
 	if m.closed {
+		m.mu.Unlock()
 		return
 	}
 	m.suppress = false
@@ -649,6 +677,10 @@ func (m *Manager) Start() {
 		m.log.Info("ota.manager.first_check", slog.Duration("in", delay))
 		m.checkTimer = m.clock.AfterFunc(delay, func() { m.goWork(m.initializeUpdateCheck) })
 	}
+	if loaded {
+		m.restoreConsentsLocked(restored)
+	}
+	m.unlock()
 }
 
 // initializeUpdateCheck is #initializeUpdateCheck
@@ -725,6 +757,7 @@ func (m *Manager) Close() {
 		a.close()
 	}
 	m.work.Wait()
+	m.saves.Wait()
 	m.obs.close()
 }
 
@@ -1123,6 +1156,7 @@ func (m *Manager) failUpdateLocked(e *queueEntry) {
 		}
 		if c.TargetSoftwareVersion == failed.TargetSoftwareVersion && c.failedAt.IsZero() {
 			c.failedAt = m.clock.Now()
+			m.consentsDirty = true
 			m.scheduleExpiryLocked()
 		}
 		m.retargetLocked(e)
@@ -1180,6 +1214,7 @@ func (m *Manager) expireFailedUpdates(gen uint64) {
 		}
 		m.log.Info("ota.manager.failed_update_expired", slog.String("node", peerString(p)))
 		delete(m.consents, p)
+		m.consentsDirty = true
 		m.postConsentChangedLocked(p, c.Target, false)
 		if e := m.entryOfLocked(p); e != nil {
 			m.dequeueLocked(e, 0, nil)
@@ -1203,6 +1238,7 @@ func (m *Manager) completeUpdateLocked(e *queueEntry, completed uint32) {
 	m.dequeueLocked(e, UpdateDone, nil)
 	if c := m.consents[p]; c != nil && c.TargetSoftwareVersion <= completed {
 		delete(m.consents, p)
+		m.consentsDirty = true
 		m.scheduleExpiryLocked()
 	}
 	for _, a := range m.attempts.Of(mattercore.OTAPeer{FabricIndex: p.FabricIndex, NodeID: p.NodeID}) {
@@ -1383,7 +1419,11 @@ func (m *Manager) unlock() {
 	}
 	events = append(events, m.post...)
 	m.post = nil
+	save := m.takeConsentSaveLocked()
 	m.mu.Unlock()
+	if save != nil {
+		save()
+	}
 	for _, fn := range events {
 		fn()
 	}
@@ -1945,6 +1985,7 @@ func (m *Manager) forgetGone() {
 	for p, c := range m.consents {
 		if gone(p) {
 			delete(m.consents, p)
+			m.consentsDirty = true
 			m.postConsentChangedLocked(p, c.Target, false)
 		}
 	}
@@ -2355,7 +2396,9 @@ func (m *Manager) TransferOptionsFor(p Peer) TransferOptions {
 //
 // The update is announced with the next queue slot. A consent given while
 // the node follows an update to another version takes effect when that
-// update ends. The consents are not persisted.
+// update ends. With [Config].Consents the consents are kept across a
+// restart (BD-Matter-OTAManager-ConsentsPersist); matter.js keeps them in
+// memory only (SoftwareUpdateManager.ts:1557-1558 at db91886c).
 //
 // Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:1538-1567 at db91886c
 // (addUpdateConsent).
@@ -2390,6 +2433,7 @@ func (m *Manager) storeConsentLocked(p Peer, t Target, endpoint uint16, applicab
 		return nil
 	}
 	m.consents[p] = &consent{Target: t, peer: p}
+	m.consentsDirty = true
 	m.touchLocked(p)
 	m.postConsentChangedLocked(p, t, true)
 	m.scheduleExpiryLocked()
@@ -2441,6 +2485,7 @@ func (m *Manager) RemoveConsent(p Peer, version uint32) {
 	c := m.consents[p]
 	if c != nil && (removesAll || c.TargetSoftwareVersion == version) {
 		delete(m.consents, p)
+		m.consentsDirty = true
 		m.scheduleExpiryLocked()
 		m.postConsentChangedLocked(p, c.Target, false)
 	} else {
@@ -2509,6 +2554,7 @@ func (m *Manager) NodeDeleted(p Peer) {
 	m.log.Info("ota.manager.node_deleted", slog.String("node", peerString(p)))
 	if c := m.consents[p]; c != nil {
 		delete(m.consents, p)
+		m.consentsDirty = true
 		m.postConsentChangedLocked(p, c.Target, false)
 	}
 	delete(m.startUpSuppress, p)

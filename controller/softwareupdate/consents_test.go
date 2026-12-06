@@ -1,0 +1,357 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (C) 2026 SukramJ.
+
+package softwareupdate
+
+import (
+	"context"
+	"errors"
+	"log/slog"
+	"slices"
+	"sync"
+	"testing"
+	"time"
+
+	"thingfabric.dev/go-fabric/clock/clocktest"
+	basicinfo "thingfabric.dev/go-fabric/cluster/spec/basicinformation"
+	"thingfabric.dev/go-fabric/controller/client"
+)
+
+// memConsents is a ConsentStore in memory. Each Save records whether the
+// manager's lock was free while it ran.
+type memConsents struct {
+	mu       sync.Mutex
+	stored   []StoredConsent
+	saves    int
+	loadErr  error
+	m        *Manager
+	underMgr bool
+}
+
+func (s *memConsents) Load(context.Context) ([]StoredConsent, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return slices.Clone(s.stored), s.loadErr
+}
+
+func (s *memConsents) Save(_ context.Context, c []StoredConsent) error {
+	s.mu.Lock()
+	m := s.m
+	s.mu.Unlock()
+	held := false
+	if m != nil {
+		if m.mu.TryLock() {
+			m.mu.Unlock()
+		} else {
+			held = true
+		}
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.stored = slices.Clone(c)
+	s.saves++
+	s.underMgr = s.underMgr || held
+	return nil
+}
+
+func (s *memConsents) snapshot() (stored []StoredConsent, saves int) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return slices.Clone(s.stored), s.saves
+}
+
+// persistRig runs managers one after the other over one consent store and
+// one node, testPeer's: present, applicable on endpoint 0, the test
+// product at version 0.
+type persistRig struct {
+	store *memConsents
+	clock *clocktest.Fake
+	mu    sync.Mutex
+	gone  bool
+	basic basicinfo.State
+}
+
+func newPersistRig() *persistRig {
+	return &persistRig{
+		store: &memConsents{},
+		clock: clocktest.New(time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)),
+		basic: basicinfo.State{VendorId: 0xFFF1, ProductId: 0x8001},
+	}
+}
+
+func (r *persistRig) nodeOf(p Peer) (nodeView, bool) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if p != testPeer || r.gone {
+		return nodeView{}, false
+	}
+	basic, endpoint := r.basic, uint16(0)
+	return nodeView{basic: &basic, endpoint: &endpoint}, true
+}
+
+// manager builds a manager over the rig, not started.
+func (r *persistRig) manager(t *testing.T) *Manager {
+	t.Helper()
+	m, err := New(Config{
+		Registry: &client.Registry{}, Images: NewImages(ImagesConfig{}), Clock: r.clock,
+		Consents: r.store, UpdateCheck: CheckOnRequestOnly(), Logger: slog.New(slog.DiscardHandler),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	m.node = r.nodeOf
+	m.announce = func(context.Context, Peer, uint16) error { return nil }
+	r.store.mu.Lock()
+	r.store.m = m
+	r.store.mu.Unlock()
+	t.Cleanup(m.Close)
+	return m
+}
+
+// start builds a manager over the rig and starts it.
+func (r *persistRig) start(t *testing.T) *Manager {
+	t.Helper()
+	m := r.manager(t)
+	m.Start()
+	return m
+}
+
+func storedTarget(version uint32) Target {
+	return Target{VendorID: 0xFFF1, ProductID: 0x8001, TargetSoftwareVersion: version}
+}
+
+func addConsent(t *testing.T, m *Manager, version uint32) {
+	t.Helper()
+	if _, err := m.AddUpdateConsent(context.Background(), testPeer, storedTarget(version)); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// failUpdate fails testPeer's queued update, as a reboot below the target
+// does.
+func failUpdate(t *testing.T, m *Manager) {
+	t.Helper()
+	m.mu.Lock()
+	e := m.entryOfLocked(testPeer)
+	if e == nil {
+		m.mu.Unlock()
+		t.Fatal("no queued update to fail")
+	}
+	m.failUpdateLocked(e)
+	m.unlock()
+}
+
+// TestConsentsSurviveARestart (#705): a consent given to one manager is
+// restored by the next, its update queued again; the stored record is
+// matter.js's UpdateConsent (peer, target, failedAt).
+func TestConsentsSurviveARestart(t *testing.T) {
+	t.Parallel()
+	r := newPersistRig()
+	m1 := r.start(t)
+	addConsent(t, m1, 2)
+	m1.Close()
+	stored, _ := r.store.snapshot()
+	if len(stored) != 1 || stored[0].Peer != testPeer || stored[0].Target.TargetSoftwareVersion != 2 || !stored[0].FailedAt.IsZero() {
+		t.Fatalf("stored %+v, want testPeer's consent to version 2", stored)
+	}
+	m2 := r.start(t)
+	if !m2.HasConsent(testPeer, 2) {
+		t.Fatal("the restarted manager holds no consent to version 2")
+	}
+	m2.mu.Lock()
+	e := m2.entryOfLocked(testPeer)
+	m2.mu.Unlock()
+	if e == nil || e.TargetSoftwareVersion != 2 {
+		t.Fatalf("queued %+v after the restart, want the update to version 2", e)
+	}
+}
+
+// TestConsentsFailedKeepsItsRetention (#705): a failed consent is stored
+// with failedAt; restored, it keeps it and expires 24 hours after the
+// failure, not after the restart — and the expiry is saved.
+func TestConsentsFailedKeepsItsRetention(t *testing.T) {
+	t.Parallel()
+	r := newPersistRig()
+	m1 := r.start(t)
+	addConsent(t, m1, 2)
+	failedAt := r.clock.Now()
+	failUpdate(t, m1)
+	m1.Close()
+	stored, _ := r.store.snapshot()
+	if len(stored) != 1 || !stored[0].FailedAt.Equal(failedAt) {
+		t.Fatalf("stored %+v, want the consent failed at %v", stored, failedAt)
+	}
+	r.clock.Advance(20 * time.Hour)
+	m2 := r.start(t)
+	if !m2.HasConsent(testPeer, 2) {
+		t.Fatal("the failed consent was not restored within its retention")
+	}
+	m2.mu.Lock()
+	failed := m2.consents[testPeer].failedAt
+	m2.mu.Unlock()
+	if !failed.Equal(failedAt) {
+		t.Fatalf("restored failedAt %v, want %v", failed, failedAt)
+	}
+	r.clock.Advance(4*time.Hour + time.Minute)
+	if m2.HasConsent(testPeer, 0) {
+		t.Fatal("the restored failed consent outlived 24 hours after its failure")
+	}
+	if stored, _ := r.store.snapshot(); len(stored) != 0 {
+		t.Fatalf("stored %+v after the expiry, want none", stored)
+	}
+}
+
+// TestConsentsExpiredRetentionNotRestored (#705): a failed consent whose
+// retention ended while the manager was down is not restored.
+func TestConsentsExpiredRetentionNotRestored(t *testing.T) {
+	t.Parallel()
+	r := newPersistRig()
+	m1 := r.start(t)
+	addConsent(t, m1, 2)
+	failUpdate(t, m1)
+	m1.Close()
+	r.clock.Advance(25 * time.Hour)
+	m2 := r.start(t)
+	if m2.HasConsent(testPeer, 0) {
+		t.Fatal("a consent whose retention ended was restored")
+	}
+	if stored, _ := r.store.snapshot(); len(stored) != 0 {
+		t.Fatalf("stored %+v, want the expired consent removed", stored)
+	}
+}
+
+// TestConsentsRemovedNotRestored (#705): a removed consent is not
+// restored.
+func TestConsentsRemovedNotRestored(t *testing.T) {
+	t.Parallel()
+	r := newPersistRig()
+	m1 := r.start(t)
+	addConsent(t, m1, 2)
+	m1.RemoveConsent(testPeer, 0)
+	m1.Close()
+	if stored, _ := r.store.snapshot(); len(stored) != 0 {
+		t.Fatalf("stored %+v after RemoveConsent, want none", stored)
+	}
+	if r.start(t).HasConsent(testPeer, 0) {
+		t.Fatal("a removed consent was restored")
+	}
+}
+
+// TestConsentsNodeRemovedDropsTheStoredConsent (#705): a node deleted from
+// the fabric drops its stored consent, while the manager runs and when it
+// left while the manager was down.
+func TestConsentsNodeRemovedDropsTheStoredConsent(t *testing.T) {
+	t.Parallel()
+	t.Run("deleted while running", func(t *testing.T) {
+		t.Parallel()
+		r := newPersistRig()
+		m := r.start(t)
+		addConsent(t, m, 2)
+		r.mu.Lock()
+		r.gone = true
+		r.mu.Unlock()
+		m.NodeDeleted(testPeer)
+		if stored, _ := r.store.snapshot(); len(stored) != 0 {
+			t.Fatalf("stored %+v after NodeDeleted, want none", stored)
+		}
+	})
+	t.Run("gone at the restart", func(t *testing.T) {
+		t.Parallel()
+		r := newPersistRig()
+		m1 := r.start(t)
+		addConsent(t, m1, 2)
+		m1.Close()
+		r.mu.Lock()
+		r.gone = true
+		r.mu.Unlock()
+		if r.start(t).HasConsent(testPeer, 0) {
+			t.Fatal("the consent of a node the registry no longer holds was restored")
+		}
+		if stored, _ := r.store.snapshot(); len(stored) != 0 {
+			t.Fatalf("stored %+v, want the gone node's consent removed", stored)
+		}
+	})
+}
+
+// TestConsentsReachedVersionNotRestored (#705): a consent for a version the
+// node runs by the restart is not restored, as a completed update drops
+// it.
+func TestConsentsReachedVersionNotRestored(t *testing.T) {
+	t.Parallel()
+	r := newPersistRig()
+	m1 := r.start(t)
+	addConsent(t, m1, 2)
+	m1.Close()
+	r.mu.Lock()
+	r.basic.SoftwareVersion = 2
+	r.mu.Unlock()
+	if r.start(t).HasConsent(testPeer, 0) {
+		t.Fatal("a consent for the version the node runs was restored")
+	}
+}
+
+// TestConsentsSavedOncePerChangeOffTheLock (#705): every change of the
+// consents is saved once, the completion of an update included, which
+// reports no UpdateConsentChanged, and never with the manager's lock held.
+func TestConsentsSavedOncePerChangeOffTheLock(t *testing.T) {
+	t.Parallel()
+	r := newPersistRig()
+	m := r.start(t)
+	_, base := r.store.snapshot()
+	addConsent(t, m, 2)
+	if _, n := r.store.snapshot(); n != base+1 {
+		t.Fatalf("%d saves for one consent, want 1", n-base)
+	}
+	m.mu.Lock()
+	e := m.entryOfLocked(testPeer)
+	m.completeUpdateLocked(e, 2)
+	m.unlock()
+	stored, n := r.store.snapshot()
+	if n != base+2 || len(stored) != 0 {
+		t.Fatalf("after the update was done: %d saves, stored %+v; want 2 saves, none stored", n-base, stored)
+	}
+	r.store.mu.Lock()
+	under := r.store.underMgr
+	r.store.mu.Unlock()
+	if under {
+		t.Fatal("a save ran with the manager's lock held")
+	}
+}
+
+// TestConsentsLoadFailureSavesNothing (#705): when the stored consents
+// cannot be loaded, the manager runs with its consents in memory and
+// overwrites nothing.
+func TestConsentsLoadFailureSavesNothing(t *testing.T) {
+	t.Parallel()
+	r := newPersistRig()
+	r.store.loadErr = errors.New("unreadable")
+	m := r.start(t)
+	addConsent(t, m, 2)
+	if !m.HasConsent(testPeer, 2) {
+		t.Fatal("the consent was not taken in memory")
+	}
+	if _, n := r.store.snapshot(); n != 0 {
+		t.Fatalf("%d saves after a failed load, want 0", n)
+	}
+}
+
+// TestConsentsGivenBeforeStartWin (#705): a consent given before Start is
+// not overwritten by a stored one, and the stored set is replaced once
+// the stored ones are loaded, not before.
+func TestConsentsGivenBeforeStartWin(t *testing.T) {
+	t.Parallel()
+	r := newPersistRig()
+	r.store.stored = []StoredConsent{{Peer: testPeer, Target: storedTarget(3)}}
+	m := r.manager(t)
+	addConsent(t, m, 2)
+	if stored, n := r.store.snapshot(); n != 0 || len(stored) != 1 || stored[0].Target.TargetSoftwareVersion != 3 {
+		t.Fatalf("before Start: %d saves, stored %+v; want none, the stored consent to 3", n, stored)
+	}
+	m.Start()
+	if !m.HasConsent(testPeer, 2) {
+		t.Fatal("the consent given before Start was replaced")
+	}
+	if stored, _ := r.store.snapshot(); len(stored) != 1 || stored[0].Target.TargetSoftwareVersion != 2 {
+		t.Fatalf("stored %+v after Start, want the consent to 2", stored)
+	}
+}

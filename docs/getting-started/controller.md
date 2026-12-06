@@ -935,12 +935,25 @@ announced provider is that identity; `Controller.BDX()` is its transfer
 responder. The update needs the node's default subscription: the manager
 judges a node on current data only.
 
+The consents are kept in the controller's database (`Config.DB`, settings
+key `controller.ota.consents`, unsealed — a consent names no secret), so a
+restart in the middle of an update does not revoke them; matter.js keeps
+them in memory only. Each change of the consents is saved once it took
+effect, a failed update with its time, so its 24-hour retention runs on
+across the restart. The controller that comes back restores them as the
+manager judges them at run time: a consent of a node the registry no
+longer holds, or for a version the node already runs, is dropped, and an
+applicable node's update is queued again. A restored consent is reported
+as `UpdateConsentChanged`. `Controller.Erase` removes them with the rest
+of the database. A node commissioned again is a new peer and gets no
+consent of the old one.
+
 `Manager.Observe(fn)` reports the manager's state as it moves, as a
 `softwareupdate.UpdateEvent` with the peer, the target and, where it
 applies, an error. `UpdateAvailable`, `UpdateApplying`, `UpdateDone` and
 `UpdateFailed` are matter.js's `updateAvailable`, `updateApplying`,
 `updateDone` and `updateFailed`. `UpdateConsentChanged` (a consent added,
-removed or expired, or dropped with its node), `UpdateCheckFinished` (a check's end, with the nodes it
+restored at the start, removed or expired, or dropped with its node), `UpdateCheckFinished` (a check's end, with the nodes it
 found an update for), `UpdateQueued` (an update entered the queue) and
 `UpdateTransferStarted` (the node began downloading it, once per update,
 not again for a retry) are this module's own. One update reports queued,
