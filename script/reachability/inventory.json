@@ -1,6 +1,6 @@
 {
   "root_set": "test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)",
-  "entry_points": 11115,
+  "entry_points": 11116,
   "initializers": 381,
   "entry_packages": [
     ".",
@@ -1226,7 +1226,7 @@
       "identifier": "TestAttributeFixedOfAnUnknownClusterW2B2b",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/mutant_c4_decoders_w2b2b_test.go",
-      "line": 43
+      "line": 21
     },
     {
       "package": "bridge",
@@ -2038,7 +2038,7 @@
       "identifier": "TestCaseEstablishmentSeamRefusesANonAdapterW2B2b",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/mutant_c4_decoders_w2b2b_test.go",
-      "line": 53
+      "line": 31
     },
     {
       "package": "bridge",

@@ -58,3 +58,19 @@ func TestPutScalarKind(t *testing.T) {
 		}
 	}
 }
+
+// TestIsNilPointer: a typed nil pointer is one, a non-nil pointer, a nil
+// interface and a non-pointer value are not.
+func TestIsNilPointer(t *testing.T) {
+	t.Parallel()
+	var p *int
+	v := 1
+	for _, c := range []struct {
+		v    any
+		want bool
+	}{{p, true}, {&v, false}, {nil, false}, {v, false}} {
+		if got := valueenc.IsNilPointer(c.v); got != c.want {
+			t.Errorf("IsNilPointer(%#v) = %v, want %v", c.v, got, c.want)
+		}
+	}
+}
